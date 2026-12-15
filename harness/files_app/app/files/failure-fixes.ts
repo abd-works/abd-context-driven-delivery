@@ -10,7 +10,7 @@ import { reasonOf } from './reason'
 
 // The kinds of failure Python knows the common causes of (tools/error_display FailureKind), by the names
 // failure.describe takes; a failure of none of these names no kind.
-export type FailureKindName = '' | 'file_display' | 'missing_link' | 'graph_view' | 'render' | 'generate' | 'session_roots'
+export type FailureKindName = '' | 'file_display' | 'missing_link' | 'graph_view' | 'render' | 'generate' | 'session_workpath'
 
 // A failure the page shows with its Fix button: what failed, the context it failed in and its kind, as the page met it;
 // once Fix is pressed, Python's description of it, with the most common causes of its kind and the command sent to the

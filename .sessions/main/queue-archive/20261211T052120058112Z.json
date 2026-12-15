@@ -1,0 +1,26 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:20.058112+00:00",
+  "prompts": [
+    {
+      "id": "9c7906137067",
+      "text": "The person: a screen is not a page. It is a unique combination of views. The UX map splits the guidance page into a screen per story and step (guidance page arrange, panes on and off, following, and so on). Fold every guidance-page screen that shows the same views into one screen, with each story's steps as its step states, and keep a separate screen only where the set of panes differs. The canvas then draws one guidance page whose state the story explorer drives.",
+      "steps": [
+        {
+          "text": "List every guidance-page screen by its set of panes and propose the folds: done, approved by the lead (groups a-e keep the first screen named; guidance-page-* and inner-part screens move a step at a time to the screen of matching panes)",
+          "state": "done"
+        },
+        {
+          "text": "Fold through node tools: STOPPED by the lead for regeneration card 467ebc9a51e4. Done before the stop (uncommitted in harness/.context/ux/ux.json): regions already match in every group and no folded screen has controls; moved send-work-to-chat's 3 interactions to track-changes-in-git (the third renamed '...while the chat is not connected', name clash) and check-cdd-server-health-in-chat-bar's yellow status-row pair to show-and-fix-errors-1 (renamed '...while the chat fixes the failure', link texts brought up to the current step text); removed them from the folded screens. Folded screens left in place, empty, holding their story/scenario links until a tool moves story_keys/scenario_keys. Found: sets with no screen yet: {} , {Board, KG}, {Board, File Explorer, Content Viewer}, {KG}, {Story UI}, {File Explorer}, {Story Editor}",
+          "state": "done"
+        },
+        {
+          "text": "Superseded by 467ebc9a51e4, which regenerates the UX map with one screen per set of views",
+          "state": "done"
+        }
+      ],
+      "robot": "Scribe",
+      "title": "Make the guidance page one screen per combination of views"
+    }
+  ]
+}

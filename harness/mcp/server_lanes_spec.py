@@ -2,8 +2,13 @@
 dev-lane chat's call to the dev lane, and a repin or an install restarts the dev lane's server under it, resetting the
 connection. The chat hears at once which lane restarted and that the call can be sent again, never a wait."""
 
+import json
+import os
+import shutil
 import sys
 import threading
+from types import SimpleNamespace
+from unittest import mock
 import time
 from pathlib import Path
 
@@ -12,13 +17,14 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from expects import be_above, be_below, contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import LaneConnectionReset, LaneReply, McpAddress
-from harness.mcp.server_lanes import LaneRestarted, ServerLane
+from harness.mcp.server_lanes import LaneCallFailed, LaneRestarted, ServerLane, ServerLanes
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DEV_PORT = 47901
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
@@ -41,6 +47,13 @@ class _AnsweringDaemon:
 
     def ensure(self) -> None:
         pass
+
+
+class _MissingToolAddress(McpAddress):
+    """The dev lane's port, whose server runs code from before the tool asked for was added."""
+
+    def send_lane_call(self, call, reply_seconds):
+        return LaneReply(failure={"kind": "ToolNotEnrolled", "message": "ticket.files_under_workpath is not a tool the cdd server publishes"})
 
 
 class _SlowAnsweringAddress(McpAddress):
@@ -85,6 +98,14 @@ with description("a tool call handed to the dev lane") as self:
         with it("should say the call can be sent again"):
             expect(lambda: self.lane.answer(self.call)).to(raise_error(LaneRestarted, contain("call session.guidance_selection_after again")))
 
+    # Issue 250: the chat was told only that the tool does not exist, though the code the lane names has it.
+    with context("that fails there while the dev lane's server runs other code than the lane names"):
+        with it("should fail saying which code that server runs"):
+            self.lane.daemon.address = _MissingToolAddress(_DEV_PORT)
+            self.lane.daemon.servers = SimpleNamespace(shortfall="its server still runs the code in runtime-old")
+            expect(lambda: self.lane.answer(self.call)).to(
+                raise_error(LaneCallFailed, contain("is not a tool the cdd server publishes; on the dev lane, its server still runs the code in runtime-old")))
+
     with context("that waits for the dev lane's server to start and to answer"):
         with before.each:
             self.lane.daemon = _StartingDaemon()
@@ -99,3 +120,82 @@ with description("a tool call handed to the dev lane") as self:
             began = time.perf_counter()
             waited = _waited_while(lambda: self.lane.answer(self.call))
             expect(time.perf_counter() - began - waited).to(be_below(_WAIT_SECONDS))
+
+
+# Older than the moment a file's time is trusted from, so what was read from it is used again.
+_SETTLED_SECONDS = 60
+
+
+def _runtime_record(feature: Path, branch: str) -> str:
+    return json.dumps({"source": str(feature), "mode": "checkout", "worktree": str(feature), "branch": branch})
+
+
+def _set_back(file: Path, seconds: float) -> None:
+    """Set file's time back by seconds, as a file nobody has written to for a while is."""
+    settled = file.stat().st_mtime - seconds
+    os.utime(file, (settled, settled))
+
+
+def _runtime_files_opened_by(read) -> int:
+    """How many times read opened a lane's runtime record."""
+    real = Path.open
+    opened: list[Path] = []
+
+    def opening(path, *args, **kwargs):
+        if Path(path).name == "runtime.json":
+            opened.append(Path(path))
+        return real(path, *args, **kwargs)
+
+    # Started and stopped rather than a with block, which Mamba reads as an example group.
+    patcher = mock.patch.object(Path, "open", opening)
+    patcher.start()
+    try:
+        read()
+    finally:
+        patcher.stop()
+    return len(opened)
+
+
+# The stable lane asks on every call whether the dev lane answers it, so the dev lane's runtime record is read again only
+# once the file changes (#189).
+with description("the stable lane asked whether the dev lane answers a project's calls") as self:
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made(prefix="lanes-"))
+        self.stable = CddHome(self.root / ".cdd")
+        self.lanes = ServerLanes(self.stable, McpAddress(47990))
+        self.feature = self.root / "feature"
+        self.feature.mkdir()
+        self.lanes.dev.home.folder.mkdir(parents=True)
+        self.record = self.lanes.dev.home.runtime_record
+        self.record.write_text(_runtime_record(self.feature, "feature-a"), encoding="utf-8")
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("with nothing written to the dev lane's runtime record for a while since it was read"):
+        with before.each:
+            _set_back(self.record, _SETTLED_SECONDS)
+            self.lanes.other_lane_answering(self.stable, self.feature)
+
+        with it("should read no runtime record"):
+            expect(_runtime_files_opened_by(lambda: self.lanes.other_lane_answering(self.stable, self.feature))).to(equal(0))
+
+    # A second write in the same moment as the one read, of as many bytes, leaves the file's time and size as they were,
+    # so a record written within the last moments is read again.
+    with context("with the dev lane's runtime record written again in the moment it was read, with as many bytes"):
+        with before.each:
+            self.lanes.other_lane_answering(self.stable, self.feature)
+            written = self.record.stat()
+            self.record.write_text(_runtime_record(self.feature, "feature-b"), encoding="utf-8")
+            os.utime(self.record, ns=(written.st_atime_ns, written.st_mtime_ns))
+
+        with it("should answer what the second write holds"):
+            expect(self.lanes.dev.home.served_branch).to(equal("feature-b"))
+
+    with context("with the dev lane's runtime record withdrawn since it was read"):
+        with before.each:
+            self.lanes.other_lane_answering(self.stable, self.feature)
+            self.record.unlink()
+
+        with it("should answer that no feature is served there"):
+            expect(self.lanes.dev.home.is_installed).to(equal(False))

@@ -16,10 +16,12 @@ if str(_REPO) not in sys.path:
 from cdd_guidance.practices.ux.model.drawio import nodes as drawio_nodes
 from cdd_guidance.practices.ux.model.drawio.nodes import DrawioCliFailed, DrawioCliMissing, DrawioCliTimedOut, DrawioUxMap
 from harness.drawio import UnreadableDrawio
-from cdd_guidance.practices.ux.model.nodes import ContentType, Control, NavComponent, Region, Screen, StoryDemoControl, StoryStep, Transition
+from cdd_guidance.practices.ux.model.nodes import ContentType, Control, NavComponent, Region, Screen, StoryDemoControl, Transition
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made
 from harness.guidance.practice_formats import Written
 
+
+_LONE_STEP = "[Add Book To Cart › Add one book › the Customer adds 2 copies](#shop/add-book-to-cart/add-one-book/step-1)"
 
 class SpecFixture:
     def site_map(self) -> DrawioUxMap:
@@ -69,16 +71,16 @@ class SpecFixture:
 
 
     def mockup_serving_stories(self) -> DrawioUxMap:
-        """The mockup, whose Book Details serves a linked story, a scenario and a step, and whose Quantity and Add to
-        cart controls serve a step and a scenario of their own."""
+        """The mockup, whose Book Details serves two linked stories and a scenario, and whose Quantity and Add to cart
+        controls serve a story and scenarios of their own. A step reaches a screen only through an interaction's
+        When→Then pair, which the drawing does not draw."""
         ux_map = self.mockup()
         details = ux_map.find_screen("Book Details")
         details.show_story(_STORY_LINK)
         details.show_story(_VIEW_BOOK)
         details.show_scenario(_SCENARIO_LINK)
-        details.show_step(_STEP_LINK)
         quantity, add_to_cart, _back = details.regions[1].controls
-        quantity.show_step(_STEP_LINK)
+        quantity.show_story(_VIEW_BOOK)
         add_to_cart.show_story(_STORY_LINK)
         add_to_cart.show_scenario(_SCENARIO_LINK)
         add_to_cart.show_scenario(_SECOND_BOOK)
@@ -86,13 +88,13 @@ class SpecFixture:
 
 
     def mockup_with_story_demo(self) -> DrawioUxMap:
-        """Checkout, whose Payment form ends in a Story Demo control named Pay Button and labelled Pay, which runs a
-        story step and serves a story."""
+        """Checkout, whose Payment form ends in a Story Demo control named Pay Button and labelled Pay, which serves a
+        story."""
         ux_map = DrawioUxMap.create()
         checkout = Screen("Checkout", 0)
         payment = made(Region, "Payment", 0, area="body")
         payment.append_control(made(Control, "Card Number", 0, control_type="text", label="Card number"))
-        pay = made(StoryDemoControl, "Pay Button", 1, control_type="button", label="Pay", story_steps=[StoryStep("when", "the Customer pays")])
+        pay = made(StoryDemoControl, "Pay Button", 1, control_type="button", label="Pay")
         pay.show_story(_PAY_FOR_ORDER)
         payment.append_control(pay)
         checkout.append_region(payment)
@@ -137,15 +139,14 @@ def overlap(first: tuple, second: tuple) -> bool:
 
 _STORY_LINK = "[Add Book To Cart](#shop/add-book-to-cart)"
 _SCENARIO_LINK = "[Add Book To Cart › Add one book](#shop/add-book-to-cart/add-one-book)"
-_STEP_LINK = "[Add Book To Cart › Add one book › the Customer adds 2 copies](#shop/add-book-to-cart/add-one-book/step-1)"
 _VIEW_BOOK = "[View Book & Cover](#shop/view-book-cover)"
 _PAY_FOR_ORDER = "[Pay For Order](#shop/pay-for-order)"
 _SECOND_BOOK = "[Add Book To Cart › Add a second book](#shop/add-book-to-cart/add-a-second-book)"
 _UPDATE_RANK = "[Update Ability Rank](#play/update-ability-rank)"
 
 
-def served_by(node) -> tuple[list[str], list[str], list[str]]:
-    return (node.story_keys, node.scenario_keys, node.step_keys)
+def served_by(node) -> tuple[list[str], list[str]]:
+    return (node.shows, node.shows_scenarios)
 
 
 def controls_of(ux_map: DrawioUxMap, screen: str, region: str) -> list[tuple[str, str]]:
@@ -194,7 +195,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect(self.parsed.find_screen("Character Sheet").regions[0].graph).to(be(graph))
 
         with it("should read back the stories the drawing shows under the screen"):
-            expect(self.parsed.find_screen("Character Sheet").story_keys).to(equal([_UPDATE_RANK]))
+            expect(self.parsed.find_screen("Character Sheet").shows).to(equal([_UPDATE_RANK]))
 
         with it("should read back the domain terms the drawing shows under the screen"):
             expect(self.parsed.find_screen("Character Sheet").domain_terms).to(equal(["Character"]))
@@ -227,28 +228,46 @@ with description("a UX map drawn as a draw.io information architecture"):
         with it("should read back a transition's kind of navigation"):
             expect(self.parsed.transitions[0].nav_type).to(equal("top nav"))
 
-    with context("of a mockup whose screen and controls serve stories, scenarios and steps, that is read back"):
+    with context("of a mockup whose screen and controls serve stories and scenarios, that is read back"):
         with before.all:
             self.parsed = DrawioUxMap.create().parse(DrawioUxMap.create().render(fixture.mockup_serving_stories()))
             self.details = self.parsed.find_screen("Book Details")
             self.controls = {control.name: control for control in self.details.regions[1].controls}
 
         with it("should read back what the screen serves, each linked one with its target"):
-            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK], [_STEP_LINK])))
+            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK])))
 
-        with it("should read back the step a control serves"):
-            expect(served_by(self.controls["Quantity"])).to(equal(([], [], [_STEP_LINK])))
+        with it("should read back the story a control serves"):
+            expect(served_by(self.controls["Quantity"])).to(equal(([_VIEW_BOOK], [])))
 
         with it("should read back the story and the scenarios another control serves"):
             expect(served_by(self.controls["Add to cart"])).to(
-                equal(([_STORY_LINK], [_SCENARIO_LINK, _SECOND_BOOK], []))
+                equal(([_STORY_LINK], [_SCENARIO_LINK, _SECOND_BOOK]))
             )
 
-        with it("should give a control that serves nothing no story, scenario or step"):
-            expect(served_by(self.controls["Back to list"])).to(equal(([], [], [])))
+        with it("should give a control that serves nothing no story or scenario"):
+            expect(served_by(self.controls["Back to list"])).to(equal(([], [])))
 
         with it("should still read back only the regions the mockup has"):
             expect([region.name for region in self.details.regions]).to(equal(["Book Summary", "Add To Cart"]))
+
+    # Card a9b751363a0e: a render into draw.io lost the steps an old map still serves alone, so the rule found nothing there.
+    with context("of a mockup whose screen and control still serve steps alone, that is read back"):
+        with before.all:
+            source = fixture.mockup_serving_stories()
+            details = source.find_screen("Book Details")
+            details.steps_served_alone = {"step_keys": [_LONE_STEP]}
+            details.regions[1].controls[0].steps_served_alone = {"step_states": {_LONE_STEP: {"copies": 2, "note": "<two> & more"}}}
+            self.details = DrawioUxMap.create().parse(DrawioUxMap.create().render(source)).find_screen("Book Details")
+
+        with it("should keep the field the screen holds alone"):
+            expect(self.details.steps_served_alone).to(equal({"step_keys": [_LONE_STEP]}))
+
+        with it("should keep the field the control holds alone, a mapping with marks the label escapes as it was"):
+            expect(self.details.regions[1].controls[0].steps_served_alone).to(equal({"step_states": {_LONE_STEP: {"copies": 2, "note": "<two> & more"}}}))
+
+        with it("should still read back what the screen serves"):
+            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK])))
 
     with context("of a mockup whose controls are named otherwise than they are labelled, one a Story Demo control, that is read back"):
         with before.all:
@@ -262,7 +281,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect([control.label for control in self.controls]).to(equal(["Card number", "Pay"]))
 
         with it("should read back the story the Story Demo control serves"):
-            expect(self.controls[1].story_keys).to(equal([_PAY_FOR_ORDER]))
+            expect(self.controls[1].shows).to(equal([_PAY_FOR_ORDER]))
 
     with context("with content types and nav components, that is read back"):
         with before.all:
@@ -298,7 +317,7 @@ with description("a UX map drawn as a draw.io information architecture"):
 
         with it("should keep what the drawing said a screen and a control serve"):
             expect((served_by(self.details), served_by(self.details.regions[1].controls[0]))).to(
-                equal((([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK], [_STEP_LINK]), ([], [], [_STEP_LINK])))
+                equal((([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK]), ([_VIEW_BOOK], [])))
             )
 
     with context("that is not XML"):

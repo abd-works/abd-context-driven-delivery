@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:26.972144+00:00",
+  "prompts": [
+    {
+      "id": "977896a6f9cf",
+      "text": "session.check_changed_artifact of 1 file (names_first_spec.py) took 5 s and is still running; its limit is 5 s. What slowed it: it waited in ChatProtocol._progress_reporter.<locals>.report. It passed this limit once since the cdd server started. It ran Python for 0.1 s of 5.0 s. Running beside it: item-step.done (ran Python for 0.0 s), queue.show_segment (ran Python for 0.0 s), queue.show_segment (ran Python for 0.0 s), queue.show_segment (ran Python for 0.2 s), queue.show_segment (ran Python for 0.0 s), queue.show_segment (ran Python for 0.1 s), board.show (ran Python for 0.2 s), queue.show_segment (ran Python for 0.0 s), queue.show_segment (ran Python for 0.2 s), queue.show_segment (ran Python for 0.0 s), board.overview (ran Python for 0.3 s), queue.show_segment (ran Python for 0.1 s), server-health.report (ran Python for 0.0 s), failure-fix.of (ran Python for 0.0 s), queue.show_segment (ran Python for 0.1 s), chat.check_in (ran Python for 0.0 s), queue.show_segment (ran Python for 0.1 s), queue.show_segment (ran Python for 0.0 s). Its thread stood in: ChatProtocol._progress_reporter.<locals>.report (harness/mcp/mcp_server.py:1264) < ThrottledReporter.__call__ (harness/mcp/tool_calls.py:57) < _RunningCall.report (harness/mcp/tool_calls.py:120) < ToolCall.report_progress (harness/agent_tools/tool_call.py:273) < report_progress (harness/agent_tools/progress.py:16) < OutsideScope.keep_imports (cdd_guidance/practices/clean_engineering/reading/code_read.py:304) < CodeRead.read (cdd_guidance/practices/clean_engineering/reading/code_read.py:128) < GraphReading.read_working_copy (cdd_guidance/practices/clean_engineering/reading/graph_reading.py:420). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, at map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/one-written-python-story-test-is-checked/step-3, for dataset cdd-stories-one-python-story-test. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in checks of written files: it waited in ChatProtocol._progress_reporter.<locals>.report"
+    }
+  ]
+}

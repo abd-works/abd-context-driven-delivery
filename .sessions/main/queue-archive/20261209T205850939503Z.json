@@ -1,0 +1,37 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T20:58:50.939503+00:00",
+  "prompts": [
+    {
+      "id": "70998d7cbaab",
+      "text": "The restart check reports only robots still meant to work: a robot the person stopped is not reported gone after a reload, and its cards keep their robot",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a working robot ended by a reload is reported; a robot the person stopped is not, and keeps its cards",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); how the queue records a robot started and stopped",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] A helper sub-agent the lead starts, such as the handoff writer, is never taken for a robot: only a sub-agent started for a card's robot is tied to that robot and its cards, so the stop check never reports a helper as a robot whose card is not done",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    }
+  ]
+}

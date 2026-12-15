@@ -25,8 +25,12 @@ const FINISHED_TURN = { answer: 'Done.', durationMs: 1, isAborted: false, turnId
 const WAIT_MS = 20
 const WAITS = 25
 
-/** A chat in FOLDER whose board shows checkout-flow active; each cdd tool called is kept, with its arguments. */
-function chatOnCheckoutFlow(on: TestOn) {
+// What the cdd server answers a call a restart cut off, as ToolCallStopped says it (harness/mcp/tool_calls.py).
+const CUT_OFF = 'ToolCallStopped: session.check_changed_artifact was cut off before it finished, because the cdd server restarted for a repin or an install. Nothing of it was kept: call it again once the server is back, in a minute.'
+
+/** A chat in FOLDER whose board shows checkout-flow active; each cdd tool called is kept, with its arguments. The first
+ * cutOffChecks checks are answered as cut off by a restart. */
+function chatOnCheckoutFlow(on: TestOn, cutOffChecks = 0) {
   const called: { tool: string; args: Record<string, unknown> }[] = []
   const stored: Record<string, { value: unknown; version: number }> = {}
   const keyOf = (e: unknown) => {
@@ -42,6 +46,9 @@ function chatOnCheckoutFlow(on: TestOn) {
     const { tool, args } = e as { tool: string; args: Record<string, unknown> }
     called.push({ tool, args })
     if (tool === 'board.overview') return answer(OVERVIEW)
+    if (tool === 'session.check_changed_artifact' && checksOf(called).length <= cutOffChecks) {
+      return { value: { content: [{ type: 'text', text: CUT_OFF }], isError: true } }
+    }
     if (tool === 'session.check_changed_artifact') return answer({ path: args.path, checked: ['stories-story-map'] })
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
@@ -61,7 +68,10 @@ function chatOnCheckoutFlow(on: TestOn) {
     stored[key] = { value: (e as { value: unknown }).value, version }
     return { value: { isSet: true, version } }
   })
-  return { called }
+  // The failure line, when it shows the graph rules not running; the hand-edit check, not stubbed here, fails apart.
+  const shown = () => (stored['cdd-board:failure']?.value as { failure: string } | null | undefined)?.failure ?? ''
+  const shownFailure = () => (shown().startsWith('The graph rules did not run') ? shown() : '')
+  return { called, shownFailure }
 }
 
 // The bar reads the board after a turn ends; the check runs without holding the edit up, so each wait looks for a call.
@@ -119,4 +129,24 @@ test('a read of a file checks nothing', async ($, on) => {
   await waitFor(called, () => checksOf(called).length > 0)
 
   expect(checksOf(called)).toEqual([])
+})
+
+test('a check a restart cut off is called again, and shows no failure once it runs', async ($, on) => {
+  const { called, shownFailure } = chatOnCheckoutFlow(on, 2)
+  await boardRead($, called)
+
+  await $.tool.call({ tool: 'Edit', file_path: STORY_MAP, old_string: 'Order Placement', new_string: 'Place Order' })
+  await waitFor(called, () => checksOf(called).length > 2)
+
+  expect([checksOf(called).length, shownFailure()]).toEqual([3, ''])
+})
+
+test('a check a restart cuts off on every try shows the failure after the last try', async ($, on) => {
+  const { called, shownFailure } = chatOnCheckoutFlow(on, 100)
+  await boardRead($, called)
+
+  await $.tool.call({ tool: 'Edit', file_path: STORY_MAP, old_string: 'Order Placement', new_string: 'Place Order' })
+  await waitFor(called, () => shownFailure() !== '')
+
+  expect([checksOf(called).length > 1, shownFailure()]).toEqual([true, `The graph rules did not run on ${STORY_MAP}: ${CUT_OFF}`])
 })

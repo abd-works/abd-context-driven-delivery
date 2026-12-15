@@ -1,0 +1,36 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-09T20:23:26.700195+00:00",
+  "prompts": [
+    {
+      "id": "666dc6d03dd0",
+      "text": "Start only once the cdd MCP tools work again and the saving issues and the JSON refactor of how knowledge graphs are written through MCP tools are done. Turn the accepted Increment 3 sketch (.context/main-sketch.md) into real artifacts: /actions-generate stories-story-map clean-engineering-modules stories-scenarios clean-engineering-model session=.sessions/main/session.json format=drawio,markdown overlays=cdd_architecture",
+      "steps": [
+        {
+          "text": "Read the sketch, story map rules and template",
+          "state": "done"
+        },
+        {
+          "text": "Add the new stories to the story map",
+          "state": "done"
+        },
+        {
+          "text": "Write the modules from the sketch",
+          "state": "in_progress"
+        },
+        {
+          "text": "Write the scenarios for the new stories",
+          "state": "pending"
+        },
+        {
+          "text": "Write the class model from the sketch",
+          "state": "pending"
+        },
+        {
+          "text": "Show the changes for review",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

@@ -7,7 +7,9 @@ import copy
 from typing import TYPE_CHECKING, Iterable
 
 if TYPE_CHECKING:
+    from harness.graph.earlier_reads import EarlierReads
     from harness.graph.graph import Node
+    from harness.graph.rule_reach import ChangeSoFar
     from harness.graph.violation import Finding
     from harness.graph.rule_context import RuleCheckContext
     from harness.guidance.guidance import PracticeGuidance
@@ -45,13 +47,32 @@ class PracticeGraphRule:
     the paths alone cannot answer. A judged rule of scope ``all`` lists its candidates in those paths on every validate,
     and over the rest of the working copy only when the validate asks for the judged pass."""
 
-    reads_facts: frozenset[str] | None = None
-    """The facts a check over the whole practice (check_practice) reads on the practice's nodes, beside which nodes of
-    its node types there are. A refresh runs the check again only when one of these facts changed, or a node of its types
-    came, went or moved (*RuleReach*), and every node keeps what it found there before otherwise. None, which every check
-    keeps unless it declares its facts, for a check that reads more, such as the edges between nodes or another
-    practice's nodes, and for one that also checks node by node (check), whose findings there the node rules renew: a
-    refresh runs it again every time."""
+    reads: EarlierReads | None = None
+    """What a check over the whole practice reads of the practice it checks, in the words a practice declares what it
+    reads of the practices it reads after (*EarlierReads*): the facts of its nodes, the kinds of edge whose ends and
+    whose facts it reads, and the kinds of file whose lines it reads, beside which nodes there are with their names,
+    types, files and identities. A check that declares it runs again on a refresh only when what the refresh changed in
+    the practice (*ChangeSoFar*) reaches it (``changed_by``), and a node read again under the identity of one the
+    refresh dropped keeps what the check found there, its lines moved with it: a statement added to a body moves every
+    line below it, and running the checks over the whole practice again for that took most of a second (card
+    2f5349326f11). None, the default, for a check that reads more, such as another practice's nodes, or that also checks
+    node by node (``check``), whose findings there the node rules renew: a refresh runs it again every time."""
+
+    def changed_by(self, change: ChangeSoFar, practice: PracticeGuidance) -> bool:
+        """Whether change, what a refresh changed in practice, reaches what the check declares it reads there; always for
+        a check that declares nothing (``reads``)."""
+        return self.reads is None or self.reads.changed_by(change, frozenset())
+
+    @property
+    def checks_whole_practice(self) -> bool:
+        """Whether the check runs over the whole practice (``check_practice``), whose findings on a node can change when
+        any node of the practice changes."""
+        return type(self).check_practice is not PracticeGraphRule.check_practice
+
+    @property
+    def checks_each_node(self) -> bool:
+        """Whether the check finds anything node by node (``check``), beside or instead of over the whole practice."""
+        return type(self).check is not PracticeGraphRule.check
 
     @property
     def how_decided(self) -> str:

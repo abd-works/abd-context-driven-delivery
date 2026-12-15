@@ -1,0 +1,42 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:27:19.381588+00:00",
+  "prompts": [
+    {
+      "id": "37f0221e966c",
+      "text": "Validate and commit this run's canvas work once the person accepts it: the story map and thin slice (md + drawio), work_in_a_session_story.test.md, show_failure_icon_in_status_row_story.test.md, choose_panes_to_show_story.test.md, ux.json, GuidancePage.dc.html and design canvas version 5, committed with --only.",
+      "steps": [
+        {
+          "text": "Validate stories-scenarios and stories-story-map on the changed files",
+          "state": "pending"
+        },
+        {
+          "text": "Wait for the person's acceptance",
+          "state": "pending"
+        },
+        {
+          "text": "git commit --only the listed paths, then push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person accepted the ABD restyle of card 4249e9da5ee9 ('yes that looks much better', on Render Practice Graph In Practice Explorer's Knowledge Graph pane). GuidancePage.dc.html also holds Mockup's not-yet-accepted Track Changes, File Explorer and Story Explorer redraws, so commit it with --only once those reviews are accepted too; then the reviewer reviews 4249e9da5ee9's commit.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person accepted card 730fb0ab200c's review ('yes'): the File Explorer as the Files app's tree and the callouts in See Stories And Classes Beside Content. Commit with the other accepted GuidancePage.dc.html work once the rest of that file's reviews are accepted.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person accepted card 80c572657cdc's review ('yes'): the Track Changes In Git scenes drawn as the Files app shows changes, no commit screen, and the File Explorer trees. With 4249e9da5ee9 and 730fb0ab200c accepted too, only the Story Explorer pane (828a84dc0555) is still unanswered in GuidancePage.dc.html.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] DECIDED 2026-12-10: the person accepted the merged Track And Sync Changes In Git sub-epic (card bacde9b97e2e, step 4 ticked). Commit .context/story-map.md (with its drawio and whiteboard copies) and harness/.context/ux/ux.json with --only once Scribe's step 3 validates the moved paths.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "title": "Validate and commit the canvas work once accepted"
+    }
+  ]
+}

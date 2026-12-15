@@ -1,0 +1,33 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:08:45.593251+00:00",
+  "prompts": [
+    {
+      "id": "bca93a8c401e",
+      "text": "Make a repin fast: each runtime build links its apps' npm packages from one shared store instead of installing 1.6 GB again, and the old builds are removed after the server has switched, never before",
+      "steps": [
+        {
+          "text": "Each pin links its apps' node_modules and built pages from ~/.cdd/packages/<fingerprint> with a directory junction; npm runs only for a fingerprint not kept yet (9676fc380)",
+          "state": "done"
+        },
+        {
+          "text": "Old builds are removed in a detached process, so the switch never waits on deleting files (9676fc380)",
+          "state": "done"
+        },
+        {
+          "text": "Checked: deleting a build removes only its junctions, never the shared packages",
+          "state": "done"
+        },
+        {
+          "text": "This machine is dev mode: stable serves the main checkout as it is on disk (--serve-from-checkout); vanilla installs keep copying and pinning",
+          "state": "done"
+        },
+        {
+          "text": "Time the first vanilla pin that links instead of installing",
+          "state": "in_progress"
+        }
+      ],
+      "robot": "Robot 14"
+    }
+  ]
+}

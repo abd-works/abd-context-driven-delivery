@@ -585,11 +585,18 @@ class ActionFiles:
 _RECORDED_IN_PATTERNS_FILE = "This content was generated with the {name} pattern, as `.context/patterns.md` records"
 _OVERLAID_BY_SESSION = "This session overlays the {name} pattern"
 
+# What each of a session's three areas is for, as an agent working in the session reads it.
+_AREA_PURPOSES = {
+    "primary_area_of_change": "Primary area of change, where the work is written",
+    "areas_impacted": "Areas impacted, which use the primary area, so they may change a little and are tested again",
+    "areas_depended_on": "Areas depended on, which the primary area uses",
+}
+
 
 class SessionBrief:
     """What an agent following one action's instructions is told about the session the action works in: the session
-    itself, the project root paths are named from, the session's root and where each listed practice writes
-    (``session_context``), and the rules of the patterns the work is held to with the stories the session's increment is
+    itself, the project root paths are named from, the session's root, where each listed practice writes and the areas the
+    session works in (``session_context``), and the rules of the patterns the work is held to with the stories the session's increment is
     about (``overlay_rules``). The action holds one (``action.brief``), made with it; an action made for no session is
     told nothing."""
 
@@ -666,8 +673,8 @@ class SessionBrief:
     @property
     def session_context(self) -> str:
         """The open session as an agent acting on this command needs it: its session.json, the project root paths
-        are named from, the session's root, and where each listed practice writes. The agent works from the project's
-        checkout, so every path it sees starts there; told nothing, it guesses where files go under a moved root."""
+        are named from, the session's root, where each listed practice writes, and the areas it works in. The agent works
+        from the project's checkout, so every path it sees starts there; told nothing, it guesses where files go under a moved root."""
         session = self._action.works_in
         if session is None or session.record_folder is None:
             return ""
@@ -679,11 +686,31 @@ class SessionBrief:
             f"Name paths from the project's root, {session.checkout.root.as_posix()}, or absolute.",
             f"The session's root is {session.work_root.as_posix()}.",
             *(["", "Where each listed practice writes:", *writes] if writes else []),
+            *self._area_lines(),
             "",
             "```json",
             json.dumps(session.record.fields.as_dict(), indent=2),
             "```",
         ])
+
+    def _area_lines(self) -> list[str]:
+        """Each of the session's areas that holds a node, with the paths of its nodes, and what to do with a node written
+        outside them, which the session's file lists, its check after an edit and a validate naming no file leave out;
+        none for a session that works on the whole repository."""
+        held = [(area, paths) for area, paths in self._action.works_in.filter.areas.items() if paths]
+        if not held:
+            return []
+        return [
+            "",
+            "The session's areas, as the paths of their nodes in the knowledge graph:",
+            *(f"- {_AREA_PURPOSES[area]}: {self._area_nodes(paths)}" for area, paths in held),
+            "",
+            "Work in these areas. When the work needs a node outside them, put it in one with `session.add_to_area`, or the "
+            "session's file lists, its check after an edit and a validate that names no file leave it out.",
+        ]
+
+    def _area_nodes(self, paths_by_practice: Mapping[str, list[str]]) -> str:
+        return "; ".join(f"{practice} {', '.join(f'`{path}`' for path in paths)}" for practice, paths in paths_by_practice.items())
 
     def _practice_folders(self) -> list[str]:
         """One line per listed practice the session holds, naming the folder it writes in, so the agent never guesses
@@ -782,7 +809,7 @@ class GuidanceAction:
         return self.session.graph
 
     @property
-    def operation_type(self) -> type[AgentOperation]:
+    def agent_operation_type(self) -> type[AgentOperation]:
         """Each ``@agent_tool`` of an action logs its call as the action, such as ``render``."""
         return GuidanceAgentOperation
 

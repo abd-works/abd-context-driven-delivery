@@ -16,6 +16,7 @@ from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryPar
 from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
+from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, THEN_STEPS
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
 
 if TYPE_CHECKING:
@@ -63,6 +64,18 @@ class StoryCanvasGraph:
         # Where each story's node links: its scenarios file at the heading or story call that names it, read once.
         self._links = GraphStoryLinks(self.tree)
 
+    def open_files_drawn(self) -> None:
+        """Read what the canvas draws of the stories in scope into a graph opened by names, which holds each story with
+        none of its scenarios until its files are read, so the canvas would show stories with nothing in them: the
+        scenarios files and story tests of each, then the model documents their terms link, whose classes the steps
+        open. A graph read again makes new nodes, so a canvas is drawn from a *StoryCanvasGraph* made after this."""
+        reads = self.graph.reads
+        if not reads.opened_by_names:
+            return
+        written = self.tree.stories.files_toward_each(story.path for story in self.stories_in_scope)
+        reads.open_files(written)
+        reads.open_files(self.tree.stories.files_linked_in(written))
+
     def drawn_on(self, canvas: StoryMap) -> StoryMap:
         """canvas, holding the graph's story map; stops with *StoryMapNotOnGraph* when the graph holds no epic."""
         epics = [epic for epic in self._top_epics() if self._draws(epic)]
@@ -89,13 +102,28 @@ class StoryCanvasGraph:
         return [node for node in (self.node_of(part) for part in parts) if node is not None]
 
     def shown_on(self, part: StoryNode, screens: List[Screen]) -> List[Screen]:
-        """The screens among screens, the canvas's UX map, that part's node is shown on, through its ``shownOn`` edges:
-        a screen it names, or the screen that holds a control it names, matched to the UX map's screen by the node id of
-        the graph node the screen was read or copied from, never by its name."""
+        """The screens among screens, the canvas's UX map, that part's node is shown on: a story or scenario through its
+        ``shownOn`` edges, to a screen it names or the screen that holds a control it names; a step through its
+        ``pairedOn`` edges, to the screen of each interaction whose When→Then pair holds it. Each is matched to the UX
+        map's screen by the node id of the graph node the screen was read or copied from, never by its name."""
         node = self.node_of(part)
         if node is None:
             return []
-        named = [self.graph.edges.nearest_of_type(edge.child, _SCREEN) for edge in self.graph.edges.from_parent(SHOWN_ON, node)]
+        held = [edge.child for kind in (SHOWN_ON, PAIRED_ON) for edge in self.graph.edges.from_parent(kind, node)]
+        return self._screens_of(held, screens)
+
+    def pair_ends_on(self, part: StoryNode, screens: List[Screen]) -> List[Screen]:
+        """The screens among screens with an interaction whose When→Then pair ends on part's step, its last Then: the
+        step a group of the explorer ends on, so each group is one pair and its screen's state is the pair's."""
+        node = self.node_of(part)
+        if node is None:
+            return []
+        ending = [edge.child for edge in self.graph.edges.from_parent(PAIRED_ON, node)
+                  if (thens := self.graph.edges.from_parent(THEN_STEPS, edge.child)) and thens[-1].child is node]
+        return self._screens_of(ending, screens)
+
+    def _screens_of(self, held: list, screens: List[Screen]) -> List[Screen]:
+        named = [self.graph.edges.nearest_of_type(node, _SCREEN) for node in held]
         ids = list(dict.fromkeys(screen.node_id for screen in named if screen is not None))
         return [screen for node_id in ids for screen in screens if screen.node_id == node_id]
 
@@ -113,8 +141,18 @@ class StoryCanvasGraph:
 
     @cached_property
     def class_cards(self) -> ClassCards:
-        """The class card of every class a step of the graph names or invokes, read once."""
-        return ClassCards(self.graph).read(self.tree.every_step() if self.tree is not None else [])
+        """The class card of every class a step the canvas draws names or invokes, read once: a step of a story the scope
+        reaches, or of any story when the scope links nothing."""
+        return ClassCards(self.graph).read(self._steps_drawn())
+
+    def _steps_drawn(self) -> List[Node]:
+        """Each step of a story the scope reaches, by the story's path above the step's; every step when the scope
+        links nothing."""
+        steps = self.tree.every_step() if self.tree is not None else []
+        if self._scoped_stories is None:
+            return steps
+        stories = {story.path for story in self.stories_in_scope}
+        return [step for step in steps if any("/".join(step.path.split("/")[:depth]) in stories for depth in range(1, step.path.count("/") + 1))]
 
     @cached_property
     def example_tables(self) -> ExampleTables:
@@ -133,20 +171,29 @@ class StoryCanvasGraph:
         return [link.group("path") for link in _SCOPE_LINK.finditer(self.scope)]
 
     @cached_property
+    def stories_in_scope(self) -> List[Node]:
+        """The stories the scope reaches, each once, in the order the scope links them; none when the scope links
+        nothing. Stops with *ScopeLinkReachesNothing* when a link names no epic and no increment."""
+        if not self.scope_links or self.tree is None:
+            return []
+        reached = {story.node_id: story for path in self.scope_links for story in self._stories_linked_at(path)}
+        return list(reached.values())
+
+    @cached_property
     def _scoped_stories(self) -> Optional[Set[str]]:
         """The node ids of the stories the scope reaches; none when the scope links nothing, for the whole map."""
         if not self.scope_links or self.tree is None:
             return None
-        return {story for path in self.scope_links for story in self._stories_linked_at(path)}
+        return {story.node_id for story in self.stories_in_scope}
 
-    def _stories_linked_at(self, path: str) -> List[str]:
-        """The node ids of the stories under the epic at path, or in the increment at path; stops with
-        *ScopeLinkReachesNothing* when path names neither."""
+    def _stories_linked_at(self, path: str) -> List[Node]:
+        """The stories under the epic at path, or in the increment at path; stops with *ScopeLinkReachesNothing* when
+        path names neither."""
         node = self.tree.stories.in_graph.node_at_path(path)
         if node is not None and self.tree.is_epic(node):
-            return [story.node_id for story in self._stories_within(node)]
+            return self._stories_within(node)
         if node is not None and node.type == "Increment":
-            return [edge.child.node_id for edge in self.graph.edges.from_parent("stories", node)]
+            return [edge.child for edge in self.graph.edges.from_parent("stories", node)]
         raise ScopeLinkReachesNothing(
             f"The UX map's scope links #{path}, which names no epic and no increment of the story map; link the "
             f"increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).")

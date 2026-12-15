@@ -4,15 +4,15 @@ What a person wrote around the scenarios, which no step or example holds, comes 
 story's kind, the link to the story map, the domain terms and the sentences under the story's heading, each domain
 term's link in the steps, and the realization under a Given and under a When."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory, MarkdownStoryMap
 from cdd_guidance.practices.stories.model.python.python_story_map import PythonStoryMap
 from cdd_guidance.practices.stories.model.typescript.typescript_story_map import TypeScriptStoryMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _ADD_BOOK = Path(__file__).resolve().parent / "fixtures" / "bookshop" / "story_tests" / "fill-cart" / "add-books" / "add_book_to_cart_story.test.md"
 _CHANGE_QUANTITY = _ADD_BOOK.with_name("change_cart_line_quantity_story.test.md")
@@ -33,7 +33,7 @@ _GIVEN_REALIZATION = (
 def _with_given_realization() -> Path:
     """The Add Book To Cart scenarios file with a realization under its Background's Givens, written in a folder of
     its own."""
-    written = Path(tempfile.mkdtemp()) / _ADD_BOOK.name
+    written = Path(SPEC_FOLDERS.made()) / _ADD_BOOK.name
     text = _ADD_BOOK.read_text(encoding="utf-8")
     written.write_text(text.replace(_EMPTY_CART_GIVEN, _EMPTY_CART_GIVEN + _GIVEN_REALIZATION), encoding="utf-8")
     return written
@@ -48,9 +48,18 @@ def _back_from(format: type, scenarios: Path = _ADD_BOOK) -> str:
 
 
 with description("a scenarios file written after the template") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that is rendered to Python and read back into its scenarios file"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.back = _back_from(PythonStoryMap)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should open with the front matter"):
             expect(self.back.startswith("---\nfidelity: [scenarios]\nartifact: [story-scenarios]\nformat: md\n---\n\n## Story: Add Book To Cart\n")).to(equal(True))
@@ -98,10 +107,18 @@ with description("a scenarios file written after the template") as self:
         with it("should write each examples table once"):
             expect(self.back.count("| book | Tiny Tales | 978-1 | Tiny Tales | 5 | 10 |")).to(equal(1))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 # Requested 2026-11-24: a scenarios file written after the template comes back byte for byte, its line breaks (two
 # spaces at the end of a step line), the indent before an And, its Background and its Behaviors heading included.
 with description("a scenarios file written after the template, through a code format and back") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("of a story with a Background and a realization, through Python"):
         with it("should come back as the file was written"):
             expect(_back_from(PythonStoryMap)).to(equal(_ADD_BOOK.read_text(encoding="utf-8")))
@@ -120,7 +137,13 @@ with description("a scenarios file written after the template, through a code fo
 
     with context("of a story whose Background Givens have a realization of statements, through Python"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.scenarios = _with_given_realization()
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should come back as the file was written"):
             expect(_back_from(PythonStoryMap, self.scenarios)).to(equal(self.scenarios.read_text(encoding="utf-8")))
@@ -131,3 +154,8 @@ with description("a scenarios file written after the template, through a code fo
 
         with it("should come back as the file was written"):
             expect(_back_from(TypeScriptStoryMap, self.scenarios)).to(equal(self.scenarios.read_text(encoding="utf-8")))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

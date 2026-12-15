@@ -1,0 +1,11 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:07:10.024088+00:00",
+  "prompts": [
+    {
+      "id": "87c7d121e089",
+      "text": "[decision required] [defect] Story UI scenarios are slow: the first open of a story's scenarios took about 10 s and saving an example cell about 15 s (from Bolt's walk on 3fd6ba259e91)",
+      "robot": "Rivet"
+    }
+  ]
+}

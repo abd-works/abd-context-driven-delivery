@@ -1,0 +1,122 @@
+## Story: Keep Node Edit In Change Log
+
+### Domain terms
+
+- ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ — the session's JSONL record of every edit not yet held by the saved graph and every active format, `change-log.jsonl` in the session folder, never committed
+- ++[Node Change](../../../../harness/graph/.context/change-log-persistence-model.md#nodechange)++ — one edit as the node tool that made it was called: its position in the log, the node path, the operation with its arguments, and where it came from
+- ++[Persistent Node](../../../../harness/graph/.context/change-log-persistence-model.md#persistentnode--modelnode)++ — the base node every practice's node class extends; each base edit keeps its change in the log, saves the node in the graph's JSON, and writes its own lines in every active format
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.sessions/main/plan-change-log-persistence.md` | the plan, its decisions of 2026-12-08 and its increments |
+| `harness/graph/.context/change-log-persistence-model.md` | the approved object model: *PersistentNode*, *ChangeLog*, *NodeChange*, `Graph.active_formats`, `graph.synch` |
+| commits `4d85fa9fb`, `9a45ce037`, `d2f166d87` | Observed for Stories markdown and the Story UI; every other practice and format is Intended |
+
+---
+
+## Behaviors
+
+#### Scenario: A rename is kept in the change log before the story map answers
+
+*Given* the ++story map++ holds the story *Add Book*  
+  *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ holds *4* changes
+
+```realization
+// the story map holds the story Add Book
+story = graph.node("sell-books/fill-cart/add-book")
+// the Change Log holds 4 changes
+log = graph.changes
+```
+
+*When* the **Person** renames *Add Book* to *Add One Book* in the Story UI
+
+```realization
+change = new NodeChange(5, story.read_path, "rename", {name: "Add One Book"}, UI)
+story.persist(change)
+  -> log.append(change)
+  -> story._write_json()
+  -> story._write_formats(change)
+```
+
+*Then* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ holds the rename as change *5*, made from the *UI*  
+  *And* the ++story map++ answers with the story *Add One Book* at once  
+  *And* the graph's saved JSON holds *Add One Book* once it is next saved
+
+#### Scenario Outline: Every practice keeps its node's edit in the change log
+
+*Given* the {practice} practice holds the {node}  
+*When* the **Agent** renames the {node} through its node tool  
+*Then* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ holds the rename of the {node} as its last change  
+  *And* the {practice} practice answers with the renamed {node}
+
+#### Examples
+
+| practice | node | file |
+|----------|------|------|
+| Stories | story *Add Book* | `.context/story-map.md` |
+| Clean Engineering | class *ChangeLog* | `harness/graph/.context/change-log-persistence-model.md` |
+| DDD | aggregate *Order* | `.context/domain-model.md` |
+| UX | screen *Story Map* | `.context/ux-map.md` |
+| BDD | spec *change log* | `.context/bdd-behavior.md` |
+
+#### Scenario Outline: A single node edit answers the person before its drawings are drawn
+
+*Given* the {practice} practice holds the {node} in a project the size of this repository's story map, with markdown, drawio, whiteboard and code active; the person waits for the markdown and code files the edit writes, never for a drawing  
+*When* the **Person** renames the {node} from the {view}  
+*Then* the {view} shows the renamed {node} (target: speed at most 1 s on dataset cdd-stories-every-practice)  
+  *And* the change log holds the rename before the {view} answers, the record a load replays on top of the graph's saved JSON  
+  *And* each markdown and code file holds the rename before the {view} answers, and the drawings are drawn after it, each badge yellow until its format holds the rename
+
+#### Examples
+
+| practice | node | view |
+|----------|------|------|
+| Stories | story *Add Book* | Story editor |
+| Stories | step *the cart holds one book* | Story editor |
+| Clean Engineering | class *ChangeLog* | chat's node tool |
+| DDD | aggregate *Order* | chat's node tool |
+| UX | screen *Story Map* | chat's node tool |
+| BDD | spec *change log* | chat's node tool |
+
+#### Scenario: An edit the change log cannot keep is refused and changes nothing
+
+*Given* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ file `.sessions/main/change-log.jsonl` cannot be written  
+*When* the **Person** renames *Add Book* to *Add One Book*  
+*Then* the rename is refused, naming the change log file and the error  
+  *But* the ++story map++ still holds *Add Book*  
+  *And* no format's file is written
+
+#### Scenario: A batch of 5 node edits is answered with its files written
+
+*Given* a project the size of this repository holds a scenarios file of 250 nodes and the story test code of its scenarios, with its drawings off  
+*When* the **Agent** changes 5 steps of that scenarios file in one batch  
+*Then* the answer names the place of each of the 5 edits in the change log and the files written (target: speed at most 1 s on dataset cdd-stories-250-node-scenarios-file)  
+  *And* the scenarios file and its story test code hold the 5 changed steps
+
+#### Scenario: A batch of 20 node edits is answered with its files written
+
+*Given* a project the size of this repository holds a scenarios file of 250 nodes and the story test code of its scenarios, with its drawings off  
+*When* the **Agent** changes 20 steps of that scenarios file in one batch  
+*Then* the answer names the place of each of the 20 edits in the change log and the files written (target: speed at most 3 s on dataset cdd-stories-250-node-scenarios-file)  
+  *And* the scenarios file and its story test code hold the 20 changed steps
+
+#### Scenario: A batch of 50 node edits is answered with its files written
+
+*Given* a project the size of this repository holds a scenarios file of 250 nodes and the story test code of its scenarios, with its drawings off  
+*When* the **Agent** changes 50 steps of that scenarios file in one batch  
+*Then* the answer names the place of each of the 50 edits in the change log and the files written (target: speed at most 5 s on dataset cdd-stories-250-node-scenarios-file)  
+  *And* the scenarios file and its story test code hold the 50 changed steps
+
+#### Scenario: An edit waiting behind a scenarios file changed by hand is written by a synch
+
+*Given* a project the size of this repository holds a scenarios file of 250 nodes changed by hand, and one edit of a step in it waits to be written  
+*When* the **Agent** synchs that scenarios file  
+*Then* the scenarios file holds the waiting edit and the change made by hand (target: speed at most 5 s on dataset cdd-stories-250-node-scenarios-file)
+
+#### Scenario: An edit waiting behind the story map changed by hand is written by a synch
+
+*Given* a project the size of this repository holds a story map changed by hand, and one edit of a story on it waits to be written  
+*When* the **Agent** synchs the story map  
+*Then* the story map holds the waiting edit and the change made by hand (target: speed at most 2 s on dataset cdd-story-map)

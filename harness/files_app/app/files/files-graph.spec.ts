@@ -28,7 +28,7 @@ const PRACTICES = [
   { key: 'clean_engineering', short_name: 'Clean Engineering', colour: '#2471a3' },
 ]
 
-// Seed: checkout-flow's files, as ticket.root_files answers them, the branch having changed the story map and ticket.py.
+// Seed: checkout-flow's files, as ticket.files_under_workpath answers them, the branch having changed the story map and ticket.py.
 const STORY_MAP = '.context/story-map.md'
 const TICKET_CODE = 'space/kanban/ticket.py'
 const BOARD_CODE = 'space/kanban/board.py'
@@ -110,12 +110,12 @@ class FakeFilesServer implements CddApi {
     this.release()
   }
 
-  // Holds every root_files answer back from now on, as a listing of a repository-sized root that runs for minutes does.
+  // Holds every files_under_workpath answer back from now on, as a listing of a repository-sized workpath that runs for minutes does.
   holdRootFiles(): void {
-    this.rootFilesHeld = new Promise(() => {})
+    this.workpathFilesHeld = new Promise(() => {})
   }
 
-  private rootFilesHeld: Promise<void> | null = null
+  private workpathFilesHeld: Promise<void> | null = null
 
   // Holds graph_node_ranges for the node with nodeId back until the answer it returns is called, as a slow call does.
   holdRanges(nodeId: string): () => void {
@@ -135,8 +135,8 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
     if (path.endsWith('/fidelity-files')) return {} as Result
-    if (path.endsWith('/root-files')) await this.rootFilesHeld
-    if (path.endsWith('/root-files')) return this.rootFiles() as Result
+    if (path.endsWith('/files-under-workpath')) await this.workpathFilesHeld
+    if (path.endsWith('/files-under-workpath')) return this.workpathFiles() as Result
     if (path.endsWith('/graph-trees')) return (await this.heldTrees(body.paths as string[])) as Result
     if (path.endsWith('/graph-filter-choices') && this.isChoicesAnswered) return this.choicesAnswer as Result
     if (path.endsWith('/graph-members') && this.membersAnswer !== undefined) return this.membersAnswer as Result
@@ -150,9 +150,9 @@ class FakeFilesServer implements CddApi {
     return null
   }
 
-  // The files under the root as ticket.root_files answers them for the selection: listed while a fidelity it belongs to
+  // The files under the workpath as ticket.files_under_workpath answers them for the selection: listed while a fidelity it belongs to
   // is selected, and the session's work when the branch changed it.
-  private rootFiles() {
+  private workpathFiles() {
     const listed = this.selection().fidelities
     return CHECKOUT_FLOW_FILES.map(file => ({ ...file, is_listed: file.fidelities.some(slug => listed.includes(slug)), is_session_work: file.is_changed }))
   }
@@ -207,8 +207,8 @@ class FakeFilesServer implements CddApi {
     const label = node.label ?? node.name
     const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, practice: '', source: null }
     const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
-    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, edge, children_left_out: below.length } as ExplorerEntryData
-    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, edge, children_left_out: 0 } as ExplorerEntryData
+    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length } as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0 } as ExplorerEntryData
   }
 
   private trees(paths: string[]): ExplorerEntryData[] {

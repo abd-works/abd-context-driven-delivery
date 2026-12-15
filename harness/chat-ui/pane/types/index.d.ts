@@ -54,6 +54,9 @@ export type FailureJson = object | null
 // owner writes a value, so the board reads it and shows it on this one failure line. id grows with each failure, so a
 // newer failure shows again after an older one was fixed or dismissed.
 export type QueueFailureJson = { id: number; failure: string; context: string } | null
+// The stage a chat reports its fix of the queue's failure at, as last read through failure-fix.of, with the id and words
+// of that failure; fix is null while no chat reports one, and the whole value null until the first read.
+export type QueueFailureFixJson = { id: number; failure: string; fix: { state: string; root_cause: string; note: string } | null } | null
 
 // Which of the chat bar's boxes is open above the line. closing holds the branch the active session's work is on,
 // checked out, whose work the close dialog offers to commit and push, or null. leaveChoices is what the Python Ticket
@@ -85,6 +88,16 @@ export type ChatBarViewJson = {
   // each time the box opens.
   backlogFirst: number
 }
+
+// What the prompt queue's band asks the chat bar for, as the prompt-queue plugin keeps it: the session list for robot
+// (kind session, the + on its line), or the close choices of every robot's session (kind close-choices, session per
+// robot switched on), with every step closing a ticket can take and those chosen now, as queue.close_choices_of_robots
+// answers them, empty for kind session. id grows with each ask, so an ask the chat bar answered shows no more; null
+// before the band asked anything.
+export type RobotSessionAskJson = { id: number; robot: string; kind: 'session' | 'close-choices'; choices: string[]; chosen: string[] } | null
+
+// The close choices the person toggled for the band's ask with id ask; the ask's own chosen until they toggle one.
+export type RobotLeavingJson = { ask: number; leaving: string[] }
 
 // One repository in the repos folder, as repos.siblings answers it.
 export type RepoRowJson = { name: string; path: string; branch: string; is_published: boolean; has_cdd: boolean }
@@ -121,13 +134,20 @@ declare module 'claude-code' {
       failure: FailureJson
       // The id of the prompt queue's failure that Fix or ✕ last handled, which the line no longer shows.
       handledQueueFailure: number
+      queueFailureFix: QueueFailureFixJson
+      // The failure whose message the person opened from its icon, by its words; empty while none is open.
+      openedFailure: string
+      // The failure that just arrived, by its words, and how many beats of its icon's pulse are left; none once it ends.
+      pulsingFailure: { failure: string; beats: number } | null
       chatBarView: ChatBarViewJson
+      // The id of the queue band's last robot session ask the chat bar answered, which it no longer shows.
+      answeredRobotSessionAsk: number
+      robotLeaving: RobotLeavingJson
       actionPicker: ActionPickerJson
       fidelityHelp: FidelityHelpJson
       guidance: object | null
-      // The stage, practice or format group a press is changing now, as part:name, so a second press waits for it and
-      // its chip shows the busy wheel; empty while no press is running.
-      pressedGuidance: string
+      // The presses on a stage, practice or format chip whose toggle the server has not answered yet.
+      pressesInFlight: number
       overlayChoices: OverlayChoicesJson
       busy: BusyJson
       chatTurns: ChatTurnsJson
@@ -135,12 +155,16 @@ declare module 'claude-code' {
       chatName: string
       // The check-ins with cdd failed in a row, which the bar shows once they reach ten.
       failedCheckIns: number
+      // The folder the cdd server refused this chat's calls from as naming no project, such as a desktop spare folder
+      // the chat waits in before it opens in a project, with the server's words; null while no call was refused so.
+      projectRefusal: { root: string; reason: string } | null
       // The board messages submitted to the chat that wait for its turn to end, by text: a second send of the same text
       // while one waits is not submitted again.
       waitingSubmits: string[]
     }
     'prompt-queue': {
       failure: QueueFailureJson
+      robotSessionAsk: RobotSessionAskJson
     }
   }
 }

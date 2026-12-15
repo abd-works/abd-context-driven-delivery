@@ -14,6 +14,7 @@ from cdd_guidance.practices.stories.model.example_links import ExampleLinks
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
+    from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
     from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 # The relationships the Stories schema requires of an example that lead to a model: what an example is held to only in
@@ -35,23 +36,60 @@ class ExampleObservations:
     Each is read from what every step saves with the graph and from the graph's own edges, so it is the same whichever
     other practices the graph reads."""
 
-    def __init__(self, tree: StoryTree) -> None:
+    def __init__(self, tree: StoryTree, relinked: RelinkedSteps | None = None) -> None:
+        """Over tree, relinked the steps a read links again; none for an edit, which names its own (``link_again``)."""
         self.tree = tree
         self.graph = tree.stories.graph
         self.lines = StepLines(tree)
         self._examples = ExampleLinks(tree)
+        self._relinked = relinked
 
     def link(self) -> None:
-        """Relate each step to the examples it observes. An example a Then observes through its Givens alone keeps on
-        its edge the name of each Given that names it (``through_givens``); one the step's own links name keeps none."""
+        """Relate each step the read links again (*RelinkedSteps*) to the examples it observes, and each Then one of
+        whose Givens it links again. An example a Then observes through its Givens alone keeps on its edge the name of
+        each Given that names it (``through_givens``); one the step's own links name keeps none."""
+        relinked = self._relinked
+        every = relinked.links_every_observation
+        under_givens = set() if every else self._thens_under_givens_kept_apart()
         for step in [step for step in self.tree.every_step() if self.tree.step_phase(step)]:
-            own = self._examples.of(step)
-            observed: dict[str, tuple["Node", list[str]]] = {example.node_id: (example, []) for example in own}
-            for node_id, held in self._through_givens(step, own).items():
-                observed.setdefault(node_id, held)
-            for example, givens in observed.values():
-                facts = {THROUGH_GIVENS_FACT: givens} if givens else {}
-                self.graph.edges.relate("observes", step, example, {**self.lines.named_on(step, example), **facts})
+            if every or relinked.links_observations_of(step) or id(step) in under_givens:
+                self._link_step(step)
+
+    def link_again(self, steps: list["Node"]) -> None:
+        """Relate each of steps, whose lines an edit just wrote, and each other step of their stories, since a Then
+        observes through its Givens, to the examples it observes now, and to no other."""
+        tree, index = self.tree, self.tree.stories.in_graph.edge_index
+        stories = {id(story): story for story in map(tree.story_of, steps) if story is not None}.values()
+        held = [step for story in stories for step in [*tree.background_steps(story), *(step for scenario in tree.scenarios(story) for step in tree.written_steps(scenario))]]
+        for step in {id(step): step for step in [*steps, *held]}.values():
+            index.drop_edges(index.from_parent("observes", step))
+            if tree.step_phase(step):
+                self._link_step(step)
+
+    def _thens_under_givens_kept_apart(self) -> set[int]:
+        """The Thens one of whose Givens the read links whatever it names: each Then of every scenario of the story of
+        such a Given, found from the Givens down, since a Then observes through the Givens of its scenario and of its
+        story's Background. Finding the Givens of every Then of every story instead took about 0.04 s of every refresh
+        of Stories on this repository (card 6a49c46a2354)."""
+        tree = self.tree
+        found: set[int] = set()
+        for given in self._relinked.kept_apart_nodes():
+            if not tree.is_step(given) or tree.step_phase(given) != "given":
+                continue
+            story = tree.story_of(given)
+            scenarios = tree.scenarios(story) if story is not None else [held for held in [tree.scenario_of(given)] if held is not None]
+            for scenario in scenarios:
+                found.update(id(step) for step in tree.written_steps(scenario) if tree.step_phase(step) == "then")
+        return found
+
+    def _link_step(self, step: "Node") -> None:
+        own = self._examples.of(step)
+        observed: dict[str, tuple["Node", list[str]]] = {example.node_id: (example, []) for example in own}
+        for node_id, held in self._through_givens(step, own).items():
+            observed.setdefault(node_id, held)
+        for example, givens in observed.values():
+            facts = {THROUGH_GIVENS_FACT: givens} if givens else {}
+            self.graph.edges.relate("observes", step, example, {**self.lines.named_on(step, example), **facts})
 
     def _through_givens(self, step: "Node", own: list["Node"]) -> dict[str, tuple["Node", list[str]]]:
         """The examples a Then observes through its Givens alone, by id, each with the name of each Given that names it;

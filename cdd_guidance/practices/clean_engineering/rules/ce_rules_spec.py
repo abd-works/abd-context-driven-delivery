@@ -4,7 +4,6 @@ Each fixture builds a graph, so every context builds its fixtures and pairs once
 the rule on them."""
 
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -47,6 +46,7 @@ from cdd_guidance.practices.clean_engineering.rules.rule_examples import (
     python_example_pair,
     rule_pair,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _LANGS = ("python", "typescript", "javascript")
 # A toolset whose operation takes four arguments, published as an MCP tool when its decorator is filled in.
@@ -79,9 +79,18 @@ def _named_seam_hits(root: Path, card: str, text: str, identity: NodeIdentity, s
 
 
 with description("Clean Engineering graph rules (python .examples pairs)"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("keep-operations-small-focused"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.pair = python_example_pair("keep-operations-small-focused")
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should flag faultyAsset and accept repairedAsset"):
             self.pair.check()
@@ -108,6 +117,11 @@ with description("Clean Engineering graph rules (python .examples pairs)"):
             self.pair = python_example_pair("limit-operation-parameters")
             self.three = practice_from_source(
                 """
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 export class Api {
   send(a: string, b: string, c: string): void {
     void a; void b; void c;
@@ -578,7 +592,7 @@ export class NumberExamples {
     with context("named-seam-and-constraint"):
         # Each card is written and its project read once, before the examples, which only run the rule on its node.
         with before.all:
-            self.cards = tempfile.TemporaryDirectory()
+            self.cards = SPEC_FOLDERS.temporary()
             self.bounded_context_hits = _named_seam_hits(
                 Path(self.cards.name) / "bounded-context",
                 "src/customer/.context/bounded-context.md",
@@ -605,13 +619,22 @@ export class NumberExamples {
 
 
 with description("Clean Engineering graph rules (multi-language scanner fixtures)"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("keep-operations-small-focused"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.pairs = _multilang_pairs(
                 "keep-operations-small-focused",
                 _KEEP_OPERATIONS_SMALL_FOCUSED_FAULT,
                 _KEEP_OPERATIONS_SMALL_FOCUSED_CLEAN,
             )
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should flag fault snippets in python, typescript, and javascript"):
             _check_all(self.pairs)
@@ -625,6 +648,11 @@ with description("Clean Engineering graph rules (multi-language scanner fixtures
             )
             self.jsx = practice_from_source(
                 """
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 export function SelectField({ open, options, locked }: { open: boolean; options: string[]; locked: boolean }) {
   const style = { menu: { width: 10 } };
   return (
@@ -804,12 +832,11 @@ export class CustomerProfile {
             _check_all(self.dropped_failure)
 
 
-_MODULE_CONTEXT = "# module\n"
 
 
 def _module(folder: str, files: dict[str, str]) -> dict[str, str]:
     """A module folder: its own module-context.md plus the given source files."""
-    tree = {f"{folder}/.context/module-context.md": _MODULE_CONTEXT}
+    tree = {f"{folder}/.context/module-context.md": f"# {folder}\n"}
     tree.update({f"{folder}/{name}": text for name, text in files.items()})
     return tree
 
@@ -826,8 +853,12 @@ def _markdown_class(markdown: str):
 
 
 with description("Clean Engineering graph rules (inline fault and clean fixtures)"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("hide-inner-details"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.private_field = rule_pair(
                 "hide-inner-details",
                 "class Invoice:\n    def total(self, order):\n        return sum(item.price for item in order._items)\n",
@@ -854,6 +885,11 @@ with description("Clean Engineering graph rules (inline fault and clean fixtures
                 ),
                 lang="typescript",
             )
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should flag reading another object's private field and accept asking it"):
             self.private_field.check()
@@ -1227,3 +1263,8 @@ with description("Clean Engineering graph rules (inline fault and clean fixtures
             expect(self.library_client.hits(BY_SLUG["use-explicit-dependencies"])).to(
                 equal(["Class 'Embedder' constructs 'OpenAI' inside its constructor."])
             )
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

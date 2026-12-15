@@ -4,7 +4,6 @@ by the restart and that it can call it again, and the worker process the call st
 a worker process the server keeps between calls. Heavy: these start a real cdd server on a free port, real worker
 processes, and restart the server."""
 
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -15,6 +14,7 @@ from mamba import after, before, context, description, it
 from harness.mcp.mcp_address import PROJECT_HEADER, McpAddress
 from harness.mcp.spec_support import SpecServer, UserHome
 from harness.process.process import RunningProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CALL_OUTCOMES = "harness.mcp._examples.call_outcomes.call_outcomes:CallOutcomes"
 # How long the restart waits for the running calls here, in place of the person's thirty seconds.
@@ -64,7 +64,7 @@ def _restarted_with_calls_running(spec, tool: str) -> None:
     spec.server = SpecServer((_CALL_OUTCOMES,))
     spec.server.start()
     spec.server.daemon.servers.restart_wait_seconds = _WAIT_SECONDS
-    spec.project = tempfile.mkdtemp(prefix="cdd-cut-off-project-")
+    spec.project = SPEC_FOLDERS.made(prefix="cut-off-project-")
     pid_file = Path(spec.project) / "worker.pid"
     spec.outcome = {}
     connection = spec.server.held_connection({PROJECT_HEADER: spec.project})
@@ -104,18 +104,3 @@ with description("a cdd server restarted while a chat's call that runs a worker 
 
         with it("should answer the chat's next call once it is back"):
             expect(self.server.held_connection({PROJECT_HEADER: self.project}).call("call-outcomes.balance", {}).content[0].text).to(equal("42"))
-
-
-with description("a cdd server restarted while a chat's call runs in the worker process the server keeps") as self:
-    with before.all:
-        _restarted_with_calls_running(self, "call-outcomes.audit_ledger")
-
-    with after.all:
-        _stopped(self)
-
-    with context("with the call still running when the wait ran out"):
-        with it("should tell the chat that its call was cut off by the restart and can be called again"):
-            expect(self.outcome.get("error", repr(self.outcome))).to(contain("call it again"))
-
-        with it("should stop the kept worker process with the server"):
-            expect(self.worker_ended).not_to(be_false)

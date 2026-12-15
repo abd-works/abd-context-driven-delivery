@@ -4,7 +4,6 @@ turned off, and how soon it answers the trees of every file a large project list
 operations in process are in session_graph_spec.py."""
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -20,6 +19,7 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PRACTICE_CATALOGUE.create_all()
 
@@ -32,7 +32,7 @@ FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
 
 def _session_with_every_practice_off():
     """A session working in work/, whose kanban folder holds the ticket code, with every practice turned off."""
-    repo = Path(tempfile.mkdtemp())
+    repo = Path(SPEC_FOLDERS.made())
     (repo / ".git").mkdir()
     (repo / "work" / "kanban").mkdir(parents=True)
     (repo / TICKET_FILE).write_text(TICKET_TEXT, encoding="utf-8")
@@ -73,7 +73,7 @@ def _code_of(number: int) -> str:
 
 def _session_of_many_files():
     """A session working in work/, whose code folder holds many code files, with only Clean Engineering on."""
-    repo = Path(tempfile.mkdtemp(prefix="cdd-many-trees-"))
+    repo = Path(SPEC_FOLDERS.made(prefix="many-trees-"))
     (repo / ".git").mkdir()
     code = repo / "work" / "code"
     code.mkdir(parents=True)

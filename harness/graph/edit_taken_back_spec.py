@@ -1,0 +1,215 @@
+"""An edit of several files whose cdd server is killed before it answered: the next server takes it back as it opens the
+project, so each file is as it was before the edit and the change log does not hold it (card 9e638dacde0f). Each kill is
+made here by copying the project as it is on disk at that moment, its edit then that of a process no longer there, and
+opening the copy; edit_taken_back_heavy_spec.py kills a real process."""
+
+import json
+import os
+import re
+from collections.abc import Callable
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+from expects import be_empty, contain, equal, expect
+from mamba import after, before, context, description, it
+
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
+from harness.graph.edit_in_log import EditProcess
+from harness.graph.files_of_edit import edit_whole
+from harness.process.file_swap import STAGED_SUFFIX, FileSwap
+from space.session.session_graph import SessionGraph
+
+_CARD = "work/.context/work-model.md"
+_FILES = {
+    "work/job.py": "class Job:\n    def run(self) -> None:\n        pass\n",
+    "use/first.py": "from work.job import Job\n\n\ndef first(job: Job) -> None:\n    job.run()\n",
+    "use/second.py": "from work.job import Job\n\n\ndef second(job: Job) -> None:\n    job.run()\n",
+    _CARD: "# work\n\n## Job\n\n------\n----\n+ run(): None\n",
+}
+_CHAT = "7d9f1c52-0b1e-4a55-9d57-2f3c8f1a6b10"
+# A process no longer there, whose id the system gave to this one since.
+_GONE = EditProcess(EditProcess.current().pid, "2001-01-01T00:00:00+00:00")
+# When the process no longer there staged the text of a file, before the one that has its id now started.
+_LONG_AGO = datetime(2001, 1, 1, 0, 1, tzinfo=timezone.utc).timestamp()
+
+
+class _Killed:
+    """An edit of project, and the project as it was on disk at each moment its server could be killed: before each file
+    it changes, that write kept in the log already, and once every file is changed, before the edit is answered; at_swaps
+    at the moment between, when a file's text is staged beside it and not yet swapped in."""
+
+    def __init__(self, project: EditedProject, edit: Callable[[], object]) -> None:
+        self.copies: list[EditedProject] = []
+        self.at_swaps: list[EditedProject] = []
+        texts, log = project.graph.file_texts, project.graph.changes
+        about_to_write, answered, swap_in = texts._about_to_write, log._answered, FileSwap.swap_in
+
+        def copied_before(*write: object) -> None:
+            about_to_write(*write)
+            self.copies.append(project.copied())
+
+        def copied_at_the_end(edit_made: object) -> None:
+            self.copies.append(project.copied())
+            answered(edit_made)
+
+        def copied_at_a_swap(swap: FileSwap, staged: Path) -> None:
+            if ".sessions" not in staged.parts:
+                self.at_swaps.append(project.copied())
+            swap_in(swap, staged)
+
+        with patch.object(texts, "_about_to_write", copied_before), patch.object(log, "_answered", copied_at_the_end), patch.object(FileSwap, "swap_in", copied_at_a_swap):
+            edit()
+
+
+class _NextServer:
+    """The server started on copy, whose edit is process's, as its session's chat is told what it took back."""
+
+    def __init__(self, copy: EditedProject, process: EditProcess = _GONE) -> None:
+        self.project, self.told = copy, []
+        log = _log_of(copy)
+        log.write_text(re.sub(r'"process": \[[^]]*\]', f'"process": {json.dumps([process.pid, process.started])}', log.read_text(encoding="utf-8")), encoding="utf-8")
+        for staged in copy.root.rglob(f"*{STAGED_SUFFIX}"):
+            os.utime(staged, (_LONG_AGO, _LONG_AGO))
+        with patch.object(SessionGraph, "_told", lambda _, said, context, chat="": self.told.append((chat, said))):
+            self.logged = copy.operations_logged
+        self.tree = _tree(copy.root)
+
+
+def _log_of(project: EditedProject) -> Path:
+    return next((project.root / ".sessions").rglob("change-log.jsonl"))
+
+
+def _tree(root: Path) -> dict[str, bytes]:
+    """Each file under root but its session's own, with its bytes."""
+    return {file.relative_to(root).as_posix(): file.read_bytes() for file in sorted(root.rglob("*")) if file.is_file() and ".sessions" not in file.parts}
+
+
+def _renamed() -> tuple[EditedProject, _Killed]:
+    """A project whose class a chat renames, with its code, its callers and its card."""
+    project = EditedProject(_FILES)
+    project.chat = _CHAT
+    return project, _Killed(project, lambda: project.call("ooad-class.rename", file="work/job.py", read_path="work/job", name="Task"))
+
+
+with description("an edit of several files whose server is killed before it answered"):
+    with after.all:
+        projects_closed()
+
+    with context("at any moment of it"):
+        with before.all:
+            _, self.killed = _renamed()
+            self.before = [_tree(copy.root) for copy in self.killed.copies]
+            self.kept = [_log_of(copy).read_text(encoding="utf-8") for copy in self.killed.copies]
+            self.next = [_NextServer(copy) for copy in self.killed.copies]
+            self.opened = [each.project.texts for each in self.next]
+            self.next[-1].project.call("ooad-class.rename", file="work/job.py", read_path="work/job", name="Task")
+            self.made_again = self.next[-1].project.texts
+
+        with it("should have the file's text before and after on disk in the change log before the file is written"):
+            first = [json.loads(line) for line in self.kept[0].splitlines() if '"before"' in line]
+            expect((len(first), self.before[0])).to(equal((1, {file: text.encode() for file, text in _FILES.items()})))
+
+        with it("should have every file as before the edit once the next server opened the project"):
+            expect(self.opened).to(equal([_FILES] * 5))
+
+        with it("should hold no change of it in the change log"):
+            expect([each.logged for each in self.next]).to(equal([[]] * len(self.next)))
+
+        with it("should tell the chat that asked for it, in one line, that it was not made"):
+            expect([(chat, said.count("\n")) for each in self.next for chat, said in each.told]).to(equal([(_CHAT, 0)] * len(self.next)))
+            expect(self.next[-1].told[0][1]).to(contain("the edit was not made", "use/first.py", _CARD))
+
+        with it("should be made whole when the chat makes it again"):
+            expect(self.made_again).to(equal({file: text.replace("Job", "Task") for file, text in _FILES.items()}))
+
+    # Card 92a30153e17a: what such a kill left beside a file kept the folder a module move had made for it, so the module
+    # moved again was refused: the folder was there already.
+    with context("between staging a file's text beside it and swapping it in"):
+        with before.all:
+            _, killed = _renamed()
+            self.staged = [sum(file.endswith(STAGED_SUFFIX) for file in _tree(copy.root)) for copy in killed.at_swaps]
+            self.trees = [_NextServer(copy).tree for copy in killed.at_swaps]
+
+        with it("should have every file as before the edit once the next server opened the project, and no staged text"):
+            expect(self.staged).to(equal([1] * 4))
+            expect(self.trees).to(equal([{file: text.encode() for file, text in _FILES.items()}] * 4))
+
+    with context("that discards a change waiting for a file"):
+        with before.all:
+            project = EditedProject(_FILES)
+            project.chat = _CHAT
+            with project.held_open("use/second.py"):
+                project.call("ooad-class.rename", file="work/job.py", read_path="work/job", name="Task")
+                killed = _Killed(project, lambda: project.call("graph.discard", position=1))
+            self.next = [_NextServer(copy) for copy in killed.copies]
+            self.after = project.texts
+
+        with it("should leave the change made, in the file that waited too"):
+            expect((self.after, len(self.next))).to(equal((_FILES, 5)))
+            expect([(each.project.texts, each.logged) for each in self.next]).to(equal([({file: text.replace("Job", "Task") for file, text in _FILES.items()}, ["rename"])] * len(self.next)))
+
+        with it("should tell the chat that asked for it, in one line, that it was not discarded"):
+            expect([(chat, "so it was not discarded" in said, said.count("\n")) for each in self.next for chat, said in each.told]).to(equal([(_CHAT, True, 0)] * len(self.next)))
+
+    with context("with a file a person changed before the next server started"):
+        with before.all:
+            _, killed = _renamed()
+            copy = killed.copies[-1]
+            (copy.root / "use/first.py").write_text("# mine\n", encoding="utf-8", newline="\n")
+            self.next = _NextServer(copy)
+
+        with it("should keep the person's words and put every other file back"):
+            expect(self.next.project.texts).to(equal({**_FILES, "use/first.py": "# mine\n"}))
+
+        with it("should name that file to the chat"):
+            expect(self.next.told[0][1]).to(contain("could not be put back", "first.py holds what another hand wrote there"))
+
+    with context("with a file whose line endings git changed before the next server started"):
+        with before.all:
+            _, killed = _renamed()
+            copy = killed.copies[-1]
+            file = copy.root / "use/first.py"
+            file.write_bytes(file.read_bytes().replace(b"\n", b"\r\n"))
+            self.put_back = _NextServer(copy).tree["use/first.py"]
+
+        with it("should put its text back with the line endings the file has"):
+            expect(self.put_back).to(equal(_FILES["use/first.py"].replace("\n", "\r\n").encode()))
+
+    with context("that another server, still running, makes"):
+        with before.all:
+            _, killed = _renamed()
+            copy = killed.copies[2]
+            self.left = _tree(copy.root)
+            self.next = _NextServer(copy, EditProcess.of(os.getppid()))
+
+        with it("should leave each file and the log to that server, telling nobody"):
+            expect((self.next.tree, self.next.logged, self.next.told)).to(equal((self.left, ["rename"], [])))
+
+    with context("that makes a file, takes one away and moves a folder"):
+        with before.all:
+            project = EditedProject(_FILES)
+            (project.root / "use/picture.png").write_bytes(b"\x89PNG\r\n\x1a\n\xff\x00")
+            self.before = _tree(project.root)
+            texts, root = project.graph.file_texts, project.root
+
+            def moved() -> None:
+                with edit_whole(project.graph):
+                    texts.write(root / "made/deep/new.py", ["class New:\n", "    pass\n"])
+                    texts.take_away(root / "work/job.py")
+                    for name in ("first.py", "second.py", "picture.png"):
+                        texts.move(root / "use" / name, root / "desk/use" / name)
+                    (root / "use").rmdir()
+
+            self.killed = _Killed(project, moved)
+            self.after = _tree(project.root)
+            self.next = [_NextServer(copy) for copy in self.killed.copies]
+
+        with it("should have moved every file, whatever it holds"):
+            expect((self.after["desk/use/picture.png"], "use/picture.png" in self.after)).to(equal((self.before["use/picture.png"], False)))
+
+        with it("should have every file where it was and as it was"):
+            expect([each.tree for each in self.next]).to(equal([self.before] * len(self.next)))
+
+        with it("should leave no folder it made"):
+            expect([folder for each in self.next for folder in ("made", "desk") if (each.project.root / folder).exists()]).to(be_empty)

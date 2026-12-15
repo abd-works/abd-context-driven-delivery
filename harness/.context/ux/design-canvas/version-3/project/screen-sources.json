@@ -1,0 +1,10 @@
+{
+  "fixtures/canvas-fixtures.js": {
+    "from": ".",
+    "kind": "fixtures"
+  },
+  "screens/GuidancePage.dc.html": {
+    "from": "harness/.context/ux/GuidancePage.dc.html",
+    "kind": "copy"
+  }
+}

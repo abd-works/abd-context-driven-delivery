@@ -1,14 +1,12 @@
 """A graph's changes are written to its JSON file once they stop, not with every refresh (CDR 0005, the saving
 amendment): another process that opens the file, as a restarted cdd server does, holds what the graph held, with the
-files it read again kept in the file's manifest. These examples run real builds, a real worker for a chat's call, and a
+files it read again kept in the file's manifest. These examples run real builds, a real build for a chat's call, and a
 real second process that opens the file."""
 
 import json
 import shutil
 import subprocess
 import sys
-import tempfile
-import time
 from pathlib import Path
 
 from expects import be_none, equal, expect
@@ -16,9 +14,9 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.put_off_save import QUIET_SECONDS
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _CLASSES = 4
@@ -58,7 +56,7 @@ graph.refresh([str(folder / "src" / "item_3.py")])
 
 
 def _working_copy() -> Path:
-    folder = Path(tempfile.mkdtemp(prefix="put-off-save-"))
+    folder = Path(SPEC_FOLDERS.made(prefix="put-off-save-"))
     (folder / "src").mkdir()
     for number in range(_CLASSES):
         _write(folder, f"src/item_{number}.py", f"class Item{number}:\n    pass\n")
@@ -126,7 +124,7 @@ with description("a graph whose changes are written to its file once they stop")
             with it("should hold the last refresh, reading nothing again"):
                 expect((self.opened["steps"], "sold_2" in self.opened["names"])).to(equal(([], True)))
 
-    with context("refreshed for a chat's call, in a worker"):
+    with context("refreshed for a chat's call"):
 
         with before.each:
             self.graph = _read_whole(self.folder)
@@ -135,14 +133,13 @@ with description("a graph whose changes are written to its file once they stop")
             with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
                 self.graph.refresh([str(self.folder / "src" / "item_2.py")])
             self.right_after = _saved_at(self.folder)
-            time.sleep(QUIET_SECONDS + 1.5)
             self.opened = _opened_elsewhere(self.folder)
 
         with it("should answer the call without writing the file"):
             expect(self.right_after).to(equal(self.written_at))
 
-        with it("should write the file once no change came for the quiet time, so another process reads nothing again"):
-            expect((self.opened["rebuilt"], self.opened["steps"], "sold" in self.opened["names"])).to(equal((None, [], True)))
+        with it("should leave the file to another process, which reads only the changed file again, with no whole read"):
+            expect((self.opened["rebuilt"], "sold" in self.opened["names"])).to(equal((None, True)))
 
     with context("refreshed by a process that exits without saving"):
 

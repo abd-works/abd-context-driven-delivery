@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 from pathlib import Path, PurePosixPath
 
+from harness.graph.file_lines import text_at
+
 from cdd_guidance.patterns.cdd_architecture import fact_names
 from cdd_guidance.patterns.fact_file import FactFile
 
@@ -19,6 +21,12 @@ _PARSER_CALL = re.compile(r"\b[A-Z]\w*(?:Map|Model)\(\)\.(?:parse|read_folder)\(
 # The places a practice reads its own model: its graph reading, its model, and its formats; and the tests of them.
 _READING_FOLDERS = frozenset({"model", "reading"})
 _READING_SUFFIXES = ("_formats.py", "_spec.py", ".test.py")
+
+
+def sits_where_a_practice_module_sits(path: PurePosixPath) -> bool:
+    """Whether the file at path, from the working copy's root, sits where a practice's module sits,
+    `<...>/practices/{practice}/{practice}.py`."""
+    return path.suffix == ".py" and path.parent.name == path.stem and path.parent.parent.name == "practices"
 
 
 class PracticeFile(FactFile):
@@ -35,9 +43,13 @@ class PracticeFile(FactFile):
     @property
     def node_type(self) -> str:
         """ArchPractice for a practice's module; none for any other file."""
-        path = self._path
-        is_module = path.suffix == ".py" and path.parent.name == path.stem and path.parent.parent.name == "practices"
-        return "ArchPractice" if is_module and (_PRACTICE_CLASS.search(self._source.text) or self.base_module) else ""
+        return "ArchPractice" if self.is_module and (_PRACTICE_CLASS.search(self._source.text) or self.base_module) else ""
+
+    @property
+    def is_module(self) -> bool:
+        """Whether the file sits where a practice's module sits, `<...>/practices/{practice}/{practice}.py`, which its
+        path alone says."""
+        return sits_where_a_practice_module_sits(self._path)
 
     @property
     def folder(self) -> PurePosixPath:
@@ -100,7 +112,7 @@ class PracticeFile(FactFile):
 
     def _sections_of(self, relative: str) -> list[str] | None:
         document = self._root / relative
-        return _SECTION.findall(document.read_text(encoding="utf-8", errors="replace")) if document.is_file() else None
+        return _SECTION.findall(text_at(document, errors="replace")) if document.is_file() else None
 
 
 class ModelParseFile(FactFile):

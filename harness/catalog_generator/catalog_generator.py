@@ -32,7 +32,7 @@ from harness.guidance.action_catalogue import ACTION_CATALOGUE, Action
 from harness.annotations.annotation import noCatalog
 from harness.installation.files import skill
 from harness.installation.repository_toolsets import RepositoryToolsets
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.annotations.class_folder import class_folder
 from harness.annotations.name import Name
 
@@ -356,20 +356,20 @@ class FidelityPage(DetailPage):
 
     @property
     def _template(self) -> str:
-        default_format = self.fidelity.fidelity.default_format
+        own_format = self.fidelity.fidelity.own_format
         template = FidelityTemplate(self.fidelity)
         path = template.path
         if path is None or not path.is_file():
             return (
                 '<section class="install-block fidelity-template" aria-label="Default template">'
                 "<h2>Default template</h2>"
-                f"<p>No template file for default format <code>{html.escape(default_format or 'unknown')}</code>.</p>"
+                f"<p>No template file for its own format <code>{html.escape(own_format or 'unknown')}</code>.</p>"
                 "</section>"
             )
         return (
             f'<section class="install-block fidelity-template" aria-label="Default template">'
             f"<h2>Default template</h2>"
-            f'<p class="install-hint">Default format: <code>{html.escape(default_format or "")}</code>'
+            f'<p class="install-hint">Own format: <code>{html.escape(own_format or "")}</code>'
             f' — <a href="{html.escape(self.citation.blob_url(path))}">{html.escape(template.relative_path)}</a></p>'
             f"{template.fence_html}"
             f"</section>"
@@ -684,6 +684,7 @@ class Catalog:
     def brands(self) -> dict[str, Path]:
         return self.brand.folders()
 
+    @long_call
     @mcp
     @skill
     @agent_tool

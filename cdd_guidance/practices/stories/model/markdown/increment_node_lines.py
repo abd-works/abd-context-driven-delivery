@@ -1,32 +1,38 @@
 """IncrementNodeLines. The lines a thin slice writes one increment on: its heading and everything under it up to the next
-increment's heading, which a move of the increment moves, every increment's heading numbered again in order."""
+heading as high as its own or higher, which a move of the increment moves, every increment's heading numbered again in order."""
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
 
-from cdd_guidance.practices.stories.model.markdown.map_reading import described, start_taken_out
-from cdd_guidance.practices.stories.model.markdown.thin_slice import _INCREMENT_H3, _STORIES_LABEL, NumberedIncrements
+from harness.graph.heading_node_lines import start_taken_out
+
+from cdd_guidance.practices.stories.model.markdown.map_reading import described
+from cdd_guidance.practices.stories.model.markdown.thin_slice import _STORIES_LABEL, NumberedIncrements, headings_at, increment_headings
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
+# An increment named by its number anywhere in a thin slice: its heading, or a note that mentions it.
+_MENTIONED_NUMBER = re.compile(r"\bIncrement\s+(\d+)\b", re.IGNORECASE)
+
 
 class IncrementNodeLines(NodeLines):
     """*IncrementNodeLines* are the lines a thin slice writes one increment on: its ``### Increment n: name`` heading,
-    its outcome, notes and the bullets of the stories it delivers, up to the next increment's heading or the file's
-    end. A move takes them out and puts them before another increment's heading, ending them with a blank line as an
+    its outcome, notes and the bullets of the stories it delivers, up to the next increment's heading, a section a
+    person wrote after it (``increment_headings``) or the file's end. A move takes them out and puts them before another increment's heading, ending them with a blank line as an
     increment written before another is, then numbers every heading in the order they are written
     (*NumberedIncrements*); each increment's node is put at its heading's new line."""
 
     @property
     def _span(self) -> tuple[int, int]:
-        lines = self._stripped
         start = self._node.source.start_line
+        under = increment_headings(self._stripped)
         end = start
-        while end < len(lines) and not _heads_increment(lines[end]):
+        while end < len(under) and under[end] is under[start - 1]:
             end += 1
         return start, end
 
@@ -43,24 +49,34 @@ class IncrementNodeLines(NodeLines):
 
     def taken_out(self) -> None:
         """Take out its lines, the last increment of the file taking the blank lines above it with it, so the file ends
-        as it did, and number every heading after it again in order (*NumberedIncrements*)."""
+        as it did, and number every heading in order (*NumberedIncrements*): its number stays unused, as a merged
+        increment's does, so no other increment's number changes."""
         start, end = self._span
         self._replace(start_taken_out(self._stripped, start, end), end, [])
         self._numbered()
 
     def increment_put_after(self, name: str) -> None:
-        """Put a new increment called name just after its own lines, apart from them by a blank
-        line, numbered one after its own, as the thin slice writes an increment delivering no story yet: its heading
-        and the label above its stories."""
+        """Put a new increment called name just after its own lines, apart from them by a blank line, numbered one past
+        every increment number the file writes (``_highest_number``), as the thin slice writes an increment delivering no
+        story yet: its heading and the label above its stories."""
         start, end = self._span
         apart = [""] if self._stripped[end - 1].strip() else []
-        heading = f"### Increment {self.number + 1}: {name}"
-        self._replace(end + 1, end, [*apart, heading, "", _STORIES_LABEL])
+        heading = f"### Increment {self._highest_number + 1}: {name}"
+        below = [""] if end < len(self._stripped) else []
+        self._replace(end + 1, end, [*apart, heading, "", _STORIES_LABEL, *below])
 
     @property
     def number(self) -> int:
         """The number its heading carries."""
-        return int(_INCREMENT_H3.match(self._stripped[self._node.source.start_line - 1].strip()).group(1))
+        return int(increment_headings(self._stripped)[self._node.source.start_line - 1].group(1))
+
+    @property
+    def _highest_number(self) -> int:
+        """The highest increment number the file writes, in a heading or in a note that mentions an increment merged or
+        retired, such as "Increment 15 (Track Changes In Git) is worked with this one": a new increment numbered at or
+        below it would take a number the file already uses for another."""
+        mentioned = [int(found) for line in self._stripped for found in _MENTIONED_NUMBER.findall(line)]
+        return max([self.number, *mentioned])
 
     def _numbered(self) -> None:
         """Every increment heading of the file numbered again in order; the same lines, so no node moves."""
@@ -86,17 +102,14 @@ class IncrementNodeLines(NodeLines):
         at = target - 1 if target < start else target - 1 - (end - start + 1)
         text = NumberedIncrements("".join(rest[:at] + block + rest[at:])).numbered()
         self._texts.write(self._path, text.splitlines(keepends=True))
-        self._moved(lambda line: line)
+        self._file_read_again()
         self._place_increments()
         return True
 
     def _place_increments(self) -> None:
         """Put each increment node read from this file at the line its heading is now written on."""
-        headed = {_INCREMENT_H3.match(line).group(2): at for at, line in enumerate(self._stripped, start=1) if _heads_increment(line)}
+        under = increment_headings(self._stripped)
+        headed = {under[at].group(2): at + 1 for at in headings_at(self._stripped)}
         for node in self._in_graph.nodes():
             if node.source is not None and node.source.file == self._file and node.name in headed:
                 node.source.start_line = node.source.end_line = headed[node.name]
-
-
-def _heads_increment(line: str) -> bool:
-    return bool(_INCREMENT_H3.match(line.strip()))

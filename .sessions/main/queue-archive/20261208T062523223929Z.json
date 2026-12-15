@@ -1,0 +1,28 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T06:25:23.223929+00:00",
+  "prompts": [
+    {
+      "id": "772fee76cbde",
+      "text": "Hardening: run the heavy tier and find its obvious performance problems",
+      "steps": [
+        {
+          "text": "Ran the heavy tier: 44 minutes, 20 files failed (graph_build, graph_incremental, format_alignment, session, story explorer and others)",
+          "state": "done"
+        },
+        {
+          "text": "List the slowest specs and where their time goes (clean_engineering 207 s, graph 90 s, align 44 s so far)",
+          "state": "done"
+        },
+        {
+          "text": "Sort the 20 failures into real defects and ones caused by the long-path files (#162) or a busy machine",
+          "state": "done"
+        },
+        {
+          "text": "Find the cause of each obvious slow one",
+          "state": "done"
+        }
+      ]
+    }
+  ]
+}

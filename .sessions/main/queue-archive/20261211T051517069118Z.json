@@ -1,0 +1,16 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:15:17.069118+00:00",
+  "prompts": [
+    {
+      "id": "1efc14599893",
+      "text": "[sent back] The person sent back step 5 of card [a9bb288dec97]: \"no; its just supposed to the icon no text, clikcking onthe failure con is suppost to shpow  failure dashboard eg list of failure with oicpons red, yellow, gree, bluew the full test  te root cuase e tc bot stories and UX need to be fixedthen tesxt on hover\". It asked: (written when published)",
+      "robot": "Mockup",
+      "title": "no; its just supposed to the icon no text, clikcking onthe failure con is suppost to shpow failure dashboard eg list of failure with oicpons red, yellow, gree, bluew the full test te root cuase e tc bot stories and UX need to be fixedthen tesxt on hover",
+      "refers_to": {
+        "item": "a9bb288dec97",
+        "step": 5
+      }
+    }
+  ]
+}

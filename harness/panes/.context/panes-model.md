@@ -37,7 +37,8 @@ One UI as a pane of the page: its kind, its title, the app that houses it, wheth
 
 - **Showing the Pane.** A pane is on or off, by hand or by the practices it shows.
 - **Placing the Pane.** A pane sits before or after another, takes a share of the row, or is stacked on another pane's place.
-- **Following the Parent.** A pane is the parent, or follows it while synced.
+- **Keeping Its Nodes Open.** A pane keeps the nodes open and selected in it, so a reloaded pane and the agent see them as the person left them (Increment 3).
+- **Following the Parent.** A pane is the parent, or follows it while synced: the parent puts the node a person selects on the Session, and a synced pane selects and opens the deepest node of its own practice on the Session's selection path.
 
 + Pane(layout: PaneLayout, kind: str)
 ------
@@ -74,5 +75,27 @@ One UI as a pane of the page: its kind, its title, the app that houses it, wheth
 	// an MCP tool, pane.make_parent; the pane that was the parent becomes a child
 + sync(is_synced: bool): Pane
 	// an MCP tool, pane.sync
++ filters_to_parent: bool
+	// whether a synced pane shows only the node it follows, opened with all its children
++ filter_to_parent(is_on: bool): Pane
+	// an MCP tool, pane.filter_to_parent
++ select(path: SelectionPath): Pane
+	// an MCP tool, pane.select; the parent puts the path on the Session, any other pane keeps it as its own selection
+	-> [Session](../../../space/session/.context/session-model.md#session).select
++ follow(): Pane
+	// an MCP tool, pane.follow, called on Session.after; not synced: changes nothing; the parent never follows
+	// synced: selects and opens, with all its children, the deepest node of its practice on the Session's selection path; a pane of every practice takes the selected node itself; with none of its practice on the path it selects nothing and closes every open node
+	-> [SelectionPath](../../../space/session/.context/session-model.md#selectionpath).nodes_of_practice
+
+// Keeping Its Nodes Open
++ open_nodes: list[SelectionPath]
++ selected: SelectionPath | None
++ open_node(path: SelectionPath): Pane
+	// an MCP tool, pane.open_node
++ close_node(path: SelectionPath): Pane
+	// an MCP tool, pane.close_node
++ trees(): list[NodeTree]
+	// an MCP tool, pane.trees: the Graph's trees as this pane shows them, opened by open_nodes, selected, and narrowed to the selected node while filters_to_parent; every pane view draws these
+	-> [Graph](../../../harness/graph/.context/graph-model.md#graph).trees
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter

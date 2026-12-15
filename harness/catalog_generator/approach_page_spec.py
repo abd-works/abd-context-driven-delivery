@@ -1,9 +1,8 @@
 """BDD specs for the approach page and the board drawn under its principles."""
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.catalog_generator.approach_copy import APPROACH_MARKDOWN, ApproachCopy
 from harness.catalog_generator.approach_page import ApproachGrids, ApproachPage, PrincipleBullets
@@ -11,6 +10,7 @@ from harness.catalog_generator.catalog_examples import CatalogExamples
 from harness.catalog_generator.catalog_practice import CatalogPractice
 from harness.catalog_generator.hub_board import BoardTools, HubBoard
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _HAND_EDITED_MD = """# Approach
 
@@ -43,9 +43,15 @@ HAND-EDITABLE-LIBRARY
 with description("the catalog board's stage columns"):
     with context("with approach copy for its stages"):
         with before.all:
-            path = Path(tempfile.mkdtemp()) / "cdd-approach.md"
+            self.made_all = SPEC_FOLDERS.since()
+            path = Path(SPEC_FOLDERS.made()) / "cdd-approach.md"
             path.write_text(_HAND_EDITED_MD, encoding="utf-8")
             self.html = HubBoard(ApproachGrids([], ApproachCopy.load(path).stages, CatalogExamples(None)), BoardTools()).html()
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should show each stage's chips in its column"):
             expect("ZZ-CHIP" in self.html).to(equal(True))
@@ -63,9 +69,15 @@ with description("the catalog board's stage columns"):
 with description("the approach page"):
     with context("written from hand-edited copy"):
         with before.all:
-            path = Path(tempfile.mkdtemp()) / "cdd-approach.md"
+            self.made_all = SPEC_FOLDERS.since()
+            path = Path(SPEC_FOLDERS.made()) / "cdd-approach.md"
             path.write_text(_HAND_EDITED_MD, encoding="utf-8")
-            self.html = ApproachPage(ApproachCopy.load(path), [], CatalogExamples(Path(tempfile.mkdtemp()))).body
+            self.html = ApproachPage(ApproachCopy.load(path), [], CatalogExamples(Path(SPEC_FOLDERS.made()))).body
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should show the stage copy"):
             expect("ZZ-PARA" in self.html).to(equal(True))
@@ -81,10 +93,16 @@ with description("the approach page"):
 
     with context("written from the catalog's own copy"):
         with before.all:
-            self.out = Path(tempfile.mkdtemp())
+            self.made_all = SPEC_FOLDERS.since()
+            self.out = Path(SPEC_FOLDERS.made())
             page = ApproachPage(ApproachCopy.load(APPROACH_MARKDOWN), CatalogPractice.load_all(), CatalogExamples(self.out))
             page.write_stage_example_pages()
             self.html = page.body
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should open each stage's Stories example under the Iterate and Learn diagram"):
             expect('id="approach-stage-examples"' in self.html and "approach-stage-column" in self.html).to(equal(True))
@@ -110,7 +128,7 @@ with description("the approach page"):
 
     with context("with a principle page for each principle"):
         with it("should write a coming-soon page for the practices the catalog does not hold yet"):
-            pages = ApproachPage(ApproachCopy.load(APPROACH_MARKDOWN), [], CatalogExamples(Path(tempfile.mkdtemp()))).principle_pages
+            pages = ApproachPage(ApproachCopy.load(APPROACH_MARKDOWN), [], CatalogExamples(Path(SPEC_FOLDERS.made()))).principle_pages
             expect("customer-discovery.html" in pages and "devops.html" in pages).to(equal(True))
 
 

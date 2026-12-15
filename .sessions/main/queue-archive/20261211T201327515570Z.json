@@ -1,0 +1,28 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T20:13:27.515570+00:00",
+  "prompts": [
+    {
+      "id": "f1989e3c58da",
+      "text": "[sent back] The person sent back step 1 of card [19498e0c2a24]: \"last edit - i thnk\". It asked: Autosave when the canvas loses focus, or 2 s after the last edit?",
+      "steps": [
+        {
+          "text": "Record the choice on DUMMY card 19498e0c2a24: autosave 2 s after the last edit (debounce), not on losing focus. Dummy card, so no code changes",
+          "state": "done"
+        },
+        {
+          "text": "[human review] DUMMY: autosave is now planned as 2 s after the last edit. Is a 2 s wait right, or should it be shorter or longer? \u2014 answered 2026-12-11: \"yes\"",
+          "state": "done",
+          "title": "Is a 2 s autosave wait right?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo",
+      "title": "last edit - i thnk",
+      "refers_to": {
+        "item": "19498e0c2a24",
+        "step": 1
+      }
+    }
+  ]
+}

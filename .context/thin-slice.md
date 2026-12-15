@@ -213,7 +213,7 @@ section: body
 - *Refactor Knowledge Graph App To Web Domain Access*
 - *Attach Violations To Latest Graph*
 - *Choose Where A Backlog Item Works*
-- *Choose Session And Practice Roots*
+- *Work Out Session Areas From Graph*
 - *List Ticket Context Files*
 - *Open Session Files From Details*
 - *View Files In Rich Viewer*
@@ -232,6 +232,9 @@ section: body
 - *Place Parent At Leftmost Child Stage*
 - *Show Agent's Ticket Changes On Board*
 - *Save Story Map Edit Through Domain*
+- *Edit Descriptions And Increments On Story Map*
+- *Link Story To Its Acceptance Tests*
+- *Edit Scenario Files Through Story Model*
 - *Record Code Metrics As Node Facts*
 - *Record Module Measures As Node Facts*
 - *Check Code Metrics Against Clean Engineering Limits*
@@ -388,7 +391,7 @@ section: body
 - *Generate With Overlay Rules*
 - *Validate With Overlay Rules*
 - *Place Ticket In Column*
-- *Choose Ticket Workpath And Roots*
+- *Choose Ticket Workpath And Areas*
 - *Refuse Unusable Ticket Title*
 - *Find Ticket Branch And Worktree*
 - *Protect Work When Closing Session*
@@ -437,10 +440,21 @@ section: body
 - *Send Queued Prompts To Sub-Agents*
 - *Collapse Robot Queue*
 - *Send Queued Prompts To Another Chat*
+- *Rename Robot*
+- *Keep Every Caller's Queue Change*
+- *Queue Handoff Steps On Session Start*
+- *Keep Queue Across Handoff*
+- *Stop At Human Step*
+- *Add Interruption To Working Prompt*
+- *Title Goal From Sent Message*
+- *Add Item With Its Steps*
+- *Create Bot With Its Items*
+- *Save Queue To File*
+- *Load Queue From File*
+- *Answer Queue Change With Success Only*
 - *Accept Report Violation*
 - *Comment On Report Violation*
 - *Delete File Or Folder From File Menu*
-- *Add File Or Folder To Practice*
 - *List Every File In Session Folders*
 - *Keep Folders Open In Files App*
 - *Diagnose And Align Session Formats*
@@ -491,6 +505,36 @@ section: body
 - *Clear Processed Comments*
 - *Show AI Changes As Diff*
 - *Show Changed File After Comment*
+- *Send A Dev-Lane Chat's Calls To The Dev Lane*
+- *Switch The Served Feature After Other Chats Agree*
+- *Serve Dev Lane Apps On Their Own Ports*
+- *Keep A Lane's Server Running After Its Chat Ends*
+- *Open Board Server Health Panel*
+- *Reinstall CDD Tools From Board*
+- *Start Backlog Item From Session List*
+- *Copy Task List Onto Working Prompt*
+- *Queue Sent Prompt As Running*
+- *Assign Queued Prompt To Robot*
+- *Send Prompt Step Now*
+- *Choose Repos Folder*
+- *List Repositories In Repos Folder*
+- *Open Repository In Its Own Chat*
+- *Make Project Folder A Repository*
+- *Create Work Session*
+- *Open Session In Chat*
+- *Show Open Session*
+- *Choose Session Workpath*
+- *Append Session Log*
+- *Close Work Session*
+- *Commit Checkout With Message*
+- *Push Session Branch*
+- *Merge Session Branch Into Main*
+- *Publish Session Branch To Origin Main*
+- *Open Ticket In Its Own Worktree*
+- *Open Ticket Session From Its Worktree*
+- *Choose Close Steps For Ticket Worktree*
+- *Clear Merged Worktrees*
+- *Fix Violations From Chat Bar*
 
 **Backlog items fixed in this increment** (moved to `.sessions/_complete/` or removed from the backlog on 2026-11-23):
 
@@ -503,7 +547,7 @@ section: body
 
 ### Increment 1: Decoupled And Synchronized UIs
 
-**Outcome:** every UI runs on its own as a pane under the guidance panel and follows the pane chosen to drive it: one selection, filter and fidelity across the File Explorer, the Content Viewer, the Knowledge Graph app and the practice explorers, and comments on any node, edge or part of any UI.
+**Outcome:** every UI runs on its own as a pane under the guidance panel and follows the pane chosen to drive it: one selection, filter and fidelity across the File Explorer, the Content Viewer, the Knowledge Graph app and the practice explorers, and comments on any node, edge or part of any UI. The apps draw each node through UI components shaped by the practice model, generated for the Stories practice first; and every accepted pass, action and correction is one commit whose trailers name its chats, tools, action, changed line ranges and the correction it makes, so an agent can read back what changed and a pass reverts whole.
 
 **Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
 
@@ -512,10 +556,10 @@ section: body
 - *Enable Or Disable Synchronization Across UIs*
 - *Select Parent UI To Drive Synchronization*
 - *Sync All Panes With Parent*
-- *Display Session Branch And Worktree*
+- *Select Session Branch And Worktree*
 - *Switch Session*
 - *Create Session*
-- *Add Ticket*
+- *Choose Session Workpath And Areas*
 - *Restrict Actions To Active Session*
 - *Hand Off Session*
 - *Toggle Stages*
@@ -571,30 +615,81 @@ section: body
 - *Add Comment To Node Or Edge In Any Window*
 - *Edit And Delete Comment On Node Or Edge*
 - *Send Comments To Chat As Draft*
-
-### Increment 2: Graph And Model Shaped UI Components
-
-**Outcome:** the apps draw each node through UI components shaped by the practice model, generated for the Stories practice first.
-
-**Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
-
-**Stories in this increment:**
-
+- *Warn If Formats Out Of Sync*
+- *Warn When Formats  Are Out Of Sync*
+- *See Edge Callouts Beside Node Content*
+- *See Stories And Classes Beside Content*
+- *Read Saved Story Map From Current Graph*
+- *Load Graph And Show Violations When A Session Opens*
+- *Show Failure Icon In Status Row*
+- *Open Failure From Its Icon*
+- *List Every Error From Error Icon*
+- *Define Common Healing Instructions*
+- *Define Error Specific Healing Instructions*
+- *Heal Errors With Healing Instructions*
 - *Generate Base UI Components For Stories Practice*
 - *Refactor File Explorer To Use Practice Model Shaped UI Components*
 - *Refactor Content Viewer To Use Practice Model Shaped UI Components*
 - *Refactor KG App To Use Practice Model Shaped UI Components*
 - *Edit DDD Node In Practice Explorer*
 - *Edit BDD Node In Practice Explorer*
-- *Edit Descriptions And Increments On Story Map*
-- *Link Story To Its Acceptance Tests*
-- *Edit Scenario Files Through Story Model*
-- *Commit Work*
 - *Push Work*
 - *Push Session To Main*
 - *Pull Latest*
+- *Refactor Kanban Board To Web Domain Access*
+- *Generate Base UI Components For Knowledge Graph Nodes*
+- *Keep Open Nodes On The Pane*
+- *Walk The Increment Tree*
+- *Open Any Edge In Place*
+- *Follow A Callout Across Practices*
+- *Keep A Node Comment When Its Lines Move*
+- *Comment On Lines Of A Plain File*
+- *Add An Allowed Child To A Node*
+- *Edit A Node's Allowed Properties*
+- *Show Design Canvas As A Pane*
+- *Drive The Design Canvas From Another Pane*
+- *Select A Node From A Design Canvas Screen*
+- *Record Accepted Pass Changes In Its Commit*
+- *Record Action Changes In Its Commit*
+- *Record Correction In Its Own Commit*
+- *View Changes In Panel*
+- *View Changes In Every UI*
+- *Push Change On Accept*
+- *Add File Or Folder To Area*
 
-### Increment 3: Edit And Search Context Using Graph Tools
+**Merged on 2026-12-10**, at the person's request: Increment 3 (Graph And Model Shaped UI Components) and Increment 15 (Track Changes In Git) are worked together with this increment, so their stories and notes are part of it now.
+
+**Sketched on 2026-12-09** (`.context/main-sketch.md`): the stories from *Generate Base UI Components For Knowledge Graph Nodes* down were added to the map from the Increment 3 sketch: the panes keep their open nodes and follow the parent through the session's selection path, the Content Viewer navigates along every edge of the graph, comments become their own module kept on nodes, the Knowledge Graph gains the generic node editor, and the design canvas joins the panes as the UX Mockup pane. *Open Any Edge In Place* covers the Content Viewer's callouts of every kind; the stories that open calls, classes and linked sections in place stay as its cases, since the refactor keeps what works.
+
+**Stories this increment retires:**
+
+- *Offer Correction Log Entry*
+
+### Increment 2: Deferred
+
+**Stories in this increment:**
+
+- *Choose The Lane For A Project*
+- *Mark Session Done In Stage*
+- *Choose Session Folders From Chat Bar*
+- *Test A Scenario's Thens On The Canvas*
+- *Refuse Forbidden Edits*
+- *Warn When Work Outruns Fidelity*
+- *Catch Banned Words In Markdown*
+- *Warn On Branch Mismatch*
+- *Place Element From Diagram Geometry*
+- *Write Node As Board Element*
+- *Order Board Elements Back To Front*
+- *Join Elements With Arrows*
+- *Keep Element Ids Across Renders*
+- *Connect Screens By Navigation Moves*
+- *Parse Story Map From Board*
+- *Parse Classes And Modules From Board*
+- *Load Whiteboard File Into Graph*
+- *Scan Whiteboard Layout Rules*
+- *Read Earlier E2E Runs*
+- *Round Trip Story Map Through Whiteboard*
+### Increment 4: Edit And Search Context Using Graph Tools
 
 **Outcome:** every action edits, searches and checks its output through the graph tools instead of templates, for every practice.
 
@@ -614,8 +709,17 @@ section: body
 - *Generate Documents From Nodes*
 - *Generate Typescript Components From Nodes*
 - *Generate Code From Nodes*
+- *Filter And Fold Graph In File Viewer*
+- *Open Story Scenarios Across Files*
+- *Show Rules Story Tests Break*
+- *Compute Delta Of Graph Change*
+- *Review Proposed Graph Change*
+- *Record Applied Graph Change*
+- *Save Change Into Split Saved Graph*
+- *Scan Graph Changes Over Commits*
+- *Report Often-Changed Modules Many Import*
 
-### Increment 4: Simplify And Consolidate Guideline Logic And Structure
+### Increment 5: Simplify And Consolidate Guideline Logic And Structure
 
 **Outcome:** every practice guideline is moved onto the new structure and installed from it, with base UI components for each practice.
 
@@ -640,7 +744,7 @@ section: body
 - *Refuse Hand Edit Of Practice Model File*
 - *Hand Actions The Node Tools Of Each Fidelity*
 
-### Increment 5: Robust Guideline Builder
+### Increment 6: Robust Guideline Builder
 
 **Outcome:** a person builds a guideline from context, schema, rules, formats and code, and improves it from examples and the errors they show.
 
@@ -662,7 +766,7 @@ section: body
 - *Add Examples From Existing Work*
 - *Correct Guideline From Identified Errors*
 
-### Increment 6: Repair Guidance From Mistakes
+### Increment 7: Repair Guidance From Mistakes
 
 **Outcome:** a violation is traced back to the guidance that let it happen and that guidance is fixed, a mistake and its correction are captured as a regression example, and a failed example becomes a new named rule, so each error makes every later run better.
 
@@ -674,7 +778,7 @@ section: body
 - *Improve Guidance From Mistake*
 - *Add Rule From Failed Example*
 
-### Increment 7: Enter Commands Faster
+### Increment 8: Enter Commands Faster
 
 **Outcome:** a person types a CDD command with the actions, practices, fidelities and formats offered as they go, and the chat proposes the next command and captures handoffs, corrections and decisions.
 
@@ -692,7 +796,7 @@ section: body
 - *Offer Correction Log Entry*
 - *Offer Decision Record*
 
-### Increment 8: Author Story Maps
+### Increment 9: Author Story Maps
 
 **Outcome:** the Story UI editor gets its own remaining stories: dashboard, nested lanes, the node inspector, save history, real-time sessions and AI story changes.
 
@@ -711,7 +815,7 @@ section: body
 - *Mark Story Without A Screen* (partly built: the design canvas says "No screenshot" for a screen without a picture; a story with no screen gets no frame)
 - *Open Story Explorer From Screen Frame* (built in the design canvas explorer only, not in the Story UI)
 
-### Increment 9: Finish File Manager
+### Increment 10: Finish File Manager
 
 **Outcome:** the Files app shows a session's generated work: files and folders or the graph, filtered like the files, opening and comparing several files, with comments sent to the chat.
 
@@ -724,7 +828,7 @@ section: body
 - *Test Knowledge Graph Explorer On Session Files* (partly built: the Graph app opens on the session's folder and shows violations; no spec runs on a session's files)
 - *Display Drawio File As Diagram* (partly built: the Files app shows the draw.io editor; no Source tab, no red shape for a violation, and a pressed shape does not open its lines)
 
-### Increment 10: Defect Fixing
+### Increment 11: Defect Fixing
 
 **Outcome:** the small fixes made on the release-1-2-fixes branch reach the 1.2 release: a whiteboard render ends with its board in Claude, each lane keeps its own mods, every chat loads the plugins of the approved lane, and the prompt queue holds only work, with its robots matching the chat's own background tasks.
 
@@ -738,3 +842,100 @@ section: body
 - *Queue keeps only work*: a question, an answer or a comment is answered in the chat and never queued; a message the person sends creates no card unless it is work, filed under its goal or kept as a card with a clean title
 - *Robots leave with bot mode*: leaving sub-agent mode takes every robot off the prompt queue
 - *Robots match the Claude pane's background tasks*: the robots the prompt queue shows are the background tasks the Claude pane shows for that chat
+
+### Increment 12: Change Log And Markdown
+
+**Outcome:** every edit answers at once from the change log and is never lost; markdown follows each edit for every practice, the Story UI's badges show each format's state, and a failed write or a hand edit reaches the chat.
+
+**Slicing notes:** changes Record Graph Changes and adds Write Edits To Active Formats (`.sessions/main/plan-change-log-persistence.md`). Practices in order, each green (its specs and a real run) and committed before the next: Stories, Clean Engineering, DDD, UX, BDD. A practice and format not yet built fails loudly as a failed write told to the chat, and the change log keeps the change until `graph.synch` writes it. Stories markdown and the Story UI were built on 2026-12-08 (`4d85fa9fb`, `9a45ce037`).
+
+**Stories in this increment:**
+
+- *Keep Node Edit In Change Log*
+- *Replay Change Log On Load*
+- *Write Node Edit To Markdown*
+- *Write Node Edit To Json*
+- *Tell Chat About Failed Write Or Hand Edit*
+- *Switch Format On And Synch It*
+
+**Stories this increment retires:**
+
+- *Record Applied Graph Change*
+- *Warn If Formats Out Of Sync*
+- *Warn When Formats Are Out Of Sync*
+
+### Increment 13: Drawings Follow Every Edit
+
+**Outcome:** drawio and whiteboard files follow every edit, for every practice.
+
+**Slicing notes:** drawio first, then whiteboard. Practices in order, each green (its specs and a real run) and committed before the next: Stories, Clean Engineering, DDD, UX, BDD. A practice and format not yet built fails loudly as a failed write told to the chat, and the change log keeps the change until `graph.synch` writes it.
+
+**Stories in this increment:**
+
+- *Write Node Edit To Drawio*
+- *Write Node Edit To Whiteboard*
+
+### Increment 14: Code Follows Every Edit
+
+**Outcome:** code follows every edit for every practice, and the change log is trimmed once every active format and the saved graph hold a change.
+
+**Slicing notes:** Practices in order, each green (its specs and a real run) and committed before the next: Stories, Clean Engineering, DDD, UX, BDD. A practice and format not yet built fails loudly as a failed write told to the chat, and the change log keeps the change until `graph.synch` writes it.
+
+**Stories in this increment:**
+
+- *Write Node Edit To Code*
+- *Trim Change Log Once Every Format Holds It*
+
+### Increment 15: Comment And Review Management
+
+**Outcome:** a comment made on any pane goes onto the chat's prompt queue as a card, every node shows how far the cards about it have got, and the person accepts reviews and answers decisions in one right panel.
+
+**Slicing notes:** requested on 2026-12-11 (card 3cc47c7d0ff3). Built on Comment On Any Window and on the queue band's decisions; the right panel takes no robot or card management from the band.
+
+**Stories in this increment:**
+
+- *Resolve Comment To Its Node*
+- *Queue Sent Comment As Card*
+- *Triage Comment Card To Robot*
+- *See Queue Stage Counts On Node*
+- *List Queued Cards Of Node On Hover*
+- *Open Queued Cards Of Node In Right Panel*
+- *Draw Node Status Through Common View Methods*
+- *Open Reports In One Right Panel*
+- *List Queued Cards By Robot In Right Panel*
+- *Accept Review In Right Panel*
+- *Answer Decision In Right Panel*
+- *Keep Right Panel Up To Date*
+
+### Increment 16: Hold Work To Measured Targets
+
+**Outcome:** any node of the graph can carry a target and measured facts tied to the commit they measured, checked in for good and compared across commits; the Performance overlay puts speed and memory targets on scenarios, stories and operations and proves each with a heavy budget test.
+
+**Slicing notes:** requested on 2026-12-14 (session performance-overlay). `harness/metrics` first, then the overlay on it. Clean Engineering's own measures becoming targets and measured facts is a later slice of the same stories, so it changes no limit today.
+
+**Stories in this increment:**
+
+- *Record Measured Fact For Commit*
+- *Keep Measured Facts In Repository*
+- *Check Latest Fact Against Node Target*
+- *Report Stale Measurement*
+- *Name Performance Target Where Risk Is Real*
+- *Put Target Figure In Scenario Then Step*
+- *Refuse Target Without Dataset*
+- *Record Speed Fact On Each Commit*
+- *Report Target Without Budget Test*
+- *Refuse Target Raised Without Person*
+- *Trace Missed Scenario Target To Operations*
+- *Set Operation Target From Fixed Figure*
+- *Profile Release On Throwaway Copy*
+- *Measure Memory Growth Over Many Edits*
+
+### Increment 17: Plan Queue With Strategy
+
+**Stories in this increment:**
+
+- *List Strategies*
+- *Read Strategy*
+- *Suggest Strategy For Goal*
+- *Apply Agreed Strategy*
+- *List Next Strategies*

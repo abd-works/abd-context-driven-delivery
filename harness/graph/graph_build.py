@@ -1,523 +1,402 @@
-"""GraphBuild, BuildOrder and WorkerBuild. A graph's build, run in a worker process of its own for a graph held by the
-cdd server.
+"""GraphBuild, BuildTask and BuildStep: a graph's build, run in the process that holds the graph.
 
-Every chat shares the cdd server's one interpreter. A graph build is minutes of CPU-bound Python, and run in that
-interpreter it slows the event loop until the server stops accepting connections, so a build a chat's call asks for
-runs in a worker process: the graph writes what it holds now and what to do as a *BuildOrder*, the worker reads the
-working copy into a graph of its own and runs the rules, and the graph then holds what the worker saved. The order and
-the answer are both *SavedGraph* documents, the shape ``graph.json`` keeps, so the worker's answer is what the server
-would have read back from a saved graph.
+There is one graph, in the cdd server, with no helper process (cdr/0008): a build reads the working copy, refreshes the
+files an action wrote, or runs the rules on what the graph holds, each a *BuildTask* its reads hand it.
 """
 
 from __future__ import annotations
 
-import json
-import shutil
-import tempfile
-import threading
-import weakref
-from collections.abc import Callable
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
-from harness.agent_tools.worker_process import KeptWorkerProcess
+from harness.graph.checked_texts import CHECKED_TEXTS
 from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.file_lines import BuildReads
-from harness.graph.graph_manifest import GraphManifest
-from harness.graph.load_scope import LoadScope
-from harness.graph.rule_reach import RuleReach
-from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
-from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.graph.links_owed import LinksOwed
+from harness.graph.overlays_read import OverlaysRead
+from harness.graph.earlier_reads import EarlierReads
+from harness.graph.rule_reach import ChangeSoFar, RuleReach
+from harness.graph.rules_not_run import EVERY_RULE_NOT_YET_RUN, RulesBatchNotYetRun, RulesLeft
+from harness.graph.saved_graph import SavedGraph
+from harness.graph.settled_heap import SETTLED_HEAP
+from harness.process.file_swap import FileSwap
 
 if TYPE_CHECKING:
+    from harness.graph.edge import Edge
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import PracticeGuidance
 
-# The module a worker process runs, which carries out one order.
-_WORKER_MODULE = "harness.graph.graph_worker"
-# How much of a failed worker's error output the failure names.
-_ERROR_TAIL_CHARACTERS = 4000
-# The exit code Windows gives a process ended from outside with -1, read as an unsigned number.
-_ENDED_FROM_OUTSIDE = 4294967295
-# The part of a worker build the server does itself, writing what its graph holds into the order and reading the
-# worker's answer back into its graph, is CPU-bound Python in the interpreter every chat shares. Builds take turns at
-# it, so the event loop waits for one build's turn at most, never for several builds' at once. A read that only reads
-# what the graph holds takes it too, so it never reads the graph half way through taking a worker's answer.
-SERVER_TURN = threading.Lock()
+_LOG = logging.getLogger(__name__)
+
+
+# The fewest nodes a graph holds for the heap to be settled after it is built: a collection walking a graph the size of
+# this repository's (some 11,000 story nodes) held an edit for half a second, and one of a spec's graph for nothing.
+NODES_WORTH_SETTLING = 5000
+# The most nodes refreshes read again, since the heap was last settled whole, before it is settled whole again: until
+# then the heap is settled without walking it (``SettledHeap.settle_held``), and the replaced nodes wait to be freed.
+NODES_REPLACED_WORTH_SETTLING = 20_000
+# The fewest nodes a refresh in this process reads again for the heap to be settled after it: fewer leave so little
+# outside the frozen graph that a collection walks it in milliseconds.
+NODES_READ_AGAIN_WORTH_SETTLING = 1_000
 
 
 class BuildStep(str, Enum):
     """What a build does with the graph it is given: read the working copy into it and run the rules (``read``); drop
-    the nodes of the files in scope, read those files again, and run the rules (``refresh``); or only run the rules on
-    what it holds (``check``), as a graph read back from ``graph.json`` does."""
+    the nodes of the files in scope, read those files again, and run the rules (``refresh``); only run the rules on
+    what it holds (``check``), as a graph read back from ``graph.json`` does; read the names alone, from the files in
+    scope that hold them, and run no rule (``names``); read again, over the files in scope and dropping none of their
+    nodes, the practices refreshes for edits left owing their links (``link``, *LinksOwed*), running no rule; or run the
+    rules an after-edit check's read of the files in scope left not run, a step at a time, stopping before the next step
+    while a call waits for the graph's reads (``rules``, *RulesLeft*).
+    """
 
+    NAMES = "names"
     READ = "read"
     REFRESH = "refresh"
     CHECK = "check"
-
-
-class GraphBuildFailed(RuntimeError):
-    """The worker process building a graph exited with an error, or was ended from outside before it finished, as a stop
-    of the cdd server for a repin or an install ends it: Windows reports that as -1 (4294967295), and a POSIX signal as a
-    negative code, with nothing written to its errors, so the failure says what happened rather than a bare code."""
-
-    def __init__(self, exit_code: int, errors: str) -> None:
-        super().__init__(_failure_said(exit_code, errors))
-        self.exit_code = exit_code
-        self.errors = errors
-
-
-def _failure_said(exit_code: int, errors: str) -> str:
-    """What a worker that did not finish says: that it was ended from outside, when it wrote no error and its code is
-    one an outside end gives, else its exit code and the tail of its errors."""
-    if not errors.strip() and (exit_code < 0 or exit_code == _ENDED_FROM_OUTSIDE):
-        return (f"the graph build's worker process was ended before it finished (exit {exit_code}), with no error of its "
-                "own, as a stop of the cdd server for a repin or an install ends it; run the call again once the server is back")
-    return f"the graph build's worker process exited with {exit_code}:\n{errors[-_ERROR_TAIL_CHARACTERS:]}"
-
-
-class CheckedFilesDocument(TypedDict):
-    """The checked files as an order writes them for the worker."""
-
-    paths: list[str]
-    file: str
+    LINK = "link"
+    RULES = "rules"
 
 
 class CheckedFiles:
     """The files a validate checks after a refresh, each a file or folder from a practice's source root, and the file
-    the nodes read from them are written to, as they save: the build that refreshes the graph writes it, in the worker
-    for a chat's call, so the server answering chats never serialises those nodes."""
+    the nodes read from them are written to, as they save: the build that refreshes the graph writes it. For the check after an edit
+    (edited_only) it holds the violations on those files' nodes alone, not every node a rule over the whole working copy
+    found one on (*SavedFiles*)."""
 
-    def __init__(self, paths: list[str], file: Path) -> None:
+    def __init__(self, paths: list[str], file: Path, edited_only: bool = False) -> None:
         self.paths = list(paths)
         self.file = Path(file)
-
-    @classmethod
-    def from_document(cls, document: CheckedFilesDocument | None) -> CheckedFiles | None:
-        """The checked files an order names; none when it names none."""
-        return None if document is None else cls(list(document["paths"]), Path(document["file"]))
-
-    @property
-    def document(self) -> CheckedFilesDocument:
-        return {"paths": self.paths, "file": str(self.file)}
+        self.edited_only = edited_only
 
     def write(self, graph: Graph) -> None:
-        """Write the nodes graph read from these files, the edges between them, and their violations."""
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
-
-
-class BuildTaskDocument(TypedDict):
-    """A build's task as an order writes it for the worker."""
-
-    step: str
-    saves: bool
-    checked: CheckedFilesDocument | None
-    checks: bool
+        """Write the nodes graph read from these files, the edges between them, and their violations: staged beside
+        the file and swapped in (*FileSwap*), so a process that maps it as it reads it, as ``git diff`` does, never
+        refuses the write. The text is the one written last for these files while the graph is unchanged since
+        (*CheckedTexts*)."""
+        FileSwap(self.file).write_text(CHECKED_TEXTS.text_of(graph, self.paths, self.edited_only))
 
 
 class BuildTask:
     """What one build does: its step, then whether it saves the graph it built in its folder's ``graph.json`` (saves),
-    the files a validate checks, whose nodes it writes for it (checked), whether a worker process carries it out
-    apart from the process that asks (apart), as for a call the cdd server answers for a chat, and whether it runs the
-    rules on what it read (checks). A view that shows no violations, such as the Story UI, reads without running them,
-    so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
-    order never says apart."""
+    the files a validate checks, whose nodes it writes for it (checked), whether it was asked for by a call the cdd
+    server answers for a chat (apart), and whether it
+    runs the rules on what it read (checks). A view that shows no violations, such as the Story UI, reads without running
+    them, so the rules run again only when a person asks, as a validate does."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN, links_after: bool = False, rules_left: RulesLeft | None = None) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
         self.apart = apart
         self.checks = checks
+        # What a refresh that runs the rules runs of what the graph's refreshes with none have not yet run (*RulesBatchNotYetRun*): every rule
+        # not yet run; only those of the nodes read from the files it reads, as a check after an edit runs,
+        # since the first check after a restart run every rule a catch-up not yet run and took 92 s (card 369967716e8d); or one
+        # batch of a catch-up's running in the background (card c62eddea46ce).
+        self.rules_batch = rules_batch
+        # Whether a refresh reads again only the practices its files name, as one made for an edit on a graph opened by
+        # names does, the practices that read after them owing their links until the edit answered (*LinksOwed*).
+        self.links_after = links_after
+        # The rules a rules step runs, and how far the steps before it went (*RulesLeft*); none for any other step.
+        self.rules_left = rules_left
 
-    @classmethod
-    def from_document(cls, document: BuildTaskDocument) -> BuildTask:
-        checked = CheckedFiles.from_document(document.get("checked"))
-        return cls(BuildStep(document["step"]), bool(document.get("saves")), checked, checks=bool(document.get("checks", True)))
-
-    @property
-    def document(self) -> BuildTaskDocument:
-        checked = None if self.checked is None else self.checked.document
-        return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks}
-
-
-class BuildOrderDocument(TypedDict):
-    """A build order as the server writes it for the worker: the task, the scope the worker reads (its folder, the files
-    it is limited to, and whether it stands on the whole working copy), the folder the graph is kept in, each chosen
-    practice's source root and the folders a practice that reads only some reads under, the pattern overlays and the project whose patterns they are chosen among, the graph before the step (written in, or named by the file of the worker's last answer), the
-    modules that register the practices and patterns the graph holds, the keys of the practices it holds, and the
-    manifest of what the graph is read from, which the worker saves with it."""
-
-    task: BuildTaskDocument
-    folder: str
-    named: list[str] | None
-    over_whole: bool
-    kept_in: str
-    roots: dict[str, str]
-    reads_under: dict[str, list[str]]
-    overlays: list[str]
-    patterns_project: str
-    state: GraphDocument | None
-    state_file: str
-    modules: list[str]
-    held: list[str]
-    manifest: dict[str, object] | None
-
-
-class BuildOrder:
-    """One build as a worker process carries it out, read from the document the server writes for it: the task, the
-    scope it reads (the folder the graph loads, and the edited files a load is limited to), each chosen practice's
-    source root, the pattern overlays, the graph as it is before the step, and the modules that register the practices
-    and patterns the graph holds, which the worker imports so its catalogues hold the same classes.
-
-    The graph before the step is written into the order (a *SavedGraph*), or named by the file of the worker's last
-    answer when the graph holds exactly what that answer says (its path): the server then writes no graph of its own,
-    and the worker answers a refresh with what it changed (``GraphChanges``), which is all the server reads back."""
-
-    def __init__(self, document: BuildOrderDocument) -> None:
-        self._document = document
-
-    @classmethod
-    def from_graph(cls, graph: Graph, task: BuildTask, before: SavedGraph | Path) -> BuildOrder:
-        """task as a worker carries it out on what graph is set to now, from before: the graph written in, or the file
-        that holds it."""
-        scope = graph.scope
-        return cls({
-            "task": task.document,
-            "folder": "" if scope.folder is None else str(scope.folder),
-            "named": None if scope.named is None else [str(path) for path in scope.named],
-            "over_whole": scope.over_whole,
-            "kept_in": "" if graph.kept_in is None else str(graph.kept_in),
-            "roots": {key: str(root) for key, root in graph.practices.roots_by_key.items()},
-            "reads_under": {key: [str(folder) for folder in folders] for key, folders in graph.practices.folders_read_by_key.items()},
-            "overlays": list(graph.overlays),
-            "patterns_project": "" if graph.patterns_project is None else str(graph.patterns_project),
-            "state": before.document if isinstance(before, SavedGraph) else None,
-            "state_file": str(before) if isinstance(before, Path) else "",
-            "modules": sorted({type(item).__module__ for item in [*graph.practices.held.values(), *graph.applied_patterns.patterns]}),
-            "held": sorted(graph.practices.held),
-            "manifest": None if graph.manifest is None else graph.manifest.record,
-        })
-
-    @classmethod
-    def from_text(cls, text: str) -> BuildOrder:
-        return cls(json.loads(text))
-
-    @property
-    def task(self) -> BuildTask:
-        return BuildTask.from_document(self._document["task"])
-
-    @property
-    def scope(self) -> LoadScope:
-        document = self._document
-        named = document.get("named")
-        folder = Path(document["folder"]) if document.get("folder") else None
-        return LoadScope(folder, None if named is None else [Path(path) for path in named], over_whole=bool(document.get("over_whole")))
-
-    @property
-    def kept_in(self) -> Path | None:
-        """The folder the graph is kept in, a session's own folder, where the worker saves it as the server would; none
-        for a graph no session holds, which saves in the folder it loads."""
-        named = self._document.get("kept_in")
-        return Path(named) if named else None
-
-    @property
-    def roots(self) -> dict[str, Path]:
-        """Each chosen practice's source root, by the practice's key."""
-        return {key: Path(root) for key, root in (self._document.get("roots") or {}).items()}
-
-    @property
-    def reads_under(self) -> dict[str, list[Path]]:
-        """The folders each chosen practice that reads only some reads under, by the practice's key: the worker knows
-        no session, so the order names them."""
-        return {key: [Path(folder) for folder in folders] for key, folders in (self._document.get("reads_under") or {}).items()}
-
-    @property
-    def overlays(self) -> list[str]:
-        return list(self._document.get("overlays") or [])
-
-    @property
-    def patterns_project(self) -> Path | None:
-        """The project whose patterns the graph's overlays are chosen among; none for a graph no project holds."""
-        named = self._document.get("patterns_project")
-        return Path(named) if named else None
-
-    @property
-    def modules(self) -> list[str]:
-        return list(self._document.get("modules") or [])
-
-    @property
-    def manifest(self) -> GraphManifest | None:
-        """The manifest of what the graph is read from, which the worker saves with it: the server made it, hashing the
-        files before the worker reads them. None for a graph that keeps none."""
-        record = self._document.get("manifest")
-        return None if record is None else GraphManifest.from_record(record)
-
-    def held_practices(self) -> list[PracticeGuidance]:
-        """The practices the worker's graph holds: one of each the graph the order was made for holds, made anew from
-        the practices the order's modules registered. A graph that holds none, as a session's with every practice
-        turned off does, is built by a worker's graph that holds none, never by one holding every practice."""
-        held = set(self._document.get("held") or [])
-        return [practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in held] if held else []
-
-    @property
-    def state(self) -> SavedGraph:
-        """The graph before the step: the one written into the order, else the one its state file holds, read anew
-        each time it is asked for, so a build that changes the graph it read leaves this one as it was."""
-        embedded = self._document.get("state")
-        if embedded is not None:
-            return SavedGraph.from_document(embedded)
-        return SavedGraph.from_file(Path(self._document["state_file"]))
-
-    @property
-    def state_file(self) -> str:
-        """The file of the worker's last answer the step starts from; empty when the order holds its state itself."""
-        return "" if self._document.get("state") is not None else str(self._document.get("state_file") or "")
-
-    @property
-    def answers_changes(self) -> bool:
-        """Whether the worker answers what the step changed: for a refresh of a graph the server holds as the worker's
-        last answer said, whose nodes are all plain nodes the changes can be made to."""
-        return self.task.step is BuildStep.REFRESH and self._document.get("state") is None
-
-    def changes(self, built: SavedGraph) -> GraphChanges | None:
-        """What the step changed in the graph it was given, when the order asks for it and the step kept the graph's
-        practices, roots, and overlays."""
-        return GraphChanges.between(self.state, built) if self.answers_changes else None
-
-    @property
-    def text(self) -> str:
-        return json.dumps(self._document, separators=(",", ":"))
-
-
-class HeldAnswer:
-    """The file of the last answer a worker gave one graph, while the graph holds exactly what it says. It counts every
-    change to what the graph holds: the count when the graph took the answer names the graph as it was then, and any
-    change since makes the file stale. The files live in a folder of the graph's own, removed with it."""
-
-    def __init__(self, worker: KeptWorkerProcess) -> None:
-        self._folder: Path | None = None
-        self._file: Path | None = None
-        self._revision = 0
-        self._taken_at = -1
-        self._count = 0
-        self._worker = worker
-        self._generation = -1
-
-    def changed(self) -> None:
-        """Count a change to what the graph holds."""
-        self._revision += 1
-
-    @property
-    def revision(self) -> int:
-        """The changes counted so far."""
-        return self._revision
-
-    def next_file(self) -> Path:
-        """A file of this graph's for the next worker's answer."""
-        if self._folder is None:
-            self._folder = Path(tempfile.mkdtemp(prefix="cdd-graph-answers-"))
-            weakref.finalize(self, shutil.rmtree, str(self._folder), True)
-        self._count += 1
-        return self._folder / f"answer-{self._count}.json"
-
-    def keep(self, file: Path) -> None:
-        """The graph now holds what file says; the answer it held before is no longer needed."""
-        if self._file is not None and self._file != file:
-            self._file.unlink(missing_ok=True)
-        self._file = file
-        self._taken_at = self._revision
-        self._generation = self._worker.generation
-
-    @property
-    def file(self) -> Path | None:
-        """The answer the graph holds, when it has not changed since it took it: on disk, or held in memory by the kept
-        worker that gave it, which a refresh writes no file for (#129)."""
-        if self._file is None or self._taken_at != self._revision:
-            return None
-        if self._file.is_file() or (self._worker.is_alive and self._worker.generation == self._generation):
-            return self._file
-        return None
-
-
-class WorkerBuild:
-    """One order carried out by a worker process (*WorkerProcess*), which reports its progress as it goes, writes the graph it built to the answer file it is
-    given, and, for a refresh the order asks it of, what it changed to a file of its own. The graph the order was made
-    for holds what the worker answers."""
-
-    def __init__(self, graph: Graph, worker: KeptWorkerProcess) -> None:
-        self._graph = graph
-        self._worker = worker
-
-    def carry_out(self, ordered: Callable[[], BuildOrder], answer: Path) -> None:
-        """Make the order and write it, run the worker on it, which writes the graph it built to answer, then have the
-        graph hold that graph, or take only the changes the worker answers when it answers them; ``GraphBuildFailed``
-        when the worker exits with an error, and then nothing is held and answer is gone. Making the order and holding
-        the answer each take the server's turn; the worker runs while other builds take theirs."""
-        with tempfile.TemporaryDirectory(prefix="cdd-graph-build-") as folder:
-            order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
-            with SERVER_TURN:
-                order_file.write_text(ordered().text, encoding="utf-8")
-            exit_code = self._worker.run([str(order_file), str(answer), str(changes_file), str(errors_file)])
-            if exit_code != 0:
-                answer.unlink(missing_ok=True)
-                said = errors_file.read_text(encoding="utf-8", errors="replace") if errors_file.is_file() else "the worker process ended"
-                raise GraphBuildFailed(exit_code, said)
-            with SERVER_TURN:
-                self._take_answer(answer, changes_file)
-
-    def _take_answer(self, answer: Path, changes_file: Path) -> None:
-        """Have the graph take the changes the worker answered, when it answered them, else hold the graph it built."""
-        if changes_file.is_file():
-            self._take(GraphChanges.from_text(changes_file.read_text(encoding="utf-8")))
-        else:
-            self._graph.practices.hold(SavedGraph.from_file(answer))
-
-    def _take(self, changes: GraphChanges) -> None:
-        """Change what the open practices hold as a worker's changes say: every practice's nodes first, then the edges,
-        which may cross practices, and the violations; then each changed practice's tree. The graph then holds what the
-        worker's whole answer says, without reading it back."""
-        held = self._graph.practices.held
-        changed = {held[key]: record for key, record in changes.practices.items() if key in held and not record.is_empty}
-        for practice, record in changed.items():
-            practice.reading.in_graph.restore.changes(record)
-        for practice, record in changed.items():
-            practice.reading.in_graph.restore.links(record)
-        for practice in changed:
-            practice.reading.in_graph.put_in_source_order()
-            practice.reading.in_graph.root.tree.rebuild()
+    def reading_again(self) -> BuildTask:
+        """The task that reads again, with no rules to run, the files changed while this task built."""
+        return BuildTask(BuildStep.REFRESH, apart=self.apart, checks=False, links_after=self.links_after)
 
 
 class GraphBuild:
     """The build of one graph, which the graph makes once and keeps (``graph.build``): a read of the working copy or of
     the files being edited, a refresh of the files an action wrote, or a run of the rules on what the graph holds, each
-    a *BuildTask* its reads hand it. A task that runs apart, as one for a call the cdd server answers for a chat, is
-    carried out by a worker process, and the graph then holds what the worker built: a build is minutes of CPU-bound
-    Python, and in the server's interpreter it would keep the server from answering every other chat. The graph changes
-    only once the worker answers, so a build that fails leaves it holding what it held. Any other task builds in its own
-    process. The build keeps the file of the worker's last answer and counts every change to what the graph holds, so
-    the next order names that file while the graph has not changed since."""
+    a *BuildTask* its reads hand it, each carried out in this process. It counts every change to what the graph holds
+    (``revision``), so a reading that kept something worked out from the graph knows whether it still holds."""
 
     def __init__(self, graph: Graph) -> None:
         self.graph = graph
-        # The worker that carries out this graph's builds apart, kept between them so it holds the graph it built.
-        self._worker = KeptWorkerProcess(_WORKER_MODULE)
-        weakref.finalize(self, self._worker.stop)
-        self._answer = HeldAnswer(self._worker)
-
-    def stop_worker(self) -> None:
-        """End the worker that holds this graph's last build, so a graph let go of frees the copy its worker holds at
-        once, not when the collector happens to reach it; a build asked for later starts a new one."""
-        self._worker.stop()
+        # What was last told of each file read with bytes that are not UTF-8, by its path (``_tell_not_utf8``).
+        self._not_utf8_told: dict[str, str] = {}
+        # How many changes to what the graph holds were counted so far (``revision``).
+        self._revision = 0
+        # How many nodes builds replaced since the heap was last settled whole.
+        self._replaced_since_settle = 0
+        # How many nodes the last refresh carried out in this process dropped, to read them again.
+        self._dropped = 0
+        # What the last refresh carried out in this process changed (*RuleReach*); none after any other build.
+        self._reach: RuleReach | None = None
+        self._checking = False
+        # How many changes to which nodes and edges the graph holds were counted, facts set on a node left out (``shape``).
+        self._shape = 0
+        # The overlays the last builds read, kept while the graph has not changed since (*OverlaysRead*).
+        self._overlays_read = OverlaysRead()
+        # The practices refreshes for edits left unread, whose links are made after the edit answers.
+        self.links_owed = LinksOwed()
+        # What the builds that ran no rules leave not run while an after-edit check reads its files (``rules_left_kept``).
+        self._rules_left: RulesLeft | None = None
+        # The rules stage a build of the rules step is running (``BuildStep.RULES``), whose read's change a reading asking
+        # what the refresh changed is answered with (``change_so_far``); none outside one.
+        self._rules_stage: RulesLeft | None = None
 
     def changed(self) -> None:
-        """Count a change to what the graph holds, so the file of a worker's answer stops standing for it, and the File
-        nodes of files no practice reads, whose links may reach what changed, are read again."""
-        self._answer.changed()
+        """Count a change to what the graph holds, so the File nodes of files no practice reads, whose links may reach
+        what changed, are read again."""
+        self._shape += 1
+        self.facts_changed()
+
+    def facts_changed(self) -> None:
+        """Count a change to a node's facts alone, as ``changed`` counts any change, leaving the nodes and edges the graph
+        holds as they were (``shape``)."""
+        self._revision += 1
         self.graph.documents.forget()
+
+    def setting_fact(self, node: Node, key: str, held: object, fact: object) -> None:
+        """Note, while a refresh's change is kept (*RuleReach*), that node is about to hold fact under key in place of
+        held, so a reading that asks what the refresh changed so far (``change_so_far``) sees a fact changed on a node it
+        kept."""
+        reach = self._reach
+        if reach is not None:
+            reach.setting_fact(node, key, held, fact)
+
+    @property
+    def refreshing(self) -> bool:
+        """Whether the build under way in this process is a refresh, whose reach notes what it changes (*RuleReach*)
+        until the build is done."""
+        return self._reach is not None
+
+    def facts_may_be_set_on(self, node: Node) -> bool:
+        """Whether the read under way may have set a fact on node, or on a node whose facts it answers as its own: always
+        outside a refresh, which reads everything anew; within one, when its reach noted a fact set there (*RuleReach*
+        ``facts_set_on``)."""
+        return self._reach is None or self._reach.facts_set_on(node)
+
+    def facts_set_so_far(self, practice: PracticeGuidance) -> frozenset[str]:
+        """The names of the facts a reading set to another value on a node practice held before the refresh under way,
+        so far (*RuleReach* ``facts_set_of``); none outside a refresh."""
+        return self._reach.facts_set_of(practice) if self._reach is not None else frozenset()
+
+    @property
+    def checking(self) -> bool:
+        """Whether the build under way runs the rules once it has read (``BuildTask.checks``): a reading that works out
+        what only a rule reads, such as the measures of every file of a module, works it out then alone."""
+        return self._checking
+
+    def change_so_far(self, practice: PracticeGuidance) -> ChangeSoFar | None:
+        """What the refresh under way changed in practice so far (*ChangeSoFar*); none for a whole read, which changes
+        everything."""
+        if self._reach is None:
+            return None
+        change = self._reach.so_far(practice)
+        read = None if self._rules_stage is None else self._rules_stage.changed_in(practice.key)
+        return change if read is None else read.followed_by(change)
+
+
+    @contextmanager
+    def rules_left_kept(self) -> Iterator[RulesLeft]:
+        """Keep, in the rules left answered, what each build that runs no rule leaves not run while the block runs, as an
+        after-edit check's read of its files does before its rules stage runs it (``BuildStep.RULES``)."""
+        left = self._rules_left = RulesLeft()
+        try:
+            yield left
+        finally:
+            self._rules_left = None
+
 
     @property
     def revision(self) -> int:
         """How many changes to what the graph holds were counted so far: the same count later says nothing changed."""
-        return self._answer.revision
+        return self._revision
+
+    @property
+    def shape(self) -> int:
+        """How many changes to which nodes and edges the graph holds, and where, were counted so far, a fact set on a node
+        left out: the same count later says every node and edge is the one it was, so what was worked out from them by
+        each node's identity still holds, as what the project's ways reach (*CodeReach*) does while the TDD overlay
+        records on each operation whether a test reaches it."""
+        return self._shape
 
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
-        """Carry task out on the graph's scope, from state when one is given, else from what the graph holds now; a
-        worker process carries out a task that runs apart, and every task while a chat's call is being answered on this
-        thread, whatever the task asked: a build holds the interpreter while it reads, and the cdd server answers every
-        chat with that one interpreter, so a caller that forgot to ask for a worker would stop the server answering
-        anyone (defect #113)."""
-        if task.apart or answers_a_chat():
-            self._run_apart(task, state)
-            return
+        """Carry task out on the graph's scope, from state when one is given, else from what the graph holds now, in
+        this process: there is one graph, in the cdd server, with no helper process (card baf9af6cecfc), and a graph
+        opened by names reads only the files a node opened names. A read of the whole working copy, and a refresh that
+        read a good part of the graph again, settle the heap after it (*SettledHeap*), so the edits after it are never
+        held by a collection walking the graph."""
         self._run_in_process(task, state)
+        if task.step is BuildStep.READ:
+            self.heap_settled()
+        elif task.step is BuildStep.REFRESH and self._dropped >= NODES_READ_AGAIN_WORTH_SETTLING:
+            self.heap_settled_unwalked(self._dropped)
 
-    def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> None:
-        # The worker's answer is taken into the graph's nodes, which then stand in the trees placed before it.
-        self.graph.practices.place_trees()
-        answer = self._answer.next_file()
-        WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
-        self._answer.keep(answer)
+    def heap_settled(self) -> None:
+        """Settle the heap when the graph holds enough nodes that a collection walking them would hold an edit, as after
+        a build or once a saved graph is held; a smaller graph, such as a spec's, is not worth the collection a settle
+        makes."""
+        if not self.worth_settling:
+            return
+        self._replaced_since_settle = 0
+        SETTLED_HEAP.settle()
+
+    @property
+    def worth_settling(self) -> bool:
+        """Whether the graph holds enough nodes that a collection walking them would hold an edit, so the heap is settled
+        after it is built, and once it is let go of (``SettledHeap.settle``); a spec's graph is not worth the collection."""
+        return sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values()) >= NODES_WORTH_SETTLING
+
+    def heap_settled_unwalked(self, replaced: int) -> None:
+        """Settle the heap without walking it (``SettledHeap.settle_held``) once the graph holds many new nodes: after
+        they were restored from a saved graph with the collector paused, where a whole settle held the cdd server's
+        interpreter for over a second (#210), or after a refresh in this process read them again, which otherwise left
+        them to every full collection after it, over a million objects once the map's drawings changed on disk (card
+        1fe90e0e984f). replaced, the nodes the graph held in their place, count towards the next whole settle, which
+        frees them; once more were replaced than are worth keeping, the heap is settled whole here. A smaller graph is
+        not settled, as ``heap_settled`` leaves it."""
+        if self._replaced_since_settle >= NODES_REPLACED_WORTH_SETTLING:
+            self.heap_settled()
+            return
+        if not self.worth_settling:
+            return
+        self._replaced_since_settle += replaced
+        SETTLED_HEAP.settle_held()
+
 
     def _run_in_process(self, task: BuildTask, state: SavedGraph | None) -> None:
-        with BuildReads():
+        with self.graph.files_waiting.read_here(is_heard=self.graph.files_waiting.graph is self.graph), BuildReads() as reads:
             self._build(task, state)
+        self._tell_not_utf8(reads)
 
-    def carry_out(self, order: BuildOrder, from_held: bool = False) -> SavedGraph:
-        """Carry order out on the graph, as a worker process does for a graph the cdd server holds, save it and write
-        the checked files' nodes when the order says, and answer the graph as it is then. The worker writes both, so
-        the server never serialises the graph it built a second time. It places no explorer tree: the graph that holds
-        its answer places each tree again from it, so a tree placed here would be work no one reads."""
-        graph = self.graph
-        graph.practices.places_trees = False
-        graph.scope = order.scope
-        graph.kept_in = order.kept_in
-        held = graph.practices.held
-        graph.practices.choose({held[key]: root for key, root in order.roots.items()})
-        for key, folders in order.reads_under.items():
-            held[key].reading.in_graph.reads_under = folders
-        if order.patterns_project is not None:
-            graph.use_patterns_of(order.patterns_project)
-        graph.overlays = order.overlays
-        graph.manifest = order.manifest
-        graph.schema_edges.syncs = False
-        with BuildReads():
-            self._build(order.task, None if from_held else order.state)
-            return SavedGraph.from_graph(graph)
+
+    def _tell_not_utf8(self, reads: BuildReads) -> None:
+        """Tell the graph's chat of each file reads met with bytes that are not UTF-8, by its name and once for the bytes
+        it holds: it is read with those bytes replaced, beside every other file, and nothing else would say so."""
+        new = [str(each) for path, each in reads.not_utf8.items() if self._not_utf8_told.get(path) != str(each)]
+        self._not_utf8_told |= {path: str(each) for path, each in reads.not_utf8.items()}
+        if new:
+            self.graph.failures_told.not_utf8(new)
+
 
     def _build(self, task: BuildTask, state: SavedGraph | None) -> None:
         """Carry task out in this process, from state when one is given, else from what the graph holds now."""
         if state is not None:
             self._hold(state)
-        self._carry_out(task.step, task.checks)
-        self._finish(task)
+        self._checking = task.checks
+        try:
+            self._carry_out(task)
+            self._finish(task)
+        finally:
+            self._checking = False
+            self._reach_let_go()
+
+    def _reach_let_go(self) -> None:
+        """Let go of the reach of the refresh just built, and have each open practice settle the places it keeps
+        (``PlacesHeld.settle``) and what its reading keeps for its next read (``PracticeReading.refresh_ends``), so none
+        keeps the nodes the refresh let go of once it is done: kept until the next build, the reach's nodes from before
+        and the places' nodes let go of kept the 26,000 nodes a refresh of 360 files replaced, and the 380,000 edges they
+        reach, about 270 MB, alive (card d8e1a081e014), and Clean Engineering's kept operations 11,000
+        to 13,000 more (card 8ec20655334b)."""
+        if self._reach is None:
+            return
+        self._reach = None
+        for practice in self.graph.practices.opened.values():
+            practice.reading.in_graph.places.settle()
+            practice.reading.refresh_ends()
 
     def _hold(self, saved: SavedGraph) -> None:
         self.graph.practices.hold(saved)
 
     def _finish(self, task: BuildTask) -> None:
-        if task.saves:
-            report_progress("Saving the graph")
-            self.graph.save_json()
+        """Save the graph built when task saves it, and write the checked files' nodes when it checks any. The saved
+        graph.json is only a copy of what the build holds, so a save the file refuses, as Windows refuses the swap while
+        another process holds the file open, or another holder keeps its lock past the wait (*JsonFileBusy*), is said in
+        the log and the build kept, left to be saved before the file is read or as the process ends (*PutOffSave*), so
+        the next save writes it (GitHub #194, where each refused save threw away a whole build and the next call built it
+        all again; card 09397f680bfb, where nothing then marked the file as behind)."""
+        self._saved(task)
         if task.checked is not None:
             task.checked.write(self.graph)
 
-    def _order(self, task: BuildTask, state: SavedGraph | None) -> BuildOrder:
-        """task as a worker carries it out: from state when one is given, else from what the graph holds now, which
-        is the file of the worker's last answer while the graph has not changed since it took it, so the server writes
-        no graph of its own."""
-        graph = self.graph
-        return BuildOrder.from_graph(graph, task, state if state is not None else self._answer.file or SavedGraph.from_graph(graph))
+    def _saved(self, task: BuildTask) -> None:
+        """Save the graph when task saves it. A save that wrote the file leaves no save of the graph waiting
+        (*PutOffSave*), so the server does not write the whole graph again before the file is next read or as it ends
+        (card c72051e28691); the build holds the graph's reads, so no change comes between the save and that."""
+        if not task.saves:
+            return
+        report_progress("Saving the graph")
+        saving = self.graph.reads.saving
+        try:
+            saved = self.graph.save_json()
+        except OSError as refused:
+            _LOG.warning("the graph built is kept, saved nowhere until the next save: %s", refused)
+            saving.add()
+            return
+        if saved.path:
+            saving.written()
 
-    def _carry_out(self, step: BuildStep, checks: bool = True) -> None:
+
+    def _carry_out(self, task: BuildTask) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
         a refresh first drops the nodes read from the files in scope, reads again only the practices those files can
         change, or every practice for a file that is gone (``_read_again``), then checks the node rules again only on the nodes its change reaches (*RuleReach*),
         and a rule over a whole practice everywhere when the change reaches the facts it reads, since such a rule can
         change its finding on a node no file in scope holds. A read rebuilds each practice's tree, a refresh only the
         trees of the practices its change reached. A working copy's edges are the ones its practices read; its parsed
-        objects never add schema edges of their own. A check only runs the rules on what the graph holds. The trees still
-        to place are placed first, since a reader may set or read a node's place while it reads. A step that checks
-        nothing (checks off) reads and runs no rule."""
-        self.graph.practices.place_trees()
+        objects never add schema edges of their own. A check only runs the rules on what the graph holds. A tree still to
+        place is placed when a reader first reads a node's place in it (``Node.parent``), never all of them first: the
+        first refresh after a start placed every practice's tree, about 2 s on this repository, though it read none of
+        them (card 2f5349326f11). A step that checks nothing (checks off) reads and runs no rule; a refresh runs of what the
+        rules have not yet run what rules_batch says (*RulesBatchNotYetRun*). A refresh made for an edit on a graph opened
+        by names (``links_after``) reads only the practices its files name, and the practices that read after them owe
+        their links (*LinksOwed*), which a link step reads again over the same files, dropping nothing."""
+        step = task.step
+        since = self.revision
         self.changed()
+        self._reach = None
         if step is BuildStep.CHECK:
             self._check()
             return
+        if step is BuildStep.RULES:
+            self._rules_left_run(task.rules_left, since)
+            return
         self.graph.schema_edges.syncs = False
+        if step in (BuildStep.NAMES, BuildStep.READ):
+            # Every practice is read again, so none owes its links any more.
+            self.links_owed.dropped()
+        if step is BuildStep.NAMES:
+            self._read_names()
+            return
         reach = None
         read = None
+        files = self.graph.scope.named or []
+        self._overlays_read.build_began(since, reads_files=step is not BuildStep.REFRESH or bool(files))
         if step is BuildStep.REFRESH:
-            reach = RuleReach(self.graph)
-            files = self.graph.scope.named or []
-            read = self._read_again(files, self._forget(files))
-        self._read_working_copy(reach, read, checks)
+            reach = self._reach = RuleReach(self.graph)
+            for practice in self.graph.practices.opened.values():
+                practice.reading.refresh_begins(files)
+            read = self._read_again(files, self._forget(files), task.links_after)
+        elif step is BuildStep.LINK:
+            reach = self._reach = RuleReach(self.graph)
+            read = self._owed_read_again(files)
+        self._read_working_copy(reach, read, task.checks, task.rules_batch)
+        if read is not None:
+            self.links_owed.owe([practice.key for practice in read.owed], files)
         opened = self.graph.practices.opened.values()
         self.graph.practices.rebuild_trees(None if reach is None else [practice for practice in opened if reach.changes(practice)])
+
+    def _read_names(self) -> None:
+        """Read into each open practice the names its first read holds (``PracticeReading.read_names``), each practice
+        after those it reads after, then place every tree."""
+        practices = self._in_reading_order()
+        for practice in practices:
+            practice.reading.in_graph.offer_node_types(practice.reading.node_types)
+            practice.reading.read_names()
+        for practice in practices:
+            practice.reading.in_graph.put_in_source_order()
+        self._offer_overlay_types()
+        self.graph.practices.rebuild_trees(None)
 
     def _forget(self, files: list[Path]) -> set[PracticeGuidance]:
         """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh
@@ -533,35 +412,97 @@ class GraphBuild:
             if forgotten:
                 changed.add(practice)
             dropped |= forgotten
-        lost: list[Node] = []
+        self._dropped = len(dropped)
+        lost: list[tuple[Node, Edge]] = []
         for practice in opened:
-            edges = practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
-            if any(edge.kind != LINKS for edge in edges):
+            # An edge from a node the refresh keeps into a node of a practice that carries edges stays, to be led to the
+            # node read again under its identity (``_carried``).
+            kept = practice.reading.in_graph.edge_index.drop_touching_where(dropped, lambda edge: not self._carried(practice, edge, dropped))
+            if any(edge.kind != LINKS and not self._made_by_a_later_reader(practice, edge, dropped) for edge in kept):
                 changed.add(practice)
-            lost.extend(end for edge in edges for end in (edge.parent, edge.child) if id(end) not in dropped and end.practice is not None)
-        for end in lost:
+            lost.extend((end, edge) for edge in kept for end in (edge.parent, edge.child) if id(end) not in dropped and end.practice is not None and not self._linked_from_its_parent(practice, edge, dropped))
+        for end, edge in lost:
             holder = self.graph.practices.opened.get(end.practice.key)
             if holder is not None:
-                holder.reading.in_graph.loading.lost_edge(end)
+                holder.reading.in_graph.loading.lost_edge(end, edge)
         return changed
 
-    def _read_again(self, files: list[Path], changed: set[PracticeGuidance]) -> list[PracticeGuidance]:
+    def _carried(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
+        """Whether edge, one of practice's, leads from a node the refresh kept to a node it dropped of a practice that
+        leads such edges to the node read again under the same identity (``carries_edges``), or from a node it dropped of
+        such a practice to a node it kept, of a kind the kept node's side links (``linked_from_child_kinds``); if so, the
+        edge stays where it is, the dropped node's practice keeps it to lead on, and the kept node loses it only when no
+        node holds that identity then."""
+        parent, child = edge.parent, edge.child
+        if parent.practice is None or child.practice is None or (id(parent) in dropped) == (id(child) in dropped):
+            return False
+        if id(child) in dropped:
+            if not child.practice.reading.carries_edges:
+                return False
+            child.practice.reading.in_graph.loading.carry(practice, edge)
+            return True
+        reading = parent.practice.reading
+        if not reading.carries_edges or edge.kind not in reading.linked_from_child_kinds:
+            return False
+        reading.in_graph.loading.carry(practice, edge, from_parent=True)
+        return True
+
+    def _linked_from_its_parent(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
+        """Whether edge, one of practice's that the refresh dropped, leads from a node it dropped to a node it kept, of a
+        kind linked from the file of the edge's parent, which the refresh reads again, so the kept child's file has
+        nothing to link again: a document's links (*DocumentLinks*), which the refreshed file draws again, whatever
+        practices they join, or a kind practice links between its own nodes (``linked_from_parent_kinds``). A call into
+        graph.py from a refreshed file linked graph.py again, about a second for each much-used file it called, and a
+        story map edited by hand linked again every step of the 108 story files it links, about 3 s (card 2f5349326f11)."""
+        parent, child = edge.parent, edge.child
+        if id(parent) not in dropped or id(child) in dropped:
+            return False
+        if edge.kind == LINKS:
+            return True
+        return edge.kind in practice.reading.linked_from_parent_kinds and parent.practice is practice and child.practice is practice
+
+    def _made_by_a_later_reader(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
+        """Whether edge, one of practice's that a refresh dropped, was made by the practice of its dropped end, which
+        reads after practice: a practice links its nodes to those of the practices it reads after, which are read by
+        then, as Stories links an epic to the modules its steps reach, so that practice, read again, makes it again."""
+        ends = [end for end in (edge.parent, edge.child) if id(end) in dropped and end.practice is not None and end.practice is not practice]
+        return bool(ends) and all(type(practice) in end.practice.reading.reads_after for end in ends)
+
+    def _read_again(self, files: list[Path], changed: set[PracticeGuidance], links_after: bool = False) -> PracticesReadAgain:
         """The open practices a refresh of files reads again, in reading order: each whose reading made what the refresh
         dropped (changed), each that may read one of files (``PracticeReading.may_read``), and each that reads after one
         of those, whose links to it are worked out again. Every other practice keeps what it holds, since its read would
         give it again: a refresh of a story map runs none of Clean Engineering's passes over every class (Ripple-3), and
-        a render of a drawio file never links all its code again (#127). A file that is gone reaches every practice: no
-        practice can tell by its name that it read none of it, and one may have read it into the facts of a node of
-        another file, as a module's facts name the files in its folder."""
+        a render of a drawio file never links all its code again (#127). A file that is gone reaches the practices that
+        may read a file of its name and place, as each tells by name alone (a practice that cannot tell says it may), so
+        a story test deleted since a restarted server's graph was saved reads no code again (card b9893a823107); a
+        practice may have read it into the facts of a node of another file, as a module's facts name the code files in
+        its folder, and such a practice reads a file of that name. A folder that is gone reaches every practice, since
+        what was under it is no longer there to name. With links_after, only the practices named are read, and the
+        others owe their links (``PracticesReadAgain.owed``)."""
         ordered = self._in_reading_order()
-        if any(not Path(path).exists() for path in files):
-            return ordered
+        if any(not Path(path).exists() and not Path(path).suffix for path in files):
+            return PracticesReadAgain(ordered, set(ordered))
         read: list[PracticeGuidance] = []
+        named: set[PracticeGuidance] = set()
         for practice in ordered:
             earlier = (self.graph.practices.loaded(kind) for kind in practice.reading.reads_after)
-            if practice in changed or practice.reading.may_read(files) or any(found in read for found in earlier if found is not None):
+            if practice in changed or practice.reading.may_read(files):
+                named.add(practice)
                 read.append(practice)
-        return read
+            elif any(found in read for found in earlier if found is not None):
+                read.append(practice)
+        return PracticesReadAgain(read, named, links_after)
+
+    def _owed_read_again(self, files: list[Path]) -> PracticesReadAgain:
+        """The practices that owe their links (*LinksOwed*), taken from it, in reading order, each read again over files,
+        which a refresh read for an edit: each begins a refresh of files, as it would have in that refresh, but none of
+        their nodes is dropped, since the refresh read them."""
+        owed = set(self.links_owed.taken())
+        read = [practice for practice in self._in_reading_order() if practice.key in owed]
+        for practice in read:
+            practice.reading.refresh_begins(files)
+        return PracticesReadAgain(read, set(read))
 
     def _in_reading_order(self) -> list[PracticeGuidance]:
         """The open practices, each after the practices it reads while it reads its own."""
@@ -581,37 +522,109 @@ class GraphBuild:
             place(practice)
         return ordered
 
-    def _check(self, reach: RuleReach | None = None) -> None:
+    def _check(self, reach: RuleReach | None = None, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN) -> None:
         """Put every open practice's nodes in source order, as a fresh build reads them, and run its graph rules: a rule
         that reports the first of two nodes then reports the same node whichever build read them. After a refresh, the
         node rules run again only on the nodes its change reached, and the checks over a whole practice only when it
-        reached what they read."""
+        reached what they read. It runs of what the rules have not yet run what rules_batch says (*RulesBatchNotYetRun*)."""
         opened = self.graph.practices.opened.values()
         for practice in opened:
             practice.reading.in_graph.put_in_source_order()
         for practice in opened:
-            practice.reading.in_graph.rule_run.check(reach)
+            practice.reading.in_graph.rule_run.check(reach, rules_batch)
 
-    def _read_working_copy(self, reach: RuleReach | None = None, read: list[PracticeGuidance] | None = None, checks: bool = True) -> None:
+    def _read_working_copy(self, reach: RuleReach | None = None, read: PracticesReadAgain | None = None, checks: bool = True, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN) -> None:
         """Read every open practice from the loaded folder, each after the practices it reads while it reads its own,
         or only those of read, as a refresh names them; link them once all are read, and the markdown files they read
         to the files those link to (*DocumentLinks*); put every practice's nodes in source order, so an overlay that
         records a fact from the first of several nodes, such as a spec's subject, records the one a fresh build and a
-        refresh both hold first; add the applied overlays' nodes; then run every practice's rules, when it checks."""
+        refresh both hold first; add the applied overlays' nodes, and when it checks the supplements' overlays, which
+        record only what their rules read; then run every practice's rules, when it checks."""
         graph = self.graph
         if graph.scope.folder is None:
             return
         practices = self._in_reading_order()
-        for practice in practices if read is None else read:
-            practice.reading.read()
+        # A supplement's overlay records only what its rules read, worked out over the whole graph, so a read that runs no
+        # rule, as an edit's read of its own file, leaves it for the next read that does.
+        supplements = graph.applied_patterns.supplement_overlays_of(practices) if checks else []
+        overlays = [*graph.applied_patterns.graph_overlays, *supplements]
+        if read is None:
+            for practice in practices:
+                practice.reading.read()
+        else:
+            read.read(reach, frozenset(fact for overlay in overlays for fact in overlay.writes_facts))
+        # A practice that left edges to lead on, as one whose read does not lead them itself, leads them now, so no edge
+        # keeps leading to a node the refresh dropped.
+        for practice in practices:
+            if practice.reading.in_graph.loading.carries:
+                practice.reading.in_graph.loading.carry_edges()
         DocumentLinks(graph, practices).link()
         for practice in practices:
             practice.reading.in_graph.put_in_source_order()
-        for overlay in [*graph.applied_patterns.graph_overlays, *graph.applied_patterns.supplement_overlays_of(practices)]:
+        for overlay in self._overlays_read.left_to_read(overlays):
             overlay.read(graph)
+        self._overlays_read.read(overlays, self.revision)
         self._offer_overlay_types()
         if checks:
-            self._check(reach)
+            self._check(reach, rules_batch)
+        elif reach is not None:
+            for practice in graph.practices.opened.values():
+                checks_left, nodes_left = practice.reading.in_graph.rule_run.keep_rules_not_run(reach)
+                if self._rules_left is not None:
+                    self._rules_left.add(practice.key, checks_left, nodes_left)
+                    self._rules_left.changed(practice.key, reach.so_far(practice))
+
+    def _rules_left_run(self, left: RulesLeft, since: int) -> None:
+        """Run the rules left (*RulesLeft*) a step at a time, from the step the build before stopped at: each supplement
+        overlay the read did not read, since a supplement's overlay records only what its rules read, then each
+        practice's rules on what the read left not run and the nodes read from the files in scope. Before each step but
+        the first of the build, a call waiting for the graph's reads stops it (``GraphReads.must_give_way``), so the call
+        waits out one step, not the whole check; the reads give way, and the next build takes the steps left."""
+        graph = self.graph
+        practices = self._in_reading_order()
+        self._reach = reach = RuleReach(graph)
+        # The supplements' overlays record facts over the whole graph, which every build reading files reads again.
+        self._overlays_read.build_began(since, reads_files=True)
+        self._rules_stage = left
+        try:
+            self._rules_steps_taken(practices, reach, left)
+        finally:
+            self._rules_stage = None
+            self._reached_kept(practices, reach, left)
+
+    def _rules_steps_taken(self, practices: list[PracticeGuidance], reach: RuleReach, left: RulesLeft) -> None:
+        """Take the steps of the rules stage left, from the step the build before stopped at, stopping before each but
+        the first while a call waits for the graph's reads (``_rules_left_run``)."""
+        graph = self.graph
+        steps = 0
+        for overlay in graph.applied_patterns.supplement_overlays_of(practices)[left.overlays_read:]:
+            if steps and graph.reads.must_give_way:
+                return
+            overlay.read(graph)
+            left.overlays_read += 1
+            steps += 1
+        self._offer_overlay_types()
+        for practice in practices:
+            if left.has_run(practice.key):
+                continue
+            if steps and graph.reads.must_give_way:
+                return
+            practice.reading.in_graph.rule_run.check(reach, left.batch_of(practice.key))
+            left.ran(practice.key)
+            steps += 1
+        left.finished = True
+
+    def _reached_kept(self, practices: list[PracticeGuidance], reach: RuleReach, left: RulesLeft) -> None:
+        """Keep in left what a build of the rules stage changed in each practice whose rules it did not run, as the
+        facts a supplement overlay records, and what that change reached, for the build that runs them: a supplement's
+        overlay changes the facts a rule reads, and in one build that read the files and ran the rules the reach saw it
+        (*RuleReach*). Those reached are owed until then (``PracticeRuleRun.keep_rules_not_run``)."""
+        for practice in practices:
+            if left.has_run(practice.key):
+                continue
+            left.changed(practice.key, reach.so_far(practice))
+            checks_left, nodes_left = practice.reading.in_graph.rule_run.keep_rules_not_run(reach)
+            left.add(practice.key, checks_left, nodes_left)
 
     def _offer_overlay_types(self) -> None:
         """Offer the overlay schemas' node and relationship types in the filter lists before rules run."""
@@ -622,7 +635,67 @@ class GraphBuild:
 
 
 def answers_a_chat() -> bool:
-    """Whether the call being answered on this thread is a chat's, which the cdd server marks as it answers it: a build
-    asked for then runs in a worker process, so the server keeps answering every other chat."""
+    """Whether the call being answered on this thread is a chat's, which the cdd server marks as it answers it."""
     call = CALLS_BEING_ANSWERED.current
     return call is not None and call.request.answers_a_chat
+
+
+class PracticesReadAgain:
+    """The open practices a refresh reads again, in reading order (``GraphBuild._read_again``), and those among them its
+    files name: each whose reading made what the refresh dropped, or that may read one of its files. The others are
+    read again only because they read after one of those, to work their links to it out again; such a practice keeps
+    what it holds when each practice it reads after that was read again changed nothing it reads (``_left_as_it_was``):
+    a comment added to a code file read Stories, DDD and BDD again over every story, term and spec, most of a second,
+    to link each again as it was (card 2f5349326f11)."""
+
+    def __init__(self, practices: list[PracticeGuidance], named: set[PracticeGuidance], links_after: bool = False) -> None:
+        self.practices = practices
+        self.named = named
+        # Whether only the practices named are read, those it would read for their links owing them (*LinksOwed*).
+        self.links_after = links_after
+        # The practices this read left owing their links.
+        self.owed: list[PracticeGuidance] = []
+
+    def read(self, reach: RuleReach | None, overlay_facts: frozenset[str]) -> None:
+        """Read each practice again, but one read only for those it reads after, when none of them changed; the facts
+        the graph's overlays write once every practice has read (overlay_facts) are not counted as changed. When the
+        links come after, a practice read only for its links is not read, and owes them, as does every practice that
+        reads after one that owes them."""
+        read: list[PracticeGuidance] = []
+        for practice in self.practices:
+            if practice in self.named:
+                practice.reading.read()
+                read.append(practice)
+            elif reach is None or not self._left_as_it_was(practice, reach, read, overlay_facts) or self._reads_after_owed(practice):
+                self._read_or_owed(practice, read)
+
+    def _read_or_owed(self, practice: PracticeGuidance, read: list[PracticeGuidance]) -> None:
+        """Read practice again for its links, or note that it owes them when the links come after."""
+        if self.links_after:
+            self.owed.append(practice)
+            return
+        practice.reading.read()
+        read.append(practice)
+
+    def _reads_after_owed(self, practice: PracticeGuidance) -> bool:
+        """Whether practice reads after a practice that owes its links, so its own links to it wait with them."""
+        return any(type(owing) in practice.reading.reads_after for owing in self.owed)
+
+    def _left_as_it_was(self, practice: PracticeGuidance, reach: RuleReach, read: list[PracticeGuidance], overlay_facts: frozenset[str]) -> bool:
+        """Whether the refresh changed nothing practice reads of each practice it reads after that was read again, as
+        practice declares what it reads there (``PracticeReading.reads_of_earlier``, *EarlierReads*): what practice links
+        to it is then what it linked, so its read would give it again. An edge between the two practices' nodes that came
+        or went, as one practice links to a node of the other that the refresh dropped and no practice carries to the node
+        read again, is made by practice's read, so it reads again (card 2f5349326f11)."""
+        if reach.facts_set_in(practice):
+            # A reading set a fact on a node of practice, or on one whose facts a node of practice answers as its own, as
+            # a DDD building block held as a plain node answers its class's: practice's read renews them.
+            return False
+        declared = practice.reading.reads_of_earlier
+        for kind in practice.reading.reads_after:
+            found = practice.reading.graph.practices.loaded(kind)
+            if found not in read:
+                continue
+            if reach.joins_between(practice, found) or (declared.get(kind) or EarlierReads.every()).changed_by(reach.so_far(found), overlay_facts):
+                return False
+        return True

@@ -1,6 +1,5 @@
 """Specs for a story file in code, read once by the kind its language's model picks: block by block, or from its text
 alone when its blocks cannot be read."""
-import tempfile
 from pathlib import Path
 
 from expects import be_a, be_none, equal, expect
@@ -12,11 +11,20 @@ from cdd_guidance.practices.stories.model.python.shared_story_file import Shared
 from cdd_guidance.practices.stories.model.python.story_file import PythonStoryFile
 from cdd_guidance.practices.stories.model.screen_spec_file import ScreenSpecFile
 from cdd_guidance.practices.stories.model.typescript.typescript_story_map import TypeScriptStoryMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PYTHON = 'with story("Pay by card"):\n    with scenario("the card is charged"):\n        with given("a basket"):\n            pass\n'
 _BROKEN_PYTHON = 'with story("Pay by card"):\n    with scenario("the card is charged"):\n        with given("a basket"):\n            basket.add(\n'
 _SHARED = '@stories.scenario("Pay by card", "the card is charged")\ndef charged(s):\n    pass\n'
 _SCREEN = "test.describe('Pay by card', () => {\n  test('the card is charged', async ({ page }) => {\n    await page.goto('/');\n  });\n});\n"
+# A test that seeds a file which does not read, its text a brace nothing closes (from show-tickets-on-board.story.ui.spec.ts,
+# where the five scenarios below one were never read, so an edit of their steps neither wrote nor named their lines).
+_SEEDS_A_BRACE = (
+    "test.describe('Display Board', () => {\n  test.describe('Show the other tickets', () => {\n    test.beforeEach(async () => {\n"
+    "      writeInto('session.json', '{broken')\n    })\n\n    test('Then billing-report shows', async () => {\n      await shown()\n    })\n  })\n\n"
+    "  test.describe('Announce a ticket', () => {\n    test('Then a toast says so', async () => {\n      await toast()\n    })\n  })\n})\n\n"
+    "test.describe('Display Ticket Card', () => {\n  test('Draw the card', async ({ page }) => {\n    await step(page, 'Then it reads', async () => {\n      await reads()\n    })\n  })\n})\n"
+)
 
 
 with description("a story file in code"):
@@ -31,6 +39,16 @@ with description("a story file in code"):
 
     with it("should be read block by block in TypeScript otherwise"):
         expect(TypeScriptStoryMap().story_file("pay_story.test.ts", "story('Pay by card', () => {});\n")).to(be_a(BraceStoryFile))
+
+    with description("whose browser test seeds a file with a brace nothing closes"):
+        with before.all:
+            self.stories = TypeScriptStoryMap().story_file("board.story.ui.spec.ts", _SEEDS_A_BRACE).stories
+
+        with it("should still hold each scenario below it, with its steps"):
+            held = [(story.name, scenario.name, [step.text for step in scenario.steps]) for story in self.stories for scenario in story.scenarios]
+            expect(held).to(
+                equal([("Display Board", "Show the other tickets", ["billing-report shows"]), ("Display Board", "Announce a ticket", ["a toast says so"]), ("Display Ticket Card", "Draw the card", ["it reads"])])
+            )
 
     with description("whose blocks it reads"):
         with it("should hold each story with its scenarios"):
@@ -121,7 +139,7 @@ def _told_steps(project) -> list:
 
 with description("a screen spec whose step words name a message its examples module exports"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.steps = _told_steps(Path(self.folder.name))
 
     with after.each:

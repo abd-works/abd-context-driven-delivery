@@ -4,16 +4,18 @@ development, so its check runs development's rules alone, though the pattern bot
 spec."""
 
 import shutil
-import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from harness.graph.practice_files import PracticeFiles
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SIGNATURES = 'from mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        # BDD: SIGNATURE\n        pass\n'
 _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        expect(1).to(equal(1))\n'
@@ -22,7 +24,7 @@ _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\
 with description("a BDD spec checked after an edit gives its examples bodies") as self:
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="changed-placement-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="changed-placement-")).resolve()
         (self.repo / ".git").mkdir()
         work = self.repo / "work"
         (work / "basket").mkdir(parents=True)
@@ -37,7 +39,17 @@ with description("a BDD spec checked after an edit gives its examples bodies") a
         self.session.graph.load_working_copy(str(work), {"bdd": str(work)}, force=True)
         self.before_edit = self.session.check_changed_artifact("work/basket/basket_spec.py").checked
         spec.write_text(_BODIES, encoding="utf-8")
-        self.after_edit = self.session.check_changed_artifact("work/basket/basket_spec.py").checked
+        # Every file a practice is written in is worked out from every node it holds, about half a second a check on
+        # this repository; the edited file's fidelity is decided from the nodes that name its lines alone.
+        made = PracticeFiles.__init__
+        self.practice_files_made = 0
+
+        def counted(files, reading):
+            self.practice_files_made += 1
+            made(files, reading)
+
+        with patch.object(PracticeFiles, "__init__", counted):
+            self.after_edit = self.session.check_changed_artifact("work/basket/basket_spec.py").checked
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -48,3 +60,6 @@ with description("a BDD spec checked after an edit gives its examples bodies") a
 
     with it("should check the spec with bodies at development, where the edit places it"):
         expect(self.after_edit).to(equal(["bdd-development"]))
+
+    with it("should place the edited spec without working out every file its practice is written in"):
+        expect(self.practice_files_made).to(equal(0))

@@ -1,0 +1,30 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:31.328632+00:00",
+  "prompts": [
+    {
+      "id": "46a855be7f67",
+      "text": "From the Graph robot on card 628b5964ad27 (7be7493b3). harness/graph rule_reach_spec fails 2 examples with or without that change: 'a graph refreshed with one changed file it should not check the rules again on a node the change does not reach' and 'a graph held from its saved file, refreshed with one changed file it should make no rules on a node ... whose type carries no rule it runs again'. Find which commit broke them, fix the cause, and run rule_reach_spec and graph_reads_spec only. Also graph_catch_up_spec's two worker-out-of-space examples fail as before: say whether they belong to the worker code card 300fb6bcbc31 removes.",
+      "steps": [
+        {
+          "text": "Find the commit that broke the two rule_reach_spec examples",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the cause so a change reruns rules only on nodes it reaches",
+          "state": "pending"
+        },
+        {
+          "text": "Say whether graph_catch_up_spec's failures go with card 300fb6bcbc31",
+          "state": "pending"
+        },
+        {
+          "text": "Run rule_reach_spec and graph_reads_spec once, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "Rules run again only on nodes a change reaches"
+    }
+  ]
+}

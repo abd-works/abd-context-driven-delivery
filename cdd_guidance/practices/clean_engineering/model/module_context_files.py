@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import Dict, List
+from harness.graph.file_lines import text_at
 
 _MODULES_HEADING = re.compile(r"^\s*#{1,6}\s+Modules\b", re.MULTILINE | re.IGNORECASE)
 _SIX_DASHES = re.compile(r"^------\s*$", re.MULTILINE)
@@ -17,6 +18,8 @@ _MODEL_BLOCKS = (
 )
 # The name of a folder's module card, in its `.context`.
 CARD_NAME = "module-context.md"
+# The heading a module card opens with, its words naming the module: `# src/ordering`.
+_CARD_HEADING = re.compile(r"(?m)^#[ \t]+(.+?)[ \t]*$")
 # `- **Seam (terms):** Cart, Order`: the public names other modules use.
 _SEAM = re.compile(r"\*\*Seam(?:\s*\(terms\))?:\*\*", re.IGNORECASE)
 # A `## Constraint` heading, or a `**Constraint:**` line: what callers must or must not do.
@@ -42,19 +45,23 @@ def listed_terms(raw: str) -> List[str]:
 
 
 class ModuleMeta:
-    """<<Value Object>> The Purpose, Seam, and Dependencies bullets of a modules-fidelity block, and the prose left
-    beside them."""
+    """<<Value Object>> The Purpose, Seam, Dependencies and Constraint bullets of a modules-fidelity block, and the prose
+    left beside them."""
 
-    _PURPOSE = re.compile(r"^-?\s*\*\*Purpose:\*\*\s*(.+)$", re.IGNORECASE)
-    _SEAM = re.compile(r"^-?\s*\*\*Seam(?:\s*\(terms\))?:\*\*\s*(.+)$", re.IGNORECASE)
-    _DEPENDENCIES = re.compile(r"^-?\s*\*\*Dependencies(?:\s*\(one-way\))?:\*\*\s*(.+)$", re.IGNORECASE)
+    PURPOSE = re.compile(r"^-?\s*\*\*Purpose:\*\*\s*(.+)$", re.IGNORECASE)
+    SEAM = re.compile(r"^-?\s*\*\*Seam(?:\s*\(terms\))?:\*\*\s*(.+)$", re.IGNORECASE)
+    DEPENDENCIES = re.compile(r"^-?\s*\*\*Dependencies(?:\s*\(one-way\))?:\*\*\s*(.+)$", re.IGNORECASE)
+    CONSTRAINT = re.compile(r"^-?\s*\*\*Constraints?:\*\*\s*(.+)$", re.IGNORECASE)
     # Lines that frame the bullets and say nothing of the module: a build order, a nested module's or the block's heading.
     _FRAMING = re.compile(r"^-?\s*\*\*Build order:\*\*|^###\s+Module\s+|^##\s+Modules fidelity", re.IGNORECASE)
 
     def __init__(self, text: str) -> None:
         self.purpose = ""
+        # What the Seam bullet says, word for word, and the terms it lists.
+        self.seam = ""
         self.seam_terms: List[str] = []
         self.dependencies: List[str] = []
+        self.constraint = ""
         leftover: List[str] = []
         for line in text.splitlines():
             if not self._take_bullet(line.strip()):
@@ -66,27 +73,37 @@ class ModuleMeta:
         prose = [line.strip() for line in self.leftover.splitlines() if line.strip() and not line.strip().startswith("- **")]
         self.purpose = self.purpose or (prose[0] if prose else "")
 
+    @classmethod
+    def writes_fact(cls, line: str) -> bool:
+        """True for a line that is one of the bullets, or frames them."""
+        return any(pattern.match(line.strip()) for pattern in (cls.PURPOSE, cls.SEAM, cls.DEPENDENCIES, cls.CONSTRAINT, cls._FRAMING))
+
     def _take_bullet(self, stripped: str) -> bool:
         """Keep the bullet this line is; true when the line is a bullet or framing, false for prose."""
-        purpose, seam, dependencies = (pattern.match(stripped) for pattern in (self._PURPOSE, self._SEAM, self._DEPENDENCIES))
+        purpose, seam, dependencies, constraint = (
+            pattern.match(stripped) for pattern in (self.PURPOSE, self.SEAM, self.DEPENDENCIES, self.CONSTRAINT)
+        )
         if purpose:
             self.purpose = purpose.group(1).strip()
         elif seam:
-            self.seam_terms = listed_terms(seam.group(1))
+            self.seam = seam.group(1).strip()
+            self.seam_terms = listed_terms(self.seam)
         elif dependencies:
             self.dependencies = listed_terms(dependencies.group(1))
-        return bool(purpose or seam or dependencies or self._FRAMING.match(stripped))
+        elif constraint:
+            self.constraint = constraint.group(1).strip()
+        return bool(purpose or seam or dependencies or constraint or self._FRAMING.match(stripped))
 
 
 class ModuleContext:
     """The module card of one code folder. It reads its card once, the first time it is asked, and answers every
-    question about the card from that text."""
+    question about the card from that text, or from text when given, the card as an edit leaves it."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, text: str | None = None) -> None:
         self.folder = folder
         # The folder's module card: `module-context.md` in its `.context`.
         self.path = folder / ".context" / CARD_NAME
-        self._text: str | None = None
+        self._text: str | None = None if text is None else _COMMENT.sub("", text)
 
     def exists(self) -> bool:
         return self.path.is_file()
@@ -95,8 +112,21 @@ class ModuleContext:
         """The card's text, without the comments it carries, which say how to write a card and are not what this one
         says; empty when the folder has no card."""
         if self._text is None:
-            self._text = _COMMENT.sub("", self.path.read_text(encoding="utf-8")) if self.exists() else ""
+            self._text = _COMMENT.sub("", text_at(self.path)) if self.exists() else ""
         return self._text
+
+    @property
+    def name(self) -> str:
+        """The module's name as its card writes it: the last part of the path its `#` heading names, such as `ordering`
+        for `# src/ordering`; empty for a card with no such heading. A person who changes it on the card by
+        hand leaves the folder its name, so the two can differ until ``module.rename`` gives both one."""
+        heading = _CARD_HEADING.search(self.read())
+        return heading.group(1).strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip() if heading else ""
+
+    @property
+    def line_count(self) -> int:
+        """How many lines the card is written on, which is the module's place in the markdown format."""
+        return len(text_at(self.path).splitlines()) if self.exists() else 0
 
     def bullets(self) -> ModuleMeta:
         """What the card's Purpose, Seam, and Dependencies bullets say."""
@@ -137,6 +167,7 @@ class ModuleContext:
         bullets = self.bullets()
         return {
             "has_module_context": self.exists(),
+            "card_purpose": bullets.purpose,
             "card_seam_terms": bullets.seam_terms,
             "card_dependencies": bullets.dependencies,
             "has_bounded_context": (self.folder / ".context" / "bounded-context.md").is_file(),
@@ -149,22 +180,26 @@ class ModuleContext:
         }
 
 
-class PublicSources:
-    """<<Value Object>> The documentation of a folder's public source files, each file's doc strings and comments."""
+def internal_notes_in(documentation: str) -> str:
+    """Whether a source file's doc strings and comments carry internal design notes: 'heading' for an internal-design
+    section heading, 'mixed' for internal notes inline, else ''."""
+    if _INTERNAL_MARKDOWN.search(documentation):
+        return "heading"
+    return "mixed" if "## Internal" in documentation or "_ holds " in documentation else ""
 
-    def __init__(self, documentation: List[str]) -> None:
-        self._documentation = documentation
+
+class PublicSources:
+    """<<Value Object>> The public source files of a folder, each by the internal design notes its documentation
+    carries (``internal_notes_in``)."""
+
+    def __init__(self, notes: List[str]) -> None:
+        self._notes = notes
 
     @property
     def count(self) -> int:
-        return len(self._documentation)
+        return len(self._notes)
 
     def internal_notes(self) -> str:
-        """Whether the documentation carries internal design notes: 'heading' for an internal-design section heading,
-        'mixed' for internal notes inline, else ''."""
-        text = "\n".join(self._documentation)
-        if _INTERNAL_MARKDOWN.search(text):
-            return "heading"
-        if "## Internal" in text or "_ holds " in text:
-            return "mixed"
-        return ""
+        """The notes the folder's files carry: 'heading' when one writes a heading, 'mixed' when one writes them inline,
+        else ''."""
+        return next((kind for kind in ("heading", "mixed") if kind in self._notes), "")

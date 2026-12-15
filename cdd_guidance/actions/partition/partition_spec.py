@@ -25,6 +25,7 @@ from harness.markdown import Markdown
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CAR_CHRONICLE_TOOLSET = (
     "cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle:CarChronicle"
@@ -43,6 +44,9 @@ def _section(name: str) -> str:
 
 
 with description("the partition action's guidance"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
         ThrowawayProject()
@@ -56,8 +60,17 @@ with description("the partition action's guidance"):
         expect("# Step 1 \u2014 Index" in content).to(be_true)
         expect("# Step 2 \u2014 Segment" in content).to(be_true)
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
 
 with description("a practice guidance beside the partition action"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
         ThrowawayProject()
@@ -70,14 +83,27 @@ with description("a practice guidance beside the partition action"):
         practice = cls()
         expect("partition" in practice.tools).to(equal(False))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
 
 with description("a partition action"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.project = ThrowawayProject().root
 
     with after.each:
         OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with context("that runs on a practice"):
         with it("should finish partitioning the corpus for that practice"):
@@ -117,7 +143,7 @@ with description("a partition action"):
 
     with context("that names an out_root"):
         with it("should index the corpus under that folder"):
-            folder = Path(tempfile.mkdtemp())
+            folder = Path(SPEC_FOLDERS.made())
             reply = Partition().index(paths="README.md", out_root=str(folder))
             expect(f"under {folder.resolve().as_posix()}/.context/" in reply).to(be_true)
 
@@ -146,7 +172,7 @@ with description("a partition action"):
 
     with context("that an agent calls on a fidelity with an out_root"):
         with before.each:
-            self.folder = Path(tempfile.mkdtemp()).resolve().as_posix()
+            self.folder = Path(SPEC_FOLDERS.made()).resolve().as_posix()
             operation = Partition()._discover_instruction_members()["partition"]
             arguments = {"guidance": "stories-story-map", "paths": "README.md", "context": "", "mode": "one_go", "out_root": self.folder}
             self.reply = operation.invoke(arguments, project=self.project)
@@ -165,6 +191,12 @@ with description("a partition action"):
 
         with it("should name what each practice's index lists from its own file"):
             expect(("`stories.md` cited" in self.reply, "`ddd.md` cited" in self.reply)).to(equal((True, True)))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
 
 
 # ---------------------------------------------------------------------------
@@ -242,6 +274,9 @@ No partition-config block present in this document.
 # ---------------------------------------------------------------------------
 
 with description("a SegmentCompletenessConfig"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
         ThrowawayProject()
@@ -262,12 +297,21 @@ with description("a SegmentCompletenessConfig"):
         with it("should set short_body_pattern to None"):
             expect(self.config.short_body_pattern).to(be_none)
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
 
 # ---------------------------------------------------------------------------
 # SegmentEntry
 # ---------------------------------------------------------------------------
 
 with description("a SegmentEntry"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
         ThrowawayProject()
@@ -331,12 +375,21 @@ with description("a SegmentEntry"):
         with it("should be complete"):
             expect(self.entry.is_complete).to(be_true)
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
 
 # ---------------------------------------------------------------------------
 # Segment
 # ---------------------------------------------------------------------------
 
 with description("a Segment"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
         ThrowawayProject()
@@ -414,18 +467,31 @@ with description("a Segment"):
         with it("should include STUB in the completeness report"):
             expect("STUB" in self.segment.completeness_report()).to(be_true)
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
 
 # ---------------------------------------------------------------------------
 # PartitionIndex
 # ---------------------------------------------------------------------------
 
 with description("a PartitionIndex"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         ThrowawayProject()
 
     with after.each:
         OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with context("that is built from text with a partition-config block"):
         with before.each:
@@ -461,7 +527,8 @@ with description("a PartitionIndex"):
     with context("found near a segment"):
         with context("that finds an index in a parent .context directory"):
             with before.all:
-                self._tmpdir = tempfile.mkdtemp()
+                self.made_all = SPEC_FOLDERS.since()
+                self._tmpdir = SPEC_FOLDERS.made()
                 _ctx = Path(self._tmpdir) / ".context"
                 _ctx.mkdir()
                 (_ctx / "corpus-index.md").write_text("# Index\n")
@@ -469,6 +536,11 @@ with description("a PartitionIndex"):
                 _seg.mkdir(parents=True)
                 (_seg / "module-segment.md").write_text("# Segment\n")
                 self._found = PartitionIndex.near(_seg / "module-segment.md")
+
+            with after.all:
+                made = getattr(self, "made_all", None)
+                if made is not None:
+                    made.remove()
 
             with it("should be the index read from that file"):
                 expect(self._found).not_to(be_none)
@@ -478,7 +550,7 @@ with description("a PartitionIndex"):
 
         with context("that finds no index nearby"):
             with before.all:
-                self._tmpdir2 = tempfile.mkdtemp()
+                self._tmpdir2 = SPEC_FOLDERS.made()
                 _seg2 = Path(self._tmpdir2) / "no-index-segment.md"
                 _seg2.write_text("# Segment\n")
                 self._not_found = PartitionIndex.near(_seg2)
@@ -486,18 +558,31 @@ with description("a PartitionIndex"):
             with it("should return None"):
                 expect(self._not_found).to(be_none)
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
 
 # ---------------------------------------------------------------------------
 # Partition - verify_segment_completeness tool
 # ---------------------------------------------------------------------------
 
 with description("Partition verifying segment completeness"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         ThrowawayProject()
 
     with after.each:
         OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with context("that segment path does not exist"):
         with it("should return completeness FAIL with file-not-found error"):
@@ -509,12 +594,18 @@ with description("Partition verifying segment completeness"):
 
     with context("that segment has no expected-entries marker"):
         with before.all:
-            _dir = tempfile.mkdtemp()
+            self.made_all = SPEC_FOLDERS.since()
+            _dir = SPEC_FOLDERS.made()
             _path = Path(_dir) / "no-marker-segment.md"
             _path.write_text(_SEGMENT_NO_MARKER)
             self._result = Partition().verify_segment_completeness(
                 segment_path=str(_path)
             )
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should return completeness FAIL"):
             expect("completeness: FAIL" in self._result).to(be_true)
@@ -524,7 +615,7 @@ with description("Partition verifying segment completeness"):
 
     with context("that segment has all entries OK"):
         with before.all:
-            _dir = tempfile.mkdtemp()
+            _dir = SPEC_FOLDERS.made()
             _path = Path(_dir) / "ok-segment.md"
             _path.write_text(_SEGMENT_ALL_OK)
             self._result = Partition().verify_segment_completeness(
@@ -536,7 +627,7 @@ with description("Partition verifying segment completeness"):
 
     with context("that segment has incomplete entries"):
         with before.all:
-            _dir = tempfile.mkdtemp()
+            _dir = SPEC_FOLDERS.made()
             _path = Path(_dir) / "stub-segment.md"
             _path.write_text(_SEGMENT_WITH_STUB)
             self._result = Partition().verify_segment_completeness(
@@ -546,18 +637,37 @@ with description("Partition verifying segment completeness"):
         with it("should return completeness FAIL"):
             expect("completeness: FAIL" in self._result).to(be_true)
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
 
 with description("a partition that is given files") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.throwaway = ThrowawayProject()
 
     with after.each:
         self.throwaway.close()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with it("should name the file and leave the corpus out of the result"):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(SPEC_FOLDERS.made())
         corpus = folder / "corpus.md"
         corpus.write_text("a very long corpus that must stay on disk\n", encoding="utf-8")
         result = Partition(session=_session_of(self.throwaway.root)).partition("corpus note", paths=str(corpus))
         expect(str(corpus) in result).to(equal(True))
         expect("must stay on disk" in result).to(equal(False))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

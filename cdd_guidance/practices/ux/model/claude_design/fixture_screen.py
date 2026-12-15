@@ -13,18 +13,22 @@ back in a character at a time, so the reader sees what the Customer enters."""
 
 from dataclasses import dataclass
 
+from cdd_guidance.practices.ux.model.claude_design.look import ACCENT, BACKGROUND, BORDER, TEXT
+
 # The attribute that marks the bar as the canvas's own control rather than the product's screen: the story canvas walk
 # (``screen_render.cjs``) leaves every element carrying it out of the text a screen shows, so a value named only in the
 # bar's list of scenarios never counts as shown.
 CANVAS_CONTROL = "data-canvas-control"
 
-BAR = '<div ' + CANVAS_CONTROL + ''' style="display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #0B0B0B; border-bottom: 1px solid #2A2A2A; font: 600 12px/1 ui-monospace, Consolas, monospace">
-<a href="/Main.dc.html" aria-label="Back to the story map" style="padding: 6px 10px; border: 1px solid #2A2A2A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED; text-decoration: none">← Story map</a>
-<select aria-label="Scenario" value="{{scenario}}" onChange="{{pickScenario}}" style="max-width: 520px; padding: 6px 8px; border: 1px solid #E5531A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED">
-<sc-for list="{{scenarioOptions}}" as="o" hint-placeholder-count="3"><option value="{{o.value}}">{{o.label}}</option></sc-for>
-</select>
-__EDIT_LINK__</div>
-'''
+BAR = ('<div ' + CANVAS_CONTROL + ' style="display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: ' + BACKGROUND
+       + '; border-bottom: 1px solid ' + BORDER + '; font: 600 12px/1 ui-monospace, Consolas, monospace">\n'
+       '<a href="/Main.dc.html" aria-label="Back to the story map" style="padding: 6px 10px; border: 1px solid ' + BORDER
+       + '; border-radius: 4px; background: ' + BACKGROUND + '; color: ' + TEXT + '; text-decoration: none">← Story map</a>\n'
+       '<select aria-label="Scenario" value="{{scenario}}" onChange="{{pickScenario}}" style="max-width: 520px; padding: 6px 8px; border: 1px solid '
+       + ACCENT + '; border-radius: 4px; background: ' + BACKGROUND + '; color: ' + TEXT + '">\n'
+       '<sc-for list="{{scenarioOptions}}" as="o" hint-placeholder-count="3"><option value="{{o.value}}">{{o.label}}</option></sc-for>\n'
+       '</select>\n'
+       '__EDIT_LINK__</div>\n')
 
 # The fixtures bundle loads after the screen; a screen asks for it this many times, this many milliseconds apart, and
 # then shows itself without one.
@@ -63,6 +67,11 @@ class ScenarioNotLoaded:
 # paste(field) mapping one pasted field into state. The fixture is loaded through as many of the scenario's actions (its
 # Whens) as the step group follows (stepIndex: 0 before the first action, n after the n-th), so a Then shows what the
 # action left in the real domain; bindings are what the scenario's steps bound by name, such as a cart never stored.
+# On an outline's row, once its state is drawn, showRow centres the part of the screen whose whole text is the row's
+# name (its example column, such as a plan's name, or the scenario's name after its ': ') in the scroll container that
+# holds it, outside the fixture bar, trying again while the view draws: the reader who picks a row sees its own subject,
+# and neither the canvas nor the explorer pans, as scrollIntoView would make them. It scrolls once per row, so moving
+# through the row's steps leaves the screen where the reader put it.
 # Once a step group's state is drawn, replayEntries types the screen's filled fields back in when the Customer acts on
 # that group (stepKind 'when'): it writes only what the field shows, through the field's native value setter and with no
 # input event, so neither React nor the domain sees it, and it ends on exactly the value React drew. A redraw that
@@ -120,8 +129,51 @@ if (!fixtures) { this.notLoaded(place, 'no fixtures bundle loaded'); return; }
 if (!choice) { this.notLoaded(place, 'no scenario picked'); return; }
 fixtures.load(this.storyId(), choice.id, this.actionsTaken(fixtures, choice), choice.row)
 .then((repositories) => Promise.resolve(this.fromFixture(repositories, choice.name, fixtures.examples, this.props.step || '', fixtures.bindings ? fixtures.bindings() : {})))
-.then((state) => this.setState(Object.assign({}, state, state && state.entered, { source: place }), () => this.replayEntries()))
+.then((state) => this.setState(Object.assign({}, state, state && state.entered, { source: place }), () => { this.replayEntries(); this.showRow(choice); }))
 .catch((problem) => this.notLoaded(place, problem));
+}
+exampleLabel(choice) {
+let values = this.props.example || {};
+if (typeof values === 'string') { try { values = JSON.parse(values); } catch (unread) { values = {}; } }
+const named = String((values && values.example) || '').trim();
+if (named) return named;
+const name = String((choice && choice.name) || '');
+return name.indexOf(': ') >= 0 ? name.slice(name.indexOf(': ') + 2).trim() : '';
+}
+rowElement(label) {
+const frame = typeof document !== 'undefined' ? document.querySelector('[data-screen-id="' + this.screenId() + '"]') : null;
+if (!frame) return null;
+const said = (one) => String(one.textContent || '').replace(/\s+/g, ' ').trim();
+return Array.prototype.slice.call(frame.querySelectorAll('*'))
+.filter((one) => !(one.closest && one.closest('[__CANVAS_CONTROL__]')) && (!one.children || !one.children.length))
+.find((one) => said(one) === label) || null;
+}
+scrollContainer(found) {
+for (let above = found.parentElement; above; above = above.parentElement) {
+const overflow = typeof window !== 'undefined' && window.getComputedStyle ? window.getComputedStyle(above).overflowY : '';
+if (['auto', 'scroll', 'overlay'].indexOf(overflow) >= 0 && above.scrollHeight > above.clientHeight) return above;
+}
+return null;
+}
+showRow(choice) {
+if (!choice || !(Number(choice.row) >= 0)) { this.rowShown = null; return; }
+const row = choice.id + '/' + choice.row;
+if (this.rowShown === row) return;
+this.rowShown = row;
+const label = this.exampleLabel(choice);
+if (!label) return;
+let tries = 0;
+const look = () => {
+if (this.rowShown !== row) return;
+const found = this.rowElement(label);
+if (!found) { if (tries++ < __TRIES__) setTimeout(look, __WAIT__); return; }
+const container = this.scrollContainer(found);
+if (!container) return;
+const shown = found.getBoundingClientRect();
+const within = container.getBoundingClientRect();
+container.scrollTop = Math.max(0, container.scrollTop + (shown.top - within.top) - (within.height - shown.height) / 2);
+};
+look();
 }
 notLoaded(place, problem) {
 const reason = String(problem && problem.message || problem);
@@ -222,7 +274,8 @@ source: (this.state && this.state.source) || 'no fixture loaded'
 
 
 EDIT_LINK = ('<sc-if value="{{inExplorer}}" hint-placeholder-val="{{ false }}"><a href="__ARTBOARD__" title="Edit this screen on its own artboard" '
-             'style="padding: 6px 10px; border: 1px solid #E5531A; border-radius: 4px; background: #E5531A; color: #0B0B0B; text-decoration: none">Edit</a></sc-if>\n')
+             'style="padding: 6px 10px; border: 1px solid ' + ACCENT + '; border-radius: 4px; background: ' + ACCENT + '; color: ' + BACKGROUND
+             + '; text-decoration: none">Edit</a></sc-if>\n')
 
 
 def _bar(artboard: str = "") -> str:
@@ -237,7 +290,7 @@ def _methods(source: "ScenarioSource") -> str:
     named = (METHODS.replace("__TRIES__", str(FIXTURE_TRIES)).replace("__WAIT__", str(FIXTURE_WAIT_MILLISECONDS))
              .replace("__SETTLE__", str(ENTRY_SETTLE_MILLISECONDS)).replace("__CHARACTER__", str(ENTRY_CHARACTER_MILLISECONDS))
              .replace("__PAUSE__", str(ENTRY_FIELD_PAUSE_MILLISECONDS)).replace("__ENTRY_FIELDS__", ENTRY_FIELDS)
-             .replace("__NOT_LOADED__", SCENARIO_NOT_LOADED))
+             .replace("__NOT_LOADED__", SCENARIO_NOT_LOADED).replace("__CANVAS_CONTROL__", CANVAS_CONTROL))
     return (named.replace("__STORY_ID__", source.story_path).replace("__STORY__", source.story)
             .replace("__SCENARIO__", source.scenario).replace("__PATH__", source.path))
 
@@ -308,7 +361,7 @@ class FixtureScreen:
     def _component(self) -> str:
         """The screen's script: the bar's shared methods, the screen's own, and the values it renders."""
         own_methods, vals, width, height = self.own_methods, self.vals, self.width, self.height
-        return f'''<script type="text/x-dc" data-dc-script data-props='{{"story":{{"editor":null}},"scenario":{{"editor":null}},"step":{{"editor":null}},"stepIndex":{{"editor":null}},"stepKind":{{"editor":null}},"storyId":{{"editor":null}},"scenarioId":{{"editor":null}},"row":{{"editor":null}},"go":{{"editor":null}},"$preview":{{"width":{width},"height":{height}}}}}'>
+        return f'''<script type="text/x-dc" data-dc-script data-props='{{"story":{{"editor":null}},"scenario":{{"editor":null}},"step":{{"editor":null}},"stepIndex":{{"editor":null}},"stepKind":{{"editor":null}},"storyId":{{"editor":null}},"scenarioId":{{"editor":null}},"row":{{"editor":null}},"example":{{"editor":null}},"go":{{"editor":null}},"$preview":{{"width":{width},"height":{height}}}}}'>
 class Component extends DCLogic {{
 {_methods(self.source)}{own_methods}renderVals() {{
 const st = this.state || {{}};

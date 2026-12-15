@@ -8,6 +8,7 @@ import weakref
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.agent_tools.worker_process import WORKER_PROCESSES
 from harness.process.process_ending import PROCESS_ENDING
 
 if TYPE_CHECKING:
@@ -45,6 +46,15 @@ class UnsavedGraphs:
             if path.parent.is_dir():
                 save.wait_until_saved()
 
+    def save_all_before_stop(self) -> None:
+        """Save every graph as far as it has read before the process is stopped, as a cdd server the front door swapped
+        away from is, at once when another process stops it: stop the render workers, whose renders then end with the graph as
+        it was, then save each graph (``save_all``). A file a build was reading is saved as it was before it, so the next
+        server reads it again (*ReadsAhead*). A swap threw what a graph had read away at every restart (card
+        4f01d4c31b2c)."""
+        WORKER_PROCESSES.stop_every()
+        self.save_all()
+
 
 def _file_key(path: Path) -> str:
     return os.path.normcase(os.path.abspath(path))
@@ -53,3 +63,5 @@ def _file_key(path: Path) -> str:
 UNSAVED_GRAPHS = UnsavedGraphs()
 # Written before the process ends, also when a cdd server the front door swapped away from ends itself at once.
 PROCESS_ENDING.before_ending(UNSAVED_GRAPHS.save_all)
+# Written when the server is about to be stopped, since the stop may end its process with no step run.
+PROCESS_ENDING.when_stopping(UNSAVED_GRAPHS.save_all_before_stop)

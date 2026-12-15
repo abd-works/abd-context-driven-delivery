@@ -1,7 +1,6 @@
 """BDD spec — one cdd server answering calls that name different projects."""
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -14,13 +13,14 @@ from mamba import after, before, context, description, it
 from harness.mcp.mcp_server import McpHost
 from space.session import Sessions
 import cdd_guidance.actions  # noqa: F401 - the generate action the host loads, imported with the spec rather than by its first example
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FILE_MANAGER = "space.session.files.file_manager:FileManager"
 _GENERATE = "cdd_guidance.actions.generate.generate:Generate"
 
 
 def _project(file_name: str) -> Path:
-    folder = Path(tempfile.mkdtemp(prefix="cdd-host-project-")).resolve()
+    folder = Path(SPEC_FOLDERS.made(prefix="host-project-")).resolve()
     (folder / ".git").mkdir()
     (folder / file_name).write_text("kept\n", encoding="utf-8")
     return folder

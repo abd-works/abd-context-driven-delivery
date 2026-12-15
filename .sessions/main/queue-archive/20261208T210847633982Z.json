@@ -1,0 +1,25 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:08:47.633982+00:00",
+  "prompts": [
+    {
+      "id": "d383a1b874a4",
+      "text": "[defect] A graph refresh of the story map alone drops every increment the thin slice beside it holds: the Story UI then shows only Unassigned until the thin slice is read again",
+      "steps": [
+        {
+          "text": "Failing spec: refresh story-map.md alone, the increments stay",
+          "state": "pending"
+        },
+        {
+          "text": "Fix: a map refresh reads the thin slice beside it, or keeps its increment nodes",
+          "state": "pending"
+        },
+        {
+          "text": "Specs, push, restart",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    }
+  ]
+}

@@ -32,12 +32,12 @@ Whenever you define or change user interactions and resulting system behavior, a
 ### story_map
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: discovery
 outputs:
   markdown: ".context/story-map.md"
   drawio: ".context/story-map.drawio"
-  whiteboard: ".context/story-map.whiteboard"
+  claude_artifact: ".context/story-map.whiteboard"
   thin_slice: [".context/thin-slice.md", ".context/thin-slice.drawio", ".context/thin-slice.whiteboard"]
 example: "_examples/manage-customer-orders/md/story-map.md"
 ```
@@ -109,7 +109,7 @@ If this change will not stay here, follow `practices/stories.mdc`.
 ### scenarios
 
 ```yaml
-default_format: python
+current: markdown
 stage: specification
 outputs:
   python:
@@ -152,7 +152,7 @@ Ask what is already true, what the person or system does, what someone else can 
 
 **Create testable specifications.** Use **Given** for state the system already has, **When** for the operation under test, and **Then** for results a person or another system can observe. Use **And** to continue the current kind of step. Use **But** for a missing record or an action not taken. Start a new **When** only when a new interaction begins, because each outcome must trace to the operation that produced it.
 
-**Start with the main flow, then inspect every variation.** Cover the successful path first, then validation, field-level errors, cross-field rules, operation gating, service failures, reversals, and recovery that the sources or running product contain. Use separate Scenarios when the flow changes and a Scenario Outline when the same flow applies to many data combinations.
+**Start with the main flow, then inspect every variation.** Cover the successful path first, then validation, field-level errors, cross-field rules, operation gating, service failures, reversals, and recovery that the sources or running product contain. Use separate Scenarios when the flow changes and a Scenario Outline when the same flow applies to many data combinations. Every example of an outline runs every step of the outline, so fill each placeholder in every example; a case that would leave a placeholder empty, such as an item that is not shown at all, runs a different flow and is a Scenario of its own.
 
 **Write the edge and error cases as scenarios.** A source describes the case its author had in mind and is usually silent about what happens around it, so a story's scenarios cover its edge and error cases beside its main flow, each as an ordinary Scenario. Use the nine conditions below as a prompt for which Scenarios to write: ask each of the story, and write a Scenario for every one that applies. They are a prompt, not a checklist to record: a condition that does not apply is simply not written, and no table, list, or note of the conditions is kept in the scenarios file or anywhere beside it. Where a condition plainly applies and neither the source nor the running product says what should happen, ask the person in the chat and write the Scenario from the answer. Where a case is big enough to be a story of its own, such as a refund or a recovery after a failure, it is a Story under the sub-epic on the map. The conditions fit any product; each shows examples from two domains.
 
@@ -166,9 +166,24 @@ Ask what is already true, what the person or system does, what someone else can 
 - **Changed or gone since last seen.** The thing acted on was changed or removed after the actor last saw it: a price changing while the item sits in the basket; a flight cancelled while the traveller chooses a seat.
 - **Actor not allowed.** The actor has no right to do this, or to do it to this thing: a bank teller approving a loan above their limit; a guest user changing a device's owner settings.
 
-**Use concrete examples.** Provide an example for every domain concept the scenario mentions. Put real domain values in Examples so domain experts and developers can agree on the expected result. Relate examples through domain keys when the model relates them. Every example field must change an input, rule, or expected result, because unused data makes the behaviour harder to see.
+**Use concrete examples.** Provide an example for every domain concept the scenario mentions. Put real domain values in Examples so domain experts and developers can agree on the expected result. Relate examples through domain keys when the model relates them. When a cell of one examples table names an example of another table, such as a cart whose family discount is the family discount tier *from three subscriptions*, write that example's name as a link to its path on the knowledge graph, underlined, as a step links the example it observes (`++[from three subscriptions](#choose-lines/apply-family-discount/from-three-subscriptions)++`): a reader reaches that example's own values in one step, and the graph and the story explorer follow the link, never the words. Every example field must change an input, rule, or expected result, because unused data makes the behaviour harder to see.
+
+**Write each examples table as the examples of one class, each row giving why it is there.** The knowledge graph reads a table as the examples of the one class its heading links to the domain model: the class the heading over the table links, else the class its first column's header links; a link in any other column's header names what that column holds, and makes no row an example of that class. Name each example in an `example` column, and say in a `rationale` column what case it is there to show (*A plan with a recurring discount*): the story explorer labels the row by its rationale, or by its name when it gives none, so a reader sees why each example exists before reading its values. Write no column saying which scenarios an example validates: a step that links the example by its path (`++[plan atlas](#choose-lines/display-plans/plan-atlas)++`) joins it to that step's scenario, and an outline's own rows are runs of that outline, so the explorer shows each example under the scenarios that use it and opens them from its label. Hold the tables in a story's `### Examples` section or an outline's Examples table in the scenarios file, where the graph reads them and gives each row a path; a separate examples file is read into no example. An outline whose table's first column is `example` holds its own runs, an example of no class, whatever classes its steps link; to make its rows the examples of a class, put the class's linked column first.
+
+```markdown
+### Examples
+
+#### [plan](../../../src/.context/domain-model.md#plan-aggregate-root-entity)
+
+| example | rationale | monthly price | recurring discount |
+| --- | --- | --- | --- |
+| plan atlas | A plan with a recurring discount | 30 | 5 |
+| plan ace | A plan at its full price | 25 | none |
+```
 
 **Use the correct evidence mode.** For brownfield capture, inspect the running product when it exists and reconcile the Story Map and Scenarios with observed behaviour before finalizing them. For greenfield specification, agreed Scenarios define intended behaviour before production code exists.
+
+**Read carried-over behaviour from the code.** When a story moves behaviour the product already has into a new place, such as one panel doing what several windows did, read the code and the running product that do it today and write what they do as the scenario, and ask the person only about what is new to the story. The person has already decided what the product does today, so asking them again costs a reply for an answer the code holds, and a guess invents behaviour the product does not have.
 
 #### Scaffold
 
@@ -192,6 +207,7 @@ If this change will not stay here, follow `practices/stories/stories-story-map.m
 - **`explore-full-interaction-surface`** - Before finalizing Scenarios and again before generating acceptance tests, inspect every distinct visible behaviour required by the source or running product. Add Scenarios for distinct mechanics, because a happy path cannot protect validation and failure behaviour.
 - **`edge-and-error-cases-have-scenarios`** - Give every Story the Scenarios that cover its edge and error cases, written as ordinary Scenarios beside its main flow, and give a sub-epic a Story for each edge or error case big enough to be a story of its own. Use the nine conditions in this fidelity's Guidance as a prompt for which to write, and write nothing for a condition that does not apply. Where a case plainly applies and the source and the running product are silent on what should happen, ask the person in the chat and write the Scenario from the answer. Keep no table, list, or note of the conditions beside the Scenarios, because a case is covered only when a Scenario says what the system does, and a record kept beside the Scenarios is a second thing to maintain that tests nothing.
 - **`examples-trace-domain-model`** - Provide an example for every domain concept the scenario mentions. Use that concept's own terms and the values the source gives, because a step that names a concept without an example leaves the behaviour unagreed. {{decided.examples_trace_domain_model}}
+- **`example-cells-link-the-examples-they-name`** - Where a cell of an examples table names an example of another table, an example of another class or of the same one, write that example's name as a link to its path on the knowledge graph, underlined: the path of the story or Scenario Outline whose Examples table holds its row, then its own name (`++[from three subscriptions](#choose-lines/apply-family-discount/from-three-subscriptions)++`). Keep the column's heading as the name of the part the cell fills (*family discount*), and link the heading to the model only when the whole line of the table is an example of that class. Hold the example being named in a story's or a Scenario Outline's table, so it has a path to link to. An underlined name with no link (`++from three subscriptions++`) and a link to the model's heading both leave the reader and the graph unable to tell which example is meant, so the story explorer cannot show the two examples together and a change to one leaves the other stale.
 - **`reconcile-live-immediately`** - In brownfield work, update the map and Scenario in the same increment when the running product contradicts the current description. Mark intended changes separately, because observed and desired behaviour are different evidence.
 - **`flagged-writes-intended-gwt`** - When available evidence cannot exercise required behaviour, write the intended Given, When, and Then and state what evidence is missing, because an evidence gap must not erase the requirement or turn an expectation into an observed fact. {{decided.flagged_writes_intended_gwt}}
 - **`main-flow-first`** - Put the main flow first, then its variations. Each Then states what a person or another system observes, never which story or screen comes next: the story map already orders the stories, and a step that only names the next one asserts nothing the product does.
@@ -203,7 +219,8 @@ If this change will not stay here, follow `practices/stories/stories-story-map.m
 - **`when-names-intent-not-interface-gesture`** - Name the actor's domain intent and subject rather than the button or gesture used to express it. Keep click and tap details in UX artifacts unless the physical interaction is required behaviour, because controls can change while intent remains stable. {{decided.when_names_intent_not_interface_gesture}}
 - **`expressive-system-interactions`** - Describe each system's When and Then in that system's vocabulary. A caller's Then names the result it receives; a translating intermediary names the incoming caller concept and the returned caller-facing result, because "calls the service" does not explain the work performed.
 - **`and-chaining`** - Start each state, interaction, and result block with Given, When, and Then, then continue later steps of the same kind with And. Keep Given conditions in root-first order, start a new When for a new interaction, and keep one interaction's observable results in one Then/And block. Use Background only when more than one Scenario shares the state, because repeated keywords hide which conditions, actions, and results belong together. {{decided.and_chaining}}
-- **`outline-requires-many-permutations`** - Use a Scenario Outline when many data combinations follow the same steps. Use separate steps or Scenarios for two alternatives or a changed flow, and keep only example fields that affect behaviour, because examples should show variation rather than conceal structure. {{decided.outline_requires_many_permutations}}
+- **`outline-holds-examples-of-the-same-steps`** - Use a Scenario Outline when two or more examples run through the same steps, whatever their number: each example is one run of the outline's steps, written as an example of its Examples table, never as a scenario or a step of its own. Write a case that changes the flow as a Scenario of its own, write a single run as a Scenario, and keep only example fields that affect behaviour, because examples should show variation rather than conceal structure. A block of steps under a heading of its own inside a scenario, such as `##### Example:`, is not an example: the scenarios file reads its steps as more steps of the scenario, so they start again at a Given, which `scenarios-shape` reports. {{decided.outline_holds_examples_of_the_same_steps}}
+- **`outline-examples-fill-every-placeholder`** - Give every example of a Scenario Outline a value in its Examples table for each placeholder the outline's steps name, and put a placeholder inside a step's own words (`*Then* the catalog shows {plan} {position}`) rather than standing for a whole step (`*And* {nudge}`). Write a case that needs other steps, or fewer, as a Scenario of its own: a plan that is not sellable and is not displayed gets *Scenario: A plan that is not sellable is not displayed*, not an example whose other columns are blank. An example that leaves a placeholder empty makes its step an empty line, which a reader, a test, and the story explorer all show as a step that says nothing, and it hides that the case runs a different flow. {{decided.outline_examples_fill_every_placeholder}}
 - **`plain-english-gwt-steps`** - Write each step as a readable sentence with a named actor and observable behaviour. Use the plain-English example name rather than a code identifier, because test reports must make sense without source code. {{decided.plain_english_gwt_steps}}
 - **`seed-prior-story-as-given`** - Seed a later Story from examples produced by prior Stories instead of replaying their When steps. Reuse fixtures from the owning domain concept and keep the boundary under test real, because each Story must run independently while proving its own behaviour.
 - **`domain-terms-link-to-model`** - Link each domain term in Given, When, and Then text and in example tables to its definition in the domain model markdown, `domain-model.md` (DDD) or `class-model.md` (Clean Engineering), anchored at the class or term heading (`domain-model.md#sim-aggregate-root-entity`). A step that leads to its definition keeps the Scenario and the model on one meaning. Where no model is written yet, write the term without a link, or link it to the heading the model will give it: the knowledge graph records an edge from the step to the class only when the link reaches a class it read, and reports nothing for a link that reaches none, because Scenarios are often written before the model they will join. {{decided.domain_terms_link_to_model}}
@@ -260,7 +277,7 @@ A scenario realization is not the BDD realization. The scenario realization foll
 ### acceptance_tests
 
 ```yaml
-default_format: python
+current: code
 stage: implementation
 clean_engineering: code
 outputs:
@@ -352,6 +369,8 @@ Whenever you create, alter, or delete Spec-by-Example / acceptance tests, or pro
 
 If this change will not stay here, follow `practices/stories/stories-scenarios.mdc`.
 
+- **`node-tools-first`** - Make every change to a story test's stories, scenarios, steps and examples through Stories' node tools, listed under this fidelity's Node tools, before writing a line by hand: a scenario added, renamed, moved or removed (`story.new_scenario`, `scenario.rename`, `scenario.move_before`, `scenario.remove`), a step added, reworded or re-keyed (`scenario.new_step`, `step.new_continuation`, `step.rename`, `step.edit_keyword`), an outline and its examples (`scenario.make_outline`, `scenario.new_example`, `example.edit_field`), an example a story's scenarios share (`story.new_example`), the class an example is one of and the example a cell names (`example.link`, `example.relink`, `example.unlink`), the domain terms a step names (`step.link`, `step.relink`, `step.unlink`), a column of an outline's or a story's Examples table (`scenario.new_column`, `rename_column`, `move_column`, `remove_column`, and the same of `story`), and a story's name or actor (`story.rename`, `story.change_actor`); send several together in one `graph.batch`. Write by hand only what no node tool writes, such as the calls a step's body makes and the fixtures it seeds, and the production code they reach through Clean Engineering's node tools first (`clean-engineering-code`). When no tool makes a change, or a tool fails or refuses, report the call as `mcp-fail-loud` says, then make that one change by hand. A node tool writes the scenarios file and the story test code together, so the story map, the scenarios and the tests say the same thing; a hand edit to one leaves the others behind.
+
 
 - **`examples-declare-seed-vs-interaction`** - Identify each fixture as **Seed** state owned by a system or **Interaction** data entered, displayed, or validated through the product. Use both when the Story needs both, because persisted records and user-facing data often represent the same concept differently.
 - **`shared-example-fixtures`** - Represent each named example as one reusable code fixture for its domain concept. Shape that fixture from the owning system: the external system's record shape at that boundary and the product's aggregate shape inside the domain, because a convenient mixed object conceals a mapping error and a copied value drifts from the Scenario.
@@ -365,6 +384,7 @@ If this change will not stay here, follow `practices/stories/stories-scenarios.m
 - **`inline-simple-gwt-bodies`** - Keep simple Given, When, and Then bodies inline and use example exports directly. Extract a helper only for repeated interaction that is not a domain operation, such as a screen gesture or application wiring, because pass-through helpers add names without adding meaning.
 - **`domain-operations-inline-in-steps`** - Call each domain operation — a repository load with the identity in hand, an aggregate command, the refusal it raises — directly in the Given, When, or Then that relies on it. Do not wrap domain calls in story-file helpers such as `signIn` or `reloadAccount`. When several steps need the same prior state, seed it with a `seed…` fixture in the examples file, because the acceptance test exists to show which domain operation each step runs and what it proves.
 - **`code-steps-invoke-code`** - Make each When of a story test in code call the domain operation it tests, so the graph links the step to that operation in Clean Engineering. A When that calls only the test's own helpers or its examples' seeds tests nothing. A Given or When in markdown is asked once it has a realization: each operation the realization names is matched, through the step's domain-term links, to that operation in the domain model or class model they lead to, and the step is linked to it as a story test's step is linked to code; a Given or When whose realization names no operation that model declares fails, because a realization that names nothing real specifies nothing the code can be held to. {{decided.code_steps_invoke_code}}
+- **`story-test-writes-its-scenarios-steps`** - Write in each story test the steps its scenario writes: as many, in the same order, in the same words. A step is joined to its code by its place among them, so a story test that leaves out a step, or adds one, leaves steps with no code of their own, and a person who opens such a step sees nothing to judge it by. Add the missing step to the side that lacks it with `scenario.new_step` or `step.new_continuation`, or take out the one that says nothing. {{decided.story_test_writes_its_scenarios_steps}}
 - **`extract-assertion-helper`** - Extract the same assertion shape after it appears more than twice and pass its concrete values as data, because copied assertions become inconsistent when behaviour changes.
 
 ---
@@ -374,6 +394,10 @@ If this change will not stay here, follow `practices/stories/stories-scenarios.m
 ```yaml
 stage: hardening
 ```
+
+#### Overview
+
+Make the release ready for production: test it by hand where its stories are thinly tested, run every story test as a regression, and turn each defect found into a scenario and a test.
 
 ---
 

@@ -7,8 +7,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import yaml
-
 from harness.agent_tools.agent_tools import agent_instructions
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.working_set import WorkingSet
@@ -16,7 +14,7 @@ from harness.installation.files import skill
 from harness.mcp.mcp_annotations import mcp
 from harness.guidance.rule import Rule, RulesCollection
 from harness.markdown.front_matter import FrontMatter
-from harness.markdown.markdown import MarkdownText
+from harness.markdown.markdown import MarkdownText, YamlFields
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
@@ -68,7 +66,7 @@ class PracticeSupplement(PracticeGuidance):
     @functools.cached_property
     def _settings(self) -> dict[str, Any]:
         """Its front matter, read once."""
-        return yaml.safe_load(FrontMatter(self.document.text).settings) or {}
+        return YamlFields().mapping(FrontMatter(self.document.text).settings)
 
     @property
     def always_apply(self) -> bool:
@@ -143,8 +141,13 @@ class PracticeSupplement(PracticeGuidance):
     @agent_instructions
     def instructions(self) -> str:
         """overview"""
-        parts = ((self.overview or "").strip(), (self.guidance or "").strip(), *self._fidelity_sections)
+        parts = ((self.overview or "").strip(), (self.guidance or "").strip(), *self._fidelity_sections, self.worked_node_tools)
         return "\n\n".join(part for part in parts if part)
+
+    @property
+    def worked_practice_keys(self) -> tuple[str, ...]:
+        """The practices it supplements, as its front matter names them (``supplements:``)."""
+        return tuple(self._settings.get("supplements") or {})
 
     @property
     def checked_rule_collections(self) -> list[RulesCollection]:

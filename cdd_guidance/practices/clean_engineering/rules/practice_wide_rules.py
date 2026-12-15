@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
+from cdd_guidance.practices.clean_engineering.reading.code_read import DOES_NOT_PARSE, UNREADABLE_SOURCE
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES
 import cdd_guidance.practices.clean_engineering.rules.rule_numbers as rule_numbers
 from cdd_guidance.practices.clean_engineering.rules.production_code_rule import ProductionCodeRule
@@ -34,7 +36,7 @@ class OneWayDeps(PracticeGraphRule):
 
     slug = "one-way-deps"
     node_types = FOLDER_TYPES
-    reads_facts = frozenset({"import_cycles"})
+    reads = EarlierReads(frozenset({"import_cycles"}))
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
         return [hit for folder in self._folders(context) for hit in self._folder_cycles(folder)]
@@ -83,7 +85,7 @@ class DeepModule(PracticeGraphRule):
 
     slug = "deep-module"
     node_types = ("Module",)
-    reads_facts = frozenset({"operations_total", "seam_operations", "public_classes", "subtree_class_count"})
+    reads = EarlierReads(frozenset({"operations_total", "seam_operations", "public_classes", "subtree_class_count"}))
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
         hits: list[Finding] = []
@@ -137,17 +139,12 @@ class ExtensionsLiveWithTheDomain(ProductionCodeRule):
 
 
 class SourceParses(PracticeGraphRule):
-    """A source file its language cannot parse is read into no class, so every other rule passes it without a look.
-    The module that holds the file reports it, or the folder that holds it when no module does. Specs are judged too: a spec that does not parse cannot run, and nothing else reports it."""
+    """A source file its language cannot parse is read into no class, so every other rule passes it without a look. It is
+    reported on the file's own node, so a validate that names the file shows it. Specs are judged too: a spec that does
+    not parse cannot run, and nothing else reports it."""
 
     slug = "source-parses"
-    node_types = FOLDER_TYPES
+    node_types = (UNREADABLE_SOURCE,)
 
     def check(self, node: "Node", context: "RuleCheckContext") -> list[Finding]:
-        if not node.has_fact("unreadable_sources"):
-            # A folder reads its module's facts as its own, and the module has already reported these files.
-            return []
-        return [
-            Finding(node, f"Source file {entry}; fix it so its classes can be checked.")
-            for entry in node.get_fact("unreadable_sources", []) or []
-        ]
+        return [Finding(node, f"Source file {node.source.file}: {node.get_fact(DOES_NOT_PARSE)}; fix it so its classes can be checked.")]

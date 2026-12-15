@@ -570,7 +570,10 @@ with description("a markdown scenarios file read from a file, whose backgrounds 
         expect(self.story.scenarios[0].backgrounds[0].source.start_line).to(equal(3))
 
     with it("should read a scenario's own background on its heading's line"):
-        expect(self.story.scenarios[1].backgrounds[0].source.start_line).to(equal(14))
+        expect([background.source.start_line for background in self.story.scenarios[1].own_backgrounds()]).to(equal([14]))
+
+    with it("should read the background its scenarios share before a scenario's own"):
+        expect([background.source.start_line for background in self.story.scenarios[1].backgrounds]).to(equal([3, 14]))
 
     with it("should give the story that shared background on its heading's line"):
         expect(self.story.backgrounds[0].source.start_line).to(equal(3))

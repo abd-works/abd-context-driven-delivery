@@ -5,11 +5,10 @@ import logging
 import threading
 import time
 from pathlib import Path
-from typing import ClassVar
 
 from harness.installation.data_class import data_field
-from harness.installation.json_file import LEFT_BESIDE
 from harness.git.git import RepoConnectError
+from space.repo.cdd_written import CDD_WRITTEN
 from space.repo.repo import Repo
 
 logger = logging.getLogger(__name__)
@@ -17,6 +16,9 @@ logger = logging.getLogger(__name__)
 # How long a queued save waits before it commits, so every file one change writes, such as a ticket's folder moved to
 # the Backlog and then its item file, goes into the one commit. Also how often it looks again while a merge is going on.
 SETTLE_SECONDS = 0.5
+MEGABYTE = 1024 * 1024
+# The largest file a save commits: GitHub warns of a file over 50 MB and refuses a push holding one over 100 MB.
+LARGEST_FILE_BYTES = 50 * MEGABYTE
 
 
 class SaveFailure:
@@ -54,6 +56,20 @@ class DefaultBranchNotCheckedOut(Exception):
         self.default = default
 
 
+class SessionFileTooLarge(Exception):
+    """A file of the session folders is larger than a save commits, so a commit of it would be refused by the host main
+    is pushed to, holding back every push of main after it, as main's 111 MB violation history was (card 2661a62a720f).
+    The changes stay on disk until the file is smaller or left out of git."""
+
+    def __init__(self, file: str, size: int, largest: int) -> None:
+        super().__init__(
+            f"the session folders hold {file}, {size / MEGABYTE:.1f} MB, larger than the {largest / MEGABYTE:.0f} MB a save "
+            f"commits, since GitHub refuses a push holding a file over 100 MB; the changes stay on disk and are saved once "
+            f"{file} is smaller or left out of git")
+        self.file = file
+        self.size = size
+
+
 class SessionSaves:
     """*SessionSaves* commits the session folders of one repository on main and pushes main, so every chat and worktree
     reads the same board. A change to a ticket is written to its session folder at once and its save is queued here:
@@ -64,23 +80,12 @@ class SessionSaves:
     succeeds clears it. Work that needs main committed before it goes on, such as opening a ticket's worktree, saves
     ``now``, which waits for the queued saves and makes its own in the caller's thread."""
 
-    # The files in the session folders that no save commits, each a .gitignore pattern: what every JSON file's writes
-    # leave beside it for a moment (``LEFT_BESIDE``), since git would add staged text that is renamed away as it reads
-    # it; and each pattern a module that writes such a file registers when it is imported (``leave_out``), such as the
-    # board's progress caches, which are worked out again wherever they are missing.
-    _left_out: ClassVar[list[str]] = [f"**/{pattern}" for pattern in LEFT_BESIDE]
-
-    @classmethod
-    def leave_out(cls, pattern: str) -> None:
-        """Leave every file pattern names, a .gitignore pattern such as ``**/progress-cache.json``, out of every save."""
-        if pattern not in cls._left_out:
-            cls._left_out.append(pattern)
-
-    def __init__(self, repository: Repo, folder: Path, settle_seconds: float = SETTLE_SECONDS) -> None:
+    def __init__(self, repository: Repo, folder: Path, settle_seconds: float = SETTLE_SECONDS, largest_file_bytes: int = LARGEST_FILE_BYTES) -> None:
         self._repository = repository
         self._folder = folder
         # How long a queued save waits before it commits; a spec that queues one change at a time waits less.
         self._settle_seconds = settle_seconds
+        self._largest_file_bytes = largest_file_bytes
         self._pending: list[str] = []
         self._worker: threading.Thread | None = None
         # One commit on main at a time, whether queued or made now: two at once fight over git's index.
@@ -144,7 +149,7 @@ class SessionSaves:
                 return
             try:
                 self._save(changes)
-            except RepoConnectError as refused:
+            except (RepoConnectError, SessionFileTooLarge) as refused:
                 logger.warning("the board's saves on main failed: %s", refused)
                 self._failure = SaveFailure(changes, str(refused))
 
@@ -178,6 +183,7 @@ class SessionSaves:
         if not repository.is_clone or not self._folder.is_dir():
             return
         self._keep_left_out()
+        self._refuse_files_too_large()
         if repository.working_tree.is_dirty(self._folder):
             repository.working_tree.commit([str(self._folder)], "\n".join(changes), untracked=True)
             self._is_unpushed = True
@@ -186,12 +192,22 @@ class SessionSaves:
         self._is_unpushed = False
         self._failure = None
 
+    def _refuse_files_too_large(self) -> None:
+        """Refuse the save, naming the first file it would commit that is larger than a save commits."""
+        root = self._repository.root
+        for path in self._repository.working_tree.uncommitted(self._folder):
+            file = root / path
+            size = file.stat().st_size if file.is_file() else 0
+            if size > self._largest_file_bytes:
+                raise SessionFileTooLarge(path, size, self._largest_file_bytes)
+
     def _keep_left_out(self) -> None:
-        """List each file the saves leave out (``leave_out``) in the session folders' own .gitignore, so a save never
-        commits one, in a project whose own .gitignore does not name it."""
+        """List each file CDD writes into the session folders (*CddWrittenFiles*), such as the lock and staged text every
+        JSON file's writes leave beside it for a moment, which git would add as it is renamed away, in the session
+        folders' own .gitignore, so a save never commits one, in a project whose own .gitignore does not name it."""
         ignore = self._folder / ".gitignore"
         written = ignore.read_text(encoding="utf-8") if ignore.is_file() else ""
-        missing = [pattern for pattern in self._left_out if pattern not in written.splitlines()]
+        missing = [pattern for pattern in CDD_WRITTEN.in_sessions if pattern not in written.splitlines()]
         if not missing:
             return
         lead = "" if not written or written.endswith("\n") else "\n"

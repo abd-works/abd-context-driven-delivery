@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -34,6 +36,16 @@ class CallSession(Protocol):
         """Log that call failed with failure, its trace kept beside the session's log."""
 
 
+@dataclass(frozen=True)
+class OpenGraph:
+    """A knowledge graph this process holds for a session: the main clone of the repository it reads, the session's name,
+    and what counts the nodes it holds now."""
+
+    repository: Path
+    session: str
+    count_nodes: Callable[[], int]
+
+
 class SessionOpener(Protocol):
     """How a call finds the sessions it works in. The framework keeps no sessions of its own: the module that does
     registers its opener with ``SESSION_OPENING.open_with`` when it is imported, so the framework never imports it."""
@@ -48,9 +60,13 @@ class SessionOpener(Protocol):
     def named_in(self, session_file: str, call: ToolCall) -> CallSession | None:
         """The session whose session.json is session_file, a path from the call's project or an absolute one."""
 
-    def warm_in(self, call: ToolCall) -> None:
-        """Start making the graph of the session open in the call's project current in the background, so the first
-        view a chat opens there finds the whole read under way."""
+    def warm_open_in(self, call: ToolCall) -> None:
+        """Start making the graph of the session the call's chat has open in its project current in the background, so
+        the first view or edit after a restart finds it read, or its read under way. Every other session's graph is made
+        when a call first asks for it."""
+
+    def graphs_open(self) -> list[OpenGraph]:
+        """Each graph held now for a session, of every checkout this process works in."""
 
 
 class AnsweringMcpHost(Protocol):
@@ -86,6 +102,9 @@ class ToolRequest:
     tool: str = ""
     mcp_host: AnsweringMcpHost | None = None
     answers_a_chat: bool = False
+    from_a_view: bool = False
+    """Whether a view sent the call, such as the Story editor through the board server, rather than a chat's agent: an
+    edit it makes is a person's edit on a view, still answered for the chat the view serves."""
 
     def sent_by(self, chat: ChatPointer | None) -> ToolRequest:
         """This request as chat sent it; the chat it names already when chat is none."""
@@ -100,11 +119,42 @@ class CallsBeingAnswered:
 
     def __init__(self) -> None:
         self._answering: ContextVar[ToolCall | None] = ContextVar("answering_call", default=None)
+        # When each thread answering a call began its outermost one, by the thread, so a run in the background gives
+        # way to the calls running beside it (``BackgroundRuns``, #211).
+        self._began: dict[int, float] = {}
+        # When the last outermost call ended (``time.monotonic``), so a run in the background waits for a quiet moment
+        # before it holds the interpreter in one piece (``BackgroundRuns.may_walk_heap``, #219).
+        self._last_ended = float("-inf")
+        # What each thread does once its outermost call is answered (``once_answered``), by the thread.
+        self._following: dict[int, list[Callable[[], None]]] = {}
+        self._guard = threading.Lock()
 
     @property
     def current(self) -> ToolCall | None:
         """The call a tool is answering now on this thread; none outside a call."""
         return self._answering.get()
+
+    @property
+    def threads_answering(self) -> dict[int, float]:
+        """Each thread answering a call now, with when it began its outermost one (``time.monotonic``)."""
+        with self._guard:
+            return dict(self._began)
+
+    @property
+    def last_ended(self) -> float:
+        """When the last call answered on any thread ended (``time.monotonic``); minus infinity before any has."""
+        with self._guard:
+            return self._last_ended
+
+    def once_answered(self, follow: Callable[[], None]) -> None:
+        """Do follow once the outermost call this thread is answering has been, or at once when it answers none, so what
+        follows an edit never starts while the edit's tool is still at work."""
+        thread = threading.get_ident()
+        with self._guard:
+            if thread in self._began:
+                self._following.setdefault(thread, []).append(follow)
+                return
+        follow()
 
     @contextmanager
     def answering(self, call: ToolCall) -> Iterator[ToolCall]:
@@ -113,11 +163,23 @@ class CallsBeingAnswered:
         outer = self._answering.get()
         if outer is not None and call.reporter is None:
             call.reporter = outer.reporter
+        thread = threading.get_ident()
+        with self._guard:
+            outermost = thread not in self._began
+            if outermost:
+                self._began[thread] = time.monotonic()
         token = self._answering.set(call)
         try:
             yield call
         finally:
             self._answering.reset(token)
+            if outermost:
+                with self._guard:
+                    self._began.pop(thread, None)
+                    self._last_ended = time.monotonic()
+                    following = self._following.pop(thread, [])
+                for follow in following:
+                    follow()
 
 
 CALLS_BEING_ANSWERED = CallsBeingAnswered()
@@ -153,11 +215,15 @@ class SessionOpening:
             raise SessionsNotLoaded(session_file)
         return self._opener.named_in(session_file, call)
 
-    def warm_in(self, call: ToolCall) -> None:
-        """Start making the graph of the session open in the call's project current in the background, as a cdd
-        server does for the checkout it serves when it starts; nothing when no sessions are registered."""
+    def warm_open_in(self, call: ToolCall) -> None:
+        """Start making the graph of the session the call's chat has open in its project current in the background, as a
+        cdd server does for the checkout it serves when it starts, for main's; nothing when no sessions are registered."""
         if self._opener is not None:
-            self._opener.warm_in(call)
+            self._opener.warm_open_in(call)
+
+    def graphs_open(self) -> list[OpenGraph]:
+        """Each graph this process holds now for a session; none when no sessions are registered."""
+        return self._opener.graphs_open() if self._opener is not None else []
 
 
 SESSION_OPENING = SessionOpening()
@@ -184,10 +250,42 @@ class ToolCall:
         self.reporter = reporter
         """Whoever listens to the call's progress, such as the MCP host sending it to the chat as notifications; none
         for a call no one listens to, whose reports go nowhere."""
+        self.last_progress = ""
+        """What the call's tool last said it is doing, kept whether or not anyone listens, so a call waiting for this
+        one, as for the graph it is reading, tells its own caller what it waits on."""
+        self.edited: object | None = None
+        """The node an edit tool changed for this call, which a chat is sent in place of the whole model the tool
+        answers (``PersistentNode.for_chat``); none for a call that edited no node."""
+        self.files_not_written: list[str] = []
+        """Each file the call's edits changed whose text waits to be written, as its answer says it, with why."""
         self._session: CallSession | None = None
+        self._made_while_loading: dict[str, Any] | None = None
+
+    @contextmanager
+    def loading_objects(self) -> Iterator[None]:
+        """While the tool loads the objects its call names, before it acts on any: what one loader makes for the call is
+        kept for the loaders after it (``made_once_while_loading``), so two objects named in one file, as a move names
+        the story moved and the story it goes before, open that file once. Nothing is kept once they are loaded, since the
+        tool may then change what was made."""
+        self._made_while_loading = {}
+        try:
+            yield
+        finally:
+            self._made_while_loading = None
+
+    def made_once_while_loading(self, key: str, make: Callable[[], Any]) -> Any:
+        """What make makes for key: made once while the call loads its objects, and answered again to each loader that
+        asks by the same key; made anew at any other time."""
+        if self._made_while_loading is None:
+            return make()
+        if key not in self._made_while_loading:
+            self._made_while_loading[key] = make()
+        return self._made_while_loading[key]
 
     def report_progress(self, message: str) -> None:
-        """Tell whoever listens to this call what its tool is doing now; nothing when no one listens."""
+        """Tell whoever listens to this call what its tool is doing now, and keep it as its last progress; nothing is
+        told when no one listens."""
+        self.last_progress = message
         if self.reporter is not None:
             self.reporter(message)
 
@@ -206,13 +304,13 @@ class ToolCall:
         """The call one lane's server handed this one, which mcp_host answers for the chat that sent it: the tool, its
         arguments, its project, and its chat, as the sending lane wrote them (``as_sent``)."""
         chat = ChatPointer.from_request(str(sent.get("chat") or ""))
-        request = ToolRequest(chat, str(sent.get("tool") or ""), mcp_host, answers_a_chat=True)
+        request = ToolRequest(chat, str(sent.get("tool") or ""), mcp_host, answers_a_chat=True, from_a_view=bool(sent.get("from_a_view")))
         return cls.sent(dict(sent.get("arguments") or {}), str(sent.get("project") or "") or None, request)
 
     def as_sent(self) -> dict[str, Any]:
-        """This call as one lane's server hands it to the other's, as JSON: the tool, its arguments, its project, and
-        its chat (``from_sent`` reads it back)."""
-        return {"tool": self.request.tool, "arguments": dict(self.arguments), "project": str(self.project or ""), "chat": self.chat_id}
+        """This call as one lane's server hands it to the other's, as JSON: the tool, its arguments, its project, its
+        chat, and whether a view sent it (``from_sent`` reads it back), so the other lane answers a view the whole model."""
+        return {"tool": self.request.tool, "arguments": dict(self.arguments), "project": str(self.project or ""), "chat": self.chat_id, "from_a_view": self.request.from_a_view}
 
     @property
     def chat_id(self) -> str:

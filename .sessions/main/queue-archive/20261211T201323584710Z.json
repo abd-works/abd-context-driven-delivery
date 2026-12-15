@@ -1,0 +1,26 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T20:13:23.584710+00:00",
+  "prompts": [
+    {
+      "id": "19498e0c2a24",
+      "text": "DUMMY: Autosave the design canvas",
+      "steps": [
+        {
+          "text": "[sent back] Autosave when the canvas loses focus, or 2 s after the last edit? \u2014 answered 2026-12-11: \"last edit - i thnk\" \u2192 card [f1989e3c58da]",
+          "state": "done"
+        },
+        {
+          "text": "Wire windows.publish on save",
+          "state": "in_progress"
+        },
+        {
+          "text": "[human review] Should autosave also publish a new design canvas version each time, or only on an explicit Publish?",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    }
+  ]
+}

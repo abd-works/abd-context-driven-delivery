@@ -8,12 +8,15 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of, record_fact
-from cdd_guidance.practices.source_code import BracketStructure
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
+from cdd_guidance.practices.source_code import CODE_LANGUAGES, BracketStructure
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
 
+    from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
     from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 
 # The fact a folder keeps for each file of it whose collection names classes another file's collection names: the
@@ -38,19 +41,39 @@ _EXPORT_LISTS = frozenset({"__all__"})
 _CLOSERS = {"[": "]", "(": ")", "{": "}"}
 # A collection must name at least two classes to be a registry worth comparing.
 _FEWEST_CLASSES_COMPARED = 2
+_CODE_SUFFIXES = frozenset(suffix for language in CODE_LANGUAGES for suffix in language.suffixes)
 
 
 class SecondRegistries:
     """Each production file's collections that name classes of the graph, compared across files; the folder of each
     file keeps the pairs its files take part in, with the classes they share (``second_registries``)."""
 
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads((SECOND_REGISTRIES,), types=frozenset({"Module", "Package"}), facts=frozenset({"imported_classes_by_file"}), texts=True, with_classes=True, for_rules=True)
+
     def __init__(self, in_graph: "PracticeNodes", classes: "ProductionClasses") -> None:
         self._test_code = in_graph.practice.reading.test_code
         self._root = Path(in_graph.source_root) if in_graph.source_root else None
+        # The code files' texts, as the code index keeps them from one read to the next.
+        self._kept_files = in_graph.practice.reading.code_index.kept_files if self._root is not None else None
         self._folders = folders_of(in_graph)
         self._class_names = {each.name for each in classes}
+        # The collections each file assigns, as this run reads them, for the refreshes after it (``reads_text_as_before``).
+        self._read = in_graph.practice.reading.collections_read
+
+    @classmethod
+    def reads_text_as_before(cls, reading: "GraphReading", files: "set[str]") -> bool:
+        """Whether each of files, the code files a refresh read again, assigns the collections it assigned when these
+        were last compared, so comparing the collections of every file again would find what it found. Test code's are
+        never compared, and a module card or a model document assigns none."""
+        if not reading.collections_read:
+            return False
+        kept, root = reading.code_index.kept_files, Path(reading.in_graph.source_root)
+        texts = {file: kept.file(root / file) for file in files if Path(file).suffix in _CODE_SUFFIXES and not reading.test_code.is_test_code(file)}
+        return all(file in reading.collections_read and text is not None and _KEPT_COLLECTIONS(text.text, file.endswith(".py")) == reading.collections_read[file] for file, text in texts.items())
 
     def record(self) -> None:
+        self._read.clear()
         pairs = self._pairs([registry for folder in self._folders for file in self._files_of(folder) for registry in self._registries_in(file)])
         for folder in self._folders:
             record_fact(folder, SECOND_REGISTRIES, [pair for file in self._files_of(folder) for pair in pairs.get(file, [])])
@@ -72,23 +95,34 @@ class SecondRegistries:
 
     def _registries_in(self, file: str) -> list[tuple[str, str, set[str]]]:
         """Each collection the file assigns to a name, with the classes of the graph it names."""
-        text = self._text_of(file)
         found: list[tuple[str, str, set[str]]] = []
-        for assigned in _ASSIGNED_COLLECTION.finditer(text):
-            named = self._classes_named(text, assigned.start("open"), _VALUE_NAME[".py" if file.endswith(".py") else "script"])
-            if len(named) >= _FEWEST_CLASSES_COMPARED and assigned.group("name") not in _EXPORT_LISTS:
-                found.append((file, assigned.group("name"), named))
+        assigned = self._read[file] = _KEPT_COLLECTIONS(self._text_of(file), file.endswith(".py"))
+        for name, values in assigned:
+            named = set(values) & self._class_names
+            if len(named) >= _FEWEST_CLASSES_COMPARED:
+                found.append((file, name, named))
         return found
 
-    def _classes_named(self, text: str, opened: int, value_name: re.Pattern) -> set[str]:
-        """The classes of the graph the collection opened at opened names as values: its strings, which may spell a
-        class's name as a label, and an object's keys are left out."""
+    def _text_of(self, file: str) -> str:
+        """The file's text, as the code index keeps it, read again only when the file changed since; empty for a graph
+        with no source root, or a file gone from it since the graph was saved."""
+        kept = self._kept_files.file(self._root / file) if self._kept_files is not None else None
+        return kept.text if kept is not None else ""
+
+
+def _collections_in(text: str, python: bool) -> tuple[tuple[str, frozenset[str]], ...]:
+    """Each collection text assigns to a name but a list a module exports its names by, with the capitalised names it
+    holds as values: its strings, which may spell a class's name as a label, and a script object's keys are left out."""
+    value_name = _VALUE_NAME[".py" if python else "script"]
+    found: list[tuple[str, frozenset[str]]] = []
+    for assigned in _ASSIGNED_COLLECTION.finditer(text):
+        opened = assigned.start("open")
         closed = BracketStructure(text).closing_bracket(opened, text[opened], _CLOSERS[text[opened]])
         body = _STRING.sub('""', text[opened:closed]) if closed is not None else ""
-        return set(value_name.findall(body)) & self._class_names
+        if assigned.group("name") not in _EXPORT_LISTS:
+            found.append((assigned.group("name"), frozenset(value_name.findall(body))))
+    return tuple(found)
 
-    def _text_of(self, file: str) -> str:
-        """The file's text, which the read has already decoded; empty for a graph with no source root, or a file gone
-        from it since the graph was saved."""
-        path = self._root / file if self._root is not None else None
-        return path.read_text(encoding="utf-8") if path is not None and path.is_file() else ""
+
+# The collections each file assigns, kept by its text: a refresh compares the collections of every file again (#187).
+_KEPT_COLLECTIONS: KeptReads[tuple[tuple[str, frozenset[str]], ...]] = KeptReads(_collections_in)

@@ -109,6 +109,14 @@ with description("a Python runnable-story Story Map") as self:
                 for content in self.leaf_contents:
                     expect(content).to(contain('with scenario("a room is available")'))
 
+    with context("that holds a story's own story test whose header names an epic other than the one its folder is in"):
+        with before.each:
+            story_test = '# Epic: Book Rooms On The Old Desk\n\nwith story("Book a room"):\n    with scenario("a room is available"):\n        pass\n'
+            self.parsed = PythonStoryMap().parse({"tests/run-a-hotel/book-rooms/book-a-room/book_a_room_story.test.py": story_test})
+
+        with it("should put the story in the sub-epic its folder names"):
+            expect([each.name for each in self.parsed.epics[0].epics]).to(equal(["Book Rooms"]))
+
     with context("that holds a story file whose story keeps code between its scenarios"):
         with before.each:
             self.parsed = PythonStoryMap().parse({

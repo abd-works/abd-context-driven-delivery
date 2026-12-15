@@ -3,7 +3,6 @@ the File node of its file (*DocumentFiles*), so the source view folds by them in
 itself."""
 
 import shutil
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,11 +11,14 @@ from mamba import after, before, context, description, it
 
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.explorer import NodeSource
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, Node
 from harness.graph.lines_reached import ReachedOn
+from harness.graph.location import Location
+from harness.graph.saved_graph import NodeIdentity
 from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Seed: a story map Stories reads: the epic on line 3 holds a code block with a line that reads as a heading, and the
 # sub-epic on line 9.
@@ -33,7 +35,7 @@ def source_of(file: str, text: str, start_line: int) -> NodeSource:
 with description("a node's source"):
     with context("that is the whole of a markdown file the graph reads"):
         with before.all:
-            self.root = Path(tempfile.mkdtemp())
+            self.root = Path(SPEC_FOLDERS.made())
             (self.root / STORY_MAP).parent.mkdir(parents=True)
             (self.root / STORY_MAP).write_text(STORY_MAP_TEXT, encoding="utf-8")
             self.graph = Graph()
@@ -45,6 +47,28 @@ with description("a node's source"):
         with it("should fold each heading over its section, numbered as the file's lines, the one in the code block left out"):
             folds = NodeSource(self.graph.practices.opened["stories"].reading.in_graph.file_node(STORY_MAP)).heading_folds
             expect([(fold.anchor, fold.start_line, fold.end_line) for fold in folds]).to(equal([("e-move-work-on-board", 3, 11), ("e-display-board", 9, 11)]))
+
+    with context("whose lines are written in a file"):
+        with before.all:
+            self.root = Path(SPEC_FOLDERS.made())
+            (self.root / STORY_MAP).parent.mkdir(parents=True)
+            (self.root / STORY_MAP).write_text(STORY_MAP_TEXT, encoding="utf-8")
+            self.graph = Graph()
+            self.graph.load_files(str(self.root), ["stories"], [STORY_MAP])
+            self.epic = next(node for node in self.graph.practices.opened["stories"].reading.in_graph.nodes() if node.name == "Move Work On Board")
+
+        with after.all:
+            shutil.rmtree(self.root, ignore_errors=True)
+
+        with it("should name that file as the one it is written in"):
+            expect(self.epic.written_files).to(equal([(self.root / STORY_MAP).resolve()]))
+
+        with context("that is read from a folder, as a module is"):
+            with before.all:
+                self.epic.place(Location("board", 1))
+
+            with it("should name no file it is written in"):
+                expect(self.epic.written_files).to(equal([]))
 
     with context("that is read from a code file, whose comments open with #"):
         with it("should fold no heading"):
@@ -84,3 +108,42 @@ with description("a node's source that reaches other nodes"):
         with it("should send each reach as the edge it follows and the line it is on"):
             edge = Edge(EdgeType.from_kind("invokes", "relationship"), "desk/lamp.py::Lamp.switch_on", LIGHT.node_id, {"named_on": ["14"]})
             expect(data_of(ReachedOn(edge, 14))).to(equal({"edge": {"kind": "invokes", "display": "relationship", "parent": "desk/lamp.py::Lamp.switch_on", "child": LIGHT.node_id, "facts": {"named_on": ["14"]}}, "line": 14}))
+
+
+# An increment of a thin slice, or a node a snapshot read with no file, has no source; a removal asks where it is
+# written to keep the files that write it (card 6bc5dadbf0fb).
+with description("a node read from no file"):
+    with before.all:
+        self.increment = Node(None, NodeIdentity(type="Increment", node_id="Maybe Later", name="Maybe Later"), None)
+
+    with it("should be written at no place"):
+        expect(self.increment.places).to(equal({}))
+
+    with it("should name no file it was read from"):
+        expect(self.increment.source_file).to(equal(""))
+
+    with it("should be written in no language"):
+        expect(self.increment.file_language).to(equal(None))
+
+    with context("that is a module"):
+        with it("should be written in the graph alone"):
+            module = Node(None, NodeIdentity(type="Module", node_id="ordering", name="ordering"), None)
+            expect(module.file_language).to(equal("graph"))
+
+
+# Card c80f44153dd9: a UX map node read from ux.json was placed under 'graph', since UX finds its map by path and its
+# JSON format named no extension it reads by, so places.get('json') found nothing.
+with description("a node read from a file its practice finds by path, as UX finds its map at ux.json"):
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made(prefix="node-source-spec-"))
+        (self.root / "shop").mkdir()
+        (self.root / "shop" / "ux.json").write_text('{"name": "Shop", "screens": [{"name": "Shelf"}]}', encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["ux"], ["shop/ux.json"])
+        self.shelf = next(node for node in self.graph.practices.opened["ux"].reading.in_graph.nodes() if node.name == "Shelf")
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should be written in that file's format"):
+        expect(list(self.shelf.places)).to(equal(["json"]))

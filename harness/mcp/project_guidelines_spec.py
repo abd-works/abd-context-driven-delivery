@@ -3,7 +3,6 @@
 the same server answers is served."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -11,6 +10,8 @@ from mamba import after, before, context, description, it
 
 import harness.hooks  # noqa: F401 - registers the hook channel with the installer, as the server does
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parents[1] / "graph" / "_examples" / "project_guidelines"
@@ -21,9 +22,9 @@ _ACME_INSTRUCTIONS = "acme-domain-driven.instructions"
 
 with description("the guidelines the cdd server serves a project"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-served-guidelines-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="served-guidelines-"))
         self.acme = self.folder / "acme"
-        shutil.copytree(_ACME, self.acme)
+        copy_tree(_ACME, self.acme)
         self.other = self.folder / "other"
         self.other.mkdir()
         self.host = McpHost(ProjectToolsets.of_refs((_LERN,)))
@@ -51,7 +52,7 @@ with description("the guidelines the cdd server serves a project"):
     with context("with a project whose own pattern does not import"):
         with before.all:
             self.broken = self.folder / "broken"
-            shutil.copytree(_ACME, self.broken)
+            copy_tree(_ACME, self.broken)
             self.module = self.broken / "guidelines" / "acme_domain_driven" / "acme_domain_driven.py"
             self.module.write_text("def unfinished(:\n", encoding="utf-8")
             (self.broken / ".context" / "config.json").write_text(
@@ -87,7 +88,7 @@ with description("the guidelines the cdd server serves a project"):
     with context("with a project whose list changes while the server answers it"):
         with before.all:
             self.changing = self.folder / "changing"
-            shutil.copytree(_ACME, self.changing)
+            copy_tree(_ACME, self.changing)
             self.host.tools_listed_for(self.changing)
             (self.changing / ".context" / "config.json").write_text(
                 '{"guidelines_folder": "guidelines", "guidelines": ["stories", "ddd", "lern_domain_driven"]}', encoding="utf-8"

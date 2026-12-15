@@ -16,7 +16,7 @@ import yaml
 from dataclasses import replace
 from expects import be, be_true, contain, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
-from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ExampleHome, ThrowawayProject
 
 from harness.agent_tools.agent_tools import (
     AgentInstructions,
@@ -45,6 +45,7 @@ from harness.agent_tools._examples.super_delegation.super_delegation_demo import
     SuperBase,
 )
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetMembers, ToolsetReference, agent_tool as _tool, tool_subject, tools, instructions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 Car = ToolsetReference.parsed("cdd_guidance.practices._examples.car.car:Car").toolset_class
 
@@ -1381,6 +1382,29 @@ class Crate:
 
 
 @agent_toolset
+class Tote(Crate):
+    """A crate of a kind of its own, loaded by its own loader, whose tools its base class declares: another crate its
+    tools name is a tote too."""
+
+    stands_in_for = (Crate,)
+
+    @classmethod
+    @tool_subject
+    def load(cls, crate: str, *, project: Path) -> "Tote":
+        return cls(f"tote {crate}", Path(project))
+
+
+@agent_toolset
+class Carton(Crate):
+    """A crate of a kind of its own beside other crates: another crate its tools name may be of any kind."""
+
+    @classmethod
+    @tool_subject
+    def load(cls, crate: str, *, project: Path) -> "Carton":
+        return cls(f"carton {crate}", Path(project))
+
+
+@agent_toolset
 class Pallet:
     """A pallet loaded for the chat a call came from."""
 
@@ -1416,6 +1440,25 @@ class Bin:
         if other is None:
             return f"{self.label} on the floor"
         return f"{self.label} on {other.label} of {other.shelf}"
+
+
+@agent_toolset
+class Drawer:
+    """A drawer of a cabinet its loader opens for the call, as a story node's loader opens its story map: two drawers one
+    call names are in the one cabinet the call opened."""
+
+    def __init__(self, label: str, cabinet: object) -> None:
+        self.label = label
+        self.cabinet = cabinet
+
+    @classmethod
+    @tool_subject
+    def load(cls, drawer: str, *, call: ToolCall) -> "Drawer":
+        return cls(drawer, call.made_once_while_loading("cabinet", object))
+
+    @_tool
+    def beside(self, other: "Drawer | None" = None) -> bool:
+        return other is not None and other.cabinet is self.cabinet
 
 
 with description("a domain class whose constructor takes collaborators"):
@@ -1485,6 +1528,22 @@ with description("a domain class whose constructor takes collaborators"):
                     equal(f"crate-1 on the floor of {self.project.name}")
                 )
 
+    with context("whose tool its base class declares, taking another of the base class"):
+        with before.each:
+            self.project = ThrowawayProject().root
+
+        with it("should load the other by the subject's own class when that class stands in for the base"):
+            stack_on = ToolsetReference.of(Tote).made().tools["stack_on"]
+            expect(stack_on.invoke({"crate": "crate-1", "other": "crate-2"}, project=self.project)).to(
+                equal(f"tote crate-1 on tote crate-2 in {self.project.name}")
+            )
+
+        with it("should load the other by its own class when the subject's class stands in for none, so a sibling of another kind is found"):
+            stack_on = ToolsetReference.of(Carton).made().tools["stack_on"]
+            expect(stack_on.invoke({"crate": "crate-1", "other": "crate-2"}, project=self.project)).to(
+                equal(f"carton crate-1 on crate-2 in {self.project.name}")
+            )
+
     with context("whose loader names it by two fields"):
         with before.each:
             self.stack_on = ToolsetReference.of(Bin).made().tools["stack_on"]
@@ -1504,9 +1563,17 @@ with description("a domain class whose constructor takes collaborators"):
             expect(self.stack_on.invoke({"shelf": "a", "bin": "bin-1"})).to(equal("bin-1 on the floor"))
 
     with context("whose loader takes the call it serves"):
+        # A call from a named chat looks for the chat's transcript in the Claude Code settings folder: the example's own
+        # empty one (ExampleHome), never the person's, where the search read every project they have, 40 to 80 ms.
         with before.each:
-            self.call = ToolCall.sent({"pallet": "pallet-1", "conversation_id": "chat-7"}, ThrowawayProject().root)
+            self.home = ExampleHome()
+            self.project = ThrowawayProject()
+            self.call = ToolCall.sent({"pallet": "pallet-1", "conversation_id": "chat-7"}, self.project.root)
             self.lift = ToolsetReference.of(Pallet).made().tools["lift"]
+
+        with after.each:
+            self.project.close()
+            self.home.close()
 
         with it("should leave the call out of the tool's arguments, since no caller passes it"):
             expect(list(self.lift.parameter_schema.names)).to(equal(["pallet"]))
@@ -1514,13 +1581,17 @@ with description("a domain class whose constructor takes collaborators"):
         with it("should load the object with the chat the call came from"):
             expect(self.lift.answer(self.call)).to(equal("pallet-1 lifted for chat-7"))
 
+    with context("whose loader opens what holds it for the call, with a tool that takes another of its kind"):
+        with it("should load both from what the call opened once while it loaded them"):
+            beside = ToolsetReference.of(Drawer).made().tools["beside"]
+            expect(beside.answer(ToolCall.sent({"drawer": "top", "other": "bottom"}, ThrowawayProject().root))).to(equal(True))
+
 
 with description("a toolset reference"):
     with context("to a module in a hyphenated folder under a folder on the import path"):
         with before.all:
-            import tempfile
 
-            self.root = Path(tempfile.mkdtemp(prefix="toolset-reference-spec-"))
+            self.root = Path(SPEC_FOLDERS.made(prefix="toolset-reference-spec-"))
             folder = self.root / "hyphen-tools"
             folder.mkdir()
             (folder / "found_tool.py").write_text(

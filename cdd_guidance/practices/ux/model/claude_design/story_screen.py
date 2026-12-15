@@ -3,8 +3,9 @@
 The screen loads the scenario the explorer picks through the bar, hands its markup every domain object the scenario
 bound, each under its own name (``cart``, ``credentials``, ``customerProfile``), and places the markup at the position
 its step group keeps (which page, whether a sheet or dialog is open). Every value the markup shows comes through those
-objects; positions hold only where the screen is. A press on a button or link before the scenario's last outcome moves the explorer on to
-the next step group, by the story's and the scenario's paths and the group's place.
+objects; positions hold only where the screen is. A press on a button or link does only what the markup's own control does,
+so a person clicks through any interaction the screen has, at any step; picking a step group in the explorer sets the screen
+to that group again.
 
 The markup has one of four sources, each a small class with the same two parts, its head and its body:
 
@@ -19,6 +20,7 @@ See ``story_canvas.md`` beside this file, *Prototype screens*."""
 
 from __future__ import annotations
 
+import html
 import json
 import posixpath
 import re
@@ -37,6 +39,11 @@ FIXTURES_SCRIPT = '<script src="../fixtures/canvas-fixtures.js"></script>'
 def _attribute_name(setting: str) -> str:
     """A setting's name as an HTML attribute: ``cartOpen`` is ``cart-open``."""
     return re.sub(r"([A-Z])", lambda letter: "-" + letter.group(1).lower(), setting)
+
+
+class ComponentPropsUnreadable(ValueError):
+    """A ported component's file declares its props (``data-props``) in a way that cannot be read as one JSON object of
+    prop names, so the render cannot tell which position settings it takes."""
 
 
 class ScreenMarkup:
@@ -112,10 +119,11 @@ class AppPageMarkup(ScreenMarkup):
 @dataclass(frozen=True)
 class PortedCanvasMarkup(ScreenMarkup):
     """Markup ported from another Claude Design canvas: its *component* (the ``.dc.html`` its *files* copy beside the
-    screens, with the files it loads) drawn through ``dc-import``, with *attributes* it always takes (such as its
-    own options), the canvas's theme as its ``theme`` attribute, each bound object it takes (*inputs*, by name), and
-    each position setting; *head* loads the scripts and stylesheets the component needs;
-    *size* is its hint size."""
+    screens, with the files it loads, and the views it mounts) drawn through ``dc-import``, with *attributes* it always
+    takes (such as its own options), the canvas's theme as its ``theme`` attribute, each bound object it takes
+    (*inputs*, by name), the path of the scenario on show (``scenario``) and the states its step groups reached
+    (``states``), and each position setting its file declares among its props, every one when its file is not known;
+    *head* loads the scripts and stylesheets the component needs; *size* is its hint size."""
 
     component: str
     head: str = ""
@@ -139,12 +147,41 @@ class PortedCanvasMarkup(ScreenMarkup):
         unnamed = [name for name in self.inputs if not name.isidentifier()]
         if unnamed:
             raise ValueError(f"a bound object the component takes must have a JavaScript name, not {unnamed[0]!r}")
-        given = [f'{name}="{{{{ {name} }}}}"' for name in self.inputs] + [f'{_attribute_name(setting)}="{{{{ position.{setting} }}}}"' for setting in position_settings]
+        declared = self.declared_props()
+        settings = [setting for setting in position_settings if declared is None or setting in declared]
+        given = ([f'{name}="{{{{ {name} }}}}"' for name in dict.fromkeys([*self.inputs, *_SCENE])]
+                 + [f'{_attribute_name(setting)}="{{{{ position.{setting} }}}}"' for setting in settings])
         return f'<dc-import name="{self.component}" {" ".join(fixed + given)} hint-size="{self.size}"></dc-import>'
 
+    def declared_props(self) -> Optional[set[str]]:
+        """The props the component's file declares (its ``data-props``); none when its file is not known or declares
+        none, so every position setting is handed."""
+        component = self.files.component
+        if component is None or not Path(component).is_file():
+            return None
+        declared = _DATA_PROPS.search(Path(component).read_text(encoding="utf-8"))
+        if not declared:
+            return None
+        try:
+            props = json.loads(html.unescape(declared.group("props")))
+        except json.JSONDecodeError as unreadable:
+            raise ComponentPropsUnreadable(f"{component} declares its props (data-props) in JSON that does not read ({unreadable}): "
+                                           f"mend it, then render again.") from unreadable
+        if not isinstance(props, dict):
+            raise ComponentPropsUnreadable(f"{component} declares its props (data-props) as {type(props).__name__}, not a JSON object "
+                                           f"of prop names: write them as one object, then render again.")
+        return set(props)
 
-# The screen's own methods: what it takes from the fixture, the position for the step group on show, and the press that
-# moves the explorer on. Positions are kept by the scenario's path, and an outline's example row that keeps
+
+# What every ported component is handed besides the bound objects it takes: the path of the scenario on show, and the
+# states the scenario's step groups reached, from its first group to the one on show.
+_SCENE = ("scenario", "states")
+# A component's declared props: the JSON of its script's data-props attribute, in either quote, its entities unread.
+_DATA_PROPS = re.compile(r"""\bdata-props=(?P<quote>["'])(?P<props>.*?)(?P=quote)""", re.DOTALL)
+
+
+# The screen's own methods: what it takes from the fixture and the position for the step group on show; and the states the scenario's step groups reached, from its first group to the one on show,
+# each group's own state, a group that keeps none (as the Givens keep none) left out. Positions are kept by the scenario's path, and an outline's example row that keeps
 # positions of its own by the outline's path and the row's place ("<path>/<place>"); any other row takes the
 # outline's, so a project keeps them once per outline.
 _OWN_METHODS = '''positions() {
@@ -152,6 +189,17 @@ return __POSITIONS__;
 }
 storyPosition() {
 return __STORY_POSITION__;
+}
+stepGroupStates() {
+return __STEP_GROUP_STATES__;
+}
+statesShown() {
+const choice = this.choice();
+if (!choice) return [];
+const all = this.stepGroupStates();
+const kept = all[choice.id + '/' + choice.row] || all[choice.id] || [];
+const at = Math.max(0, Number(this.props.stepIndex) || 0);
+return kept.slice(0, at + 1).filter(Boolean);
 }
 fromFixture(repositories, scenario, examples, step, bindings) {
 return { bound: Object.assign({}, bindings || {}), repositories: repositories || {} };
@@ -169,14 +217,6 @@ const groups = this.positionsFor(this.choice());
 if (!groups || !groups.length) return this.storyPosition();
 return groups[Math.min(Math.max(0, Number(this.props.stepIndex) || 0), groups.length - 1)];
 }
-advance(event) {
-const pressed = event && event.target && event.target.closest && event.target.closest('button, a');
-const groups = this.positionsFor(this.choice()) || [];
-if (!pressed || !this.props.go || (Number(this.props.stepIndex) || 0) >= groups.length - 1) return;
-const shown = this.choice();
-if (!shown) return;
-setTimeout(() => this.props.go(this.storyId(), shown.id, shown.row, (Number(this.props.stepIndex) || 0) + 1), 0);
-}
 '''
 
 
@@ -188,20 +228,24 @@ FRAME_STYLE = ("box-sizing: border-box; width: {width}px; min-height: {height}px
 
 
 # What the markup reads: each object the scenario bound under its own name, all of them as `bound`, the repositories its
-# Givens filled, the explorer's go, the step group's position, and the press that moves the explorer on.
+# Givens filled, the values of the outline row the explorer picked (`example`, by the Examples table's columns), the explorer's go, the path of the scenario on show (`scenario`), the states its step groups reached up to the one on show (`states`, each `{act: name}` as the UX map keeps it, none at the Givens), and the step group's position.
 _VALS = """...(st.bound || {}),
 bound: st.bound || {},
 repositories: st.repositories || {},
+example: this.props.example || {},
 go: this.props.go || null,
-position: this.shownPosition(),
-advance: (event) => this.advance(event)"""
+scenario: (this.choice() || {}).id || '',
+states: this.statesShown(),
+position: this.shownPosition()"""
 
 
 @dataclass(frozen=True)
 class StoryScreen:
     """A story's prototype screen: *markup* from one of its sources, which reads every domain object the scenario
     bound under its own name, and *positions*, by each scenario's path, one position per step group the explorer
-    lists (an outline's row takes the outline's, unless it keeps its own under "<path>/<place>"), with *story_position* for a scenario that keeps none. *path* is the screen's
+    lists (an outline's row takes the outline's, unless it keeps its own under "<path>/<place>"), with *story_position* for a scenario that keeps none;
+    *step_group_states*, kept the same way, each step group's own state, none for a group that keeps none of its own
+    (the Givens, a group after the last pair's), so the markup is handed the states reached in order (``states``). *path* is the screen's
     path for the dev seed paste; *artboard* its own canvas path, for the explorer's Edit link. *theme* is the one theme
     CDD draws every screen in (``data-theme`` on the screen's frame, and the markup's own theme setting), so a project
     names it once. *story_path* is the path of the story it shows, which the fixtures bundle loads its scenarios
@@ -215,6 +259,7 @@ class StoryScreen:
     markup: ScreenMarkup
     positions: dict[str, list[dict]]
     story_position: dict = field(default_factory=dict)
+    step_group_states: dict[str, list[Optional[dict]]] = field(default_factory=dict)
     root_class: str = "story-screen"
     path: str = ""
     width: int = 390
@@ -233,9 +278,10 @@ class StoryScreen:
     def html(self) -> str:
         frame = FRAME_STYLE.format(width=self.width, height=self.height)
         themed = f' data-theme="{self.theme}"' if self.theme else ""
-        body = (f'<div class="canvas-screen"{themed} style="{frame}" onClickCapture="{{{{ advance }}}}">\n'
+        body = (f'<div class="canvas-screen"{themed} style="{frame}">\n'
                 f'{self.markup.body_for(self.position_settings, self.theme)}\n</div>')
-        own = _OWN_METHODS.replace("__POSITIONS__", json.dumps(self.positions)).replace("__STORY_POSITION__", json.dumps(self.story_position))
+        own = (_OWN_METHODS.replace("__POSITIONS__", json.dumps(self.positions)).replace("__STORY_POSITION__", json.dumps(self.story_position))
+               .replace("__STEP_GROUP_STATES__", json.dumps(self.step_group_states)))
         return FixtureScreen(
             title=self.title,
             head="\n".join(part for part in (self.markup.head, FIXTURES_SCRIPT) if part),

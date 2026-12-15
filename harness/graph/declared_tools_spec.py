@@ -1,0 +1,101 @@
+"""The edit tools a kind of persistent node gets by declaring what is edited: its fields, its links, the kinds it adds
+under it and the kinds it moves under, with no tool written by hand (card beaf0683a530)."""
+
+import inspect
+
+from expects import be, contain, equal, expect, have_keys
+from mamba import before, context, description, it
+
+from harness.agent_tools.agent_tools import ToolsetMembers
+from harness.agent_tools.parameter_schema import ParameterSchema
+from harness.graph.declared_kinds_spec_support import Shelf, asked_by
+from harness.graph.persistent_node import PersistentNode
+from harness.mcp.mcp_annotations import mcp
+
+_DECLARED = {"edit_field", "link", "unlink", "relink", "move_under", "move_before", "remove", "new_drawer", "new_price_tag"}
+
+
+class _PlainShelf(Shelf):
+    """A shelf of one format, which declares nothing more."""
+
+
+class _OwnToolShelf(Shelf):
+    """A shelf that writes one of its declared tools itself."""
+
+    editable_fields = {"label": str}
+
+    def edit_field(self, field: str, text: str) -> str:
+        return f"{field} is {text}"
+
+
+with description("a kind of persistent node that declares what is edited of it"):
+    with it("should have a tool for each edit it declares"):
+        expect(_DECLARED - ToolsetMembers.of(Shelf).tool_names).to(equal(set()))
+
+    with it("should have the server serve each of them"):
+        expect([name for name in _DECLARED if not mcp.annotates(getattr(Shelf, name))]).to(equal([]))
+
+    with it("should give a format's class of it the same tools"):
+        expect(_PlainShelf.new_drawer).to(be(Shelf.new_drawer))
+
+    with it("should keep a tool it writes itself"):
+        expect(_OwnToolShelf.edit_field(None, "label", "Poetry")).to(equal("label is Poetry"))
+
+    with it("should name each tool as the change log replays it by"):
+        expect({name: getattr(Shelf, name).__name__ for name in _DECLARED}).to(equal({name: name for name in _DECLARED}))
+
+    with context("whose new child takes fields"):
+        with before.all:
+            self.schema = ParameterSchema(Shelf.new_price_tag).json_schema
+
+        with it("should take its name, each field and the place it goes before"):
+            expect(list(self.schema["properties"])).to(equal(["name", "currency", "amounts", "before"]))
+
+        with it("should need its name alone"):
+            expect(self.schema["required"]).to(equal(["name"]))
+
+        with it("should take a field that holds text as text"):
+            expect(self.schema["properties"]["currency"]).to(have_keys(type="string"))
+
+        with it("should add it with the fields given"):
+            expect(asked_by(Shelf, "new_price_tag", "Spring", amounts={"book": 3}, before="shelf/drawer")).to(equal(("PriceTag", "Spring", "shelf/drawer", {"amounts": {"book": 3}})))
+
+        with it("should add it last, with no field, when only its name is given"):
+            expect(asked_by(Shelf, "new_price_tag", "Spring")).to(equal(("PriceTag", "Spring", "", {})))
+
+    with it("should move under the node at the path given"):
+        expect(asked_by(Shelf, "move_under", "bookcase/poetry", before="bookcase/poetry/shelf-2")).to(equal(("the node at bookcase/poetry", "bookcase/poetry/shelf-2")))
+
+    with it("should edit a field by its name and its text"):
+        expect(asked_by(Shelf, "edit_field", "label", "Poetry")).to(equal(("label", "Poetry")))
+
+    with it("should link, unlink and relink by the relation and the paths given"):
+        expect((asked_by(Shelf, "link", "shows", "a"), asked_by(Shelf, "unlink", "shows", "a"), asked_by(Shelf, "relink", "shows", "a", "b"))).to(equal((("shows", "a"), ("shows", "a"), ("shows", "a", "b"))))
+
+    with it("should move before another node of its kind under the same parent"):
+        expect(asked_by(Shelf, "move_before", "the shelf at bookcase/poetry/shelf-2")).to(equal(("the shelf at bookcase/poetry/shelf-2",)))
+
+    with it("should take the node it moves before as one of its own kind"):
+        expect(inspect.signature(Shelf.move_before).parameters["other"].annotation).to(be(Shelf))
+
+    with it("should remove the node it is called on"):
+        expect(asked_by(Shelf, "remove")).to(equal(()))
+
+    with context("described from what it declares"):
+        with it("should name its fields, and how one that holds no text is written"):
+            expect(Shelf.edit_field.__doc__).to(contain("width or label", "width is written as a JSON number"))
+
+        with it("should say what it adds of a tool besides"):
+            expect(Shelf.edit_field.__doc__).to(contain("The label is what a customer reads."))
+
+        with it("should name the kind a new child is and the kind it goes under"):
+            expect(Shelf.new_price_tag.__doc__).to(contain("Add a price tag called name to this shelf"))
+            expect(Shelf.move_under.__doc__).to(contain("under the bookcase at the path parent"))
+
+        with it("should name the kind of node it moves among and the kind that holds them"):
+            expect(Shelf.move_before.__doc__).to(contain("just before other, a shelf of the same bookcase"))
+
+
+with description("a kind of persistent node that declares nothing edited"):
+    with it("should have none of those tools"):
+        expect([name for name in _DECLARED if hasattr(PersistentNode, name)]).to(equal([]))

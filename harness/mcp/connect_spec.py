@@ -5,7 +5,6 @@ import json
 import os
 import shutil
 import sys
-import tempfile
 import threading
 from pathlib import Path
 
@@ -26,6 +25,7 @@ _spec.loader.exec_module(connect)
 # for its record and the runtime's own modules rather than the standard library's HTTP client and the toolset framework.
 import http.client  # noqa: E402,F401
 import harness.process.claude_chat_process  # noqa: E402,F401
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 with description("the project a chat's connect script names"):
@@ -83,7 +83,7 @@ with description("what a chat's connect script prints") as self:
 with description("the pinned runtime a chat's connect script imports") as self:
     with before.each:
         self.prior = (connect.HOME, connect.RUNTIME_SWAP_SECONDS, connect.RUNTIME_RETRY_SECONDS)
-        self.home = Path(tempfile.mkdtemp())
+        self.home = Path(SPEC_FOLDERS.made())
         connect.HOME = self.home
         connect.RUNTIME_RETRY_SECONDS = 0.005
 
@@ -112,6 +112,15 @@ with description("the server a connect script reaches"):
     with context("in the stable lane's home"):
         with it("should be the stable lane's server"):
             expect(connect.lane_address(Path.home() / ".cdd").port).to(equal(McpAddress().port))
+
+    with context("running other code than the home names"):
+        with it("should be taken for one to restart when a chat starts"):
+            prior, connect.HOME = connect.HOME, Path(SPEC_FOLDERS.made())
+            (connect.HOME / "runtime.json").write_text(json.dumps({"source": str(_REPOSITORY)}), encoding="utf-8")
+            asked = [connect.runs_other_code(source) for source in (str(_REPOSITORY / "older"), str(_REPOSITORY), "")]
+            shutil.rmtree(connect.HOME, ignore_errors=True)
+            connect.HOME = prior
+            expect(asked).to(equal([True, False, False]))
 
     with context("in the dev lane's home"):
         with it("should be the dev lane's server, on the port after the stable lane's"):

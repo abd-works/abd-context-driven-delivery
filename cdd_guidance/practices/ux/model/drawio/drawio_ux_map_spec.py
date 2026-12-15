@@ -4,7 +4,10 @@ draw. No example here starts the command line: drawio_ux_map_heavy_spec.py draws
 import sys
 from pathlib import Path
 
-from expects import equal, expect
+import html
+import json
+
+from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[5]
@@ -12,10 +15,13 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from cdd_guidance.practices.ux.model.drawio.nodes import DrawioRegion, DrawioUxMap
-from cdd_guidance.practices.ux.model.nodes import ContentType, Control, NavComponent, Region, Screen, StoryDemoControl, StoryStep
+from cdd_guidance.practices.ux.model.nodes import ContentType, ContextNameNotWritten, Control, NavComponent, Region, Screen, StoryDemoControl
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made
+from cdd_guidance.practices.ux.ux import Ux
+from harness.graph.rule_fixture import RuleFixture
 
+_DRAWING_FILE = "ux/.context/information-architecture.drawio"
 _ROW = "fillColor=#ffffff;strokeColor=none;strokeWidth=0;"
 _FRAMED = "fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;"
 _STRIP = "fillColor=#f0f0f0;strokeColor=#000000;strokeWidth=1;"
@@ -99,8 +105,8 @@ _DRAWN_WITHOUT_TYPES = drawing(
     edge_style="html=1;dashed=1;",
 )
 
-# Book Details as the command line draws a mockup whose screen and controls serve stories, scenarios and steps: the
-# callout lists what the screen serves, one line for each kind, then what each control serves.
+# Book Details as the command line draws a mockup whose screen and controls serve stories and scenarios: the callout
+# lists what the screen serves, one line for each kind, then what each control serves.
 _DRAWN_WITH_SERVED = drawing(
     cell("2", "Book Details", "strokeWidth=2;", x=50, y=200)
     + cell("5", "&lt;b&gt;Add To Cart&lt;/b&gt;", _FRAMED + "uxArea=body;", parent="2")
@@ -108,9 +114,8 @@ _DRAWN_WITH_SERVED = drawing(
     + cell("7", "Quantity", _ROW + "uxControls=number;", parent="2")
     + cell("9", f"&lt;b&gt;Stories:&lt;/b&gt; {anchor(_STORY_LINK)} · {anchor(_VIEW_BOOK)}"
            f"&lt;br&gt;&lt;b&gt;Scenarios:&lt;/b&gt; {anchor(_SCENARIO_LINK)}"
-           f"&lt;br&gt;&lt;b&gt;Steps:&lt;/b&gt; {anchor(_STEP_LINK)}"
            "&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book"
-           f"&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves steps:&lt;/b&gt; {anchor(_STEP_LINK)}"
+           f"&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves stories:&lt;/b&gt; {anchor(_VIEW_BOOK)}"
            f"&lt;br&gt;&lt;b&gt;Add To Cart › Add to cart serves stories:&lt;/b&gt; {anchor(_STORY_LINK)}"
            f"&lt;br&gt;&lt;b&gt;Add To Cart › Add to cart serves scenarios:&lt;/b&gt; {anchor(_SCENARIO_LINK)} · {anchor(_SECOND_BOOK)}",
            "text;html=1;strokeColor=none;fillColor=none;", x=50, y=420),
@@ -138,6 +143,11 @@ _DRAWN_WITH_NAMED_DESTINATIONS = drawing(
 )
 
 
+def _drawn_json(value) -> str:
+    """value as JSON, as a callout line draws it in the cell's value: escaped for the label, then once more for the XML."""
+    return html.escape(html.escape(json.dumps(value, ensure_ascii=False), quote=False))
+
+
 def control_named(ux_map: DrawioUxMap, screen: str, name: str):
     return next(control for region in ux_map.find_screen(screen).regions for control in region.controls if control.name == name)
 
@@ -155,13 +165,13 @@ with description("a UX map drawn as a draw.io information architecture"):
             self.details = self.parsed.find_screen("Book Details")
 
         with it("should read back the stories the drawing shows under the screen"):
-            expect(self.details.story_keys).to(equal([_STORY_LINK, _VIEW_BOOK]))
+            expect(self.details.shows).to(equal([_STORY_LINK, _VIEW_BOOK]))
 
         with it("should read back the domain terms the drawing shows under the screen"):
             expect(self.details.domain_terms).to(equal(["Book", "Cart Line"]))
 
         with it("should give each screen the stories under its own box"):
-            expect(self.parsed.find_screen("Checkout").story_keys).to(equal([_PAY_FOR_ORDER]))
+            expect(self.parsed.find_screen("Checkout").shows).to(equal([_PAY_FOR_ORDER]))
 
         with it("should read back the screen's layout"):
             expect(self.details.layout).to(equal("split-screen"))
@@ -191,36 +201,48 @@ with description("a UX map drawn as a draw.io information architecture"):
                 equal([("Street", "text"), ("Country", "dropdown"), ("Pay", "button")])
             )
 
-    with context("of a mockup whose screen and controls serve stories, scenarios and steps, that is read back"):
+    with context("of a mockup whose screen and controls serve stories and scenarios, that is read back"):
         with before.each:
             self.parsed = DrawioUxMap.create().parse(_DRAWN_WITH_SERVED)
             self.details = self.parsed.find_screen("Book Details")
 
         with it("should read back the stories the screen serves, a linked one with its target"):
-            expect(self.details.story_keys).to(equal([_STORY_LINK, _VIEW_BOOK]))
+            expect(self.details.shows).to(equal([_STORY_LINK, _VIEW_BOOK]))
 
         with it("should read back the scenarios the screen serves"):
-            expect(self.details.scenario_keys).to(equal([_SCENARIO_LINK]))
-
-        with it("should read back the steps the screen serves"):
-            expect(self.details.step_keys).to(equal([_STEP_LINK]))
+            expect(self.details.shows_scenarios).to(equal([_SCENARIO_LINK]))
 
         with it("should read back the domain terms beside them"):
             expect(self.details.domain_terms).to(equal(["Book"]))
 
-        with it("should read back the step a control serves"):
-            expect(control_named(self.parsed, "Book Details", "Quantity").step_keys).to(equal([_STEP_LINK]))
+        with it("should read back the story another control serves"):
+            expect(control_named(self.parsed, "Book Details", "Quantity").shows).to(equal([_VIEW_BOOK]))
+
+        # Card a9b751363a0e: an older drawing that lists steps on their own reads, as ux.json does, for the UX rules to report.
+        with it("should keep the steps an older drawing lists under Steps as the screen's step_keys held alone"):
+            lone = _DRAWN_WITH_SERVED.replace("&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book",
+                                              f"&lt;br&gt;&lt;b&gt;Steps:&lt;/b&gt; {anchor(_STEP_LINK)}&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book", 1)
+            expect(DrawioUxMap.create().parse(lone).find_screen("Book Details").steps_served_alone).to(equal({"step_keys": [_STEP_LINK]}))
+
+        with it("should keep a field a control's line holds alone, its value read as JSON"):
+            states = {_STEP_LINK: {"copies": 2}}
+            lone = _DRAWN_WITH_SERVED.replace(
+                "&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves stories:",
+                f"&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves step_states:&lt;/b&gt; {_drawn_json(states)}"
+                "&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves stories:", 1)
+            expect(control_named(DrawioUxMap.create().parse(lone), "Book Details", "Quantity").steps_served_alone).to(
+                equal({"step_states": states}))
 
         with it("should read back the story a control serves"):
-            expect(control_named(self.parsed, "Book Details", "Add to cart").story_keys).to(equal([_STORY_LINK]))
+            expect(control_named(self.parsed, "Book Details", "Add to cart").shows).to(equal([_STORY_LINK]))
 
         with it("should read back each scenario a control serves, linked or named"):
-            expect(control_named(self.parsed, "Book Details", "Add to cart").scenario_keys).to(
+            expect(control_named(self.parsed, "Book Details", "Add to cart").shows_scenarios).to(
                 equal([_SCENARIO_LINK, _SECOND_BOOK])
             )
 
         with it("should give a control that serves nothing no story"):
-            expect(control_named(self.parsed, "Book Details", "Back to list").story_keys).to(equal([]))
+            expect(control_named(self.parsed, "Book Details", "Back to list").shows).to(equal([]))
 
         with it("should read no region from the callout"):
             expect([region.name for region in self.details.regions]).to(equal(["Add To Cart"]))
@@ -237,7 +259,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect([control.label for control in self.region.controls]).to(equal(["Quantity", "Add to cart", "Back to list"]))
 
         with it("should give the control its callout names by its name what the line lists"):
-            expect(control_named(self.parsed, "Book Details", "Add To Cart Button").story_keys).to(equal([_STORY_LINK]))
+            expect(control_named(self.parsed, "Book Details", "Add To Cart Button").shows).to(equal([_STORY_LINK]))
 
     with context("with a content type and a nav component drawn beside its screens, that is read back"):
         with before.each:
@@ -273,6 +295,13 @@ with description("a UX map drawn as a draw.io information architecture"):
         with it("should read a dashed transition as a tab"):
             expect(self.parsed.transitions[0].nav_type).to(equal("tab"))
 
+    with context("that is the one file the map is kept in, its context renamed"):
+        with it("should refuse the rename, naming the drawing that writes no name"):
+            config = json.dumps({"formats": {"ux.ia": {"current": "diagram", "diagram": ["drawio"]}}})
+            shop = RuleFixture(Ux, {_DRAWING_FILE: _DRAWN, ".context/config.json": config})
+            drawn = next(iter(shop.practice.reading.in_graph.nodes("UxContext")))
+            expect(lambda: drawn.rename("Order Notes")).to(raise_error(ContextNameNotWritten, contain(_DRAWING_FILE, "context")))
+
 
 def map_holding(region: Region) -> UxMap:
     """A map whose one screen, Book Details, holds region."""
@@ -304,7 +333,7 @@ with description("a region of a UX map drawn as draw.io"):
         with before.each:
             region = made(Region, "Payment", 0, area="body")
             region.append_control(made(Control, "Street", 0, control_type="text"))
-            region.append_control(made(StoryDemoControl, "Pay Button", 1, control_type="button", label="Pay", story_steps=[StoryStep("When", "the Customer pays")]))
+            region.append_control(made(StoryDemoControl, "Pay Button", 1, control_type="button", label="Pay"))
             self.record = DrawioUxMap.create().copy_of(map_holding(region)).screens[0].regions[0].cli_record()
 
         with it("should draw the Story Demo control as a row of the form, with its type"):
@@ -322,7 +351,7 @@ with description("a region of a UX map drawn as draw.io"):
 
 
 with description("a screen of a UX map drawn as draw.io"):
-    with context("that serves a linked story and a scenario, and holds a control that serves a step"):
+    with context("that serves a linked story and a scenario, and holds a control that serves a story"):
         with before.each:
             ux_map = UxMap.create()
             screen = Screen("Book Details", 0)
@@ -331,9 +360,12 @@ with description("a screen of a UX map drawn as draw.io"):
             screen.show_scenario(_SCENARIO_LINK)
             region = made(Region, "Add To Cart", 0, area="body")
             quantity = made(Control, "Quantity", 0, control_type="number")
-            quantity.show_step(_STEP_LINK)
+            quantity.show_story(_VIEW_BOOK)
             region.append_control(quantity)
-            region.append_control(made(Control, "Add to cart", 1, control_type="button"))
+            add = made(Control, "Add to cart", 1, control_type="button")
+            add.steps_served_alone = {"step_states": {_STEP_LINK: {"copies": 2}}}
+            region.append_control(add)
+            screen.steps_served_alone = {"step_keys": [_STEP_LINK]}
             screen.append_region(region)
             ux_map.append_screen(screen)
             self.record = DrawioUxMap.create().copy_of(ux_map).screens[0].cli_record(0)
@@ -344,10 +376,19 @@ with description("a screen of a UX map drawn as draw.io"):
         with it("should draw the scenarios the screen serves"):
             expect(self.record["scenarios"]).to(equal([f'<a href="#shop/add-book-to-cart/add-one-book">Add Book To Cart › Add one book</a>']))
 
+        with it("should draw each field the screen holds alone as a line of its own, its value as JSON"):
+            expect(self.record["alone"]).to(equal([{"heading": "step_keys", "text": html.escape(json.dumps([_STEP_LINK], ensure_ascii=False), quote=False)}]))
+
+        with it("should draw each field a control holds alone as a line under the control's region and name"):
+            expect(self.record["served"][1:]).to(equal([{
+                "by": "Add To Cart › Add to cart", "kind": "step_states",
+                "items": [html.escape(json.dumps({_STEP_LINK: {"copies": 2}}, ensure_ascii=False), quote=False)],
+            }]))
+
         with it("should draw what each control serves under the control's region and name, and nothing for a control that serves nothing"):
-            expect(self.record["served"]).to(equal([{
-                "by": "Add To Cart › Quantity", "kind": "steps",
-                "items": [f'<a href="#shop/add-book-to-cart/add-one-book/step-1">Add Book To Cart › Add one book › the Customer adds 2 copies</a>'],
+            expect(self.record["served"][:1]).to(equal([{
+                "by": "Add To Cart › Quantity", "kind": "stories",
+                "items": ['<a href="#shop/view-book">View Book</a>'],
             }]))
 
 

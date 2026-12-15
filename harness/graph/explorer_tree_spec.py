@@ -1,20 +1,31 @@
 """A practice's explorer tree, built from its edges: a long chain of relationship edges, such as operations each
 invoking the next, is placed whole, however much deeper it runs than Python's call stack."""
 
+import gc
 import json
 import sys
+import threading
+import time
+from collections.abc import Callable
+from unittest.mock import patch
 
-from expects import equal, expect
-from mamba import before, description, it
+from expects import be_above, be_below, equal, expect
+from mamba import after, before, context, description, it
 
-from harness.graph.graph import Graph
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
+from harness.graph.graph import Graph, Node, NodeTree
 from harness.graph.location import Location
 from harness.graph.node_filter import Filter
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 
 # Deeper than the call stack a node placing its children by calling itself could reach.
 _CHAIN = sys.getrecursionlimit() * 2
+# A unit example's budget, in seconds.
+_UNIT_BUDGET_SECONDS = 0.1
+# How long the tree placed in the background holds a call reading it, in seconds.
+_HELD_FOR_SECONDS = 0.05
 
 
 with description("a practice's explorer tree"):
@@ -41,6 +52,65 @@ with description("a practice's explorer tree"):
         with it("should hold the text of every rule an entry of the branch names"):
             named = {rule["slug"] for entry in [self.branch, *self.branch["children"]] for rule in entry["rules"]}
             expect(sorted(set(self.branch["rule_texts"]) & named)).to(equal(sorted(named)))
+
+    # Card 60058fc5eccd: py-spy on a one-file check found the server rebuilding the explorer trees of the graph it took
+    # the changes into for 5 s: each node sorted its practice's edge kinds and looked its edges up kind by kind, leaf or
+    # not, and each relationship edge looked for the group it goes under along the node's children.
+    with description("with a class owning thousands of operations and depending on thousands of classes, rebuilt"):
+        with before.all:
+            graph = Graph()
+            part = graph.practices.named("clean_engineering").reading.in_graph
+            self.cart = part.add_file("OoadClass", "cart.py", "Cart")
+            graph.edges.link("owns", part.root, self.cart)
+            for index in range(2000):
+                graph.edges.link("owns", self.cart, part.add_file("Operation", f"step{index}"))
+            for index in range(2000):
+                other = part.add_file("OoadClass", f"other{index}.py", f"Other{index}")
+                graph.edges.link("owns", part.root, other)
+                graph.edges.relate("depends_on", self.cart, other)
+            # The cdd server settles its heap once a graph is built, so the collections a rebuild sets off walk only
+            # what the rebuild made, never the graph or what the rest of the process holds.
+            SETTLED_HEAP.settle_held()
+            started = time.perf_counter()
+            part.root.tree.rebuild()
+            self.seconds = time.perf_counter() - started
+
+        with after.all:
+            gc.unfreeze()
+
+        with it("should place every class it depends on under one group for the kind"):
+            groups = [child for child in self.cart.children if child.is_group]
+            expect([(group.name, len(group.children)) for group in groups]).to(equal([("depends_on", 2000)]))
+
+        with it("should rebuild within a unit example's budget"):
+            expect(self.seconds).to(be_below(_UNIT_BUDGET_SECONDS))
+
+    with description("with fifty thousand operations under five hundred classes, rebuilt"):
+        with before.all:
+            graph = Graph()
+            part = graph.practices.named("clean_engineering").reading.in_graph
+            self.classes = []
+            for number in range(500):
+                held = part.add_file("OoadClass", f"c{number}.py", f"C{number}")
+                graph.edges.link("owns", part.root, held)
+                for index in range(100):
+                    graph.edges.link("owns", held, part.add_file("Operation", f"c{number}step{index}"))
+                self.classes.append(held)
+            # The cdd server settles its heap once a graph is built, so the collections a rebuild sets off walk only
+            # what the rebuild made, never the graph or what the rest of the process holds.
+            SETTLED_HEAP.settle_held()
+            started = time.perf_counter()
+            part.root.tree.rebuild()
+            self.seconds = time.perf_counter() - started
+
+        with after.all:
+            gc.unfreeze()
+
+        with it("should place each class's operations under it"):
+            expect({len(held.children) for held in self.classes}).to(equal({100}))
+
+        with it("should rebuild within a unit example's budget"):
+            expect(self.seconds).to(be_below(_UNIT_BUDGET_SECONDS))
 
     with description("with a chain of operations each invoking the next"):
         with before.all:
@@ -164,3 +234,173 @@ with description("a practice's explorer tree"):
         with it("should let a filter keep the class"):
             kept = Filter(self.graph, {"types": ["OoadClass"]}).collect([self.part.root])
             expect([found.node for found in kept]).to(equal([self.named]))
+
+
+def _shop(with_till: bool, with_add: bool) -> tuple:
+    """A practice's graph of a shop module holding a cart, with its add and total operations when asked, and a till whose
+    charge invokes the cart's total when asked; answers the graph, its practice's part, and its nodes by name."""
+    graph = Graph()
+    part = graph.practices.named("clean_engineering").reading.in_graph
+    nodes = {"shop": part.add_file("Module", "shop", "shop"), "Cart": part.add_file("OoadClass", "shop/cart.py", "Cart")}
+    graph.edges.link("owns", part.root, nodes["shop"])
+    graph.edges.link("owns", nodes["shop"], nodes["Cart"])
+    for name in ("add", "total") if with_add else ("total",):
+        nodes[name] = part.add_file("Operation", f"shop/cart_{name}.py", name)
+        graph.edges.link("owns", nodes["Cart"], nodes[name])
+    if with_till:
+        _add_till(graph, part, nodes)
+    return graph, part, nodes
+
+
+def _add_till(graph: Graph, part, nodes: dict) -> None:
+    nodes["Till"] = part.add_file("OoadClass", "shop/till.py", "Till")
+    nodes["charge"] = part.add_file("Operation", "shop/till_charge.py", "charge")
+    graph.edges.link("owns", nodes["shop"], nodes["Till"])
+    graph.edges.link("owns", nodes["Till"], nodes["charge"])
+    graph.edges.relate("invokes", nodes["charge"], nodes["total"])
+
+
+def _placed(part) -> list[tuple]:
+    """Each node of part with the node it sits under and its children, and the children of each group under it."""
+    found = []
+    for node in [part.root, *part.nodes()]:
+        groups = [[held.node_id for held in child.children] for child in node.children if child.is_group]
+        found.append((node.node_id, node.parent.node_id if node.parent is not None else None, [child.node_id for child in node.children], groups))
+    return sorted(found)
+
+
+with description("a practice's explorer tree placed again after its edges changed under some of its nodes"):
+    with before.all:
+        graph, self.part, nodes = _shop(with_till=False, with_add=True)
+        self.part.root.tree.rebuild()
+        self.part.drop([nodes["add"]])
+        self.part.edge_index.drop_touching([nodes["add"]])
+        _add_till(graph, self.part, nodes)
+        self.placing = []
+        placements = NodeTree._placements
+
+        def counted(tree, offered):
+            self.placing.append(tree._node.name)
+            return placements(tree, offered)
+
+        NodeTree._placements = counted
+        try:
+            self.part.root.tree.rebuild()
+        finally:
+            NodeTree._placements = placements
+        _whole, self.whole, _nodes = _shop(with_till=True, with_add=False)
+        self.whole.root.tree.rebuild()
+
+    with it("should place every node where a tree placed whole from the same edges places it"):
+        expect(_placed(self.part)).to(equal(_placed(self.whole)))
+
+    with it("should leave the nodes whose edges did not change as they were placed"):
+        expect([name for name in self.placing if name in (self.part.root.name, "total")]).to(equal([]))
+
+
+def _priced_cart(gathered: bool) -> tuple:
+    """A cart owning its add and total operations and a pricing concept, which gathers total when asked."""
+    graph, part, nodes = _shop(with_till=False, with_add=True)
+    nodes["Pricing"] = part.add_file("Concept", "shop/cart_pricing.py", "Pricing")
+    graph.edges.link("owns", nodes["Cart"], nodes["Pricing"])
+    if gathered:
+        graph.edges.gather("gathers", nodes["Pricing"], nodes["total"])
+    return graph, part, nodes
+
+
+with description("a practice's explorer tree placed again after a part of a class came to gather one of its members"):
+    with before.all:
+        graph, self.part, nodes = _priced_cart(gathered=False)
+        self.part.root.tree.rebuild()
+        graph.edges.gather("gathers", nodes["Pricing"], nodes["total"])
+        self.part.root.tree.rebuild()
+        _whole, self.whole, _nodes = _priced_cart(gathered=True)
+        self.whole.root.tree.rebuild()
+
+    with it("should place the member under the part, where a tree placed whole from the same edges places it"):
+        expect(_placed(self.part)).to(equal(_placed(self.whole)))
+
+
+# #216: graph.return_nodes, the first read of the explorer trees after the cdd server restored this repository's saved
+# graph, placed every practice's tree on the call's own thread, about 8 s of Python every other call waited behind. The
+# warm read places them in the background instead, a practice at a time, giving way to the calls beside it, and a call
+# that reads a tree while it is placed waits for it, counted as waiting, not as holding the interpreter.
+_OPERATIONS_OF_A_CLASS = 300
+
+
+def _class_of_many_operations() -> tuple[Graph, Node]:
+    """A graph whose Clean Engineering practice holds a class of many operations, its tree still to place."""
+    graph = Graph()
+    part = graph.practices.named("clean_engineering").reading.in_graph
+    cart = part.add_file("OoadClass", "cart.py", "Cart")
+    graph.edges.link("owns", part.root, cart)
+    for index in range(_OPERATIONS_OF_A_CLASS):
+        graph.edges.link("owns", cart, part.add_file("Operation", f"step{index}"))
+    graph.practices.rebuild_trees()
+    return graph, cart
+
+
+def _in_the_background(placing: Callable[[], None]) -> threading.Thread:
+    """placing run on a thread of its own as a run in the background, as the warm read runs, started."""
+    def placed() -> None:
+        with BACKGROUND_RUNS.running("placing the explorer trees"):
+            placing()
+
+    thread = threading.Thread(target=placed, name="placing the explorer trees")
+    thread.start()
+    return thread
+
+
+with description("a graph's explorer trees placed in the background, as the warm read after a restore places them"):
+    with context("given a class of many operations"):
+        with before.all:
+            graph, self.cart = _class_of_many_operations()
+            self.gave_way = []
+            self.placed_on = []
+            rebuild = NodeTree.rebuild
+
+            def rebuilt(tree) -> None:
+                self.placed_on.append(threading.current_thread().name)
+                rebuild(tree)
+
+            with patch("harness.agent_tools.thread_waits.GIVE_WAY_EVERY", 10), \
+                    patch.object(BACKGROUND_RUNS, "_give_way", side_effect=lambda *_: self.gave_way.append(1)), \
+                    patch.object(NodeTree, "rebuild", rebuilt):
+                _in_the_background(graph.practices.place_each_tree).join()
+                self.children = list(self.cart.children)
+
+        with it("should give way to the calls beside it as it places"):
+            expect(len(self.gave_way)).to(be_above(_OPERATIONS_OF_A_CLASS // 10 - 1))
+
+        with it("should place the tree on the run in the background alone, leaving none for a call to place"):
+            expect(self.placed_on).to(equal(["placing the explorer trees"]))
+
+        with it("should place the class's operations under it"):
+            expect(len(self.children)).to(equal(_OPERATIONS_OF_A_CLASS))
+
+    with context("given a call reading a node's place while the tree is placed"):
+        with before.all:
+            graph, self.cart = _class_of_many_operations()
+            placing, go_on = threading.Event(), threading.Event()
+            rebuild = NodeTree.rebuild
+
+            def rebuilt_once_told(tree) -> None:
+                placing.set()
+                go_on.wait(5)
+                rebuild(tree)
+
+            with patch.object(NodeTree, "rebuild", rebuilt_once_told):
+                background = _in_the_background(graph.practices.place_each_tree)
+                placing.wait(5)
+                threading.Timer(_HELD_FOR_SECONDS, go_on.set).start()
+                thread = threading.get_ident()
+                waited = THREAD_WAITS.seconds_waited(thread)
+                self.children = list(self.cart.children)
+                self.waited = THREAD_WAITS.seconds_waited(thread) - waited
+                background.join()
+
+        with it("should count its wait for the tree as waiting"):
+            expect(self.waited).to(be_above(_HELD_FOR_SECONDS / 2))
+
+        with it("should read the node's place once the tree is placed"):
+            expect(len(self.children)).to(equal(_OPERATIONS_OF_A_CLASS))

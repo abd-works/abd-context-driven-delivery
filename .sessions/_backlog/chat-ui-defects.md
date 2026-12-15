@@ -21,3 +21,15 @@ Every chat UI defect the person mentions. The earlier list is closed in `.sessio
 - **Pressing a robot did not show its sub-agent's task (2026-12-07). Fixed (ced44b732).** The queue showed a robot's task only for a sub-agent whose Agent call it saw. A message this chat sends to an unknown sub-agent, naming one of a robot's cards as [card id], now ties that robot to the sub-agent.
 
 - **Send-to-chat icon hides how many cards are selected (2026-12-08).** The queue's send-to-chat icon draws its picture, so the count in its glyph (⇢N) never shows; the person selected a card and could not find the "line with the number". Show the count on the icon (or beside it) once a card is selected, and make the icon stand out while cards are selected.
+
+- (2026-12-08) The failure line in the chat bar is too loud: show failures as an icon that expands on a press and pulses briefly when a new failure arrives. Queue card 97b30a75a4c7.
+
+- **A failure that was fixed keeps offering its Fix button (2026-12-08).** The same increment.rename refusal came back four times, once for each call that failed with it ("Deferred", then "Deffered"), even after its fix was reported with failure-fix.report. The chat bar keeps one failure for each call, and a fix reported for the failure's words should clear every failure with those words.
+
+- **Selecting a card squeezes its steps to one word a line (2026-12-08).** In the queue band, a selected card's step text wraps in a column a word or two wide ("Reload / once / no / robot is / running"), under the "✓ 4 done" toggle. The steps should take the band's full width under the card's number. Queue card 5c0b80f87b18, Gears.
+
+- **A robot with more cards than fit cannot be scrolled past (2026-12-10).** When a robot in the prompt queue holds more cards than the chat bar shows at once, scrolling past that robot does not stay: when the scroll ends, the list jumps back to the robot. The queue band should keep the scroll position the person chose, and should move to a robot only when the person presses it.
+
+- **The queue band's scrolling drives the person nuts (2026-12-11).** The band is much faster now, but its scrolling still gets in the way. Queue card 85154588e11a, robot Queue.
+
+- **The band's "0/2" step-count tooltip is unwanted (2026-12-11).** Remove it. Queue card 85154588e11a, robot Queue.

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -24,6 +23,7 @@ from harness.mcp.examples.server_lanes_examples import (
     seed_written_language_adapters,
 )
 from story_test import and_, given, scenario, story, then, when
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Epic: Register And Install Toolsets
 # Sub-epic: Serve CDD Code In Lanes
@@ -37,7 +37,7 @@ from story_test import and_, given, scenario, story, then, when
 with story("Install Into The Lane Of The Checkout"):
     with scenario("Install from the main checkout into the stable lane"):
         with given("the main checkout seed_main_checkout"):
-            self.lanes = seed_lanes(Path(tempfile.mkdtemp()))
+            self.lanes = seed_lanes(Path(SPEC_FOLDERS.made()))
             self.main = seed_main_checkout(self.lanes.stable.home.folder.parent)
         with when("the Person installs CDD from it"):
             # McpInstallation -> ServerLanes.for_project(checkout).served_checkout(checkout)
@@ -46,7 +46,7 @@ with story("Install Into The Lane Of The Checkout"):
             expect(self.served.home.folder).to(equal(self.lanes.stable.home.folder))
     with scenario("Install from a ticket's worktree into the dev lane"):
         with given("checkout-flow's worktree seed_ticket_worktree"):
-            self.lanes = seed_lanes(Path(tempfile.mkdtemp()))
+            self.lanes = seed_lanes(Path(SPEC_FOLDERS.made()))
             root = self.lanes.stable.home.folder.parent
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root))
         with when("the Person installs CDD from it"):
@@ -59,7 +59,7 @@ with story("Install Into The Lane Of The Checkout"):
             expect(self.lane.port).to(equal(DEV_PORT))
     with scenario("Copy the worktree's language adapters into the dev lane's runtime"):
         with given("checkout-flow's worktree seed_ticket_worktree, its install having written its language adapters"):
-            self.lanes = seed_lanes(Path(tempfile.mkdtemp()))
+            self.lanes = seed_lanes(Path(SPEC_FOLDERS.made()))
             root = self.lanes.stable.home.folder.parent
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root))
             self.adapters = seed_written_language_adapters(self.worktree)
@@ -79,7 +79,7 @@ with story("Install Into The Lane Of The Checkout"):
     # Answered 2026-11-23 (bolt-07): an install into another project uses the stable lane unless asked for the dev lane.
     with scenario("Install into another project from a ticket's worktree onto the stable lane"):
         with given("checkout-flow's worktree seed_ticket_worktree, and the folder notes seed_folder_outside_any_checkout"):
-            self.lanes = seed_lanes(Path(tempfile.mkdtemp()))
+            self.lanes = seed_lanes(Path(SPEC_FOLDERS.made()))
             root = self.lanes.stable.home.folder.parent
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root))
             self.notes = seed_folder_outside_any_checkout(root)
@@ -91,7 +91,7 @@ with story("Install Into The Lane Of The Checkout"):
             expect(self.entry.points_at_dev_lane).to(equal(False))
     with scenario("Install into another project on the dev lane when asked"):
         with given("checkout-flow's worktree seed_ticket_worktree, and the folder notes seed_folder_outside_any_checkout"):
-            self.lanes = seed_lanes(Path(tempfile.mkdtemp()))
+            self.lanes = seed_lanes(Path(SPEC_FOLDERS.made()))
             root = self.lanes.stable.home.folder.parent
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root))
             self.notes = seed_folder_outside_any_checkout(root)

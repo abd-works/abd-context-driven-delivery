@@ -13,9 +13,10 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
     from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
-# How a row writes the path of a node it shows.
+# How a row writes the path of a node it shows: after a space or the row's start, or inside brackets, as a comment
+# quotes it, "(id:choose-lines/display-plans/see-the-plan-catalog/step-2) — Story explorer, row 14 of 32".
 ROW_PATH_MARK = "id:"
-_ROW_PATH = re.compile(rf"(?<!\S){ROW_PATH_MARK}([^\s,;()\[\]]+)")
+_ROW_PATH = re.compile(rf"(?<![^\s(\[]){ROW_PATH_MARK}([^\s,;()\[\]]+)")
 
 
 class RowAnchor:

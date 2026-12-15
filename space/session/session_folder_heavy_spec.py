@@ -5,7 +5,6 @@ object files git writes read-only."""
 import os
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, equal, expect
@@ -13,6 +12,7 @@ from mamba import after, before, context, description, it
 
 from space.session import Sessions
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _link(link: Path, target: Path) -> None:
@@ -35,7 +35,7 @@ def _held_names(project: Path) -> list[str]:
 
 with description("a session's folder removed on the real file system") as self:
     with before.each:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         self.top = Path(self.tmp.name).resolve()
         self.project = self.top / "project"
         self.project.mkdir()

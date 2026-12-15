@@ -13,6 +13,7 @@ import importlib
 import re
 from typing import TYPE_CHECKING, Callable
 
+from harness.annotations.name import Name
 from harness.graph.rule_fixture import RuleFixture
 from harness.graph.saved_graph import SavedGraph
 from harness.markdown.format import Format
@@ -21,14 +22,25 @@ from harness.markdown.markdown import Markdown, MarkdownScope
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
-# The name every named part of a declared path takes in a template's fixture, such as the epic's folder.
+# The name every named part of a declared path takes in a template's fixture, such as a module's folder, but those below.
 _EXAMPLE_NAME = "example-cart"
+# The names the story map template gives its first epic, sub-epic and story, which the parts of a story file's declared
+# path take, so a scenarios file or story test placed by them sits at that story's path on the template's map, as a
+# story file is joined to its story by its folders alone. Each part is written in kebab case, and in snake case where
+# the part's name asks for it (``{story_snake}``).
+_STORY_PARTS = {"epic": "Epic Verb–Noun", "sub-epic": "First Sub-Epic Verb–Noun", "sub_epic": "First Sub-Epic Verb–Noun",
+                "story": "Story Verb–Noun"}
+_DECLARED_PART = re.compile(r"\{([^{}/]+)\}")
+# A line of a template that writes several files, naming the path of the file the lines after it write.
+_FILE_MARK = re.compile(r"^(?://|#) FILE \d+: (\S+)", re.M)
 # The format groups whose templates are text a practice's graph reading reads.
 _READ_GROUPS = ("markdown", "code")
 _MARKDOWN = "markdown"
 # The fact a node read at a folder keeps for the file in that folder its text comes from, such as Clean Engineering's
 # Module and its module card: the node is read from that file though it sits at the folder.
 _DESCRIBED_IN = "described_in"
+# The fact a story keeps for each file and line its heading is written at, such as its story test in code.
+_HEADED_IN = "headed_in"
 # A marker for a value the practice's code holds, named with a dot: ``{{child_band.sub_epic}}``.
 _VALUE_MARKER = re.compile(r"\{\{\w+\.[\w.]+\}\}")
 # How templates write a placeholder: ``{{Name}}``, `` `<name>` `` and ``{Name}``, each holding words on one line.
@@ -78,22 +90,50 @@ class TemplateCheck:
         return found
 
     def _read(self, fidelity: FidelityGuidance, format: Format) -> tuple[int, list[str]]:
-        """How many nodes the practice reads from the template, and what its rules report on it. A rule that runs over
+        """How many nodes the practice reads from the template, and what its rules report on it: on a node read from it,
+        or on a story it heads that stands on the story map's line (``headed_in``), such as a story test's imports
+        reported on its story. A rule that runs over
         the whole working copy, such as one asking whether anything uses a class, judges how the files of a whole design
         use one another; a template read in a folder of its own is one file of a design, whose classes nothing else is
         written to use, so what such a rule finds there says nothing about the template and is left out."""
-        own = self._placed(fidelity, format)
         beside = {
             self._placed(other, Format(_MARKDOWN)): self._text(other, Format(_MARKDOWN))
             for other in self._practice.fidelities
             if other is not fidelity and self._placed(other, Format(_MARKDOWN)) and self._text(other, Format(_MARKDOWN)).strip()
         }
-        fixture = RuleFixture(type(self._practice), {**beside, own: self._text(fidelity, format)})
+        read = [self._read_alone(beside, own, text) for own, text in self._files(fidelity, format).items()]
+        return sum(nodes for nodes, _found in read), sorted(found for _nodes, each in read for found in each)
+
+    def _read_alone(self, beside: dict[str, str], own: str, text: str) -> tuple[int, list[str]]:
+        """How many nodes the practice reads from own, one file a template writes, read beside the practice's other
+        markdown templates, and what its rules report on it."""
+        fixture = RuleFixture(type(self._practice), {**beside, own: text})
         saved = SavedGraph.from_graph(fixture.practice.reading.graph).practices[self._practice.key]
         nodes = [node for node in saved.nodes if own in (node.file, node.facts.get(_DESCRIBED_IN))]
         at = {own, *(node.file for node in nodes)}
-        found = [f"{violation.rule}: {violation.message}" for violation in saved.violations if violation.location in at and not violation.runs_over_all]
-        return len(nodes), sorted(found)
+        headed = {node.node_id for node in saved.nodes if any(file == own for file, _line in node.facts.get(_HEADED_IN) or [])}
+        found = [f"{violation.rule}: {violation.message}" for violation in saved.violations
+                 if (violation.location in at or violation.node_id in headed) and not violation.runs_over_all]
+        return len(nodes), found
+
+    def _files(self, fidelity: FidelityGuidance, format: Format) -> dict[str, str]:
+        """The template as the files an author writes from it, each at its path: a template that writes several files
+        marks each with its path on a line of its own (``// FILE 2: story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.shared.ts``),
+        and each is placed at that path, the lines above the first going with it; any other template is one file,
+        placed where its fidelity declares its files. Each file is read on its own, in the tier its own name gives it:
+        such a template offers ways to write a story, a story test of its own or a sub-epic's shared scenarios replayed
+        by each tier, which an author picks among, so read together they would write each story twice."""
+        raw = self._raw(fidelity, format)
+        marks = list(_FILE_MARK.finditer(raw))
+        if not marks:
+            return {self._placed(fidelity, format): self._filled(raw)}
+        files: dict[str, str] = {}
+        for index, mark in enumerate(marks):
+            start = 0 if index == 0 else mark.start()
+            end = marks[index + 1].start() if index + 1 < len(marks) else len(raw)
+            path = _DECLARED_PART.sub(self._part_name, mark.group(1))
+            files[path] = files.get(path, "") + self._filled(raw[start:end])
+        return files
 
     def _text(self, fidelity: FidelityGuidance, format: Format) -> str:
         """The fidelity's template in format with its placeholders filled in; nothing when it has none in that format."""
@@ -120,8 +160,15 @@ class TemplateCheck:
         first = declared if isinstance(declared, str) else (declared[0] if declared else "")
         if not first or first.endswith("/"):
             return ""
-        snake = re.sub(r"\{[^{}/]*snake[^{}/]*\}", _EXAMPLE_NAME.replace("-", "_"), first)
-        return re.sub(r"\{[^{}/]+\}", _EXAMPLE_NAME, snake).replace("**/", "").replace("*", _EXAMPLE_NAME.replace("-", "_"))
+        return _DECLARED_PART.sub(self._part_name, first).replace("**/", "").replace("*", _EXAMPLE_NAME.replace("-", "_"))
+
+    def _part_name(self, part: re.Match) -> str:
+        """The folder or file name a named part of a declared path takes: the story map template's name for a story
+        file's epic, sub-epic or story (``{sub_epic_slug}`` is the sub-epic's), else the example's name, in snake case
+        when the part's name says snake."""
+        named = part.group(1)
+        words = next((name for key, name in _STORY_PARTS.items() if named == key or named.startswith(f"{key}_")), _EXAMPLE_NAME)
+        return Name(words).snake if "snake" in named else Name(words).kebab
 
 
 class RuleExamples:

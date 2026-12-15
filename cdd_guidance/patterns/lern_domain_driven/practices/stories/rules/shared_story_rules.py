@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 from cdd_guidance.patterns.lern_domain_driven import fact_names
@@ -75,7 +76,7 @@ class PlaywrightTestsBrowserInteraction(PracticeGraphRule):
 
     slug = "playwright-tests-browser-interaction"
     node_types = ("Story",)
-    reads_facts = frozenset({fact_names.HAS_SCREEN_STORY})
+    reads = EarlierReads(frozenset({fact_names.HAS_SCREEN_STORY}))
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [

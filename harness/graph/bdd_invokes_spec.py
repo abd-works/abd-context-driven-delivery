@@ -2,7 +2,6 @@
 
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -14,6 +13,7 @@ if str(_REPO) not in sys.path:
 
 from harness.graph.graph import Graph  # noqa: E402
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = """\
 export class Cart {
@@ -68,7 +68,7 @@ def _invoked(graph: Graph, observation: str) -> list[str]:
 
 with description("a bdd observation"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "src").mkdir()
         for name, text in (("cart.ts", _CART), ("cart.spec.ts", _CART_SPEC), ("basket.py", _BASKET), ("basket_spec.py", _BASKET_SPEC)):
             (self.folder / "src" / name).write_text(text, encoding="utf-8")

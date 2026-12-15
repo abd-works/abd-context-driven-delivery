@@ -1,0 +1,280 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T14:26:17.108419+00:00",
+  "prompts": [
+    {
+      "id": "9b99bbcde8f2",
+      "text": "Split from 2463e4ae1aea. An epic's estimate; an increment's retires and the order of its stories; in the story map, thin slice, drawio and whiteboard. Failing spec first; each edit under its time target (5 s, batch 10 s). After the install.",
+      "steps": [
+        {
+          "text": "Each increment edit and each estimate edit shows in the story map, thin slice, draw.io and whiteboard, and nothing of what was taken out. Commits 8cd398294 and 907f4f946",
+          "state": "done"
+        },
+        {
+          "text": "The whiteboard keeps a person's own element that has the same words as a drawn one (963cb9cb1), and NodeLines.rewrite_file writes each changed run of lines on its own (0b9f08b07)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A new story or estimate goes in the first free place of its epic and every card a person moved stays where it is; the epic grows when it must (df682a8ff)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A new sub-epic or top epic goes where it belongs and everything to its right moves right by the same amount, the person's own elements too, in draw.io and on the whiteboard; nothing moves when there is room. Failing examples first, with cards moved sideways; a heavy example for the real git call in GitCitation.from_branch",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Independent judge of 05f307479 and 5f04f2f7d (on main): after a person drags cards, a whole sub-epic or a bar, does a render, an edit or a first edit in a new clone name each place it put back, and no other? Built: a place is compared with where CDD last drew the card, kept in drawn-places beside the render stamps (harness/graph/drawn_places.py), and an edit that redraws a drawing tells it too. The refused epic.move_before of a sub-epic just added with a story is fixed in the same commit (HeadingNodeLines.moved_before refused lines that end the file before a heading listed with no blank line above it). Known limits: the record belongs to one checkout's session, so cards another branch's merge moved count as moved by a person, and a render in no session says each time that places may have been put back; a nudged card whose node moves to another sub-epic is named as put back.",
+          "state": "in_progress"
+        },
+        {
+          "text": "A section a person wrote after an increment stays when the increment is taken out, moved or followed by a new one: an increment ends at the next heading of its level or a higher one. An epic, sub-epic or story ends the same way at a person's heading beside it, which its description no longer takes in. A rule (---) with text under it, and a smaller heading, still belong to the increment above. Pushed, 13d1d00cf",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "The record of where CDD drew the cards is the checkout's, shared by its sessions, and a new worktree starts from the main clone's while its drawing is the main clone's. Where there is none, a redraw that puts back a whole sub-epic dragged together, a card or a bar made wider says once that places may have been put back, and says nothing when it kept them. The whiteboard also keeps a bar a person made wider through a rename, which it narrowed untold (da667e6dd; judge's probes e1 and e7 run on it).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "What a drawing written after the answer has to say is told to the chat that made the edit: the edit keeps its calling chat. The same for the message that a drawing was changed by hand. Ask the Graph robot before changing the shared write files (judge's probe t1).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Epic estimate and increment order"
+    },
+    {
+      "id": "c487abee4556",
+      "text": "Last step of card 14eb1f73e285, left by Domain design. The schema already writes one (`root: entityRoot`), at most one (`name?: type`) and many (`[type]`), but only DDD's links know it, set by hand (cdd_guidance/practices/ddd/model/block_links.py BlockLinks.holds_one). Add \"one or many\" to harness/guidance/schema.py SchemaRelationship, have harness/graph/node_links.py WrittenLinks read it for every practice's links, and have conforms-to-schema report two where the schema allows one. Failing example first. Not speed work: after the performance cards.",
+      "steps": [
+        {
+          "text": "Failing examples first: unlinking the last link of a relationship the schema requires is refused with its relink call, in DDD (repository.accesses) and UX (transition.from, to); an optional one (factory.creates, specification.judges) can be emptied. Then LinkEdit.checked in harness/graph/node_links.py refuses it for every practice, and the DDD check in building_blocks.py is deleted.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A factory or specification emptied of its link reads the same on its card, in Python and TypeScript and in a fresh read, and takes a link again in the operation it has.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Every practice's code looked through for a check that only repeats the schema's number or types of a link (such as _linkable in ddd/model/nodes.py): each asks the base; each one left is named with its reason.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "validate",
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "The graph's and DDD's class models say it; specs of the touched files run; merged with origin/main, pushed and reported.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Independent judge checks the work.",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Domain design",
+      "title": "Every practice's links read their one-or-many limit from the schema",
+      "is_open": true
+    },
+    {
+      "id": "2d127e8e9e13",
+      "text": "Card 593fe059c14b put back: it left the queue while a judge was on it, and the judge found at 6cf476fd9 that it does not pass. 1) domain-event.set_payload erases a person's comments on the properties that stay. 2) An event listed with any words of the person's in emits events or consumes events keeps its old name or old consumer. 3) rename and remove leave the event's name in a second domain model document. In each the answer says nothing. 4) ddd/model/code_in_source_folder_spec.py is red on main. Done: the person's words stay, every name is changed or named in the answer, and a judge passes the card. Failing example first. After c487abee4556.",
+      "steps": [
+        {
+          "text": "domain-event.set_payload keeps the line, notes and comments of each property that stays; only those of one taken off go, named in words_taken_out. Failing examples first.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "An event listed under emits events: or consumes events: with words of the person's (a note, a link, *, bold heading, an entry after a comment) is read by its name, and every edit changes the name and keeps the words, or names the line left.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "rename and remove of an event change its name in every document and member that says it, or name each in mentions_left; the small ones (words_taken_out of remove, a rename beside a comment after ->) and a DDD example of domain-class.rename refusing a name the file uses.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "The judge's probes d3, d5, d8, d12, d13 and d14 run clean; specs of the touched files pass on main merged; pushed and reported.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ddd"
+            ],
+            "fidelities": [
+              "ddd-tactics"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Independent judge checks the work.",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Domain design",
+      "title": "Domain event tools lose no words",
+      "is_open": true
+    }
+  ]
+}

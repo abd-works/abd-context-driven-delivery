@@ -59,7 +59,7 @@ class RealizationLinks:
                 self._link_step(step, calls)
 
     def _links(self, step: "Node") -> bool:
-        return self.relinked.is_whole or self.relinked.links_terms_of(step, (link for heading in self.headings for link in heading.links_of(step)))
+        return self.relinked.is_whole or self.relinked.links_terms_of(step, self.headings, lambda: (link for heading in self.headings for link in heading.links_of(step)))
 
     def _link_step(self, step: "Node", calls: list[str]) -> None:
         linked = LinkedModel(step, self.headings)

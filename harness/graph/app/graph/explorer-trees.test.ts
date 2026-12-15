@@ -6,7 +6,7 @@ import { ExplorerTrees, labelOf, rowsBelow } from './explorer-trees';
 
 const rule = (slug: string, status: string): RuleOnNodeData => ({ slug, status, violations: [] });
 const entry = (nodeId: string, children: ExplorerEntryData[] = [], leftOut = 0, rules: RuleOnNodeData[] = []): ExplorerEntryData =>
-  ({ node: { node_id: nodeId, name: nodeId, type: 'OoadClass', practice: 'clean_engineering', source: null }, label: nodeId, children, rules, rule_texts: {}, metrics: [], edge: null, children_left_out: leftOut }) as unknown as ExplorerEntryData;
+  ({ node: { node_id: nodeId, name: nodeId, type: 'OoadClass', practice: 'clean_engineering', source: null }, label: nodeId, children, rules, rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: leftOut }) as unknown as ExplorerEntryData;
 
 // The practice trees the Graph app's explorer shows: each branch read later takes the place of the entry that left it
 // out, and the trees answer the rules a node runs and whether an entry breaks one.

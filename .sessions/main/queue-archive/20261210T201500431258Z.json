@@ -1,0 +1,25 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-10T20:15:00.431258+00:00",
+  "prompts": [
+    {
+      "id": "05b3d0abff51",
+      "text": "Check Graph Rules When An Artifact Changes: a node tool edit checks the rules that apply to it and returns the violations to the agent, which fixes them or judges them not applicable; some rules refuse the edit",
+      "steps": [
+        {
+          "text": "Write the node tool path into the story's map text",
+          "state": "pending"
+        },
+        {
+          "text": "Add scenarios: violations returned, judged not applicable, edit refused, own fidelity's rules only",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Analyse which rules should refuse a node tool edit outright and which only report a violation; submit the analysis for review",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    }
+  ]
+}

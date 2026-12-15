@@ -66,7 +66,7 @@ FAILURE_KINDS = FailureKinds(
         "a file that cannot be shown",
         (
             "The file was moved, renamed or deleted after the page listed it: list the files again and open it from the new list.",
-            "The file sits outside the session's roots, which the session refuses to read: check the session's workpath and each practice's root.",
+            "The file sits outside the session's folders, which the session refuses to read: check the session's workpath and each practice's root.",
             "The file is not text the viewer can read, such as a binary file or one not written in UTF-8, or it is too long for the viewer.",
             "The project folder the page was opened on is gone, such as a ticket's worktree closed since the page opened.",
             "The cdd server stopped, or runs older code than the page, so it does not know the tool the page called: restart it, or install again so the language adapters match.",
@@ -80,7 +80,7 @@ FAILURE_KINDS = FailureKinds(
             "The file or the heading was renamed and the link still names the old one.",
             "The heading's anchor is spelled differently from the heading: lower case, spaces as dashes, punctuation left out.",
             "The file the link names has not been generated yet: the fidelity that writes it has not run, or wrote it under another root.",
-            "The link leads outside the session's roots, which the session never reads.",
+            "The link leads outside the session's folders, which the session never reads.",
         ),
     ),
     FailureKind(
@@ -98,7 +98,7 @@ FAILURE_KINDS = FailureKinds(
         "render",
         "a render action that fails",
         (
-            "The file to render is empty, is not there, or sits outside the session's roots.",
+            "The file to render is empty, is not there, or sits outside the session's folders.",
             "The file does not follow its fidelity's template, so the format adapter reads nothing to draw.",
             "The format asked for is not one the fidelity offers.",
             "A drawing already saved beside the file was changed by hand in a way the adapter cannot read back.",
@@ -109,20 +109,20 @@ FAILURE_KINDS = FailureKinds(
         "generate",
         "a generate action that fails",
         (
-            "The practice is turned off for the session, or its fidelity has no root to write under.",
-            "A path the action was given is not there, or sits outside the session's roots.",
+            "The practice is turned off for the session, or its fidelity has no folder to write under.",
+            "A path the action was given is not there, or sits outside the session's folders.",
             "A template or an example the fidelity names is missing from the install: install CDD again.",
             "The cdd server runs older code than the installed skills, so the action and its rules disagree: restart it.",
             "The source the fidelity generates from, such as the story map or the model, is missing or does not follow its own template.",
         ),
     ),
     FailureKind(
-        "session_roots",
-        "session roots that are wrong or missing",
+        "session_workpath",
+        "a session's workpath that is wrong or missing",
         (
-            "No root is chosen for the practice, or the folder a fidelity's root names does not exist yet.",
+            "The folder a practice writes under, which the repository's .context/config.json may name (practice_folders), does not exist yet.",
             "The session's workpath in its session.json names a folder that was moved or deleted.",
-            "The roots were chosen in another checkout or worktree, so their paths lead nowhere in this one.",
+            "The workpath was chosen in another checkout or worktree, so its path leads nowhere in this one.",
             "The practice is turned off for the session, so its files are not listed.",
             "The page was opened on a project folder other than the one the session works in.",
         ),
@@ -147,7 +147,7 @@ class Failure:
     def describe(cls, failure: str, context: str, kind: str = "") -> Failure:
         """The failure as it is shown: failure says what failed and the reason it gave, context what was being done
         and where, such as the action pressed and the tool it called, and kind which kind of failure it is, one of
-        file_display, missing_link, graph_view, render, generate or session_roots, none when it is none of these. It
+        file_display, missing_link, graph_view, render, generate or session_workpath, none when it is none of these. It
         answers with the most common causes of that kind and the command its Fix sends to the chat."""
         return cls(failure, context, FAILURE_KINDS.named(kind))
 

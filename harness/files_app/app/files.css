@@ -128,7 +128,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 .file-submenu-holder { position: relative; display: grid; }
 .file-submenu-mark { float: right; margin-left: var(--space-xs); }
 .file-submenu { display: none; position: absolute; left: 100%; top: 0; }
-.file-submenu button { border-left: 3px solid transparent; }
 .file-submenu-holder:hover > .file-submenu, .file-submenu-holder:focus-within > .file-submenu { display: grid; }
 .file-menu-confirm { display: grid; gap: var(--space-2xs); max-width: 320px; }
 .file-menu-confirm p { margin: 0; white-space: normal; }

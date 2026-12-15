@@ -1,0 +1,29 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:07:08.473528+00:00",
+  "prompts": [
+    {
+      "id": "42c64a92b5d9",
+      "text": "[decision required] [defect] story.edit_description writes only the story map: the description under the story's heading in its scenarios file keeps the old text, and no tool writes it (from Bolt on 284c0590fdb1)",
+      "steps": [
+        {
+          "text": "Failing spec: story.edit_description changes the description under the story heading in its scenarios file too",
+          "state": "pending"
+        },
+        {
+          "text": "Fix: the edit writes the story's description lines in each scenarios file that holds the story",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only, push, cdd.restart",
+          "state": "pending"
+        },
+        {
+          "text": "Fix List Every File In Session Folders' scenarios file description with the tool",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    }
+  ]
+}

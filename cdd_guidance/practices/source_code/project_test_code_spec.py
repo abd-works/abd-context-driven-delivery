@@ -2,7 +2,6 @@
 ``.context/config.json`` names as test code under ``test_code``, such as spec support kept under a production name."""
 
 import json
-import tempfile
 import time
 from pathlib import Path
 
@@ -10,6 +9,7 @@ from expects import be_below, be_false, be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.source_code.test_files import ProjectTestCode
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Seed: a project's spec support kept under a production name, and the config that names it as test code.
 _SUPPORT = "checks/template_checks.py"
@@ -21,7 +21,7 @@ _ASKED_SECONDS = 0.05
 
 
 def _project(config: dict | None) -> Path:
-    root = Path(tempfile.mkdtemp())
+    root = Path(SPEC_FOLDERS.made())
     if config is not None:
         (root / ".context").mkdir()
         (root / ".context" / "config.json").write_text(json.dumps(config), encoding="utf-8")
@@ -29,9 +29,18 @@ def _project(config: dict | None) -> Path:
 
 
 with description("the test code of a project") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("whose config names its spec support as test code"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.test_code = ProjectTestCode.from_project(_project(_CONFIG))
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should read the file the config names as test code"):
             expect(self.test_code.is_test_code(_SUPPORT)).to(be_true)
@@ -90,3 +99,34 @@ with description("the test code of a project") as self:
 
         with it("should answer from what it found the first time, in a few milliseconds"):
             expect(self.seconds).to(be_below(_ASKED_SECONDS))
+
+    # Card 2f5349326f11: the production rules ask whether a file is example code of every node a refresh checks, a
+    # quarter of a million asks on this repository, each parsing the file's name again.
+    with context("asked whether one file is example code many times"):
+        with before.all:
+            from cdd_guidance.practices.source_code import test_files
+
+            test_code = ProjectTestCode.from_project(_project(_CONFIG))
+            parsed = []
+            named = test_files.TestFileName
+
+            class Counted(named):
+                def __init__(self, file):
+                    parsed.append(file)
+                    super().__init__(file)
+
+            test_files.TestFileName = Counted
+            try:
+                for _ in range(_ASKS):
+                    test_code.is_example_code("shop/orders/order_service.py")
+            finally:
+                test_files.TestFileName = named
+            self.parsed = parsed
+
+        with it("should parse the file's name only while answering the first ask"):
+            expect(len(self.parsed)).to(be_below(10))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

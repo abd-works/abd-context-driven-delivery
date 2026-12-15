@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from cdd_guidance.practices.source_code import PYTHON, TYPESCRIPT
 
 # The comment a signature-only test body carries, spelt in each language's own comment.
 SIGNATURE = "BDD: SIGNATURE"
+# How a BDD realization document is named: ``{scope}-bdd-realization.md``, in a ``.context`` folder.
+_BDD_REALIZATION_ENDING = "-bdd-realization.md"
 _CODE_LIKE_NAME = re.compile(r"\b[A-Z][a-z]+(?:[A-Z][a-z]+)+\b")
 _ASSERTION = re.compile(r"\bexpect\s*\(|\bassert\b")
 
@@ -37,3 +40,8 @@ def _code_of(text: str) -> str:
 def reads_like_code(label: str) -> bool:
     """Whether a describe's or context's text names a CamelCase identifier rather than reading as plain English."""
     return bool(_CODE_LIKE_NAME.search(label))
+
+
+def is_bdd_realization(file: Path) -> bool:
+    """Whether file is named as a BDD realization document."""
+    return Path(file).name.endswith(_BDD_REALIZATION_ENDING)

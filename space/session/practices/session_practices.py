@@ -15,8 +15,9 @@ if TYPE_CHECKING:
 class SessionPractices:
     """*SessionPractices* are one session's instances of every practice, each working in that session, made once on its
     root. Calls from several chats reach the one session at once; the first to ask makes them and the others wait, so a
-    session never holds two. The session's knowledge graph (*SessionGraph*) is made under the same reentrant lock
-    (``lock``), because the graph asks for the practices while it is being made."""
+    session never holds two. The session's knowledge graph (*SessionGraph*) keeps the graph it holds under the same
+    reentrant lock (``lock``), and makes it under a turn of its own, so a call asking for the practices never waits while
+    a saved graph is restored (#214)."""
 
     def __init__(self, session: Session) -> None:
         self._session = session

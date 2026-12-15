@@ -5,17 +5,27 @@ never enters a ``fixtures`` folder."""
 
 from __future__ import annotations
 
-import shutil
-import tempfile
 from pathlib import Path
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _BOOKSHOP = Path(__file__).resolve().parent / "bookshop"
 # Every file and folder of the project a load of the whole project names.
 WHOLE_PROJECT = (".context", "story_tests", "src", "ordering")
 PRACTICES = ("stories", "ddd", "clean_engineering")
+# The node types a story map writes, each a part of the epic above it.
+MAP_PART_TYPES = ("Epic", "SubEpic", "Story")
+
+
+def map_parts_in_order(graph: Graph) -> dict[str, list[str]]:
+    """The ids of the parts under the Stories root and under each epic and sub-epic, in the order graph holds them, which
+    ``state_differences`` does not compare."""
+    part = graph.practices.named("stories").reading.in_graph
+    holders = [part.root, *(node for node in part.nodes() if node.type in ("Epic", "SubEpic"))]
+    return {node.node_id: [child.node_id for child in graph.edges.direct_children(node) if child.type in MAP_PART_TYPES] for node in holders}
 
 
 class BookshopProject:
@@ -23,9 +33,9 @@ class BookshopProject:
     the project does."""
 
     def __init__(self, files: tuple[str, ...] = WHOLE_PROJECT, practices: tuple[str, ...] = PRACTICES) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve() / "bookshop"
-        shutil.copytree(_BOOKSHOP, self.root)
+        copy_tree(_BOOKSHOP, self.root)
         self.graph = Graph()
         self._load(files, practices)
 
@@ -79,8 +89,16 @@ class BookshopWorkingCopy(BookshopProject):
         for file in self._removed:
             (self.root / file).unlink()
         for file, text in self._written.items():
-            (self.root / file).write_text(text, encoding="utf-8")
+            path = self.root / file
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
         self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in practices}, force=True)
+
+    def read_whole(self) -> Graph:
+        """Another graph, a whole read of the project's files as they are now, from nothing."""
+        graph = Graph()
+        graph.load_working_copy(str(self.root), {key: str(self.root) for key in PRACTICES}, force=True)
+        return graph
 
     def findings(self, rule: str) -> list[str]:
         """Each message the rule called rule recorded on Stories' nodes, after the graph has checked the practice as
@@ -93,3 +111,29 @@ class BookshopWorkingCopy(BookshopProject):
         """The names of the examples the step called step_name in file observes."""
         steps = [node for node in self.stories.nodes() if node.name == step_name and node.source.file == file]
         return sorted(edge.child.name for step in steps for edge in self.graph.edges.from_parent("observes", step))
+
+
+class StoryFilesRead:
+    """The story tests and scenarios files each read of Stories reads, from the project's root, while the count runs."""
+
+    def __init__(self, project: BookshopWorkingCopy) -> None:
+        self.files: set[str] = set()
+        self._project = project
+        self._reading = project.graph.practices.named("stories").reading
+        self._original = type(self._reading).read_working_copy
+
+    def __enter__(self) -> "StoryFilesRead":
+        files, root, original = self.files, self._project.root, self._original
+
+        def counting(reading) -> None:
+            # The files Stories takes its stories from, which a story map among the named files widens; none, every one.
+            named = reading._files_to_read
+            files.update(Path(path).resolve().relative_to(root).as_posix() for path in (named if named is not None else []) if "story_tests" in Path(path).parts)
+            files.update(["every story file"] if named is None else [])
+            return original(reading)
+
+        type(self._reading).read_working_copy = counting
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        type(self._reading).read_working_copy = self._original

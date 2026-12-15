@@ -1,0 +1,545 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:06:00.703983+00:00",
+  "prompts": [
+    {
+      "id": "170084b15178",
+      "text": "Story map: an edit after an outside change reads only the map, in seconds, and the person chooses to accept the outside change or overwrite it (#165)",
+      "steps": [
+        {
+          "text": "Re-read reads only the map in place (f08b7df95, 35045d342); #170's in-place read done",
+          "state": "done"
+        },
+        {
+          "text": "#173: the in-place read takes a story or epic moved under another parent, carrying its scenarios-file nodes with it (995597a8c)",
+          "state": "done"
+        },
+        {
+          "text": "Fall-back whole read under the edit lock: now reached only when the in-place read refuses (a moved story whose scenarios file stays in its old folder, a story moved under an epic written anew); an outside change no longer reads at all. Running it outside the lock needs the saving-architecture card d5ecd842793c",
+          "state": "done"
+        },
+        {
+          "text": "Refuse an edit on an outside change with a choice: keep the outside change, or overwrite it with my edit (server and Story UI) (927ecdeb9)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs run, pushed, cdd.restart; heavy/e2e listed for the lead's run",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "abbd0dab7a06",
+      "text": "[defect] Story UI: a story added in the increment view is added to the increment it was added in",
+      "steps": [
+        {
+          "text": "Reproduced in code: a card's Add Story in an increment's lane calls the sub-epic's newStory alone, so the new story is delivered by no increment and shows in Unassigned",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: client (add through the epic, move, then increment.add_story; shown in the lane while saving) and server (a story added then given at once to an increment writes its thin slice line)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: EpicOnPage.newStory takes the lane's increment and gives it the new story through increment.add_story; the card shows in that lane at once (fb037f4ea, pushed, Story UI rebuilt). story-map-client.spec 285 pass, story_map_edits_spec context passes",
+          "state": "done"
+        },
+        {
+          "text": "Walk by hand in the Story UI on a throwaway project: not done by Rivet; left for Bolt's throwaway walk or the lead (e2e: add-rename-reorder-and-remove-increments.story.ui.spec.ts could take the scenario)",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "46ae1d44d55d",
+      "text": "[defect] Story UI increment view: opening or closing an increment scrolls the map back to the left edge of the screen. It should keep the horizontal scroll position where it was.",
+      "steps": [
+        {
+          "text": "Reproduced: folding Built narrowed the map from 152k to 67k px, so the browser pulled the scroll back to the left",
+          "state": "done"
+        },
+        {
+          "text": "Cause: columns are text-fit, so a folded increment's hidden stories left their columns empty and narrow",
+          "state": "done"
+        },
+        {
+          "text": "Each hidden story keeps its column a card wide (Unassigned too); map width now constant across folds",
+          "state": "done"
+        },
+        {
+          "text": "Client specs first, checked in the Story UI, committed d0df5d3c6, pushed, app rebuilt",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "ac9e9f76ffdd",
+      "text": "[defect] Story UI increment view: the Unassigned lane is a special increment lane. When it is expanded it must stay visible as the map scrolls down, sticky the way the epics stay at the top.",
+      "steps": [
+        {
+          "text": "Reproduced: Unassigned scrolled away with the cards",
+          "state": "done"
+        },
+        {
+          "text": "Epic and sub-epic rows are sticky; --epic-row-height measured on the grid",
+          "state": "done"
+        },
+        {
+          "text": "Client specs first: bar, cards and row buttons carry unassigned-lane; folded or an increment's cards don't",
+          "state": "done"
+        },
+        {
+          "text": "Sticky under the sub-epic row (--sub-epic-row-height, --unassigned-bar-height measured); increments scroll under",
+          "state": "done"
+        },
+        {
+          "text": "Checked in the Story UI scrolled 900px, committed fdf3ec8c3, pushed, app rebuilt",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "f860548bbfff",
+      "text": "[defect] Story UI: deleting the second story leaves the UI stuck on Saving",
+      "steps": [
+        {
+          "text": "Found live (py-spy, pid 27024): story.remove's in-place graph change was refused, so _save_on_own_lines fell back to read_again, which waits on the graph lock held by the after-edit check",
+          "state": "done"
+        },
+        {
+          "text": "Spec: two stories removed one after the other on the map snapshot are both taken in place, no read_again: passes (b4c4b9519)",
+          "state": "done"
+        },
+        {
+          "text": "Why refused live: the graph was stale against the person's outside change to the map, so the in-place change was refused; since 84fb98a79 such an edit is refused at once with the keep-or-overwrite choice instead of waiting",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs pass, pushed; no server code changed, so no restart needed",
+          "state": "done"
+        },
+        {
+          "text": "Interruptions (Story UI load while a worker build holds the graph; a call a restart ended): covered by 84fb98a79 (polls never wait on an edit or read) and 8728e8225 (reads retried through a restart); the worker's GraphBuildFailed exit has not come back in two whole reads, left named",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Whole read run once (graph.refresh of story-map.md and thin-slice.md), graph saved, take-outside-change answers 200 in 0.4 s, never overwritten; Bolt told to retry",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "e08fa874a78a",
+      "text": "Story UI edits apply at once and sync in the background: every move, add, rename and delete shows in the UI immediately, queued edits go to the server in order, and the UI never waits on a save",
+      "steps": [
+        {
+          "text": "Remove the read-back from every story map save (abf9c7ebe, 83cb84d99, bfcf6faea)",
+          "state": "done"
+        },
+        {
+          "text": "Story UI applies each edit at once and queues it; queued edits go in order, a failed one rolls back alone (a33c87961)",
+          "state": "done"
+        },
+        {
+          "text": "Test many fast moves in a row on the real map, each shown at once and all saved",
+          "state": "done"
+        },
+        {
+          "text": "Fallback saves read few files in process (cd5cd2f01); a map and its drawing read alone, not every story file (8e279ac4a, spec 38d6fec7f)",
+          "state": "done"
+        },
+        {
+          "text": "Stuck on 'saving': edits no longer wait on the restart's sync, which is gone (1e5b44639, 79e6da14a); no error recorded since",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "478ecfdfb23b",
+      "text": "Story UI: drop the yellow/green 'graph still syncing' message, since no sync runs after a restart any more (the person said yes; the JSON-first saving card d5ecd842793c brings its own red/yellow/green band later)",
+      "steps": [
+        {
+          "text": "#155/#157 part 1/#159/#160 fixed and pushed (f5239d629, 2d49f5567, b63d22da1, 98cdfc29a)",
+          "state": "done"
+        },
+        {
+          "text": "Views answer from the saved graph at once; a restart syncs nothing more (12e06f017, 79e6da14a)",
+          "state": "done"
+        },
+        {
+          "text": "Edits change the graph at once while a worker builds (1e5b44639); the sync runs no rules (424766cff)",
+          "state": "done"
+        },
+        {
+          "text": "First open after an edit reads the map and its drawing alone, in process: 0.03 s (8e279ac4a)",
+          "state": "done"
+        },
+        {
+          "text": "Pixel: no 'graph still syncing' message is left to drop: 1c3df5690 removed SessionGraph.syncing, and no Story UI, Files app, board or chat bar code shows a sync message. The only yellow/green band left is the failure band (yellow while a chat fixes, green once fixed). If the person still sees one, a screenshot is needed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "3fd6ba259e91",
+      "text": "E2E tests for add, remove, edit and rename on every card of the Story UI story editor: test each by hand in the Story UI first, then automate what was walked as e2e story tests",
+      "steps": [
+        {
+          "text": "Epic, sub-epic, story and increment: walked, e2e tests written (324860bd2, 0e7354f3e)",
+          "state": "done"
+        },
+        {
+          "text": "Hand walk of scenario, step and example on the throwaway project: scenario add, rename, delete; step add, text edit, delete; example cell edit and delete all save to the scenarios file. Found: a step's keyword alone is never saved (no tool for it); the example name cell answers 200 but renames nothing; no add-example or add-field control; an example cell save took about 15 s; the first open of a story's scenarios took about 10 s",
+          "state": "done"
+        },
+        {
+          "text": "Scenario, step and example e2e story tests, one file per story under author-story-maps/author-scenarios-and-steps and author-examples (74789a3a9)",
+          "state": "done"
+        },
+        {
+          "text": "Committed with --only and pushed (74789a3a9); 9 new e2e tests in 7 files listed for the lead's run",
+          "state": "done"
+        },
+        {
+          "text": "Person, 2026-12-08: no heavy or e2e run until every robot is done; the lead runs every Story UI e2e spec then",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "a62150a77d65",
+      "text": "Story map view shows each story's scenarios from their own scenarios file, and edits go to that file",
+      "steps": [
+        {
+          "text": "Decide how the page reads a story's scenarios files (Option B: open each file as its own map)",
+          "state": "done"
+        },
+        {
+          "text": "Client specs and page: show and edit scenarios from each scenarios file (2e5062536)",
+          "state": "done"
+        },
+        {
+          "text": "Live check after Rivet's 24d839a16: Store Install State shows its 6 scenarios in about 1.6 s; Expand All with Show Scenarios fills 1122 scenarios in about 30 s",
+          "state": "done"
+        },
+        {
+          "text": "Tell Bolt the scenario, step and example e2e tests can be written",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "97b30a75a4c7",
+      "text": "Chat bar failures show as an icon that expands on a press and pulses briefly when a new failure arrives, instead of the line it shows now",
+      "steps": [
+        {
+          "text": "Read what c13d989c0 already shipped (failure icon on the line, colours, press opens)",
+          "state": "done"
+        },
+        {
+          "text": "Mod test first: a new failure pulses the icon briefly",
+          "state": "done"
+        },
+        {
+          "text": "Add the pulse; keep press-to-expand",
+          "state": "done"
+        },
+        {
+          "text": "Run the chat-ui mod tests, commit --only, push, reload",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Robot 16"
+    },
+    {
+      "id": "2256d1631c08",
+      "text": "Story UI shows what a long load or save is doing, in the message area at the top of the page: the file being read or the node being added, updated as it goes, so a stuck load shows where it stopped",
+      "steps": [
+        {
+          "text": "Found: report_progress reaches the board server's connection; cddProgressRoutes (/cdd/progress) answers each running call's newest step",
+          "state": "done"
+        },
+        {
+          "text": "Story UI routes mount cddProgressRoutes; the page asks every second once a load or save has run a second (story-map-progress.tsx)",
+          "state": "done"
+        },
+        {
+          "text": "Message band at the top: the step, else Loading the story map or Saving, and the seconds run; client specs first (6), 272 pass",
+          "state": "done"
+        },
+        {
+          "text": "Live: route answers 200 after app.open restarted the server; band looks right on the toolbar; no slow load to watch (loads answer in under a second now). Committed 9f8896afa, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "87fbb30bb470",
+      "text": "[defect] ux.render_story_canvas keeps only 98 of 413 UX links when it writes ux.json back, and the walk comes out empty; this blocks any render of pml-web's canvas (from pml-main-desktop)",
+      "steps": [
+        {
+          "text": "Reproduced on a copy: a refresh of story files drops every UX edge into them and the UX reading never restores the slice's links (413 -> 96); pml-web's story files also carry old <!-- id: --> marks that make every link stale",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: the write-back keeps every link and the walk (graph_slice_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: a refresh restores the links of each slice whose nodes it kept",
+          "state": "done"
+        },
+        {
+          "text": "Specs, commit --only, push, cdd.restart",
+          "state": "done"
+        },
+        {
+          "text": "Tell pml-main-desktop the cause and commit",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "66de14ec6e08",
+      "text": "Story explorer (ux.render_story_canvas): picking an outline example changes the mockup screen, since the explorer passes the picked row's values to the mounted screen, which starts from them (pml-web thread 324ce68b; Display Plans \u203a See the plan catalog, \"Data Freedom\")",
+      "steps": [
+        {
+          "text": "Read how the explorer mounts a screen: it already passes the row's place (fixture load) but never the row's values, so a row whose fixture loads the same catalog draws the same screen",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: the explorer, prototype screen and mounted view hand on the picked row's values (example)",
+          "state": "done"
+        },
+        {
+          "text": "Explorer passes example to each screen; screens and CanvasMount hand it to the markup and view (ddd6dd8bb)",
+          "state": "done"
+        },
+        {
+          "text": "Specs, commit --only, push, cdd.restart; pml-web's PlanCatalogScreen must read example.plan to start on that plan (pml-web side)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "510f4befa1cd",
+      "text": "Stories guidance: a scenario outline whose example rows leave a step's placeholders empty (pml-web, See the plan catalog, Promo row) breaks the scenarios templates and rules. The guidance and templates must lead generate to write rows that fill every step, or a separate scenario, instead of a canvas that hides the empty line (threads 80ab5649, 81f34b1d)",
+      "steps": [
+        {
+          "text": "Read the stories scenarios guidance, template and rules on outlines and their examples tables",
+          "state": "done"
+        },
+        {
+          "text": "Find where they let a row leave a step's placeholders empty (the Promo row of See the plan catalog)",
+          "state": "done"
+        },
+        {
+          "text": "Fix the guidance, template or rule so generate fills every step or writes a separate scenario; a rule check if the graph can see it",
+          "state": "done"
+        },
+        {
+          "text": "Practice specs, commit --only, push; tell pml-main-desktop which rule its Promo row breaks",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "75c57e855848",
+      "text": "Story explorer: with Showing everything on, a class box lists every example of its class across all stories, not only the scoped ones (thread 89fa2d2a)",
+      "steps": [
+        {
+          "text": "Failing spec: Showing everything lists every example of the class (story_canvas_spec; heavy examples in story_explorer_heavy_spec, not run)",
+          "state": "done"
+        },
+        {
+          "text": "Make the Examples section follow the scope toggle",
+          "state": "done"
+        },
+        {
+          "text": "Specs, push (4393593fc)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "61ad1a496db4",
+      "text": "Stories guidance: an example cell that names a row of another class's examples table (family of three \u2192 family discount) is written as the examples template and rules say (example-role-names, shared-example-fixtures, examples-trace-domain-model), so the explorer can link it to that class's box. Fix the guidance or template where generate missed it (thread 82ef5b21)",
+      "steps": [
+        {
+          "text": "Read example-role-names, shared-example-fixtures and examples-trace-domain-model and the examples template",
+          "state": "pending"
+        },
+        {
+          "text": "Compare with pml-web's family of three / family discount tables: where generate missed the rules",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the guidance or template so a cell naming another class's example is written the one way the rules say",
+          "state": "pending"
+        },
+        {
+          "text": "Practice specs, commit --only, push; hand the explorer link back to Sparky as a canvas card if still needed",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "6e2ed005e725",
+      "text": "ux.render_story_canvas and versions.json publish a re-rendered canvas as a new version (version-8) beside the live one, which stays as it is; then tell pml-main-desktop the four explorer fixes are in",
+      "steps": [
+        {
+          "text": "Found: pml-web's versions.json sets keep_one, so every render writes into version-7, the live one",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: a render asked for a new version adds version-2 and keeps the live one and its link",
+          "state": "done"
+        },
+        {
+          "text": "ux.render_story_canvas(new_version=true) starts the next version even with keep_one (e42587eed)",
+          "state": "done"
+        },
+        {
+          "text": "Specs (project_story_canvas_spec, ux_spec), push, cdd.restart",
+          "state": "done"
+        },
+        {
+          "text": "Reply to pml-main-desktop: left to the coordinator, who relays",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "d1c3bbe1610b",
+      "text": "[defect] scenario.new_step twice in a row: the second step lands above the first in the scenarios file, the answer leaves it out, and step paths stop following file order, so step.move_before is refused and step.remove takes the wrong step (from chat fix; show_failure_icon_in_status_row_story.test.md)",
+      "steps": [
+        {
+          "text": "Failing spec: two new_step calls on a Given + But scenario append in order, the answer holds both, paths follow file order (3 examples failed for the right reason)",
+          "state": "done"
+        },
+        {
+          "text": "Cause: a step line put in just after the scenario's last line did not grow the scenario's lines (NodeLines moves a line below the end down but leaves the end where it was), so the next add read the scenario as ending above the new step",
+          "state": "done"
+        },
+        {
+          "text": "Fix: ScenarioNodeLines.step_put_after_its_steps grows the scenario's end to hold the new line (381386b5c)",
+          "state": "done"
+        },
+        {
+          "text": "story_map_edits_spec 260/260 and model_files_spec 20/20 pass; pushed, cdd.restart run, chat fix told (message put in its prompt box)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "d6710c605cfc",
+      "text": "Story UI: adding an epic, sub-epic or story makes its card at once, in place, with its name ready to type, instead of a dialog off to the side",
+      "steps": [
+        {
+          "text": "Found: AddNodePopoverButton, a dialog beside the + of every epic, sub-epic and story add",
+          "state": "done"
+        },
+        {
+          "text": "Client spec first: 12 specs failed for the missing field (card in place, field focused, nothing sent, Enter adds, Escape drops, for story, epic and sub-epic)",
+          "state": "done"
+        },
+        {
+          "text": "In-place card: StoryMapClient.beginAdd/finishAdd/cancelAdd, AddNodeButton and NewNodeNameField; Bolt's addNamed and Cancel an add updated",
+          "state": "done"
+        },
+        {
+          "text": "Checked in the Story UI (tab-2): story and sub-epic cards in place, focused, Escape drops; committed b35526d12, pushed, app.open rebuilt. Enter not pressed live (would write story-map.md)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "167b170c68e4",
+      "text": "[defect] Prompt queue band: editing a card's text (press edit, change the text, press Enter) leaves the card showing its old text",
+      "steps": [
+        {
+          "text": "Found: plain Enter while editing went through prompt.submit to the chat (queueSentPrompt); only Alt+Enter and + called prompt-queue.edit",
+          "state": "done"
+        },
+        {
+          "text": "Failing mod test in register.test.tsx: Enter on an edited card calls prompt-queue.edit with the new text and the card then shows it (failed: no edit call)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: prompt.submit puts the text back on the edited card (putBackEditedCard) and drops the send; 238/238",
+          "state": "done"
+        },
+        {
+          "text": "Commit --only, push (no reload: the lead reloads)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "d41eda9c5519",
+      "text": "[defect] Story UI scenario edits that are not saved: changing only a step's keyword is never sent and no step tool changes a keyword; an example's name cell answers 200 but renames nothing and the page puts the old name back (from Bolt's walk on 3fd6ba259e91)",
+      "steps": [
+        {
+          "text": "Read the step and example classes in the Stories model and how the page sends a keyword and an example name cell",
+          "state": "done"
+        },
+        {
+          "text": "Step keyword: failing spec in story_map_edits_spec, then a step tool that changes the keyword beside step.edit_text",
+          "state": "done"
+        },
+        {
+          "text": "Example name cell: failing spec, then edit_field('example', ...) renames the example or is refused by name, never a 200 that saves nothing",
+          "state": "done"
+        },
+        {
+          "text": "Page: a keyword change is sent through the new tool; client specs",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs, commit --only, push, cdd.restart, app.open; check by hand on a throwaway project",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    }
+  ]
+}

@@ -8,7 +8,6 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from mamba import description, context, it, before, after
@@ -20,6 +19,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.claude_design.borrowed_node_modules import node_modules_with_esbuild
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.ux_map import UxMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO = Path(__file__).resolve().parents[7]
 # An esbuild the repository already installs for one of its apps; the throwaway workspace borrows its node_modules.
@@ -187,7 +187,7 @@ def write(root: Path, path: str, text: str) -> None:
 
 with description("the LERN story runtime bundled into canvas fixtures") as self:
     with before.all:
-        self.folder = tempfile.mkdtemp()
+        self.folder = SPEC_FOLDERS.made()
         root = Path(self.folder)
         link_folder(root / "node_modules", _NODE_MODULES)
         write(root, "tsconfig.json", json.dumps({"compilerOptions": {"target": "es2020", "module": "esnext"}}))

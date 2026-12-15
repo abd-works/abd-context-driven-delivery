@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design canvas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<!-- DesignCanvasView: the UX design canvas in a pane, the screen it shows and its regions -->
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0">
+<span style="font-weight: 600">{{screen}}</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{regions}}" as="region" hint-placeholder-count="2">
+<div style="border: 1px dashed #2A2A2A; border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9px; color: #9B9BA8">{{region.name}}</span>
+<sc-for list="{{region.items}}" as="item" hint-placeholder-count="2"><span style="{{item.style}}">{{item.text}}</span></sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view": {"editor": null}, "$preview": {"width": 480, "height": 320}}'>
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const LINE_LOOK = { '': ('color: ' + BRAND.text + ';'), chg: ('color: ' + BRAND.accentSoft + ';'), bar: ('color: ' + BRAND.text + '; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 ' + BRAND.accentSoft + ';'), sel: ('color: ' + BRAND.light.surface + '; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 ' + BRAND.accentDeep + ';'), new: ('color: ' + BRAND.success + '; background: rgba(34,197,94,0.10);'), gone: ('color: ' + BRAND.muted + '; text-decoration: line-through;'), open: ('color: ' + BRAND.text + '; background: ' + BRAND.raised + '; box-shadow: inset 2px 0 0 ' + BRAND.accent + ';'), menu: ("color: " + BRAND.muted + "; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;"), ro: ('color: ' + BRAND.muted + '; font-style: italic;'), edit: ('color: ' + BRAND.text + '; border: 1px solid ' + BRAND.border + ';'), comment: ('color: ' + BRAND.text + '; background: rgba(245,158,11,0.10);'), refused: ('color: ' + BRAND.error + '; background: rgba(239,68,68,0.10);'), hit: ('color: ' + BRAND.text + '; background: rgba(229,83,26,0.10);'), dim: ('color: ' + BRAND.muted + '; opacity: 0.5;'), warn: ('color: ' + BRAND.warning + '; background: rgba(245,158,11,0.10);'), err: ('color: ' + BRAND.error + '; background: rgba(239,68,68,0.10);') };
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.view || {};
+    return {
+      screen: v.screen || '',
+      regions: (v.regions || []).map(r => ({ name: r.name, items: (r.items || []).map(i => ({ text: i.text || i, style: 'font-size: 11px; ' + (LINE_LOOK[i.mark] || LINE_LOOK['']) })) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

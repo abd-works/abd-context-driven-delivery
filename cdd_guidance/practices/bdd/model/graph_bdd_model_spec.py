@@ -3,7 +3,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_key
@@ -17,6 +16,7 @@ from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.saved_graph import SavedGraph  # noqa: E402
 
 from cdd_guidance.practices.bdd.bdd import Bdd  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 # The code's class and the model's card for it are at one path, src/cart, the only way the card describes the class.
 _CART = """\
@@ -63,7 +63,7 @@ _CART_MODEL = """\
 def _saved_graph(spec, model: str) -> None:
     """Give spec, a context's state, a folder holding the cart's code, its spec and model, and the text of the graph
     saved from it."""
-    spec.folder = Path(tempfile.mkdtemp())
+    spec.folder = Path(SPEC_FOLDERS.made())
     (spec.folder / "src" / ".context").mkdir(parents=True)
     (spec.folder / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
     (spec.folder / "src" / "cart.spec.ts").write_text(_CART_SPEC, encoding="utf-8")
@@ -104,11 +104,11 @@ with description("a saved graph of a spec and the code it tests"):
 
         with it("should draw the setup's call, then the interaction the model gives it, then what each returns"):
             expect(self.rendered).to(
-                contain("    -> Cart.add(item: str)\n      -> Ledger.record(entry: str)\n      <- str\n    <- Cart\n    it should keep the item")
+                contain("-> Cart.add(item: str)\n  -> Ledger.record(entry: str)\n  <- str\n<- Cart\nit should keep the item")
             )
 
         with it("should say so on an observation that invokes nothing"):
-            expect(self.rendered).to(contain("  // the graph holds no operation this observation calls\n  it should start empty"))
+            expect(self.rendered).to(contain("// the graph holds no operation this observation calls\nit should start empty"))
 
 
 with description("a saved graph of a spec, the code it tests, and a model whose interaction names its class in plain words"):
@@ -120,7 +120,7 @@ with description("a saved graph of a spec, the code it tests, and a model whose 
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with it("should draw the setup's call with no interaction under it, since words name no class"):
-        expect(self.rendered).to(contain("    -> Cart.add(item: str)\n    <- Cart\n    it should keep the item"))
+        expect(self.rendered).to(contain("-> Cart.add(item: str)\n<- Cart\nit should keep the item"))
 
 
 with description("a saved graph of a spec, the code it tests, and a model whose card is at another path than the code's class"):
@@ -132,4 +132,4 @@ with description("a saved graph of a spec, the code it tests, and a model whose 
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with it("should draw the setup's call as the code declares it, with no interaction from a card at another path"):
-        expect(self.rendered).to(contain("    -> Cart.add(item: string)\n    it should keep the item"))
+        expect(self.rendered).to(contain("-> Cart.add(item: string)\nit should keep the item"))

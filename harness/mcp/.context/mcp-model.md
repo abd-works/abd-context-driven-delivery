@@ -3,7 +3,7 @@
 The *McpHost* is the one cdd server every chat talks to; it keeps one *ProjectToolsets* per project. Chats reach it over HTTP through *HttpEndpoints*, which speak MCP to them through a *ChatProtocol*, and that makes one *ChatRequest* for each request a chat sends. *McpInstallation* is the MCP channel's *RegisteredChannel*: it writes each IDE's `cdd` entry, and its *McpChannelServer* stands the server up, starts it from *CddHome*, and installs the plugins of the home's *ClaudeMarketplace* through *ClaudePlugins*.
 
 - **Purpose:** Let any chat, in any project, call the operations authors annotate `@mcp`, through one long-running server that keeps each project's toolsets apart.
-- **Seam (terms):** Mcp, LongCall, WaitsForNews, McpHost, ChatProtocol, HttpEndpoints, ProjectToolsets, ChatRequest, McpInstallation, McpChannelServer, CddHome, ClaudeMarketplace, PublishedPlugin, PublishedMods, ClaudePlugins, PluginInstall, ThrottledReporter
+- **Seam (terms):** Mcp, LongCall, WaitsForNews, McpHost, ChatProtocol, HttpEndpoints, ProjectToolsets, ChatRequest, McpInstallation, McpChannelServer, CddHome, LaneHeartbeats, ClaudeMarketplace, PublishedPlugin, PublishedMods, ClaudePlugins, PluginInstall, ThrottledReporter
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/process, harness/git
 
 ## McpHost
@@ -195,10 +195,19 @@ The user's cdd folder: which checkout the one server runs, the pinned copy of it
 + served_branch: str
 + served_worktree: Path | None
 + interpreter: PythonInterpreter
++ front_door_environment: dict[str, str]
+	// this process's environment without the variables Claude Code gives the one chat that started it (ChatEnvironment)
 + server_environment: dict[str, str]
 + << composition >> marketplace: ClaudeMarketplace
++ << composition >> heartbeats: LaneHeartbeats
++ lane_homes: tuple[CddHome, CddHome]
 ----
 + is_pinned_to(checkout: Path | str): bool
++ unused_builds(): list[Path]
+	// the runtime-<commit> builds of both lanes that no lane's runtime record serves and no live server's heartbeat names
++ remove_unused_builds(): list[RemovedFolder]
++ remove_ended_heartbeats(): int
+	// a cdd server's start runs both, through ServingProcess.clear_left_behind
 + return_to_main_when_feature_gone(): str
 	// on the dev lane only: withdraws the runtime record once the served feature's worktree is gone, naming the branch and the worktree
 + install(checkout: Path | str, connect_script: Path | str): None
@@ -210,6 +219,19 @@ The user's cdd folder: which checkout the one server runs, the pinned copy of it
 ---<<takes the import path from>>--> RepositoryToolsets
 ---<<reads and writes through>>--> JsonFile
 ---<<publishes the mods of the code it serves through>>--> ClaudeMarketplace
+---<<keeps its servers' heartbeats in>>--> LaneHeartbeats
+
+## LaneHeartbeats
+
+A lane's `heartbeats` folder, where each cdd server behind the front door writes its heartbeat beside the pid file of its start. A server stopped from outside leaves both, so a starting server removes those of servers that have ended.
+
++ LaneHeartbeats(folder: Path)
+------
++ folder: Path
+----
++ live_sources(): list[str]
++ remove_ended(): int
+	// removes the files of each server whose named processes have all ended, or that names none and is over an hour old
 
 ## ClaudeMarketplace
 
@@ -300,6 +322,18 @@ Passes a tool's progress on to its chat at most four times a second.
 ------
 ----
 
+## ServerWatch
+
+Holds the cdd server's own work to the targets CDD writes for it: each chat's call by the size of its work, or by the time it takes and the seconds its thread runs Python, and the memory of the server. Tells each limit passed, with what slowed it.
+
+------
++ breaks: list[Break]
+----
++ hold_to(targets: list[Target])
++ names_work_with(named: WorkNamer)
++ reads_targets_with(read: Callable[[], Iterable[Target]])
++ tell_with(tell: Teller | None): Teller | None
++ began(run: RunOnServer): tuple[WatchedAction, ...]
 ## Mcp : Destination
 
 `@mcp` on an operation: install publishes it as the MCP tool `{toolset}.{operation}` of the one `cdd` server, whose entry McpInstallation writes to the IDE's MCP config (`.mcp.json`, `~/.claude.json`).
@@ -309,7 +343,7 @@ Passes a tool's progress on to its chat at most four times a second.
 
 ## LongCall : Annotation
 
-`@long_call` on an MCP operation: the cdd server waits `LONG_CALL_SECONDS` (600) for its answer instead of `CALL_SECONDS` (10) before telling the chat it is still running.
+`@long_call` on an MCP operation: the cdd server waits `LONG_CALL_SECONDS` (600) for its answer instead of `CALL_SECONDS` (10) before telling the chat it is still running, and *ServerWatch* tells of it as slow only from 600 seconds instead of 10. It is written on every operation whose ordinary work can take more than 10 seconds, such as `validate.validate`, `graph.synch` and `render.render`. A refresh or a check that names files is told of from 10 seconds all the same (*CallsWork*), and so is any other call that waits 30 seconds behind a long one. While a caller waits, the server tells it every minute that its call still runs (`kept_hearing`), since Claude Code gives up on a call it hears nothing of for five minutes.
 
 ------
 ----

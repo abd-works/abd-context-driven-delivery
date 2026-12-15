@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-Map: [story-map.md](../../../../.context/story-map.md#e-review-generated-work-in-file-viewer). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
+Map: [story-map.md](../../../../.context/story-map.md#e-work-in-a-session). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
 
 Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (this file, moved from `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-files-in-viewer/`), the chat bar's View Fidelity Files scenarios (`story_tests/move-work-forward-from-chat-bar/guide-work-through-practices/guide_work_through_practices_story.test.md`), the Story UI's acceptance-test link (`.../integrate_practice_content_editor_apps_in_chat_bar_story.test.md`), and the graph's source view stories (`harness/graph/.context/story-map.md`, Open Node Source, Unfold Calls And Classes In Source, Open Violation In Source). Scenario names kept from those sources are unchanged, so the shared steps still find them.
 
@@ -71,13 +71,6 @@ Found on 2026-11-19 (exploratory testing, pixel-01): the files were listed once 
 *Then* the file bar lists *src/basket.py*
 *And* lists *src/order.py* no longer as a file to open
 
-##### Example: another project
-
-*Given* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, its link naming design-review's stories-story-map
-*When* the Person lists All session files
-*Then* the file bar lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard
-*And* marks the story map files it does not hold, such as *thin-slice.whiteboard*, as not generated yet
-
 #### Scenario: List this session's own files in a folder with no git
 
 Reported (Nov 18 demo, 2026-11-18): in a plain folder This session listed nothing, since with no branch no file is ever changed; and the Files app opened without the sketch just written, since no fidelity declares it. The sketch holds a section for each practice, so it is every fidelity's.
@@ -86,12 +79,6 @@ Reported (Nov 18 demo, 2026-11-18): in a plain folder This session listed nothin
 *When* the Person lists This session
 *Then* the file bar lists *story-map.md*, the file the session's story map fidelity declares, and the session's sketch
 *And* leaves out *plain.txt*
-
-##### Example: a plain folder
-
-*Given* the Files app is opened on ++a plain folder++, its link naming plain-work's stories-story-map
-*When* the Person lists This session
-*Then* the file bar lists *.context/plain-work-sketch.md* and *.context/story-map.md*
 
 #### Scenario: List all session files in the formats selected
 
@@ -104,3 +91,16 @@ Reported (Nov 18 demo, 2026-11-18): in a plain folder This session listed nothin
 *Given* the Files app lists a design canvas published at its link, unchanged, and *cart.py*, unchanged
 *When* the Person lists This session
 *Then* the file bar lists the design canvas alone, which opens at its link
+
+#### Scenario: List the story map files of another project
+
+*Given* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, its link naming design-review's stories-story-map
+*When* the Person lists All session files
+*Then* the file bar lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard  
+  *And* marks the story map files it does not hold, such as *thin-slice.whiteboard*, as not generated yet
+
+#### Scenario: List this session's files of the plain folder the page's link names
+
+*Given* the Files app is opened on ++a plain folder++, its link naming plain-work's stories-story-map
+*When* the Person lists This session
+*Then* the file bar lists *.context/plain-work-sketch.md* and *.context/story-map.md*

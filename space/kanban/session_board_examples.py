@@ -10,14 +10,12 @@ the way `space/kanban/app/test-utils/fixture-repo.ts` writes the board app's fix
 a fidelity. They are passed to the board's operations in a When.
 
 The ticket names, titles, and log lines are those of `fixture-repo.ts` and of the scenarios in
-`story_tests/move-work-forward-on-session-board/`, so the Python tiers and the board app agree on one example world.
+`story_tests/move-work-forward-on-board/`, so the Python tiers and the board app agree on one example world.
 """
 
 from __future__ import annotations
 
 import json
-import shutil
-import tempfile
 from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
@@ -32,6 +30,8 @@ from space.kanban.board import Board
 from space.repo.mock_repo import MockGit
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from space.work_state import WorkState
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 STAMP = "2026-11-01T10:00:00Z"
 STORY_MAP_FILE = ".context/story-map.md"
@@ -241,7 +241,7 @@ LEAVE_SESSION_COMMIT = "checkout-flow: leave session"
 def _empty_repository() -> Path:
     """An empty git repository on main, with the spec's committer in its config and no sample hooks, made once for the
     process: every example that needs a checkout copies its .git folder rather than starting git to make one."""
-    folder = Path(tempfile.mkdtemp(prefix="cdd-empty-repository-"))
+    folder = Path(SPEC_FOLDERS.made(prefix="empty-repository-"))
     Git(folder).run("init", "-q", "-b", "main", "--template=")
     with (folder / ".git" / "config").open("a", encoding="utf-8") as config:
         config.write("[user]\n\tname = Story Spec\n\temail = story-spec@example.invalid\n")
@@ -449,6 +449,15 @@ class SessionsProject(ThrowawayProject):
         """A new branch checked out in its own worktree at folder, as the Claude desktop app makes one."""
         self.checkout.seed_worktree(branch, folder)
 
+    def seed_branch_in_worktree(self, folder: Path, branch: str, subject: str) -> None:
+        """A new branch checked out in the worktree at folder, with one commit of subject on it, as a person who starts
+        other work in a ticket's worktree leaves it."""
+        self.checkout.seed_branch_in_worktree(folder, branch, subject)
+
+    def seed_worktree_on_no_branch(self, folder: Path) -> None:
+        """The worktree at folder left on no branch, as git leaves one while a rebase runs."""
+        self.checkout.seed_worktree_on_no_branch(folder)
+
     def current_branch(self, folder: Path | None = None) -> str:
         """The branch the project, or the checkout at folder, has checked out."""
         return self.checkout.current_branch(folder or self.root)
@@ -479,7 +488,7 @@ class GitCheckout:
         self._project = project
 
     def seed_git_checkout(self) -> None:
-        shutil.copytree(_empty_repository(), self._project.root / ".git")
+        copy_tree(_empty_repository(), self._project.root / ".git")
         self._git("add", "-A")
         self._git("commit", "-q", "-m", "Fixture")
 
@@ -497,6 +506,13 @@ class GitCheckout:
 
     def seed_worktree(self, branch: str, folder: Path) -> None:
         self._git("worktree", "add", "-q", "-b", branch, str(folder))
+
+    def seed_branch_in_worktree(self, folder: Path, branch: str, subject: str) -> None:
+        Git(folder).run("checkout", "-q", "-b", branch)
+        Git(folder).run("commit", "-q", "--allow-empty", "-m", subject)
+
+    def seed_worktree_on_no_branch(self, folder: Path) -> None:
+        Git(folder).run("checkout", "-q", "--detach")
 
     def current_branch(self, folder: Path) -> str:
         return Git(folder).run("rev-parse", "--abbrev-ref", "HEAD")
@@ -550,6 +566,13 @@ class MockCheckout:
 
     def seed_worktree(self, branch: str, folder: Path) -> None:
         self.held.add_worktree(branch, folder)
+
+    def seed_branch_in_worktree(self, folder: Path, branch: str, subject: str) -> None:
+        self.held.check_out(folder.resolve(), branch)
+        self.held.branches.record_commit(branch, {}, subject)
+
+    def seed_worktree_on_no_branch(self, folder: Path) -> None:
+        self.held.detach(folder.resolve())
 
     def current_branch(self, folder: Path) -> str:
         return self.held.branch_of(folder.resolve())

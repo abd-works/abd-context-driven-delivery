@@ -1,7 +1,6 @@
 """An index's vectors kept by the FAISS library itself: the vector kind the context index uses outside the unit specs,
 which keep theirs as ListedVectors. It loads FAISS's native library, so it runs in the heavy tier."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -9,13 +8,14 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.context_setup.context_index import FaissVectors
 from cdd_guidance.context_setup.spec_support import HashEmbeddings, ListedVectors
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _TEXTS = ["a shopper pays for the cart", "a clerk ships the order", "a buyer returns a book"]
 
 
 with description("an index's vectors kept by FAISS"):
     with before.all:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.embeddings = HashEmbeddings().embed_texts(_TEXTS)
         self.query = HashEmbeddings().embed_query(_TEXTS[1])
 

@@ -21,21 +21,21 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 - ++ticket++ — a card on the CDD Kanban with its own session; the active ticket is the one every view shows.
 - ++session++ — the ticket's folder of work, with the practices enabled for it and the stories it names: the ticket's scope.
 - ++practice++ — a lens enabled on a session: Stories, DDD, UX, Clean Engineering or BDD.
-- ++practice row++ — one fidelity's row in a ticket's practice grid ([FidelityProgress](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelityprogress-extended)).
+- ++practice row++ — one fidelity's row in a ticket's practice grid ([FidelityProgress](../../../../space/kanban/.context/kanban-model.md#fidelityprogress)).
 - ++editor widget++ — the small control on the Stories story-map row that opens the Story UI editor ([BoardFidelity.editor](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#boardfidelity-extended)).
 - ++graph widget++ — the control on a ticket, beside its folder and file icons, that opens the Graph app on the ticket ([Graph.load_practice_roots](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#graph-extended)).
 - ++story map++ — the session's epics, sub-epics and stories, shown by the Story UI editor ([StoryMap](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).
-- ++knowledge graph++ — the practice trees the Graph app loads from a session's practice roots.
-- ++practice root++ — the folder a session names for one of its enabled practices ([PracticeGuidance.session_root](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
+- ++knowledge graph++ — the practice trees the Graph app shows of a session's checkout, narrowed to the session's areas.
+- ++practice folder++ — the folder one of a session's enabled practices writes in, as the repository's `.context/config.json` names it or by the practice's default ([PracticeGuidance.session_folders](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
 - ++generated adapter++ — the `{Object}Adapter` and `{Object}ClientGenerated` the cdd_architecture pattern generates for a Python domain object.
 
 > In steps: ++example++ names a row of a table below; ${field} is a column of the scenario's Examples.
 
 ## Examples
 
-### tickets ([Ticket](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#ticket-extended), [PracticeGuidance.session_root](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
+### tickets ([Ticket](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#ticket-extended), [PracticeGuidance.session_folders](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
 
-| ticket | stage | practices | practice roots | stories its session names |
+| ticket | stage | practices | practice folders | stories its session names |
 | --- | --- | --- | --- | --- |
 | ++checkout-flow++ | Implementation | Stories, UX, Clean Engineering | harness/.context/stories, harness/.context/ux, harness/.context | Open Story UI Side Panel From Chat Bar, Open Kanban Side Panel From Chat Bar |
 | ++billing-report++ | Discovery | Stories, DDD | billing/.context/stories, billing/.context | Report Billing By Month |
@@ -54,8 +54,8 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 
 | opened from | graph scope | practice trees |
 | --- | --- | --- |
-| ++billing-report's graph widget++ | billing-report's practice roots | Stories, DDD |
-| ++checkout-flow's graph widget++ | checkout-flow's practice roots | Stories, UX, Clean Engineering |
+| ++billing-report's graph widget++ | billing-report's areas | Stories, DDD |
+| ++checkout-flow's graph widget++ | checkout-flow's areas | Stories, UX, Clean Engineering |
 | ++the board header++ | the board's repository | every practice on the board |
 
 ### generated adapters
@@ -73,41 +73,37 @@ Requested 2026-11-16, the person: "Same with whiteboard — if the diagram filte
 
 Requested 2026-11-18 (Nov 18 demo fixes): "Whiteboard entry opens as an external link, not a canvas."
 
-#### Scenario: Open a whiteboard's board in Claude
+#### Scenario Outline: Open a whiteboard's board in Claude
 
-*Given* the session of ticket checkout-flow holds `.context/story-map.whiteboard`, and the file keeps its board's address
+*Given* the {session} session of {project} holds `{whiteboard}`, and the file keeps its board's address
 *And* the diagram chip ◇ is selected
 *When* the file bar lists the Stories story map's files
-*Then* the whiteboard is listed as story-map, marked as a whiteboard
-*And* pressing it opens its board at its board's address, in Claude's artifact panel when a chat opened the page and in a browser tab when none did, never a drawing or the text of the file
-*And* the board in Claude is a press away, at its board's address, opening in Claude's artifact panel
+*Then* the File Explorer lists the file {whiteboard}, as it lists any other file
+*When* the Person presses story-map.whiteboard
+*Then* {board} opens in Claude's artifact panel
+*But* the text of {whiteboard} does not open
 
-##### Example: another project
+##### Examples
 
-*Given* the Files app is opened on ++another project++, whose design-review session holds `design/.context/story-map.whiteboard`, and the file keeps its board's address
-*And* the diagram chip ◇ is selected
-*When* the file bar lists the Stories story map's files
-*Then* the whiteboard is listed as story-map, marked as a whiteboard
-*And* its board is at the address that project keeps, not one the CDD checkout keeps
+| example | project | session | whiteboard | board |
+| --- | --- | --- | --- | --- |
+| this checkout | the CDD checkout | checkout-flow | .context/story-map.whiteboard | the story map's board |
+| another project | ++another project++ | design-review | design/.context/story-map.whiteboard | design-review's board, at the address that project keeps |
 
 #### Scenario: A whiteboard not on a board yet
 
 *Given* `.context/story-map.whiteboard` was never published, so no address is kept for it
-*When* the file bar lists it
-*Then* it is listed as a whiteboard not on a board in Claude yet
-
-#### Scenario: A board address that is no Claude address is never sent to the chat
-
-*Given* `.context/story-map.whiteboard` keeps, as its board's address, text that is no address in Claude, such as another site, a script link, or an address followed by more lines, as a hand edit or a pulled branch can leave it
-*When* the Person presses the whiteboard in the Files app opened from a chat
-*Then* the chat is sent nothing, since the ask to open a board reaches it as the Person's own message
-*And* the whiteboard is listed as not on a board in Claude yet
+*When* the file bar lists the Stories story map's files
+*Then* the File Explorer lists story-map.md and story-map.drawio
+*But* not story-map.whiteboard, since it has no board to open
 
 #### Scenario: Open the board from every session file
 
 *Given* the board's address is kept for `.context/story-map.whiteboard`
 *When* the Files app lists every file under the session's root
-*Then* the whiteboard file is listed with its board's address, so it opens the board there too
+*Then* the File Explorer lists the file story-map.whiteboard there too
+*When* the Person presses it
+*Then* the story map's board opens in Claude's artifact panel
 
 ### Evidence
 
@@ -162,19 +158,20 @@ Requested 2026-11-18 (Nov 18 demo fixes): "Whiteboard entry opens as an external
 | `.context/story-map.md:579-581` | Requested (2026-11-06): the Graph app loads only the ticket's session folders; Requested (2026-11-12): a graph widget on the ticket, beside its folder and file icons, opens the graph on the ticket's scope |
 | `space/session/session.py:222-243` | Observed: a session's graph holds only the practices it enabled |
 
-#### Scenario: The ticket's graph widget opens the graph on the ticket's practice roots
+#### Scenario: The ticket's graph widget shows the ticket's areas of the graph
 
-*Given* ++checkout-flow++'s practice roots are harness/.context/stories, harness/.context/ux and harness/.context  
+*Given* ++checkout-flow++'s primary area of change is the epic Move Work Forward From Chat Bar  
+  *And* ++billing-report++, another ticket on the same board, works on the epic Report Billing of the same story map  
 *When* the Person opens the knowledge graph from ++checkout-flow++'s graph widget  
-*Then* the Graph app opens on ++checkout-flow++'s practice roots: harness/.context/stories, harness/.context/ux and harness/.context  
-  *And* no folder of ++billing-report++ is loaded
+*Then* the Graph app's Stories tree shows the epic Move Work Forward From Chat Bar  
+  *And* it shows no node of Report Billing, which is outside ++checkout-flow++'s areas
 
-#### Scenario: Another ticket's graph widget rescopes the open graph
+#### Scenario: Another ticket's graph widget shows that ticket's areas of the graph
 
-*Given* the knowledge graph is open on ++checkout-flow++'s practice roots  
+*Given* the knowledge graph is open on ++checkout-flow++'s areas  
 *When* the Person opens the knowledge graph from ++billing-report++'s graph widget  
-*Then* the Graph app shows ++billing-report++'s practice roots: billing/.context/stories and billing/.context  
-  *And* no folder of ++checkout-flow++ is loaded
+*Then* the Graph app's Stories tree shows the epic Report Billing  
+  *And* it shows no node of Move Work Forward From Chat Bar, which is outside ++billing-report++'s areas
 
 ### Evidence
 

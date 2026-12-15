@@ -5,7 +5,6 @@ process; this spec checks the same answer crosses a real connection."""
 import shutil
 import socket
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -23,6 +22,7 @@ from harness.mcp.mcp_address import DEV_LANE_FOLDER, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon
 from harness.mcp.mcp_server import HttpEndpoints
 from harness.mcp.server_lanes import LaneCallFailed, ServerLanes
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _START_SECONDS = 20
 
@@ -43,7 +43,7 @@ def _listening_dev_lane(home: CddHome, worktree: Path) -> McpAddress:
 
 with description("Send A Dev-Lane Chat's Calls To The Dev Lane") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.worktree = examples.seed_ticket_worktree(self.root, examples.seed_main_checkout(self.root / "dev-side"))
         dev_home = CddHome(self.root / ".cdd" / DEV_LANE_FOLDER)
         dev_address = _listening_dev_lane(dev_home, self.worktree)

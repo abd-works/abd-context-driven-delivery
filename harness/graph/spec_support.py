@@ -1,12 +1,25 @@
 """Spec support for the graph: counting the graphs code makes, so a spec can say an operation reads no graph back
 and builds none of its own; and the state a build leaves each practice in, so a spec can say two graphs hold the same
-nodes, edges, and violations, and name each one that differs."""
+nodes, edges, and violations, and name each one that differs; and a practice's formats that draw a small model in
+draw.io, so a spec can draw a drawing again (*DrawnAgain*) without a practice."""
 
 from __future__ import annotations
 
 import json
+import threading
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
+from harness.drawio import DrawioFile
+from harness.graph.change_log import ChangeLog
+from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
+from harness.graph.graph_reads import GraphReads
+from harness.guidance.practice_formats import DrawnPart, Rendered
+from harness.markdown.format import Format
+from harness.whiteboard import Box
 
 # What a practice's state lists, each sorted, so two states compare entry by entry.
 _LISTED = ("nodes", "edges", "violations")
@@ -78,3 +91,155 @@ def _facts(node: Node) -> str:
 def node_sent(entry: dict) -> dict:
     """The node an answer's entry sends under ``node``, as every view is sent a node."""
     return entry["node"]
+
+
+class DrawnModel:
+    """A model a drawing draws: its nodes, each its path and its label, and the turn of each in the whole model it is
+    a part of, which places its cell; a node's own turn in this model when it is the whole."""
+
+    def __init__(self, *nodes: tuple[str, str], turns: tuple[int, ...] = ()) -> None:
+        self.nodes = list(nodes)
+        self.turns = turns or tuple(range(len(nodes)))
+
+
+class GraphOfModel:
+    """A graph that holds one model of a drawing's file, none when it holds none, counting each model it is given as a
+    change (``build.revision``), as a graph counts each change to what it holds; it keeps no Change Log, so it gives no
+    last change of one (``changes.last_position`` none), and a rename is drawn from the edit's own path alone."""
+
+    def __init__(self, model: DrawnModel | None) -> None:
+        self.build = SimpleNamespace(revision=0)
+        self.changes = SimpleNamespace(last_position=None)
+        self.model = model
+
+    @property
+    def model(self) -> DrawnModel | None:
+        return self._model
+
+    @model.setter
+    def model(self, model: DrawnModel | None) -> None:
+        self._model = model
+        self.build.revision += 1
+
+
+class EditedGraphOfModel(GraphOfModel):
+    """A *GraphOfModel* edited as the graph is: with a Change Log whose turn each edit takes, and the reads a refresh
+    holds (*GraphReads* ``changing``), which a drawing drawn after an edit's answer lets go of while it renders
+    (*WritesAfterAnswer* ``graph_let_go``)."""
+
+    def __init__(self, model: DrawnModel | None) -> None:
+        super().__init__(model)
+        self.changes = ChangeLog(None)
+        self.reads = GraphReads(self)
+
+
+class DrawingFormats:
+    """A practice's formats that draw a *DrawnModel* in draw.io: each node a cell whose id is its path's last part,
+    said to draw the node (*DrawnPaths*), at the place its turn gives; counting the renders it makes. A drawing of it
+    is drawn again over the drawing as it is, as a class diagram's is (``draws_over_drawing``)."""
+
+    draws_over_drawing = True
+
+    def __init__(self) -> None:
+        self.renders = 0
+        # How many nodes its renders drew, one for each cell.
+        self.nodes_drawn = 0
+        # The drawing each render was drawn onto, empty for one drawn onto no drawing.
+        self.drawn_onto: list[str] = []
+        # Whether each render was made only to say the ids it gives its cells (*DrawnPaths* ``saying_ids_only``).
+        self.ids_only: list[bool] = []
+
+    def writing(self, file: str) -> DrawingFormats:
+        """These formats, which draw every file the same way: no format of them is chosen by fidelity."""
+        return self
+
+    def drawn_for(self, format: Format, graph: GraphOfModel, files: list[Path]) -> DrawnModel | None:
+        return graph.model
+
+    def drawn_parts(self, drawn: DrawnModel) -> tuple[DrawnPart, ...] | None:
+        """None: a rename is drawn by rendering the whole model."""
+        return None
+
+    def part_drawn_alone(self, drawn: DrawnModel, path: str) -> None:
+        """None: an edit inside one part is drawn by rendering the whole model."""
+        return None
+
+    def render(self, request: Any) -> Rendered:
+        self.renders += 1
+        self.nodes_drawn += len(request.drawn.nodes)
+        self.drawn_onto.append(str(request.previous))
+        self.ids_only.append(DrawnPaths.is_saying_ids_only())
+        drawing = DrawioFile()
+        page = drawing.add_page("Model", "model")
+        for turn, (path, label) in zip(request.drawn.turns, request.drawn.nodes):
+            cell = f"n--{path.rsplit('/', 1)[-1]}"
+            DrawnPaths.drawn(cell, path)
+            page.add(cell, label, "rounded=1;", Box(40 + 200 * turn, 40, 160, 60))
+        return Rendered(request.format, drawing.save())
+
+
+class KeepingFormats(DrawingFormats):
+    """*DrawingFormats* of a practice whose render onto a drawing keeps each cell the drawing holds that the model does
+    not draw, read by its words as something a person drew, as the UX map's does (``UxMap.keep_what_only``): a cell
+    drawn under its old name is drawn again beside the cell of the new one, so its drawings are drawn again onto no
+    drawing (``draws_over_drawing``)."""
+
+    draws_over_drawing = False
+
+    def render(self, request: Any) -> Rendered:
+        drawn = request.drawn
+        if not str(request.previous).strip():
+            return super().render(request)
+        labels = {label for _path, label in drawn.nodes}
+        kept = [(f"kept/{cell.label.lower()}", cell.label) for cell in DrawioFile.from_text(request.previous).whole.cells
+                if cell.is_vertex and cell.id.startswith("n--") and cell.label not in labels]
+        return super().render(replace(request, drawn=DrawnModel(*drawn.nodes, *kept)))
+
+
+class HeldApartFormats(DrawingFormats):
+    """*DrawingFormats* that render a model apart from the graph (``drawn_apart``), as a drawing drawn after an edit's
+    answer renders it with the graph let go, each such render held, once ``hold`` is called, until ``let_render`` is."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.rendering = threading.Event()
+        self._released = threading.Event()
+        self._released.set()
+
+    def hold(self) -> None:
+        """Hold each render made apart from the graph until ``let_render``."""
+        self._released.clear()
+
+    def let_render(self) -> None:
+        self._released.set()
+
+    def drawn_apart(self, drawn: DrawnModel) -> _RenderedApart:
+        return _RenderedApart(self)
+
+
+class _RenderedApart:
+    """The render of *HeldApartFormats* made apart from the graph: it says it is rendering, then waits until let."""
+
+    # How long a held render waits before it goes on, so a spec that never lets it fails rather than hangs.
+    _WAIT_SECONDS = 5.0
+
+    def __init__(self, formats: HeldApartFormats) -> None:
+        self._formats = formats
+
+    def render(self, request: Any) -> Rendered:
+        self._formats.rendering.set()
+        self._formats._released.wait(self._WAIT_SECONDS)
+        return self._formats.render(request)
+
+
+class PartDrawingFormats(DrawingFormats):
+    """*DrawingFormats* that say the parts a drawing shows, each a node by its path and its label, and the part of the
+    model at a path, which a removal's cells are found by rendering alone."""
+
+    def drawn_parts(self, drawn: DrawnModel) -> tuple[DrawnPart, ...]:
+        return tuple(DrawnPart(path, label) for path, label in drawn.nodes)
+
+    def part_drawn(self, drawn: DrawnModel, path: str) -> DrawnModel:
+        return DrawnModel(*[node for node in drawn.nodes if node[0] == path or node[0].startswith(path + "/")])
+
+

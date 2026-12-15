@@ -1,0 +1,18 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T20:13:09.835618+00:00",
+  "prompts": [
+    {
+      "id": "e1fab93a9f69",
+      "text": "DUMMY: Note the save fix in the release notes",
+      "steps": [
+        {
+          "text": "Write the note",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sprocket"
+    }
+  ]
+}

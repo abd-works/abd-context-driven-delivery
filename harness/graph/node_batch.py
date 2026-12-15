@@ -1,0 +1,297 @@
+"""NodeBatch: many node edits made in one call, each file they write written once, at the end."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from harness.installation.data_class import data_field, data_of
+from harness.markdown.format import Format
+
+from harness.graph.change_log import FidelityFormat, HeldPasses
+from harness.graph.file_lines import SearchedTexts
+from harness.graph.file_texts import FileChangedOutside
+from harness.graph.files_of_edit import edit_whole
+from harness.graph.write_failures import FailedWrite, HandEdit
+
+if TYPE_CHECKING:
+    from harness.agent_tools.tool_call import ToolCall
+    from harness.graph.graph import Graph
+
+
+class NoServerToAnswer(LookupError):
+    """A batch was called outside the cdd server, which alone answers each edit's tool by its published name."""
+
+    def __init__(self) -> None:
+        super().__init__("graph.batch answers its edits through the cdd server, and this call names no server to answer them")
+
+
+class EditAnswered:
+    """What one edit of a batch did: the tool it called, and the change-log position its change was kept at, or the
+    failure that stopped the batch at it. Its tool's answer is kept, and the batch answers only the last edit's, since
+    a node tool answers its whole model, which fifty edits would send fifty times; what the node it changed tells with
+    its answer (``PersistentNode.told_with_answer``) is answered for every edit."""
+
+    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None, told: dict[str, list[str]] | None = None) -> None:
+        self._tool = tool
+        self._position = position
+        self._failure = failure
+        self._told = told or {}
+        self.answered = answer
+        """What the edit's tool answered; none for an edit that failed."""
+        self.edited = edited
+        """The node the edit changed, as its tool noted it on the call being answered (``ToolCall.edited``); none for an
+        edit that noted none."""
+
+    def for_chat(self) -> EditAnswered:
+        """This edit as a chat is sent it: the node it changed in place of its tool's answer, which for a node tool is
+        its whole model, as a chat is sent one edit's answer (``PersistentNode.for_chat``); its answer when it noted no
+        node."""
+        from harness.graph.persistent_node import PersistentNode
+
+        edited = self.edited.as_answered() if isinstance(self.edited, PersistentNode) else self.edited
+        return EditAnswered(self._tool, self._position, self.answered if edited is None else edited, self._failure, self.edited, self._told)
+
+    @property
+    @data_field
+    def tool(self) -> str:
+        return self._tool
+
+    @property
+    @data_field
+    def position(self) -> int:
+        """The position of the last change the change log held once the edit was made, or once it failed; 0 for a log
+        that held none."""
+        return self._position
+
+    @property
+    @data_field
+    def failure(self) -> str:
+        """The failure that stopped the batch at this edit, named by its kind and what it said; blank for one that
+        succeeded."""
+        return self._failure
+
+    @property
+    @data_field
+    def told(self) -> dict[str, list[str]]:
+        """What the node the edit changed tells that the edit left for the caller to look at, by the name of its field,
+        such as a member rename's `calls_left_alone`; empty for most edits."""
+        return dict(self._told)
+
+
+class BatchAnswered:
+    """What a batch did: each edit it made, in order, up to and with the one that failed, if one did; the formats of
+    the files it wrote, each written once; and the change-log positions its edits kept their changes at."""
+
+    def __init__(self, edits: list[EditAnswered], files: list[str], waiting: list[str], first_position: int, last_position: int) -> None:
+        self._edits = edits
+        self._files = files
+        self._waiting = waiting
+        self._first_position = first_position
+        self._last_position = last_position
+
+    @property
+    @data_field
+    def edits(self) -> list[EditAnswered]:
+        return list(self._edits)
+
+    def for_chat(self, call: ToolCall) -> BatchAnswered:
+        """What a chat's call of the batch is sent in its place (``McpHost.answer_for_chat``): the batch with each edit's
+        answer swapped for the node it changed (``EditAnswered.for_chat``), so its answer is the last edited node, not
+        the whole model a node tool answers. A view's call is sent the batch whole, which it reads back."""
+        return BatchAnswered([edit.for_chat() for edit in self._edits], self._files, self._waiting, self._first_position, self._last_position)
+
+    @property
+    @data_field
+    def answer(self) -> Any:
+        """What the last edit made answered, as its tool answers it, such as the model as it stands after the batch;
+        none when no edit was made."""
+        made = [edit for edit in self._edits if not edit.failure]
+        if not made:
+            return None
+        return made[-1].answered if isinstance(made[-1].answered, str) else data_of(made[-1].answered)
+
+    @property
+    @data_field
+    def failed(self) -> bool:
+        """Whether an edit failed, which stopped the batch there, the edits before it kept."""
+        return any(edit.failure for edit in self._edits)
+
+    @property
+    @data_field
+    def files_written(self) -> list[str]:
+        """Each file the batch wrote, once, from the project's root."""
+        return list(self._files)
+
+    @property
+    @data_field
+    def files_waiting(self) -> list[str]:
+        """Each file the batch did not write, because another program holds it open (*FilesWaiting*), or because it was
+        changed by hand while the batch held its writes: the hand edit is kept, and the chat told. The batch's edits of
+        it wait in the change log until they can be written."""
+        return list(self._waiting)
+
+    @property
+    @data_field
+    def formats_written(self) -> list[str]:
+        """The format of each file the batch wrote, each named once, in the order first written."""
+        return list(dict.fromkeys(Format.from_extension(Path(file).suffix).name for file in self._files))
+
+    @property
+    @data_field
+    def first_position(self) -> int:
+        """The change-log position of the first change the batch kept; 0 when it kept none."""
+        return self._first_position
+
+    @property
+    @data_field
+    def last_position(self) -> int:
+        """The change-log position of the last change the batch kept; 0 when it kept none."""
+        return self._last_position
+
+
+class NodeBatch:
+    """The node edits of one call to graph, made in order, each through the tool any practice's node toolset publishes
+    for it, called by its published name as a chat calls it, so each is kept in the change log and written in every
+    active format as it would be alone. The edits take turns with every other edit of the graph as one; each file they
+    write is written once, when the last is made (``FileTexts.held``), and where each format stands in the log is kept
+    then too (``ChangeLog.passes_held``). Only the last edit builds its tool's answer (``Graph.answers_put_off``). A
+    failed edit stops the batch there and keeps the edits made before it; a file changed by hand while the batch held
+    its writes is told to the chat as one edit's hand edit is, and its edits wait in the log for graph.synch."""
+
+    def __init__(self, graph: Graph, call: ToolCall) -> None:
+        self._graph = graph
+        self._call = call
+
+    def answered(self, edits: list[dict[str, Any]]) -> BatchAnswered:
+        """Make edits, each a tool's published name and its arguments, in order, and answer what each did. The
+        drawings an earlier edit left to be drawn after its answer (*WritesAfterAnswer*) are not waited for: they are
+        drawn apart, each while holding the turn the batch holds until its writes are in their files, so none is written
+        inside the batch, which names only the files its own edits wrote (GitHub #193). The batch is one edit in the
+        change log (``edit_whole``), so a server killed in the middle of it leaves none of its edits made."""
+        log, taken = self._graph.changes, _WritesTaken()
+        # Nothing else changes the graph until the batch's writes are in their files: a read of a file whose write the
+        # batch still holds would take the batch's edits off the graph.
+        with self._graph.reads.unchanging(self._practices_edited(edits)), edit_whole(self._graph), SearchedTexts():
+            before = log.last_position
+            with log.passes_held(taken.passed) as passes:
+                with self._graph.file_texts.held(taken.wrote) as writes:
+                    answered = self._made_in_order(edits)
+                after = log.last_position
+                for refused in writes.refused:
+                    self._told_hand_edit(refused, taken.positions_writing(refused.path), passes, after)
+                for path, failure in writes.failed.items():
+                    self._told_failed_write(path, failure, taken.positions_writing(path), passes, after)
+        kept = (before + 1, after) if after > before else (0, 0)
+        waiting = [path for path in writes.written if self._graph.files_waiting.is_waiting(path)]
+        written = [path for path in writes.written if path not in waiting]
+        return BatchAnswered(answered, self._named(written), self._named([*(refused.path for refused in writes.refused), *writes.failed, *waiting]), *kept)
+
+    def _practices_edited(self, edits: list[dict[str, Any]]) -> list[str] | None:
+        """The key of the practice whose nodes each edit changes, read from the node class its tool is published on
+        (``ModelNode.practice_class``), so a batch of Stories and UX edits is made beside the views while the rest of a
+        whole read is read, and one naming another practice waits for the rest (``GraphReads.unchanging``). Each key is
+        found without opening its practice (``GraphPractices.key_of``), since the graph's reads are not held yet. None
+        when an edit's tool is published on no node class of a practice the graph holds, or no server answers the edits:
+        the batch then waits for the whole graph, and such an edit fails by name when it is made (``_made``)."""
+        host = self._call.request.mcp_host
+        if host is None:
+            return None
+        kinds = [getattr(tool.toolset, "practice_class", None) if (tool := host.checkout_toolsets.enrolled(str(edit.get("tool", "")))) is not None else None for edit in edits]
+        keys = [self._graph.practices.key_of(kind) if kind is not None else None for kind in kinds]
+        if None in keys:
+            return None
+        return list(dict.fromkeys(keys))
+
+    def _made_in_order(self, edits: list[dict[str, Any]]) -> list[EditAnswered]:
+        """Each edit made in turn, all but the last without building its answer, up to the first that fails."""
+        answered: list[EditAnswered] = []
+        try:
+            for index, edit in enumerate(edits):
+                self._graph.answers_put_off = index < len(edits) - 1
+                answered.append(self._made(str(edit.get("tool", "")), dict(edit.get("arguments") or {})))
+                if answered[-1].failure:
+                    break
+        finally:
+            self._graph.answers_put_off = False
+        return answered
+
+    def _told_hand_edit(self, refused: FileChangedOutside, missed: list[int], passes: HeldPasses, last: int) -> None:
+        """Tell the chat the file refused was changed by hand, as one edit's refusal is told, and leave its formats
+        waiting from the first change the file did not take (``_left_waiting``)."""
+        log, format = self._graph.changes, Format.from_extension(refused.path.suffix).name
+        if not missed:
+            return
+        edit = HandEdit.of(log.after(missed[0] - 1)[0], refused, format)
+        self._left_waiting(refused.path, format, missed, passes, last)
+        log.failed(format, edit.said, Path(edit.file), edit.change.position, through=last)
+        self._graph.failures_told.hand_edit(edit)
+
+    def _told_failed_write(self, path: Path, failure: OSError, missed: list[int], passes: HeldPasses, last: int) -> None:
+        """Tell the chat the file at path could not be written, as a format's failed write is told, and leave its
+        formats waiting from the first change the file did not take (``_left_waiting``), so graph.synch writes each
+        once."""
+        log, format = self._graph.changes, Format.from_extension(path.suffix).name
+        if not missed:
+            return
+        failed = FailedWrite(log.after(missed[0] - 1)[0], format, str(path), f"{type(failure).__name__}: {failure}")
+        self._left_waiting(path, format, missed, passes, last)
+        log.failed(format, failed.said, path, failed.change.position, through=last)
+        self._graph.failures_told.failed(failed)
+
+    def _left_waiting(self, path: Path, format: str, missed: list[int], passes: HeldPasses, last: int) -> None:
+        """Leave each fidelity's format whose outputs name the file at path waiting from the first change the file did
+        not take, so graph.synch writes them on it; each later change of the batch that did not write the file is one
+        that format took, so graph.synch passes it rather than writing it twice in the files that did take it."""
+        log = self._graph.changes
+        for written in self._graph.fidelity_formats_declaring(self._named([path])[0], format):
+            log.left_waiting(written, missed)
+            for position in range(missed[0] + 1, last + 1):
+                if position not in missed:
+                    log.took(written, position)
+
+    def _named(self, paths: list[Path]) -> list[str]:
+        """Each path from the project's root, as a chat names it."""
+        root = self._call.project
+        return [(str(path.relative_to(root)) if root is not None and path.is_relative_to(root) else str(path)).replace("\\", "/") for path in paths]
+
+    def _made(self, tool: str, arguments: dict[str, Any]) -> EditAnswered:
+        """The edit tool names made with arguments, answered as the tool answers it, or the failure it raised named."""
+        # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
+        from harness.agent_tools.tool_call import ToolCall, ToolRequest
+        from harness.graph.persistent_node import PersistentNode
+
+        host = self._call.request.mcp_host
+        # Each edit notes the node it changed on the call being answered, the batch's, so it is read after each edit.
+        self._call.edited = None
+        try:
+            if host is None:
+                raise NoServerToAnswer()
+            request = ToolRequest(self._call.request.chat, tool, host, self._call.request.answers_a_chat, self._call.request.from_a_view)
+            answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
+        except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
+            return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}")
+        edited = self._call.edited
+        # Taken as the edit is made, since a later edit of the same node leaves it telling its own.
+        told = edited.told_with_answer if isinstance(edited, PersistentNode) else None
+        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told)
+
+
+class _WritesTaken:
+    """The files each change of a batch wrote: those written since the pass before the first pass of its position,
+    since a change is written in each format and then passed."""
+
+    def __init__(self) -> None:
+        self._since: list[Path] = []
+        self._written: dict[int, set[Path]] = {}
+
+    def wrote(self, path: Path) -> None:
+        self._since.append(path)
+
+    def passed(self, written: FidelityFormat, position: int) -> None:
+        self._written.setdefault(position, set()).update(self._since)
+        self._since = []
+
+    def positions_writing(self, path: Path) -> list[int]:
+        """The position of each change of the batch that wrote path, in the order made."""
+        return sorted(position for position, files in self._written.items() if path in files)

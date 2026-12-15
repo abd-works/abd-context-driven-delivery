@@ -137,8 +137,6 @@ The stdin JSON for one firing. Handlers read it through the named properties; it
 
 + HookPayload(fields: Mapping, checkout: Path | None = None)
 	// checkout: the checkout of the hook server that received the event
-+ HookPayload.from_stdin(raw: bytes, checkout: Path | None = None): HookPayload
-	// strips UTF-8 BOMs; empty or unreadable raw → allow-only result at HookServer.handle_stdin, not here
 ------
 + hook_event_name: str
 	// empty name means no handlers run; result is permission allow
@@ -164,6 +162,8 @@ The stdin JSON for one firing. Handlers read it through the named properties; it
 + invoked_tool: str
 	// the tool the agent called: the one an IDE's MCP wrapper, such as `CallMcpTool`, names in its input, else the event's own tool
 	// file_path, path, or uri; else the path inside tool_input
++ HookPayload.from_stdin(raw: bytes, checkout: Path | None = None): HookPayload
+	// strips UTF-8 BOMs; empty or unreadable raw → allow-only result at HookServer.handle_stdin, not here
 
 ## HookResult                                                     <!-- Md -->
 
@@ -255,6 +255,7 @@ The toolsets whose hooks the server runs. A catalog of one project's hooks also 
 How the process shows the toast a hook gives in its result: the one notifier registers itself when it is loaded, so a hook names its toast and never the notifier. The process keeps one, `HOOK_TOASTS`.
 
 + HookToasts()
+------
 ----
 + show_with(show: Callable[[str, list[Path]], Any] | None): Callable[[str, list[Path]], Any] | None
 	// answers the notifier it replaces, so a caller that registers its own for a while can put that one back

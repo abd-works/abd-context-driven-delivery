@@ -114,3 +114,22 @@ Traceback (most recent call last):
   File "C:\Users\jeffa\.cdd\runtime\space\kanban\card_name.py", line 65, in for_new_card
     raise TitleTooLongError(self._title, name, NAME_LENGTH_LIMIT)
 space.kanban.card_name.TitleTooLongError: the title 'Group attributes and operations by concept as a distinct step or core part of the knowledge graph' makes a name of 97 characters; shorten it to 64 or fewer
+2026-12-13T23:43:11Z session graph warm OSError: [Errno 28] No space left on device
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\session_graph.py", line 380, in _warmed_here
+    if self.graph.reads.holds_whole_read:
+       ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session_graph.py", line 162, in graph
+    made = self._graph_made()
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session_graph.py", line 230, in _graph_made
+    graph.reads.open_saved(session.work_root)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 288, in open_saved
+    saved = graph.saved_file.read(copy)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 761, in read
+    copy.write_bytes(data)
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1037, in write_bytes
+    return f.write(view)
+           ^^^^^^^^^^^^^
+OSError: [Errno 28] No space left on device

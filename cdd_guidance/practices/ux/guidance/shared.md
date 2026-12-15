@@ -1,14 +1,8 @@
 # UX — Procedural Guidance (shared)
 
-## Think in screens, not features
+## Screens and stories come from the UX rules
 
-A screen is a coherent user goal — one thing the user is trying to accomplish. Not a feature list, not a component library, not a page in the app's routing table.
-
-Key thinking:
-
-1. **Each screen answers one question** — "What am I looking at?" "What can I do here?" If a screen tries to answer three different questions, it's probably three screens.
-2. **~4 user stories per screen** — this is the budget. If a screen serves more stories than that, it needs decomposition. Fewer is fine.
-3. **Tab states are separate screens** — if a tab shows fundamentally different content with different interactions, it's a separate screen that shares chrome with its siblings.
+What a screen is, what a story is, and how a prototype is built are the UX practice's shared rules in `ux.md`: `screen-is-a-combination-of-views`, `story-is-a-user-goal`, `build-as-the-app-is-built` and `screen-story-budget`. Read them there and follow them; this file says how to work, not what a screen is, so the practice keeps one definition that every fidelity reads the same way.
 
 ## Name screens in domain language
 

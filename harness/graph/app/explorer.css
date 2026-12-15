@@ -731,6 +731,11 @@ ul.tree ul {
   color: var(--warning);
 }
 
+.tree .tree-warning,
+.tree .tree-warning .kind-mark {
+  color: var(--warning);
+}
+
 .tree-counts {
   font-family: var(--font-mono);
   font-size: var(--text-xs);

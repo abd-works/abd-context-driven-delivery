@@ -3,7 +3,6 @@ domain model, diagnosed by the session as the Files app's graph view reads them.
 graph of a git project made for it."""
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -19,6 +18,7 @@ from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedConte
 from space.session import Sessions  # noqa: E402
 from cdd_guidance.align.format_alignment import SessionAlignment  # noqa: E402
 from space.session.spec_support.throwaway_project import ExampleHome  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _MODEL = ".context/domain-model.md"
 _MODEL_LINKED = "../../.context/domain-model.md"
@@ -68,7 +68,7 @@ _CONTEXT_FILES = {
 
 def _project() -> Path:
     """A git project holding the domain model and each context's own file."""
-    project = Path(tempfile.mkdtemp(prefix="cdd-context-links-"))
+    project = Path(SPEC_FOLDERS.made(prefix="context-links-"))
     subprocess.run(["git", "init", "-b", "main"], cwd=project, capture_output=True, text=True, check=True)
     (project / ".context").mkdir()
     (project / _MODEL).write_text(_DOMAIN_MODEL, encoding="utf-8")

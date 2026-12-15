@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Callable, ClassVar
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.name import Name
 from space.session.session import MAIN_SESSION_NAME, Session
-from space.session.session_checkout import names_ticket
 from space.session.session_record import SESSION_FILE
 from space.work_state import WorkState
 
@@ -118,19 +117,17 @@ class OpenSessions:
 
     def _ticket_of_worktree(self) -> Session | None:
         """The ticket whose own worktree these sessions serve: a chat there works on that ticket, whatever any chat
-        chose to open. None in the repository's own folder, and in a worktree whose branch names no ticket."""
+        chose to open: the open ticket the worktree's branch belongs to (*BranchOwners*), as the desktop app's
+        claude/alpha-2-cef4bc is alpha-2's beside alpha. None in the repository's own folder, and in a worktree whose
+        branch belongs to no open ticket, or cannot be told."""
         sessions = self._sessions
         repo = sessions.repo
-        if not repo.is_linked_worktree or not repo.is_on_branch:
-            # A worktree on no branch, such as one detached at a commit, names no ticket.
+        if not repo.is_linked_worktree:
             return None
-        branch = repo.current_branch.name
-        tickets = sessions.listing.open_names()
-        if branch in tickets:
-            return sessions.named(branch)
-        # The Claude desktop app names a branch around the ticket's name, such as claude/checkout-flow-cef4bc.
-        holding = [name for name in tickets if names_ticket(branch, name)]
-        return sessions.named(holding[0]) if len(holding) == 1 else None
+        owners = sessions.listing.branch_owners()
+        # A worktree on no branch, as git leaves one while a rebase runs, is the ticket's whose record names its folder.
+        owner = owners.owner_of(repo.current_branch.name) if repo.is_on_branch else owners.owner_of_worktree(repo.root)
+        return sessions.named(owner) if owner is not None and owner in sessions.listing.open_names() else None
 
     def switch(self, name: str, workpath: Path | None, create: bool, call: ToolCall | None) -> SwitchedSession:
         """Open the session called name for the call's chat; a name no session has is made only when create asks for
@@ -170,7 +167,7 @@ class SwitchedSession:
     """*SwitchedSession* is one switch of a chat to a session: the session opened, what the modules listening for an
     opening told the chat (``OpenSessions.on_session_opened``), and what the chat must know before it works there: the
     ticket whose own worktree it works in when it asked for another, the session's own worktree when the chat works
-    elsewhere, and the practices whose roots nobody set. ``instructions`` says it in SESSION-SWITCH.md's words, before
+    elsewhere, and whether its areas are still to set. ``instructions`` says it in SESSION-SWITCH.md's words, before
     how to keep the session's log."""
 
     def __init__(self, session: Session, told_on_opening: str, *, asked_in_ticket_worktree: str | None = None,
@@ -204,12 +201,12 @@ class SwitchedSession:
         return worktree
 
     @property
-    def default_roots(self) -> list[str]:
-        """Each practice the session works on whose root nobody set, with the default folder it writes under; none for
-        main."""
+    def areas_unset(self) -> bool:
+        """Whether the session works on a ticket and has no primary area of change yet, so nothing narrows its graph to
+        the work; never for main, which works on the whole repository."""
         if self.session.name == MAIN_SESSION_NAME:
-            return []
-        return [f"{key} → {practice.root}" for key, practice in self.session.own_practices.items() if practice.enabled and practice.is_root_default]
+            return False
+        return not self.session.filter.of("primary_area_of_change")
 
     @property
     def instructions(self) -> str:
@@ -221,6 +218,6 @@ class SwitchedSession:
         if self.outside_worktree is not None:
             said.append(_switch_note("Outside worktree").format(chat=self._chat_works_in, session=self.session.name, worktree=self.outside_worktree) + "\n\n")
         said.append(self.told_on_opening)
-        if self.default_roots:
-            said.append(_switch_note("Default roots").format(roots=", ".join(self.default_roots)) + "\n\n")
+        if self.areas_unset:
+            said.append(_switch_note("Areas to set") + "\n\n")
         return "".join(said) + self.session.log.instructions()

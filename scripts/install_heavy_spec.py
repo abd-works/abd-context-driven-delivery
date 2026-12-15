@@ -2,13 +2,13 @@
 
 import importlib.util
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.git.git import Git
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SCRIPT = Path(__file__).resolve().parent / "install.py"
 _spec = importlib.util.spec_from_file_location("cdd_install_script_heavy", _SCRIPT)
@@ -24,7 +24,7 @@ def _pyproject(version: str) -> str:
 
 with description("a checkout that installs from the latest release") as self:
     with before.each:
-        self.checkout = Path(tempfile.mkdtemp(prefix="install-latest-")).resolve()
+        self.checkout = Path(SPEC_FOLDERS.made(prefix="install-latest-")).resolve()
         self.pyproject = self.checkout / "pyproject.toml"
         self.git = Git(self.checkout)
         self.git.run("init", "-b", "main")

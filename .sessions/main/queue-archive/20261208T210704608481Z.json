@@ -1,0 +1,34 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:07:04.608481+00:00",
+  "prompts": [
+    {
+      "id": "9c869bb9404c",
+      "text": "[decision required] Smarter robot creation in the prompt queue's instructions: group cards into robots by theme and shared code module, keep work that must run in order on one robot, and limit how many robots run at once so they don't contend for CPU, memory, files, the browser pane or the cdd server; base the rules on published best practice for running parallel agents",
+      "steps": [
+        {
+          "text": "Research best practice for parallel coding agents (file ownership per agent, ordered work on one agent, few agents at once)",
+          "state": "done"
+        },
+        {
+          "text": "Rewrite the robot rules in prompt-queue.ts: one code area per robot, ordered work on one robot, at most 4 at once, one user of each single resource, theme on every robot (robot list shows NO THEME)",
+          "state": "done"
+        },
+        {
+          "text": "Every open card on a robot: the note names each card on no robot as NO ROBOT; mod tests, 9899cbe54",
+          "state": "done"
+        },
+        {
+          "text": "/queue sends the robot rules by default: sub-agent mode on by default and on when the queue is switched on; robots run only unit specs, the lead runs every tier at the end (52aee0aa0, 237/237)",
+          "state": "done"
+        },
+        {
+          "text": "Reload the plugin once no robot is running (a reload ends the robots), so the chat reads the new rules",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gears"
+    }
+  ]
+}

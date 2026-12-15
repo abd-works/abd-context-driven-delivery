@@ -1,6 +1,5 @@
 """BDD specs for the brand a catalog wears over its shared files."""
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -16,11 +15,12 @@ from mamba import after, before, context, description, it
 
 from harness.catalog_generator.brand import Brand, UnknownBrand
 from harness.catalog_generator.catalog_generator import Catalog, CatalogProject
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("foundry chrome brand"):
     with before.each:
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = SPEC_FOLDERS.temporary()
         self.out = Path(self._tmp.name)
 
     with after.each:
@@ -47,7 +47,7 @@ with description("foundry chrome brand"):
 
 with description("a catalog brands collection"):
     with before.each:
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = SPEC_FOLDERS.temporary()
         self.root = Path(self._tmp.name)
         self.client = self.root / "brands" / "acme"
         self.client.mkdir(parents=True)

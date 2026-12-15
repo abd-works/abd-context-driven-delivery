@@ -415,11 +415,7 @@ class ReportFile:
         if not self.is_finished:
             return Report(self._source, [], is_finished=False)
         has_graph = self._graph.is_file()
-        try:
-            graph_hits = self._graph_hits() if has_graph else {}
-            is_out_of_date = False
-        except SavedGraphOutdated:
-            graph_hits, is_out_of_date = {}, True
+        graph_hits = self._graph_hits()
         findings = self._judged()
         graph_hits = {rule: hits for rule, hits in graph_hits.items() if rule not in findings or not all(hit.found.is_candidate for hit in hits)}
         graph_hits, gone_hits = self._still_there(graph_hits)
@@ -427,7 +423,7 @@ class ReportFile:
         graph_rules, accepted_hits = self._open_and_accepted(graph_hits)
         hit = {rule.rule.slug for rule in graph_rules}
         judged, accepted_findings = self._open_and_accepted({rule: listed for rule, listed in findings.items() if rule not in hit})
-        standing = SavedGraphStanding(has_graph, is_out_of_date)
+        standing = SavedGraphStanding(has_graph, has_graph and self._is_out_of_date)
         return Report(self._source, graph_rules + judged, standing, gone_count=gone_hits + gone_findings).leaving_out(accepted_hits + accepted_findings)
 
     def named_files(self) -> list[str]:
@@ -435,11 +431,7 @@ class ReportFile:
         what a deletion since the validate can take a violation away from."""
         if not self.is_finished:
             return []
-        try:
-            graph_hits = self._graph_hits() if self._graph.is_file() else {}
-        except SavedGraphOutdated:
-            graph_hits = {}
-        listed = [each for by_rule in (graph_hits, self._judged()) for violations in by_rule.values() for each in violations]
+        listed = [each for by_rule in (self._graph_hits(), self._judged()) for violations in by_rule.values() for each in violations]
         return sorted({each.shown.location for each in listed if each.shown.location})
 
     def _still_there(self, by_rule: dict[str, list[ListedViolation]]) -> tuple[dict[str, list[ListedViolation]], int]:
@@ -473,8 +465,7 @@ class ReportFile:
 
     def _listed_as(self, asked: Violation) -> ListedViolation:
         """The violation of this report, a graph hit or a judged finding, shown as asked."""
-        graph_hits = self._graph_hits() if self._graph.is_file() else {}
-        every = [listed for by_rule in (graph_hits, self._judged()) for violations in by_rule.values() for listed in violations]
+        every = [listed for by_rule in (self._graph_hits(), self._judged()) for violations in by_rule.values() for listed in violations]
         found = next((listed for listed in every if listed.is_shown_as(asked)), None)
         if found is None:
             raise ViolationNotInReportError(asked, self._file)
@@ -551,8 +542,22 @@ class ReportFile:
 
     def _graph_hits(self) -> dict[str, list[ListedViolation]]:
         """Each graph hit this report answers for, under its rule, as the saved graph names it and as the report shows it;
-        read once, since counting the violations and naming their files both ask."""
+        read once, since counting the violations and naming their files both ask. None while no graph is saved beside
+        the report, or it is saved in a shape the graph no longer writes, so every read of the report, an acceptance's
+        included, answers from its judgment alone."""
+        if not self._graph.is_file() or self._is_out_of_date:
+            return {}
         return self._listed_graph_hits
+
+    @cached_property
+    def _is_out_of_date(self) -> bool:
+        """Whether the graph saved beside the report is in a shape the graph no longer writes, which a validate run
+        again replaces; asked only while the graph is there."""
+        try:
+            self._checked_graph
+        except SavedGraphOutdated:
+            return True
+        return False
 
     @cached_property
     def _listed_graph_hits(self) -> dict[str, list[ListedViolation]]:

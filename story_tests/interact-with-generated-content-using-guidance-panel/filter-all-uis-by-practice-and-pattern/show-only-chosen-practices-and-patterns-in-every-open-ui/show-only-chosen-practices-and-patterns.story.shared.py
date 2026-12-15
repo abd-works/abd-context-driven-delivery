@@ -37,8 +37,8 @@ TICKET_PRACTICES = "Filter Knowledge Graph To Ticket Practices"
 
 # The graph openings table: what the graph was opened from and the practice trees it shows.
 OPENINGS = [
-    ("billing-report's graph widget", BILLING_REPORT.name, BILLING_REPORT.practices),
-    ("checkout-flow's graph widget", CHECKOUT_FLOW.name, CHECKOUT_FLOW.practices),
+    ("billing-report's graph widget", BILLING_REPORT.name, list(BILLING_REPORT.practices)),
+    ("checkout-flow's graph widget", CHECKOUT_FLOW.name, list(CHECKOUT_FLOW.practices)),
     ("the board header", "main", list(EVERY_PRACTICE)),
 ]
 

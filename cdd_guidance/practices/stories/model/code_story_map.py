@@ -41,14 +41,18 @@ from cdd_guidance.practices.stories.model.story_map import (
     Story,
     StoryMap,
     StoryType,
+    actors_in,
 )
-from cdd_guidance.practices.stories.model.story_map_files import source_at
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, source_at
 from cdd_guidance.practices.stories.model.reshaped_story_file import ReshapedStoryFile
 from harness.guidance.practice_formats import Reshaped, Written
 from cdd_guidance.practices.stories.model.story_recording import StorySources
 from cdd_guidance.practices.stories.model.story_file import StoryBlock, StoryFile, flat_steps, read_step_code
 from cdd_guidance.practices.stories.model.step_lines import code_words
 from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, OUTLINE_EXAMPLES, SCENARIO_EXAMPLES, StoryFilePlace, StoryWriting, as_read
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.stories.model.python.replay_lists import ReplayLists
 
 
 class CodeStoryMapError(Exception):
@@ -179,7 +183,8 @@ class StorySyntax:
         return match.group("name") if match else None
 
     def _balanced(self, text: str, open_at: int) -> str:
-        close = BracketStructure(text).closing_bracket(open_at)
+        """What the bracket at open_at holds, one in a text or a comment closing none."""
+        close = BracketStructure.of_script(text).closing_bracket(open_at)
         return text[open_at + 1 : close] if close is not None else text[open_at + 1 :]
 
     def _outside_scenarios(self, body: str) -> str:
@@ -214,9 +219,9 @@ class CodeScenario(Scenario, CodeStoryNode):
         used = self.syntax.names_read(body) | set(self.syntax.example_names(body))
         for name in (name for name in example_names or [] if name in used):
             self.examples[name] = name
-        self._take_example_rows(body)
+        self.take_example_rows(body)
 
-    def _take_example_rows(self, body: str) -> None:
+    def take_example_rows(self, body: str) -> None:
         """The rows its examples comment carries, each example by name with its values; rows marked as an outline's
         make this scenario an outline."""
         rows = _EXAMPLE_ROWS.search(body)
@@ -277,7 +282,7 @@ class CodeStory(Story, CodeStoryNode):
         mark = self.syntax.description_mark
         actor = re.search(rf"{mark}Actor:\s*(.+)", content, re.MULTILINE)
         if actor:
-            self.actors = [actor.group(1).strip()]
+            self.actors = actors_in(actor.group(1))
         kind = re.search(rf"{mark}Kind:\s*(user|system|technical)\b", content, re.MULTILINE)
         if kind:
             self.story_type = StoryType.from_mark(kind.group(1))
@@ -325,6 +330,7 @@ class CodeStory(Story, CodeStoryNode):
         background or scenario (`setup`), the block's own lines (`written`), each scenario's code from its block."""
         backgrounds = block.backgrounds(scenarios)
         for background, item in zip(self.backgrounds, backgrounds):
+            background.source = source_at("", item.line_span[0] + 1, item.line_span[1] + 1)
             read_step_code(background, item.steps(scenarios))
         written = block.written(lead)
         written.inside, leads, written.closing = block.split_inside(scenarios)
@@ -462,6 +468,19 @@ class CodeStoryMap(StoryMap):
         and marks those only the file holds as no longer in the model (*ReshapedStoryFile*). The Render action asks
         it of the format's adapter before it writes onto a story file already there."""
         return ReshapedStoryFile(self, rendered, existing).reshaped()
+
+    @classmethod
+    def replay_lists_beside(cls, file: Path, text_of: Callable[[Path], str]) -> "Dict[Path, ReplayLists]":
+        """The lists that name the scenarios of file, a story test, in the other files that run them, each by its file,
+        whose text is text_of of it; none in a language whose story tests run the scenarios they write."""
+        return {}
+
+    @classmethod
+    def story_parted(cls, shared: Path, own: Path, story: str, text_of: Callable[[Path], str]) -> "Dict[Path, str]":
+        """What each file reads once story's scenarios move out of shared, a story test that names the story in each of
+        its scenarios, to own, a file of its own, the files that run them among them: an empty text for one the move
+        leaves nothing in. None in a language whose story tests write each story as a block."""
+        return {}
 
     language: Optional[CodeLanguage] = None
 
@@ -612,8 +631,8 @@ class AdoptedCode:
 class EpicFolders:
     """*EpicFolders* place the stories of each story file a code story map reads on the epic or sub-epic its folders
     under the tests root name, made when first named: the folders above a story's own file are its epic and
-    sub-epics, and any other story file, a shared one or a screen spec, is one sub-epic's, named as the epic its
-    header names when it names one."""
+    sub-epics, and any other story file, a shared one or a screen spec, is one sub-epic's. A header that names that
+    same epic says how its name is written."""
 
     def __init__(self, story_map: "CodeStoryMap") -> None:
         self._map = story_map
@@ -639,41 +658,49 @@ class EpicFolders:
 
     def read(self, path: str, content: str) -> None:
         """The stories of one story file go on the epic or sub-epic its folders name; a file outside the tests root,
-        or at its top, holds none.
+        or at its top, holds none, and one in a folder of its own name that writes no story and names no epic, such as a
+        person's notes where a story's test is to be, makes none.
 
         A story test that holds one story, in a folder named as the file is, is that story's own file, as the
-        acceptance tests fidelity declares it: the folders above the story's are its epic and sub-epics. Any other
-        file, a shared story file and a screen spec among them, is one sub-epic's: a parent folder with the same slug as the file, or as the epic its header names, is that sub-epic,
-        so the file is not a second level, and a file in its own top folder is the epic itself.
+        acceptance tests fidelity declares it: the folders above the story's are its epic and sub-epics. So is a screen
+        spec in such a folder that holds the story with others beside it. Any other file, a shared story file among them,
+        is one sub-epic's: a parent folder with the same slug as the file, or as the epic its header names, is that
+        sub-epic, so the file is not a second level, and a file in its own top folder is the epic itself.
         """
         parts = self._under_tests_root(path.strip("/").replace("\\", "/").split("/"))
         stem_slug = self._stem_slug(parts[-1]) if parts is not None and len(parts) >= 2 else ""
         if not stem_slug:
             return
         story_file = self._map.story_file(path.replace("\\", "/"), content)
+        if not any(story.name for story in story_file.stories) and len(parts) > 2 and parts[-2] == stem_slug and not self._epic_name_in(story_file.text):
+            return
         self._take_stories(self._holder_of(parts, stem_slug, story_file), story_file)
 
     def _holder_of(self, parts: List[str], stem_slug: str, story_file: StoryFile) -> Epic:
-        """The epic or sub-epic the stories of story_file go on, at parts under the tests root, named as the epic its
-        header names when it names one."""
+        """The epic or sub-epic the stories of story_file go on, at parts under the tests root. The folders name it; a
+        header that names that same epic says how the name is written, and one that names another, as a header left from
+        before the stories moved, changes nothing, so the stories stay at the path the story map gives them."""
         epic_name = self._epic_name_in(story_file.text)
         folders = parts[:-1]
         epic_slug = (Name(epic_name).title_slug or "unnamed") if epic_name else ""
-        if parts[-1].endswith(self._map.story_file_suffixes[0]) and epic_slug != stem_slug and self._is_a_story_s_own(story_file.stories, folders, stem_slug):
+        own = SCREEN_SPEC_STEM in parts[-1] or parts[-1].endswith(self._map.story_file_suffixes[0])
+        if own and epic_slug != stem_slug and self._is_a_story_s_own(story_file, folders, stem_slug):
             slugs = folders[:-1]
         else:
             slugs = self._epic_slugs(folders, stem_slug, epic_slug or stem_slug)
         holder = self._epic_for(slugs[0]) if len(slugs) == 1 else self._sub_epic_for(self._epic_for(slugs[0]), slugs[1:])
-        if epic_name:
+        if epic_slug == slugs[-1]:
             holder.name = epic_name
         return holder
 
-    def _is_a_story_s_own(self, stories: list, folders: List[str], stem_slug: str) -> bool:
-        """Whether a story test is one story's own: it holds that story alone, named as the file is, in a folder of
-        the same name under at least one epic's folder."""
-        if len(stories) != 1 or len(folders) < 2 or folders[-1] != stem_slug:
+    def _is_a_story_s_own(self, story_file: StoryFile, folders: List[str], stem_slug: str) -> bool:
+        """Whether a story test is one story's own: it holds that story, named as the file is, in a folder of the same
+        name under at least one epic's folder. A browser story test may hold others beside it, of the same sub-epic; any
+        other story test holds that story alone."""
+        stories = [Name(story.name).title_slug or "unnamed" for story in story_file.stories]
+        if len(folders) < 2 or folders[-1] != stem_slug or stem_slug not in stories:
             return False
-        return (Name(stories[0].name).title_slug or "unnamed") == stem_slug
+        return len(stories) == 1 or SCREEN_SPEC_STEM in story_file.path
 
     def _take_stories(self, holder: Epic, story_file: StoryFile) -> None:
         """The file's stories onto the epic that holds them, each with where it is, the code it was written with, and

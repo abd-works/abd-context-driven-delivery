@@ -47,6 +47,11 @@ class WorkState:
     def session(self, name: str) -> None:
         self._store("session", name)
 
+    def chats_working_here(self) -> list[str]:
+        """The id of each chat whose entry keeps a session open in this checkout folder."""
+        everything = self._file.read()
+        return [key[len(_CHAT_KEY):] for key, entry in everything.items() if key.startswith(_CHAT_KEY) and isinstance(entry, dict) and Path(entry.get("folder", "") or ".").resolve() == self.root]
+
     def load(self) -> dict[str, str]:
         entry = self._file.read().get(self.key, {})
         if not isinstance(entry, dict):

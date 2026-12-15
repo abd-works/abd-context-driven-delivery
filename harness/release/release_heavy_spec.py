@@ -6,7 +6,6 @@ gh is run for real without publishing: a release on GitHub is public, so the rel
 records it, and the real gh is asked only what publishes nothing."""
 import subprocess
 import shutil
-import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +17,7 @@ from harness.release.release import CddRelease, ReleaseAlreadyTagged
 from harness.release.test_runs import RunOutcome, TestCadence, TestRun, TestRunRecord, TestRunner, TestTier, main_checkout
 from harness.git.git import Git
 from harness.release.github_cli import GitHubCli, GitHubCliError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # How long the background run of a stand-in test.ps1 has to record its result.
 RECORDED_SECONDS = 60
@@ -69,7 +69,7 @@ class RecordingGh:
 
 def ready_to_release(spec) -> None:
     """A throwaway repository of the context's own, both tiers passed on its head, and its release through a recorded gh."""
-    spec.root = Path(tempfile.mkdtemp(prefix="release-heavy-"))
+    spec.root = Path(SPEC_FOLDERS.made(prefix="release-heavy-"))
     spec.checkout = throwaway_repository(spec.root)
     spec.record = TestRunRecord(spec.root / "home")
     head = git(spec.checkout, "rev-parse", "HEAD")
@@ -137,7 +137,7 @@ with description("a release of a throwaway repository") as self:
 
 with description("the gh command line") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="gh-heavy-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="gh-heavy-"))
         subprocess.run(["git", "init", "-q", str(self.folder)], check=True)
 
     with after.each:
@@ -152,7 +152,7 @@ with description("the gh command line") as self:
 
 with description("a tier run by the real runner") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="test-runner-heavy-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-runner-heavy-"))
         self.checkout = throwaway_repository(self.root)
         (self.checkout / "scripts").mkdir()
         (self.checkout / "scripts" / "test.ps1").write_text(

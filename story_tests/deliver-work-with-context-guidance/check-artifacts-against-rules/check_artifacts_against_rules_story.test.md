@@ -15,7 +15,7 @@ Story map: [Check Artifacts Against Rules](../../../.context/story-map.md#e-chec
 
 - ++rule++ — one named check of a practice or fidelity, such as `verb-noun-format` (`harness/guidance/rule.py` `Rule`).
 - ++session's graph++ — the knowledge graph the session holds; a validate naming `graph: true` checks it, built from what the fidelity has written when none is saved (`CheckedGraph`).
-- ++written output++ — the folders a fidelity declares its files in, such as each module folder under the practice's root for code.
+- ++written output++ — the folders a fidelity declares its files in, such as each module folder under the practice's folder for code.
 
 > In steps: the bookshop project and its files are the examples below.
 
@@ -108,6 +108,14 @@ Observed (`cdd_guidance/actions/validate/validate_spec.py`). Written after explo
 *When* Claude Code validates stories-story-map on ++.context/story-map.md++ and a path that is empty or only spaces
 *Then* the call is refused, saying an empty path names no file or folder
   *And* no validation report is saved
+
+#### Scenario: Check the files of the session's areas when none is named
+
+*Given* the package ++src/orders++ is in the session's primary area of change  
+  *And* ++src/returns/refund.ts++, in no area, declares class Refund, whose operation takes five parameters too  
+*When* Claude Code validates clean-engineering-code, naming no file  
+*Then* the report holds the limit-operation-parameters violation in ++src/orders/order.ts++  
+  *But* the report holds no limit-operation-parameters violation in ++src/returns/refund.ts++
 
 ## Story: Read Validated Files As Their Practice Writes Them
 

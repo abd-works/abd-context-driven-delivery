@@ -1,8 +1,9 @@
 """The patterns a graph overlays for a project: those CDD ships and those the project keeps in its own guidelines
 folder that its .context/config.json lists, read for that project alone."""
 
+import os
 import shutil
-import tempfile
+import stat
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -10,13 +11,22 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns CDD ships with the graph's overlays
 from harness.graph.graph import AppliedOverlays, Graph
-from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
 from harness.graph.pattern_overlays import PatternOverlays
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parent / "_examples" / "project_guidelines"
+
+
+def _copied_acme(target: Path) -> None:
+    """Copy the project's guidelines to target, every folder and file of the copy writable: a checkout on Windows can
+    mark its folders read-only, which a copy keeps, and the examples then could not delete the folder they copied."""
+    copy_tree(_ACME, target)
+    for path in [target, *target.rglob("*")]:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD | (stat.S_IEXEC if path.is_dir() else 0))
 _REPLACED = "repository-is-collection-lifecycle"
 
 
@@ -26,9 +36,9 @@ def _ddd():
 
 with description("the patterns a graph overlays for a project"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-project-patterns-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="project-patterns-"))
         self.acme = self.folder / "acme"
-        shutil.copytree(_ACME, self.acme)
+        _copied_acme(self.acme)
         self.other = self.folder / "other"
         self.other.mkdir()
         self.ddd = _ddd()
@@ -71,7 +81,7 @@ with description("the patterns a graph overlays for a project"):
     with context("with a project whose own pattern does not import"):
         with before.all:
             self.broken = self.folder / "broken"
-            shutil.copytree(_ACME, self.broken)
+            _copied_acme(self.broken)
             module = self.broken / "guidelines" / "acme_domain_driven" / "acme_domain_driven.py"
             module.write_text("def unfinished(:\n", encoding="utf-8")
             (self.broken / ".context" / "config.json").write_text(
@@ -122,7 +132,7 @@ with description("the patterns a graph overlays for a project"):
     with context("with a graph that applied the project's own pattern, whose folder is then deleted, as a rename leaves it"):
         with before.all:
             self.renamed = self.folder / "renamed"
-            shutil.copytree(_ACME, self.renamed)
+            _copied_acme(self.renamed)
             (self.renamed / "src").mkdir()
             (self.renamed / "src" / "cart.py").write_text("class Cart:\n    def add(self):\n        pass\n", encoding="utf-8")
             self.pattern_folder = self.renamed / "guidelines" / "acme_domain_driven"
@@ -155,12 +165,3 @@ with description("the patterns a graph overlays for a project"):
 
         with it("should apply the project's own pattern"):
             expect([pattern.pattern for pattern in self.graph.applied_patterns.patterns]).to(equal(["acme_domain_driven"]))
-
-        with it("should tell a worker that builds it which project its patterns are chosen among"):
-            order = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(self.graph))
-            expect(BuildOrder.from_text(order.text).patterns_project).to(equal(self.acme.resolve()))
-
-        with it("should tell a worker that builds it which folder the graph is kept in"):
-            self.graph.kept_in = self.acme / ".sessions" / "checkout-flow"
-            order = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(self.graph))
-            expect(BuildOrder.from_text(order.text).kept_in).to(equal(self.graph.kept_in))

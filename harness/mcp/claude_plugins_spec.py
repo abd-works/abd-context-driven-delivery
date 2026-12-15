@@ -3,7 +3,6 @@ it. A plugin is a convenience on top of the install, so one the home has not pub
 never an error that stops the install: an install run with CDD_HOME naming a throwaway home, as a spec run leaves it,
 found no published cdd plugin there and stopped on the junction it could not make (WinError 3)."""
 
-import tempfile
 from pathlib import Path
 
 import json
@@ -15,12 +14,13 @@ from mamba import before, context, description, it
 
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.claude_plugins import CHAT_PLUGINS, ClaudePlugins, PluginInstall
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("the plugins a cdd home has Claude Code load") as self:
     with before.each:
-        self.home = CddHome(Path(tempfile.mkdtemp()))
-        self.claude_folder = Path(tempfile.mkdtemp())
+        self.home = CddHome(Path(SPEC_FOLDERS.made()))
+        self.claude_folder = Path(SPEC_FOLDERS.made())
         self.plugins = ClaudePlugins(self.home, self.claude_folder)
 
     with context("whose cdd plugin the home has not published"):
@@ -55,8 +55,8 @@ def _watched(claude_folder: Path) -> list[str]:
 
 with description("the plugins a cdd home has Claude Code load, once the code it serves stops publishing a mod") as self:
     with before.each:
-        self.home = CddHome(Path(tempfile.mkdtemp()))
-        self.claude_folder = Path(tempfile.mkdtemp())
+        self.home = CddHome(Path(SPEC_FOLDERS.made()))
+        self.claude_folder = Path(SPEC_FOLDERS.made())
         self.plugins = ClaudePlugins(self.home, self.claude_folder)
         self.home.marketplace.cdd_plugin.write_manifest({"name": "cdd", "version": "1.0.0"})
         queue = self.home.marketplace.plugin("prompt-queue")
@@ -64,7 +64,7 @@ with description("the plugins a cdd home has Claude Code load, once the code it 
         self.plugins.install(self.home.marketplace.cdd_plugin)
         self.plugins.install(queue)
         # Another home's folder, such as a throwaway one a spec run named, which this home leaves alone.
-        self.foreign = str(Path(tempfile.mkdtemp()) / CHAT_PLUGINS / "board-of-another-home")
+        self.foreign = str(Path(SPEC_FOLDERS.made()) / CHAT_PLUGINS / "board-of-another-home")
         settings = json.loads((self.claude_folder / "settings.json").read_text(encoding="utf-8"))
         settings["env"][ClaudePlugins.WATCHED_FOLDERS] += os.pathsep + self.foreign
         (self.claude_folder / "settings.json").write_text(json.dumps(settings), encoding="utf-8")

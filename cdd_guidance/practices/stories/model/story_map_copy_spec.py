@@ -49,6 +49,7 @@ with description("an epic copied into another format") as self:
         self.epic.stories.append(Story("Review Statement", 1))
         self.epic.epics.append(Epic("Enter Payment", 1))
         self.epic.epics[0].stories.append(Story("Submit Payment", 1))
+        self.epic.epics[0].stories[0].read_path = "pay-bills/enter-payment/submit-payment"
         self.copied = MarkdownEpic.copy_of(self.epic)
 
     with it("should make its own stories the stories that format's epics hold"):
@@ -60,11 +61,16 @@ with description("an epic copied into another format") as self:
     with it("should make its sub-epics' stories the stories that format's epics hold"):
         expect(type(self.copied.epics[0].stories[0])).to(be(MarkdownStory))
 
+    # A drawing is drawn from a copy of the map, and says which node each cell draws by the path the graph holds it at.
+    with it("should keep the path the graph holds each story at"):
+        expect(self.copied.epics[0].stories[0].read_path).to(equal("pay-bills/enter-payment/submit-payment"))
+
 
 with description("an epic cloned") as self:
     with before.each:
         self.epic = Epic("Pay Bills", 1)
         self.epic.stories.append(MarkdownStory("Review Statement", 1))
+        self.epic.stories[0].read_path = "pay-bills/review-statement"
         self.cloned = self.epic.clone()
 
     with it("should keep a story of another format the class it has"):
@@ -72,6 +78,9 @@ with description("an epic cloned") as self:
 
     with it("should keep its own class"):
         expect(type(self.cloned)).to(be(Epic))
+
+    with it("should keep the path the graph holds its story at"):
+        expect(self.cloned.stories[0].read_path).to(equal("pay-bills/review-statement"))
 
 
 with description("a scenario copied into another format") as self:

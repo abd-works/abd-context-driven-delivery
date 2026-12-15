@@ -40,12 +40,14 @@ class SessionExplorer:
     @agent_tool
     @noSessionLog
     def graph_trees(self, paths: list[str], node_filter: FilterRequest | None = None, call: ToolCall | None = None) -> ExplorerTrees:
-        """Return the practice trees of this session's graph kept to the files at paths, each named from the project as the Files app lists them, and holding only the nodes read from them: each practice's root with the entries below it, closed, as graph.explorer_trees answers them, and, when the graph had to be read whole again first, why (rebuilt_because). The session's graph holds the whole working copy of every practice, made current first, so only the files changed since it was read are read again; the files listed, the practices switched on, and node_filter only narrow it, so a story read from a map the page does not list keeps its links and findings. node_filter is a node filter as graph.explorer_trees takes it (types, relationships, violations, rules, practices): it applies with the file list and the practices switched on, narrowing the nodes of the files listed, and never widens either, so any paths it names are the list's. No paths, or none in the project, answer no tree, and so does a session with every practice turned off."""
+        """Return the practice trees of this session's graph kept to the files at paths, each named from the project as the Files app lists them, and holding only the nodes read from them: each practice's root with the entries below it, closed, as graph.explorer_trees answers them, and, when the graph had to be read whole again first, why (rebuilt_because). A call reads the first ten of the files listed that the graph has not read yet, and names the rest (files_waiting). The session's graph holds the whole working copy of every practice, made current first, so only the files changed since it was read are read again; the files listed, the practices switched on, and node_filter only narrow it, so a story read from a map the page does not list keeps its links and findings. node_filter is a node filter as graph.explorer_trees takes it (types, relationships, violations, rules, practices): it applies with the file list and the practices switched on, narrowing the nodes of the files listed, and never widens either, so any paths it names are the list's. No paths, or none in the project, answer no tree, and so does a session with every practice turned off."""
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ExplorerTrees([])
-        rebuilt = self.session_graph.current(call)
-        return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt)
+        named = self.paths.paths_named(paths)
+        rebuilt = self.session_graph.current(call, named)
+        waiting = set(self.graph.reads.waiting_among(named))
+        return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, named) if file in waiting])
 
     @mcp
     @agent_tool
@@ -55,7 +57,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return None
-        self.session_graph.current()
+        self.session_graph.current(None, self.paths.paths_named(paths))
         return self.graph.explorer_branch(node_id, viewed)
 
     @mcp
@@ -74,7 +76,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ""
-        self.session_graph.current(call)
+        self.session_graph.current(call, self.paths.paths_named(paths))
         chosen: FilterRequest = {**viewed, "rules": [rule]} if rule else viewed
         return self.graph.fix_prompt(chosen, node_id)
 
@@ -86,13 +88,15 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths))
         if viewed is None:
             return []
-        self.session_graph.current()
+        self.session_graph.current(None, self.paths.paths_named(paths))
         spans = NodeSpans(self.graph, viewed, self.work_root).collect(node_id).spans
         return [self.file(self.paths.from_project(path)).range(start, end) for path, (start, end) in spans.items()]
 
     @mcp
     @agent_tool
     @noSessionLog
-    def graph_members(self) -> list[NodeSource]:
-        """Return every class, operation, and property this session's graph holds, each with its text and the class it belongs to, so a viewer opens a call in place even when it reaches another file. Read after graph_trees, which reads the files the page lists."""
-        return self.graph.source_members()
+    def graph_members(self, file: str = "") -> list[NodeSource]:
+        """Return each class, operation, and property the lines of file, named from the project, reach in this session's graph, and each those reach in turn, with its text and the class it belongs to, so a viewer opens a call in place even when it reaches another file. The file is read first when the graph has not read it; a call to a file nobody opened yet reaches nothing. With no file, every one the graph holds."""
+        if not file:
+            return self.graph.source_members()
+        return [member for path in self.paths.paths_named(self.paths.in_project([file])) for member in self.graph.members_reached_from(path)]

@@ -2,7 +2,6 @@
 import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -12,8 +11,10 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import be_none, equal, expect
 from mamba import after, before, context, description, it
 
+from harness.agent_tools import chat_pointer
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CHAT_ID = "4f1c2b3a-1111-2222-3333-444455556666"
 
@@ -26,15 +27,20 @@ def record_folders(transcript: Path, *folders: Path) -> None:
 # (E) Record Session Log
 with description("a chat pointer"):
     with before.each:
-        self.config = Path(tempfile.mkdtemp())
+        self.made = SPEC_FOLDERS.since()
+        self.config = Path(SPEC_FOLDERS.made())
         self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
+        self.missed_seconds = getattr(chat_pointer, "MISSED_TRANSCRIPT_SECONDS", 30.0)
 
     with after.each:
         if self.prior_config is None:
             os.environ.pop("CLAUDE_CONFIG_DIR", None)
         else:
             os.environ["CLAUDE_CONFIG_DIR"] = self.prior_config
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("taken from a tool call that names only its Claude Code chat"):
         with context("with the chat's transcript in the Claude projects folder"):
@@ -52,6 +58,14 @@ with description("a chat pointer"):
 
             with it("should hand the tool only its own arguments"):
                 expect(self.arguments).to(equal({"path": "cart.py"}))
+
+        with context("whose transcript is written after the call arrived and before anything reads its chat"):
+            with it("should name the chat's transcript, looked up only when read"):
+                chat, _ = ChatPointer.taken_from({"conversation_id": CHAT_ID})
+                transcript = self.config / "projects" / "C--dev-later" / f"{CHAT_ID}.jsonl"
+                transcript.parent.mkdir(parents=True)
+                transcript.write_text('{"type": "user"}\n', encoding="utf-8")
+                expect(chat.transcript).to(equal(transcript))
 
         with context("with no transcript by that name"):
             with it("should name no transcript"):
@@ -91,6 +105,39 @@ with description("a chat pointer"):
         with context("with no transcript by its id"):
             with it("should be none"):
                 expect(ChatPointer.from_claude_session("9f1c2b3a-1111-2222-3333-444455556666")).to(be_none)
+
+        with context("whose transcript was missing a moment ago and is written since"):
+            with before.each:
+                self.later = "7f1c2b3a-1111-2222-3333-444455556666"
+                ChatPointer.from_claude_session(self.later)
+                record_folders(self.transcript.parent / f"{self.later}.jsonl", self.checkout)
+
+            with it("should still be none, without searching every project folder again on each call"):
+                expect(ChatPointer.from_claude_session(self.later)).to(be_none)
+
+            with context("once the miss is no longer remembered"):
+                with before.each:
+                    chat_pointer.MISSED_TRANSCRIPT_SECONDS = 0.0
+
+                with after.each:
+                    chat_pointer.MISSED_TRANSCRIPT_SECONDS = self.missed_seconds
+
+                with it("should find the transcript"):
+                    expect(ChatPointer.from_claude_session(self.later).working_folder).to(equal(self.checkout.resolve()))
+
+    with context("pointing at every line of a transcript that grows between calls"):
+        with before.each:
+            self.growing = self.config / "growing.jsonl"
+            self.growing.write_bytes(b'{"a": 1}\n{"a": 2}\n')
+            ChatPointer(CHAT_ID, self.growing, None).lines
+
+        with it("should count the lines written since it last counted"):
+            self.growing.write_bytes(self.growing.read_bytes() + b'{"a": 3}\n{"a": 4}')
+            expect(ChatPointer(CHAT_ID, self.growing, None).lines).to(equal("1-4"))
+
+        with it("should count again from the start a transcript that got shorter"):
+            self.growing.write_bytes(b'{"a": 1}\n')
+            expect(ChatPointer(CHAT_ID, self.growing, None).lines).to(equal("1"))
 
     with context("taken from a tool call that names no chat"):
         with it("should be none"):

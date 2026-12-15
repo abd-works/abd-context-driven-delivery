@@ -6,7 +6,6 @@ have no plugin test yet: the TypeScript tests of the same names were removed in 
 import json
 import shutil
 import socket
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -21,6 +20,7 @@ from harness.apps.app import APPS, App, AppPackage, AppPage, AppServer, NodeScri
 from harness.diagnostics.server_health import ServerHealth  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 def closed_port() -> int:
@@ -31,7 +31,7 @@ def closed_port() -> int:
 
 with description("server health") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="server-health-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="server-health-"))
 
     with after.each:
         shutil.rmtree(self.root, ignore_errors=True)

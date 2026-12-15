@@ -1,0 +1,57 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "12297b0be37e",
+      "text": "Rewrite the prompt queue's tools around a Queue / Bot / Item / Step model: one call creates an object whole, edits answer only success, and the queue loads, saves and flushes in one call each",
+      "steps": [
+        {
+          "text": "Scenarios (markdown) for the queue stories",
+          "state": "done"
+        },
+        {
+          "text": "Clean-engineering model: Queue, Bot, Item, Step",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests and Python specs first",
+          "state": "done"
+        },
+        {
+          "text": "Python tools and the mod's clients; old prompt-queue tools removed",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs, commit --only, push; lead restarts, reloads and tests",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "8ffe7dbd74ac",
+      "text": "Test item one",
+      "steps": [
+        {
+          "text": "first step",
+          "state": "done"
+        },
+        {
+          "text": "second step",
+          "state": "pending"
+        }
+      ],
+      "robot": "Testbot"
+    },
+    {
+      "id": "33a2bd4a9474",
+      "text": "Test item two",
+      "robot": "Testbot"
+    }
+  ],
+  "themes": {
+    "Gears": "Prompt queue tools and mod: Queue, Bot, Item, Step",
+    "Testbot": "Live check of the new queue tools"
+  }
+}

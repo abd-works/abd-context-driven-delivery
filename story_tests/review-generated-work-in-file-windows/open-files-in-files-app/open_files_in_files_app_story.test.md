@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Open Files In Files App
 
-Map: [story-map.md](../../../.context/story-map.md#e-review-generated-work-in-file-viewer). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
+Map: [story-map.md](../../../.context/story-map.md#e-open-files-in-files-app). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
 
 Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (this file, moved from `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-files-in-viewer/`), the chat bar's View Fidelity Files scenarios (`story_tests/move-work-forward-from-chat-bar/guide-work-through-practices/guide_work_through_practices_story.test.md`), the Story UI's acceptance-test link (`.../integrate_practice_content_editor_apps_in_chat_bar_story.test.md`), and the graph's source view stories (`harness/graph/.context/story-map.md`, Open Node Source, Unfold Calls And Classes In Source, Open Violation In Source). Scenario names kept from those sources are unchanged, so the shared steps still find them.
 
@@ -90,7 +90,7 @@ Requested 2026-11-22. Observed (`space/session/files/session_files_spec.py`). Th
 
 Requested 2026-11-22. Observed (`space/session/files/file_manager_spec.py`). The folder tree is listed by `file-manager.list`, which asks the same `SessionRecord.is_left_beside`, so the folder's file list and its tree leave out the same files.
 
-*Given* checkout-flow's practice root holds its session folder *.sessions/checkout-flow*
+*Given* the folder checkout-flow works in holds its session folder *.sessions/checkout-flow*
 *And* a change to *session.json* left its lock file *session.json.lock* there
 *And* a killed writer left its staged text *session.json.4242.1.tmp* there
 *When* the Person opens *.sessions/checkout-flow* in the Files app's folder tree
@@ -157,14 +157,6 @@ Requested (the person, 2026-11-15): the app's browser pane opens no tab of its o
 *And* a ↗ link beside it opens *story-map.drawio* in the draw.io editor in a tab of its own, where the browser opens one
 *And* nothing is sent to the chat
 
-##### Example: another project
-
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++ and lists design-review's *story-map.drawio*
-*And* the draw.io viewer is already running from a folder of its own, which holds no *story-map.drawio*
-*When* the Person opens *story-map.drawio*
-*Then* the draw.io editor shows the cell *Place Order*, from the project the Files app is opened on
-*And* its page is named *Checkout Story Map*, not a blank *Page-1*
-
 #### Scenario: Say so when the draw.io viewer does not start
 
 Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: when a call fails, the page shows the person what failed instead of an empty view.
@@ -174,6 +166,14 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: 
 *When* the Person opens *story-map.drawio*
 *Then* the file view says *story-map.drawio did not open in the draw.io viewer*, with the reason
 *And* the chat that opened the Files app is told the same
+
+#### Scenario: Open another project's diagram from the project the Files app is opened on
+
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++ and lists design-review's *story-map.drawio*  
+  *And* the draw.io viewer is already running from a folder of its own, which holds no *story-map.drawio*
+*When* the Person opens *story-map.drawio*
+*Then* the draw.io editor shows the cell *Place Order*, from the project the Files app is opened on  
+  *And* its page is named *Checkout Story Map*, not a blank *Page-1*
 
 ## Story: Open File In File Browser
 

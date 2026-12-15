@@ -39,7 +39,7 @@ LISTED = [STORY_MAP]
 
 @shared_stories.scenario("See Rules Under Node", "The Violations switch keeps only nodes that break a rule")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph with Stories and Clean Engineering on")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph with Stories and Clean Engineering on")
     def _(world):
         seed_checkout_flow_with_violations_in_two_practices(world)
 
@@ -47,7 +47,7 @@ def _(s):
     def _(world):
         world.violating = {node_type: names_of(world, node_type, LISTED_WITH_TICKET, VIOLATIONS) for node_type in ("Story", "Parameter")}
 
-    @s.then("the graph view holds only the nodes of Process Ticket Archive name, Handle Ticket Deletion name and Activate Ticket name")
+    @s.then("the Knowledge Graph app holds only the nodes of Process Ticket Archive name, Handle Ticket Deletion name and Activate Ticket name")
     def _(world):
         expect(world.violating).to(equal({"Story": {"Process Ticket Archive", "Handle Ticket Deletion"}, "Parameter": {"x"}}))
 
@@ -71,6 +71,6 @@ def _(s):
     def _(world):
         world.breaking = names_of(world, "Story", LISTED, {**VIOLATIONS, "rules": [STORY_NAME_CAPTURES_SYSTEM_MECHANIC]})
 
-    @s.then("the graph view holds only Process Ticket Archive name and Handle Ticket Deletion name")
+    @s.then("the Knowledge Graph app holds only Process Ticket Archive name and Handle Ticket Deletion name")
     def _(world):
         expect((world.breaking, "Delete Ticket" in world.violating)).to(equal(({"Process Ticket Archive", "Handle Ticket Deletion"}, False)))

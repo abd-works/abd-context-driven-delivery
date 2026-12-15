@@ -78,6 +78,26 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 *Then* the Story UI leaves the row, and its switch in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) shows it off
 *And* the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion
 
+#### Scenario: Show a pane's app starting, then running
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd, with that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) open
+*And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is off, and its app is not running
+*When* the Person turns the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+*Then* the Knowledge Graph app's entry in the pane bar shows a yellow dot, saying its app is starting
+*When* the Knowledge Graph app finishes starting
+*Then* the Knowledge Graph app's entry shows a green dot, saying its app is running, and its pane shows the graph
+
+#### Scenario: Show a pane's app that fails to start
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd, with that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) open
+*And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is off, and its app is not running
+*And* the Knowledge Graph app's start script names a port another app holds
+*When* the Person turns the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+*Then* the Knowledge Graph app's entry in the pane bar shows a yellow dot, saying its app is starting
+*When* the Knowledge Graph app fails to start
+*Then* the Knowledge Graph app's entry shows a red dot, saying its app did not start
+*And* the status row shows the failure icon in red, holding the failure "The Knowledge Graph app did not start"
+
 
 ## Story: Turn On Practice With Its Pane
 

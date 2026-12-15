@@ -15,7 +15,6 @@ if str(_REPO) not in sys.path:
 
 from cdd_guidance.practices.ux.rules import canvas_rule_examples as canvas
 from cdd_guidance.practices.ux.rules.canvas_rules import (
-    EveryScenarioHasAState,
     ScenarioListedOnce,
     ScreenFollowsScenario,
     ScreenIsAPrototype,
@@ -67,42 +66,6 @@ with description("a screen checked against the screen-follows-scenario rule"):
     with context("that reads the scenario and the step"):
         with it("should pass"):
             expect(canvas.CanvasExample({}).violations(ScreenFollowsScenario())).to(equal([]))
-
-
-with description("a screen checked against the every-scenario-has-a-state rule"):
-    with context("with a state for one of its story's two scenarios"):
-        with it("should name the scenario with no state"):
-            expect(canvas.CanvasExample({_SCREEN: canvas.ONE_STATE_SCREEN}).violations(EveryScenarioHasAState())).to(equal([
-                "Screen 'Cart' has no state or fixture for: Add Line To Cart › Add one more line."
-            ]))
-
-    with context("with a state for every scenario"):
-        with it("should pass"):
-            expect(canvas.CanvasExample({}).violations(EveryScenarioHasAState())).to(equal([]))
-
-    with context("that shows one scenario, with no state for it"):
-        with it("should name that scenario"):
-            files = {canvas.UX_MAP: canvas.ux_map_json(scenario="Add one more line"), _SCREEN: canvas.ONE_STATE_SCREEN}
-            expect(canvas.CanvasExample(files).violations(EveryScenarioHasAState())).to(equal([
-                "Screen 'Cart' has no state or fixture for: Add Line To Cart › Add one more line."
-            ]))
-
-    with context("that shows one scenario, with a state for it"):
-        with it("should pass, leaving the story's other scenario to the screens that show it"):
-            files = {canvas.UX_MAP: canvas.ux_map_json(scenario="Add the first line"), _SCREEN: canvas.ONE_STATE_SCREEN}
-            expect(canvas.CanvasExample(files).violations(EveryScenarioHasAState())).to(equal([]))
-
-    with context("that builds its states from a fixtures bundle holding every scenario"):
-        with it("should pass"):
-            files = {_SCREEN: canvas.FIXTURE_SCREEN, canvas.FIXTURES_BUNDLE: canvas.fixtures_bundle(*canvas.SCENARIOS)}
-            expect(canvas.CanvasExample(files).violations(EveryScenarioHasAState())).to(equal([]))
-
-    with context("that builds its states from a fixtures bundle missing a scenario"):
-        with it("should name the scenario the bundle cannot load"):
-            files = {_SCREEN: canvas.FIXTURE_SCREEN, canvas.FIXTURES_BUNDLE: canvas.fixtures_bundle(canvas.SCENARIOS[0])}
-            expect(canvas.CanvasExample(files).violations(EveryScenarioHasAState())).to(equal([
-                "Screen 'Cart' has no state or fixture for: Add Line To Cart › Add one more line."
-            ]))
 
 
 with description("a UX map checked against the scenario-listed-once rule"):

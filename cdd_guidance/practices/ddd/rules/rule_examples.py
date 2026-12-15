@@ -55,6 +55,21 @@ def violations_for_ddd_rule(
     return [hit for node in nodes for hit in run.node_hits(node)]
 
 
+# The rules whose examples read more than one aggregate, so each reads the code files beside its asset; every other
+# rule's example reads its asset alone, so a file left beside it never changes what that rule is judged on.
+_READS_FILES_BESIDE = frozenset({"members-composed-by-root"})
+
+
+def files_beside(slug: str, asset: Path) -> dict[str, str]:
+    """For a rule whose example reads more than one aggregate, the code files in the folder of asset and the folders
+    below it, but asset, each named from that folder: each folder below is an aggregate of its own, as in a domain's
+    code. None for any other rule."""
+    if slug not in _READS_FILES_BESIDE:
+        return {}
+    folder = asset.parent
+    return {each.relative_to(folder).as_posix(): each.read_text(encoding="utf-8") for each in sorted(folder.rglob("*.py")) if each != asset}
+
+
 class DddExamplePair:
     """What a rule reports on its example's faulty asset and on its repaired one, read once, for an example to check."""
 
@@ -62,8 +77,9 @@ class DddExamplePair:
         root = _EXAMPLES / slug
         rule = BY_SLUG[slug]
         self.slug, self.fault_class = slug, fault_class
-        self.fault_hits = violations_for_ddd_rule(rule, (root / "faulty" / "faultyAsset.py").read_text(encoding="utf-8"), class_name=fault_class)
-        self.clean_hits = violations_for_ddd_rule(rule, (root / "repaired" / "repairedAsset.py").read_text(encoding="utf-8"), class_name=clean_class or fault_class)
+        fault, clean = root / "faulty" / "faultyAsset.py", root / "repaired" / "repairedAsset.py"
+        self.fault_hits = violations_for_ddd_rule(rule, fault.read_text(encoding="utf-8"), class_name=fault_class, beside=files_beside(slug, fault))
+        self.clean_hits = violations_for_ddd_rule(rule, clean.read_text(encoding="utf-8"), class_name=clean_class or fault_class, beside=files_beside(slug, clean))
 
     def check(self) -> None:
         """The rule flags the faulty asset and passes the repaired one: on the classes named, else anywhere."""

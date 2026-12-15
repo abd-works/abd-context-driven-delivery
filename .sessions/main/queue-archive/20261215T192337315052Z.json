@@ -1,0 +1,30 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:23:37.315052+00:00",
+  "prompts": [
+    {
+      "id": "25cd7522b515",
+      "text": "Split from card 375e81706663, group 3 (the person, 2026-12-15: \"no, make the schema match exactly\"). Rename UX interaction whenStep/thenSteps -> pair.when/pair.thens, the pair declared as nested in the UX schema (harness/guidance/schema.py reads a nested relationship), and step_pair, which names the same pair, goes. First a failing example checks that explorer filters and saved graph records take an edge kind with a dot; if not, ask the lead before going on. Then the schema, the graph's edge kinds, the object model (Python and TypeScript), rules' texts, views, explorer filters and saved graph records all use pair.when and pair.thens; PairLinks stays as the writer of the whole-or-nothing pair, named once in the schema. pairedOn (the back record) keeps its name. whenStep 57 lines in 39 files, thenSteps 48 in 34. Push green with the touched unit specs; list touched heavy specs.",
+      "steps": [
+        {
+          "text": "Failing example: an edge kind with a dot in explorer filters and saved graph records (ask the lead if it does not work)",
+          "state": "pending"
+        },
+        {
+          "text": "Schema reads a nested relationship; UX schema declares pair: {when, thens}",
+          "state": "pending"
+        },
+        {
+          "text": "Rename whenStep/thenSteps -> pair.when/pair.thens in edge kinds, Python and TypeScript, rules, views, filters, saved records",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched unit specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "One name for an interaction's When and Then steps"
+    }
+  ]
+}

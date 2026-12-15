@@ -1,6 +1,5 @@
 """BDD spec — co-located markdown extract and HTML."""
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -12,7 +11,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
         sys.path.insert(0, _p)
 
 from expects import be, be_none, contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.guidance.fixtures.other_tool.other_tool_host import OtherTool
 from harness.guidance.fixtures.sample_tool.sample_tool_host import (
@@ -21,7 +20,8 @@ from harness.guidance.fixtures.sample_tool.sample_tool_host import (
 )
 from harness.markdown import HTML, Markdown, MarkdownScope, MarkdownText, MarkdownTypeUnresolved, markdown
 from harness.markdown.front_matter import FrontMatter
-from harness.markdown.markdown import AssetLocator, heading_anchor  # noqa: F401
+from harness.markdown.markdown import PARSED_TEXTS, AssetLocator, heading_anchor  # noqa: F401
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CLEAN_ENGINEERING_DIR = _REPO_ROOT / "cdd_guidance" / "practices" / "clean_engineering"
 _STORIES_DIR = _REPO_ROOT / "cdd_guidance" / "practices" / "stories"
@@ -210,9 +210,15 @@ prose
 
 with description("a markdown file with a settings block"):
     with before.each:
-        folder = Path(tempfile.mkdtemp(prefix="markdown-file-"))
+        self.made = SPEC_FOLDERS.since()
+        folder = Path(SPEC_FOLDERS.made(prefix="markdown-file-"))
         self.path = folder / "agent.md"
         self.path.write_text("---\nname: reviewer\n---\n# Reviewer\n", encoding="utf-8")
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should answer its settings"):
         expect(FrontMatter.of_file(self.path).fields).to(equal({"name": "reviewer"}))
@@ -259,6 +265,21 @@ with description("an owner's markdown section"):
         with it("should be read from the one Markdown the owner keeps"):
             instance = SampleTool()
             expect(Markdown.held_by(instance, "guidance")).to(be(Markdown.held_by(instance, "guidance")))
+
+    with context("that two owners read in the same scope"):
+        with it("should be read from one parse of the section's text"):
+            expect(Markdown.held_by(SampleTool(), "guidance").document).to(be(Markdown.held_by(SampleTool(), "guidance").document))
+
+
+with description("the texts this process has parsed"):
+    with context("that are asked for one text twice"):
+        with it("should answer one parse of it"):
+            text = "# Practice\n\n## Fidelities\n\n### story_map\n\nScope the solution.\n"
+            expect(PARSED_TEXTS.of(text)).to(be(PARSED_TEXTS.of("".join(text))))
+
+    with context("that are asked for a text changed since"):
+        with it("should answer a parse of the changed text"):
+            expect(PARSED_TEXTS.of("# Practice\n\nNew words.\n").text).to(equal("# Practice\n\nNew words.\n"))
 
 
 with description("a heading a link names by its anchor"):

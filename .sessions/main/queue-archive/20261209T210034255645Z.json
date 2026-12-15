@@ -1,0 +1,24 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:00:34.255645+00:00",
+  "prompts": [
+    {
+      "id": "7fda765f4fd7",
+      "text": "Keep the person's standing rules where every chat and robot reads them: no pml-web, no release without a yes, cdd.restart never repin, commit --only, no shims, story map by hand until its tools work, MCP fails loud, the banned words",
+      "steps": [
+        {
+          "text": "Check each rule against the rules, memory and guidance every chat already reads, and list the ones missing",
+          "state": "pending"
+        },
+        {
+          "text": "Write each missing rule into the guidance or rule source it belongs to, never an AGENTS.md note",
+          "state": "pending"
+        },
+        {
+          "text": "Reinstall is left to the final card; commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 """The session kanban board (model: space/kanban/.context/kanban-model.md)."""
+import gc
 import json
 import os
-import tempfile
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,6 +25,7 @@ from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 from harness.catalog_generator.catalog_practice import CatalogPractice  # noqa: E402
 from space.work_state import WorkState
 from space.kanban.board_practices import BoardPractices  # noqa: E402
+from space.session.session_log import ParsedLog  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
 from harness.guidance.guidance import FidelityGuidance  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
@@ -35,6 +36,7 @@ from space.kanban.ticket import StageWork, Ticket  # noqa: E402
 from space.kanban.ticket_tree import ClosedTicketTakesNoChildError, ParentMovesWithChildrenError  # noqa: E402
 from space.kanban.ticket_checkout import TicketCheckout, UnknownLeavingStepError  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 class SessionsFolder:
@@ -173,7 +175,7 @@ with description("a board") as self:
             worktree_git = self.checkout / ".git" / "worktrees" / "pet-visits"
             worktree_git.mkdir(parents=True)
             (worktree_git / "commondir").write_text("../..\n", encoding="utf-8")
-            self.worktree = Path(tempfile.mkdtemp(prefix="kanban-worktree-"))
+            self.worktree = Path(SPEC_FOLDERS.made(prefix="kanban-worktree-"))
             (self.worktree / ".git").write_text(f"gitdir: {worktree_git}\n", encoding="utf-8")
             (self.worktree / "docs").mkdir()
 
@@ -592,10 +594,35 @@ with description("a backlog item") as self:
         with it("should refuse it, since that folder keeps the ticket's work"):
             expect(lambda: self.board.reads.backlog_item_called("Returns").nest_under(self.board.reads.backlog_item_called("Gift cards"))).to(raise_error(BacklogNestingError))
 
-# Lines of other work a long session's log holds before a ticket's own, and how long reading the ticket's progress from
-# them may take: the log's lines are each read once, never once for each fidelity a stage requires (#159).
+    # A board read asks every idea where it may be dropped, and each asks every other: looking on disk for each pair
+    # made 49 ideas look about 4,000 times.
+    with context("among several ideas that each offer where they may be dropped"):
+        with before.each:
+            self.sessions = SessionsFolder()
+            for title in ("Checkout", "Gift cards", "Returns", "Wish lists", "Loyalty points"):
+                self.sessions.backlog_item(f"{title.lower().replace(' ', '-')}.md", title)
+            self.board = Board(Sessions.of_project(self.sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
+            self.backlog = str(self.sessions.root / "_backlog")
+            # Each idea's own file is read for its title; the looks counted are those into the folders beside it.
+            self.looks = []
+            stat, listdir = os.stat, os.listdir
+            def looked(call):
+                return lambda path, *rest, **named: self.looks.append(str(path)) or call(path, *rest, **named)
+            items = self.board.backlog_items
+            with patch("os.stat", looked(stat)), patch("os.listdir", looked(listdir)):
+                for item in items:
+                    item.parent_choices
+
+        with it("should look into each idea's folder at most twice"):
+            into_folders = [path for path in self.looks if path.startswith(self.backlog) and not path.endswith(".md")]
+            expect(len(into_folders)).to(be_below(2 * 5 + 1))
+
+# Lines of other work a long session's log holds before a ticket's own, and the share of the time reading the log once
+# for each fidelity a stage requires that reading the ticket's progress from them may take: the log's lines are each read
+# once, never once for each fidelity (#159). Measured against a read of the same lines on the same machine, not seconds,
+# because a machine busy with other work slows both alike.
 OTHER_WORK_LINES = 5000
-PROGRESS_READ_SECONDS = 0.05
+PROGRESS_SHARE_OF_A_READ_FOR_EACH_FIDELITY = 0.5
 GENERATE_STORY_MAP = "generate /work, /work/docs stories story_map markdown stories no-chat"
 VALIDATE_STORY_MAP_WITH_VIOLATIONS = "validate Stories story_map graph-rule actor-named-in-step map.md:12 no-chat"
 VALIDATE_STORY_MAP = "validate Stories story_map no-chat"
@@ -620,6 +647,24 @@ def board_with(lines: list):
 
 def ticket_with(lines: list):
     return board_with(lines)[1].placement.ticket("pet-visits")
+
+
+def seconds_taken(call):
+    """How long call takes, and what it answers. The garbage collector waits meanwhile: a collection that falls in the
+    call looks through every object the whole spec run holds, and took the call from about 20 to over 60 milliseconds."""
+    gc.collect()
+    gc.disable()
+    try:
+        started = time.perf_counter()
+        answer = call()
+        return time.perf_counter() - started, answer
+    finally:
+        gc.enable()
+
+
+def read_afresh(log: Path) -> list:
+    """A session log read afresh once, as a ticket's progress reads it: each line parsed, with its words."""
+    return [line.words for line in ParsedLog(log).read().lines]
 
 
 def story_map(ticket):
@@ -690,9 +735,9 @@ with description("a ticket") as self:
             with it("should ask that chat to switch to its session before anything else"):
                 expect(parse_qs(self.link.query)["q"][0]).to(contain("First call sessions.switch with name pet-visits"))
 
-            # Requested 2026-11-17: activating a ticket sets up its session's roots before any work starts.
-            with it("should ask that chat to set up the session's roots with session.set_up_roots when the switch says they are unchecked"):
-                expect(parse_qs(self.link.query)["q"][0]).to(contain("set them up with session.set_up_roots before generating anything"))
+            # Requested 2026-11-17: activating a ticket sets up its session's areas before any work starts (roots, when requested).
+            with it("should ask that chat to set up the session's areas with session.set_up_areas when the switch says it has no primary area of change"):
+                expect(parse_qs(self.link.query)["q"][0]).to(contain("areas with session.set_up_areas before generating anything"))
 
     # (S) Board App --> Display Ticket Card, Place Ticket In Column
     with context("with its first logged work on a Specification fidelity"):
@@ -713,16 +758,17 @@ with description("a ticket") as self:
         with context("among thousands of lines of other work in its session's log"):
             with before.all:
                 other_work = [f"tool prompt-queue.show chat-{number} C:\chats\chat-{number}.jsonl 1-{number}" for number in range(OTHER_WORK_LINES)]
-                ticket = ticket_with([*other_work, GENERATE_STORY_MAP])
-                started = time.perf_counter()
-                self.read_story_map = story_map(ticket)
-                self.read_seconds = time.perf_counter() - started
+                sessions, board = board_with([*other_work, GENERATE_STORY_MAP])
+                ticket = board.placement.ticket("pet-visits")
+                self.read_seconds, self.read_story_map = seconds_taken(lambda: story_map(ticket))
+                self.log_read_seconds, _ = seconds_taken(lambda: read_afresh(sessions / "pet-visits" / "session.log"))
+                self.fidelities = len(ticket.progress)
 
             with it("should still find Generate done for that fidelity"):
                 expect(data_of(self.read_story_map.action_states)["generate"]).to(equal("done"))
 
             with it("should read its progress in a fraction of the time reading the log takes for each fidelity"):
-                expect(self.read_seconds).to(be_below(PROGRESS_READ_SECONDS))
+                expect(self.read_seconds).to(be_below(self.log_read_seconds * self.fidelities * PROGRESS_SHARE_OF_A_READ_FOR_EACH_FIDELITY))
 
         with context("with log lines whose paths hold spaces and commas"):
             with it("should still find the practice and fidelity by name"):

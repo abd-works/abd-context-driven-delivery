@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { ReportRuleData } from '@cdd/space/kanban/ticket'
 import { BoardOnProject, ticketOn as shownTicket } from 'test-utils/board-page-support'
+import { savedGraph } from 'test-utils/fixture-repo'
 import type { FidelityProgressClient } from '@src/kanban/ticket/fidelity-progress-client'
 import type { TicketClient } from '@src/kanban/ticket/ticket-client'
 
@@ -17,8 +18,8 @@ const SESSION = 'session=.sessions/checkout-flow/session.json'
 const SLUG = 'stories-story-map'
 const REPORT_PATH = '.sessions/checkout-flow/validation-reports/stories-story-map-20261101T100000.md'
 const FAILING_LINE = 12
-// A graph validate saved with no hits, in the shape harness/graph/saved_graph.py writes (SAVED_SHAPE_VERSION 6).
-const CLEAN_GRAPH = { version: 7, overlays: [], practices: { stories: { source_root: '', root_facts: {}, nodes: [], edges: [], violations: [] } } }
+// A graph validate saved with no hits.
+const CLEAN_GRAPH = savedGraph({ stories: { source_root: '', root_facts: {}, nodes: [], edges: [], violations: [] } })
 
 let board: BoardOnProject
 

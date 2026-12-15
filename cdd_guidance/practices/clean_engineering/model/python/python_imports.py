@@ -1,0 +1,367 @@
+"""The imports of one Python file, read from its syntax tree, and the file's lines with imports put in, moved or read.
+
+A base given to a class through its tools, such as ``ooad-class.set_bases``, needs its import, or the module no longer
+loads; *PythonImports* says which names the file already has, and where an import goes: after the file's last import at
+its top level, parted by a blank line from a group of another top-level package, else after its doc comment and its
+``from __future__`` import, else at the top (card 88e7d1e8f98d). A class moved to another file (``ooad-class.move_to``)
+takes the imports its lines read with it, and each file that imported it from its old module imports it from its new
+one (card fd950eebb615)."""
+
+from __future__ import annotations
+
+import ast
+import builtins
+from collections.abc import Iterator
+from pathlib import PurePosixPath
+from typing import NamedTuple
+
+from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
+from cdd_guidance.practices.clean_engineering.model.python.package_imports import with_what_stood_beside
+
+_FUTURE = "__future__"
+
+
+class ReadImports(NamedTuple):
+    """The imports lines of a file read, one statement for one name: those the file runs as it loads, and those it
+    writes under ``if TYPE_CHECKING:``, for its type annotations alone."""
+
+    lines: list[str]
+    type_lines: list[str]
+
+
+class PythonImports:
+    """The imports of file, a Python file by its path from the project, by which its relative imports are read, whose
+    lines are lines, each without its line ending; a file that is not valid Python is refused (*UnreadableSource*).
+    read_from is the folder its package is imported from, such as `src/`, when that is not the project's own."""
+
+    def __init__(self, lines: list[str], file: str, read_from: str = "") -> None:
+        self._lines = list(lines)
+        self._file = file
+        self._read_from = read_from
+        try:
+            self._tree = ast.parse("\n".join(lines))
+        except SyntaxError as error:
+            raise UnreadableSource(f"{file} is not valid Python at line {error.lineno}: {error.msg}") from error
+
+    def has(self, name: str) -> bool:
+        """Whether name can be read in the file without an import: a builtin, or a name the file imports, declares or
+        assigns at its top level."""
+        return self.is_builtin(name) or name in self._names()
+
+    @staticmethod
+    def is_builtin(name: str) -> bool:
+        return hasattr(builtins, name)
+
+    @property
+    def names_for_types(self) -> set[str]:
+        """The names the file imports under ``if TYPE_CHECKING:``, for its type annotations alone."""
+        checked = [each for statement in self._tree.body if _is_checking_types(statement) for each in ast.walk(statement)]
+        return {_bound(alias) for each in checked if isinstance(each, (ast.Import, ast.ImportFrom)) for alias in each.names}
+
+    def names_above(self, declared: str) -> set[str]:
+        """The names the file gives at its top level above the class declared, which are there as the class is read;
+        every one for a class that is not at its top level."""
+        names: set[str] = set()
+        for statement in self._tree.body:
+            if isinstance(statement, ast.ClassDef) and statement.name == declared:
+                return names
+            names |= self._given_by(statement)
+        return names
+
+    def with_import(self, module: str, name: str) -> list[str]:
+        """The file's lines with `from module import name` put in where its imports end; as they are when the file has
+        name already."""
+        return self.with_lines([f"from {module} import {name}"])
+
+    def with_lines(self, imports: list[str]) -> list[str]:
+        """The file's lines with each of imports, one import statement of one name, put in where its imports end, in
+        their order; one whose name the file has already is left out, and so is a `from __future__` import, which goes
+        first of all. As they are when every name is there."""
+        lines = list(self._lines)
+        for line in imports:
+            lines = PythonImports(lines, self._file, self._read_from)._with_line(line)
+        return lines
+
+    def with_type_lines(self, imports: list[str]) -> list[str]:
+        """The file's lines with each of imports put in under its ``if TYPE_CHECKING:``, which is written after its
+        imports when it has none; one whose name the file has already is left out."""
+        lines = list(self._lines)
+        for line in imports:
+            lines = PythonImports(lines, self._file, self._read_from)._with_type_line(line)
+        return lines
+
+    def _with_type_line(self, line: str) -> list[str]:
+        statement = ast.parse(line).body[0]
+        checked = [each for each in self._tree.body if _is_checking_types(each)]
+        named = self._names() | self.names_for_types
+        if all(_bound(alias) in named for alias in statement.names):
+            return list(self._lines)
+        if checked:
+            last = [each for each in checked[0].body if isinstance(each, (ast.Import, ast.ImportFrom))][-1:] or checked[0].body[:1]
+            return [*self._lines[: last[0].end_lineno], f"{' ' * last[0].col_offset}{line}", *self._lines[last[0].end_lineno:]]
+        imported = PythonImports(self.with_lines(["from typing import TYPE_CHECKING"]), self._file, self._read_from)
+        at = imported._last_import().end_lineno
+        return [*imported._lines[:at], "", "if TYPE_CHECKING:", f"    {line}", *imported._lines[at:]]
+
+    def _with_line(self, line: str) -> list[str]:
+        statement = ast.parse(line).body[0]
+        if isinstance(statement, ast.ImportFrom) and statement.module == _FUTURE:
+            return self._with_future(line)
+        if all(self.has(_bound(alias)) for alias in statement.names):
+            return list(self._lines)
+        last = self._last_import()
+        if last is None:
+            at = self._after_preamble()
+            return [*self._lines[:at], line, "", *self._lines[at:]] if at else [line, "", *self._lines]
+        apart = [""] if _top_package(last) != _top_package(statement) else []
+        return [*self._lines[:last.end_lineno], *apart, line, *self._lines[last.end_lineno:]]
+
+    def _with_future(self, line: str) -> list[str]:
+        """The file's lines with the `from __future__` import line put in after its doc comment; as they are when it has
+        one."""
+        if any(isinstance(each, ast.ImportFrom) and each.module == _FUTURE for each in self._tree.body):
+            return list(self._lines)
+        doc = self._tree.body[0] if self._tree.body and _is_doc(self._tree.body[0]) else None
+        at = doc.end_lineno if doc is not None else 0
+        return [*self._lines[:at], *([""] if at else []), line, "", *self._lines[at:]]
+
+    def modules_loaded(self) -> Iterator[str]:
+        """Each module, in dots, an import of the file names that runs as the file is imported: one in no function, and
+        not under ``if TYPE_CHECKING:``. A `from` import names its module and, as each name may be one, each name of it."""
+        pending: list[ast.AST] = list(reversed(self._tree.body))
+        while pending:
+            statement = pending.pop()
+            if isinstance(statement, ast.Import):
+                yield from (alias.name for alias in statement.names)
+            elif isinstance(statement, ast.ImportFrom):
+                module = self._absolute(statement)
+                yield from (each for each in (module, *(f"{module}.{alias.name}" for alias in statement.names)) if each.strip("."))
+            elif isinstance(statement, ast.If) and _is_type_checking(statement.test):
+                pending.extend(reversed(statement.orelse))
+            elif not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                pending.extend(reversed(list(ast.iter_child_nodes(statement))))
+
+    ## a class moved
+
+    def lines_read_by(self, block: list[str], declared_in: str, apart_from: str) -> ReadImports:
+        """The import, one statement for one name, each name the file binds at its top level needs where it is read by
+        block, lines of this file declaring the class apart_from, once block is in another file: a name the file
+        imports, as its import names it, relative ones from the module they name, and a name the file declares or
+        assigns itself, from declared_in, the module of this file; `from __future__ import annotations` first, when the
+        file has it; and those it imports under ``if TYPE_CHECKING:`` apart. A builtin and apart_from itself need none."""
+        read = names_read(ast.parse("\n".join(block))) - {apart_from}
+        found = [f"from {_FUTURE} import annotations"] if self.has_future_annotations else []
+        typed: list[str] = []
+        for statement in self._tree.body:
+            if _is_checking_types(statement):
+                typed.extend(line for each in statement.body for line in self._imports_of(each, read, declared_in))
+            else:
+                found.extend(self._imports_of(statement, read, declared_in))
+        return ReadImports(list(dict.fromkeys(found)), list(dict.fromkeys(typed)))
+
+    def _imports_of(self, statement: ast.stmt, read: set[str], declared_in: str) -> Iterator[str]:
+        if isinstance(statement, ast.Import):
+            yield from (f"import {_spelled(alias)}" for alias in statement.names if _bound(alias) in read)
+        elif isinstance(statement, ast.ImportFrom) and statement.module != _FUTURE:
+            module = self._absolute(statement)
+            yield from (f"from {module} import {_spelled(alias)}" for alias in statement.names if _bound(alias) in read and alias.name != "*")
+        else:
+            yield from (f"from {declared_in} import {name}" for name in sorted(_declared(statement) & read))
+
+    def with_name_moved(self, name: str, old: str, new: str) -> list[str]:
+        """The file's lines with name, which a `from` import of it read from the module old, imported from the module new
+        instead, just after that import, which keeps the other names it imports or goes when it imported name alone;
+        every such import, under ``if TYPE_CHECKING:`` and in a function too, and by none where new is empty, as in
+        the file name is now declared in. A star import of old, which gives the file name no more, has an import of it
+        put after it when the file reads name or is a package's own, which passes it on. As they are when no import of
+        it reads old. What stands beside such an import, as a comment does, stays (``with_what_stood_beside``). A
+        relative import is read against the file's own module."""
+        lines = list(self._lines)
+        statements = [each for each in ast.walk(self._tree) if isinstance(each, ast.ImportFrom) and self._absolute(each) == old]
+        for statement in sorted(statements, key=lambda each: each.lineno, reverse=True):
+            taken = [alias for alias in statement.names if alias.name == name]
+            starred = any(alias.name == "*" for alias in statement.names) and (self.reads(name) or PurePosixPath(self._file).stem == "__init__")
+            if not taken and not starred:
+                continue
+            kept = [alias for alias in statement.names if alias.name != name]
+            indent = lines[statement.lineno - 1][: statement.col_offset]
+            written = [f"{indent}from {_dotted(statement)} import {', '.join(_spelled(alias) for alias in kept)}"] if kept else []
+            moved = [f"{indent}from {new} import {_spelled(alias)}" for alias in taken] or [f"{indent}from {new} import {name}"]
+            if not new:
+                # A block left with nothing in it, such as a function's only line, keeps a statement.
+                moved = [f"{indent}pass"] if indent.strip() == "" and indent and not kept else []
+            lines[statement.lineno - 1: statement.end_lineno] = with_what_stood_beside([*written, *moved], lines, statement, indent)
+        return lines
+
+    def reads(self, name: str) -> bool:
+        """Whether a statement of the file other than its imports reads name."""
+        return any(name in names_read(statement) for statement in self._tree.body if not isinstance(statement, (ast.Import, ast.ImportFrom)))
+
+    def needs_as_it_loads(self, name: str) -> bool:
+        """Whether the file reads name while it is imported, as a class's base, a decorator, a default value or a
+        module variable does: outside every function's body, and outside its type annotations when it has `from
+        __future__ import annotations`, which leaves them unread."""
+        return name in _names_loaded(self._tree, self.has_future_annotations)
+
+    @property
+    def declares_nothing(self) -> bool:
+        """Whether the file holds nothing but its doc comment and its imports."""
+        return all(_is_doc(each) or _is_checking_types(each) or isinstance(each, (ast.Import, ast.ImportFrom)) for each in self._tree.body)
+
+    def _absolute(self, statement: ast.ImportFrom) -> str:
+        """The module a `from` import reads, a relative one read against the file's own module."""
+        if not statement.level:
+            return statement.module or ""
+        package = list(PurePosixPath(self._file.removeprefix(self._read_from)).parent.parts)
+        package = package[: len(package) - statement.level + 1]
+        return ".".join([*package, *([statement.module] if statement.module else [])])
+
+    @property
+    def has_future_annotations(self) -> bool:
+        """Whether the file has `from __future__ import annotations`, so no type annotation is read as it loads."""
+        return any(isinstance(each, ast.ImportFrom) and each.module == _FUTURE and any(alias.name == "annotations" for alias in each.names) for each in self._tree.body)
+
+    def _names(self) -> set[str]:
+        names: set[str] = set()
+        for statement in self._tree.body:
+            names |= self._given_by(statement)
+        return names
+
+    @staticmethod
+    def _given_by(statement: ast.stmt) -> set[str]:
+        """The names a top-level statement gives the file."""
+        if isinstance(statement, (ast.Import, ast.ImportFrom)):
+            return {_bound(alias) for alias in statement.names}
+        return _declared(statement)
+
+    def _last_import(self) -> ast.Import | ast.ImportFrom | None:
+        """The last import of the file's opening imports, those before its first other statement, but for
+        `from __future__`, which every other import follows anyway."""
+        last = None
+        for statement in self._tree.body:
+            if _is_doc(statement) and last is None:
+                continue
+            if not isinstance(statement, (ast.Import, ast.ImportFrom)):
+                break
+            if not (isinstance(statement, ast.ImportFrom) and statement.module == _FUTURE):
+                last = statement
+        return last
+
+    def _after_preamble(self) -> int:
+        """The count of lines the file's doc comment and `from __future__` import take, with the blank line after them."""
+        end = 0
+        for statement in self._tree.body:
+            is_future = isinstance(statement, ast.ImportFrom) and statement.module == _FUTURE
+            if not (_is_doc(statement) or is_future):
+                break
+            end = statement.end_lineno or end
+        if end and end < len(self._lines) and not self._lines[end].strip():
+            end += 1
+        return end
+
+
+def _is_type_checking(test: ast.expr) -> bool:
+    """Whether test is `TYPE_CHECKING` or `typing.TYPE_CHECKING`, which is true for a type checker alone."""
+    return (test.id if isinstance(test, ast.Name) else getattr(test, "attr", "")) == "TYPE_CHECKING"
+
+
+def names_bound(statement: ast.Import | ast.ImportFrom) -> list[str]:
+    """Each name an import statement gives the file it is in."""
+    return [_bound(alias) for alias in statement.names]
+
+
+def _is_checking_types(statement: ast.stmt) -> bool:
+    return isinstance(statement, ast.If) and _is_type_checking(statement.test) and not statement.orelse
+
+
+def _names_loaded(tree: ast.AST, annotations_unread: bool) -> set[str]:
+    """Each name tree reads as it is run once, no function it declares called."""
+    unread = {id(each) for each in annotations_of(tree)} if annotations_unread else set()
+    names, pending = set(), [tree]
+    while pending:
+        node = pending.pop()
+        if id(node) in unread or (isinstance(node, ast.If) and _is_type_checking(node.test)):
+            continue
+        if isinstance(node, ast.Name):
+            names.add(node.id)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            pending.extend([node.args, *getattr(node, "decorator_list", []), *([node.returns] if getattr(node, "returns", None) else [])])
+        else:
+            pending.extend(ast.iter_child_nodes(node))
+    return names
+
+
+def _is_doc(statement: ast.stmt) -> bool:
+    return isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant) and isinstance(statement.value.value, str)
+
+
+def _bound(alias: ast.alias) -> str:
+    """The name an import binds in the file: its alias, else the first part of what it imports."""
+    return (alias.asname or alias.name).split(".")[0]
+
+
+def _spelled(alias: ast.alias) -> str:
+    return f"{alias.name} as {alias.asname}" if alias.asname else alias.name
+
+
+def _dotted(statement: ast.ImportFrom) -> str:
+    """The module a `from` import names, as it is written, its leading dots and all."""
+    return "." * statement.level + (statement.module or "")
+
+
+def _declared(statement: ast.stmt) -> set[str]:
+    """The names a top-level statement other than an import declares or assigns."""
+    if isinstance(statement, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+        return {statement.name}
+    if isinstance(statement, ast.Assign):
+        return {target.id for target in statement.targets if isinstance(target, ast.Name)}
+    if isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
+        return {statement.target.id}
+    return set()
+
+
+def names_read(tree: ast.AST) -> set[str]:
+    """Each name tree reads: the names of its expressions, and those its type annotations write (*names_annotating*)."""
+    return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)} | names_annotating(tree)
+
+
+def names_annotating(tree: ast.AST) -> set[str]:
+    """Each name tree's type annotations write, as names or as text, such as `"Ledger"` or `list["Line"]`, which Python
+    reads only once the annotation is."""
+    read: set[str] = set()
+    for annotation in annotations_of(tree):
+        read |= {node.id for node in ast.walk(annotation) if isinstance(node, ast.Name)}
+        for text in (node.value for node in ast.walk(annotation) if isinstance(node, ast.Constant) and isinstance(node.value, str)):
+            try:
+                read |= {node.id for node in ast.walk(ast.parse(text, mode="eval")) if isinstance(node, ast.Name)}
+            except SyntaxError:
+                continue
+    return read
+
+
+def annotations_of(tree: ast.AST) -> Iterator[ast.expr]:
+    """Each type annotation tree writes: of a parameter, an answer, or a variable."""
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.returns is not None:
+            yield node.returns
+        if isinstance(node, ast.arg) and node.annotation is not None:
+            yield node.annotation
+        if isinstance(node, ast.AnnAssign):
+            yield node.annotation
+
+
+def _top_package(statement: ast.stmt) -> str:
+    """The top-level package an import reads from; empty for a relative import."""
+    if isinstance(statement, ast.Import):
+        return statement.names[0].name.split(".")[0]
+    if isinstance(statement, ast.ImportFrom):
+        return (statement.module or "").split(".")[0] if not statement.level else ""
+    return ""
+
+
+def module_of(file: str) -> str:
+    """The dotted module a Python file of the project, by its path from the project, is imported as."""
+    parts = list(PurePosixPath(file).with_suffix("").parts)
+    if parts and parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)

@@ -16,6 +16,15 @@ SERVER_NAME = "cdd server"
 SERVER_COMMAND = ["pythonw.exe", "-m", "harness.mcp", "--port", "47801"]
 SERVER_FOLDER = Path("C:/Users/dev/.cdd/dev/runtime")
 SERVER_ENVIRONMENT = {"CDD_HOME": "C:/Users/dev/.cdd/dev", "PYTHONIOENCODING": "utf-8"}
+# Seed: what the environment of the chat that starts the server holds besides, which no pid file may keep: its messaging
+# token, a key, and the ids of its session, account and organisation.
+CHAT_ENVIRONMENT = {
+    "CLAUDE_CODE_MESSAGING_TOKEN": "messaging-token-of-the-chat",
+    "ANTHROPIC_API_KEY": "key-of-the-chat",
+    "CLAUDE_CODE_SESSION_ID": "session-id-of-the-chat",
+    "CLAUDE_CODE_ACCOUNT_UUID": "account-id-of-the-chat",
+    "CLAUDE_CODE_ORGANIZATION_UUID": "organisation-id-of-the-chat",
+}
 # Seed: the process the launcher answers it started: this test's own process, so it runs and has a start time.
 STARTED_PID = os.getpid()
 # Seed: why the launcher could not start a server.

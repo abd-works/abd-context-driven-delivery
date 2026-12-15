@@ -124,7 +124,7 @@ Evidence: `prompt_queue_spec.py` "keeps only the person's words of a step sent f
 *Given* ++Write the scenarios++ (a) has three steps, two of them done
 *When* the agent marks the last step of a done
 *Then* the queue answers ++Write the scenarios++ with every step done
-*And* ++Write the scenarios++ stays on the queue until the agent marks it done with prompt-queue.done, as in Work Through Prompt Queue
+*And* ++Write the scenarios++ stays on the queue until the agent marks it done with item.done, as in Work Through Prompt Queue
 
 #### Scenario: Refuse a step the prompt does not have
 

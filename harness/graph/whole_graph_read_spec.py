@@ -1,9 +1,8 @@
 """A read of the graph as it holds the whole working copy, such as a design canvas comment's answer (#137): a validate
-holds the graph's reads for the minutes its worker builds, and the graph changes only once the worker answers, so a
+holds the graph's reads for the minutes its build runs, and the graph changes only once the build answers, so a
 read of a graph that already holds the whole working copy reads it as it is, between a build's changes, without waiting
 for another call's build. A graph that does not hold it yet is read whole first, in its turn."""
 
-import tempfile
 import threading
 from pathlib import Path
 
@@ -14,6 +13,7 @@ from harness.graph.graph import Graph
 from harness.graph.load_scope import LoadScope
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Long enough that a read waiting for the build is still waiting; a read that does not wait answers well inside it.
 WAITED_SECONDS = 0.05
@@ -37,12 +37,16 @@ def _read_beside_build(graph: Graph) -> list[str]:
 
 with description("a read of the graph as it holds the whole working copy") as self:
     with before.each:
-        self.graph = _graph(Path(tempfile.mkdtemp()))
-        # Another call's build, as a validate's while its worker reads: it holds the graph's reads until it answers.
+        self.made = SPEC_FOLDERS.since()
+        self.graph = _graph(Path(SPEC_FOLDERS.made()))
+        # Another call's build, as a validate's while it reads: it holds the graph's reads until it answers.
         self.graph.reads.changing.__enter__()
 
     with after.each:
         self.graph.reads.changing.__exit__(None, None, None)
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("made while another call's build is running, on a graph that holds the whole working copy"):
         with before.each:

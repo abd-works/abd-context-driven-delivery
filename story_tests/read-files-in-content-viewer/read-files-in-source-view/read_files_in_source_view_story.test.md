@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Read Files In Source View
 
-Map: [story-map.md](../../../.context/story-map.md#e-review-generated-work-in-file-viewer). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
+Map: [story-map.md](../../../.context/story-map.md#e-read-files-in-source-view). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
 
 Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (this file, moved from `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-files-in-viewer/`), the chat bar's View Fidelity Files scenarios (`story_tests/move-work-forward-from-chat-bar/guide-work-through-practices/guide_work_through_practices_story.test.md`), the Story UI's acceptance-test link (`.../integrate_practice_content_editor_apps_in_chat_bar_story.test.md`), and the graph's source view stories (`harness/graph/.context/story-map.md`, Open Node Source, Unfold Calls And Classes In Source, Open Violation In Source). Scenario names kept from those sources are unchanged, so the shared steps still find them.
 
@@ -65,12 +65,6 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 *And* the source view is read-only
 *And* the Person can Add Comment To File Selection from there
 
-##### Example: another project
-
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, whose checkout-flow session holds *space/kanban/ticket.py*, as the CDD checkout also does
-*When* the Person views *ticket.py*
-*Then* the source view shows that project's *ticket.py*, its first line reading *class Ticket:*, not the CDD checkout's
-
 #### Scenario: Show the source before its folds
 
 Found by Ryder (ryder-06): the folds come from the session's graph, which a session with no saved graph reads first, minutes on a large repository, and the viewer showed nothing until they came. The source needs no graph.
@@ -90,9 +84,9 @@ Found by Ryder (ryder-06): the folds come from the session's graph, which a sess
 
 #### Scenario: Open a rendered file as source at the lines asked for
 
-The lines of a node selected in the graph view, its comments and its broken rules are marked on the source view's lines, which a rendered page has none of.
+The lines of a node selected in the Knowledge Graph app, its comments and its broken rules are marked on the source view's lines, which a rendered page has none of.
 
-*Given* the Person selects, in the graph view, a story of *.context/story-map.md*
+*Given* the Person selects, in the Knowledge Graph app, a story of *.context/story-map.md*
 *When* the Files app opens *story-map.md* at that story's lines
 *Then* it opens in the source view with those lines shown, and Rendered a press away
 
@@ -128,6 +122,12 @@ Found on 2026-11-19 (exploratory testing, pixel-03): the source view is as tall 
 *When* the Person views *big.py*
 *Then* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) says *src/big.py* did not open, naming its lines and the most the viewer shows
 *And* the next file the Person views opens as before
+
+#### Scenario: Show another project's code file, not the checkout's
+
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, whose checkout-flow session holds *space/kanban/ticket.py*, as the CDD checkout also does
+*When* the Person views *ticket.py*
+*Then* the source view shows that project's *ticket.py*, its first line reading *class Ticket:*, not the CDD checkout's
 
 ## Story: Render File As A Page
 

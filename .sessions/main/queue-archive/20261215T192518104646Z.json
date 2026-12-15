@@ -1,0 +1,12 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:25:18.104646+00:00",
+  "prompts": [
+    {
+      "id": "86b0e5bf2987",
+      "text": "DDD and Clean Engineering renames, then the check (the person, 2026-12-15: \"needs to include ALL practices\", \"the code and schema and json HAVE TO AGREE\"). For DDD and Clean Engineering, compare each type, field and relationship name in the schema with the object model (Python and TypeScript), the graph's edge kinds and the keys or words their files write; pick the clearer name in the domain's words and rename the others to it, readers and writers in one commit, no old name kept. Then add the check: a unit spec over the fixture projects and a heavy spec over this repository's real files, for all five practices, that every link key a file holds is a relationship its schema declares under that exact name and every declared relationship is held under that name. The heavy spec is listed for the lead, not run. Code: cdd_guidance/practices/ddd/model and clean_engineering/model (re-read each file before editing, commit only your paths).",
+      "robot": "Graph",
+      "title": "DDD and Clean Engineering use one name for each link, and a check keeps all five matched"
+    }
+  ]
+}

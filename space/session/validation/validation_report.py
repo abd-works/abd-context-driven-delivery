@@ -3,30 +3,34 @@ it was made, with the graph its validation checked saved beside it."""
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import stat
-import time
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.graph.location import Location
 from harness.graph.saved_graph import GRAPH_FILE_NAME
 from harness.installation.context_config import CONTEXT_FOLDER
 from harness.graph.violation import FoundBy, FoundOn, Violation
+from harness.process.file_settling import is_settled
 from harness.process.file_swap import FileSwap
 from harness.process.log_timestamp import REPORT_DATE_FORMAT, LogTimestamp
+from space.repo.cdd_written import CHECKED_GRAPHS_FOLDER
 from space.session.validation.validation_judgment import JUDGMENT_SECTION, ReportJudgment
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.practices.practice_session_output import FidelitySessionOutput
 
+logger = logging.getLogger(__name__)
+
 # Where, in the session's work folder, the whole graph a validate builds is written for its judge to read: a graph of
 # its own for each report, ignored by git as every saved graph is (``graph.json``), and only the latest of each fidelity
 # kept.
-CHECKED_GRAPHS_FOLDER = "checked-graphs"
 # How many characters the moment a report's name ends with takes: ``20261116T075749``.
 REPORT_STAMP_LENGTH = 15
 # One graph hit as a saved report lists it under its rule's ``### `rule``` heading.
@@ -103,17 +107,38 @@ class ValidationReport:
     def write(self, text: str) -> None:
         """Write text as the report whole: into a file beside it, then put in its place, so a validate cut off while
         writing leaves the report saying it has not finished rather than half a result."""
-        written = self._file.with_name(f"{self._file.name}.writing")
-        written.write_text(text, encoding="utf-8")
-        FileSwap(self._file).swap_in(written)
+        FileSwap(self._file).write_text(text)
+
+    def remove(self) -> None:
+        """Delete the report and the violations saved beside it, each on its own. A file that cannot be deleted, as on
+        Windows while another process reads it, is logged by name and left for the next validate to remove: the
+        validate removing it has already saved its result, which a failure here would fail."""
+        for file in (self._file, self.saved_graph):
+            try:
+                self._delete(file)
+            except OSError as refused:
+                logger.warning("validation report %s left in place, to be removed by the next validate: %s", file, refused)
+
+    def _delete(self, file: Path) -> None:
+        """Delete file; Windows refuses to delete a file marked read-only, so such a file is made writable and deleted
+        again. A file another validate removed in between is gone, which is what was asked."""
+        try:
+            file.unlink(missing_ok=True)
+        except PermissionError:
+            try:
+                os.chmod(file, stat.S_IWRITE | stat.S_IREAD)
+            except FileNotFoundError:
+                return
+            file.unlink(missing_ok=True)
 
     @property
     def is_finished(self) -> bool:
         """Whether Validate wrote its result into the report. A report Validate claimed and never wrote its result into,
         because the validate is still running or was cut off, is not finished: it says so, or is empty, as Validate
         once claimed its reports. Only the start of the file is read, since a report can be large."""
-        if not self._file.is_file():
-            return False
+        return REPORT_READINGS.answer(self._file, "is_finished", self._read_is_finished)
+
+    def _read_is_finished(self) -> bool:
         with self._file.open("rb") as report:
             start = report.read(len(_UNFINISHED_START))
         return bool(start) and start != _UNFINISHED_START
@@ -122,7 +147,10 @@ class ValidationReport:
     def has_result(self) -> bool:
         """Validate saves a report before the agent judges it, so one with no judgment and no saved graph has no result
         yet; nor has one Validate never finished."""
-        return self.is_finished and (self.saved_graph.is_file() or JUDGMENT_SECTION.search(self.text) is not None)
+        return self.is_finished and (self.saved_graph.is_file() or REPORT_READINGS.answer(self._file, "is_judged", self._read_is_judged))
+
+    def _read_is_judged(self) -> bool:
+        return JUDGMENT_SECTION.search(self.text) is not None
 
     @property
     def judgment(self) -> ReportJudgment:
@@ -159,9 +187,6 @@ class ReportsFolderListings:
     removing a file changes the folder's modified time, so a kept listing is used only while that time is unchanged and
     old enough that a report written in the same moment cannot share it."""
 
-    # A folder changed this recently may change again within the same moment its time can show, so it is listed again.
-    SETTLE_SECONDS = 2
-
     def __init__(self) -> None:
         self._kept: dict[Path, tuple[int, list[str]]] = {}
 
@@ -174,18 +199,68 @@ class ReportsFolderListings:
         if not stat.S_ISDIR(status.st_mode):
             return []
         kept = self._kept.get(folder)
-        if kept and kept[0] == status.st_mtime_ns and not self._is_recent(status.st_mtime_ns):
+        if kept and kept[0] == status.st_mtime_ns and is_settled(status.st_mtime_ns):
             return kept[1]
         with os.scandir(folder) as entries:
             names = sorted(entry.name for entry in entries if entry.name.endswith(".md"))
         self._kept[folder] = (status.st_mtime_ns, names)
+        REPORT_READINGS.forget_gone(folder, names)
         return names
-
-    def _is_recent(self, modified_ns: int) -> bool:
-        return time.time_ns() - modified_ns < self.SETTLE_SECONDS * 1_000_000_000
 
 
 REPORTS_FOLDER_LISTINGS = ReportsFolderListings()
+
+
+class ReportReadings:
+    """What each report's file says that every fidelity of every ticket asks on each board reading: whether Validate
+    finished it, and whether the agent's judgment is in it. A session validated for weeks holds hundreds of reports, and
+    opening them on every reading held the server's one interpreter past a minute (#189), so each answer is kept for its
+    file until the file's last-written time or size changes, and read again while the file is too recent for its time
+    to show a second write."""
+
+    def __init__(self) -> None:
+        # For each report file, each question's answer with the time and size the file had when it was read.
+        self._kept: dict[Path, dict[str, tuple[tuple[int, int], bool]]] = {}
+        # Held for each change to what is kept and for each look through it, never while a file is read or a path
+        # resolved: the board's readings run on the server's threads at once, and a look through the kept reports
+        # while another reading kept one more failed with "dictionary changed size during iteration" (board.overview).
+        self._changing = threading.Lock()
+
+    def answer(self, file: Path, question: str, read: Callable[[], bool]) -> bool:
+        """What read answers about file, asked as question, from what was kept while file is unchanged; false when file
+        is not there, as a report Validate never claimed is neither finished nor judged, and what was kept for it is
+        forgotten, so a report written later under its name is read."""
+        try:
+            status = file.stat()
+        except FileNotFoundError:
+            with self._changing:
+                self._kept.pop(file, None)
+            return False
+        version = (status.st_mtime_ns, status.st_size)
+        with self._changing:
+            kept = self._kept.get(file, {}).get(question)
+        if kept is not None and kept[0] == version and is_settled(status.st_mtime_ns):
+            return kept[1]
+        answer = read()
+        with self._changing:
+            self._kept.setdefault(file, {})[question] = (version, answer)
+        return answer
+
+    def forget_gone(self, folder: Path, names: list[str]) -> None:
+        """Forget what was kept for each report in folder that is not among names, the reports the folder now lists, so
+        a report removed holds nothing here, and one written later under its name is read. Folders are compared as
+        resolved, since a report may have been asked by another path to the same folder."""
+        listed = set(names)
+        resolved = folder.resolve()
+        with self._changing:
+            kept = list(self._kept)
+        gone = [file for file in kept if file.name not in listed and file.parent.resolve() == resolved]
+        with self._changing:
+            for file in gone:
+                self._kept.pop(file, None)
+
+
+REPORT_READINGS = ReportReadings()
 
 
 class ValidationReports:
@@ -201,6 +276,18 @@ class ValidationReports:
         fidelity = self._output.fidelity
         own = re.compile(rf"^{re.escape(fidelity.slug)}-\d{{8}}T")
         return [ValidationReport(folder / name, fidelity) for name in REPORTS_FOLDER_LISTINGS.names(folder) if own.match(name)]
+
+    def drop_older(self, saved: ValidationReport) -> None:
+        """Remove every report of this fidelity made before the one before saved, each with the violations saved beside
+        it. Every validate saves a report, and a session validated for weeks held over a thousand, two gigabytes.
+        Called once the session's violation history has recorded saved's run, which folds in the judgment of the run
+        before it, so the history keeps what each report found and judged; only saved and the one before it are read
+        again, as the board answers the latest report, or the one before while the latest has no result yet. A report
+        newer than saved, and a report no validate has finished, which one still running holds, is left in place and not
+        counted as the one before saved, so the finished report kept for comparison is never one removed."""
+        earlier = [report for report in self.listed() if saved.is_newer_than(report) and report.is_finished]
+        for report in earlier[:-1]:
+            report.remove()
 
     def new(self) -> ValidationReport:
         """A report of this fidelity made now, its file created under a name no other call holds and saying its validate

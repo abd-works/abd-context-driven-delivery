@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Share Queue Among Robots
 
-In sub-agent mode the queue's work is shared among robots, sub-agents that run side by side, each with its own queue of the queue's cards. The cdd server keeps each card's robot (`tools/prompt_queue/prompt_queue.py`, `prompt-queue.assign`); the mod groups the work, draws the robots' queues and starts the sub-agents (`tools/prompt_queue/hooks/queue/prompt-queue.ts`, `queue-view.tsx`). Evidence: `tools/prompt_queue/prompt_queue_spec.py` and the mod's plugin tests (`tools/prompt_queue/hooks/register.test.tsx`).
+In sub-agent mode the queue's work is shared among robots, sub-agents that run side by side, each with its own queue of the queue's cards. The cdd server keeps each card's robot (`tools/prompt_queue/prompt_queue.py`, `item.assign`); the mod groups the work, draws the robots' queues and starts the sub-agents (`tools/prompt_queue/hooks/queue/prompt-queue.ts`, `queue-view.tsx`). Evidence: `tools/prompt_queue/prompt_queue_spec.py` and the mod's plugin tests (`tools/prompt_queue/hooks/register.test.tsx`).
 
 ### Domain terms
 
@@ -205,6 +205,36 @@ Built 2026-11-24 (commit b123d6925).
 
 Evidence: plugin tests "a robot whose sub-agent is known is handed its next card by that sub-agent's id" and "a robot is handed out under the name it goes by, so this chat can message it by name".
 
+## Story: Keep Sub-Agent Mode As Set
+
+Built 2026-12-09 (card 8269e320b20c): sub-agent mode is kept in the chat's queue file beside whether the queue is on, so nothing but the person's press changes it. Evidence: `tools/prompt_queue/prompt_queue_spec.py` "that the person switches sub-agent mode off", and plugin tests "switching the queue on leaves sub-agent mode as the person set it", "a chat whose queue keeps sub-agent mode off sends no robot rules, as after a plugin reload", "switching sub-agent mode off keeps it off on the cdd server" and "switching sub-agent mode off leaves every card on its robot".
+
+#### Scenario: Find sub-agent mode on in a chat that never chose
+
+*Given* the chat's queue file says nothing about sub-agent mode
+*When* the person opens the prompt queue
+*Then* sub-agent mode is on
+
+#### Scenario: Keep sub-agent mode off through a plugin reload
+
+*Given* the person switched sub-agent mode off
+*When* the plugin is reloaded and the person opens the prompt queue
+*Then* sub-agent mode is still off
+*And* a message the person sends carries no robot rules
+
+#### Scenario: Leave sub-agent mode as it is when the queue is switched on
+
+*Given* the person switched sub-agent mode off, then the queue off
+*When* the person switches the queue on
+*Then* sub-agent mode is still off
+
+#### Scenario: Leave every card on its robot when sub-agent mode is switched off
+
+*Given* sub-agent mode is on, ++Sparky++ holding ++Write the scenarios++ (a) and ++Bolt++ holding ++Run the unit tier++ (b)
+*When* the person switches sub-agent mode off
+*Then* ++Write the scenarios++ is still ++Sparky++'s and ++Run the unit tier++ still ++Bolt++'s
+*And* switching sub-agent mode on again shows ++Sparky++ and ++Bolt++ with their cards
+
 ## Story: Rename Robot
 
 #### Scenario: Name a robot from the prompt box
@@ -267,9 +297,21 @@ Built 2026-11-24 (commit b123d6925).
 
 Evidence: plugin tests "pressing the open robot goes back to the main conversation" and "pressing the open robot closes its queue, leaving the robots alone".
 
+#### Scenario: Say a collapsed robot needs a decision in place of its count
+
+*Given* sub-agent mode is on, ++Sparky++ holding ++Write the scenarios++ (a), its current step a [human review] question, and ++Run the unit tier++ (b) waiting on a [review summary] tick, its queue collapsed
+*When* the person opens the prompt queue
+*Then* ++Sparky++ shows "decision required" under it in place of 0/2, in the person's colour, and pressing it opens ++Sparky++'s queue
+
+#### Scenario: Say a collapsed robot needs a review in place of its count
+
+*Given* sub-agent mode is on, ++Sparky++ holding ++Write the scenarios++ (a), done but for an unticked [review summary], and ++Run the unit tier++ (b), no card of it at a question, its queue collapsed
+*When* the person opens the prompt queue
+*Then* ++Sparky++ shows "please review" under it in place of 0/2, in the person's colour, and pressing it opens ++Sparky++'s queue
+
 ## Story: Send Queued Prompts To Another Chat
 
-Built 2026-11-26 on `ui-fixes-as-i-use-it` (`prompt-queue.send_to_chat`); scenarios written in the hardening round from Rivet's defect reports. No story of the story map holds it yet: it belongs beside Assign Queued Prompt To Robot, and the map needs the story added.
+Built 2026-11-26 on `ui-fixes-as-i-use-it` (`queue.send_to_chat`); scenarios written in the hardening round from Rivet's defect reports. No story of the story map holds it yet: it belongs beside Assign Queued Prompt To Robot, and the map needs the story added.
 
 #### Scenario: Take the sent cards off this queue only once the other chat has them
 

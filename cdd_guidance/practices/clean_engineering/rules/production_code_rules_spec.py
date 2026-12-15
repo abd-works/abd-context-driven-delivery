@@ -2,7 +2,6 @@
 project's code, a value is not a collaborator, and a factory is not a misplaced static."""
 
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -10,7 +9,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from expects import be_above, be_false, be_true, equal, expect, have_len
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.skipped_folders import skips_folder
@@ -29,6 +28,7 @@ from cdd_guidance.practices.clean_engineering.rules.rule_examples import (
     python_example_pair,
     rule_pair,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _fixture(source: str, filename: str = "example.py"):
@@ -135,8 +135,6 @@ _PRODUCTION_FILES = (
 )
 
 
-# A project's test code, read by name for files that are not there: a project with no config, in an empty folder.
-_NAMED = ProjectTestCode(Path(tempfile.mkdtemp()), [])
 # A pytest file outside a folder of tests, which holds a test function, and a helper there that takes six parameters.
 _PYTEST_FILE = (
     "def helper(first, second, third, fourth, fifth, sixth):\n    return first\n\n\n"
@@ -145,18 +143,23 @@ _PYTEST_FILE = (
 
 
 with description("test code"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+        # A project's test code, read by name for files that are not there: a project with no config, in an empty folder.
+        self.named = ProjectTestCode(Path(SPEC_FOLDERS.made()), [])
+
     with context("named by the conventions specs and their support follow"):
         with it("should read every one as test code"):
-            expect([file for file in _TEST_FILES if not _NAMED.is_test_code(file)]).to(equal([]))
+            expect([file for file in _TEST_FILES if not self.named.is_test_code(file)]).to(equal([]))
 
         with it("should read production files whose names only contain a test word as production code"):
-            expect([file for file in _PRODUCTION_FILES if _NAMED.is_test_code(file)]).to(equal([]))
+            expect([file for file in _PRODUCTION_FILES if self.named.is_test_code(file)]).to(equal([]))
 
         with it("should read a Python feature spec as a spec"):
-            expect(_NAMED.is_spec("class_channel.feature.py")).to(be_true)
+            expect(self.named.is_spec("class_channel.feature.py")).to(be_true)
 
         with it("should not read a story test's shared examples as a spec"):
-            expect(_NAMED.is_spec("session_board_examples.py")).to(be_false)
+            expect(self.named.is_spec("session_board_examples.py")).to(be_false)
 
     # pytest collects test_*.py wherever it is, so the production rules leave one that holds tests alone.
     with context("named test_ outside a folder of tests, holding a test function"):
@@ -164,13 +167,27 @@ with description("test code"):
             fixture = practice_from_files({"shop/test_cart.py": _PYTEST_FILE})
             expect(fixture.hits(BY_SLUG["limit-operation-parameters"])).to(equal([]))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 # Each fixture builds a graph, so every context builds its fixtures once, before its examples, which only run the rules.
 with description("the Clean Engineering graph rules"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("in a graph load, where the schema says which rules each node carries"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             source = _SUBTOTAL.format(name="Totals", field="price") + "\n" + _SUBTOTAL.format(name="Backup", field="cost")
             self.fixture = practice_from_files({"orders/totals.py": source})
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should keep an eliminate-duplication hit on the operation that copies another"):
             failed = [node.name for node in self.fixture.context.nodes("Operation") if "eliminate-duplication" in node.rules.failed_slugs]
@@ -638,9 +655,17 @@ with description("the Clean Engineering graph rules"):
         with it("should flag a module most of whose classes another module imports and accept one public class"):
             self.example_pair.check()
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 
 with description("the TypeScript class model"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("reading a class whose comment says 'class names'"):
         with it("should read only the class the code declares"):
             source = "// Each adapter names its own tools, so this class names none.\nexport class CddConnection {\n  start(): void {}\n}\n"
@@ -658,3 +683,8 @@ with description("the TypeScript class model"):
             source = "const note = 'a class Ghost lives here'\nexport class Real {\n}\n"
             model = TypeScriptCleanEngineeringModel().parse(source)
             expect([oclass.name for oclass in model.file_module().classes]).to(equal(["Real"]))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

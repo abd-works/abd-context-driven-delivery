@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:34.163718+00:00",
+  "prompts": [
+    {
+      "id": "18f0eefae679",
+      "text": "From the Domain design robot on card be16aedd4456. example.edit_field drops the backticks from file-name cells: editing only the decorators and heading cells of three rows stripped the backticks from their named and was cells, and setting field named to \"`.context/domain-model.md`\" on .../example-1 of the scenario 'A DDD class's stereotypes are written into its code as decorators...' in story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.md still writes it plain. Failing example first: an edit keeps every other cell's text as written, and a cell given backticks keeps them. Then put the backticks back on those named cells through the fixed tool. Run the touched unit specs once.",
+      "robot": "Stories",
+      "title": "example.edit_field keeps backticks in cells"
+    }
+  ]
+}

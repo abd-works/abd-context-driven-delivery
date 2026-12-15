@@ -95,7 +95,7 @@ class MiroStory(LaidOutStory):
     def shapes(self, parent_id: str) -> List[_MiroShape]:
         parent = self.parent
         index = parent.stories.index(self) + 1 if isinstance(parent, Epic) else 1
-        actor = self.actors[0].strip() if self.actors else ""
+        actor = self.actor
         story_id = f"{parent_id}/story-{index}-{self.slug}"
         shapes: List[_MiroShape] = []
         if actor and actor != self._previous_actor(index):
@@ -112,7 +112,7 @@ class MiroStory(LaidOutStory):
         if not isinstance(self.parent, Epic) or index <= 1:
             return ""
         prior = self.parent.stories[index - 2]
-        return prior.actors[0].strip() if prior.actors else ""
+        return prior.actor
 
     def _actor_shape(self, story_id: str, actor: str) -> _MiroShape:
         return _MiroShape(

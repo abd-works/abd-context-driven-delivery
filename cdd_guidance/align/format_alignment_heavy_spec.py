@@ -6,7 +6,6 @@ are in format_alignment_spec.py."""
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -18,10 +17,12 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.installation.context_config import ContextConfig
 from harness.mcp.spec_support import SpecChat, SpecServer
 from space.session import Sessions
 from cdd_guidance.align.format_alignment import SessionAlignment
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TOOLSETS = ("space.session.session:Session", "space.session.practices.practice_session_output:FidelitySessionOutput", "space.session.sessions:Sessions", "cdd_guidance.actions.render.render:Render", "cdd_guidance.align.format_alignment:FormatAlignment")
 STORY_MAP = ".context/story-map.md"
@@ -92,7 +93,7 @@ CARD = r'<UserObject label="{name}".*?</UserObject>'
 
 def _project() -> Path:
     """A git project whose story map is written as markdown alone."""
-    project = Path(tempfile.mkdtemp(prefix="cdd-format-alignment-"))
+    project = Path(SPEC_FOLDERS.made(prefix="format-alignment-"))
     subprocess.run(["git", "init", "-b", "main"], cwd=project, capture_output=True, text=True, check=True)
     (project / ".context").mkdir()
     (project / STORY_MAP).write_text(STORY_MAP_TEXT, encoding="utf-8")
@@ -108,7 +109,7 @@ def _session(project: Path):
         practice.enable(practice.name == "stories")
     story_map = session.practice("stories").guidance.fidelities.called("story_map").session_output
     story_map.choose_format("drawio", True)
-    story_map.choose_format("whiteboard", True)
+    story_map.choose_format("claude_artifact", True)
     return session
 
 
@@ -149,7 +150,7 @@ with description("a session's story map with its markdown, drawing and whiteboar
     with context("whose practice writes under the project's .context folder, with only the markdown written"):
         with before.all:
             _open(self)
-            self.session.practice("stories").choose_root(".context")
+            ContextConfig(self.project).update(practice_folders={"stories": ".context"})
 
         with after.all:
             self.home.close()
@@ -202,7 +203,9 @@ with description("a session's story map with its markdown, drawing and whiteboar
             with before.all:
                 _open_aligned(self)
                 (self.project / BOARD).unlink()
-                moved = _with_card_moved(self.drawing.read_text(encoding="utf-8"), "Change Cart Line Quantity", "777")
+                # Moved a little left, still before Remove Cart Line: a card moved past the next story's card reads back
+                # in another order, and a render lays that epic out afresh so the drawing keeps the markdown's (quill-04).
+                moved = _with_card_moved(self.drawing.read_text(encoding="utf-8"), "Change Cart Line Quantity", "20")
                 self.drawing.write_text(_without_card(moved, "Remove Cart Line"), encoding="utf-8")
 
             with it("should report the whiteboard missing and the drawing lacking the story"):
@@ -230,7 +233,7 @@ with description("a session's story map with its markdown, drawing and whiteboar
 
                 with it("should keep the card a person moved where they put it"):
                     card = re.search(CARD.format(name="Change Cart Line Quantity"), self.drawing.read_text(encoding="utf-8"), flags=re.S).group(0)
-                    expect(card).to(contain('<mxGeometry x="777"'))
+                    expect(card).to(contain('<mxGeometry x="20"'))
 
         with context("that a story was added to in the markdown alone"):
             with after.all:
@@ -414,7 +417,7 @@ with description("a session's formats diagnosed and aligned through the cdd serv
         self.chat = SpecChat(self.server, self.project)
         self.chat.answer("sessions.switch", name="fill-cart", create=True)
         self.session_file = ".sessions/fill-cart/session.json"
-        for format in ("drawio", "whiteboard"):
+        for format in ("drawio", "claude_artifact"):
             self.chat.answer("fidelity-session-output.choose_format", session=self.session_file, practice="stories", fidelity="story_map", format=format, is_chosen=True)
 
     with after.all:

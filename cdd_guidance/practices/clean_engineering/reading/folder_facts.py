@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.measures.read_facts import IMPORTED_MODULES_FACT, IMPORTING_MODULES_FACT, MODULE_IMPORT_LOOPS_FACT, is_under
 from cdd_guidance.practices.clean_engineering.reading.import_cycles import ImportCycles
 
@@ -78,6 +79,9 @@ class FolderImportCycles:
     packages, or between two of its packages, are never a cycle the one-way dependency rule reports; an import from any
     of them into another module is the module's."""
 
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(("import_cycles",), types=frozenset(FOLDER_TYPES), edges=frozenset({"dependsOn"}))
+
     def __init__(self, in_graph: "PracticeNodes") -> None:
         self._folders = folders_of(in_graph)
         self._owners = ModuleOwners(self._folders)
@@ -104,6 +108,9 @@ class ModuleImports:
     never as itself. Each module keeps the paths of the modules it imports (``imported_modules``), of the modules that
     import it (``importing_modules``), and the modules it imports that close a loop of modules (``module_import_loops``:
     the module imported and the loop's size). A package keeps none of them."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads((IMPORTED_MODULES_FACT, IMPORTING_MODULES_FACT, MODULE_IMPORT_LOOPS_FACT), types=frozenset(FOLDER_TYPES), edges=frozenset({"dependsOn"}))
 
     def __init__(self, in_graph: "PracticeNodes") -> None:
         self._folders = folders_of(in_graph)
@@ -134,6 +141,9 @@ class ModuleImports:
 class SiblingFanOut:
     """The sibling modules each module imports from (``sibling_modules_imported``): the other modules in the folder that
     holds it, which it or any folder beneath it depends on, by their paths."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(("sibling_modules_imported",), types=frozenset(FOLDER_TYPES), edges=frozenset({"dependsOn"}))
 
     def __init__(self, in_graph: "PracticeNodes") -> None:
         self._modules = in_graph.nodes("Module")

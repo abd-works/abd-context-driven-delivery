@@ -9,6 +9,7 @@ import { callTool, callToolText } from '../shared/cdd-tool'
 import { currentChatBar, refreshChatBar, type ChatBarClient } from './chat-bar-client'
 import { whileBusy } from './busy-client'
 import { startedChatIn } from './chat-folder-client'
+import { currentRobotSessionAsk, givenToRobot } from './robot-session-client'
 import type { RepoRowJson } from '../../types'
 import { cancelClose, chooseNewSessionFolder, closeRepoList, closeSessionList, currentChatBarView, showClose, showRepos, toggleRepoList } from './session-dialogs-client'
 
@@ -25,13 +26,15 @@ export class CloseRefused {
 }
 
 // ticket.activate opens the ticket in its own worktree and leaves this chat on main; the ticket's chat, found or
-// started, does its work there. A ticket that did not open starts no chat, and its failure stays above the line.
+// started, does its work there. In a list the queue band opened for a robot, the ticket becomes that robot's session
+// instead, and no chat is started. A ticket that did not open starts no chat, and its failure stays above the line.
 export async function activateTicket($: EngineInterface, ticketName: string): Promise<void> {
+  const { robot } = await currentRobotSessionAsk($)
   await closeSessionList($)
   try {
     const opened = await whileBusy($, `Opening ${ticketName}`, () => callTool<TicketData>($, 'ticket.activate', { ticket: ticketName }))
     await refreshChatBar($)
-    await startedChatIn($, opened)
+    await (robot ? givenToRobot($, robot, opened) : startedChatIn($, opened))
   } catch (failure) {
     await shownAsFailure($, `${ticketName} did not open`, `Opening ${ticketName} from the session list, calling ticket.activate`)(failure)
     await refreshChatBar($)

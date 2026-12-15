@@ -9,11 +9,11 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SCRIPTS = Path(__file__).resolve().parent
 _INSTALL = _SCRIPTS / "install.py"
@@ -45,7 +45,7 @@ def _run(arguments: list[str], home: Path) -> subprocess.CompletedProcess:
 
 with description("the install script started by a Python older than CDD supports") as self:
     with before.each:
-        self.home = Path(tempfile.mkdtemp(prefix="supported-python-home-")).resolve()
+        self.home = Path(SPEC_FOLDERS.made(prefix="supported-python-home-")).resolve()
 
     with after.each:
         shutil.rmtree(self.home, ignore_errors=True)
@@ -61,7 +61,7 @@ with description("the install script started by a Python older than CDD supports
 
     with context("where no supported Python can be found"):
         with before.each:
-            self.copy = Path(tempfile.mkdtemp(prefix="supported-python-copy-")).resolve()
+            self.copy = Path(SPEC_FOLDERS.made(prefix="supported-python-copy-")).resolve()
             shutil.copy(_SCRIPTS / "supported_python.py", self.copy)
             (self.home / "runtime.json").write_text(json.dumps({"python": str(self.copy / "gone.exe")}), encoding="utf-8")
 

@@ -188,4 +188,4 @@ with description("a story tree rendered to code"):
                 expect(self.file).to(contain("import { ctx, scenario, shareStory } from 'test-utils/story-test/story-test';"))
 
             with it("should mark a step new to the markdown as still to write"):
-                expect(self.file).to(contain(".and('the CustomerProfile is shown on the profile page', () => {\n        // TODO: implement step"))
+                expect(self.file).to(contain(".and('the CustomerProfile is shown on the profile page', () => {\n        throw new Error(\"not implemented\");"))

@@ -1,0 +1,33 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T20:55:45.805423+00:00",
+  "prompts": [
+    {
+      "id": "e3de4b2f7a97",
+      "text": "Send the robot rulebook once: the standing rules go once per chat start and when queue-instructions.md changes; each message carries only the goals, the robots' queues and a one-line reminder",
+      "steps": [
+        {
+          "text": "Story map: the story under Track Working Prompt From Chat",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: first message, later messages, instructions changed",
+          "state": "done"
+        },
+        {
+          "text": "Model: tools-model.md",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests and code in prompt-queue.ts",
+          "state": "in_progress"
+        },
+        {
+          "text": "Unit specs and mod tests, commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

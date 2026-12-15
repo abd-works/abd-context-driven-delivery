@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:32.113786+00:00",
+  "prompts": [
+    {
+      "id": "7d129082d3fd",
+      "text": "From the Graph robot on card fd5a40a82018. The node tools redrew harness/graph/.context/graph-model.drawio at 22:07 (uncommitted): it now has 102 drawing cells where HEAD has 113. Find whether the redraw dropped class cards and why; fix the drawing writer with a failing example first, then commit the drawing right. Also kanban_tools_spec 'with modules of code under its workpath it should put off reading the code the graph has not read, to decide after answering which is a domain's' fails on main, and put_off_reads_spec fails 2 examples ('gave way, read' empty; waiting still holds file-0.md): find the commit that broke each, fix, run those specs once.",
+      "robot": "Graph",
+      "title": "Graph drawing lost cards on redraw?"
+    }
+  ]
+}

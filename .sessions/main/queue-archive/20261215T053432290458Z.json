@@ -1,0 +1,46 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:32.290458+00:00",
+  "prompts": [
+    {
+      "id": "b90131da1fe3",
+      "text": "Noticed by the Class tools robot on card 5a231ed08250, 2026-12-15. In a debug script that edited a file changed on disk without a graph read first, parts_read_again in harness/graph/moved_in_graph.py looped forever. It is not shown that the cdd server can reach this; if it can, one edit would hang the server for every chat. First find out whether a server call can reach it, such as an edit straight after a hand edit, or a graph.batch with a hand edit between its writes. Ask the Class tools robot for its script's steps. If it can be reached: failing example first, then the loop ends and the edit is refused or reads the file again. If it cannot: say why, and close the card.",
+      "steps": [
+        {
+          "text": "Find whether a server call can reach the loop",
+          "state": "pending"
+        },
+        {
+          "text": "If it can: failing example, then the fix",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs once, commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "Independent judge",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "An edit of a file changed on disk can never loop forever"
+    }
+  ]
+}

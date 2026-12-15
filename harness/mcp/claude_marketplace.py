@@ -4,17 +4,21 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.git.checkout import Checkout
+from harness.git.folder_deletion import FolderDeletion
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_lock import InstallLock
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 
 if TYPE_CHECKING:
     from harness.mcp.cdd_home import CddHome
+
+logger = logging.getLogger(__name__)
 
 CLAUDE_MARKETPLACE = "cdd-home"
 CLAUDE_PLUGIN = "cdd"
@@ -27,6 +31,10 @@ VERSION_HASH_CHARS = 12
 MOD_PARTS = (".claude-plugin", "hooks", "types")
 # The file a mod keeps beside its ``.claude-plugin`` folder to be published from the code the server runs.
 MOD_DECLARATION = "cdd-mod.json"
+# The marketplace's own folder, which holds its listing, beside the plugins' folders.
+_LISTING_FOLDER = ".claude-plugin"
+# How many of the files a withdrawal left behind its log line names.
+_LEFT_NAMED = 5
 # How deep under a checkout a mod's folder sits, such as ``tools/prompt_queue`` or ``harness/chat-ui/pane``.
 _MOD_DEPTHS = ("*/*", "*/*/*")
 # Claude Code, the IDE whose plugins the marketplace publishes.
@@ -132,15 +140,18 @@ class PublishedPlugin:
 
     def publish_from(self, mod: PublishedMod) -> None:
         """Copy mod's parts and the files it carries besides into this plugin, then version it from the mod's files."""
-        # A file the running app holds open can survive the delete on Windows, so the copy writes over what is left.
-        shutil.rmtree(self.folder, ignore_errors=True)
+        # A file the running app holds open can survive the delete on Windows, so the copy writes over what is left. The
+        # folders copied from the checkout carry its read-only flag, which a plain removal cannot delete.
+        FolderDeletion(self.folder).delete_unheld()
+        # Files are copied without the checkout's flags: a published file that kept a read-only flag could not be
+        # written over, neither by the manifest's version below nor by the next publish.
         for part in MOD_PARTS:
             if (mod.folder / part).is_dir():
-                shutil.copytree(mod.folder / part, self.folder / part, ignore=shutil.ignore_patterns("*.test.*"), dirs_exist_ok=True)
+                shutil.copytree(mod.folder / part, self.folder / part, ignore=shutil.ignore_patterns("*.test.*"), copy_function=shutil.copyfile, dirs_exist_ok=True)
         for target, source in mod.extras.items():
             if source.is_file():
                 (self.folder / target).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, self.folder / target)
+                shutil.copyfile(source, self.folder / target)
         manifest = self.manifest
         # The source is hashed, not the copy: with the board folder watched, Claude Code writes type files into the copy
         # while it is read, and a file it renames away mid-read failed the install.
@@ -245,13 +256,16 @@ class ClaudeMarketplace:
             self._write_listing()
 
     def _withdraw_all_but(self, kept: set[str]) -> None:
-        """Take away each plugin here that the code no longer publishes, a copy an earlier commit published, so the
-        listing stops naming it and no chat loads it."""
+        """Take away each plugin folder here that the code no longer publishes, a copy an earlier commit published, so the
+        listing stops naming it and no chat loads it; one that has lost its manifest too, which an earlier withdrawal
+        took but not the rest. The marketplace's own listing folder stays. A file a running program holds stays, without
+        taking the folder over, which would hold up the restart that withdraws it; the log names what is left."""
         if not self.folder.is_dir():
             return
         for folder in self.folder.iterdir():
-            if folder.is_dir() and folder.name not in kept and self.plugin(folder.name).is_published:
-                shutil.rmtree(folder, ignore_errors=True)
+            if folder.is_dir() and folder.name not in kept and folder.name != _LISTING_FOLDER and not FolderDeletion(folder).delete_unheld():
+                left = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+                logger.warning("withdrawing the plugin %s left %d files behind, held by a running program: %s", folder, len(left), ", ".join(left[:_LEFT_NAMED]))
 
     def _write_install_command(self, plugin: PublishedPlugin, mod: PublishedMod, code: Path) -> None:
         """Give a mod that runs an install the command it runs, and the commit it was published from, which its health

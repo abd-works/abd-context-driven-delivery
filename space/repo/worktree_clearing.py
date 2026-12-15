@@ -12,6 +12,7 @@ from harness.git.git import RepoConnectError
 from harness.installation.data_class import data_field, data_fields
 from harness.installation.json_file import JsonFile
 from harness.git.folder_deletion import FolderDeletion
+from harness.git.git_facts import local_branch_name
 from space.repo.worktree import WorktreeNotRemovedError, Worktrees
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
 
@@ -148,7 +149,7 @@ class WorktreeClearing:
         """The closed session of each branch, by its folder's name, read from the sessions folder's closed sessions."""
         closed = self._main_clone.root / SESSIONS_FOLDER / COMPLETE_FOLDER
         records = sorted(closed.glob(f"*/{_SESSION_RECORD}")) if closed.is_dir() else []
-        branches = ((str(JsonFile(record).read().get("branch", "")), record.parent.name) for record in records)
+        branches = ((local_branch_name(str(JsonFile(record).read().get("branch") or "")), record.parent.name) for record in records)
         return {branch: name for branch, name in branches if branch}
 
     def _clear_leftover_folders(self, listed: set[Path]) -> None:

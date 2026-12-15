@@ -25,6 +25,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
+from harness.graph.file_lines import text_at
 from harness.installation.context_config import ContextConfig
 
 # A test function pytest collects, at the top of a file or in a test class.
@@ -120,6 +121,7 @@ class ProjectTestCode:
         self._declares_tests: dict[str, bool] = {}
         # Whether each file is test code, by its path from the root, found once: a refresh asks it of every node.
         self._test_code: dict[str, bool] = {}
+        self._example_code: dict[str, bool] = {}
         # The root's real path, found once, and each absolute file's path from it, found once per path text: a page asks
         # every fidelity about every file under a session's root, and on Windows each real path asks the disk.
         self._real_root: Path | None = None
@@ -149,8 +151,12 @@ class ProjectTestCode:
         return self._test_code[path]
 
     def is_example_code(self, file: str | Path | None) -> bool:
-        """Test code, or example code or a test double, which production rules judge but no seam holds."""
-        return self.is_test_code(file) or TestFileName(self._relative(file)).is_example
+        """Test code, or example code or a test double, which production rules judge but no seam holds, found once for
+        each file: the production rules ask it of every node a refresh checks."""
+        path = self._relative(file)
+        if path not in self._example_code:
+            self._example_code[path] = self.is_test_code(path) or TestFileName(path).is_example
+        return self._example_code[path]
 
     def _relative(self, file: str | Path | None) -> str:
         """The file named from the project's root, with forward slashes; a path outside the root as it is given."""
@@ -178,7 +184,7 @@ class ProjectTestCode:
             return False
         if path not in self._declares_tests:
             source = self._root / path
-            text = source.read_text(encoding="utf-8", errors="replace") if source.is_file() else ""
+            text = text_at(source, errors="replace") if source.is_file() else ""
             self._declares_tests[path] = _declares_tests(text)
         return self._declares_tests[path]
 
@@ -210,13 +216,20 @@ class HoldsProjectTestCode:
 
     graph: Any
     _test_code: ProjectTestCode | None = None
+    # The folder the test code was read for, as the graph named it, so asking again for the same folder compares that
+    # name alone: a refresh asks hundreds of thousands of times, and making and comparing a path each time took 2 s of
+    # a one-file check on this repository (card 2f5349326f11).
+    _test_code_folder: Any = None
 
     @property
     def test_code(self) -> ProjectTestCode:
         """The project's test code, read again only when the graph comes to read another folder, or a first one. A
         graph that read no folder belongs to no project: its test code is what names say, with no config read."""
         folder = getattr(self.graph, "folder", None)
+        if self._test_code is not None and folder == self._test_code_folder:
+            return self._test_code
         root = Path(folder or ".")
         if self._test_code is None or self._test_code.root != root:
             self._test_code = ProjectTestCode.from_project(root) if folder else ProjectTestCode(root, [])
+        self._test_code_folder = folder
         return self._test_code

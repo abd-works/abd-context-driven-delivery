@@ -1,13 +1,13 @@
 """The CDD architecture's own nodes, edges, and rules, proven through the graph a validate run loads: each practice of a
 working copy and the files that make it up, and the code that reads a model without asking the knowledge graph."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_key
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PRACTICE_CLASS = "from harness.guidance.guidance import PracticeGuidance\n\n\nclass Widget(PracticeGuidance):\n    pass\n"
 _WHOLE_DOCUMENT = "## Overview\n\nWidgets.\n\n## Guidance\n\nMake them.\n\n## Shared rules\n\n- **`one`** — One.\n\n## Fidelities\n\n### sketch\n"
@@ -31,7 +31,7 @@ def _write(root, files):
 
 def _graph(files):
     """A graph loaded the way validate loads one, over a working copy holding files."""
-    root = Path(tempfile.mkdtemp(prefix="architecture-rules-"))
+    root = Path(SPEC_FOLDERS.made(prefix="architecture-rules-"))
     _write(root, files)
     graph = Graph()
     roots = {name: str(root) for name in ("clean_engineering", "stories", "ddd", "bdd", "ux")}
@@ -57,8 +57,12 @@ def _children(graph, kind, parent):
 
 
 with description("the cdd_architecture pattern's architecture"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("with a practice made of every part"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.graph = _graph({
                 "cdd_guidance/practices/widget/widget.py": _PRACTICE_CLASS,
                 "cdd_guidance/practices/widget/widget.md": _WHOLE_DOCUMENT,
@@ -68,6 +72,11 @@ with description("the cdd_architecture pattern's architecture"):
                 "space/board/board_view.py": _VIEW_THAT_ASKS_THE_GRAPH,
             })
             self.practice = _architecture(self.graph).nodes("ArchPractice")[0]
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should add the practice as a node"):
             expect(self.practice.source.file.replace("\\", "/")).to(equal("cdd_guidance/practices/widget/widget.py"))
@@ -159,3 +168,8 @@ with description("the cdd_architecture pattern's architecture"):
 
         with it("should not flag it"):
             expect(self.found).not_to(have_key("model-comes-from-the-reading"))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

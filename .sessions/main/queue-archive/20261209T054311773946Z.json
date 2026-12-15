@@ -1,0 +1,33 @@
+{
+  "chat": "f0666013-bd5d-4ce1-b7d9-b5ca61fe937a",
+  "taken_off": "2026-12-09T05:43:11.773946+00:00",
+  "prompts": [
+    {
+      "id": "992b9322cc8d",
+      "text": "Moving a card up or down in the band works: its \u2191 and \u2193 move it one place among the cards you see, in the single queue and in a robot's queue",
+      "steps": [
+        {
+          "text": "Read the agent definitions and hand-out",
+          "state": "in_progress"
+        },
+        {
+          "text": "Story map and scenarios for the hand-out's choice",
+          "state": "pending"
+        },
+        {
+          "text": "Write robot.md and researcher.md agent definitions",
+          "state": "pending"
+        },
+        {
+          "text": "Hand-out names the agent type, tests failing first",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched specs, commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

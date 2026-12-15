@@ -1,0 +1,105 @@
+"""StoryFolderMoved: every file moved from the folder under story_tests that an epic's old path names
+to the folder its path names now, so the folder still gives each file its path (the graph-identity rule): a rename
+or a move of an epic moves the files under it, in every format, in one step. A markdown file moved has each
+relative link it writes rewritten to reach what it reached from its old folder, and a TypeScript or JavaScript file each
+module it imports by a relative path."""
+
+from __future__ import annotations
+
+import os
+import stat
+from pathlib import Path
+
+from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
+from harness.graph.edit_in_log import LOSSLESS
+from harness.graph.file_lines import bytes_at, long_path
+from harness.graph.file_texts import FileTexts
+from harness.markdown.relative_links import relative_links_moved
+
+
+_MARKDOWN_SUFFIXES = (".md", ".markdown")
+
+
+class StoryFileInTheWay(FileExistsError):
+    """A story file is already at the place a move would put another, with other text: moving over it would lose it."""
+
+    def __init__(self, moved: Path, there: Path) -> None:
+        super().__init__(f"{there} already holds other text than {moved}, which the move would put there")
+        self.moved = moved
+        self.there = there
+
+
+class StoryFolderMoved:
+    """Every file under the folder of story_tests an epic's or story's old path names, each moved to
+    the same place under the folder its path names now, and every folder the move emptied taken away, up to
+    story_tests."""
+
+    def __init__(self, story_tests: Path, old_path: str, new_path: str, texts: FileTexts) -> None:
+        self._story_tests = story_tests
+        self._texts = texts
+        self._old = story_tests / old_path
+        self._new = story_tests / new_path
+        # Each relative link target a moved markdown file writes that its move rewrote, old to new, by its new place.
+        self.links_rewritten: dict[Path, dict[str, str]] = {}
+
+    def moved(self) -> list[tuple[Path, Path]]:
+        """Move each file, and answer each file's old and new place, so the graph takes the move: none when old holds
+        no such file, as once the move was already made. A file already at its new place with the same text is left
+        there and its copy at the old place taken away; one with other text is refused (*StoryFileInTheWay*) before any
+        file moves."""
+        if self._old == self._new or not long_path(self._old).is_dir():
+            return []
+        # What an edit before this one in the same batch wrote in a file goes with it.
+        self._texts.write_held()
+        pairs = [(file, self._new / file.relative_to(self._old)) for file in self._files()]
+        texts = {file: self._text_moved(file, there) for file, there in pairs}
+        for file, there in pairs:
+            if long_path(there).is_file() and bytes_at(there) != texts[file]:
+                raise StoryFileInTheWay(file, there)
+        for file, there in pairs:
+            self._move(file, there, texts[file])
+        self._emptied_folders_taken_away()
+        return pairs
+
+    def _files(self) -> list[Path]:
+        return sorted(file for file in Path(long_path(self._old)).rglob("*") if file.is_file())
+
+    def _text_moved(self, file: Path, there: Path) -> bytes:
+        """What file holds once at there: as it is, but for a markdown file, whose relative links each reach from there
+        what they reached from file's folder, a target the move takes too reached at its new place."""
+        held = bytes_at(file)
+        old_base, new_base = (folder.relative_to(self._story_tests).as_posix() for folder in (self._old, self._new))
+        old_folder, new_folder = (folder.relative_to(self._story_tests).as_posix() for folder in (file.parent, there.parent))
+        if file.name.lower().endswith(SCRIPT_SUFFIXES):
+            return relative_imports_moved(held.decode("utf-8"), old_folder, new_folder, old_base, new_base).encode("utf-8")
+        if not file.name.lower().endswith(_MARKDOWN_SUFFIXES):
+            return held
+        changed, rewritten = relative_links_moved(held.decode("utf-8"), old_folder, new_folder, old_base, new_base)
+        if rewritten:
+            self.links_rewritten[there] = rewritten
+        return changed.encode("utf-8")
+
+    def _move(self, file: Path, there: Path, text: bytes) -> None:
+        if long_path(there).is_file():
+            self._texts.take_away(file)
+        else:
+            self._texts.move(file, there, text.decode("utf-8", LOSSLESS))
+
+    def _emptied_folders_taken_away(self) -> None:
+        """Take away each folder under the old one that holds nothing now, the deepest first, then the old folder and
+        each folder above it up to story_tests while it holds nothing."""
+        under = sorted((each for each in Path(long_path(self._old)).rglob("*") if each.is_dir()), key=lambda each: len(each.parts), reverse=True)
+        for folder in under:
+            self._taken_away_when_empty(folder)
+        folder = self._old
+        while folder != self._story_tests and self._story_tests in folder.parents and self._taken_away_when_empty(Path(long_path(folder))):
+            folder = folder.parent
+
+    def _taken_away_when_empty(self, folder: Path) -> bool:
+        """Take folder away when it holds nothing; whether it did. Windows marks a folder of the checkout read-only,
+        which refuses its removal, so the mark is cleared first."""
+        if not folder.is_dir() or any(folder.iterdir()):
+            return False
+        os.chmod(folder, stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
+        folder.rmdir()
+        return True

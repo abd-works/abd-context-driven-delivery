@@ -32,7 +32,7 @@ Give each building block the operations the guidelines assign to it — not a fi
 
 **Repository** models a typed collection: declare `+ << aggregation >> {{roots}}: Collection<{{Root}}>` on the repository class.
 
-**Event submission:** when an aggregate operation changes business state that crosses the consistency boundary, name the operation on the root, list the event in the **Event map**, and show `-> DomainEventPublisher.publish({{PastTenseEvent}})` on that operation line.
+**Event submission:** when an aggregate operation changes business state that crosses the consistency boundary, name the operation on the root, list the event in the **Event map**, each aggregate there a link to its heading, since the graph follows no aggregate named in words, and show `-> DomainEventPublisher.publish({{PastTenseEvent}})` on that operation line.
 
 ---
 
@@ -123,14 +123,18 @@ emits events:
 ------
 + {{field}}: {{Type}}
 
-#### {{FactoryName}} <<Factory>> (only when creation is complex)
+#### {{FactoryName}} <<Factory>>
+
+{{what it creates; write this card only when creation is complex}}
 
 + {{FactoryName}}(...)
 ------
 ----
 + create({{inputs}}): {{Root}}
 
-#### {{DomainCapability}} <<Domain Service>> (only when the verb is homeless)
+#### {{DomainCapability}} <<Domain Service>>
+
+{{what it does; write this card only when the verb is homeless}}
 
 + {{DomainCapability}}(...)
 ------
@@ -159,4 +163,4 @@ emits events:
 
 | Event | Emitted by | Operation | Consumed by |
 |-------|------------|-----------|-------------|
-| {{PastTenseEvent}} | {{Aggregate Root}} | {{operation on root}} | {{Consumer aggregate or external intake}} |
+| {{PastTenseEvent}} | [{{Aggregate}}](#{{aggregate heading anchor}}) | {{operation on root}} | [{{Consumer aggregate}}](#{{aggregate heading anchor}}), {{external intake}} |

@@ -10,6 +10,7 @@ if str(_REPO) not in sys.path:
 from expects import equal, expect
 from mamba import description, it
 
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.model.typescript.typescript_class_model import (
     TypeScriptCleanEngineeringModel,
 )
@@ -173,6 +174,50 @@ export class DonorLine {
         constructor = line.operations[0]
         expect(([(parameter.name, parameter.type_hint) for parameter in constructor.parameters], [prop.name for prop in line.properties])).to(
             equal(([("provider", "DonorOperator | ''"), ("portNumber", "string")], ["provider", "portNumber"]))
+        )
+
+    with it("should read an operation that names a type of its own, with a body and with none"):
+        source = """
+export abstract class Cache {
+  async get<T>(key: string, build: () => Promise<T>): Promise<T> {
+    return build();
+  }
+
+  static first<Product extends { name: string; price: number }>(
+    products: Map<string, Product[]>,
+  ): Product {
+    return products.values()[0];
+  }
+
+  abstract kept<T extends Entry<T>>(key: string): T;
+}
+"""
+        cache = _class(TypeScriptCleanEngineeringModel().parse(source), "Cache")
+        expect([(op.name, [parameter.name for parameter in op.parameters], op.return_type, op.is_static, op.line, op.end_line) for op in cache.operations]).to(
+            equal([("get", ["key", "build"], "Promise<T>", False, 3, 5), ("first", ["products"], "Product", True, 7, 11), ("kept", ["key"], "T", False, 13, 13)])
+        )
+
+    with it("should read every function of a file: one that names a type, is given a function or answers an object"):
+        source = """
+export function chunks<T>(items: T[], size: number): T[][] {
+  return split(items, size);
+}
+
+export async function shared(name: string, made: (cart: Cart) => void): Promise<void> {
+  made(await open(name));
+}
+
+function counted(items: Item[]): { total: number; found: Item[] } {
+  return totals(items);
+}
+
+export const sorted = <T,>(items: T[], by: (item: T) => string): T[] => {
+  return ordered(items, by);
+}
+"""
+        holder = _class(TypeScriptCleanEngineeringModel().parse(source), MODULE_FUNCTION_HOLDER)
+        expect([(op.name, [parameter.name for parameter in op.parameters], op.line, op.end_line, op.is_private) for op in holder.operations]).to(
+            equal([("chunks", ["items", "size"], 2, 4, False), ("shared", ["name", "made"], 6, 8, False), ("counted", ["items"], 10, 12, True), ("sorted", ["items", "by"], 14, 16, False)])
         )
 
 with description("CFamilyParse fields"):

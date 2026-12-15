@@ -2,7 +2,6 @@
 
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -13,7 +12,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from space.kanban.progress_cache import HAS_OUTPUT, PROGRESS_CACHE_FILE, VIOLATION_COUNT, ProgressCache
+from space.kanban.progress_cache import HAS_OUTPUT, VIOLATION_COUNT, ProgressCache
+from space.repo.cdd_written import PROGRESS_CACHE_FILE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 _WAIT_SECONDS = 10
@@ -45,7 +46,7 @@ class _Counting:
 
 with description("a session's progress cache"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-progress-cache-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="progress-cache-"))
         # The cache writes a moment after it answers; an example that waits for the file need not wait a second.
         self.cache = ProgressCache(self.folder, save_seconds=_SAVE_SECONDS)
         self.files_found = _Counting(True)

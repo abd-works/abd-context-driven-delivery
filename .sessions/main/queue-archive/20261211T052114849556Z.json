@@ -1,0 +1,39 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:14.849556+00:00",
+  "prompts": [
+    {
+      "id": "4ab2553a79fc",
+      "text": "Canvas comments \u2014 canvas render and story explorer tooling: GraphBuildFailed stops ux.render_story_canvas; the story explorer must give each When\u2192Then pair its own row, its When with the Thens that answer it (patched by hand in version 5); node tools hang (scenario.new_step, increment.add_story); render cut off by a restart, then hung 300 s. All sent to the Saving chat; re-render once fixed.",
+      "steps": [
+        {
+          "text": "GraphBuildFailed fixed by the Saving chat (c01710aa9); canvas re-rendered and republished",
+          "state": "done"
+        },
+        {
+          "text": "Explorer gives each step its own row, with its And/But under it (Saving chat; patched by hand after each render until then)",
+          "state": "pending"
+        },
+        {
+          "text": "Node edits wait minutes on a whole worker refresh after a restart (sent to the Saving chat)",
+          "state": "pending"
+        },
+        {
+          "text": "Render reads ux.json from a stale graph after a hand edit (sent to the Saving chat)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Comment 21dc92e6: Work Fidelity Outputs In Chat Bar showed empty in the explorer once its stories moved to Built; the re-render (1796940543-b299) drops it. prune_empty.py added to the after-render steps as a guard. Replied.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Comment aa8821ef: in Track Changes In Git, the explorer shows one 'step-1' group holding the first Background Given of every story in the file (4 Givens in a row), repeated under each story, and drops each Background's own Ands. Sent to the Saving chat e0e3aa50; re-render and reply in thread aa8821ef once fixed.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "title": "Get the canvas render and story explorer tools working"
+    }
+  ]
+}

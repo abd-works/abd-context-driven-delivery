@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T06:50:46.838608+00:00",
+  "prompts": [
+    {
+      "id": "6de79d12648d",
+      "text": "ooad-class.rename_member of harness/guidance/practice-guidance took 30.01 s and is still running; its limit is 1 s. What slowed it: the work of ooad-class.rename_member itself. It passed this limit once since the cdd server started. It ran Python for 28.5 s of 30.0 s. Running beside it: board.show (ran Python for 0.1 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s). Its thread stood in: _Teardown._opens (cdd_guidance/practices/bdd/model/graph_reading.py:666) < _Teardown.holds (cdd_guidance/practices/bdd/model/graph_reading.py:654) < _without_teardown (cdd_guidance/practices/bdd/model/graph_reading.py:634) < _SpecLinks._setup_code (cdd_guidance/practices/bdd/model/graph_reading.py:599) < _SpecLinks.link (cdd_guidance/practices/bdd/model/graph_reading.py:508) < ObservationLinks.link (cdd_guidance/practices/bdd/model/graph_reading.py:457) < BddGraphReading.read_working_copy (cdd_guidance/practices/bdd/model/graph_reading.py:156) < PracticeReading.read (harness/graph/practice_reading.py:245). Server process 55404. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3, for dataset cdd-stories-every-practice. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: the work of ooad-class.rename_member itself"
+    }
+  ]
+}

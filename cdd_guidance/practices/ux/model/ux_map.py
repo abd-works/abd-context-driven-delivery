@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable, List
+from typing import TYPE_CHECKING, Any, Iterable, List
 
+from harness.agent_tools import agent_tool, agent_toolset
+from harness.graph.edit_write import EditWrite
 from harness.graph.model_node import ModelChildren
-from harness.graph.graph import Graph
+from harness.graph.node_links import LinkText
+from harness.graph.persistent_node import OwnLinesNotWritten, persisted
+from harness.mcp.mcp_annotations import mcp
+from harness.graph.graph import Graph, Node
 from harness.guidance.practice_formats import FormatAdapter, TextOrData
 
 from .collections import ContentTypes, NavComponents, Transitions
@@ -34,9 +40,33 @@ class ScreenNotOnMap(KeyError):
         self.name = name
 
 
+@agent_toolset
 class UxMap(UxNode, FormatAdapter):
+    """A UX map: its screens, the transitions between them, its content types and navigation components, and its
+    context. Its tools add a screen to it, each written in the map's own file as the format writes it."""
+
     _semantic_type_name = "UxMap"
-    graph_facts = ("scope", "position_settings", "theme", "prototype_screen", "production_views")
+    graph_facts = ("scope", "position_settings", "story_references", "object_references", "theme", "theme_tokens", "prototype_screen", "production_views")
+    schema_types = ("map",)
+    editable_fields = {"scope": str, "position_settings": list, "story_references": list, "object_references": list,
+                       "theme": str, "theme_tokens": str, "prototype_screen": dict, "production_views": dict}
+    child_kinds = {"Screen": {"layout": str}, "Transition": {"trigger": str, "nav_type": str, "from_screen": str, "to_screen": str}, "ContentType": {"hierarchy": str},
+                   "NavComponent": {"ux_type": str}}
+    facts_not_edited = {"context": "a map makes its one context with itself, which every read of the map makes; its notes and invariants "
+                                   "are edited on the context (``ux-context.edit_field``)"}
+    tool_details = {
+        "edit_field": "The scope is the markdown links to the epics or the increment the story canvas draws, such as ``[Shop](#shop)``; "
+                      "position_settings, the settings kept as a screen's position though their values are text or numbers; story_references and "
+                      "object_references, the paths of the story and object-model JavaScript a mockup's page imports; the "
+                      "theme, the one theme of the design system every screen is drawn in; theme_tokens, the path from the map's folder of "
+                      "the stylesheet that holds that theme's design tokens, whose colours a screen draws with (``colours-from-the-theme``); "
+                      "prototype_screen, the component of the story canvas that draws every screen; and production_views, each view's "
+                      "production component by its path (``screen-files-from-production``).",
+        "new_transition": "from_screen is the screen it leaves from and to_screen the one it goes to, each a screen of this map named by its "
+                          "path, or by a markdown link to it, ``[Cart](#shop/cart)``; a drawing draws it once it joins both. A screen the map "
+                          "does not hold is refused before any line is written (*ScreenNotOnMap*). One added without a screen is given it by "
+                          "transition.link (relation from or to), and transition.relink puts another screen in the place of either.",
+    }
 
     screen_type: type[Screen] = Screen
     region_type: type[Region] = Region
@@ -45,6 +75,8 @@ class UxMap(UxNode, FormatAdapter):
     transition_type: type[Transition] = Transition
     content_type_type: type[ContentType] = ContentType
     nav_component_type: type[NavComponent] = NavComponent
+    context_type: type[UxContext] = UxContext
+    interaction_type: type[Interaction] = Interaction
     """The node types this format's map is made of; a format that writes a node its own way names its subclass here,
     and every reader and copy of the map makes its nodes through them."""
 
@@ -58,13 +90,70 @@ class UxMap(UxNode, FormatAdapter):
     each screen with, so a render from one of them written over ux.json keeps from that file what they leave out
     (``keep_left_out_by``)."""
 
-    map_file_suffixes: tuple[str, ...] = ()
+    document_suffixes: tuple[str, ...] = ()
     """The file endings this format's map is written with, such as ``.drawio``; none for a format no file is read
-    back from. The graph reading opens only the files that end with one."""
+    back from. The graph reading opens only the files that end with one, and the graph places a node read from such a
+    file under this format (``PracticeFormats.written_with``)."""
 
     not_a_map_failures: tuple[type[Exception], ...] = ()
     """What reading a file fails with when the file is not this format's map after all, such as text that is not its
     format. The graph reading keeps such a file, with the reason, among the files it could not read."""
+
+    @mcp
+    @agent_tool
+    @persisted
+    def relink_stale_step(self, link: str, place: str = "") -> UxMap:
+        """Point a link of the map that names a step the graph no longer holds, as ``step-links-reach-a-step`` names it
+        by the old id it still names (link), at the step now at its place, and answer the map: the step at place, such
+        as step-2, in the scenario the old id names, or at the place the link kept when place is empty; place may also
+        be a step's whole path, such as sell-books/browse-book-list/list-every-book/step-2, for a scenario renamed or
+        moved since. The link is found by its id and the step by its path, never by its words, and the link then keeps
+        the step's path, so the next rewording is matched again on its own. An interaction's pair is linked again once
+        none of its links is stale. Only a map kept as the knowledge graph's slice keeps such a link, as every other
+        format writes each step link as a path (*OwnLinesNotWritten*); a link the map keeps no stale
+        (*StepLinkNotStale*), no place for a link that keeps none (*PlaceNotKept*) and a place no step is at
+        (*NoStepAtPlace*) are refused before any line is written."""
+        return self.stale_step_relinked(link, place)
+
+    def added(self, kind: str, name: str, before: str = "", fields: Mapping[str, Any] | None = None) -> UxMap:
+        """Add a new part of the map as every node adds one (``PersistentNode.added``), a transition joining the screens of
+        the map its from_screen and to_screen name; a screen the map does not hold is refused (*ScreenNotOnMap*) before
+        any line is written."""
+        joined = {links.attribute for links in Transition.editable_links.values()} if kind == "Transition" else set()
+        return super().added(kind, name, before, {field: self._screen_at(value) if field in joined else value for field, value in (fields or {}).items()})
+
+    def _screen_at(self, link: str) -> Node:
+        """The knowledge graph's node of the map's screen link names, by its path or a markdown link to it."""
+        path = LinkText(link).path
+        screens = (child for child in self.persisted_on.edges.direct_children(self._graph_node) if child.type == "Screen")
+        found = next((screen for screen in screens if screen.path == path), None)
+        if found is None:
+            raise ScreenNotOnMap(path)
+        return found
+
+    def stale_step_relinked(self, link: str, place: str) -> UxMap:
+        """Relink link to the step at place: a format that keeps the map as the knowledge graph's slice says how; any
+        other keeps no stale link, so it refuses."""
+        raise OwnLinesNotWritten(self, "relink_stale_step")
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of the map: a stale step link relinked changes nothing any format but the slice
+        writes, as each writes a step link as its path; any other edit as every UX node's."""
+        if edit == "relink_stale_step" and format != self.lines_format:
+            return EditWrite.NOTHING
+        return super().writes_edit_in(format, edit)
+
+    def _context_written_in(self, format: str, change: Any) -> bool:
+        """Write an edit of the map's scope on the scope line of its context file (``_context_file_written``); no other
+        edit of the map changes that file."""
+        if change.operation != "edit_field" or change.arguments["field"] != "scope":
+            return True
+        return self._context_file_written(format, lambda adapter, text: adapter.scope_written(text, self._graph_node.get_fact("scope") or ""))
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format writes its maps as: the format's adapter class itself, such as the JSON document's."""
+        return adapter
 
     def content_beside(self, file: Path) -> TextOrData:
         """What a render reads of this format's map from file when the map is written as several files beside it; none
@@ -85,6 +174,9 @@ class UxMap(UxNode, FormatAdapter):
         # component file, the files it needs and the bound objects it takes, from the project's root); and the bundle of
         # the product's production views a screen mounts (``Screen.view``). Empty for a map that names none.
         self.theme: str = ""
+        # The stylesheet that holds the theme's design tokens, by its path from the map's folder; empty for a map that
+        # names none, which then holds its screens to no colours.
+        self.theme_tokens: str = ""
         self.prototype_screen: dict = {}
         self.production_views: dict = {}
         self._story_references = ReferencePaths()
@@ -93,7 +185,7 @@ class UxMap(UxNode, FormatAdapter):
         self.transitions = Transitions(self)
         self.content_types = ContentTypes(self)
         self.nav_components = NavComponents(self)
-        self.context = UxContext()
+        self.context = self.context_type()
         self.attach(self.context, "context")
 
     def join(self, practice: PracticeGuidance) -> None:
@@ -131,10 +223,12 @@ class UxMap(UxNode, FormatAdapter):
         self.scope = source.scope
         self.position_settings = list(source.position_settings)
         self.theme = source.theme
+        self.theme_tokens = source.theme_tokens
         self.prototype_screen = dict(source.prototype_screen)
         self.production_views = dict(source.production_views)
         self.story_references = source.story_references.as_list()
         self.object_references = source.object_references.as_list()
+        self.context.name = source.context.name
         self.context.notes = list(source.context.notes)
         self.context.invariants = list(source.context.invariants)
 
@@ -159,10 +253,13 @@ class UxMap(UxNode, FormatAdapter):
         copy.chrome_of = screens.get(id(screen.chrome_of)) if screen.chrome_of is not None else None
         for region in screen.regions:
             copy.append_region(self._region_copy(region, screens))
+        for interaction in screen.interactions:
+            copy.append_interaction(self._interaction_copy(interaction, screens))
 
     def _region_copy(self, region: Region, screens: ScreenCopies) -> Region:
         copy = self.region_type(region.name, region.sequential_order)
         copy.area = region.area
+        copy.view = region.view
         for control in region.controls:
             copy.append_control(self._control_copy(control, screens))
         return copy
@@ -181,9 +278,12 @@ class UxMap(UxNode, FormatAdapter):
         return copy
 
     def _interaction_copy(self, interaction: Interaction, screens: ScreenCopies) -> Interaction:
-        copy = Interaction(interaction.name, interaction.sequential_order)
+        copy = self.interaction_type(interaction.name, interaction.sequential_order)
         copy.trigger, copy.effect = interaction.trigger, interaction.effect
         copy.destination = screens.get(id(interaction.destination)) if interaction.destination is not None else None
+        copy.pair = interaction.pair
+        copy.state = dict(interaction.state) if interaction.state is not None else None
+        copy.example_states = {row: dict(kept) for row, kept in interaction.example_states.items()}
         return copy
 
     def _take_components(self, source: "UxMap", screens: ScreenCopies) -> None:
@@ -227,6 +327,7 @@ class UxMap(UxNode, FormatAdapter):
         parts: list = []
         for screen in self.screens:
             parts.append(screen)
+            parts.extend(screen.interactions)
             for region in screen.regions:
                 parts.append(region)
                 for control in region.controls:
@@ -278,20 +379,36 @@ class UxMap(UxNode, FormatAdapter):
             self.keep_what_only(held)
             return
         with self.batch_schema_sync():
+            screens: ScreenCopies = {id(theirs): mine for mine, theirs in self._screens_also_in(held)}
             for mine, theirs in self._screens_also_in(held):
                 self._take_screen_facts_lacked(mine, theirs)
+                self._take_interactions_lacked(mine, theirs, screens)
+
+    def _take_interactions_lacked(self, mine: Screen, theirs: Screen, screens: ScreenCopies) -> None:
+        """The interactions theirs carries out, on the screen and on each control at the same path, where mine's format
+        writes none, so a format that draws no When→Then pair, such as a drawing, never loses the pairs ux.json holds."""
+        if not len(mine.interactions):
+            for interaction in theirs.interactions:
+                mine.append_interaction(self._interaction_copy(interaction, screens))
+        controls = SamePaths((control for region in theirs.regions for control in region.controls), path_in_screen)
+        for control in (control for region in mine.regions for control in region.controls):
+            if (found := controls.of(control)) is not None and not len(control.interactions):
+                for interaction in found.interactions:
+                    control.append_interaction(self._interaction_copy(interaction, screens))
 
     def _take_fields_lacked(self, held: "UxMap") -> None:
-        """Each fact of the map's own held holds that this map lacks: its name, scope, position settings, theme,
-        prototype screen, production views, references, notes and invariants."""
+        """Each fact of the map's own held holds that this map lacks: its name, scope, position settings, theme, theme
+        tokens, prototype screen, production views, references, and its context's name, notes and invariants."""
         self.name = held.name if self.name == UNNAMED else self.name
         self.scope = self.scope or held.scope
         self.position_settings = self.position_settings or list(held.position_settings)
         self.theme = self.theme or held.theme
+        self.theme_tokens = self.theme_tokens or held.theme_tokens
         self.prototype_screen = self.prototype_screen or dict(held.prototype_screen)
         self.production_views = self.production_views or dict(held.production_views)
         self.story_references = self.story_references.as_list() or held.story_references.as_list()
         self.object_references = self.object_references.as_list() or held.object_references.as_list()
+        self.context.name = held.context.name if self.context.name == UxContext.DEFAULT_NAME else self.context.name
         self.context.notes = self.context.notes or list(held.context.notes)
         self.context.invariants = self.context.invariants or list(held.context.invariants)
 
@@ -332,6 +449,7 @@ class UxMap(UxNode, FormatAdapter):
                 mine.append_region(self._region_copy(region, screens))
                 continue
             own[id(region)].area = own[id(region)].area or region.area
+            own[id(region)].view = own[id(region)].view or region.view
             for control in (control for control in region.controls if id(control) in only_theirs):
                 own[id(region)].append_control(self._control_copy(control, screens))
 

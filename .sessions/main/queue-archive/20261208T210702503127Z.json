@@ -1,0 +1,33 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:07:02.503127+00:00",
+  "prompts": [
+    {
+      "id": "d5ecd842793c",
+      "text": "[decision required] Saving architecture on the base node: every edit saves to the graph's JSON at once. The change is then written to each format (markdown first) on a separate thread that never blocks the edit, using the existing markdown saving. When a format write fails for any reason, a message goes to the AI chat naming the operation, the format and the change to be made. The AI then updates the file under the template guidance, diagnoses the defect, fixes it and commits; it pushes when allowed, otherwise opens a PR. This runs behind the scenes. The story editor shows a red, yellow or green band at the top for the state of the format writes, and the thread also reports in the AI chat when needed.",
+      "steps": [
+        {
+          "text": "Design: JSON save as the edit's answer, a format-write queue on its own thread per base node, and the failure message to chat",
+          "state": "pending"
+        },
+        {
+          "text": "Move the existing markdown saves onto the format-write thread; the edit answers once JSON is saved",
+          "state": "pending"
+        },
+        {
+          "text": "Failure path: message to the AI chat with the operation, format and change; AI fixes, commits, then pushes or opens a PR",
+          "state": "pending"
+        },
+        {
+          "text": "Story editor band: red, yellow or green for the format writes",
+          "state": "pending"
+        },
+        {
+          "text": "Specs and a manual check in the Story UI",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    }
+  ]
+}

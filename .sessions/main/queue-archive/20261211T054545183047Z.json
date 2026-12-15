@@ -1,0 +1,461 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-11T05:45:45.183047+00:00",
+  "prompts": [
+    {
+      "id": "f7f29db9fedf",
+      "text": "Medium, from the person via chat 95015c6b (\"they don't open in play mode so it doesn't help\"): a design canvas link in a queue decision should open the canvas in play mode on the story explorer path the step names. Scout made the canvas explorer read #story~<path> from its address (4f969204d) and the band build such links (f54bcf760); the lead renders and publishes the canvas and checks the link live.",
+      "steps": [
+        {
+          "text": "Find whether a canvas address can open play mode itself. Found live: launch {view: focused, file: screens/explorer.dc.html} opens play mode for any address the host does not recognise, and the canvas page keeps that address in its navigation entry; the host passes on at most 128 characters (129 dropped), and real step paths run longer (162), so Scout's #story~<path> never reached the explorer.",
+          "state": "done"
+        },
+        {
+          "text": "Story canvas launches focused on the explorer (DesignCanvas.launch_in_play), spec first. 2268bd996",
+          "state": "done"
+        },
+        {
+          "text": "Explorer reads #node~<key> (NodeLink, nodeKey); #story~<path> taken out; rule and heavy spec updated: story_canvas_spec 93 pass, story_explorer_heavy_spec 83 pass. 2268bd996",
+          "state": "done"
+        },
+        {
+          "text": "Band builds <canvas>#node~<key> and drops the switch-to-play-mode note: sent to chat 95015c6b, which owns the band",
+          "state": "done"
+        },
+        {
+          "text": "Render and publish the canvas, open a node link live in play mode at its step",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "waits_on_chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+      "title": "Open design canvas links at their step in play mode"
+    },
+    {
+      "id": "992358649ed4",
+      "text": "From lead 95015c6b, issue #188 (https://github.com/abd-works/abd-context-driven-delivery/issues/188), report .sessions/main/debug/debug-20261210T235501.md. The python format has no writer for a Scenario's own lines (harness/graph/persistent_node.py:1039). Change 185, new_example on render-practice-graph-in-practice-explorer/the-knowledge-graph-app-shows-the-practice-trees-the-session-reads, was queued instead of written: \"python cannot write one Scenario's own lines yet\". It is also the likely cause of the new_example \"is not a Scenario Outline\" refusals 95015c6b sent earlier. Overlay: cdd_architecture (edits-live-on-the-base-node, file-text-kept-once).",
+      "steps": [
+        {
+          "text": "Reproduce change 185 in a failing unit spec: scenario.new_example on an outline whose story test is a python tier file is written, not queued (scenario_outline_edits_spec case C: red at HEAD, python failed already at make_outline)",
+          "state": "done"
+        },
+        {
+          "text": "Add the python format's writer for a Scenario's own lines: the outline's rows and outline flag on comment lines first in a shared story file's scenario function, decorator rename, read back by SharedStoryFile",
+          "state": "done"
+        },
+        {
+          "text": "Check the 'is not a Scenario Outline' refusals: not caused by python (no python story test writes that story); Scribe's sequence from a chat takes every row at HEAD and now; kept as a regression context, likely cause reported to the lead",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched unit specs, commit with git commit --only and push (26a3658b6), report the heavy and e2e specs touched",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No correctness bugs: rename keeps the story name, rows are not written twice, examples-module fixtures are not duplicated, old names fully gone. Weaker points: (1) ScenarioDecorator.read keeps only the first and last of three or more decorator arguments, and decorated_through (story_test_blocks.py) stops at a decorator that spans several lines; (2) make_outline on a scenario whose examples are all imported fixtures writes nothing (story_map.py:1515), so the outline reads back as no outline; (3) scenario_outline_edits_spec 'should write the row ... within a second' asserts only the time, which can flake. No spec for another decorator shape, a re-read after a rename, or the shared-file refusal of step_put and parts_moved.",
+          "state": "pending",
+          "title": "Python writer correct; odd decorator shapes and fixture-only outlines not kept"
+        }
+      ],
+      "is_done": false,
+      "robot": "Quill",
+      "title": "Write a scenario's own lines in the python format",
+      "is_open": true
+    },
+    {
+      "id": "a7cadb6d5782",
+      "text": "From lead 95015c6b (Mockup's GuidancePage rebuild), for ux.render_story_canvas / cdd_guidance/practices/ux/model/claude_design/story_canvas.py, on top of one artboard per screen. (1) Blocks Mockup's first publish: GuidancePage mounts its views with <dc-import name=\"GuidancePanelView\"> etc.; the view files live in harness/.context/ux/guidance-page/. The render follows each <dc-import name=X> in the prototype component and copies X.dc.html from that folder into screens/, recursively, recording each copy in screen-sources.json and canvas.json (Mockup prefers this to a new prototype_screen needs field). (2) Props: GuidancePage gets paneLayout, session and example today; add scenario (the scenario's id path) and states (the step-group states in order from the scenario's first group to the selected stepIndex, each {act: name}; empty means the Givens); drop act. (3) A scenario's Given group stops showing the screen's one sub-epic scene for every scenario: with scenario passed, the page builds each scenario's own Givens (the person's 'loading a scenario leaves the screen as it was'). Do not restart the cdd server or publish: the lead does both after.",
+      "steps": [
+        {
+          "text": "Follow each <dc-import name=X> in the prototype component (and in each view copied) and copy X.dc.html into screens/, from the folder named for the component in kebab case (guidance-page/) else its own folder, recorded in screen-sources.json and canvas.json; a missing view stops the render (ScreenViewMissing). Specs: screen_files_spec (written first, failed on the missing seam) and project_story_canvas_spec, beside the code they test. 89416ccad",
+          "state": "done"
+        },
+        {
+          "text": "Every screen hands its markup scenario (the scenario's path) and states (each step group's own state from the first group to stepIndex, groups with none left out); a ported component gets scenario and states and only the position settings its data-props declares, so act goes once GuidancePage stops declaring it (pml's plan-card keeps page). Specs first: story_screen_spec, project_story_canvas_spec. f41a69477",
+          "state": "done"
+        },
+        {
+          "text": "Each scenario's own Givens: a step group that keeps no state of its own (the Givens) is null in step_group_states, so states is [] there and the page builds the scenario's Givens from its path instead of the screen's one opening scene; positions keep filling it for pml. Spec first: project_story_canvas_spec (first group with no state). f41a69477",
+          "state": "done"
+        },
+        {
+          "text": "Specs run: story_canvas_spec 93, design_canvas_spec 23, screen_files_spec 25, story_screen_spec 27, project_story_canvas_spec 79, map_configuration_spec 6, screen_sources_spec 4, all pass. Committed and pushed 89416ccad, f41a69477. Still to run (lead): story_explorer_heavy_spec, story_screen_heavy_spec, project_story_canvas_heavy_spec",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No crash or data-loss bug: import cycles stop, a view is copied once, links are rewritten, states include the selected group and drop a Givens group with no state. Weak spots: (1) a view imported under the component's own name replaces the component copy (screen_files.py:150); (2) an import name like ../x is not checked and can copy outside screens/; (3) declared_props in story_screen.py reads only the single-quoted data-props='...' form, so another form passes every setting, act included; (4) a nested view cannot import its own sibling views, only the root component's folders are searched. Specs: statesShown is only checked as text, never run; no example for a cycle, a duplicate name or a missing nested view; three examples check several outcomes (screen_files_spec 'should name every view it wrote', 'should name each view's file by the path', project_story_canvas_spec ~626).",
+          "state": "pending",
+          "title": "Render changes sound; edge cases and the states script untested"
+        }
+      ],
+      "is_done": false,
+      "robot": "Easel",
+      "title": "Render the GuidancePage's imported views and per-scenario states"
+    },
+    {
+      "id": "8c8d2903264e",
+      "text": "From lead 95015c6b, issue #189 (https://github.com/abd-works/abd-context-driven-delivery/issues/189), report .sessions/main/debug/debug-20261210T235728.md. validate.validate held a thread over 60 s; py-spy showed two file reads on the answer path: board data opening every ticket's validation reports (Stage.in_progress -> Ticket.is_done -> FidelityProgress.latest_report -> ValidationReport.is_finished), and CddHome._runtime reading the runtime JSON on every call (ServerLanes.other_lane_answering). Fix: keep both in memory, refreshed by modification time.",
+      "steps": [
+        {
+          "text": "Failing unit specs first: a second latest-report read opens no report file (validation_reports_spec.py) and a second other_lane_answering reads no runtime.json (server_lanes_spec.py); both red on HEAD",
+          "state": "done"
+        },
+        {
+          "text": "Each report's is_finished and judged answers kept per file until its modification time or size changes (ReportReadings in validation_report.py)",
+          "state": "done"
+        },
+        {
+          "text": "CddHome's runtime.json held by HeldJsonFile, read again only once its modification time or size changes",
+          "state": "done"
+        },
+        {
+          "text": "Touched unit specs pass; committed 661cfb32d and pushed; heavy specs named in the report",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No stale answer after a write and no missing-file bug; thread safety acceptable; no rule breaks. Problems: (1) HeldJsonFile (harness/mcp/cdd_home.py:68, harness/installation/json_file.py:126) keys only on modification time and size with no 2-second re-read, so a runtime.json rewritten within one file-time tick at the same size (a commit hash swap) keeps the old answer, unlike ReportReadings; (2) ReportReadings._kept (validation_report.py:190-211) is never trimmed: entries of deleted reports stay for the server's life; (3) two new examples pass without the fix (server_lanes_spec 'withdrawn since it was read', validation_reports_spec 'newest report has since been given its result'), and none rewrites a held runtime.json with new content of the same size.",
+          "state": "pending",
+          "title": "Kept reads work; runtime file lacks the 2-second guard, cache never trimmed"
+        }
+      ],
+      "is_done": false,
+      "robot": "Dash",
+      "title": "Keep validation reports and the runtime file in memory"
+    },
+    {
+      "id": "1e2693a5c20b",
+      "text": "From lead 95015c6b. Validate fails with GraphBuildFailed: the kept graph worker lost its answers folder. FileNotFoundError: C:\\Users\\jeffa\\AppData\\Local\\Temp\\cdd-graph-answers-40ywje0y\\answer-11.json, from saved_graph.py:434 from_file <- graph_build.py:301 state <- graph_worker.py:92 carry_out. ~/.cdd/server.log near line 20808. Reproduce: validate.validate guidance stories-scenarios, paths [render_practice_graph_in_practice_explorer_story.test.md], edited_only true, on main at 8d8c396d3; before that it answered still_running for minutes.",
+      "steps": [
+        {
+          "text": "Read server.log near 20808: no one removes the folder; answer-11.json is removed. The worker carried out an order from answer-11 (on disk), read it to build, then read it again for the changes it answers (BuildOrder.state read anew, graph_worker.py:92); meanwhile a build that let the reads go took its own answer, and HeldAnswer.keep removed the answer it replaced, answer-11, under the running worker",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs first: an answer replaced while a worker may read it stays on disk until a build next takes the worker's turn; an order whose state file is gone after the worker read it still answers its changes; a kept worker whose answers folder is gone writes its answer (all red on HEAD)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: HeldAnswer.drop_replaced, called once a build holds the worker's turn; BuildOrder reads its state file once; the worker makes its answers folder before writing (_answered_at)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs graph_build 37, graph_worker 3, graph_reads 33, stale_graph 18, session_graph 38; worker_answer_handover_heavy 6 as the real run; commit ce6cee72f, pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Fix logic is correct: replaced answers are deleted only after the next build takes the worker's turn, and the worker reads its starting file once; each new example fails without its fix. Small problems: (1) HeldAnswer.keep can append to the replaced list while drop_replaced loops and resets it, so that answer file is never deleted (a leaked temp file; swap the list out before looping); (2) the last replaced answer stays on disk until the graph's folder goes, which the docstring does not say; (3) only the answer file gets the folder made again, not the changes_file writes in graph_worker.py; (4) graph_build_spec.py's new before.each blocks leave mkdtemp folders behind; no example covers drop_replaced skipping the held file or two replaced answers queued together.",
+          "state": "pending",
+          "title": "Worker fix correct; small leaks and spec gaps to tidy"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt",
+      "title": "Graph worker survives losing its answers folder"
+    },
+    {
+      "id": "e5301884d7eb",
+      "text": "Found by Dash on card 8c8d2903264e, failing on HEAD too: running space/kanban/kanban_tools_spec.py and space/session/session_spec.py together in one Mamba process fails 2 of 506 examples; each file passes alone. Both are in session_spec.py under \"a session's guidance selection that has every practice switched off and the code chip pressed on and off\", e.g. \"it should still switch a stage pressed next\": AssertionError: expected: [] to equal ['discovery'] (session_spec.py line 1855). Likely state kept across files in one run; whole-tier runs load files together.",
+      "steps": [
+        {
+          "text": "Reproduced: importing space/kanban registers GuidanceSelection.start_on_ticket_stage_with, so a session with no stages chosen shows its ticket's stage (Discovery); the example left stages unchosen",
+          "state": "done"
+        },
+        {
+          "text": "Fixed in the spec: the context switches every stage off as well as every practice (select([], [], None)), so it no longer depends on whether the board is loaded",
+          "state": "done"
+        },
+        {
+          "text": "Together 506 pass, session_spec alone 277, kanban_tools_spec alone 229; committed 06423c597 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash",
+      "title": "Session guidance selection examples fail when run after the kanban specs"
+    },
+    {
+      "id": "dfe7152b635a",
+      "text": "From the review of Bolt's card 1e2693a5c20b (commit ce6cee72f): (1) graph_build.py HeldAnswer.keep appends to _replaced without the worker turn while drop_replaced loops then sets _replaced = [], so an answer added between is never deleted: swap the list out before looping; (2) say in drop_replaced's docstring that the last replaced answer stays until the graph's folder is removed; (3) graph_worker.py ~L93/100/138: the changes_file writes get the same folder-made-again guard as the answer if they live in a temp folder; (4) graph_build_spec.py ~L214/235: remove the mkdtemp folders the new before.each blocks make; add examples for drop_replaced skipping the held file and for two replaced answers queued together.",
+      "steps": [
+        {
+          "text": "Failing examples first: drop_replaced keeps the held answer, removes two queued together, and leaves an answer replaced meanwhile for the next build (red on HEAD); kept worker writes changes and errors into a removed build folder (red with FileNotFoundError)",
+          "state": "done"
+        },
+        {
+          "text": "The fix: drop_replaced swaps the list out before removing, docstring says the last replaced answer stays until the answers folder is removed; graph_worker _written_at makes the folder for the answer, changes and errors files",
+          "state": "done"
+        },
+        {
+          "text": "Clean up the mkdtemp folders in graph_build_spec; run graph_build_spec (41), graph_worker_spec (6), graph_reads_spec (33); commit bacd29d0a with --only and push; report to the lead only",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No correctness bugs or rule breaks; graph_build_spec 41 and graph_worker_spec 6 pass; _answered_at fully renamed to _written_at with no alias. Two notes: (1) three new examples in graph_build_spec.py (~252, ~259, ~272) pass on the old code too, so only the follow-up 'has the next build remove it' proves the fix; (2) graph_worker.py:121 writes the errors file inside the except block, so a write that fails for another reason, such as permissions, still escapes and kills the kept worker before KEPT_WORKER_DONE, leaving the server waiting.",
+          "state": "pending",
+          "title": "Worker tidy correct; three examples pass on old code, errors write can still kill the worker"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt",
+      "title": "Tidy the worker answer fix after review"
+    },
+    {
+      "id": "ca36be47d139",
+      "text": "From the review of Dash's card 8c8d2903264e (commit 661cfb32d): (1) HeldJsonFile (harness/mcp/cdd_home.py:68, harness/installation/json_file.py:126) keys only on modification time and size, with no re-read of a file written in the last 2 seconds as ReportReadings has, so a runtime.json rewritten within one file-time tick at the same size keeps the old answer; (2) ReportReadings._kept (space/session/validation/validation_report.py:190-211) never drops an entry whose report file is gone; (3) two new examples pass without the fix (server_lanes_spec 'withdrawn since it was read', validation_reports_spec 'newest report has since been given its result'); add one that rewrites a held runtime.json with different content of the same size and sees the new value.",
+      "steps": [
+        {
+          "text": "Failing examples first, replacing the two that passed without the fix: a runtime.json written again in the moment it was read with as many bytes is answered from the second write (server_lanes_spec); a report removed and claimed again with the time and size it had says it did not finish (validation_reports_spec); both red before the change",
+          "state": "done"
+        },
+        {
+          "text": "One settle rule in harness/process/file_settling.py (is_settled, 2 s): HeldJsonFile reads a file that recent again on every read, or once per answer; ReportReadings forgets a report its folder no longer lists or that is gone when asked",
+          "state": "done"
+        },
+        {
+          "text": "Touched unit specs pass (110), kanban_tools_spec + session_spec together 506; committed b67c5734f and pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No correctness bugs or rule breaks; harness imports nothing from space; the new examples fail without the fix. Minor: (1) a file written constantly is never settled, so HeldJsonFile reads it every time during busy writes (json_file.py:155-160); (2) a file with a time in the future never settles (file_settling.py:14), safe but slow; (3) forget_gone compares paths as written, so a resolved and an unresolved path never match (the stat check still covers a gone report). Coverage lost: the examples 'its newest report has since been given its result' (validation_reports_spec) and 'runtime record withdrawn, should answer that no feature is served there' (server_lanes_spec) were deleted, not replaced, so those behaviours are no longer checked.",
+          "state": "pending",
+          "title": "Two-second rule sound; two examples deleted, not replaced"
+        }
+      ],
+      "is_done": false,
+      "robot": "Dash",
+      "title": "Tidy the kept report and runtime reads after review"
+    },
+    {
+      "id": "4db3b4efe744",
+      "text": "From the review of Bolt's card dfe7152b635a (commit bacd29d0a): (1) graph_worker.py:121 writes the errors file inside the except block; a write that fails for another reason, such as permissions, escapes and kills the kept worker before it prints KEPT_WORKER_DONE, so the server waits forever; (2) graph_build_spec.py examples ~252 ('queued with another answer replaced after it'), ~259 ('that the graph holds again') and ~272 ('leaves the answer replaced meanwhile for the next build, not lost') pass on the old code: make each prove what the fix changed, or fold it into the example that does.",
+      "steps": [
+        {
+          "text": "Check on a scratch worktree at bacd29d0a's parent which new graph_build_spec examples pass on the old code: found 'leaves the answer replaced meanwhile for the next build' fails there (red for the right reason); 'has the next build remove it', 'queued with another answer replaced after it' and 'that the graph holds again' pass there",
+          "state": "done"
+        },
+        {
+          "text": "Failing example first: a kept worker whose errors file cannot be written (a folder in its place, PermissionError) still prints KEPT_WORKER_DONE and reports the failed write: red with PermissionError",
+          "state": "done"
+        },
+        {
+          "text": "Fix _serve_kept: _failure_written_at reports a failed errors write as a progress line and the done line still prints; committed 675b81b4a",
+          "state": "done"
+        },
+        {
+          "text": "Rework the drop_replaced examples: the three passing ones and the during-the-loop context give way to one context where another build replaces answers after the removal went through the list and before it was cleared (_ReplacedUntilCleared); its one example folds the two-queued and held-again checks, and fails on bacd29d0a's parent with answer-3 and answer-4 left on disk; committed b90f18ab8",
+          "state": "done"
+        },
+        {
+          "text": "Run graph_build_spec (38) and graph_worker_spec (8): pass; pushed; report to the lead",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] The done line prints once, after the answer or failure, and the drop_replaced change proves itself (answer-3 and answer-4 stayed on the old order). Problems: (1) graph_worker.py:114 catches only OSError; a ValueError (an embedded NUL, or a UnicodeEncodeError from a surrogate in the traceback) still escapes the except block and the worker never prints KEPT_WORKER_DONE, the same hang; no example for it; (2) graph_worker.py:115 _report_line's print can raise BrokenPipeError inside the handler (minor); (3) graph_build_spec.py sets the private HeldAnswer._replaced to a list stand-in that overrides __iter__, breaking observable-behavior and tying the spec to how drop_replaced loops; a second build or a fake unlink would test it from outside; (4) the new example runs drop_replaced in before.each and again in the it; the action belongs in the example.",
+          "state": "pending",
+          "title": "Done line holds for OSError only; spec reaches into a private list"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt",
+      "title": "Kept worker always says it is done, and the tidy's examples prove the fix"
+    },
+    {
+      "id": "afb2da96b7cb",
+      "text": "Found by Quill on card 992358649ed4: TypeScript and JavaScript story tests have the same gap python had. A brace scenario with no examples comment refuses an outline's rows (make_outline / new_example), where python now puts the examples comment in (26a3658b6).",
+      "steps": [
+        {
+          "text": "Failing examples first in scenario_outline_edits_spec for a TypeScript and a JavaScript scenario with no examples comment: written (BraceOutline helper), red for the right reason ('typescript cannot write one Scenario's own lines yet' at new_example); committed with the fix",
+          "state": "done"
+        },
+        {
+          "text": "Put the examples comment in through the shared brace writer, as python does: BraceScenario reads, marks and renders its examples comment lines and takes examples_written; EXAMPLES_SAID moved to story_test_spans, shared with python. 8bbe9380e",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched story model specs (15 files, all pass), commit with --only, push (8bbe9380e), report to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill",
+      "title": "TypeScript and JavaScript story tests take an outline's rows"
+    },
+    {
+      "id": "798d1fa1791d",
+      "text": "From the review of Easel's card a7cadb6d5782 (commits 89416ccad, f41a69477): (1) screen_files.py:150 _markup_sources: a view imported under the component's own name from another file replaces the component copy; refuse it by name; (2) an import name such as ../x is not checked and can copy outside screens/: refuse it; (3) story_screen.py declared_props reads only data-props='...' single-quoted with [^']*, so a double-quoted attribute or an apostrophe in the JSON passes every setting (act included), and JSON that is not an object gives a wrong set: read the attribute in either quote and refuse a non-object; (4) views() searches only the root component's folders, so a nested view cannot import its own sibling views: search the importing view's folder too. Specs: run statesShown in story_screen_spec (it is only checked as text); add examples for an import cycle, a duplicate name and a missing nested view; split the three examples that check several outcomes (screen_files_spec 'should name every view it wrote', 'should name each view's file by the path...', project_story_canvas_spec ~626).",
+      "steps": [
+        {
+          "text": "ScreenFiles.views(name): ScreenViewRefused for a path name (../x), another file under the component's own name, one name leading to two files; the importing view's own folder searched first; an import back to the component skipped. Examples first in screen_files_spec (cycle, duplicate, missing nested, sibling, own name, path); the two several-outcome examples split. screen_files_spec 35 pass. 3c7159249",
+          "state": "done"
+        },
+        {
+          "text": "declared_props reads data-props in either quote, entities unescaped; JSON not an object or not readable refused (ComponentPropsUnreadable, naming the file). Examples first in story_screen_spec; 31 pass. 9abc3e108",
+          "state": "done"
+        },
+        {
+          "text": "Run statesShown itself in story_screen_spec (Node, within the unit budget, else heavy), not only as text; split the several-outcome example in project_story_canvas_spec (~626)",
+          "state": "pending"
+        },
+        {
+          "text": "Run screen_files_spec, story_screen_spec, project_story_canvas_spec; commit with --only, push; report to the lead",
+          "state": "pending"
+        }
+      ],
+      "robot": "Easel",
+      "waits_on_chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+      "title": "Harden the view copying and run the states script in its spec"
+    },
+    {
+      "id": "875d6b754b75",
+      "text": "From the review of Quill's card 992358649ed4 (commit 26a3658b6): (1) python/nodes.py ScenarioDecorator.read/named keep only the first and last of three or more decorator arguments, so a rename drops a middle one; story_test_blocks.py decorated_through stops at a decorator spanning several lines; (2) story_map.py:1515 make_outline writes nothing when a scenario has no rows of its own, so a scenario whose examples are all imported fixtures reads back as no outline; (3) scenario_outline_edits_spec 'should write the row in the scenarios file and its story test within a second' asserts only the time: check the files there or drop it for the later example; add specs for another decorator shape, a re-read after a rename, and the shared-file refusal of step_put and parts_moved.",
+      "steps": [
+        {
+          "text": "Failing examples first: a three-argument and a multi-line decorator survive a rename; a fixture-only outline reads back as an outline; a re-read after a rename; step_put and parts_moved refused in a shared file (overlay: cdd_architecture edits-live-on-the-base-node; stories-acceptance-tests in code, TDD Flow B)",
+          "state": "pending"
+        },
+        {
+          "text": "Fix ScenarioDecorator and decorated_through, and save the outline mark when a scenario has no rows of its own",
+          "state": "pending"
+        },
+        {
+          "text": "Make the timed example check the files or fold it; run the touched story model specs, commit with --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Quill",
+      "waits_on_chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+      "title": "Python shared scenarios keep every decorator shape and a fixture-only outline"
+    },
+    {
+      "id": "6381b922680d",
+      "text": "From the review of Dash's card ca36be47d139 (commit b67c5734f): (1) the examples 'its newest report has since been given its result, should find that report' (validation_reports_spec.py) and 'runtime record withdrawn, should answer that no feature is served there' (server_lanes_spec.py) were deleted outright, so those behaviours are no longer checked: put them back beside their replacements; (2) harness/process/file_settling.py:14: a file with a modification time in the future gives a negative age and is never settled: treat it as settled once its time has passed, or by its distance from now; (3) validation_report.py forget_gone compares kept.parent == folder as written: compare resolved paths. Note, no change asked: a constantly written file is read every time during busy writes (json_file.py:155-160), by design.",
+      "steps": [
+        {
+          "text": "Put back the two deleted examples beside their replacements: a newest report later given its result is found (validation_reports_spec), a withdrawn runtime record answers no feature served (server_lanes_spec)",
+          "state": "done"
+        },
+        {
+          "text": "file_settling.is_settled counts the distance from now either way, so a future time is trusted once as far ahead; new file_settling_spec.py, the future example red first",
+          "state": "done"
+        },
+        {
+          "text": "forget_gone compares folders resolved; example of a report asked through another path to its folder, red first",
+          "state": "done"
+        },
+        {
+          "text": "Touched unit specs pass (83); committed 4cdda2b7f and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash",
+      "title": "Put back the two deleted examples and settle future-dated files"
+    },
+    {
+      "id": "f4784aebb24b",
+      "text": "Found by the lead running harness/graph/graph_build_heavy_spec.py after Bolt's cards 1e2693a5c20b and dfe7152b635a: 1 of 17 failed in 299 s. 'the cdd server while several chats refresh the one graph their session holds it should finish every refresh' (graph_build_heavy_spec.py:431): of the two refreshes of ddd/model/nodes.py ddd/reading/graph_reading.py, one answered {\"message\": \"The 2 files are held as they are now, so nothing was refreshed.\"} where the spec expects \"Refreshed 2 files.\" for both. All other pairs answered Refreshed 2 files. Not yet known whether it fails before ce6cee72f too.",
+      "steps": [
+        {
+          "text": "Find whether it fails at ce6cee72f's parent and read the refresh path: the answer comes from RefreshedFiles.hold in GraphReads._refreshed_once (ae7ed543c, 2026-12-05, Ripple-3), long before ce6cee72f; none of Bolt's cards changes the hold, so it can fail there too, by timing: a chat's second refresh is held when no other chat's refresh changed the graph between its two rounds",
+          "state": "done"
+        },
+        {
+          "text": "Held is the right answer: the heavy spec's expectation (written 2026-11-08, before RefreshedFiles) is wrong; graph_spec.py:1468 already covers the held answer as a unit example, so no new unit example",
+          "state": "done"
+        },
+        {
+          "text": "Fix the heavy spec: _counted_as_refreshed counts a chat's later held answer as refreshed and still fails a held first answer; helper checked by itself, heavy spec not run (lead's); committed afb15791b, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt",
+      "title": "Two chats refreshing the same files both get Refreshed"
+    },
+    {
+      "id": "e79cc018bbac",
+      "text": "Asked by Bolt on card 4db3b4efe744 (675b81b4a): when the kept worker cannot write its errors file, the build fails with 'the worker process ended' (WorkerBuild, graph_build.py ~L479), though the worker is still running and has said it is done; the real failure reaches the call only as a progress line. The lead's answer: yes, make the server's failure say the order's failure could not be written, with the worker's reason.",
+      "steps": [
+        {
+          "text": "Failing unit example first: a kept worker whose errors write fails gives a build failure naming that write and its reason, not 'the worker process ended' (overlay: cdd_architecture; clean-engineering-code domain-exception-carries-context, TDD Flow B)",
+          "state": "pending"
+        },
+        {
+          "text": "Carry the worker's could-not-write line to WorkerBuild's failure",
+          "state": "pending"
+        },
+        {
+          "text": "Run graph_build_spec and graph_worker_spec, commit with --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt",
+      "waits_on_chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+      "title": "A failed errors write is reported as that, not as the worker ending"
+    },
+    {
+      "id": "2e64f2a738df",
+      "text": "From the review of Bolt's card 4db3b4efe744 (675b81b4a, b90f18ab8): (1) graph_worker.py:114 _failure_written_at catches only OSError; a ValueError (an embedded NUL in the path, or a UnicodeEncodeError from a lone surrogate in the traceback) escapes the except block at line 130 and KEPT_WORKER_DONE at line 133 is never printed; (2) line 115 _report_line's print can raise BrokenPipeError inside the handler; (3) graph_build_spec.py sets the private HeldAnswer._replaced to _ReplacedUntilCleared, a list overriding __iter__, which breaks observable-behavior: test it from outside, with a second build or a fake unlink of the replaced file; (4) the new example runs drop_replaced in before.each and again in the it: put the action in the example only, without a comprehension used for its side effect.",
+      "steps": [
+        {
+          "text": "Failing examples first: a ValueError while writing the errors file still ends with the done line; drop_replaced's gap shown through a public seam, not the private list (overlay: cdd_architecture; BDD observable-behavior, TDD Flow B)",
+          "state": "pending"
+        },
+        {
+          "text": "Catch every failure of the errors write and of its report line, and still print KEPT_WORKER_DONE",
+          "state": "pending"
+        },
+        {
+          "text": "Rewrite the drop_replaced context without _ReplacedUntilCleared, the action once in the example; run graph_build_spec and graph_worker_spec, commit with --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt",
+      "waits_on_chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+      "title": "Kept worker's done line holds for any failure; drop_replaced spec from outside"
+    },
+    {
+      "id": "78132ba04fb0",
+      "text": "From Scribe via lead 95015c6b, the cause of the 'is not a Scenario Outline' refusals on #188. All on read_path .../open-failure-from-its-icon/each-failure-s-row-shows-the-icon-of-how-far-its-fix-has-come in open_failure_from_its_icon_story.test.md, 2026-12-11 UTC. One at a time, each awaited: 04:47:47.5 story.new_scenario \"Each failure's row shows the icon of how far its fix has come\"; 04:47:54.6, 56.9, 59.2 three scenario.new_step (given/when/then with {failure}, {fix stage}, {colour}, {icon}); 04:48:00.8 scenario.make_outline {}; 04:48:13.9 scenario.new_example \"raised\" {...} worked. Then four PARALLEL calls in one message, not a graph.batch: 04:48:19.5 new_example \"fixing\", 04:48:21.8 \"fixed\", 04:48:24.3 \"reload\", 04:48:26.6 \"reinstall\" (each {failure, fix stage, colour, icon}). All four refused with \"StoryMapEditRefused ... is not a Scenario Outline ... (scenario.make_outline)\"; the first refusal came back at 04:48:22.8 while later calls were still going out. So concurrent new_example calls on an outline that exists and already has a row read it as no outline: a race in how concurrent edits to one file read the outline.",
+      "steps": [
+        {
+          "text": "Reproduce in a failing unit example (simultaneous_node_edits_spec or scenario_outline_edits_spec): make_outline, one new_example, then four new_example calls at once on threads; all four rows taken (overlay: cdd_architecture every-model-change-is-a-node-edit, file-text-kept-once; TDD Flow B)",
+          "state": "pending"
+        },
+        {
+          "text": "Find where a concurrent edit reads the scenario as no outline (a stale copy of the node or file, or the outline mark read from text not yet written) and fix it there",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched story model specs, commit with --only and push; report heavy specs touched",
+          "state": "pending"
+        }
+      ],
+      "robot": "Quill",
+      "waits_on_chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+      "title": "Parallel new_example calls on one outline are all taken"
+    },
+    {
+      "id": "5ff608c74851",
+      "text": "From lead 95015c6b, issue #190 (https://github.com/abd-works/abd-context-driven-delivery/issues/190). Failure in the chat bar: \"html could not write change 257 (new_screen on guidance-page) to harness/.context/ux/ux.json: html cannot write one JsonUxMap's own lines yet; the change waits in the log, and graph.synch writes it once html can\". From Scribe's ux-map.new_screen on harness/.context/ux/ux.json (session main, branch main); every new screen for the screens-by-their-panes work hits it. The message comes from harness/graph/persistent_node.py:1039 (the base node's fallback when a format has no writer for that node's own lines); the UX map's claude_design (html) node is JsonUxMap in cdd_guidance/practices/ux/model/claude_design/nodes.py. The lead runs graph.synch for change 257 after the restart.",
+      "steps": [
+        {
+          "text": "Failing example first: ux-map.new_screen with the html format active writes (or deliberately leaves alone, as a format with nothing to show may) the UX map's own lines instead of queueing the change (overlay: cdd_architecture edits-live-on-the-base-node, every-declared-format-has-an-adapter; TDD Flow B)",
+          "state": "pending"
+        },
+        {
+          "text": "Give JsonUxMap's html format its own-lines writer through the format's adapter (PersistentNode.rendered), not line handling of its own",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched UX model specs, commit with --only and push; report heavy specs touched (drawio_node_edits_heavy, project_story_canvas_heavy)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Easel",
+      "waits_on_chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+      "title": "The html format writes a UX map's own lines for a new screen"
+    }
+  ]
+}

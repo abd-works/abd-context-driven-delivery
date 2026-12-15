@@ -1,0 +1,136 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T18:45:44.530438+00:00",
+  "prompts": [
+    {
+      "id": "1032736f2259",
+      "text": "Split from card 300fb6bcbc31, its part 2 and its interruption. Since 4759b6a34 GraphBuild.run always reads in the server. Search every name for callers before deleting it, the specs and story tests included.\nDelete: harness/graph/graph_worker.py, idle_worker.py, and views_first.py where no caller is left; in graph_build.py _run_apart, WorkerBuild, HeldAnswer; KeptWorkerProcess in harness/agent_tools/worker_process.py; GraphReads.warm_worker, catch_up, read_landed, _landed_kept; SessionGraph._worker_warmed; PracticeReading's warm hook; the `put_off` answer in files_app/app/files/file-menu.ts if nothing sends it; changes_kept in practice_reading.py and graph.py, which no practice uses since 9e3202160 (check); their specs; with a decision record, harness/graph/.context/cdr/0008.\nKeep: the render worker and WorkerProcess, open_saved and SeedGraph (WholeCheck._opened in harness/graph/whole_check.py calls them), the saved graph file and its manifest, PutOffSave with once_written, PutOffReads unless Story tests gets a replacement, the rules batches, and what WholeCheck uses. Keep the examples of idle_worker_spec.py (10 fail on main) whose behaviour is still in use.\nAlso named outside harness/graph: watched_work.py (written_targets, stop_worker), server_watch.py (the sentence \"The graph's worker processes stand outside it.\"), harness/mcp/.context/module-context.md line 18, mcp-model.md line 327, build.stop_worker() in class_edit_behind_drawing_heavy_spec and class_edit_budgets_heavy_spec, space/session/session_graph.py, space/session/spec_support/kept_workers.py, whole_check.py, unsaved_graphs.py, graph_practices.py, graph_synch.py (apart=answers_a_chat()), board_tools_examples.py, call_outcomes.py, find_and_fix_performance_misses_story.test.py, the hold_work_to_performance_targets story files, performance_graph_heavy_spec.py. Push the server_watch.py and watched_work.py lines in a commit of their own and tell Story tests (a10626c3b18706af8), which also keeps harness/graph/seed_graph.py and GraphReads.open_saved, _open_seeded, _starts_from and _seed_differences. The Graph robot edits graph_reads.py and graph.py at the same time: push small commits.",
+      "steps": [
+        {
+          "text": "Reviewed before the first change: harness/graph and harness/mcp module-context.md, graph-populate-model.md, cdr 0001, 0003 and 0005, and every story that names the worker. They still describe a worker process: module-context.md lines 2 to 6 and 81, cdr 0001 and 0003 (cdr/0008 replaces both). Pushed, 31ca1a1ea: PracticeReading.changes_kept and Graph._changes_kept are gone. Stays: the put_off answer in file-menu.ts, since ChangedArtifact.put_off (space/session/validation/changed_artifact.py) still sends it; it has nothing to do with PutOffReads.",
+          "state": "done"
+        },
+        {
+          "text": "Pushed, b6e774e43: a session's graph no longer warms a kept worker or catches up after a start or a landed commit. Gone: GraphReads.warm_worker, catch_up, read_landed and their helpers; CheckoutCommits, landed_at, written_last_first; PracticeReading.warms_caches_with and Clean Engineering's own; BuildTask.warms and GraphBuild.warming; RULES_OF_READ_FILES_NOT_YET_RUN; SessionGraph._worker_warmed, _caught_up, _open_in_a_live_chat, _WORKER_WARMS; their examples, catch_up_after_restart_heavy_spec whole. Kept run_rules_batch_not_yet_run. The lead was told which of Story tests' code uses the worker; it agreed to step 4's changes there.",
+          "state": "done"
+        },
+        {
+          "text": "Pushed, 3eed534e8: nothing is read after a call answers any more. Gone: put_off_reads.py (PutOffReads, PUT_OFF_READINGS), GraphReads.read_later, read_put_off, save_caught_up, _saved_by_worker, tell_no_space, _read_now_or_later; SaveTurns and SaveGaveWay (a save gives way through BACKGROUND_RUNS.through alone); the put_off.stop calls in whole_check.py and session_graph.py; the halt before a server stops; no_space on WriteFailuresLogged and the session's graph; DDD's _settled. A graph not opened by names (the whole check's) reads every changed file a call needs before it answers. Specs gone: put_off_reads_spec, save_turns_spec, and the heavy specs node_load_after_restart, put_off_read_beside_call, edited_check_behind_catch_up. ddd_spec's whole_path count fixed (failing on main since 1ac2bf8c5). Graph module card and CDR 0005 amended. Kept PutOffSave with once_written.",
+          "state": "done"
+        },
+        {
+          "text": "The worker code is deleted (the lead's word, 2026-12-15: delete all of it, KeptWorkerProcess and WorkerBuild included, and build no check in a process of its own). Pushed: a5ec8c3cf and 4ce1636fc (the robot before); ea79934b4 (the worker and every production caller: graph_worker.py, idle_worker.py, files_touched.py, edited_nodes.py, kept_workers.py, KeptWorkerProcess and WorkerStopped; in graph_build.py WorkerBuild, BuildOrder, HeldAnswer, ChangedMeanwhile, SavedFileLinks and the worker's errors; GraphBuild keeps a plain revision count); f674124a5 (graph_reopened_spec, the two examples moved out of graph_worker_heavy_spec); 5b4d50e8f (the specs: worker examples gone; 4 worker heavy specs and story_test_runner_heavy_spec deleted; restart_hand_over becomes big_graph_save_heavy_spec); 5c8ceb5c0 (cdr/0008, with 0001 and 0003 marked superseded; the module cards and models updated). Kept: ViewsFirst and BuildTask.apart, still used for a chat's first whole read; its read of the rest now holds the graph's reads until it ends. 16 unit spec files green, 488 examples.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "The graph's worker code that nothing calls is gone"
+    },
+    {
+      "id": "5596f56e27ef",
+      "text": "Split from card 300fb6bcbc31, its parts 3, 4 and 5 and the step Story tests added. Parts 1 (views that answer from names alone) and 2 (a validate that names files, and session.file with cross_file, under 30 s) are dropped, and with them the e2e examples: the person, 2026-12-15, \"View and Validate looks done\". No e2e run belongs to this card. What is left: 1) graph.synch says which files it wrote (check first; Story tests saw it report files_written, so it may be done). 2) \"slow-call watch\" becomes \"server watch\" in the comments of graph_practices.py, graph_reads.py and put_off_reads.py. 3) Code nothing calls since the worker was deleted (card 1032736f2259): GraphPractices.take, takes_in_place, hold_file and places_trees; answered_graph.py and GraphChanges; SavedGraphFile.written_elsewhere and graph_file_written.py; SettledHeap.settle_new; the answers folder in graph_temp_folders; stale worker comments in changed_artifact_spec.py, board_tools_examples.py and graph_practices.py. Search every name for callers, specs and story tests included, before deleting. 4) Letting go of files not used for a while only if memory on the running server asks for it.",
+      "steps": [
+        {
+          "text": "1) graph.synch says which files it wrote (a637a3a08)",
+          "state": "done"
+        },
+        {
+          "text": "2) server watch in comments (views_first.py was the only one left)",
+          "state": "done"
+        },
+        {
+          "text": "3) Code nothing calls deleted, judge's 3 points done (315580b35): take, takes_in_place, hold_file, places_trees, AnsweredGraph, GraphChanges, written_elsewhere/held/copied_at/bytes_at, settle_new, 3 heavy worker specs, worker comments, unchanging docstring. Left: GraphTempFolders still sweeps old folders (nothing makes them now); PracticeRestore.changes and PracticeChanges used only by specs; many 'worker' comments and heavy specs remain (see report)",
+          "state": "done"
+        },
+        {
+          "text": "4) Letting go of files unused: not asked for (510 MB vs 500)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "Views and validates on a graph opened by names read only what they show"
+    },
+    {
+      "id": "979ae3c5dc7e",
+      "text": "Independent check of finished work on your own copy; change no product code. 1) Stories' card c74e2b8bd3a3, 1aa48a5ac: StoryNode.writes_edit_in gives the one answer for drawio and whiteboard drawings (a story's kind and actor and an increment's stories drawn again; nothing for a description, moved story tests, scenarios, steps, examples and backgrounds), and four drawn_in overrides were removed. Try a kind change, an actor change and an increment's story added on a real story map, and check the drawings against a fresh render; check no edit that drew before now draws nothing. 2) Graph clean-up's card 1032736f2259, ea79934b4 and f674124a5: the graph worker deleted with its production callers. Search every deleted name in .py, .ts and .md (leave out .sessions and logs) for a caller left; check the render worker and WorkerProcess, open_saved and SeedGraph are kept. The specs graph_build_spec, graph_reads_spec, names_first_spec, node_lines_spec and views_first_spec are known to fail until Graph clean-up's next commits: report them only if still failing at its last commit. Run the touched unit specs. Report accept or send back per card, faults grouped by cause, with what reproduces each.",
+      "steps": [
+        {
+          "text": "Set up scratch worktree",
+          "state": "done"
+        },
+        {
+          "text": "Check card c74e2b8bd3a3 (writes_edit_in): accept",
+          "state": "done"
+        },
+        {
+          "text": "Check card 1032736f2259 (graph worker deletion): accept with stale references found",
+          "state": "done"
+        },
+        {
+          "text": "Run touched unit specs, remove worktree, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 2",
+      "title": "Check story map drawings for kind and actor, and the worker deletion"
+    },
+    {
+      "id": "f88d4208485f",
+      "text": "Independent check of finished work on your own copy; change no product code. Graph's card 0b14034d3d3b, b27afdbb8 (harness/graph/links_to_removed.py, persistent_node.py, node_links.py): removing any node takes out every link to it and to each node under it, in any practice, in the same edit, through each holder's own unlink tool; a refused removal puts every link back; a UX screen a nav component links is now removed instead of refused. Try across at least three practices: a scenario removed whose steps a UX screen links; a DDD aggregate removed with its classes that scenario steps link; a screen a nav component links; a removal refused partway (an aggregate's only root) and check every link is back and every file unchanged. Check each holding file is written in every active format and the change log holds each unlink. Known not covered: the UX When/Then pair (waits on the person) and links the graph works out rather than ones a file writes. Run the touched unit specs. Report accept or send back, faults grouped by cause, with what reproduces each.",
+      "steps": [
+        {
+          "text": "Make scratch worktree and read the commit",
+          "state": "done"
+        },
+        {
+          "text": "Run touched unit specs: links_to_removed_spec 11/11 pass",
+          "state": "done"
+        },
+        {
+          "text": "Tried scenario, DDD aggregate/class, UX screen+nav, refused and forced-failed removals: all hold",
+          "state": "done"
+        },
+        {
+          "text": "Report verdict, worktree removed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Nothing to review: this card was Judge 1's independent check of the link removal work, and a judge changes no code, so no commit carries this card's id. Its findings are already placed: the shortened UX json fault is on the Backlog, and the screen's and control's step links that still name removed steps are on the Graph robot's card with the UX When/Then pair. References: git log --grep f88d4208485f (empty); b27afdbb8 was what it checked.",
+          "state": "done",
+          "title": "Nothing to review: a judge's check changes no code"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 1",
+      "title": "Check a removed node takes its links with it"
+    },
+    {
+      "id": "1c70c19af720",
+      "text": "Independent check of finished work on your own copy; change no product code. Graph clean-up's card 1032736f2259, its last commits 5b4d50e8f (specs no longer drive a graph worker) and 5c8ceb5c0 (decision record 0008, 0001 and 0003 superseded, module cards and models). Check: no spec example was deleted whose behaviour is still in use (it deleted views_first_spec examples expecting an edit answered while the rest of a first whole read ran, and graph_reads_spec's example of checks joined to a refresh: confirm the runtime really holds calls there since 4759b6a34, so the examples tested only the fake); ViewsFirst and the apart flag are kept and still used; a failed build marks the graph stale; graph_reads_spec, views_first_spec, node_lines_spec, names_first_spec and the other 12 touched spec files pass at origin/main; the module cards and CDR 0008 describe what the code does. Report accept or send back, faults grouped by cause, with what reproduces each.",
+      "steps": [
+        {
+          "text": "Read the two commits and the deleted examples",
+          "state": "in_progress"
+        },
+        {
+          "text": "Check ViewsFirst, apart flag, stale on failed build, held calls in runtime",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched specs in scratch worktree",
+          "state": "pending"
+        },
+        {
+          "text": "Check module cards and CDR 0008 against code; report",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 2",
+      "title": "Check the rest of the graph worker deletion"
+    }
+  ]
+}

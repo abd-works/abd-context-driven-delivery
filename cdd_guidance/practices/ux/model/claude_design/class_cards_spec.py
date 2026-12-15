@@ -83,8 +83,11 @@ with description("the class cards of the classes a story's steps name, written f
     with it("should title the card with the class's name and its stereotypes, without the bold marks"):
         expect(self.cards[_CART]["title"]).to(equal("Cart «Aggregate Root» «Entity»"))
 
-    with it("should show the class's description as its language, without its bold and italic marks, keeping its bullets"):
-        expect(self.cards[_CART]["language"]).to(equal("The Cart is the books a customer means to buy.\n- Lines. The Cart adds a CartLine for each book."))
+    with it("should show a description with no Summary or Language heading as its language, without its italic marks, keeping its bullets and each bullet's bold topic"):
+        expect(self.cards[_CART]["language"]).to(equal("The Cart is the books a customer means to buy.\n- **Lines.** The Cart adds a CartLine for each book."))
+
+    with it("should hold no summary for a description with no Summary or Language heading"):
+        expect(self.cards[_CART]["summary"]).to(equal(""))
 
     with it("should hold each concept with its members, each member with the lines set in under it, tabs as spaces"):
         expect(self.cards[_CART]["sections"]).to(equal([
@@ -193,3 +196,47 @@ with description("the class cards of a word two steps link to Cart and a third s
 
     with it("should open no card from a step that says the word without a link"):
         expect(self.cards.links_of(self.steps[3])).to(equal([]))
+
+
+_SUMMARISED_MODEL = """# Domain Model - Shop
+
+## Shop | custom
+
+### Cart
+
+#### Cart <<Aggregate Root>> <<Entity>>
+
+The *Cart* is the books a customer means to buy. It starts as a draft.
+
+It is placed once the customer pays.
+
+**Summary**
+- Holds the books
+- Prices the order
+
+Works with *CartLine*.
+
+**Language**
+- **Lines.** The Cart adds a *CartLine* for each book.
+- **Draft.** A Cart is a draft until it is placed.
+
+------
++ cartId: CartId
+"""
+
+
+with description("the class card of a class whose description is written with a Summary and a Language heading") as self:
+    with before.all:
+        fixture = RuleFixture(Stories, {".context/domain-model.md": _SUMMARISED_MODEL, ".context/story-map.md": _STORY_MAP,
+                                        "story_tests/fill_cart_story.test.md": _SCENARIOS}, beside=(Ddd,))
+        graph = fixture.practice.reading.graph
+        self.card = ClassCards(graph).read(StoryTree.of_graph(graph).every_step()).shown()[_CART]
+
+    with it("should hold as its summary every line above the Language heading, a paragraph or bullet to a line, without the Summary heading"):
+        expect(self.card["summary"]).to(equal(
+            "The Cart is the books a customer means to buy. It starts as a draft.\nIt is placed once the customer pays.\n"
+            "- Holds the books\n- Prices the order\nWorks with CartLine."))
+
+    with it("should hold as its language the bullets below the Language heading, each with its bold topic"):
+        expect(self.card["language"]).to(equal(
+            "- **Lines.** The Cart adds a CartLine for each book.\n- **Draft.** A Cart is a draft until it is placed."))

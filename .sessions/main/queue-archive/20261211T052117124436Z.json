@@ -1,0 +1,49 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:17.124436+00:00",
+  "prompts": [
+    {
+      "id": "3ba17210fba2",
+      "text": "Comment 4d62228c on 'The board did not load' (Check CDD Server And Apps In Chat Bar \u203a Open Failure From Its Icon): a failure's text is the failure icon's tooltip, not a message beside the panes. Pressing the icon opens a list to the right, one column like the validation report, the most recent failure on top, each row one failure with its status; a failure not yet sent (not sent automatically) can be sent from its row.",
+      "steps": [
+        {
+          "text": "Overlays: none (scenarios). Read open_failure_from_its_icon_story.test.md (5 scenarios, every one says the failure message shows beside the panes, with Fix and \u2715) and show_failure_icon_in_status_row_story.test.md (3; the Pulse one opens 'the failure'). ux.json links only Show Failure Icon's first two scenarios (steps 2, 3, 3/1), whose paths stay. Neither story has domain or server story specs. Vocabulary from List Every Error From Error Icon: red raised (not sent), yellow sent/fixing, green fixed",
+          "state": "done"
+        },
+        {
+          "text": "Open Failure From Its Icon rewritten through node tools (uncommitted): 4 scenarios reworded and renamed, 1 new ('Send a failure to the chat from its row'). The story map's description of the story now holds the 4d62228c request as well (after e0e3aa50 repaired the map). Show Failure Icon In Status Row: the tooltip And line went in under step-3 of the red and the yellow scenarios. Then the graph build stopped with NoStepPair, because ux.json's pair for those When steps does not name the new Then (sent to e0e3aa50 as urgent; no hand edit). BLOCKED on e0e3aa50 until the graph builds again. Waiting: screen.set_interaction_pair for both pairs; the Pulse scenario's tooltip line; Pulse step-4 renamed to 'the Person opens the fix panel from its failure icon'. BLOCKED on e0e3aa50 card 49f94b25d9f3: the scenarios file's Domain terms and Evidence, which still say 'failure message', since story.edit_description may be used only on .context/story-map.md.",
+          "state": "in_progress"
+        },
+        {
+          "text": "Validate stories-scenarios on the two changed files; no domain or server story specs exist for these stories",
+          "state": "pending"
+        },
+        {
+          "text": "Tell the lead which steps changed, so Mockup draws the tooltip and the failure list",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person rejected review step 7 of d9042445a2e6 ('wrong, see my comments'). Write Show Failure Icon In Status Row and Open Failure From Its Icon from all their failure comments together. 82a7fca7: the failure icon sits in the top right corner of the screen and behaves as the chat UI's error handling does. 51fdd3f1: the icon pulses and changes colour. b91fcf85: the app's dot turns yellow while it starts. 7456184e: nothing shows until the error widget is opened. 4d62228c: the tooltip and the list. 034b31c6: root cause and context in the right-hand fix panel. Lead's answers: an open list stays open when a failure arrives, the new row on top and the icon pulsing; no dismissing rows. Planned once the graph builds (the calls are in hand). Show Failure Icon: rename the red and yellow step-3 to 'the failure icon shows in red (yellow) in the top right corner of the screen'; add a But to the red scenario, 'no fix panel shows until the Person opens it'; Pulse step-4 becomes 'the Person opens the fix panel from its failure icon'. Open Failure: every 'failure list' becomes 'fix panel' (step.rename on about 12 steps); a new scenario 'A new failure goes on top of the open fix panel' (the panel stays open, the new row on top in red, the icon pulses). Then set ux.json's pairs again with screen.set_interaction_pair.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-10, on Mockup [a9bb288dec97]: \"error stuff disappeared from the screens\". The cause: ux.json now pairs none of the Open Failure From Its Icon steps to a screen state. It names that story once, with no 'fix panel' or 'failure list' step left, so every scenario shows the plain chat bar with no failure icon, tooltip or panel. Pair each step of every Open Failure From Its Icon scenario, and of Show Failure Icon In Status Row, to its screen state again with screen.set_interaction_pair (the red, yellow and green icon, the tooltip, and the fix panel open with its rows). If InteractionNotFound comes back, send it to e0e3aa50 with the exact call and wait for the fix. Then tell Mockup to re-render.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Chat e0e3aa50 has shipped the fixes. When Scribe restarts:\n- send the yellow screen.set_interaction_pair again (the red one was sent before Scribe stopped);\n- take out the duplicate interaction \"the chat bar shows its status row\" in ux.json, where two interactions share one path;\n- tell e0e3aa50, through the lead, what each call answers.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Failure dashboard rewrite (Scribe, 2026-12-10, uncommitted, paused for card 9c7906137067). DONE through node tools. Show Failure Icon In Status Row: red and yellow step-3 say 'with no words beside it'; their tooltip And lines removed, each scenario gains 'When the Person points at the ++failure icon++ / Then the failure icon's tooltip says \"The Story UI did not open\"' (step-4, step-5); the red But says no ++failure dashboard++ shows until opened; Pulse: 'it changes from yellow to red, still with no words beside it' (the count of 2 dropped as words), its tooltip line removed, step-4 'the Person opens the ++failure dashboard++ from the ++failure icon++', step-5 gains And 'the failure dashboard lists \"The board did not load\" on top with the red \u25b2 raised icon, above \"The Story UI did not open\" with the yellow \u22ef fixing icon'. Open Failure From Its Icon: every 'fix panel' is now 'failure dashboard' (6 scenarios renamed); each row shows its status icon (red \u25b2 raised, yellow \u22ef fixing), full text, context and root cause; new Scenario Outline 'Each failure's row shows the icon of how far its fix has come' with the row 'raised' (red \u25b2 raised). Blue taken from List Every Error From Error Icon (reload and reinstall). STILL TO DO: rows fixing (yellow \u22ef fixing), fixed (green \u2713 fixed, The board did not load), reload (blue \u21bb reload the page), reinstall (blue \u2b07 reinstall CDD): scenario.new_example refused the 2nd to 5th with 'is not a Scenario Outline ... make it one first' though the file shows the outline heading and the first row (make_outline then new_example in one run); graph.refresh of the file still running after 4 minutes. Then: Domain terms and Evidence still say 'failure message' (blocked, card 49f94b25d9f3); ux.json pairs with screen.set_interaction_pair on the folded screen (after 9c7906137067); validate stories-scenarios and ux-mockup; report to the lead.",
+          "state": "pending",
+          "title": "Rewrite the failure scenarios as an icon with no text that opens a failure dashboard"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "waits_on_chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+      "title": "Pair the failure icon's steps to their screens"
+    }
+  ]
+}

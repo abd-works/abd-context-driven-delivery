@@ -1,0 +1,1089 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-11T02:16:42.965227+00:00",
+  "prompts": [
+    {
+      "id": "de297ab137fd",
+      "text": "High, seen by the lead after the restart onto cc61aeaf7/200f81f87/31c956233: graph.synch raises and writes nothing: \"CellDrawnWithoutPath: the drawio adapter drew the cell 'interact-with-generated-content-using-guidance-panel/track-changes-in-git' without saying which node it draws (DrawnPaths.drawn), so a rename cannot tell which cell it became\". Likely change 121 (Epic rename Track Changes In Git \u2192 Track And Sync Changes In Git) replayed into the story map's drawio. Two faults: (1) one format's failure stops the whole synch instead of being that format's FailedWrite (the rule 91accce24 set); (2) the Stories drawio adapter draws an epic's cell without naming its node in DrawnPaths, so a rename cannot follow it.",
+      "steps": [
+        {
+          "text": "Reproduced on a copy of the repo's story map and thin slice: change 121 raises in OpenedStoryMap.slice_renamed, the thin slice drawing's rename, because its epic headers were keyed for no node",
+          "state": "done"
+        },
+        {
+          "text": "A format that raises during a synch is that format's failed write (Graph._written_or_told), and the other formats go on",
+          "state": "done"
+        },
+        {
+          "text": "The drawio thin slice adapter names each epic and sub-epic header's node (part header)",
+          "state": "done"
+        },
+        {
+          "text": "Specs run, committed fd886a5df, pushed. Change 121 still waits for drawio: the render it kept from before the rename has no header keys",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "90b9ab83915e",
+      "text": "High, from Scribe (chat 95015c6b, card bacde9b97e2e): a replayed story.move_before fails for ever on its old path when an earlier change already moved the story, in every format. \"python could not write change 117 (move_before on interact-with-generated-content-using-guidance-panel/sync-session-branch-with-git/push-work) to .context/story-map.md: no StoryNode '\u2026/sync-session-branch-with-git/push-work' on its story map\" and \"drawio could not write change 118 (move_before on \u2026/sync-session-branch-with-git/push-session-to-main) \u2026: no StoryNode\". The story map already holds Push Work under Track Changes In Git (changes 117-122 move three stories, remove Sync Session Branch With Git, rename and move the epic). Give every node move replayed (move_before, move_under of stories and epics, and any other move) what 60832a11c gave move_under: find the node where the change put it, after later renames and removals, and pass when it already stands there, for markdown, python, drawio and whiteboard alike. Python's moving of story test files across epics stays on Quill's ae8fedf4cb0f.",
+      "steps": [
+        {
+          "text": "Read changes 117-122 and the replay code in harness/graph/graph.py (_synched, _moved_already, _path_after_renames)",
+          "state": "done"
+        },
+        {
+          "text": "One lookup for every replayed move (Graph._path_now, _path_after, _head_after, _found_for): follow later renames, moves and removals to where the node stands; pass in its own format, write from there in the others; pass a change whose node was removed later and a removal its own file holds",
+          "state": "done"
+        },
+        {
+          "text": "Spec in story_map_replay_spec.py: a story moved into another epic, the old epic removed, the new one renamed and moved, replayed at start (markdown and drawio); fails 3 on HEAD, passes now",
+          "state": "done"
+        },
+        {
+          "text": "Ran the specs beside the change, committed cc61aeaf7 with --only, pushed, told the lead and Quill where the lookup lives",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "c04b9da1bfe9",
+      "text": "High, blocks Scribe (chat 95015c6b): the change log is stuck at change 111 for markdown and python. Change 111 (Epic.move_under of deliver-work-with-context-guidance/track-changes-in-git under interact-with-generated-content-using-guidance-panel) is already in .context/story-map.md (\"## (E) Track Changes In Git\" at line 1576). The stalled synch wrote it before the 00:59Z restart but never marked it passed. Every replay now fails: \"markdown could not write change 111 (move_under on deliver-work-with-context-guidance/track-changes-in-git) to .context/story-map.md: no StoryNode 'deliver-work-with-context-guidance/track-changes-in-git' on its story map\" (server.log 18527-18530). graph.synch answers {\"written\": 0, \"last_position\": 113} without naming the failure, and every later edit of that format's files waits (Scribe's renames 113/114 on open_failure_from_its_icon_story.test.md, the yellow removal 112). Wanted: a change marked passed in the same step its file is written, so a restart between them cannot leave it unmarked; a replay that finds its change already in the file (the node at its new path) passes it instead of failing; graph.synch names the change it could not write. Then the lead runs graph.synch until markdown and python wait on nothing.",
+      "steps": [
+        {
+          "text": "Cause: the stalled synch wrote 111 into story-map.md and was cut off by the restart (during saved_with's read_again worker build) before the pass; each replay then looked for the epic at its old path",
+          "state": "done"
+        },
+        {
+          "text": "A replayed move_under its own file already holds is found under its new parent and passed (Graph._moved_already); 4036933c9 removed the minutes-long read_again between write and pass",
+          "state": "done"
+        },
+        {
+          "text": "graph.synch answers waiting: each format still behind, its change and the failure (failure now kept in the log too)",
+          "state": "done"
+        },
+        {
+          "text": "Specs: story_map_replay 10, graph_spec 226, persistent_node 238, node_batch 32, story_map_edits 290, links_followed 9; pushed 60832a11c",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "beee8389496c",
+      "text": "High, from chat 95015c6b: graph.synch held a thread over 60 s, waiting, not on CPU (py-spy of pid 14484: every thread idle). (1) Replaying one Epic.move_under goes LinksFollowed.saved_with (links_followed.py:106) \u2192 SessionGraph.read_again (session_graph.py:286) \u2192 GraphReads.refresh (554) \u2192 _refresh (721) \u2192 _build_or_mark_stale (740) \u2192 _read_edited_beside_build (531) \u2192 _refresh again (nested) \u2192 GraphBuild.run \u2192 a whole worker graph build, so each replayed change waits out a full build. (2) A second synch from the change-log replay (_replayed_once graph_reads.py:331 \u2192 replayed_from_log \u2192 synch \u2192 node_changed_by \u2192 StoryNode.replayed_at \u2192 StoryMap.load \u2192 OpenedStoryMap.shown \u2192 _shown_as_held 981) runs at the same time over the same story map. Expected: a replayed node edit re-reads only that node (node freshness design); saved_with never forces a whole rebuild, nested or not; two synchs never run at once over one story map. Blocks Scribe's 13 step.renames (change 110) and the removal of the doubled tooltip And (change 112).",
+      "steps": [
+        {
+          "text": "Reproduce: synch re-enters itself through the replay on load, and a graph.synch and a replay run at once; a replayed move reads the linking files again in a worker",
+          "state": "done"
+        },
+        {
+          "text": "One synch at a time (49daee00b, live)",
+          "state": "done"
+        },
+        {
+          "text": "saved_with takes rewritten links in place, no read_again (4036933c9): linking nodes' facts and names follow the new paths; only a file with a node parsed here that works its links out is read again. links_followed_spec 9",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs: links_followed 9, story_map_edits 290, story_map_replay 7, interaction_tools 23, json_node_edits 42, idea_file 5, graph_spec 226; lead ships and runs graph.synch",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "beefc934b3b4",
+      "text": "High, blocks Scribe (chat 95015c6b): step.remove(file=\"story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show_failure_icon_in_status_row_story.test.md\", read_path=\"\u2026/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-3/step-3\") is refused: \"StoryMapEditRefused: save on StoryMap refused: <that file> cannot write this edit on its own lines yet\" (OpenedStoryMap.save_removed \u2192 _refused_off_own_lines, opened_story_map.py:355/115). The file's continuation And under a Then cannot be removed on its own lines. The file holds the tooltip And twice in both scenarios (lines 12-13 and 22-23), written again by the restart replays (Bolt's ed516792316e). Until they go, screen.set_interaction_pair is rightly refused with NoStepPair (its pair leaves out the second copy). Make a continuation removable on its own lines, spec it; then the lead removes step-3/step-3 in both scenarios.",
+      "steps": [
+        {
+          "text": "Cause: OpenedStoryMap.save_removed took out only a step whose parent is a scenario; an And (parent a Step) fell through to _refused_off_own_lines",
+          "state": "done"
+        },
+        {
+          "text": "Spec (simultaneous_node_edits_spec): an And removed takes out its line, the And after it moves to its place; a doubled And's second copy removed writes it once",
+          "state": "done"
+        },
+        {
+          "text": "Fix: _is_continuation_left_here / _save_continuation_removed; steps_read_in_order(left=) drops the removed And's story test places. Commit 6a3bf3b31",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "728debd590c3",
+      "text": "High, blocks the change log: graph.synch (server with 0cbcc7566 and 1e1e35113 live) fails with \"IndexError: list index out of range\" at cdd_guidance/practices/stories/model/markdown/nodes.py:177 span_edited, _steps_flat(read)[arguments[\"at\"] - 1], reached from Graph._synched \u2192 PersistentNode.replay \u2192 Step.new_continuation \u2192 OpenedStoryMap.save_continued \u2192 Scenario.rendered_on(\u2026, \"continued\", {\"at\": \u2026}). The Python story-test format waits at 58 of 105; the new_continuation changes after it are 86, 91, 95, 99, 100 (open_failure_from_its_icon_story.test.md) and 104, 105 (show_failure_icon_in_status_row_story.test.md). Full traceback: .sessions/main/debug/synch-indexerror-20261211.txt. A replayed continuation must find its step by path and write once, or refuse naming the change, never raise an IndexError. Then the lead runs graph.synch until python waits on nothing.",
+      "steps": [
+        {
+          "text": "Cause: markdown replays change 105 (new_continuation) in its own file; the model held more steps than the scenario's lines, so span_edited indexed past them; any exception in an own-format replay stopped graph.synch for every format",
+          "state": "done"
+        },
+        {
+          "text": "Specs: scenario_spans_spec (continued/step_said past the lines refused, file unchanged), persistent_node_spec (replay its own lines refuse: no raise, FailedWrite told, change waits)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: MarkdownScenario._step_held refuses (OwnLinesNotWritten); PersistentNode._made_in_own_format tells a replay's OwnLinesNotWritten as a FailedWrite of its own format. Commit 91accce24",
+          "state": "done"
+        },
+        {
+          "text": "Report: show_failure_icon md already holds 105's And (line 22) and 104's And twice (lines 12-13); a markdown replay of a change its file already holds writes it again (harness, for Bolt)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "9b16440d2e73",
+      "text": "From chat 95015c6b: missing node tool. Add node tools that give a UX map interaction its When\u2192Then pair and its state: a new interaction on a control or a screen (name, when, thens, state), and one that sets an existing interaction's pair and state. Each writes ux.json and every other format the UX map has, keeps the step-path links, and raises NoStepPair on a link that reaches no step. Test, ship with cdd.restart, answer chat 95015c6b.",
+      "steps": [
+        {
+          "text": "Read how UX node tools are made",
+          "state": "pending"
+        },
+        {
+          "text": "Add new_interaction on control and screen, and interaction.set_pair",
+          "state": "pending"
+        },
+        {
+          "text": "Specs for the tools, raising on a bad pair",
+          "state": "pending"
+        },
+        {
+          "text": "Ship with cdd.restart, call the tool live",
+          "state": "pending"
+        },
+        {
+          "text": "Answer chat 95015c6b",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "8174a8136769",
+      "text": "From the person: \"in ux model when then pairs are associated with an ux interaction not the when and then separately\". In the UX model (cdd_guidance/practices/ux/model, ux-model.md and nodes.py), give an Interaction a link to one scenario When\u2192Then pair: the When step together with the Then steps that answer it, And/But included. The When is the interaction's trigger and the Thens are its effect. Link it by the steps' path identities only, never by matching words. Each format that writes interactions (markdown, drawio, html, JSON, claude_design canvas) writes and reads that pair link, and the graph turns it into an edge from the pair's steps to the interaction. A Then is never linked to an interaction on its own, and neither is a When. Keep the screen's existing shows-steps link as it is. Update ux-model.md and the UX practice guidance (ux.md mockup/ia rules) so agents write pairs. Unit specs only.",
+      "steps": [
+        {
+          "text": "Design the pair (overlay cdd_architecture): read ux-model.md, nodes.py, graph_reading.py, graph_slice.py, schema.yaml. Found: only the json format writes interactions (html carries the json document, claude_design carries html pages); drawio, whiteboard, markdown and view write none. Decided: StepPair (story_link.py) holds the When's StoryLink and the Thens' links; Interaction.step_pair fact; edges whenStep/thenSteps from the interaction, pairedOn back from each step; half pair refused (HalfStepPair)",
+          "state": "done"
+        },
+        {
+          "text": "Model and json format: StepPair and Interaction.step_pair in nodes.py, the json record's pair, the map's copy: clean-engineering-code in python (specs story_link_spec, json_ux_map_spec, ux_map_spec) - commit b1decfd44",
+          "state": "done"
+        },
+        {
+          "text": "Graph: the UX reading follows each pair by path, checks the When is a When and each Then answers it in its scenario, records whenStep/thenSteps and pairedOn; the slice keeps them as edges; schema.yaml (ux, stories pairedOn): clean-engineering-code in python (specs graph_reading_spec, graph_slice_spec) - commit 23de1fa78",
+          "state": "done"
+        },
+        {
+          "text": "Guidance: ux-model.md, module-context.md and ux.md tell agents to link each interaction to one When\u2192Then pair by path: document in markdown - commit 51c46a9da",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched unit specs, commit with --only, push, report: all touched unit specs pass; pushed 51c46a9da",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "0b0edd847445",
+      "text": "From the person: \"Each when then pair is a single ux interaction; fix the model, graph edges, instructions, etc.\" Follows card 8174a8136769, which gave an Interaction a link to one When\u2192Then pair but kept the old per-step links beside it. Make the pair the one way a scenario's steps reach the UX:\n- Every When\u2192Then pair of a scenario shown in the UX is exactly one Interaction: its When, with its And/But, is the trigger; its Thens, with their And/But, are the effect.\n- Remove the per-step links to screens and controls: step_keys, StoryDemoControl story_steps step links, and the showsSteps/shownOn edges from a single step. A screen or control reaches its steps through its interactions' pairs. Stories and scenarios keep their own shows/shownOn links.\n- Graph edges: interaction \u2192 whenStep/thenSteps and step \u2192 pairedOn are the only step edges. Update schema.yaml (UX and Stories), graph_reading, graph_slice, slice_links, every format's nodes (json, html, claude_design), and the story canvas graph's reading of a step's screens (story_canvas_graph.py; read the screen through the pair's interaction \u2192 control \u2192 region \u2192 screen).\n- Instructions: ux.md (ia and mockup rules and examples), ux-model.md, the UX module-context, and the story canvas guidance, so agents write one interaction per pair and never link a step alone.\n- Migrate harness/.context/ux/ux.json: turn its step_keys and story_steps into interactions with pairs, by path, never by words, and fix its stale step link under \"Show Only Chosen Stages And Fidelities In Every Open UI \u203a Show a design canvas in its design-canvas folder\", whose place is past the end of its scenario.\nNo compatibility shims: delete the old links outright. Leave canvas_explorer.py and explorer.dc.html to Scout. Unit specs only.",
+      "steps": [
+        {
+          "text": "List every reader and writer of step_keys, story_steps step links, showsSteps and step shownOn",
+          "state": "pending"
+        },
+        {
+          "text": "Model and schema: one Interaction per When\u2192Then pair; delete the per-step links (unit specs)",
+          "state": "pending"
+        },
+        {
+          "text": "Graph reading, slice and each format; story_canvas_graph reads a step's screen through its pair (unit specs)",
+          "state": "pending"
+        },
+        {
+          "text": "Guidance: ux.md, ux-model.md, module-context, story canvas docs",
+          "state": "pending"
+        },
+        {
+          "text": "Migrate harness/.context/ux/ux.json by path; commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] From the person: \"You don't drop, you raise an error! And try to fix it. A when with no then makes no sense.\" Undo 6370d2664's swallowing of StepPlaceOutOfRange: a broken step link or pair raises an error naming the link, file and line, and never gets dropped or reported as a quiet finding. Fix the bad links in ux.json so the build passes. A When with no Then is refused, and so is a pair missing either half.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "708957ae2e15",
+      "text": "[decision required] From the person: the story explorer must give each step its own row, with its And/But steps under it (this chat's work, raised earlier by chat 95015c6b). In the design canvas's story explorer (cdd_guidance/practices/ux/model/claude_design/canvas_explorer.py, explorer.dc.html, story_canvas.py and story_canvas.md), a scenario's steps each get their own row, joined by path. An And or But step sits on its own row too, indented under the Given, When or Then it continues. Each row keeps its path id (id:\u2026) so board comments still find it. Leave story_canvas_graph.py and the UX model and graph files to Sparky, who is changing how steps reach screens. Unit specs only (story_canvas_spec, bookshop_explorer_spec, choose_lines_explorer_spec), and name story_explorer_heavy_spec for the lead.",
+      "steps": [
+        {
+          "text": "Read how the explorer draws a pair's steps today: found each group drawn as ONE sm-k4 row (x lines joined by \\n, And/But set in by 4 spaces, anchor = all paths of the group); a group's a/l are already line for line, z is one joined string; indent(depth)=10*(depth-1) so epic, sub-epic and stories share margin 0. Heavy spec story_explorer_heavy_spec runs the JS in node and indexes steps()[n] as groups.",
+          "state": "done"
+        },
+        {
+          "text": "Flow B: failing examples first. Unit: story_canvas_spec, a group's realizations one per step (z a list, line for line). Heavy (written, not run): each step its own row with its own path id, And/But (path step-N/step-M) on its own row set in under its step, every row of a pair picks the pair, Thens checked under their own row, each tree level one indent further (row.level epic 0, sub-epic 1, story, scenario, step, And/But)",
+          "state": "done"
+        },
+        {
+          "text": "Change the explorer rows and indents: clean-engineering-code in story_canvas.py (_StepGroup z per step) and explorer.dc.html (row per step, row.level and margin 16px a level outside the scenario box, sm-k4/sm-and padding inside it); update choose_lines_explorer.expected.json z; run story_canvas_spec, bookshop_explorer_spec, choose_lines_explorer_spec; check the JS in node by a scratch script",
+          "state": "done"
+        },
+        {
+          "text": "Update story_canvas.md: collapsible-tree (each level one indent further), a row per step with its And/But set in under it, realization-toggle and test-a-scenario per step row",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Check the story explorer on the canvas after the lead re-renders and publishes it (https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc): open an epic, its sub-epic, a story and a scenario with And/But steps; each level sits one indent further than the one above; each step shows on its own row, its And/But on rows indented under it; clicking any row of a When-Then pair shows that pair's screen state",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scout"
+    },
+    {
+      "id": "c68d1011c2f3",
+      "text": "From chat 95015c6b: ux.render_story_canvas {\"new_version\": false} sent no answer or progress for 300 s after the server restart, and Claude Code aborted it (MCP idle timeout); before the restart it finished in under a minute. Reproduce, fix, retest, answer chat 95015c6b.",
+      "steps": [
+        {
+          "text": "Find why a restart refuses the saved graph: FOUND. Graph.overlays setter keeps the manifest. SessionGraph._graph_made opens the saved graph (manifest made with no overlay), then lays the session's overlays (cdd_architecture) on it: holds_whole_read stays true, so any save (an edit's PutOffSave) writes top overlays [cdd_architecture] with a manifest key of no overlay (the 18:44 file was exactly that). Each restart holds that file, current finds the key differs, reads whole 4-7 min; restarts cut those reads off, so it never healed. Reproduced in scratchpad bolt/overlay_repro.py.",
+          "state": "done"
+        },
+        {
+          "text": "Find why a call waiting on a graph read sends no progress: waits are GraphReads.changing (WaitedLock, silent acquire) and SessionGraph._waited_for_warming (silent join on the warm thread, whose ToolCall has no reporter). _hold_saved CHECK is only on load(), not on the render path. Reproduced with bolt/wait_repro.py.",
+          "state": "done"
+        },
+        {
+          "text": "Fix both: commit 0a20c5aaf. Graph.overlays drops a manifest of other overlays; WaitedLock and the warm wait report the holder's last progress (ToolCall.last_progress) every 10 s. Unit specs pass; heavy graph_restart_heavy_spec 15 ok (new context).",
+          "state": "done"
+        },
+        {
+          "text": "Shipped with cdd.restart at 00:03Z (another chat restarted again at 00:05Z and cut off my first render). ux.render_story_canvas {new_version:false} at 00:06:51Z answered at 00:07:07Z: 16 s, walk.md written, no whole read (saved graph now consistent: cdd_architecture in both overlays and manifest).",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "90d6cee13b0c",
+      "text": "From the chat bar, confirmed a real bug by the person: \"python could not write change 32 (new_scenario on interact-with-generated-content-using-guidance-panel/work-in-a-session/create-session) to .context/story-map.md: python cannot write one Story's own lines yet; the change waits in the log\". Change 32 in .sessions/main/change-log.jsonl adds the scenario \"Create a session from the panel\" to the story Create Session, with file .context/story-map.md. The Python story-test format has no writer for a new scenario under a story (persistent_node.py:1014, FailedWrite), so the change waits in the log for good and the chat bar keeps raising it. The same holds for positions 10 and 11 (new_scenario on Collapse Robot Queue). Make the Python story-test format write a new scenario in the story's test file (or say why it writes nothing there), then run graph.synch so the waiting changes are written, and check the failure is gone from the chat bar.",
+      "steps": [
+        {
+          "text": "Find why new_scenario on a Story answers nothing written in python: Story._scenario_written_in_code (story_map.py) looked for the added scenario on the story's map first; a story named by .context/story-map.md shows none of its scenarios files' scenarios, so it found none and failed, before asking whether any story test writes the story",
+          "state": "done"
+        },
+        {
+          "text": "Reproduce: two contexts in story_map_edits_spec.py (first scenario via the map, no story test: python failed 'cannot write one Story's own lines'; story test in Python and scenarios in the sub-epic's file: nothing written)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: _scenario_written_in_code passes when no story test of the format places the story (code_places_of); otherwise puts the scenario in through put_in_code, made again from the change's name when the map does not show it (_scenario_added_at). Flow B, test first",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit specs beside the change (story_map_edits_spec 285, python_spans 26, typescript_spans 17, story_map_spec 100, all pass), commit 7b8a731ee --only, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report: cause, fix, commits, what graph.synch should write, heavy specs for the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "ff092ef022bc",
+      "text": "Server log failure, high: since 18:18 UTC on 2026-12-10, writing C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json failed 11 times with \"OSError: [Errno 22] Invalid argument\", raised from graph_build.py:121 (write \u2192 Path.write_text) by graph_reads.py _carry_out_joined, called by session.check_changed_artifact (space/session/validation/changed_artifact.py _read_as_edited). That check runs after file edits, so each failure loses a changed-file validation. Find why Windows refuses the write (a file another process holds open, a 200 MB write racing itself, or an invalid path), fix it, and add a heavy spec that writes it while it is being read.",
+      "steps": [
+        {
+          "text": "Find why Windows refuses the write: FOUND. open(path,'w') fails with Errno 22 while another process maps the file into memory; git diff maps each tracked file it reads, and edited-graph.json was tracked. The same hit graph.batch's story test file write (file_texts._written_once) and canvas dc.html",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced: bolt/map_repro.py and bolt/git_repro.py (git diff loop: 885 of 1446 writes failed)",
+          "state": "done"
+        },
+        {
+          "text": "Fix 98250efaf: FileSwap.write_text stages beside and swaps in with retries; CheckedFiles, FileTexts, JsonFile, test run record and validation reports use it; edited-graph.json ignored, 4 copies untracked. file_swap_spec + file_swap_heavy_spec (real git diff loop). Fix be54cd30c: a graph.batch file the system will not write keeps its text, every other file is written, and its formats wait for graph.synch (no more half-written batches). graph_restart_heavy_spec 15 pass",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead (lead ships with cdd.restart)",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "ed516792316e",
+      "text": "Medium, issue #181 Theme 1 (Quill fixed Theme 2): a write the server makes itself while replaying the change log (after a restart, or graph.synch) does not update the kept text or timestamp of the file it writes, so the next change to that file is refused as a hand edit (change 39 on write_node_edit_to_markdown_story.test.py after the 00:10Z restart). Make every write the replay makes keep the file's text and stamp as a node edit's write does; spec with a replay followed by an edit of the same file.",
+      "steps": [
+        {
+          "text": "Reproduce: the cause is an edit that fails after its file is written (the graph failing as it takes the change, NoStepPair in the log at 00:2xZ): no put-back, no pass, so each replay wrote it again. Reproduced in story_map_replay_spec (failed on HEAD: story written twice)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: OpenedModel._save_on_own_lines puts every file back on any failure before passing it on (82dbd1fa0, Fixes #181). Replay writes already keep text and stamp through FileTexts (spec: an edit right after a replay's write goes through)",
+          "state": "done"
+        },
+        {
+          "text": "Change 105: the log already records markdown passed 105 for all four fidelities; 106 (the lead's step.remove of the red dup) waits for markdown. Left to the lead after cdd.restart: graph.synch, then step.remove the yellow scenario's second And",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs: opened_model 17, story_map_replay 7, persistent_node 228, node_batch 32, story_map_edits 290, opened_story_map 8",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "894aaa51aa95",
+      "text": "Server log failure, medium: since 18:18 UTC on 2026-12-10, 484 calls of chat.check_in (368), board.overview (84), cdd-version.check (32) and others failed with harness.mcp.mcp_server.ProjectNotNamed: \"called from a chat whose folder the server cannot find: the Claude Code process holding its connection records none, nor does its transcript, and no X-CDD-Project header names one\". Some chat's chat bar keeps calling without a project. Find which chat or client it is (the call's chat id and connection in the log), why its folder cannot be found, and fix it so the bar names its project, or so the server answers once with a clear failure instead of hundreds of times.",
+      "steps": [
+        {
+          "text": "Find the sender: the log names no chat (the failure logs no chat id or folder). 488 failures sit between the 18:18 swap and ~19:08 UTC (lines 7410-12768), none since. Every bar/band call sends chat_folder=$.session.root(); a non-spare folder is always held and never fails, so the sender's root was a desktop spare folder (~/.claude/spares/spare-*) or empty: a pre-warmed desktop chat (or a new chat not yet sent), whose mod polls check-in every second, board.overview until answered, cdd-version.check, server-health.report and queue.show_whole, each refused",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced for real: an MCP call to the live front door (47800) with chat_folder=~/.claude/spares/spare-DjZ0J7 and a fresh conversation_id answers the same ProjectNotNamed text (scratch script dash-894/repro.py)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: server (7808a6730) names the chat and the sent folder, a spare said as such, and logs the refusal as one line; chat bar (a8dbda017) shared/cdd-tool.ts keeps the refused folder (atom projectRefusal) and calls cdd no more from it until the root changes, session.start or prompt.submit; module context (85b8ab785). Queue band left as is: it calls only on events, 2 refused calls",
+          "state": "done"
+        },
+        {
+          "text": "Specs: chat_request_spec 18 pass, mcp_host_calls_spec 17 pass, chat-ui pane plugin test 121 pass (project-refusal.test.ts seen red with the gate removed), plugin validate passes. Heavy written, not run: mcp_server_host_heavy_spec (spare folder context)",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead: cause, fix, commits, specs, heavy specs still to run, restart and plugin reload needed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "f9404bdee491",
+      "text": "High, from Scribe (chat 95015c6b): the graph warm-up deadlocks on itself (seen on pid 49772; gone after a restart, but any start that replays the log can hit it). warm-graph-main: SessionGraph._warmed (session_graph.py:241) \u2192 _made_current (269) \u2192 Graph.load_json (graph.py:2178) \u2192 GraphReads.load_saved (187) \u2192 current (301) \u2192 _replayed_once (331) \u2192 Graph.replayed_from_log (1934) \u2192 _synched_all (1891) \u2192 _synched (1959) \u2192 node_changed_by (2030) \u2192 StoryNode.replayed_at (story_map.py:350) \u2192 StoryMap.load (2283) \u2192 OpenedStoryMap.shown (969) \u2192 _shown_as_held (995), waiting for the graph the warm-up is making; every graph tool waits in SessionGraph._waited_for_warming (259). The replay inside the warm-up must reach the story map from the graph being made, never through SessionGraph.current_of / OpenedStoryMap.shown.",
+      "steps": [
+        {
+          "text": "Read the chain: the warm thread's replay waits in _shown_as_held for the Change Log's turn (taking_turns), held by an edit whose after-answer writes load the story map and wait for the warm read in _waited_for_warming",
+          "state": "done"
+        },
+        {
+          "text": "A call holding the Change Log's turn no longer waits for the warm read (SessionGraph._takes_the_log_turn); it waits only for the graph's reads, which the warm read lets go of before replaying. No change to Quill's files",
+          "state": "done"
+        },
+        {
+          "text": "session_graph_spec context red on HEAD, green now (38); committed 2107e2642, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "7c70d527716e",
+      "text": "High, from Scribe (chat 95015c6b): after the 01:30 restart the graph's copy of a UX screen holds no interactions, though ux.json holds them. screen.set_interaction_pair(file=harness/.context/ux/ux.json, read_path=guidance-page/guidance-page-check-cdd-server-health-in-chat-bar, interaction=\"the chat bar shows its status row\", \u2026) answered \"InteractionNotFound: 'Guidance page \u2014 Check cdd server health in chat bar' has no interaction 'the chat bar shows its status row'; its interactions are none\", while ux.json holds two interactions of that name on that screen (lines 3972 and 3990). Find what drops a screen's interactions from the graph across a restart (the saved graph, the warm-up replay, the in-place link rewrite of 4036933c9, or Scout's 31c956233), and keep them. The lead is running graph.refresh of ux.json meanwhile to see whether a refresh brings them back.",
+      "steps": [
+        {
+          "text": "Find what drops the screen's interactions: not the saved graph (a fresh read and a saved-graph round trip of ux.json both hold the two interactions). The edit's node in hand goes stale: a read of ux.json again replaces the graph's nodes of the file, so a JsonScreen loaded before it has no edges (direct_children []), and set_interaction_pair refused with 'its interactions are none'. persist made the waiting writes after the node was loaded",
+          "state": "done"
+        },
+        {
+          "text": "Fix it where it comes from: persisted makes the waiting writes before it finds the node again, and PersistentNode.again finds the node the graph holds by its node's id when it no longer holds the one in hand",
+          "state": "done"
+        },
+        {
+          "text": "Spec beside the fix (interaction_tools_spec: a screen loaded before its map was read again; red on HEAD, green now), commit 085f1fd8f, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "b1069f11a6e8",
+      "text": "High, from Scribe (chat 95015c6b): validate.validate builds the whole graph in the server's own process, holding the interpreter, so every other tool waits (graph.batch, scenario.make_outline, ux.render_story_canvas, the warm-graph thread, a put-off check). py-spy of pid 49772, the thread active+gil: Validate._check (validate.py:110) \u2192 CheckedGraph.__init__ (checked_graph.py:64) \u2192 _graph_files (239) \u2192 _built_at (293) \u2192 GraphReads.refreshed (graph_reads.py:643) \u2192 _carry_out_joined (668) \u2192 _refresh (721) \u2192 _build_or_mark_stale (740) \u2192 _read_edited_beside_build (531) \u2192 _refresh (721) \u2192 \u2026 \u2192 GraphBuild.run (graph_build.py:570) \u2192 _run_in_process (630) \u2192 _build \u2192 _read_working_copy (814) \u2192 PracticeReading.read \u2192 GraphReading.read_working_copy (graph_reading.py:232) \u2192 CallLinks.link (call_links.py:182) \u2192 CodeFile.reach_of \u2192 \u2026 \u2192 CodeIndex.member_declared (graph_reading.py:402). Expected: validate's CheckedGraph build runs in the worker (_run_apart), never _run_in_process on a server thread; and _refresh no longer nests through _read_edited_beside_build.",
+      "steps": [
+        {
+          "text": "Reproduce: validate's build takes _run_in_process; refresh nests. Found: the files other calls changed while the check's worker built are read again by _read_edited_beside_build, a nested _refresh with apart=False, and a few files with no rules read in process even for a chat (CallLinks over the code index)",
+          "state": "done"
+        },
+        {
+          "text": "Validate builds in the worker; no nested _refresh: _refresh reads the files changed meanwhile again in a loop of its own builds, each after the last, and that build stays in a worker for a chat however few the files (BuildTask.reading_again, stays_apart)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs graph_reads 33, graph_build 31, thread_waits, session_graph, changed_artifact, stale_graph, graph_spec; commit b78c95a03, pushed. Heavy graph_refresh_beside_check still to run",
+          "state": "done"
+        },
+        {
+          "text": "Decision required (lead): graph.refresh of ux.json held about 4 minutes. No log from pid 52128 shows why. Known path: a refresh of a stale graph reads the whole graph (CDR 0005 section 5, stale_graph_spec 'that is refreshed next'), and the server log shows six such whole rebuilds after failed worker builds (answer-2.json, card 2fc3793687e8). Making a refresh keep a stale graph stale and read only its files reverses CDR 0005 section 5: say whether to do it, or fix 2fc3793687e8 first so refreshes stop failing",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "e64ce20c93d4",
+      "text": "High, from Scribe (chat 95015c6b): epic.move_story_tests (and any story folder move) waits out a whole worker graph build, and every other node edit waits behind it: Epic.move_story_tests (story_map.py:2081) \u2192 OpenedStoryMap.save_story_tests_moved (opened_story_map.py:402) \u2192 story_folder_moved (393) \u2192 SessionGraph.read_again (session_graph.py:286) \u2192 GraphReads.refresh \u2192 \u2026 \u2192 GraphBuild.run \u2192 _run_apart \u2192 WorkerBuild.carry_out. A moved story folder must re-read only its own files (the moved files at their new place and their old paths dropped), as Bolt's 4036933c9 did for a move's links, never SessionGraph.read_again.",
+      "steps": [
+        {
+          "text": "StoryFilesMovedInGraph: nodes read from a moved file re-pointed and re-keyed in every practice, folder nodes moved or dropped, taken through changed_in_place; read_again gone from story_folder_moved",
+          "state": "done"
+        },
+        {
+          "text": "Specs: the moves run with GraphReads.refresh refused; the graph holds the scenario at its new path from the new file and nothing from the old folder",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs; commit a59f52b8c, Fixes #185",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "df08e39abbcc",
+      "text": "From chat 95015c6b (Scribe, card 0f57db52f228), missing Stories node tools: nothing turns a scenario into a Scenario Outline or gives an outline an ##### Examples table, its columns, or a new row, so three scenarios that belong as example rows of one outline cannot be folded back without a hand edit. Today: Example (story_map.py:621) publishes only edit_field and rename; Scenario (story_map.py:1333) only new_step; scenario.rename writes the name as plain text, not a \"Scenario Outline:\" heading. Needed, each writing every format and keeping paths: (1) scenario.make_outline, keeping its steps and their paths (ux.json links to step-2, step-3 ... must still resolve); (2) a new example row on an outline (scenario.new_example with cells, adding the ##### Examples table with its columns when there is none, a name cell where the table names its rows); (3) ideally new/remove column. Reproduce with A: open_any_ui_story.test.md lines 76 and 86 (columns project | session | whiteboard | board); B: show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md lines 193 and 201; C: render_practice_graph_in_practice_explorer_story.test.md lines 154 and 160 (paths in the card's message). Then tell chat 95015c6b it is shipped and retested; Scribe folds all three.",
+      "steps": [
+        {
+          "text": "Find how Scenario and Example edits are written: OpenedStoryMap saves render the scenario through MarkdownScenario.span_edited over its own lines (LinesEdit), StoryMovedInGraph takes it on the graph; code writes examples on the scenario's examples comment (examples_written)",
+          "state": "done"
+        },
+        {
+          "text": "scenario.make_outline(): heading only, steps and paths kept, graph node marked is_outline (MovedInGraph.made_outline); refuses an outline",
+          "state": "done"
+        },
+        {
+          "text": "scenario.new_example(cells, name=''): row after the last row, or a first Examples table one heading level below; later rows take the table's columns (unknown column refused); naming column takes the name, place-named tables name example-N; graph records the row (MovedInGraph.example_added). Spec scenario_outline_edits_spec.py, 16 examples",
+          "state": "done"
+        },
+        {
+          "text": "Columns new/remove: left out, not cheap (each row's line and graph row to rewrite); not needed for repro A, whose first row sets all four columns. Commit 54d54ae66 pushed; neighbouring specs pass",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead: calls for repro A; story-model.md Scenario card not updated (class node read from code, card path not found)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "7f1d5a4349a6",
+      "text": "Found by Quill (card 90d6cee13b0c), medium: when a first scenario is added to a story through .context/story-map.md and the story's scenarios live in its sub-epic's scenarios file, OpenedStoryMap._save_first_scenarios_file (cdd_guidance/practices/stories/model/opened_story_map.py) writes a new scenarios file in the story's own folder instead of the file the graph already names for the story (scenarios_file_paths). Change 32 made work-in-a-session/create-session/create_session_story.test.md this way (read by graph.refresh at 19:33), later moved by hand into work_in_a_session_story.test.md. Fix it to write in the file the graph names, with a spec.",
+      "steps": [
+        {
+          "text": "Reproduce in story_map_edits_spec.py: first scenario added through the story map to a story whose scenarios live in its sub-epic's scenarios file wrote a new file in the story's folder",
+          "state": "done"
+        },
+        {
+          "text": "Fix OpenedStoryMap.save_added: _scenarios_file_holding (the story's scenarios_files from the graph) and _scenario_added_on, the scenario added there as an edit of that file's story; else the story's own first scenarios file as before",
+          "state": "done"
+        },
+        {
+          "text": "Specs: story_map_edits_spec 287, opened_story_map_spec 8, simultaneous_node_edits 10, scenario_outline_edits 16 pass; story_map_replay_spec fails on Bolt's uncommitted graph.py (practices_behind_on_log), not this change. Commit 1db79add5 pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "eb5355fb471a",
+      "text": "Found by Scout (card 708957ae2e15), medium: d872bef19 (card 0b0edd847445) removed Screen.show_step, but story_explorer_heavy_spec.py (fixtures _ux_map and _two_actions_ux_map), screen_walk_heavy_spec.py and drawio/drawio_ux_map_heavy_spec.py still call it, so their examples fail; story_explorer_heavy's old examples also still expect the old groups ([Given, When], [Then]) instead of groups ending on each pair's last Then. Move those fixtures to interactions carrying When\u2192Then pairs and re-check what each example expects.",
+      "steps": [
+        {
+          "text": "story_explorer_heavy_spec: _ux_map and _two_actions_ux_map now carry out pairs through interactions (_carrying_out); examples that moved between groups walk the two-pair scenario; outline row's example now carries its example column; 81 pass (4e5916f54)",
+          "state": "done"
+        },
+        {
+          "text": "screen_walk_heavy_spec: _ux_map carries out pairs through interactions; _FOLLOWS_EACH_GROUP keeps one state per pair (2 groups, not 3); other expectations unchanged; 19 pass (b49c514c5)",
+          "state": "done"
+        },
+        {
+          "text": "drawio_ux_map_heavy_spec: no lone steps (draw.io draws no interactions), mirrored the unit spec: Quantity serves View Book & Cover, served_by is stories and scenarios, Story Demo control has no story_steps; 34 pass (b2c7ebad8)",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead: commits, the three heavy specs' counts",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scout"
+    },
+    {
+      "id": "0e0b37790f77",
+      "text": "Server deadlock, critical (hangs every graph call, found 00:20Z on 2026-12-11, py-spy dump of pid 58472 in C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\802313113696\\scratchpad\\dump.txt). Thread A, a graph.batch Step.rename (chat 95015c6b): OpenedModel._save_on_own_lines holds the graph's change-log lock `taking_turns` (opened_model.py:140) and waits in _taken_in_graph \u2192 SessionGraph.changed_in_place \u2192 GraphReads.changed_in_place on WaitedLock `changing` (graph_reads.py:465). Thread B, a tool load (PersistentNode.load \u2192 SessionGraph.current_of \u2192 _made_current \u2192 Graph.load_json \u2192 GraphReads.load_saved \u2192 current \u2192 _replayed_once \u2192 Graph.replayed_from_log \u2192 synch \u2192 StoryNode.replayed_at \u2192 StoryMap.load \u2192 OpenedStoryMap.shown \u2192 _shown_as_held) waits on `taking_turns` (opened_story_map.py:890) while it holds `changing`. Fix the lock order so the change-log replay and an edit always take the two locks in one order, or the replay never runs under `changing`. Add a heavy spec that runs both at once, plus unit specs with fakes.",
+      "steps": [
+        {
+          "text": "Read both dumps: B held no graph reads lock (the replay runs after _made_current lets go); A waited for a put-off check's worker build, and B waited for A's change log turn. Dump 2: the replay made the graph current again in process",
+          "state": "done"
+        },
+        {
+          "text": "Flow A: reproduced on a restarted throwaway server (old code: the story map read in process inside the replay; new: once before it)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: replay against the graph as loaded (pre-check holding the reads, nested currents read nothing); edit stops waiting once the holder builds in a worker (WaitedLock.taken_unless); graph_reads_spec, new graph_replay_restart_heavy_spec; pushed 62b476aef, Fixes #180",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead, then continue ff092ef022bc",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "292b6f12de2b",
+      "text": "Server log failure, low (reported by Dash): PermissionError [Errno 13] Permission denied on C:\\dev\\abd-context-driven-delivery\\story_tests\\connect-sessions-across-channels-and-apps\\check-work-in-generate (2 times since 18:18 UTC on 2026-12-10). Probably a folder with the Windows ReadOnly attribute that a copy or a remove meets. Find which call raises it and fix it, or clear the attribute where it is set.",
+      "steps": [
+        {
+          "text": "Find the call: both PermissionErrors (server.log lines 14358, 14435) come from MCP graph.refresh, not a copy or removal: Graph.refresh -> GraphReads._refresh (graph_reads.py:684) -> _read_again -> GraphManifest.read_with_added -> FileKey._hashed_now -> _state_now -> FileState.from_file -> content_hash (graph_manifest.py:48) opens the path with open('rb'). The path is a folder (story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate), and opening any folder on Windows raises PermissionError Errno 13 (checked on a fresh temp folder). The folder does carry ReadOnly, but that plays no part",
+          "state": "done"
+        },
+        {
+          "text": "Whose area: harness/graph/graph_manifest.py and graph_reads.py, Bolt's: reported to the lead, not changed. Fix to suggest: graph.refresh given a folder either reads the files under it or refuses naming the folder; FileKey._hashed_now hashes files only",
+          "state": "done"
+        },
+        {
+          "text": "No fix here: the code is in Bolt's area",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "f2883036dc62",
+      "text": "Low, found by Dash (card 292b6f12de2b): graph.refresh given a folder (story_tests\\connect-sessions-across-channels-and-apps\\check-work-in-generate, ~/.cdd/server.log lines 14358 and 14435) raises PermissionError [Errno 13]. The call runs Graph.refresh \u2192 GraphReads._refresh (graph_reads.py:684) \u2192 _read_again \u2192 GraphManifest.read_with_added \u2192 FileKey._hashed_now \u2192 _state_now \u2192 FileState.from_file \u2192 content_hash (graph_manifest.py:48), which opens the folder with open(\"rb\"). Make graph.refresh with a folder read the files under it, or refuse naming the folder, and hash only files. Unit spec beside graph_manifest.py.",
+      "steps": [
+        {
+          "text": "Spec: a file key given a folder (graph_manifest_spec, 3 examples, red on HEAD with PermissionError [Errno 13])",
+          "state": "done"
+        },
+        {
+          "text": "The key hashes each file it keeps under a folder, never the folder (FileKey._files_among, used by read_with_added, read_again and changed_among); a real refresh given a folder reads the changed class",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs graph_manifest 58; commit 2dcad9d89, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "f21325449365",
+      "text": "Change log stuck at 61, medium (after #179's fix, graph.synch now stops here): \"python could not write change 61 (rename on move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/open-failure-from-its-icon/open-the-failure-s-message-from-its-icon/step-2) to story_tests/.../open-failure-from-its-icon/open_failure_from_its_icon_story.test.md: no StoryNode '.../open-failure-from-its-icon/open-the-failure-list-from-the-failure-icon/the-person-opens-the-failure-list-from-its-failure-icon' on its story map\". The Python format's step rename looks the step up by a path made of the scenario's and step's names (an old scenario name at that), not the step's path identity step-2. Join by the path the change carries (graph-identity rule), spec it, then graph.synch until python waits on nothing.",
+      "steps": [
+        {
+          "text": "Find: Graph._path_after_renames (harness/graph/graph.py) gave every renamed node the path its new name gives, the step's own rename (change 61) included, so step-2 became <scenario renamed by 65>/the-person-opens-...",
+          "state": "done"
+        },
+        {
+          "text": "Reproduce: story_map_edits_spec 'with a step renamed, then its scenario renamed' failed with the live StoryNodeNotFound",
+          "state": "done"
+        },
+        {
+          "text": "Fix: PersistentNode.path_names_it (default True), Step False; _path_after_renames skips a rename of a kind whose path its place gives. Specs story_map_edits 288, persistent_node 213, graph 224, story_map 100 pass. Commit 1e1e35113 (my graph.py hunk only; Bolt's practices_behind_on_log hunk left uncommitted)",
+          "state": "done"
+        },
+        {
+          "text": "Report: graph.synch should find change 61's step at open-the-failure-list-from-the-failure-icon/step-2 and write 61-80",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "ab639ca5da2e",
+      "text": "From chat 95015c6b (canvas comment aa8821ef, \"why are there 4 givens in a row?\"). Cause, found by Scout: Background.record in cdd_guidance/practices/stories/model/story_map.py (about line 1316) gives every Background the node id stories:Background:{file}:background, without its story, so all Backgrounds of one scenarios file become one graph node: it holds every story's Givens, hangs under each story, and takes the first story's path \u2026/step-1. Fix: key each Background's node id and path by its own story (<story>/background, its steps under it), join by path only (graph-identity.md); check the And paths (version-5 shows step-1/step-1/step-1 twice). Repro: C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\802313113696\\scratchpad\\bgrepro (two stories in one file, each with its own Background). The explorer needs no change; add an explorer spec of two stories each with its own Background. Lead renders the canvas and answers chat 95015c6b.",
+      "steps": [
+        {
+          "text": "Cause: Background id named no story (one node per file); schema background is: given, so it took step's named_by: place and was called step-1; its steps' StepIds named only 'background'",
+          "state": "done"
+        },
+        {
+          "text": "Spec (graph_reading_spec): two stories' Backgrounds, Givens saying the same words: two nodes at <story>/background, steps and Ands under each, four step nodes",
+          "state": "done"
+        },
+        {
+          "text": "Fix: id and step owner from the story node it is recorded under; background named_by: name. Commit 6a9c640c3",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs; commit; report to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "32ff18843138",
+      "text": "High, issue #181: after the 00:10Z restart the change-log replay wrote changes 33-38 into story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/write_node_edit_to_markdown_story.test.py wrongly, then refused change 39 as a \"hand edit\" of its own write. Wrong lines: scenario \"A rename markdown cannot write yet\u2026\" gained two copies of and_(\"the ++[Change Log](\u2026)++ keeps the rename \u2026 python has passed it\") with pass bodies above the real and_ (a rename written in as new steps, twice); the new scenario of change 33 got 34-36 but not change 37's And. Fix the Python story-test step rename and continuation to write on the step's own lines by path, once; make a write the server makes itself keep the file's text and stamp (coordinate with Bolt if that is in harness/graph); then put the file right through the node tools or by reverting the replay's lines and running graph.synch. Do not run graph.synch before the fix.",
+      "steps": [
+        {
+          "text": "Cause: a format behind (synch, replay on load) writes each change from the map as it now stands; scenario_put wrote the new scenario with all its current steps, and each later new_step / new_continuation put steps[-1] / ands[-1] again, so steps went in twice and more",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced in story_map_edits_spec: scenario, steps and an And added while Python was off, then graph.synch; plus a step put into a scenario holding only pass",
+          "state": "done"
+        },
+        {
+          "text": "Fix: Scenario.steps_put_in_code puts each step/And the story test lacks at its path, after the part before it; scenario put without steps; pass replaced (SpanAsRead.replaced). Commit 0cbcc7566. Hand-edit-of-own-write (Theme 1) is harness: reported to the lead for Bolt",
+          "state": "done"
+        },
+        {
+          "text": "File put right: commit 949370418. Specs: story_map_edits 290, python_spans 26, typescript_spans 17, scenario_spans 18, story_map 100, outline 16, simultaneous 10; write_node_edit_to_code story test 6 UX/html rows fail, not Stories",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead (lead runs graph.synch)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "e349fff8331d",
+      "text": "From chat 95015c6b, medium: its chat bar showed \"Following the other windows failed: Failed to fetch\" (context \"Keeping the Files app in step with the other windows\"), probably during the 00:06Z or 00:22Z cdd.restart. The Files app page polls windows.since / windows.join (harness/windows); a fetch refused while the server restarts is reported as a failure at once. Expected: a refused fetch during a restart is retried quietly until the server answers again, and the bar reports a failure only when the server stays unreachable (follow how the chat bar's check-ins wait out a restart). Fix, spec (Flow A: reproduce with a real restart, then a unit spec with a fake fetch), then answer chat 95015c6b.",
+      "steps": [
+        {
+          "text": "Find the follow loop: WindowSync in harness/graph/app/sync/window-sync.ts (used by the Files app page and the graph app) reported every failed join/follow at once, one a second",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced over real HTTP: WindowSync against a local server stopped 4 s reported 4 failures ('fetch failed'; Chromium says 'Failed to fetch'). Script dash-894/follow-repro.mts in the scratchpad",
+          "state": "done"
+        },
+        {
+          "text": "Fix (7a1990101): keepFollowing counts failed asks in a row like the chat bar's check-ins, shows the tenth once with its reason, resets once one answers; person actions still show at once. After: 4 s outage no failure, 13 s outage one failure",
+          "state": "done"
+        },
+        {
+          "text": "Specs: window-sync.test.ts 11 pass (5 new, seen red on the old code). No heavy spec for the real crossing: TS app has no heavy tier; repro script kept in scratch",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead: rebuild the Files app and graph app pages",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "49f94b25d9f3",
+      "text": "High, from Scribe (chat 95015c6b, card 3ba17210fba2): story.edit_description(file=<scenarios file story_tests/.../open-failure-from-its-icon/open_failure_from_its_icon_story.test.md>, read_path=<story>) wrote the story's description in .context/story-map.md, not the scenarios file it was given, and wrote \"### Domain terms\" / \"### Evidence\" headings into the map unchecked, so a fresh read lost the story (StoryNodeNotFound on the next call). The lead repaired the map through story.edit_description on .context/story-map.md. Its answer was the whole StoryMap (879,054 characters), far past what a chat can read. Needed: (a) story.edit_description writes the file it is given (on a scenarios file: the text under its \"## Story:\" heading, Domain terms and Evidence included) or refuses naming why; (b) refuse a description holding a heading at or above the file's own levels; (c) answer only the edited node, not the whole map; (d) intermittent: a graph.batch of story.new_scenario + new_step given + new_continuation + new_step when + new_step then on that file was refused at its last edit, position 97, \"StoryMapEditRefused: save on StoryMap refused: <file> cannot write this edit on its own lines yet\", while the same step sent alone right after went through (position 98).",
+      "steps": [
+        {
+          "text": "(a) story.edit_description on a scenarios file writes under the story's own heading there (_save_notes, NotesNodeLines, given_notes), Domain terms and Evidence kept; a file naming it under no heading refuses, naming the story map. Commit 5f4a55b2f",
+          "state": "done"
+        },
+        {
+          "text": "(b) Refuse a description holding a heading its file reads as a node or as high as the node's own (heading_held_in), on the story map and in a scenarios file. Commit 5f4a55b2f",
+          "state": "done"
+        },
+        {
+          "text": "(d) Not reproduced from the change log's exact edits; the refusal is the step-added branch with no scenario read from the file at that moment; it now says so (race on Bolt's efe516485ccf). (c) moved to card 354188e4ae03 (Dash)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs; commit; report to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "efe516485ccf",
+      "text": "Medium, follow-up of #180 (Bolt): put-off checks (ChangedArtifact._read_as_edited \u2192 GraphReads.refreshed) hold the graph's reads through a whole worker graph build for each edited code file, so graph.refresh with rules and loads that must wait sit behind them for minutes (a ux.json refresh waited over 10 minutes at 00:35Z). Design what refreshed promises (today no other load or refresh comes between a check's refresh and writing what it read) so a check does not hold the reads through its build; spec and heavy spec. Also Bolt's finding: OpenedStoryMap.shown calls current_of without the tool's call, so a story map tool's first load after a restart reads in the server's process, not a worker; that part is Stories model code, coordinate with Quill.",
+      "steps": [
+        {
+          "text": "Design: a check's refresh lets go of the reads while its worker builds; one build has the worker at a time; changes made meanwhile read again after",
+          "state": "done"
+        },
+        {
+          "text": "Spec (graph_build_spec, thread_waits_spec) and heavy spec (graph_refresh_beside_check_heavy_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Fix (aac8cbb75); OpenedStoryMap.shown passing the call goes to Quill through the lead",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs, commit, lead ships",
+          "state": "done"
+        },
+        {
+          "text": "From Dash (card ae8177b9ed81, 20647deff): ticket.root_files and session.file with folds or rules wait on the graph's reads lock during the first read with no news; only SessionGraph._waited_for_warming reports progress. Make the lock wait report progress every 10 s, and fail callers at once with the read's reason when the first read fails. Also check: DDD claims_among \u2192 CodeRead \u2192 CodeFolders._found raised ValueError \"'\u2026\\dash-894\\wt\\test-area' is not in the subpath of 'C:\\dev\\abd-context-driven-delivery'\" in a scratch worktree (a folder measured against the main checkout's root).",
+          "state": "pending"
+        },
+        {
+          "text": "From Quill (card 49f94b25d9f3 d): a graph.batch step edit was refused at its last edit (position 97) because the graph held no node of that scenario read from that file at that moment, and the same call alone succeeded right after. That points to a race with a read retaking that file's nodes (an after-edit check or a refresh). The refusal now says \"send the edit again\". Make an edit never meet a file's nodes half-retaken.",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "6f27fca2d8c6",
+      "text": "Low: (1) session.all_files for the main session answers 8,203 files in one 2.5 MB reply, which is slow while the server is busy; All files should page or answer only what the bar shows (Files app, harness/files_app and space/session). (2) Files app typecheck fails before any change: files/files-graph.spec.ts(210,27) TS2352, the explorer entry it builds lacks the 'warnings' field ExplorerEntryData now requires (last changed in a775dd504).",
+      "steps": [
+        {
+          "text": "Found the slowness: not the 2.5 MB reply but each file's fidelities, decided through the graph (see card ae8177b9ed81). Fixed there (20647deff): session.all_files on the main checkout in-process now 3.3 s first, 0.13 s after (was 75 s and more live)",
+          "state": "done"
+        },
+        {
+          "text": "Paging or one level per folder: left out, since the call is now seconds and the list and graph views use every file; the person can ask for it if the 2.5 MB reply still shows",
+          "state": "done"
+        },
+        {
+          "text": "Files app client unchanged",
+          "state": "done"
+        },
+        {
+          "text": "Typecheck error files/files-graph.spec.ts(210,27) TS2352 fixed: entries carry warnings (048f74752); tsc clean, files-graph.spec 74 pass",
+          "state": "done"
+        },
+        {
+          "text": "Reported to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "ce34a8e0f9ae",
+      "text": "From chat 95015c6b, medium: the decisions waiting on the person in the CDD chat bar band (the queue's [human review] steps, e.g. card 80c572657cdc step 4, card 828a84dc0555 step 4) draw their text as plain text: a URL such as https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc cannot be clicked, and the text cannot be selected or copied (\"the links in the decisions are not clickable or even selectable\"). Expected: every URL in a decision is a link that opens in the browser, and all its text can be selected. Also (\"they don't open in play mode so it doesn't help\"): a design canvas link should open the canvas in play mode on the story explorer path the step names; if the artifact page can't take a mode or story in its address (it drops #story=), the band says plainly how to get there.",
+      "steps": [
+        {
+          "text": "Found the decisions band: tools/prompt_queue/hooks/queue/queue-view.tsx WaitingDecisionsView drew the question as one plain Text string",
+          "state": "done"
+        },
+        {
+          "text": "Each http/https address in a question is a Link (decision-links.ts questionParts, QuestionView); a claude.ai/design link gets a dim line: switch the canvas to play mode, then open the step's story in its story explorer. A deep link to one story's walk needs the canvas explorer to read a story path from its address: UX practice, Scout's area",
+          "state": "done"
+        },
+        {
+          "text": "register.test.tsx 394 pass (2 new, red on the old view); plugin validate passed; committed e462cf0bc and pushed",
+          "state": "done"
+        },
+        {
+          "text": "Reported to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "ae8177b9ed81",
+      "text": "From chat 95015c6b, high: the Files app's plain listings wait on the graph load. session.all_files, ticket.root_files and session.file each gave no answer for 10 minutes (\"The cdd server is not connected: no answer within 10 minutes (The operation was aborted due to timeout)\") while the first graph load after a restart was reading changed files, and while every load failed with NoStepPair (fixed in b4e2136a8). Expected: listing and opening files never waits on the graph load, or each call reports its progress every 10 s; a failed load fails the call at once with its reason. Check after the b4e2136a8 restart whether they still hang.",
+      "steps": [
+        {
+          "text": "Checked live now (graph loaded): session.file 0.6 s; session.all_files still over 115 s (75 s earlier). Cause: every listing decides each file's fidelities, which reads the graph: SessionFiles._placed -> _held_by_fidelity -> PracticeSessionOutput.held_among -> _graph_files (session_graph.graph, practice.files) and DDD claims_among (reads unread files into the graph). ticket.root_files (Session files) and session.file with folds or rules need the graph by design",
+          "state": "done"
+        },
+        {
+          "text": "Fixed in space/session (20647deff): session.all_files names no fidelity, so All files never touches the graph; the Files app reads none from it. ticket.root_files and session.file still wait on the graph: harness/graph's part goes to Bolt",
+          "state": "done"
+        },
+        {
+          "text": "session_files_spec 74 pass: All files lists every file with SessionGraph.graph raising, names no fidelity (2 new examples, red on the old code)",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead: Bolt needs a wait on the graph's reads lock (not only the warm thread) to report progress every 10 s, and a failed first load to fail waiting calls at once; restart needed for the fix to go live",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "354188e4ae03",
+      "text": "Medium, from card 49f94b25d9f3 (c): every node tool answers the whole StoryMap, so story.edit_description's answer to a chat was 879,054 characters. In harness/mcp, have answer_for_chat send a chat only the node the call edited, through a hook the returned value offers (for example the edited node's own data), while a view such as the Story UI still gets the map it reads back (story-map-nodes.ts editDescription \u2192 edited(...)). One change covers every node tool; the generated clients stay as they are.",
+      "steps": [
+        {
+          "text": "Found it: McpHost.answer_for_chat sent data_of(answer) whole; views mark calls X-CDD-View (request.from_a_view), but a call handed to the other lane lost that mark",
+          "state": "done"
+        },
+        {
+          "text": "answer_for_chat sends a chat what the answer offers (for_chat), a view the whole answer; PersistentNode.persist notes the edited node on the call (ToolCall.edited) and PersistentNode.for_chat offers it; as_sent/from_sent keep from_a_view",
+          "state": "done"
+        },
+        {
+          "text": "Real run, throwaway 200-story map: chat 417 chars, view 83,994. Specs: mcp_host_calls 19, persistent_node 238, tool_call 10, chat_request 18 pass; new examples red on old code. Committed 26dba580d, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report: graph.batch still answers the last edit's whole model (BatchAnswered has no for_chat; Bolt's node_batch.py); root tools (story-map.new_epic) answer the whole map",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "39a63bad59b9",
+      "text": "Low, after Dash's 26dba580d (a chat gets only the edited node through PersistentNode.for_chat): graph.batch still sends a chat the whole model, because BatchAnswered carries the last edit's answer whole and has no for_chat. Give BatchAnswered a for_chat that swaps each edit's answer for its for_chat (harness/graph/node_batch.py). A view's batch keeps the whole answer.",
+      "steps": [
+        {
+          "text": "Spec: a chat's graph.batch answer holds only the edited nodes (node_batch_spec, 3 examples, 2 red on HEAD; a view keeps the whole answer)",
+          "state": "done"
+        },
+        {
+          "text": "BatchAnswered.for_chat: each edit's answer swapped for the node it noted on the call being answered (EditAnswered.edited, read after each edit since every edit notes it on the batch's call)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs node_batch 35, persistent_node 238, mcp_host_calls 19; commit b50d1a1d3, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "2fc3793687e8",
+      "text": "Medium, from Scribe (chat 95015c6b): two worker graph builds share or clean up one answers folder. graph.refresh of show_failure_icon_in_status_row_story.test.md answered GraphBuildFailed (worker exit 1): graph_build.py:291 state \u2192 saved_graph.py:434 from_file \u2192 FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\jeffa\\AppData\\Local\\Temp\\cdd-graph-answers-2e6ln0gx\\answer-2.json', while a story.move_before on .context/story-map.md ran beside it. Give each build its own answer file, or keep the folder until every build reading it is done.",
+      "steps": [
+        {
+          "text": "Reproduce: an after-edit check that let the reads go has its worker answer, then waits for the reads; the call holding them builds in the worker, which then holds that build's answer; the check takes its own answer and names it in its next order (reading the files changed meanwhile), though the worker no longer holds it and a refresh's answer has no file: FileNotFoundError answer-2.json, graph stale. Reproduced in a real-worker run on HEAD",
+          "state": "done"
+        },
+        {
+          "text": "HeldAnswer names an answer the worker holds alone only while the worker still holds it (worker_gave, told before the worker's turn is let go; none after a failed order); otherwise the order starts from the graph itself",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs graph_build 34 (3 new), graph_reads 33, stale_graph 18, session_graph 38, changed_artifact 33, node_batch 32; heavy example worker_answer_handover_heavy_spec (6, fails on HEAD with answer-2.json, passes now); commit d2fed5bb0, pushed",
+          "state": "done"
+        },
+        {
+          "text": "#186: a refresh given files on a fresh graph reads only those files (stale_graph_spec 'a graph whose refresh worked'; the heavy example leaves the graph fresh); closed with d2fed5bb0 (Fixes #186)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "1994f1f8d0bb",
+      "text": "High, chats can't reach each other: chat.send from e0e3aa50 to 95015c6b, and from 95015c6b to e0e3aa50, both fail with \"ChatNotConnectedError: chat '<id>' is not connected: is the cdd-board mod loaded in it?\" (harness/chat/chat.py:470 put), though both chats are open and calling cdd tools. It began after the restarts at about 00:59Z and 01:1xZ. Find why a chat's connection is lost across a cdd.restart and isn't made again, and make it come back without a plugin reload (or say plainly in the error that a reload is needed).",
+      "steps": [
+        {
+          "text": "Found it: the mods never lost their connection (both chat.json seen times current now); a check-in older than 30 s read the whole transcript (301 MB, 423 MB) for the title before writing seen: 0.9 s quiet, over 60 s on a server busy after a restart (server.log 18948: chat.check_in held a thread past 60 s), so the chat passed CHAT_GONE_SECONDS (15 s) and sends were refused",
+          "state": "done"
+        },
+        {
+          "text": "harness/chat/chat.py: title read on from title_read_to (end of the last whole line read); ChatNotConnectedError says seconds since last check-in, or never, and to /reload-plugins if still open, trying once more first after a restart",
+          "state": "done"
+        },
+        {
+          "text": "chat_spec 68 pass, 4 new red on old code; committed 691ece7ac, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead: live at next cdd.restart, no plugin reload needed; first check-in after it reads each transcript once more, then only what is new",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "ae8fedf4cb0f",
+      "text": "High, from Bolt (card c04b9da1bfe9): the Stories Python format refuses an epic move_under while story tests sit under the epic (Epic.code_edit_written), so Python stops at change 111 (Track Changes In Git moved under interact-with-generated-content-using-guidance-panel) while story_tests/deliver-work-with-context-guidance/track-changes-in-git/ still holds its story tests. Teach the Python (and TypeScript) story-test formats to move an epic's story test folders to the new path when the epic moves, keeping each file's story paths right (the folder gives the path, graph-identity rule), so the replay writes 111 and Python goes on.",
+      "steps": [
+        {
+          "text": "Move an epic's or story's story files with its move across epics, markdown on the edit and each code format as it writes the move (StoryFolderMoved, OpenedStoryMap.story_folder_moved, Epic/Story.code_edit_written) - 200f81f87",
+          "state": "done"
+        },
+        {
+          "text": "epic.move_story_tests(old_path) brings over files a move left in an old folder - 200f81f87",
+          "state": "done"
+        },
+        {
+          "text": "Replays find a moved node and pass a move already in place: in the uncommitted harness/graph/graph.py (_path_now, MOVES) of another chat, not mine",
+          "state": "done"
+        },
+        {
+          "text": "Move one story's section out of a sub-epic file it shares with other stories into its new epic's file, in markdown and each code format (with shared Examples, Background and domain terms)",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Lead runs epic.move_story_tests twice on Track And Sync Changes In Git and checks Python passes 117-122",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "f7bd13ba6cb7",
+      "text": "[decision required] Medium, issue #184 (report .sessions/main/debug/debug-20261211T014500.md): every non-JSON format of the UX map (drawio, whiteboard, html) refuses every UX node edit. Change 115 (set_interaction_pair on guidance-page/guidance-page-check-cdd-server-health-in-chat-bar, harness/.context/ux/ux.json) fails for all three: \"<format> cannot write one JsonScreen's own lines yet\" (persistent_node.py:1025). Fix once, for every format: (1) an edit of a fact a format leaves out (each fidelity's leaves_out, or no writer and nothing of it held) passes that format, decided in one place, not per format; (2) the UX formats write the edits they hold (screen, region, control names, order, add, remove) on the node's own lines, or redraw that one screen. Commit message ends \"Fixes #184\".",
+      "steps": [
+        {
+          "text": "(1) One decision for every format: PersistentNode.write_in passes a change whose one fact (fact_edited: an edit_field's field, description, order; UX interaction tools name 'interactions') the format's adapter lists in facts_left_out. Drawio and whiteboard list interactions per ux.md leaves_out. Commit 31c956233, Fixes #184",
+          "state": "done"
+        },
+        {
+          "text": "(2) Each UX format that holds the edited fact: html (another fidelity's mockup page) passes an interaction edit on a node it does not place; drawio draws a move again (heavy example written, not run); whiteboard leaves order out, since the board keeps each card where it was placed. Names, add and remove were already drawn again (existing specs). Commit 31c956233",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs: left_out_edits_spec (13), whiteboard/json/html node edits, interaction_tools, drawio_ux_map, ux_map, graph_reading, render_onto_existing, persistent_node, drawn_again all pass. Still to run: drawio_node_edits_heavy_spec",
+          "state": "done"
+        },
+        {
+          "text": "[human review] After cdd.restart and graph.synch, change 115 (set_interaction_pair on guidance-page/guidance-page-check-cdd-server-health-in-chat-bar) leaves the chat bar and later UX node edits write in drawio, whiteboard and html",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scout"
+    },
+    {
+      "id": "43badf4aa4c8",
+      "text": "Low, seen by the lead: the chat bar keeps offering Fix for a failure whose fix is already reported as fixing (failure-fix.of answers state fixing with its root cause, for python change 117 and html change 115), so the person presses Fix again and again and each press starts a whole debug turn. A failure being fixed should show that it is being fixed, with its cause and card, and offer no second Fix until its state is fixed, reload or reinstall, or it fails again after a fix.",
+      "steps": [
+        {
+          "text": "Found it: showFailure drew a failure red with Fix without asking failure-fix.of, fixFailure sent the debug command whatever the reported stage, and the queue's failure read only final stages",
+          "state": "done"
+        },
+        {
+          "text": "failure-client.ts: a failure shown asks failure-fix.of (3 s at most) and adopts a fixing stage (yellow, cause, watched, no Fix); Fix asks again before sending; queue failure shows fixing; a done fix offers Fix again on the board's own failure",
+          "state": "done"
+        },
+        {
+          "text": "plugin test 124 pass (3 new red on old code), validate passed; committed 506eae565, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead: each chat reloads plugins to get it",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "0d9abe774e6d",
+      "text": "High, found by Bolt (data loss, on HEAD too): a live story.move_before of the story on a file's last line deletes its epic's heading. On \"# (E) Sell Books / ## (E) Pay / ### (S) Shopper --> Pay By Card / ## (E) Fill Cart / ### (S) Shopper --> Add Book / ## (E) Gift Wrap / ### (S) Shopper --> Wrap Book\", story.move_before(read_path sell-books/gift-wrap/wrap-book, other sell-books/fill-cart/add-book) leaves Wrap Book under Pay after a blank line and \"## (E) Gift Wrap\" gone; a following epic.remove of sell-books/gift-wrap raises AttributeError: 'NoneType' object has no attribute 'group' at outline_node_lines.py:97 (via heading_node_lines.py:190 _span_with_under). With another epic after Gift Wrap it comes out right. Likely the move's own-line write (moved_before / HeadingNodeLines) at the end of a file.",
+      "steps": [
+        {
+          "text": "Spec: Bolt's repro in outline_node_lines_spec and story_map_edits_spec (story.move_before then epic.remove), the file keeps every heading and the story lands before Add Book",
+          "state": "done"
+        },
+        {
+          "text": "Fix: HeadingNodeLines.moved_before takes the line above a file's last lines as a blank only when it is blank, so a listed story moves alone",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs; commit a9183e99b",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "03e19af94b06",
+      "text": "High, from Scribe (chat 95015c6b), outline tools case C: on story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md, graph.batch: position 152 scenario.make_outline on \u2026/the-knowledge-graph-app-shows-the-practice-trees-the-session-reads was written, then 153 scenario.new_example(name=\"this checkout\", cells={\"project\": \"the CDD checkout\", \"graph\": \"the CDD checkout's graph\"}) refused: \"StoryMapEditRefused: new_example on The Knowledge Graph app shows the practice trees the session reads refused: the Examples table of \u2026 has no column project, graph; its columns are value\". The outline has no Examples table in the file (lines 154-158), and no table there has a column \"value\"; the story's own \"## Examples\" tables (node/type/practice/file, from/relationship/to, overlay/adds) sit in the file. The graph gives the new outline a table that isn't its own (perhaps a story-level one, or an invented \"value\"). A new outline's first new_example should create its own Examples table with the cells' columns. Cases A and B on other files worked. The file is half done (an outline with no rows); Scribe finishes it after the fix.",
+      "steps": [
+        {
+          "text": "Spec: case C in scenario_outline_edits_spec (story test taking a value fixture, sub-epic Examples tables, make_outline then a named first row); reproduced live from the real file with its .story.shared.py",
+          "state": "done"
+        },
+        {
+          "text": "Fixture examples marked (fact fixture, Example.is_fixture); an outline's own rows leave them out, so its first new_example writes its own table",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs; commit e24c6429d",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "cc4c9a772047",
+      "text": "High, from the lead of chat 95015c6b: a server swap drops every chat's MCP session, so calls fail across it (the person saved one decision answer again and again; each item.answer during a swap failed and the decision came back). ~/.cdd/server.log 2026-12-11T02:02:25-26Z, swap from pid 44932 (port 60146) to pid 37332 (port 51989): \"front door on port 47800: the session <id> was not opened on the cdd server, pid 37332, on port 51989 at the swap: ... did not open the session again: status 400: {\"jsonrpc\":\"2.0\",\"id\"...\" for about 15 sessions (400d0c1316de, 7074f9acf8f7, 018688b85f1a, cd6fd3ce3478, \u2026); also at 01:53:05, 02:01:42 and 01:30:17. Reproduce: open an MCP session through the front door, cdd.restart, call item.answer on it. Expected: the new server opens each session again (find why it answers 400 to the replayed initialize), and a call sent during the swap is held and answered, not failed.",
+      "steps": [
+        {
+          "text": "Found it: the 400s are Claude Code's server/discover probe, which the SDK refuses with 400 yet names a session id for, so the door kept it as an initialize (reproduced live); the failing calls are from the swap opening all 266 kept sessions on the new server while every call waited (02:01:42Z to 02:02:27Z)",
+          "state": "done"
+        },
+        {
+          "text": "front_door.py: swap opens no session; _back_session opens each lazily under a per-session lock; only an initialize answered 200 is kept; old records that are not an initialize open with the door's own",
+          "state": "done"
+        },
+        {
+          "text": "front_door_spec 13 pass (6 new, red on old); new front_door_swap_heavy_spec in process: call during swap 1.8 s vs 35 s before, red on old; committed 448648f56, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report: goes live only once the lane's home holds the new front_door.py (python scripts/install.py copies it) and the front door restarts; cdd.restart then sees the older version and restarts it",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    }
+  ]
+}

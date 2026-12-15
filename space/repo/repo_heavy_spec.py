@@ -5,7 +5,6 @@ import os
 import shutil
 import sys
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 
@@ -17,7 +16,7 @@ for _cat in ("tools", "cdd_guidance/practices"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from expects import be_below, be_false, be_true, contain, equal, expect, raise_error
+from expects import be_below, be_false, be_none, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
@@ -28,6 +27,7 @@ from harness.git.folder_deletion import FolderDeletion
 from space.repo.latest_release import LatestRelease
 from space.repo.repo import NothingToCommitError, Repo
 from space.repo.origin import MergeRefusedError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 # Seed: a file whose name git writes in quotes with octal escapes unless it is asked for NUL-ended entries.
@@ -61,6 +61,16 @@ with description("a Repo"):
             self.repo.branch_named("main").check_out()
             self.repo.merges.merge_from(self.repo.branch_named("session/demo"), message="merge demo")
             expect(_git(self.clone, "ls-tree", "--name-only", "main")).to(contain("a.py"))
+
+        with it("should answer the text a file held in the branch's last commit, not its text since"):
+            (self.clone / "a.py").write_text("work" + chr(10), encoding="utf-8")
+            self.repo.working_tree.commit([str(self.clone / "a.py")], "first turn", untracked=True)
+            (self.clone / "a.py").write_text("work changed" + chr(10), encoding="utf-8")
+            expect(self.repo.working_tree.committed_text(self.clone / "a.py")).to(equal("work"))
+
+        with it("should answer no committed text for a file the branch never committed"):
+            (self.clone / "new.py").write_text("new" + chr(10), encoding="utf-8")
+            expect(self.repo.working_tree.committed_text(self.clone / "new.py")).to(be_none)
 
         with it("should name the files a branch changed since it left main"):
             self.repo.branch_named("session/demo").check_out()
@@ -267,7 +277,7 @@ with description("a Repo's worktrees"):
 
 with description("Repo dirty detection"):
     with it("should ignore events.log so session close is not blocked by the trail"):
-        tmp = Path(tempfile.mkdtemp(prefix="git_events_log_"))
+        tmp = Path(SPEC_FOLDERS.made(prefix="git_events_log_"))
         git = Git(tmp)
         git.run("init")
         git.run("config", "user.email", "test@example.com")

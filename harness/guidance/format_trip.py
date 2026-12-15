@@ -120,7 +120,7 @@ class FormatTrip:
         """The trip of the example fidelity names; one with no example for a fidelity that names none."""
         if not fidelity.example:
             return cls(fidelity, None, "")
-        example = FidelityExample(fidelity.module_dir, fidelity.example, fidelity.default_format)
+        example = FidelityExample(fidelity.module_dir, fidelity.example, fidelity.own_format)
         return cls(fidelity, example.content, str(_declared_for(fidelity, example.path) or example.written_in))
 
     @property
@@ -128,7 +128,7 @@ class FormatTrip:
         """The formats the fidelity declares in its outputs. An output named for what it holds, such as the story map's
         ``thin_slice``, is left out: its files are written in formats the fidelity declares beside it."""
         fidelity = self._fidelity
-        return [Format(output) for output in fidelity.declared.outputs if Format(output).is_offered or output in fidelity.practice_guidance.formats]
+        return [Format(output) for output in fidelity.declared.outputs if Format(output).is_offered or output in fidelity.formats]
 
     def through_each(self) -> dict[str, TripOutcome]:
         """The outcome of the trip through each format its fidelity declares, but the one the example is written in;
@@ -175,7 +175,7 @@ class FormatTrip:
 def _declared_for(fidelity: FidelityGuidance, file: Path) -> Format | None:
     """The format fidelity declares files of this file's ending in, so a view in ``.tsx`` is TypeScript; none for a
     folder, an ending that names one of the practice's formats itself, or an ending no declared file has."""
-    if not file.is_file() or Format.from_extension(file.suffix) in fidelity.practice_guidance.formats:
+    if not file.is_file() or Format.from_extension(file.suffix) in fidelity.formats:
         return None
     declared = fidelity.declared
     named = (output for output in declared.outputs if any(str(path).endswith(file.suffix) for path in declared.paths_in(output)))

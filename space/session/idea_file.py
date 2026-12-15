@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import re
+import threading
+import time
 from pathlib import Path
 from typing import Callable
+
+from space.session.settled_stamps import RACY_NANOSECONDS
 
 _HEADING = "# "
 _STORY_LINK = re.compile(r"^#+\s*Story:\s*\[[^\]]*\]\(#([^)\s]+)\)\s*$")
@@ -28,7 +32,11 @@ class IdeaFile:
 
     @property
     def heading(self) -> str:
-        """Its first `# ` heading; empty when it has none."""
+        """Its first `# ` heading; empty when it has none or is not there. Kept while the file is unchanged
+        (*KeptHeadings*), since the board shows every Backlog item by its heading on each read."""
+        return KEPT_HEADINGS.of(self._path, self._read_heading)
+
+    def _read_heading(self) -> str:
         return next((line[len(_HEADING):].strip() for line in self._lines if line.startswith(_HEADING)), "")
 
     @property
@@ -74,3 +82,43 @@ class IdeaFile:
     @property
     def _lines(self) -> list[str]:
         return self._path.read_text(encoding="utf-8").splitlines() if self.exists() else []
+
+
+class KeptHeadings:
+    """*KeptHeadings* keeps each idea file's heading with the file's stamp, its modification time and size, so a board
+    read asks the disk once for each Backlog item instead of opening and reading its file: every system call a read makes
+    lets another thread take the cdd server's one interpreter, and on Windows the read waits a clock tick to take it
+    back (#222). A file changed within ``RACY_NANOSECONDS`` of the read is read again on the next ask, since a change in
+    the same tick of the file system's clock leaves the stamp as it was. The process keeps one (``KEPT_HEADINGS``)."""
+
+    # How many files are kept before all are let go of: a Backlog of more ideas than this reads the rest each time.
+    _KEPT_FILES = 4096
+
+    def __init__(self, clock: Callable[[], int] = time.time_ns) -> None:
+        self._clock = clock
+        self._kept: dict[Path, tuple[tuple[int, int], str]] = {}
+        self._lock = threading.Lock()
+
+    def of(self, path: Path, read: Callable[[], str]) -> str:
+        """The heading read answers for the file at path, read again only once the file changed; empty when the file is
+        not there."""
+        try:
+            status = path.stat()
+        except OSError:
+            return ""
+        stamp = (status.st_mtime_ns, status.st_size)
+        with self._lock:
+            kept = self._kept.get(path)
+        if kept is not None and kept[0] == stamp:
+            return kept[1]
+        heading = read()
+        if self._clock() - status.st_mtime_ns > RACY_NANOSECONDS:
+            with self._lock:
+                if len(self._kept) >= self._KEPT_FILES:
+                    self._kept = {}
+                self._kept[path] = (stamp, heading)
+        return heading
+
+
+# The idea files' headings read in this process.
+KEPT_HEADINGS = KeptHeadings()

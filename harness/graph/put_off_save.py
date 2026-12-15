@@ -1,21 +1,15 @@
-"""PutOffSave - a graph's save to its JSON file, put off until its changes stop or someone reads the file."""
+"""PutOffSave - a graph's save to its JSON file, put off until someone reads the file or the process ends."""
 
 from __future__ import annotations
 
 import threading
-import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
-from harness.graph.graph_build import answers_a_chat
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
     from harness.graph.graph_reads import GraphReads
-
-# How long a graph the cdd server holds stays unchanged before its changes are written: a Story UI edit, or a run of
-# them, answers without writing the whole graph, and the server writes it once the edits stop.
-QUIET_SECONDS = 2.0
 
 
 class PutOffSave:
@@ -24,15 +18,15 @@ class PutOffSave:
     The graph is held in memory (CDR 0005); the file is what another process, a render, or a validate reads, so the
     changes are written before any of them reads it:
 
-    - in the cdd server, which answers chats, by a thread of the graph's own once no change has come for
-      ``QUIET_SECONDS``;
     - before this process reads the file (*SavedGraph.from_file*, *SavedGraphFile.read*: ``save_before_reading``);
     - when the session lets go of the graph, and when the process exits;
     - whenever a caller asks (``wait_until_saved``), as a spec does, with no thread and no wait.
 
     A write takes the graph as any change does, so it never writes a graph half changed. The file and the manifest it
     keeps are written together, so a file written before the last changes is an older graph whose manifest says what it
-    was read from, and the next process to open it reads again the files changed since."""
+    was read from, and the next process to open it reads again the files changed since. The cdd server never writes it
+    on a timer after edits: writing the whole graph takes seconds of the one interpreter every chat's call runs on,
+    and the file only makes a load faster, which may read the files changed since."""
 
     def __init__(self, reads: GraphReads, graph: Graph) -> None:
         self._reads = reads
@@ -40,8 +34,9 @@ class PutOffSave:
         self._guard = threading.Lock()
         # Whether the graph changed since it was last written.
         self._waiting = False
-        self._changed_at = 0.0
-        self._writer: threading.Thread | None = None
+        # Called each time the graph's file holds what the graph does, while the graph's reads are held, as the whole
+        # check keeps what it found beside the file (*KeptFindings*).
+        self.once_written: Callable[[], None] = lambda: None
 
     @property
     def is_waiting(self) -> bool:
@@ -49,16 +44,28 @@ class PutOffSave:
         return self._waiting
 
     def add(self) -> None:
-        """The graph changed: write it once the changes stop, or before its file is read. Called while the change holds
+        """The graph changed: write it before its file is read, or as the process ends. Called while the change holds
         the graph, so a write that takes the graph after it sees the change."""
         with self._guard:
             self._waiting = True
-            self._changed_at = time.monotonic()
             UNSAVED_GRAPHS.keep(self._graph.saved_file.path, self)
-            if not answers_a_chat() or self._writer is not None:
-                return
-            self._writer = threading.Thread(target=self._write_when_quiet, name="put-off-save", daemon=True)
-            self._writer.start()
+
+    def written(self) -> None:
+        """The graph's file holds every change waiting, as a save of the graph it holds now writes it, whether a
+        build in this process made it (card c72051e28691): nothing is
+        left to write, so the server writes no whole graph again in its interpreter before the file is read or as the
+        process ends. A change after it waits again (``add``). Called while the graph's reads are held, so no change
+        comes between the save and this."""
+        with self._guard:
+            self._waiting = False
+        self.once_written()
+
+    def drop(self) -> None:
+        """Write none of the changes waiting, as a graph let go of asks (``GraphReads.let_go``): its practices hold none
+        of its nodes, so a write would put a graph of nothing over its file. The file keeps the older graph, whose
+        manifest names the files to read again."""
+        with self._guard:
+            self._waiting = False
 
     def wait_until_saved(self) -> None:
         """Write the graph now when it holds changes its file does not, waiting while another call changes it; when it
@@ -77,16 +84,4 @@ class PutOffSave:
                 with self._guard:
                     self._waiting = True
                 raise
-
-    def _write_when_quiet(self) -> None:
-        """Write the graph each time no change has come for ``QUIET_SECONDS``, until it holds none unwritten."""
-        while True:
-            with self._guard:
-                if not self._waiting:
-                    self._writer = None
-                    return
-                quiet_for = time.monotonic() - self._changed_at
-            if quiet_for < QUIET_SECONDS:
-                time.sleep(QUIET_SECONDS - quiet_for)
-                continue
-            self.wait_until_saved()
+            self.once_written()

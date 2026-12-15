@@ -2,14 +2,14 @@
 file built the receiver as, the class its seed returns, and never a class the file cannot reach, nor one guessed because
 it alone declares the operation's name."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _TICKET = "class Ticket:\n    def delete(self, board) -> None:\n        board.reread()\n"
 _BOARD = "class Board:\n    def reread(self) -> None:\n        return None\n\n    def delete(self) -> None:\n        return None\n"
@@ -108,13 +108,19 @@ def _named_on(graph: Graph, when: str) -> list[int]:
 
 with description("a step of a story test in code that calls an operation") as self:
     with before.all:
-        self.folder = tempfile.TemporaryDirectory()
+        self.made_all = SPEC_FOLDERS.since()
+        self.folder = SPEC_FOLDERS.temporary()
         root = Path(self.folder.name).resolve()
         for relative, text in _FILES.items():
             (root / relative).parent.mkdir(parents=True, exist_ok=True)
             (root / relative).write_text(text, encoding="utf-8")
         self.graph = Graph()
         self.graph.load_files(str(root), ["stories", "clean_engineering"], ["space", "story_tests"])
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with context("on what its world holds, whose class no line of the file gives"):
         with it("should invoke nothing, not the one class of the seed's package that declares the operation's name"):

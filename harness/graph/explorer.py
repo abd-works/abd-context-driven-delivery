@@ -8,12 +8,14 @@ from __future__ import annotations
 
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterator
 
 from harness.graph.edge import Edge
-from harness.graph.graph_rules_collection import GraphRule
+from harness.graph.fidelities_disagree import FidelitiesDisagree, FidelityWarning
+from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_metric import NodeMetric
+from harness.graph.unchecked_files import UncheckedFiles
 from harness.graph.violation import Violation
 from harness.installation.data_class import data_field
 from harness.markdown.markdown import link_words
@@ -27,7 +29,7 @@ if TYPE_CHECKING:
 
 class GraphLoaded:
     """What a load did: the saved graph read back, the working copies scanned, or the edited files read; and, when it
-    rebuilt the whole graph, why, so a rebuild is never silent."""
+    opened the graph again, why, so that is never silent."""
 
     def __init__(self, message: str, rebuilt: GraphRebuilt | None = None) -> None:
         self._message = message
@@ -38,22 +40,24 @@ class GraphLoaded:
     def message(self) -> str:
         if self._rebuilt is None:
             return self._message
-        return f"{self._message} Rebuilt the whole graph: {self._rebuilt.reason}."
+        return f"{self._message} Opened the graph again: {self._rebuilt.reason}."
 
     @property
     @data_field
     def rebuilt_because(self) -> str:
-        """Why the load rebuilt the whole graph; empty when it did not."""
+        """Why the load opened the graph again; empty when it did not."""
         return "" if self._rebuilt is None else self._rebuilt.reason
 
 
 class ExplorerTrees:
     """The explorer trees a view of a graph made current answers: each practice's tree, kept by the view's filter, and,
-    when making the graph current read it whole again, why, so a rebuild is never silent."""
+    when making the graph current read it whole again, why, so a rebuild is never silent; and the files listed that it
+    has not read yet, so a tree with some of their nodes is never taken for one with all."""
 
-    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None) -> None:
+    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None, files_waiting: list[str] | None = None) -> None:
         self._trees = trees
         self._rebuilt = rebuilt
+        self._files_waiting = list(files_waiting or [])
 
     @property
     @data_field
@@ -62,8 +66,15 @@ class ExplorerTrees:
 
     @property
     @data_field
+    def files_waiting(self) -> list[str]:
+        """The files listed whose nodes the trees do not show yet, as the graph has not read them, each named from the
+        project: a call reads the first few of them, so the same call again shows more."""
+        return list(self._files_waiting)
+
+    @property
+    @data_field
     def rebuilt_because(self) -> str:
-        """Why the graph was read whole again before the trees were kept; empty when it was not."""
+        """Why the graph was opened again before the trees were kept; empty when it was not."""
         return "" if self._rebuilt is None else self._rebuilt.reason
 
 
@@ -77,6 +88,39 @@ class GraphSaved:
     @data_field
     def path(self) -> str:
         return self._path
+
+
+class FormatsSynched:
+    """What a synch wrote: how many changes the active formats were written, the files it wrote and drew, each from the
+    folder the graph was read from (``files_written``), the last position the log holds, and each
+    change a format could not write, so it still waits there (``waiting``): the fidelity's format, the change's position
+    and what failed on its last write, empty when it waits behind no failure of its own."""
+
+    def __init__(self, written: int, last_position: int, waiting: list[dict[str, object]] | None = None, files_written: list[str] | None = None) -> None:
+        self._written = written
+        self._last_position = last_position
+        self._waiting = list(waiting or [])
+        self._files_written = list(files_written or [])
+
+    @property
+    @data_field
+    def files_written(self) -> list[str]:
+        return list(self._files_written)
+
+    @property
+    @data_field
+    def waiting(self) -> list[dict[str, object]]:
+        return list(self._waiting)
+
+    @property
+    @data_field
+    def written(self) -> int:
+        return self._written
+
+    @property
+    @data_field
+    def last_position(self) -> int:
+        return self._last_position
 
 
 def graph_node() -> type[Node]:
@@ -117,7 +161,7 @@ class RuleOnNode:
     @property
     @data_field
     def status(self) -> str:
-        """``violating``, ``candidate``, ``prompt`` or ``passing`` on this node, as the rule's GraphRule says."""
+        """``violating``, ``candidate``, ``prompt``, ``unchecked`` or ``passing`` on this node, as the rule's GraphRule says."""
         return self._rule.status
 
     @property
@@ -128,14 +172,15 @@ class RuleOnNode:
 
 
 class ExplorerEntry(NodeAnswer):
-    """One node at one place in the explorer tree, with the entries written below it there, the rules its node runs and
-    its metrics. A node sits at many places (under its home parent and under every relationship that names it) but only
+    """One node at one place in the explorer tree, with the entries written below it there, the rules its node runs, its
+    metrics and its warnings. A node sits at many places (under its home parent and under every relationship that names it) but only
     its home place lists its children and rules, and a node already on the path to this place lists none, so the place
     is not the node. An entry a relationship puts at its place carries that relationship's edge, which a view groups the
     entries beside it by."""
 
-    def __init__(self, node: Node, children: list[ExplorerEntry] | None = None, children_left_out: int = 0, label: str = "", rules: list[GraphRule] | None = None, metrics: list[NodeMetric] | None = None, edge: Edge | None = None, is_answer: bool = False) -> None:
+    def __init__(self, node: Node, children: list[ExplorerEntry] | None = None, children_left_out: int = 0, label: str = "", rules: list[GraphRule] | None = None, metrics: list[NodeMetric] | None = None, edge: Edge | None = None, is_answer: bool = False, warnings: list[FidelityWarning] | None = None) -> None:
         super().__init__(node)
+        self._warnings = list(warnings or [])
         self._is_answer = is_answer
         self._children = list(children or [])
         self._children_left_out = children_left_out
@@ -167,6 +212,13 @@ class ExplorerEntry(NodeAnswer):
 
     @property
     @data_field
+    def outdated_rules(self) -> list[str]:
+        """The slug of each of its ``rules`` whose violations here may no longer be so, as a file the rule reads beside the
+        node's own changed since the whole check that found them (``GraphRule.may_be_outdated``)."""
+        return [rule.slug for rule in self._rules if rule.may_be_outdated]
+
+    @property
+    @data_field
     def rule_texts(self) -> dict[str, str]:
         """Each rule this answer names, on its own entry or an entry below it, by its slug, with what the rule asks for;
         only the entry a tool answers with holds them, so each text is sent once whatever the number of nodes."""
@@ -180,6 +232,50 @@ class ExplorerEntry(NodeAnswer):
         """Its node's metrics, the facts a limit rule of its practice reads on it, each with its value and its limit;
         none at a place that is not the node's home."""
         return list(self._metrics)
+
+    @property
+    @data_field
+    def warnings(self) -> list[FidelityWarning]:
+        """Its node's warnings, such as a fidelity that keeps it in a folder still named as it was before a rename
+        (*FidelitiesDisagree*): shown beside its rules and metrics, and never a violation; none at a place that is not
+        the node's home."""
+        return list(self._warnings)
+
+    @property
+    @data_field
+    def is_unread(self) -> bool:
+        """Whether a file that holds what its node holds is one the graph has not read yet (``PracticeReading.is_unread``):
+        no metric, warning or child here then says only that none is known. ``graph.explorer_branch`` and
+        ``graph.source`` read it."""
+        return self._node.practice is not None and self._node.practice.reading.is_unread(self._node)
+
+    @property
+    @data_field
+    def has_unread_links(self) -> bool:
+        """Whether a file the graph has not read yet may hold the other end of a link of its node, such as a class that
+        uses it (``PracticeReading.has_unread_links``): the links an answer shows may then not be all of them. Never on a
+        graph read whole, nor for a story, a scenario or a step."""
+        return self._node.practice is not None and self._node.practice.reading.has_unread_links(self._node)
+
+    @property
+    @data_field
+    def unread_files_naming_it(self) -> int | None:
+        """How many files the graph has not read yet name its node in their text, each of which may use it: a class, an
+        operation or a property by its name, and a folder of code by an import (``PracticeReading.files_unread_naming``).
+        A file may use a class without naming it, through what another class answers, so 0 does not say nobody else uses
+        it while ``has_unread_links`` is true. None for a node of any other practice, and until the names are listed."""
+        files = self._node.practice.reading.files_unread_naming(self._node) if self.has_unread_links else []
+        return None if files is None else len(files)
+
+    @property
+    @data_field
+    def files_changed_since_check(self) -> int:
+        """At the top of a practice's tree, how many files its rules over the whole working copy read changed since the
+        last whole check, so what those rules found may be out of date; 0 anywhere else, and on a graph read whole."""
+        node = self._node
+        if node.type != "Practice" or node.practice is None:
+            return 0
+        return len(node.practice.reading.graph.reads.whole_check.files_changed_since(node.practice))
 
     @property
     @data_field
@@ -197,12 +293,12 @@ class ExplorerEntry(NodeAnswer):
     def opened(self) -> ExplorerEntry:
         """This entry with the entries below it, each closed. A whole repository's tree runs to hundreds of megabytes,
         so an answer sends one level and a person opens the next."""
-        return ExplorerEntry(self._node, [child.closed() for child in self._children], label=self._label, rules=self._rules, metrics=self._metrics, edge=self._edge, is_answer=True)
+        return ExplorerEntry(self._node, [child.closed() for child in self._children], label=self._label, rules=self._rules, metrics=self._metrics, edge=self._edge, is_answer=True, warnings=self._warnings)
 
     def closed(self) -> ExplorerEntry:
         """This entry with its rules, which mark it and show when it is picked, its metrics, and the entries below it
         left out."""
-        return ExplorerEntry(self._node, children_left_out=len(self._children), label=self._label, rules=self._rules, metrics=self._metrics, edge=self._edge)
+        return ExplorerEntry(self._node, children_left_out=len(self._children), label=self._label, rules=self._rules, metrics=self._metrics, edge=self._edge, warnings=self._warnings)
 
     def kept_by(self, wanted: Filter) -> ExplorerEntry | None:
         """This entry with only what the filter keeps below it: a node the filter matches keeps its rules, a practice's
@@ -210,12 +306,192 @@ class ExplorerEntry(NodeAnswer):
         entries = [kept for child in self._children if (kept := child.kept_by(wanted)) is not None]
         if self._node.type == "Practice" or wanted.matches(self._node):
             rules = self._node.rules.kept_by(wanted).shown if self._rules else []
-            return ExplorerEntry(self._node, entries, label=self._label, rules=rules, metrics=self._metrics, edge=self._edge)
+            return ExplorerEntry(self._node, entries, label=self._label, rules=rules, metrics=self._metrics, edge=self._edge, warnings=self._warnings)
         return ExplorerEntry(self._node, entries, label=self._label, edge=self._edge) if entries else None
 
     def placed_by(self, edge: Edge) -> ExplorerEntry:
         """This entry as the relationship edge puts it at its place."""
-        return ExplorerEntry(self._node, self._children, self._children_left_out, self._label, self._rules, self._metrics, edge)
+        return ExplorerEntry(self._node, self._children, self._children_left_out, self._label, self._rules, self._metrics, edge, warnings=self._warnings)
+
+
+def answered_rules(node: Node) -> GraphRulesCollection:
+    """node's rules as an answer sends them: those it holds when its rules were made, else made for the answer alone and
+    kept by no one, since a node whose rules were never made holds no finding. A view that made and kept the rules of
+    every node it sent or passed held 190 MB of rule objects for one Clean Engineering tree (card 1e8d651968d6)."""
+    return node.rules if node.has_rules_made else GraphRulesCollection.from_node(node)
+
+
+class _Placed:
+    """One entry the top node of a walk writes at its home place: the node, the place it sits at, whether that is the
+    node's own home, where it lists its children, whether the filter keeps the node itself, and how many entries the
+    filter keeps below it."""
+
+    def __init__(self, node: Node, place: Node, at_home: bool, matched: bool) -> None:
+        self.node = node
+        self.place = place
+        self.at_home = at_home
+        self.matched = matched
+        self.kept_below = 0
+        # Whether files not read yet may hold an entry the filter keeps below it.
+        self.may_hold = False
+
+    @property
+    def kept(self) -> bool:
+        return self.matched or self.left_out > 0
+
+    @property
+    def left_out(self) -> int:
+        """How many entries an answer leaves out below it: at least one where a file not read yet may hold one, so a
+        person can open it."""
+        return self.kept_below or int(self.may_hold)
+
+
+class _KeptWalk:
+    """One walk down the entries a node writes at its home place, and theirs at their homes, in the order the explorer
+    tree writes them (``NodeTree.serialize``): a node is at its home the first time its own parent writes it and while
+    it is not already on the way down to it; anywhere else it is an entry with nothing below it. For each entry it
+    decides whether the filter keeps it: a node the filter matches, a practice's root, or a node with an entry kept
+    below it. It keeps only the top node's entries, counting what is kept below each. The walk keeps its own stack: a
+    chain of home places runs deeper than Python's call stack."""
+
+    def __init__(self, wanted: Filter, top: Node) -> None:
+        self._wanted = wanted
+        # Whether the filter keeps each node itself, by its id, asked once: a node an edge leads to from many others,
+        # such as an operation many invoke, sits at as many places.
+        self._matched: dict[int, bool] = {}
+        self.first_level: list[_Placed] = []
+        self.top_matched = self._keeps(top)
+        self.top_kept_below = self._walked(top)
+
+    def _keeps(self, node: Node) -> bool:
+        matched = self._matched.get(id(node))
+        if matched is None:
+            matched = self._matched[id(node)] = node.type == "Practice" or self._wanted.matches(node)
+        return matched
+
+    def _walked(self, top: Node) -> int:
+        """How many of top's entries the filter keeps, each of top's entries placed in ``first_level`` on the way."""
+        seen, on_the_way = {top.node_id}, {top.node_id}
+        frames: list[list] = [[top, _written_at_home(top), 0, None]]
+        while True:
+            frame = frames[-1]
+            entered = self._entered(frame, seen, on_the_way, len(frames) == 1)
+            if entered is not None:
+                frames.append(entered)
+                continue
+            frames.pop()
+            if not frames:
+                return frame[2]
+            node, below, placed = frame[0], frame[2], frame[3]
+            on_the_way.discard(node.node_id)
+            may_hold = not below and (placed is not None or not self._keeps(node)) and self._wanted.may_keep_below(node)
+            if placed is not None:
+                placed.kept_below, placed.may_hold = below, may_hold
+            frames[-1][2] += below > 0 or may_hold or self._keeps(node)
+
+    def _entered(self, frame: list, seen: set[str], on_the_way: set[str], at_top: bool) -> list | None:
+        """Count each of frame's entries the filter keeps until one is at its node's home, then the frame that walks it;
+        None once frame's entries are done. Each of the top's entries is placed in ``first_level``."""
+        keeps = self._keeps
+        for child, place in frame[1]:
+            node_id = child.node_id
+            at_home = node_id not in seen and node_id not in on_the_way and place is child.parent
+            placed = None
+            if at_top:
+                placed = _Placed(child, place, at_home, keeps(child))
+                self.first_level.append(placed)
+            if at_home:
+                seen.add(node_id)
+                on_the_way.add(node_id)
+                return [child, _written_at_home(child), 0, placed]
+            frame[2] += keeps(child)
+        return None
+
+
+def _written_at_home(node: Node) -> Iterator[tuple[Node, Node]]:
+    """Each node node writes under it at its home place, with the place it sits at: each child, and in place of the
+    child named for a relationship kind, each node an edge of that kind leads to, under that child."""
+    for child in node.children:
+        if not child.is_group:
+            yield child, node
+            continue
+        for part in child.children:
+            yield part, child
+
+
+class ExplorerLevel:
+    """The entry a filter keeps for a node at its home place in the explorer tree, opened one level: the entries below it
+    the filter keeps, each closed, with its rules, and counting the entries the filter keeps below it. It is the entry
+    the node's whole tree written out and then kept by the filter opens to (``NodeTree.serialize``,
+    ``ExplorerEntry.kept_by``), worked out by walking the nodes the tree writes at home (*_KeptWalk*) without making an
+    entry, a label or a rule for any node it does not send: writing out Clean Engineering's whole tree on every call took
+    6.5-8.7 s on this repository's graph, and a view of one file 16.5-19.5 s (card 1e8d651968d6)."""
+
+    def __init__(self, wanted: Filter) -> None:
+        self._wanted = wanted
+
+    def opened(self, node: Node, via: Node | None = None) -> ExplorerEntry | None:
+        """node's entry at via, its home parent, or at the top of its tree when none, opened one level as the filter
+        keeps it; None when the filter keeps nothing there or below it."""
+        walk = _KeptWalk(self._wanted, node)
+        if not (walk.top_matched or walk.top_kept_below):
+            return None
+        labels = _LevelLabels(node)
+        below = [self._closed(placed, labels) for placed in walk.first_level if placed.kept]
+        label = self.label_at(node, via)
+        if not walk.top_matched:
+            return ExplorerEntry(node, below, label=label, is_answer=True)
+        return ExplorerEntry(node, below, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), is_answer=True, warnings=FidelitiesDisagree(node).warnings)
+
+    def label_at(self, node: Node, via: Node | None = None) -> str:
+        """The label node's entry reads at via, or at its home parent; its own name at the top of its tree, with how many
+        of the files the filter reaches are not checked, and how many changed since the whole check, when it asks for broken rules, or not read when it asks for a name,
+        a relationship or a metric (*UncheckedFiles*)."""
+        place = via if via is not None else node.parent
+        if place is not None:
+            return PlaceLabels(place).of(node)
+        unchecked = UncheckedFiles(self._wanted).counted(node.practice)
+        return f"{node.name} ({unchecked})" if unchecked else node.name
+
+    def _closed(self, placed: _Placed, labels: _LevelLabels) -> ExplorerEntry:
+        node = placed.node
+        label, edge = labels.of(placed), labels.edge_of(placed)
+        if not placed.at_home:
+            return ExplorerEntry(node, label=label, edge=edge)
+        if not placed.matched:
+            return ExplorerEntry(node, children_left_out=placed.left_out, label=label, edge=edge)
+        return ExplorerEntry(node, children_left_out=placed.left_out, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), edge=edge, warnings=FidelitiesDisagree(node).warnings)
+
+    def _rules(self, node: Node) -> list[GraphRule]:
+        """The rules of node the filter shows at its home place; none for a practice's root or a group."""
+        if node.is_group or node.type == "Practice":
+            return []
+        return answered_rules(node).chosen(self._wanted.violations, list(self._wanted.rules))
+
+
+class _LevelLabels:
+    """The labels and edges of the entries one node writes at its home place, worked out once for each place they sit
+    at: the node itself, and each child named for a relationship kind, whose entries carry their edge."""
+
+    def __init__(self, node: Node) -> None:
+        self._node = node
+        # Each place's labels by node id, and the edge that puts each of its entries there by the entry's node, by the
+        # place's id; none for the node itself, whose entries sit straight under it.
+        self._places: dict[int, tuple[dict[str, str], dict[int, Edge] | None]] = {}
+
+    def of(self, placed: _Placed) -> str:
+        return self._at(placed.place)[0][placed.node.node_id]
+
+    def edge_of(self, placed: _Placed) -> Edge | None:
+        edges = self._at(placed.place)[1]
+        return None if edges is None else edges[id(placed.node)]
+
+    def _at(self, place: Node) -> tuple[dict[str, str], dict[int, Edge] | None]:
+        held = self._places.get(id(place))
+        if held is None:
+            edges = None if place is self._node else {id(edge.child): edge for edge in self._node.graph.edges.from_parent(place.name, self._node)}
+            held = self._places[id(place)] = (PlaceLabels(place).by_node_id(), edges)
+        return held
 
 
 class PlaceLabels:
@@ -314,11 +590,14 @@ class Overlay:
 
 
 class FilteredNode(NodeAnswer):
-    """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, and its
-    rules."""
+    """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, its rules
+    and its metrics, the figures measured of it among them."""
 
-    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule]) -> None:
+    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule], metrics: list[NodeMetric] | None = None, unchecked: str = "", not_read: str = "") -> None:
         super().__init__(node)
+        self._unchecked = unchecked
+        self._not_read = not_read
+        self._metrics = list(metrics or [])
         self._ancestors = list(ancestors)
         self._rules = list(rules)
 
@@ -329,6 +608,20 @@ class FilteredNode(NodeAnswer):
 
     @property
     @data_field
+    def unchecked(self) -> str:
+        """On a practice's root, answered when broken rules are asked for: the files of the practice no check has run
+        the rules on (*UncheckedFiles*), where a broken rule is not shown. Empty on any other node."""
+        return self._unchecked
+
+    @property
+    @data_field
+    def not_read(self) -> str:
+        """On a practice's root, answered when a file the graph has not read yet may hold a node asked for: how many such
+        files there are, the first of them, and how to have them read. Empty on any other node."""
+        return self._not_read
+
+    @property
+    @data_field
     def children(self) -> list[str]:
         return [child.node_id for child in self._node.children]
 
@@ -336,6 +629,12 @@ class FilteredNode(NodeAnswer):
     @data_field
     def rules(self) -> list[GraphRule]:
         return list(self._rules)
+
+    @property
+    @data_field
+    def metrics(self) -> list[NodeMetric]:
+        """Its node's metrics, each with its value and its limit, as its entry in the explorer tree sends them."""
+        return list(self._metrics)
 
 
 # The suffixes of a markdown file, whose lines opening with # are headings; in code they are comments.
@@ -421,7 +720,7 @@ class NodeSource(NodeAnswer):
         if PurePosixPath(source.file or "").suffix.lower() not in _MARKDOWN_SUFFIXES:
             return []
         documents = self._node.graph.documents
-        file_node = documents.file_node(Path(source.root, source.file))
+        file_node = documents.target(Path(source.root, source.file))
         if file_node is None:
             return []
         start, end = source.start_line or 1, source.end_line or source.start_line or 1

@@ -289,7 +289,7 @@ class GuidanceSelection:
 
     def listing(self, linked: list[str]) -> FileListing:
         """What a page lists of the session's files for this selection and linked, the fidelities its link names."""
-        return FileListing(self, linked, self._session.is_repository, self._session.paths, is_main=self._session.is_main)
+        return FileListing(self, linked, self._session.is_repository, self._session.paths, self._session.filter, is_main=self._session.is_main)
 
     def toggle(self, part: SelectionPart, name: str) -> GuidanceSelection:
         """Select the stage, practice, or format group called name beside those selected, or no longer; before anyone
@@ -386,8 +386,10 @@ class GuidanceSelection:
 
     def wait_past(self, version: int) -> None:
         """Return once the version is past version: at once when it already is, else as soon as a change raises it, else
-        after GUIDANCE_WAIT_SECONDS with it unchanged. The thread holds no interpreter while it waits, so the time
-        counts as waiting (*ThreadWaits*), not as running Python."""
+        after GUIDANCE_WAIT_SECONDS with it unchanged. A version below the one asked about waits too, so a chat bar that
+        drew a selection past its session's, as after a session switch, reads again only as often as one that is up to
+        date, never in a tight loop, and takes the lower answer when the wait ends. The thread holds no interpreter while
+        it waits, so the time counts as waiting (*ThreadWaits*), not as running Python."""
         deadline = time.monotonic() + GUIDANCE_WAIT_SECONDS
         while self._on_disk() <= version and time.monotonic() < deadline:
             # Woken at once by a change this server makes; a change another process writes is seen within a check.

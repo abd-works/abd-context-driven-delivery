@@ -1,8 +1,8 @@
 """BDD spec for Ux generator - fidelity defaults, transform, ensure_javascript."""
 
+import inspect
 import shutil
 import sys
-import tempfile
 from types import SimpleNamespace
 from pathlib import Path
 
@@ -19,6 +19,7 @@ for _cat in ("tools", "cdd_guidance/practices", "cdd_guidance/actions"):
 
 import cdd_guidance.practices  # noqa: F401
 import cdd_guidance.patterns  # noqa: F401  (registers lern_domain_driven, which a session can overlay)
+from cdd_guidance.practices.ux.model.claude_design import project_story_canvas
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import FixturesNotBuilt
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.ux import Ux, UxOutsideSession, ViewNotRendered
@@ -29,6 +30,7 @@ from harness.drawio import DrawioFile
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format, SourceDocument
 from harness.mcp.mcp_annotations import LongCall, Mcp
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A story map small enough to render in an example: one epic holding one story.
 _STORY_MAP = "# Story Map\n\n## Epic: Sign Up\n\n- Story: Enter Email\n"
@@ -46,13 +48,35 @@ class UxJsonSample:
         return JsonUxMap.create().render(ux_map)
 
 
+class _FixturesThatBuild:
+    """A pattern's fixtures builder whose runtime check passes."""
+
+    def check(self) -> None:
+        return None
+
+
+class _CanvasDrawn:
+    """A story canvas that records, in drawn, each time it rendered."""
+
+    def __init__(self, drawn: list, pages: list | None = None) -> None:
+        self._drawn = drawn
+        self.pages = pages or []
+
+    def render(self) -> "_CanvasDrawn":
+        self._drawn.append("rendered")
+        return self
+
+    def summary(self) -> str:
+        return "rendered"
+
+
 with description("Ux fidelity and format defaults"):
     with context("Ux constructed with fidelity ia"):
         with before.each:
             self.ux = Ux(fidelity="ia")
 
-        with it("should default format to drawio"):
-            expect(self.ux.format).to(equal("drawio"))
+        with it("should work in the UX map, its current group"):
+            expect(self.ux.format).to(equal("json"))
 
         with it("should retain fidelity ia"):
             expect(self.ux.fidelities.current.name).to(equal("ia"))
@@ -76,7 +100,7 @@ with description("Ux fidelity and format defaults"):
 
     with context("at each of its fidelities"):
         with it("should default to a format that fidelity writes"):
-            strays = [fidelity.name for fidelity in Ux().fidelities if fidelity.default_format.name not in fidelity.outputs]
+            strays = [fidelity.name for fidelity in Ux().fidelities if fidelity.own_format.name not in fidelity.outputs]
             expect(strays).to(equal([]))
 
     # A file list and the graph tree show the files a fidelity declares, so a file no fidelity declares is shown nowhere.
@@ -84,11 +108,11 @@ with description("Ux fidelity and format defaults"):
         with it("should hold the mockup's drawing in the epic's .context as the mockup's file"):
             expect(Ux().fidelities["mockup"].declared.includes("bookshop/.context/buy-a-book.drawio", "drawio")).to(equal(True))
 
-        with it("should hold the mockup's board beside its drawing as the mockup's file"):
-            expect(Ux().fidelities["mockup"].declared.includes("bookshop/.context/buy-a-book.whiteboard", "whiteboard")).to(equal(True))
+        with it("should hold the mockup's design canvas as the mockup's Claude artifact"):
+            expect(Ux().fidelities["mockup"].declared.includes("design-canvas/version-1/project/canvas.json", "claude_artifact")).to(equal(True))
 
         with it("should hold the information architecture's board beside its drawing"):
-            expect(Ux().fidelities["ia"].outputs["whiteboard"]).to(equal("{epic}/.context/information-architecture.whiteboard"))
+            expect(Ux().fidelities["ia"].outputs["claude_artifact"]).to(equal("{epic}/.context/information-architecture.whiteboard"))
 
         with it("should hold the UX map's ux-map.json in an epic's folder as the information architecture's file"):
             expect(Ux().fidelities["ia"].declared.includes("bookshop/ux-map.json", "json")).to(equal(True))
@@ -96,9 +120,9 @@ with description("Ux fidelity and format defaults"):
         with it("should hold the UX map's ux/ux.json as the information architecture's file"):
             expect(Ux().fidelities["ia"].declared.includes("ux/ux.json", "json")).to(equal(True))
 
-        with it("should offer the drawing and the board as formats a person picks for the mockup"):
+        with it("should offer the drawing and the design canvas as formats a person picks for the mockup"):
             outputs = Ux().fidelities["mockup"].outputs
-            expect(("drawio" in outputs, "whiteboard" in outputs)).to(equal((True, True)))
+            expect(("drawio" in outputs, "claude_artifact" in outputs)).to(equal((True, True)))
 
         with it("should hold a view written in TypeScript as the front end code's file"):
             expect(Ux().fidelities["front_end_code"].declared.includes("bookshop/src/CartView.tsx", "typescript")).to(equal(True))
@@ -153,11 +177,11 @@ with description("a mockup rendered to its board and back"):
         screen.append_region(region)
         ux_map.append_screen(screen)
         self.ux = Ux(fidelity="mockup")
-        board = self.ux.render("whiteboard", JsonUxMap.create().render(ux_map), source="json").content
-        self.back = JsonUxMap.create().parse(self.ux.render("json", board, source="whiteboard").content)
+        board = self.ux.render("claude_artifact", JsonUxMap.create().render(ux_map), source="json").content
+        self.back = JsonUxMap.create().parse(self.ux.render("json", board, source="claude_artifact").content)
 
     with it("should keep the scenario a control serves, with the place it is written at"):
-        expect(self.back.screens[0].regions[0].controls[0].scenario_keys).to(equal([self.link]))
+        expect(self.back.screens[0].regions[0].controls[0].shows_scenarios).to(equal([self.link]))
 
 
 with description("a front-end view rendered to another format"):
@@ -206,7 +230,7 @@ with description("Ux ensure_javascript tool"):
 
     with context("with Ux working in a session"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-ux-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="ux-"))
             (self.project / ".git").mkdir()
             sessions = Sessions(self.project)
             self.session = sessions.opened.open(sessions.create("alpha", self.project), "")
@@ -232,10 +256,10 @@ with description("Ux ensure_javascript tool"):
                 (self.project / "design" / "design-canvas").mkdir(parents=True)
                 expect(self.session.practices["ux"].folder).to(equal(self.session.work_root / "design"))
 
-            with it("should write under the root the session chose, wherever the UX map is"):
+            with it("should write under the folder the project's config names, wherever the UX map is"):
                 (self.project / "design" / "design-canvas").mkdir(parents=True)
                 (self.project / "screens").mkdir()
-                self.session.practices["ux"].choose_root("screens")
+                self.session.context_config.update(practice_folders={"ux": "screens"})
                 expect(self.session.practices["ux"].folder).to(equal(self.session.work_root / "screens"))
 
             # A ticket's worktree is not there until it is opened, and not after it is removed, yet the board reads the
@@ -275,6 +299,29 @@ with description("Ux ensure_javascript tool"):
                 expect(lambda: self.ux.render_story_canvas()).to(raise_error(FixturesNotBuilt))
                 expect(made_current).to(equal([]))
 
+            with context("with fixtures that build"):
+                with before.each:
+                    self.drawn = []
+                    self.ux._canvas_fixtures = lambda root: _FixturesThatBuild()
+                    self.session.session_graph.current = lambda call=None: None
+                    self.kept_canvas = project_story_canvas.ProjectStoryCanvas
+                    self.page = self.session.practices["ux"].folder / "design-canvas" / "version-1" / "project" / "screens" / "cart.dc.html"
+                    self.page.parent.mkdir(parents=True, exist_ok=True)
+                    self.page.write_text("<html><body>Cart</body></html>\n", encoding="utf-8")
+                    project_story_canvas.ProjectStoryCanvas = lambda **made: _CanvasDrawn(self.drawn, [self.page])
+                    self.ux.render_story_canvas()
+
+                with after.each:
+                    project_story_canvas.ProjectStoryCanvas = self.kept_canvas
+
+                with it("should render the canvas once"):
+                    expect(self.drawn).to(equal(["rendered"]))
+
+                # Card 3ea25f483991: a fidelity lists a page in a render format only when a UX render stamped it.
+                with it("should list the screen page it wrote at mockup, stamped as mockup's render drew it"):
+                    written = self.session.practice("ux").fidelities["mockup"].session_output.written
+                    expect(written.holds(self.page)).to(be_true)
+
 
 with description("the UX practice's render_story_canvas on MCP"):
     with before.each:
@@ -289,10 +336,13 @@ with description("the UX practice's render_story_canvas on MCP"):
     with it("should name no project's own folder in what it tells the agent"):
         expect(Ux.render_story_canvas.__doc__).not_to(contain("C:/dev"))
 
+    with it("should take new_version, off unless asked, to render a new version beside the live canvas"):
+        expect(inspect.signature(Ux.render_story_canvas).parameters["new_version"].default).to(equal(False))
+
     # The server serves a Ux of its own that no session works in; each call works on the Ux of the call's session.
     with context("served to a call"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-ux-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="ux-"))
             (self.project / ".git").mkdir()
             sessions = Sessions(self.project)
             self.session = sessions.opened.open(sessions.create("alpha", self.project), "")

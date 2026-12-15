@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
+from typing import Any
 
-from harness.graph.model_node import ModelChildren, ModelNode
+from harness.graph.change_log import NodeChange
+from harness.graph.model_node import ModelChildren
+from harness.agent_tools import agent_tool, agent_toolset
+from harness.mcp.mcp_annotations import mcp
+from harness.graph.edit_write import EditWrite
+from harness.graph.file_texts import FileTexts
+from harness.graph.location import Location
+from harness.graph.node_lines import NodeLines
+from harness.graph.node_names import NodeNames
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.graph import Graph
 
-from cdd_guidance.practices.source_code import CallGraph, parse_arrow_line
-from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation, private_probe_in_text
+
+from cdd_guidance.practices.bdd.model.spec_files import SpecFiles
+from cdd_guidance.practices.bdd.model.nodes import Context, Description, HoldsBlocks, Observation, holder_edit_written, private_probe_in_text, spec_written_in
 from cdd_guidance.practices.bdd.model.spec_source import has_signature_marker, is_developed
 from cdd_guidance.practices.source_code import CodeBody
 from harness.guidance.practice_formats import FormatAdapter, Written
@@ -28,7 +40,10 @@ class SpecBodiesNotKept(ContentNotHeld):
         self.tests = tests
 
 
-class BddModel(ModelNode, FormatAdapter):
+@agent_toolset
+class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
+    # Its node tools are a spec's, `spec.rename`.
+    domain_slug = "spec"
     _semantic_type_name = "Spec"
     graph_facts = (
         "patches_infrastructure",
@@ -39,6 +54,18 @@ class BddModel(ModelNode, FormatAdapter):
         "imported_classes",
     )
     _belongs = {("Description", "Spec")}
+    child_kinds = {"Description": {}}
+    tool_details = {"new_description": "It is a top describe, a subject of its own beside those the spec describes."}
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a spec: its own code holds its describe tree, so takes an edit of a block it holds
+        on its lines as it is made; any other format as every node's."""
+        return EditWrite.OWN_LINES if format == self.lines_format else super().writes_edit_in(format, edit)
+
+    def _nothing_to_write_in(self, format: str) -> bool:
+        """Whether a spec with no place in format has nothing to write there: when format is on only for other fidelities
+        (``_on_for_its_own_fidelity``), or writes none of its blocks (``spec_written_in``)."""
+        return not (self._on_for_its_own_fidelity(format) and spec_written_in(format, self._graph_node))
 
     def __init__(self, graph: Graph | None = None) -> None:
         super().__init__("spec", 0, graph)
@@ -55,9 +82,151 @@ class BddModel(ModelNode, FormatAdapter):
         self._descriptions.refill(descriptions)
 
 
+    @classmethod
+    def named(cls, name: str) -> "BddModel":
+        """A spec called name, with no describe tree yet, as a node tool makes one to stand on the knowledge graph's."""
+        spec = cls()
+        spec.name = name
+        return spec
+
+    @classmethod
+    def kind_written_by(cls, adapter: type) -> type[PersistentNode]:
+        """The spec class adapter's format writes: the adapter itself, since each format's spec class is its adapter."""
+        return adapter if issubclass(adapter, BddModel) else cls
+
+    @mcp
+    @agent_tool
+    @persisted
+    def rename(self, name: str) -> "BddModel":
+        """Call this spec and its first top describe, the subject the spec describes, name, as one change: each format
+        renders the spec with both renamed (``renamed_in_read``), so a realization writes its title and its describe's
+        heading and code its describe's line, and the knowledge graph calls both name. A format that cannot write the
+        rename refuses it before the graph changes (``PersistentNode.rename``); answer the spec."""
+        top = self.first_held("descriptions")
+        super().rename(name)
+        if top is not None:
+            NodeNames(self._graph_node.practice.reading.in_graph).call(top, name)
+        return self
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_spec(self, new_file: str, describe: str) -> "BddModel":
+        """Write a new spec file at new_file, a path from the project in a language the practice reads, such as
+        ``shop/till_spec.py``, holding one top describe called describe, and take it into the knowledge graph; answer
+        the spec it was asked of, and a chat the new spec. A file already there, or one the project's specs are not named
+        as, is refused (*SpecFileRefused*), and so is one no spec is read from once written (*SpecNotRead*); a refused
+        spec leaves no file behind."""
+        self._added = SpecFiles(self).added(new_file, describe)
+        return self
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_to(self, new_file: str) -> "BddModel":
+        """Move this spec's file, the one it is named by, to new_file, a path from the project, with what it imports by a
+        relative path reached from there and its realization naming it there, and have the knowledge graph read it
+        there; answer the spec. A file already there, or one the project's specs are not named as, is refused
+        (*SpecFileRefused*)."""
+        SpecFiles(self).moved(new_file)
+        return self
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> "BddModel":
+        """Take this spec away: its file, with every describe in it, and the realization that draws it where markdown is
+        on, off the disk, and the spec off the knowledge graph; answer the spec taken out."""
+        SpecFiles(self).removed()
+        return self
+
+    @classmethod
+    def moved_to_file(cls, change: NodeChange, graph: Graph, file: str) -> tuple[str, str] | None:
+        """The file a move of a spec (``move_to``) put it in, and the path the graph reads it at there, as its file's name
+        gives it; none for any other change, or once no spec is read from that file."""
+        if change.operation != "move_to":
+            return None
+        new, in_graph = change.arguments["new_file"], graph.practices.of(cls.practice_class).reading.in_graph
+        graph.reads.open_files([Path(in_graph.source_root) / new])
+        return next(((new, node.path) for node in in_graph.nodes() if cls.loads_type(node.type) and node.source is not None and node.source.file == new), None)
+
+    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+        """Write change in format, besides the spec's own file: a spec added or moved changes no other format's lines,
+        and one removed takes its file of format away (``removal_replayed_in``)."""
+        if change.operation in ("new_spec", "move_to"):
+            return True
+        if change.operation == "remove":
+            return self.removal_replayed_in(self.persisted_on, change, format, None)
+        if change.operation == "new_description":
+            return holder_edit_written(self, format, change)
+        return super().lines_written_in(format, change)
+
+    @classmethod
+    def removal_replayed_in(cls, graph: Graph, change: NodeChange, format: str, call: Any) -> bool:
+        """Take away each file that wrote the removed spec in format, as change keeps them."""
+        root = Path(graph.practices.named(change.practice).reading.in_graph.source_root)
+        places = change.written_at
+        for file in [*filter(None, [places.cards.get(format)]), *places.code.get(format, [])]:
+            graph.file_texts.take_away(root / file)
+        return True
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name on lines, the spec's own lines in its file: the spec read from them by its format's adapter, named
+        name there (``renamed_in_read``), and rendered again by the adapter over lines, only the lines the rename
+        changed written (*NodeLines* ``rendered_over``), as a realization's title writes it; a spec whose lines write no
+        name the adapter renders again is not renamed (*OwnLinesNotWritten*)."""
+        read = self.span_read(lines.text, type(self))
+        before = self.span_render(read)
+        self.renamed_in_read(read, name)
+        if not lines.rendered_over(before, self.span_render(read)):
+            raise OwnLinesNotWritten(self, "rename")
+
+    def renamed_in_read(self, read: "BddModel", name: str) -> None:
+        """Call read, this spec as its format's adapter read it, and its first describe, name: a realization's title
+        names the spec, and code names it by its file, so only its describe's line changes there."""
+        read.name = name
+        if read.descriptions:
+            read.descriptions[0].name = name
+
+    def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines:
+        """The whole spec in its file, at place, else the lines it is read from."""
+        return NodeLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: list[str], adapter: type, numbered_from: int = 1) -> "BddModel":
+        """The spec lines write, read by adapter, its format's (``spec_read``), lines' first numbered numbered_from."""
+        return adapter().spec_read(lines, numbered_from)
+
+    def span_render(self, read: "BddModel") -> list[str]:
+        """read rendered by what read it, as a render of its whole file writes it (``block_rendered``)."""
+        return read.read_in.block_rendered(read)
+
+    def spec_read(self, lines: list[str], numbered_from: int = 1) -> "BddModel":
+        """The spec lines write in markdown: a BDD realization document, read in its heading notation from its title
+        (*RealizationBlocks*), lines' first numbered numbered_from."""
+        return _realization_blocks().spec_read(lines, numbered_from)
+
+    def block_read(self, lines: list[str], numbered_from: int = 1) -> Description | Context | Observation | None:
+        """The block lines write in markdown, read standing alone in a realization's heading notation
+        (*RealizationBlocks*): a describe or context from its heading, an `it` from its line in a fence, lines' first
+        numbered numbered_from."""
+        return _realization_blocks().block_read(lines, numbered_from)
+
+    def held_blocks(self) -> list:
+        """Its outermost describes, in the order its file writes them."""
+        return list(self.descriptions)
+
+    def hold_blocks(self, blocks: list) -> None:
+        """Hold blocks as its outermost describes, in that order."""
+        for order, block in enumerate(blocks, start=1):
+            block.sequential_order = order
+        self.descriptions = blocks
+
     def parse(self, text: str, file: str = "") -> "BddModel":
-        self.descriptions = []
-        _SketchReader(self).read(text)
+        """The spec a BDD realization document draws, read in the heading notation the realization fidelity writes it
+        in: its name from the title, its describe tree from the headings and fences under it (*RealizationBlocks*)."""
+        read = _realization_blocks().spec_read(text.splitlines())
+        self.name = read.name
+        self.descriptions = list(read.descriptions)
         return self
 
     def add_child(self, kind: str, name: str, order: int | None = None) -> Description:
@@ -94,37 +263,11 @@ class BddModel(ModelNode, FormatAdapter):
         return found
 
     def render(self, canonical: "BddModel", written: Written = Written()) -> str:
-        """canonical's describe tree as indented lines; refused for a finished spec, whose test bodies a tree loses."""
+        """canonical as a BDD realization document writes it, so a read of the render takes what was rendered: its
+        title, then its describe tree in the heading notation (*RealizationBlocks*); refused for a finished spec, whose
+        test bodies a tree loses."""
         canonical.refuse_losing_bodies()
-        return "\n\n".join(self._sketch_lines(item) for item in canonical.descriptions)
-
-    def _sketch_lines(self, description: Description) -> str:
-        return "\n".join([description.name, *self._children_lines(description, "")]) + "\n"
-
-    def _children_lines(self, block: Description | Context, pad: str) -> list[str]:
-        """The block's observations and contexts one level under it, in the order its file has them. Each observation
-        is a fenced block when it carries a realization, else its line."""
-        inner = f"{pad}  "
-        lines: list[str] = []
-        for child in block.children_in_order():
-            if isinstance(child, Context):
-                lines.extend([f"{inner}{child.name}", *self._children_lines(child, inner)])
-            elif child.surface_lines or child.call_graph:
-                lines.extend(self._realized_lines(child, inner))
-            else:
-                lines.append(f"{inner}it {child.name}")
-        return lines
-
-    def _realized_lines(self, observation: Observation, pad: str) -> list[str]:
-        """The fenced block of an observation that carries a realization: its surface lines, its call graph, its name."""
-        graph_lines = observation.call_graph.block().splitlines() if observation.call_graph else []
-        return [
-            f"{pad}```",
-            *(f"{pad}-> {surface}" for surface in observation.surface_lines),
-            *(f"{pad}{graph_line}" for graph_line in graph_lines),
-            f"{pad}it {observation.name}",
-            f"{pad}```",
-        ]
+        return "\n".join(_realization_blocks().block_rendered(canonical)) + "\n"
 
     def tests_with_bodies(self) -> list[str]:
         """The name of each observation that holds a test body rather than a signature."""
@@ -147,123 +290,14 @@ class BddModel(ModelNode, FormatAdapter):
         return found
 
 
+def _realization_blocks() -> "RealizationBlocks":
+    """What reads and renders one block of a BDD realization document. It reads in the sketch notation, whose adapter
+    is built on this module, so it is imported when a block is read, not when this module is."""
+    from cdd_guidance.practices.bdd.model.realization import RealizationBlocks
+
+    return RealizationBlocks()
+
+
 _PATCH_DECORATOR = re.compile(r"^\s*@patch\s*\(", re.MULTILINE)
 _MOCK_PATCH_IMPORT = re.compile(r"from unittest\.mock import patch")
 
-
-class _SketchReader:
-    """Reads one sketch's indented describe tree. It keeps what a read tracks from line to line: the contexts still
-    open, the fenced realization being collected, and surface lines waiting for the observation below them."""
-
-    def __init__(self, spec: BddModel) -> None:
-        self.spec = spec
-        self._description: Description | None = None
-        self._open: list[tuple[int, Context]] = []
-        self._fence: list[str] | None = None
-        self._pending_surface: list[str] = []
-
-    def read(self, text: str) -> None:
-        for raw in text.splitlines():
-            self._read_line(raw)
-
-    def _read_line(self, raw: str) -> None:
-        stripped = raw.strip()
-        if stripped.startswith("```"):
-            self._toggle_fence(raw)
-            return
-        if self._fence is not None:
-            self._fence.append(raw)
-            return
-        if not stripped or stripped.startswith(("//", "#", "Fidelity:")):
-            return
-        if stripped.startswith("->"):
-            self._read_surface(stripped)
-            return
-        if stripped.startswith("it "):
-            self._read_observation(stripped[3:].strip(), self._level(raw))
-        else:
-            self._pending_surface = []
-            self._read_block(stripped, self._level(raw))
-
-    def _toggle_fence(self, raw: str) -> None:
-        if self._fence is not None:
-            self._close_fence()
-            return
-        # An indented fence belongs to the node one level above it, so a fence one level under the description holds
-        # the description's own observations. A fence at the margin belongs to the innermost open context.
-        fence_level = self._level(raw)
-        if fence_level:
-            self._close_to(fence_level)
-        self._fence = []
-
-    def _close_fence(self) -> None:
-        """Each `it` in the fence takes the call-graph lines above it as its realization, each at its depth under the
-        fence's own margin, and the lines indented under it as its surface lines."""
-        owner, lines, self._fence = self._owner(), self._fence or [], None
-        written = [raw for raw in lines if raw.strip() and not raw.strip().startswith("//")]
-        if owner is None or not written:
-            return
-        margin = min(self._level(raw) for raw in written)
-        call_graph, observation, observed_at = CallGraph(), None, 0
-        for raw in written:
-            stripped, level = raw.strip(), self._level(raw) - margin
-            if stripped.startswith("it "):
-                observation, observed_at = owner.add_child("it", stripped[3:].strip()), level
-                observation.call_graph, call_graph = call_graph, CallGraph()
-            elif observation is not None and level > observed_at:
-                arrow = parse_arrow_line(stripped)
-                observation.surface_lines.append(arrow[1] if arrow else stripped)
-            else:
-                observation = None
-                call_graph.add_line(stripped, level)
-
-    def _read_surface(self, stripped: str) -> None:
-        """A surface line belongs to the observation above it; before any observation it waits for the next one."""
-        observation = self._current_observation()
-        if observation is None:
-            self._pending_surface.append(stripped[2:].strip())
-            return
-        arrow = parse_arrow_line(stripped)
-        observation.surface_lines.append(arrow[1] if arrow else stripped)
-
-    def _read_observation(self, name: str, level: int) -> Observation | None:
-        # An `it` one level under a context belongs to it; one level under the description belongs to the description.
-        self._close_to(level)
-        owner = self._owner()
-        if owner is None:
-            return None
-        observation = owner.add_child("it", name)
-        observation.surface_lines, self._pending_surface = self._pending_surface, []
-        return observation
-
-    def _read_block(self, name: str, level: int) -> Description | Context | None:
-        """A line at the margin opens a description; an indented line opens a context inside the nearest open block.
-        Returns the block it opened, none for an indented line before any description."""
-        if level == 0:
-            self._description = self.spec.add_child("description", name)
-            self._open = []
-            return self._description
-        if self._description is None:
-            return None
-        self._close_to(level)
-        holder = self._open[-1][1] if self._open else self._description
-        self._open.append((level, holder.add_child("context", name)))
-        return self._open[-1][1]
-
-    def _close_to(self, level: int) -> None:
-        while self._open and self._open[-1][0] >= level:
-            self._open.pop()
-
-    def _owner(self) -> Context | Description | None:
-        """The node the next observation belongs to: the innermost open context, else the description itself."""
-        return self._open[-1][1] if self._open else self._description
-
-    def _current_observation(self) -> Observation | None:
-        owner = self._owner()
-        if owner is None or not owner.observations:
-            return None
-        return owner.observations[-1]
-
-    def _level(self, raw: str) -> int:
-        """Two spaces of indent per level."""
-        return (len(raw) - len(raw.lstrip(" "))) // 2

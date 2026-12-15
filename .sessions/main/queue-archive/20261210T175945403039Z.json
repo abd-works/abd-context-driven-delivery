@@ -1,0 +1,142 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-10T17:59:45.403039+00:00",
+  "prompts": [
+    {
+      "id": "63dd83f01152",
+      "text": "Unit specs for the one-node render's new classes",
+      "steps": [
+        {
+          "text": "Specs added: EdgeIndex.leaving (edge_index_spec), MovedInGraph._parts_of/_written_within (moved_in_graph_spec), CodeClass span_read/span_edited (code_class_edits_spec), DomainClass span_read/render/edited (building_blocks_spec); MarkdownOoadClass.span_read and MemberNotOnClass were already covered by markdown_class_card_edits_spec; RemovalWritten.card_of deleted on 598d3cd7d4cb (a88c5bf1e)",
+          "state": "done"
+        },
+        {
+          "text": "Covered: a declaration that does not parse refused (UnreadableSource), a missing member through the code path (MemberNotOnClass), and a card's grouped property and parameters dropped with their class (a88c5bf1e)",
+          "state": "done"
+        },
+        {
+          "text": "Run them, commit --only",
+          "state": "done"
+        },
+        {
+          "text": "In harness/graph/.context/node-edit-model.drawio, rename the Step class's edit_text to rename (Bolt deleted Step.edit_text in 19a0331bf)",
+          "state": "done"
+        },
+        {
+          "text": "Delete ClassCard.member_put: DDD no longer calls it (Dash's d1e3ad307 reads a new member with member_declared)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "2f756b83417c",
+      "text": "Move every practice's file node too when a node's lines move, comparing roots as real paths",
+      "steps": [
+        {
+          "text": "NodeLines._moved skips each practice's own file node from the shift and reads it again (_file_read_again: last line, sections) (30cd8c7f0)",
+          "state": "done"
+        },
+        {
+          "text": "Practices reading the file compared by Path.resolve of their roots (30cd8c7f0)",
+          "state": "done"
+        },
+        {
+          "text": "Add node_lines_spec examples: CE edit moving DDD nodes, nodes above the edit unmoved, the other practice's file node refreshed",
+          "state": "done"
+        },
+        {
+          "text": "Ran node_lines_spec and every graph and practice model unit spec (4736 pass); the code story test is the lead's on fc782c703c0f (30cd8c7f0)",
+          "state": "done"
+        },
+        {
+          "text": "Byte's joined-spec ends (remove 19 vs 18, move 26 vs 25) reproduced at 41dcd04d6 and fixed by 222cf0d5a (_place_moved keeps a place's end above lines taken out at its foot; node_lines_spec example); probe: context.remove and move_before named by code and by realization now match a fresh read in both files, so _spans_through needs no change",
+          "state": "done"
+        },
+        {
+          "text": "Move detection is in RenderedOver.moved/moved_before, written by NodeLines.rendered_over as _move_block; StoryTestBlock.rendered_over and _moved_stretch deleted (efe070f21). Bolt's server probe of step.move_before not rerun: the code story test's CodeProject does not publish step.move_before; python_spans_spec's step move matches a fresh read",
+          "state": "done"
+        },
+        {
+          "text": "(1) A move of more than one stretch: the stretch is moved without its blank ends, then the blank lines are written by the line diff, keeping places; (2) PracticeReading.lines_moved, called by NodeLines._moved; StoriesReading moves HEADED_IN_FACT. Bolt adds the TypeScript move row (efe070f21)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "7022039e02d6",
+      "text": "One helper for a node's source file, and a spec that a removal keeps its card",
+      "steps": [
+        {
+          "text": "Node.source is Source | None; Node.source_file answers the file, empty for none, used by file_language, written_at, node_at_path and duplicate_paths in place of four inline guards (c26a876af)",
+          "state": "done"
+        },
+        {
+          "text": "node_source_spec: a node read from no file names no file and no language, a module the graph; class_removal_places_spec: a class removal named by its code keeps its card file and its code (c26a876af)",
+          "state": "done"
+        },
+        {
+          "text": "Ran the graph, CE model, DDD model and story_map_edits unit specs: 2477 examples passing; committed --only (c26a876af)",
+          "state": "done"
+        },
+        {
+          "text": "OoadClass.rendered_at takes a card-added member from the code once code renders it, with its card line (_card_member_coded); the card-named drive now matches a fresh read in python and typescript. SectionNode.set_dependencies refuses and is no tool, so aggregate and bounded-context publish none; both keep edit_description (c26a876af)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "600be26ce4d8",
+      "text": "Keep sibling order in the graph when a node moves before one held by another edge kind",
+      "steps": [
+        {
+          "text": "MovedInGraph.made moves a node before a sibling of another edge kind by placing it before the first sibling of its own kind at or after the other, else last under the parent (_moved_in_kind, EdgeIndex.move_last_under); the file's holds move with every node within its lines (10f9c9a74)",
+          "state": "done"
+        },
+        {
+          "text": "moved_in_graph_spec: OrderLine moved before the Order root holds every node's children as a fresh read (red before). DDD story row not added: story tests are not run on cards; left to the lead/Dash (10f9c9a74)",
+          "state": "done"
+        },
+        {
+          "text": "Ran graph, DDD, BDD, Stories and UX model unit specs: 3585 passing; markdown story test left to the lead (no story tests on cards); committed --only (10f9c9a74)",
+          "state": "done"
+        },
+        {
+          "text": "Deleted PersistentNode.node_drawn, board_keys_renamed, _chains_below, board_names, board_lines_renamed (no callers left) and the ElementId import; graph and CE model unit specs 1927 passing (6bf0d6d97)",
+          "state": "done"
+        },
+        {
+          "text": "Byte's case works with the same fix: bdd graph_reading_spec, a context moved before an it has the lines and order a fresh read gives (red before) (10f9c9a74)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "c7d075262df3",
+      "text": "Let RenderedOver write a replaced stretch that holds rendered lines the file never wrote, so a screen's last region can be removed from a hand-written UX map",
+      "steps": [
+        {
+          "text": "Reproduce (Pixel, 6b113fab6): read Catalog's record from the hand-written ordering-ux-map.json with JsonUxMap().record_read, render, clear .regions, render again; RenderedOver(before, span).changes(after) answers None, because '\"regions\": [' becomes '\"regions\": []' and the stretch holds two unwritten '\"bound_property\": \"\"' lines",
+          "state": "done"
+        },
+        {
+          "text": "RenderedOver._held_span writes any change over the file lines that write the stretch, leaving out unwritten lines; a change to unwritten lines alone is still refused; example in rendered_over_spec (db88621df)",
+          "state": "done"
+        },
+        {
+          "text": "Commit --only and tell the lead, so Pixel adds the region removal example to json_node_edits_spec",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}

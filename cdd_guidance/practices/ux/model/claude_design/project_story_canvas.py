@@ -9,7 +9,7 @@ format.
    or is not a JSON object, and with *UxMapDrawsNoScreen*, naming what the map lacks, when it draws no screen;
 2. takes the working version of the UX root's design canvas (``CanvasVersions.working()``), the latest while it is
    unpublished, else a new one copied from it, or the latest itself when ``versions.json`` keeps one canvas
-   (``"keep_one": true``);
+   (``"keep_one": true``); a render asked for a new version (``new_version``) starts the next one whatever the latest is;
 3. builds the active pattern's fixtures bundle into ``project/fixtures/canvas-fixtures.js``, and stops with
    *FixturesNotBuilt*, rendering nothing, when it cannot be built (``stop-when-fixtures-fail``);
 4. copies the files each screen's markup source names (*ScreenFiles*: a ported canvas's component and the scripts
@@ -35,12 +35,16 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
 from cdd_guidance.practices.stories.model.story_map import Scenario, Story, StoryMap
+from cdd_guidance.practices.ux.model.claude_design.brand_tokens import BrandTokens
+from cdd_guidance.practices.ux.model.claude_design.canvas_file import CanvasFile
+from cdd_guidance.practices.ux.model.claude_design.enum_props import EnumProps
 from cdd_guidance.practices.ux.model.claude_design.map_configuration import CanvasConfiguration
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
+from cdd_guidance.practices.ux.model.claude_design.step_paths import StepPaths
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
-from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
+from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
@@ -48,6 +52,7 @@ from cdd_guidance.practices.ux.model.slice_links import SliceLinks
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.canvas import CanvasProject
 from harness.design_canvas.versions import PROJECT_FOLDER, CanvasVersion, CanvasVersions
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Graph, Node
 
 FIXTURES_FILE = "fixtures/canvas-fixtures.js"
@@ -74,6 +79,26 @@ class FixturesNotBuilt(RuntimeError):
 
 class ScreenNotOnUxMap(ValueError):
     """A prototype screen was handed for a slug the UX map holds no screen for, so no story would show it."""
+
+
+class ScreenLeftOut(LookupError):
+    """A screen of the UX map the story screens left out, since nothing places it, was asked for: it names the screen
+    and why it was left out, so a project's script learns what to mend rather than meeting a bare missing key."""
+
+
+class StoryScreens(dict):
+    """The story screens placed from the UX map, by slug, with each screen of the map they leave out and why
+    (``left_out``). Asking for a screen left out stops with *ScreenLeftOut*, naming why; asking for a slug the map holds
+    no screen for stops with *ScreenNotOnUxMap*."""
+
+    def __init__(self, placed: Dict[str, StoryScreen], left_out: Dict[str, str]) -> None:
+        super().__init__(placed)
+        self.left_out = dict(left_out)
+
+    def __missing__(self, slug: str) -> StoryScreen:
+        if slug in self.left_out:
+            raise ScreenLeftOut(f"The UX map's screen {slug} is left out of the story screens: {self.left_out[slug]}.")
+        raise ScreenNotOnUxMap(f"The UX map holds no screen for {slug}; add the screen to ux.json first.")
 
 
 class ProjectRootNotAbsolute(ValueError):
@@ -150,6 +175,19 @@ class RenderedStoryCanvas:
     stopping the render (``UxMap.unwritten_links``)."""
     """What writing ux.json back would lose, said before it was written (``UxGraphSlice.links_lost``): how many links it
     keeps of those it held, and the file of each link dropped; none when it keeps them all."""
+    dropped: List[str] = field(default_factory=list)
+    """Each page of the screens and context folders the render took out, by its path from the project folder, since it
+    did not draw it again: the page of a screen taken off the UX map (``_pages_dropped``)."""
+    stale_keys: List[str] = field(default_factory=list)
+    """Each key of a copied page's step or Givens actions that the UX map no longer links, by its page
+    (``StepPaths.stale_in_pages``): a story renamed or moved since the page was keyed, whose actions the page no longer
+    runs until it is keyed by the new path."""
+
+    @property
+    def pages(self) -> List[Path]:
+        """Each HTML page of the version's project folder, the screens, the context pages and the main page this render
+        wrote, which the UX practice stamps as its mockup's render drew them."""
+        return sorted((self.version.folder / PROJECT_FOLDER).rglob("*.html"))
 
     @property
     def unshot(self) -> List[Screen]:
@@ -163,8 +201,8 @@ class RenderedStoryCanvas:
         """Every warning of the render, so whoever called it reads them from its result and not only from a log: each
         the screens gave as the walk rendered them, such as a story the fixtures bundle did not load, then each link of
         the UX map re-linked, kept stale or dropped, and each link left out because no format can write it, after what
-        writing ux.json back lost, which comes first."""
-        return [*self.links_lost, *self.walk.warnings, *self.links.warnings, *self.unwritten_links]
+        writing ux.json back lost, which comes first, and each key a copied page holds that the UX map no longer links."""
+        return [*self.links_lost, *self.walk.warnings, *self.links.warnings, *self.unwritten_links, *self.stale_keys]
 
     @property
     def changed(self) -> List[str]:
@@ -172,13 +210,28 @@ class RenderedStoryCanvas:
         return self.version.changed_files()
 
     def summary(self) -> str:
-        """The render in a few lines: first, what writing ux.json back lost, so links leaving the UX map are never
+        """The render in a few lines: first, each file it was drawn from that changed since, then what writing ux.json back lost, so links leaving the UX map are never
         missed; where it went, the walk's misses and the warnings its screens gave, and how to publish it: a version published
         before gets exactly the files that changed since, after its live canvas.json is read for people's edits; a new
         one is published whole under the version's own title (``CanvasVersion.title``, such as
         ``ux-mockup.version-7``)."""
-        return "\n".join([*self._lost_lines(), *self._walk_lines(), *self._unshot_lines(), *self._warning_lines(),
-                          *self._difference_lines(), *self._publish_lines()])
+        return "\n".join([*self._stale_lines(), *self._lost_lines(), *self._walk_lines(), *self._unshot_lines(), *self._warning_lines(),
+                          *self._difference_lines(), *self._dropped_lines(), *self._publish_lines()])
+
+    def _dropped_lines(self) -> List[str]:
+        """Each page the render took out, since no screen of the UX map draws it any more."""
+        if not self.dropped:
+            return []
+        return [f"Took out {len(self.dropped)} page(s) no screen of the UX map draws any more:", *(f"  - project/{path}" for path in self.dropped)]
+
+    def _stale_lines(self) -> List[str]:
+        """Each file the version was drawn from that changed after the render, first, since the version then shows
+        work that is no longer there, and publishing it is refused (*StaleSources*)."""
+        stale = self.version.stale_sources()
+        if not stale:
+            return []
+        return [f"Stale: {len(stale)} file(s) this version was drawn from changed after it was rendered at {self.version.rendered_at}; "
+                "render the canvas again before publishing or reviewing it:", *(f"  - {path}" for path in stale)]
 
     def _lost_lines(self) -> List[str]:
         """What writing ux.json back lost, first, so links leaving the UX map are never missed."""
@@ -216,6 +269,10 @@ class RenderedStoryCanvas:
         if self.unwritten_links:
             lines.append(f"{len(self.unwritten_links)} link(s) of the UX map could not be written, so the canvas leaves them out:")
             lines += [f"  - {warning}" for warning in self.unwritten_links]
+        if self.stale_keys:
+            lines.append(f"{len(self.stale_keys)} key(s) of the copied pages' actions name a step or scenario the UX map no longer "
+                         "links, so the page runs none of their actions; key each by the path the UX map links now:")
+            lines += [f"  - {stale}" for stale in self.stale_keys]
         return lines
 
     def _difference_lines(self) -> List[str]:
@@ -226,13 +283,17 @@ class RenderedStoryCanvas:
                 *(f"  - {difference.line}" for difference in self.walk.differences)]
 
     def _publish_lines(self) -> List[str]:
-        """How to publish the version: the files changed since its last publish, else whole under its own title."""
+        """What is ready to publish, the files changed since the version's last publish, else the whole version under its
+        own title, and that nothing is published until the person says so in chat: a render never publishes, and an
+        agent that read these lines as a step to take published canvases nobody had asked to see."""
         if self.version.link is None:
-            return [f"Publish it as a new canvas titled exactly {self.version.title!r} and keep its link with version.publish_at."]
+            return [f"Ready to publish as a new canvas titled exactly {self.version.title!r}. Do not publish it until the person "
+                    f"says so in chat; when they do, publish it under that title and keep its link with version.publish_at."]
         changed = self.changed
-        return [f"Publish the {len(changed)} file(s) that changed since the last publish to {self.version.link}, the canvas this "
-                f"project keeps updating in place: first read that canvas's live canvas.json for edits people made there, "
-                f"then publish exactly these and record the link again with version.publish_at:",
+        return [f"The {len(changed)} file(s) that changed since the last publish to {self.version.link}, the canvas this project "
+                f"keeps updating in place, are ready to publish. Do not publish them until the person says so in chat; when "
+                f"they do, first read that canvas's live canvas.json for edits people made there, then publish exactly these "
+                f"and record the link again with version.publish_at:",
                 *(f"  - project/{path}" for path in changed)]
 
     def print_summary(self, out: Optional[TextIO] = None) -> None:
@@ -260,6 +321,9 @@ class ProjectStoryCanvas:
     scope: str = ""
     theme: str = ""
     walk_type: type = field(default=StoryCanvasWalk)
+    # Start the next version for this render, beside the latest, even when versions.json keeps one canvas, so the live
+    # one stays as people see it and the new one is published as a new canvas.
+    new_version: bool = False
     _story_graphs: Dict[str, StoryCanvasGraph] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -273,6 +337,7 @@ class ProjectStoryCanvas:
         there; with none handed, the screens the UX map names (``configured_screens``). Stops with *FixturesNotBuilt*
         before anything is read or rendered when the fixtures cannot be built."""
         self.fixtures.check()
+        StoryCanvasGraph(self.graph, self.ux_map().scope).open_files_drawn()
         ux_map = self.ux_map()
         story_graph = self._scoped_graph(ux_map)
         story_map = story_graph.drawn_on(StoryMap())
@@ -282,16 +347,29 @@ class ProjectStoryCanvas:
         links_lost = self._links_lost()
         version = self._version_with_fixtures(story_paths)
         project = version.folder / "project"
-        self._write_screens(screens, project, ux_map)
+        step_paths = StepPaths.from_map(ux_map)
+        kept = self._write_screens(screens, project, ux_map, step_paths)
         self._copy_screenshots(ux_map, project)
         canvas = self.drawn(ux_map, version)
         written = self._write_canvas_files(version, canvas)
+        dropped = self._pages_dropped(project, [*kept, *(version.folder / path for path in written)])
+        if dropped:
+            # Drawn again without them: the first drawing placed a board for each page still in the screens folder.
+            canvas = self.drawn(ux_map, version)
+            written = self._write_canvas_files(version, canvas)
         beside = {slug: screen.beside.html for slug, screen in screens.items() if screen.beside is not None}
         report = self.walk_type(version).walk(story_map, beside)
         walk_file = report.write(version.folder / WALK_FILE)
         version.record_walk(report)
+        version.record_sources(self._drawn_from(canvas))
         return RenderedStoryCanvas(version, written, report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph),
-                                   self.ux_root, links_lost, canvas.screen_map.unwritten_links)
+                                   self.ux_root, links_lost, canvas.screen_map.unwritten_links, dropped, step_paths.stale_in_pages(kept))
+
+    def _drawn_from(self, canvas: ClaudeDesignStoryMap) -> List[Path]:
+        """The files canvas was drawn from, which the version records so it can say when one changed after: the UX map,
+        as the render wrote it back, and each scenarios file a story or scenario of the canvas is written in."""
+        scenario_files = {Path(place.rsplit(":", 1)[0]) for place in canvas.sources.values()}
+        return [self._ux_map_file, *sorted(scenario_files)]
 
     def _scoped_graph(self, ux_map: UxMap) -> StoryCanvasGraph:
         """The story map of the graph drawn only in the increment or epics the UX map's scope links; stops with
@@ -300,8 +378,9 @@ class ProjectStoryCanvas:
         if not story_graph.scope_links:
             raise UxMapScopesNothing(
                 f"The UX map ({self._ux_map_file}) links no increment and no epic in its scope, so the canvas would draw the "
-                f"whole story map: link the increment or the epics this canvas is for by their paths in ux.json's scope, "
-                f"\"[Increment](#increments/increment-name)\" or \"[Epic](#epic-path)\", then render again.")
+                f"whole story map: link the increment or the epics this canvas is for by their paths in the map's scope, "
+                f"\"[Increment](#increments/increment-name)\" or \"[Epic](#epic-path)\", with ux-map.edit_field (field "
+                f"scope), then render again.")
         return story_graph
 
     def _screens_drawn(self, ux_map: UxMap, screens: Optional[Mapping[str, StoryScreen]]) -> Dict[str, StoryScreen]:
@@ -321,7 +400,7 @@ class ProjectStoryCanvas:
         read as rendered and walked."""
         versions = CanvasVersions.in_practice_root(self.ux_root, self.scope)
         latest = versions.latest
-        version = versions.working()
+        version = versions.start_next() if self.new_version else versions.working()
         project = version.folder / "project"
         try:
             self._build_fixtures(story_paths, project / FIXTURES_FILE)
@@ -336,16 +415,15 @@ class ProjectStoryCanvas:
         """Write each file of the drawn canvas into the version's folder at its path; the paths, sorted."""
         written = canvas.files()
         for path, text in written.items():
-            target = version.folder / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
+            CanvasFile(version.folder / path).write_text(text)
         return sorted(written)
 
-    def story_screens(self, screen: StoryScreen) -> Dict[str, StoryScreen]:
+    def story_screens(self, screen: StoryScreen) -> StoryScreens:
         """A StoryScreen, by slug, for each screen of the UX map (``ux.json`` in the UX root, as the graph reads it) that
         keeps a state: screen, as the project configures every one (its markup and root class), titled from its slug,
         showing the first story the screen shows, opening at the screen's own state (``story_position``), with its own
-        artboard, and at each scenario's positions (``positions_on``)."""
+        artboard, and at each scenario's positions (``positions_on``). Each screen that keeps none is left out, with the
+        reason (*StoryScreens*)."""
         return self._placed(self.ux_map(), screen)
 
     def configured_screens(self) -> Dict[str, StoryScreen]:
@@ -359,21 +437,39 @@ class ProjectStoryCanvas:
         base = configuration.prototype_screen or configuration.unconfigured_screen
         return configuration.screens(self._placed(ux_map, base))
 
-    def _placed(self, ux_map: UxMap, screen: StoryScreen) -> Dict[str, StoryScreen]:
+    def _placed(self, ux_map: UxMap, screen: StoryScreen) -> StoryScreens:
         canvas = self.drawn(ux_map)
         found: Dict[str, StoryScreen] = {}
+        left_out: Dict[str, str] = {}
         for node in self._ux_map_screens():
-            positions = self.positions_on(canvas, node)
+            placed = _ScreenPositions(ShownPlaces(self.graph), canvas, node)
+            positions = placed.of_scenarios()
             own = ShownPlaces.state_of_screen(node)
-            if not positions and not own:
-                continue
             slug = str(node.get_fact("slug") or node.name)
+            if not positions and not own:
+                left_out[slug] = self._left_out_because(node)
+                continue
             stories = [edge.child for edge in self.graph.edges.from_parent("shows", node)]
             found[slug] = dataclasses.replace(
                 screen, title=slug.replace("-", " ").title(), story=stories[0].name if stories else slug,
                 story_path=stories[0].path if stories else "",
-                positions=positions, story_position=own, artboard=f"/{SCREENS_FOLDER}/{slug}.dc.html")
-        return found
+                positions=positions, story_position=own, step_group_states=placed.states_of_scenarios,
+                artboard=f"/{SCREENS_FOLDER}/{slug}.dc.html")
+        return StoryScreens(found, left_out)
+
+    def _left_out_because(self, screen: Node) -> str:
+        """Why screen, which nothing places, is left out: it keeps no state, and no pair of its interactions joins a
+        drawn step, with how many of their links to steps the last read of the UX map kept stale, by the interactions'
+        own ids."""
+        reason = "it keeps no state of its own, and no interaction on it pairs a step of a scenario the canvas draws"
+        interactions = {interaction.node_id for interaction in ShownPlaces(self.graph).interactions_on(screen)}
+        stale = [edge for edge in SliceLinks.of_file(self.graph, self._ux_file_in_graph).stale_edges if edge.get("parent") in interactions]
+        if not stale:
+            return reason
+        return (f"{reason}; {len(stale)} links of its interactions to steps are stale, naming ids and paths no step has now, "
+                f"such as {stale[0].get('child')}: link each to the step it shows (screen.set_interaction_pair), or, for a "
+                f"project CDD wrote before 2026-12-07, take the identity marks out of its markdown and ux.json with "
+                f"scripts/drop_identity_marks.py")
 
     def positions_on(self, canvas: ClaudeDesignStoryMap, screen: Node) -> Dict[str, List[dict]]:
         """For each scenario that keeps a state on screen at one of its steps, one position per step group the explorer
@@ -480,8 +576,8 @@ class ProjectStoryCanvas:
             return "it holds no screen. Generate the UX map's screens, each linked to the stories it shows."
         if not ux_map.prototype_screen and not any(screen.view for screen in ux_map.screens):
             return ("it names no prototype_screen to draw a story's screen with, and no screen names a view of its "
-                    "production_views to mount. Name them on the map as templates/claude_design/mockup.json does.")
-        return "no screen keeps a state its stories' steps place it at. Give each screen its state or step_states."
+                    "production_views to mount. Name them on the map as templates/claude_artifact/mockup.json does.")
+        return "no screen keeps a state its stories' steps place it at. Give each screen its state, or an interaction's pair its state."
 
     def _check_on_ux_map(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:
         slugs = {screen.slug for screen in ux_map.screens}
@@ -489,23 +585,74 @@ class ProjectStoryCanvas:
         if missing:
             raise ScreenNotOnUxMap(f"The UX map holds no screen for {', '.join(missing)}; add the screen to ux.json first.")
 
-    def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_map: UxMap) -> None:
-        """Copy the files each screen's markup needs, once for each markup, then write each screen into the version
-        and name it as its UX-map screen's prototype (``_name_prototypes``)."""
+    def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_map: UxMap, step_paths: StepPaths) -> List[Path]:
+        """Copy the files each screen's markup needs, once for each markup, with the brand's tokens line of each copied
+        page written from the theme's tokens file (``_brand``), its step paths line from the UX map's interactions
+        (step_paths), and the options of each enum prop a ported component declares written from what its screens hand
+        it (``_enums_written``), then write each screen into the version and name it as its UX-map screen's prototype
+        (``_name_prototypes``); the files written."""
         if not screens:
-            return
+            return []
         copied = []
+        written: List[Path] = []
+        brand = self._brand(ux_map)
+        script_lines = [line for line in (brand, step_paths) if line is not None]
         markups = [markup for screen in screens.values() for markup in (screen.markup, *([screen.beside.markup] if screen.beside else []))]
         for markup in markups:
             if markup not in copied:
-                markup.copy_files(project)
+                copies = markup.copy_files(project)
+                for line in script_lines:
+                    line.write_into(copies)
+                written += copies
+                self._enums_written(markup, screens, project)
                 ScreenSources(project).record(markup.sources(), self.project_root, bundled=markup.bundled())
                 copied.append(markup)
         folder = project / SCREENS_FOLDER
-        folder.mkdir(parents=True, exist_ok=True)
         for slug, screen in screens.items():
-            (folder / f"{slug}.dc.html").write_text(screen.html, encoding="utf-8")
+            written.append(CanvasFile(folder / f"{slug}.dc.html").write_text(screen.html))
         self._name_prototypes(screens, ux_map)
+        return written
+
+    def _brand(self, ux_map: UxMap) -> Optional[BrandTokens]:
+        """The brand's named colours each copied page's tokens line is written from: the tokens file the UX map names
+        (its ``theme_tokens``, from the map's folder) and the practices' colours; none when the map names no tokens file
+        or names one that is not there, which the ``colours-from-the-theme`` rule reports."""
+        stylesheet = self.ux_root / ux_map.theme_tokens if ux_map.theme_tokens else None
+        if stylesheet is None or not stylesheet.is_file():
+            return None
+        return BrandTokens.from_theme(stylesheet)
+
+    @staticmethod
+    def _enums_written(markup: object, screens: Mapping[str, StoryScreen], project: Path) -> None:
+        """Write, in the copy of markup's component, the options of each enum prop it declares from the positions and
+        step group states of the screens drawn with it (*EnumProps*), so its act list never goes stale; nothing for
+        markup that is no ported component."""
+        if not isinstance(markup, PortedCanvasMarkup):
+            return
+        copy = project / SCREENS_FOLDER / f"{markup.component}.dc.html"
+        if not copy.is_file():
+            return
+        drawn = [screen for screen in screens.values() if markup in (screen.markup, *([screen.beside.markup] if screen.beside else []))]
+        given = [state for screen in drawn for states in (*screen.positions.values(), *screen.step_group_states.values()) for state in states]
+        text = copy.read_text(encoding="utf-8")
+        filled = EnumProps(text).filled(given)
+        if filled != text:
+            CanvasFile(copy).write_text(filled)
+
+    @staticmethod
+    def _pages_dropped(project: Path, kept: Sequence[Path]) -> List[str]:
+        """Take out each page of the version's screens and context folders this render did not write, such as the page
+        of a screen taken off the UX map, which would otherwise stay on the canvas as it was last drawn; the paths taken
+        out, from the project folder, sorted. A page is kept when this render wrote it, or wrote a folder holding it."""
+        written = {path.resolve() for path in kept}
+        dropped = []
+        for folder in (SCREENS_FOLDER, ClaudeDesignStoryMap.context_folder):
+            for page in sorted((project / folder).glob("*.dc.html")) if (project / folder).is_dir() else []:
+                held = page.resolve()
+                if held not in written and not written.intersection(held.parents):
+                    page.unlink()
+                    dropped.append(f"{folder}/{page.name}")
+        return sorted(dropped)
 
     def _copy_screenshots(self, ux_map: UxMap, project: Path) -> None:
         """Copy each screenshot the UX map names that is kept beside ux.json, under the path the map gives it, into the
@@ -514,16 +661,14 @@ class ProjectStoryCanvas:
         for screen in ux_map.screens:
             source = (root / screen.image).resolve() if screen.image else None
             if source is not None and source.is_file() and root in source.parents:
-                target = project / screen.image
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
+                CanvasFile(project / screen.image).copy_from(source)
 
     def _links_lost(self) -> List[str]:
         """What writing ux.json back as the graph's slice would lose, said before anything is written
         (``UxGraphSlice.links_lost``); none for a nested map, which its own format writes keeping every field it holds."""
         if self.graph.practices.named("ux").reading.maps.of(self._ux_file_in_graph) is not None:
             return []
-        return UxGraphSlice(self.graph).links_lost(self._ux_file_in_graph, self._ux_map_file.read_text(encoding="utf-8"))
+        return UxGraphSlice(self.graph).links_lost(self._ux_file_in_graph, text_at(self._ux_map_file))
 
     def _name_prototypes(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:
         """Name each screen written as its UX-map screen's prototype, on ux_map and in ux.json: a map kept as the
@@ -533,13 +678,13 @@ class ProjectStoryCanvas:
             if screen.slug in screens:
                 screen.prototype = f"{SCREENS_FOLDER}/{screen.slug}.dc.html"
         if self.graph.practices.named("ux").reading.maps.of(self._ux_file_in_graph) is not None:
-            self._ux_map_file.write_text(ux_map.save(), encoding="utf-8")
+            CanvasFile(self._ux_map_file).write_text(ux_map.save())
             return
         for node in self._ux_map_screens():
             slug = str(node.get_fact("slug") or node.name)
             if slug in screens:
                 node.set_fact("prototype", f"{SCREENS_FOLDER}/{slug}.dc.html")
-        self._ux_map_file.write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph), encoding="utf-8")
+        CanvasFile(self._ux_map_file).write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph))
 
 
 @dataclass
@@ -557,31 +702,37 @@ class _ScreenPositions:
         return self.places.state_of_screen(self.screen)
 
     def of_scenarios(self) -> Dict[str, List[dict]]:
-        positions: Dict[str, List[dict]] = {}
+        """Each scenario's positions, one per step group, each group without a state of its own at the state of the
+        group before it (``_filled``), kept as *states_of_scenarios* keeps them."""
+        return {key: self._filled(kept) for key, kept in self.states_of_scenarios.items()}
+
+    @cached_property
+    def states_of_scenarios(self) -> Dict[str, List[Optional[dict]]]:
+        """Each step group's own state, none for a group that keeps none of its own, such as a group of Givens alone,
+        for each scenario of which a group keeps one: by the scenario's path, then for each example row whose states
+        differ from the outline's, by the outline's path and the row's place among its examples. A screen hands its
+        markup the states the scenario's groups reach, in order (``states``)."""
+        found: Dict[str, List[Optional[dict]]] = {}
         for story in self.canvas.descendants.stories():
             for scenario in story.scenarios:
-                positions.update(self._of_scenario(story, scenario))
-        return positions
+                found.update(self._of_scenario(story, scenario))
+        return found
 
-    def _of_scenario(self, story: Story, scenario: Scenario) -> Dict[str, List[dict]]:
-        """The positions of scenario, by its path, then of each example row whose states differ from the outline's,
-        by the outline's path and the row's place among its examples."""
+    def _of_scenario(self, story: Story, scenario: Scenario) -> Dict[str, List[Optional[dict]]]:
         groups = self.canvas.step_groups_of(story, scenario)
         path = self.canvas.story_graph.path_of(scenario)
-        outline = self._filled([self._state_of_group(group) for group in groups])
-        positions = {path: outline} if outline is not None else {}
+        outline = [self._state_of_group(group) for group in groups]
+        found = {path: outline} if any(state is not None for state in outline) else {}
         for place, row in enumerate(scenario.examples.values()):
             node = self.canvas.story_graph.node_of(row)
-            kept = self._filled([self._state_of_group(group, node) for group in groups])
-            if kept is not None and kept != outline:
-                positions[f"{path}/{place}"] = kept
-        return positions
+            kept = [self._state_of_group(group, node) for group in groups]
+            if any(state is not None for state in kept) and (path not in found or self._filled(kept) != self._filled(outline)):
+                found[f"{path}/{place}"] = kept
+        return found
 
-    def _filled(self, kept: List[Optional[dict]]) -> Optional[List[dict]]:
+    def _filled(self, kept: List[Optional[dict]]) -> List[dict]:
         """kept, each group without a state of its own at the state of the group before it, the first at the screen's
-        own; none when no group keeps a state."""
-        if all(state is None for state in kept):
-            return None
+        own."""
         filled: List[dict] = []
         for state in kept:
             filled.append(state if state is not None else (filled[-1] if filled else self.own))

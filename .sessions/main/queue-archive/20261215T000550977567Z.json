@@ -1,0 +1,72 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:05:50.977567+00:00",
+  "prompts": [
+    {
+      "id": "7313ca2356fd",
+      "text": "Clean Engineering: module.new_module, module.remove, module.move_under, and module facts seam, constraint, seam terms and language through edit_field; package tools (new, rename, move, remove), each writing the module card, the modules drawing and the folders in code. Failing specs first.",
+      "steps": [
+        {
+          "text": "Read Module's card render and how folders are read as modules and packages",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-modules"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing specs for each new module and package operation",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build them",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Class tools",
+      "title": "Modules and packages are added, moved and removed by tools"
+    }
+  ]
+}

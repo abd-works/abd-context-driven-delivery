@@ -1,0 +1,39 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:17.793073+00:00",
+  "prompts": [
+    {
+      "id": "141b25edce7e",
+      "text": "Comment a424f9ab on 'Given the accepted pass is committed' (Track Changes In Git \u203a Record Accepted Pass Changes In Its Commit): 'we aren't testing git, this is not a scenario'. Remove the scenarios whose When is a git action rather than a CDD one: 'A bad pass is undone whole' (the Person reverts its commit with git) and 'An agent reads back what each pass changed' (an agent asks git); keep only scenarios where CDD acts (accepting a pass, the viewers marking changes).",
+      "steps": [
+        {
+          "text": "Overlays: none (scenarios). Read Record Accepted Pass Changes In Its Commit in story_tests/deliver-work-with-context-guidance/track-changes-in-git/ with graph.return_nodes; list each scenario whose When is git's own behaviour",
+          "state": "pending"
+        },
+        {
+          "text": "Remove them with scenario.remove; check nothing in ux.json or the story tests links them",
+          "state": "pending"
+        },
+        {
+          "text": "Validate stories-scenarios on the file; run the story's domain and server story specs",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Are the scenarios that only tested git gone, so that every scenario left shows CDD doing something? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (the version published after this card). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Track And Sync Changes In Git \u203a Record Accepted Pass Changes In Its Commit. Read its list of scenarios. Look for: no scenario where the Person reverts with git or an agent asks git, and every When is a CDD action, such as accepting a pass.",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Comment 5efe43d2 on 'Then the two files no longer show as changed\u2026': show what a change looks like in each UI, not git. In Track Changes In Git \u203a View Changes In Every UI, write a scenario (or outline with one example row per UI) for each: the Story UI (a changed story sticky), the story editor (story explorer rows), the UX design canvas (a changed screen or control), the Knowledge Graph app's class view (a changed class or member), and the File Explorer's files and folders (orange). Each Then says how that UI marks the changed node, read from the app's current marks where it has them. Use node tools; validate.",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] Comment e5da4c40: View Changes In Panel's steps name a 'Changes button' the app does not have. The app has a filter for stages with counts; reword those steps (step.rename) so changes show through that existing filter and its count, as the running app has it, not a new button.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "Fix the Record Accepted Pass scenario's given"
+    }
+  ]
+}

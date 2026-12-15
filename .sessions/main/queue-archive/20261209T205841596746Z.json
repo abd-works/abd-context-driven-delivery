@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T20:58:41.596746+00:00",
+  "prompts": [
+    {
+      "id": "e87f2a8c1059",
+      "text": "The hand-out fits each robot to its card: robot and researcher agent definitions, each with its model, effort, tool list and the official CDD tool list it may use; the lead examines every plan and starts research, review and mechanical cards on the cheaper one; each step names its practice, stage, fidelity, action and format, unless the prompt or plan already names a CDD tool (drawio diagrams for discovery a person will look at, markdown otherwise; markdown for specification; code for implementation), with the pattern overlays that fit the system's architecture loaded",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a code robot and a researcher each start with their own model, effort and tools; a research, a review and a code card each get the right one",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); the agent definitions in cdd_guidance/agents (Installer._install_agents copies front matter verbatim) and the hand-out's choice",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); cdd_guidance/agents/robot.md and researcher.md; queue-instructions.md names them",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

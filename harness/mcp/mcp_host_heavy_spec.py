@@ -3,7 +3,6 @@ import json
 import os
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +34,7 @@ from harness.installation.install_target import InstallTarget
 from space.repo.repo import Commit
 from space.session import Sessions
 from space.work_state import WorkState
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _moved(stage: "str", done: "bool" = False) -> "ImportedOnlyForTypeChecking":  # noqa: F821
@@ -330,7 +330,7 @@ with description("an MCP host input schema"):
 with description("an MCP host tool result") as self:
     with context("that is a named session"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.work = self.repo / "work"
             self.work.mkdir()
             Sessions(self.repo).switch("alpha", self.work, create=True)
@@ -398,7 +398,7 @@ with description("an MCP host") as self:
 
     with context("that has enrolled the sessions toolset on a project"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp())
+            self.project = Path(SPEC_FOLDERS.made())
             self.host = McpHost.from_refs(
                 ("space.session.sessions:Sessions",),
                 repo=str(_REPO_ROOT),
@@ -459,7 +459,7 @@ with description("an MCP host") as self:
 
     with context("that has stood up from a written mcp.json"):
         with before.each:
-            self._tmp = tempfile.mkdtemp()
+            self._tmp = SPEC_FOLDERS.made()
             self.tree = Path(self._tmp)
             Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install([SampleMcpOps()])
             self.host = McpHost.from_repo(_REPO_ROOT)
@@ -481,8 +481,8 @@ with description("an MCP host") as self:
                 repo=str(_REPO_ROOT),
                 project=str(_REPO_ROOT),
             )
-            self.first = Path(tempfile.mkdtemp(prefix="mcp-host-first-"))
-            self.second = Path(tempfile.mkdtemp(prefix="mcp-host-second-"))
+            self.first = Path(SPEC_FOLDERS.made(prefix="mcp-host-first-"))
+            self.second = Path(SPEC_FOLDERS.made(prefix="mcp-host-second-"))
             self.host.dispatch("hosting-demo.increment", {"step": 3}, self.first)
 
         with after.each:
@@ -693,7 +693,7 @@ with description("an MCP install that deploys to the IDE's user-level config") a
 
     with context("into a temp install tree"):
         with before.each:
-            self.tree = Path(tempfile.mkdtemp())
+            self.tree = Path(SPEC_FOLDERS.made())
             self.installation = McpInstallation.into(InstallTarget(IdeLayout("Cursor"), self.tree), RepositoryToolsets(_REPO_ROOT))
             for tool in SampleMcpOps().tools.values():
                 self.installation.write(tool)

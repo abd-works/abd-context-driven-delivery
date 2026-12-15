@@ -1,12 +1,12 @@
 """The Backlog's folder and where each idea's file lies (model: space/kanban/.context/kanban-model.md, BacklogFolder)."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from space.kanban.backlog_folder import BacklogFolder
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def write(path: Path, text: str = "# Idea\n") -> Path:
@@ -17,7 +17,7 @@ def write(path: Path, text: str = "# Idea\n") -> Path:
 
 with description("a Backlog folder") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp()) / "_backlog"
+        self.folder = Path(SPEC_FOLDERS.made()) / "_backlog"
         write(self.folder / "returns.md")
         write(self.folder / "checkout" / "checkout.md")
         write(self.folder / "checkout" / "gift-cards.md")

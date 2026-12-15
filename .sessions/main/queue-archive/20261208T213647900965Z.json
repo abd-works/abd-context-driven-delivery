@@ -1,0 +1,18 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:36:47.900965+00:00",
+  "prompts": [
+    {
+      "id": "90a4b95b6bad",
+      "text": "Test card A",
+      "steps": [
+        {
+          "text": "a1",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Testbot"
+    }
+  ]
+}

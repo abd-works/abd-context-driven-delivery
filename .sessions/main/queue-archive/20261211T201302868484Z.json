@@ -1,0 +1,25 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T20:13:02.868484+00:00",
+  "prompts": [
+    {
+      "id": "0c0368a4e554",
+      "text": "DUMMY: Board save again keeps comment anchors",
+      "steps": [
+        {
+          "text": "Reproduce lost anchor",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] A comment whose node was deleted: drop it, or keep it on the node's parent? \u2014 answered 2026-12-11: \"a comment whoe node was delreted can  have context\" \u2192 card [591d8fd70c82]",
+          "state": "done"
+        },
+        {
+          "text": "Fix path pairing in board.save_again",
+          "state": "in_progress"
+        }
+      ],
+      "robot": "Sprocket"
+    }
+  ]
+}

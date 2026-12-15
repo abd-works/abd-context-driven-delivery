@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CddApi } from '@cdd/cdd-shared';
 
-import { FOLLOW_EVERY_MILLISECONDS, WindowSync } from './window-sync';
+import { FAILED_FOLLOWS_SHOWN, FOLLOW_EVERY_MILLISECONDS, WindowSync } from './window-sync';
 
 const NO_WINDOWS = { is_on: true, parent: '', version: 0, windows: [] };
 
@@ -86,8 +86,20 @@ describe('a window joining its project', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    it('should say the join failed', () => {
-      expect(failures[0]).toContain('Joining the other windows failed');
+    // Card e349fff8331d: a Files app window showed "Following the other windows failed: Failed to fetch" for a cdd.restart.
+    it('should say nothing while the restart lasts', async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS * (FAILED_FOLLOWS_SHOWN - 2));
+      expect(failures).toEqual([]);
+    });
+
+    it('should say it once its asks have failed ten times in a row', async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS * (FAILED_FOLLOWS_SHOWN - 1));
+      expect(failures).toEqual(['Following the other windows failed 10 times in a row: The cdd server is not connected']);
+    });
+
+    it('should say it only once while the server stays unreachable', async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS * FAILED_FOLLOWS_SHOWN * 3);
+      expect(failures).toHaveLength(1);
     });
 
     it('should join once the server answers again', async () => {
@@ -99,6 +111,30 @@ describe('a window joining its project', () => {
     it('should keep asking to join while the server does not answer', async () => {
       await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS * 2);
       expect(hub.joins()).toBe(3);
+    });
+  });
+
+  describe('that the cdd server restarts after the window joined', () => {
+    beforeEach(async () => {
+      leave = sync.start();
+      await vi.advanceTimersByTimeAsync(0);
+      hub.isRestarting = true;
+    });
+
+    it('should say nothing for a restart shorter than ten asks', async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS * (FAILED_FOLLOWS_SHOWN - 1));
+      hub.isRestarting = false;
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS * FAILED_FOLLOWS_SHOWN);
+      expect(failures).toEqual([]);
+    });
+
+    it('should count its failed asks again from none once the server answered', async () => {
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS * (FAILED_FOLLOWS_SHOWN - 1));
+      hub.isRestarting = false;
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS);
+      hub.isRestarting = true;
+      await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MILLISECONDS * (FAILED_FOLLOWS_SHOWN - 1));
+      expect(failures).toEqual([]);
     });
   });
 });

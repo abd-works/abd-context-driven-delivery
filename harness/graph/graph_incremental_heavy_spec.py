@@ -5,10 +5,9 @@ of CDR 0005 (harness/graph/.context/cdr/0005-session-graph-is-cached-and-filters
 
 Each edit runs on a throwaway copy of its project: the copy is built whole, edited, refreshed with the files the edit
 changed, and built whole again from nothing; the refreshed graph must equal the second build. Every build and refresh
-runs in a worker, as the cdd server runs them for a chat, so the edits run side by side."""
+runs in this process, for a chat's call as the cdd server runs them, the edits side by side."""
 
 import shutil
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -20,13 +19,16 @@ from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
+from space.session.spec_support.folder_reaper import remove_folder
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # Every practice, each read from the project's root, as a session that has them all reads them.
 _EVERY_PRACTICE = {key: "." for key in ("stories", "ddd", "ux", "clean_engineering", "bdd")}
-# A build for a chat's call runs in a worker process.
-_IN_A_WORKER = ToolCall(request=ToolRequest(answers_a_chat=True))
-# The edits run side by side, each in workers of its own.
+# A build for a chat's call.
+_FOR_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
+# The edits run side by side.
 _EDITS_AT_ONCE = 4
 
 
@@ -43,11 +45,13 @@ class _Project:
 
     def copied(self) -> Path:
         """A throwaway copy of the project, its folder new."""
-        root = Path(tempfile.mkdtemp(prefix="cdd-graph-incremental-")) / "project"
+        # A short folder name: the slice's deepest story test is 194 characters from the root, and Windows refuses a path
+        # over 260, which "cdd-graph-incremental-…/project" under the user's temp folder took it to (card 53ff8f50755c).
+        root = Path(SPEC_FOLDERS.made(prefix="cgi-")) / "p"
         for target, source in self._copies.items():
             origin = _REPOSITORY / source
             if origin.is_dir():
-                shutil.copytree(origin, root / target, ignore=self._left_out)
+                copy_tree(origin, root / target, ignore=self._left_out)
             else:
                 (root / target).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(origin, root / target)
@@ -56,7 +60,7 @@ class _Project:
     def built(self, root: Path) -> Graph:
         """The graph of the copy at root, built whole from nothing."""
         graph = Graph()
-        graph.load_working_copy(str(root), _EVERY_PRACTICE, overlays=self.overlays, force=True, call=_IN_A_WORKER)
+        graph.load_working_copy(str(root), _EVERY_PRACTICE, overlays=self.overlays, force=True, call=_FOR_A_CHAT)
         return graph
 
 
@@ -111,10 +115,10 @@ class _Edit:
         root = self.project.copied()
         try:
             held = self.project.built(root)
-            held.refresh(self.make(root), _IN_A_WORKER)
+            held.refresh(self.make(root), _FOR_A_CHAT)
             self.found = state_differences(graph_state(held), graph_state(self.project.built(root)))
         finally:
-            shutil.rmtree(root.parent, ignore_errors=True)
+            remove_folder(root.parent)
 
 
 _CHANGE_TYPESCRIPT_CLASS = _Edit(_SAMPLE, "change a TypeScript class", "src/account-credentials/account-credentials.ts",

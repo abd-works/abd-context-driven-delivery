@@ -27,8 +27,8 @@ A cart holds one line per book and its total is the sum of its lines.
 	// held by identity — Book lives in Catalogue · Book
 ----
 + addBook(book: Book, quantity: Quantity): CartLine
-	-> Book.price
 	// the title and price cross at the moment the book is added; the flow loads the book
+	-> Book.price
 + removeBook(bookId: BookId): void
 + total(): Money
 	-> CartLine.subtotal
@@ -81,8 +81,8 @@ An order is paid once, in full, before it can be fulfilled.
 	// held by identity — the Cart it was checked out from
 ----
 + pay(amount: Money): Payment
-	-> Payment.settle
 	// a paid order is handed to Fulfilment
+	-> Payment.settle
 + cancel(reason: Reason): void
 	// an order already shipped is refused
 
@@ -177,8 +177,8 @@ A shipment is dispatched once, for one paid order.
 ----
 + pack(parcel: Parcel): void
 + dispatch(order: Order): TrackingCode
-	-> Order.payment
 	// the Shop Clerk ships only a paid order; the flow loads the order by its orderId
+	-> Order.payment
 
 **Invariants**
 

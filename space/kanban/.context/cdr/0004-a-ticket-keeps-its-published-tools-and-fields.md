@@ -21,7 +21,7 @@ Revisit when the harness can publish a held part's tools under its owner's name:
 The Clean Engineering review of the version 1 refactoring found `Ticket` still changing for many reasons: its parent and child tree, its file listings and format and overlay choices, its stage moves, and closing, archiving, deleting, and shelving it. Each is now a part made once with the ticket, and each published tool or data field asks one of them in one line:
 
 - *TicketTree* (`ticket.tree`, `ticket_tree.py`, with `ParentMovesWithChildrenError`, `NotAChildError`, and `ParentLoopError`): its ancestors, the tickets it can become a child of, whether it is stacked, the stage of its child furthest back, refusing to move a parent, and `add_child`, `pull_out`, and `reassign_parent`.
-- *TicketChoices* (`ticket.choices`, `ticket_choices.py`): `fidelity_files`, `root_files`, `format_choices`, `choose_formats`, `overlay_choices`, and `choose_overlays`.
+- *TicketChoices* (`ticket.choices`, `ticket_choices.py`): `fidelity_files`, `files_under_workpath`, `format_choices`, `choose_formats`, `overlay_choices`, and `choose_overlays`.
 - *TicketMoves* (`ticket.moves`): `move_next`, `move_previous`, `move_to`, and where Move next and Move previous put it (`next_place`, `previous_place`).
 - *TicketEnding* (`ticket.ending`): `close`, `archive`, `delete`, and `to_backlog`, each refusing main.
 
@@ -33,7 +33,7 @@ The same holds for `Board` (`board.folders`, `board.help`, `board.save_again`, `
 
 The second Clean Engineering review still counted `Ticket` (28 public operations), `Session` (32), and `BacklogItem` (14) over the nine a class should expose, because every published tool was declared on the class itself. A toolset publishes every tool its class's bases declare, under its own name, so the declarations now sit by job on bases mixed in ahead of the class's own base. Each base is `@hosted_only`, so install and the hook server load no toolset of it on its own, and each tool on it is still one line that asks the part owning the work. Every published name, signature, and data field is unchanged.
 
-- `Ticket`: *TicketCheckoutTools* (`branch`, `work_branch`, `assign_chat`, `close_choices`, `activate`), *TicketChoiceTools* (`fidelity_files`, `root_files`, `format_choices`, `choose_formats`, `overlay_choices`, `choose_overlays`), *TicketMoveTools* (`move_next`, `move_previous`, `move_to`, `move_before`), *TicketTreeTools* (`add_child`, `pull_out`, `reassign_parent`), *TicketEndingTools* (`close`, `archive`, `delete`), and *TicketTextTools* (`edit_text`, `tag`). `ticket.violations` asks its *TicketWork* (`work.violations`).
+- `Ticket`: *TicketCheckoutTools* (`branch`, `work_branch`, `assign_chat`, `close_choices`, `activate`), *TicketChoiceTools* (`fidelity_files`, `files_under_workpath`, `format_choices`, `choose_formats`, `overlay_choices`, `choose_overlays`), *TicketMoveTools* (`move_next`, `move_previous`, `move_to`, `move_before`), *TicketTreeTools* (`add_child`, `pull_out`, `reassign_parent`), *TicketEndingTools* (`close`, `archive`, `delete`), and *TicketTextTools* (`edit_text`, `tag`). `ticket.violations` asks its *TicketWork* (`work.violations`).
 - `Session`: *SessionFileTools*, *SessionGraphTools*, *SessionGuidanceTools*, *SessionLogTools*, and *SessionDecisionTools*.
 - `BacklogItem`: *BacklogOrderTools* (`move_before`, `move_after`). Its `move_next` and `move_previous`, which only a spec called, are gone, with `Card`'s abstract pair; `from_ticket` writes the idea file a ticket never had, so `write_if_missing` is gone too.
 

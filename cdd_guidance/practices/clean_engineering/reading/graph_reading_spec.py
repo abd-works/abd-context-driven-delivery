@@ -1,23 +1,153 @@
 """How Clean Engineering reads code into its graph: each class's properties and operations, and the edges that say which
 class a property's value is and which parameters an operation takes."""
 
+import json
+import os
+
 from expects import be_true, contain, equal, expect, have_key
+from pathlib import Path
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS
+from cdd_guidance.practices.clean_engineering.reading.code_file import REACHED_FACT, THROUGH_FACT
+from cdd_guidance.practices.clean_engineering.reading.code_read import PUBLIC_SOURCES_NOT_READ, PUBLIC_SOURCES_READ, ClassNodes
 from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
+from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import round_trip_story_map
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap
 from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import WhiteboardCleanEngineeringModel
-from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module
+from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, UnreadableSource
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
+from harness.graph.files_read_spec_support import files_read
+from harness.graph.graph import Graph
+from harness.graph.saved_graph import SavedGraph
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = (
     "class Cart:\n"
     "    def __init__(self) -> None:\n"
     "        self.lines = []\n"
 )
+# A till whose documentation carries an internal-design heading, and the same file at the same size without it.
+_TILL = '"""The till.\n\n## Internal\n\nHow takings are kept."""\n\n\nclass Till:\n    pass\n'
+_TILL_UNNOTED = _TILL.replace("## Internal", "## Overview")
+# A file that does not parse, and the reason its node keeps.
+_BROKEN = "class Broken(:\n    pass\n"
+# A model document of the shop describing a ledger no code declares.
+_SHOP_LEDGER = "# shop\n\n## Ledger <<Entity>>\n\n------\n+ balance: int\n----\n+ record(entry: str): str\n"
+_BROKEN_REASON = {"shop/broken.py": "Python does not parse at line 1: invalid syntax"}
+
+
+def _not_parsing(practice) -> dict[str, str]:
+    """Each file the practice holds as one that does not parse, with the reason."""
+    return {node.source.file: node.get_fact("does_not_parse") for node in practice.reading.in_graph.nodes("UnreadableSource")}
+
+
+def _till_of(type_name: str) -> str:
+    """A till whose property's type is the class of type_name, imported from the cart's file."""
+    return f"from shop.cart import {type_name}\n\n\nclass Till:\n    def __init__(self) -> None:\n        self.line: {type_name} = {type_name}()\n"
+
+
+def _parses_while(formats, act) -> list[str]:
+    """The names of the files parsed, for their classes or their documentation, while act runs."""
+    for_file = type(formats).for_file
+    parsed: list[str] = []
+    type(formats).for_file = lambda held, path: (parsed.append(path.name), for_file(held, path))[1]
+    try:
+        act()
+    finally:
+        type(formats).for_file = for_file
+    return parsed
+
+
+def _refresh_noting_parses(fixture, file: str, refused: set[str] = frozenset()) -> list[str]:
+    """The names of the files a refresh of file alone parsed; a file named in refused does not parse, as one whose text
+    is broken."""
+    formats = fixture.practice.formats
+    for_file = type(formats).for_file
+    parsed: list[str] = []
+
+    def noted(held, path):
+        parsed.append(path.name)
+        if path.name in refused:
+            raise UnreadableSource(f"{path.name} is refused by the spec")
+        return for_file(held, path)
+
+    type(formats).for_file = noted
+    try:
+        fixture.practice.reading.graph.refresh([str(fixture.root / file)])
+    finally:
+        type(formats).for_file = for_file
+    return parsed
+
+
+def _whole_path(path) -> str:
+    """A path as the operating system compares paths, whole, so the spec tells files apart by path, not by name."""
+    return os.path.normcase(os.path.abspath(path))
+
+
+def _types_of_till(fixture) -> list[tuple[str, str]]:
+    """Each class the till's property has as its type, with the file that declares it."""
+    reading = fixture.practice.reading
+    line = next(node for node in reading.in_graph.nodes("Property") if node.source.file == "shop/till.py")
+    return [(edge.child.name, edge.child.source.file) for edge in reading.graph.edges.from_parent("hasType", line)]
+
+
+def _relationships_of_till(fixture) -> list[tuple[str, str, str]]:
+    """Each relationship the till has with a class its fields hold: its kind, and the class's name and file."""
+    graph = fixture.practice.reading.graph
+    till = next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Till")
+    return [(kind, edge.child.name, edge.child.source.file) for kind in FIELD_RELATIONSHIPS for edge in graph.edges.from_parent(kind, till)]
+
+
+class _WrittenAfterTheRead:
+    """A till in pos holding a Line and a Basket, whose association with Line the read finds from its field; then a
+    person writes relationships with Line on the till's model, each a member of it, and a refresh of the basket links the till again
+    without reading that model. It keeps the till's relationships with Line, each with the read marks it carries, as
+    first read, as written, and as a graph saved straight after the model was read (the save a refresh writes, which
+    keeps what the refresh left as it was) holds them once read back, and the names of the classes the till is related
+    to, in order, as written."""
+
+    _TILL = (
+        "from shop.cart import Line\nfrom shop.basket import Basket\n\n\nclass Till:\n"
+        "    def __init__(self, line: Line, basket: Basket) -> None:\n        self.line: Line = line\n        self.basket: Basket = basket\n"
+    )
+
+    def __init__(self, *members: str) -> None:
+        self.fixture = practice_from_files({
+            "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": self._TILL,
+            "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n",
+        })
+        reading = self.fixture.practice.reading
+        self.read_first = _relationship_marks_of_till(reading, "Line")
+        self.saved = self._written_and_saved(members)
+        self.written = _relationship_marks_of_till(reading, "Line")
+        self.order = [name for _kind, name, _file in _relationships_of_till(self.fixture)]
+        (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    pass  # read again\n", encoding="utf-8")
+        reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
+
+    def _written_and_saved(self, members: tuple[str, ...]) -> list[tuple[str, list[str]]]:
+        """Write the till's model with members, such as ``<< composition >> line: Line``, and refresh it, and answer the till's
+        relationships with Line as the graph saved after that refresh holds them once read back."""
+        graph = self.fixture.practice.reading.graph
+        model = self.fixture.root / "pos/.context/pos-model.md"
+        lines = "".join(f"+ {member}\n" for member in members)
+        model.write_text(f"# pos\n\n## Till <<Entity>>\n\n------\n{lines}----\n", encoding="utf-8")
+        graph.refresh([str(model)])
+        restored = Graph()
+        restored.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(graph).text))
+        return _relationship_marks_of_till(restored.practices.named(self.fixture.practice.key).reading, "Line")
+
+
+def _relationship_marks_of_till(reading, name: str) -> list[tuple[str, list[str]]]:
+    """Each relationship the till has with the class of name, in reading's graph: its kind, and each mark it carries of
+    having been read from a field (REACHED_FACT, THROUGH_FACT)."""
+    till = next(node for node in reading.in_graph.nodes("OoadClass") if node.name == "Till")
+    edges = [edge for kind in FIELD_RELATIONSHIPS for edge in reading.graph.edges.from_parent(kind, till) if edge.child.name == name]
+    return [(edge.kind, [fact for fact in (REACHED_FACT, THROUGH_FACT) if fact in edge.facts]) for edge in edges]
 
 
 # A Clean Engineering class model of the shop folder, describing a ledger no code declares yet.
@@ -177,8 +307,8 @@ with description("Clean Engineering reading code into its graph"):
             self.fixture.read_only(["shop/cart.py"])
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
-        with it("should keep the file that does not parse on its module, as a load of the whole folder does"):
-            expect([kept.split(":")[0] for kept in self.shop.get_fact("unreadable_sources") or []]).to(equal(["shop/broken.py"]))
+        with it("should keep the file that does not parse, as a load of the whole folder does"):
+            expect(list(_not_parsing(self.fixture.practice))).to(equal(["shop/broken.py"]))
 
     with context("with a Python file that starts with a byte-order mark"):
         with before.all:
@@ -208,7 +338,7 @@ with description("Clean Engineering reading code into its graph"):
             expect([node.name for node in self.in_graph.nodes("OoadClass")]).to(equal(["Cart"]))
 
         with it("should not keep the board as a source that does not parse"):
-            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
 
     with context("with a Clean Engineering modules board beside the code"):
         with before.all:
@@ -229,7 +359,7 @@ with description("Clean Engineering reading code into its graph"):
             expect([node.name for node in self.in_graph.nodes("OoadClass")]).to(equal(["Cart"]))
 
         with it("should not keep the board as a source that does not parse"):
-            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
 
     with context("with a whiteboard file that is not a saved board"):
         with before.all:
@@ -242,8 +372,8 @@ with description("Clean Engineering reading code into its graph"):
             )
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
-        with it("should keep the file on its module as a source that does not parse"):
-            expect([kept.split(":")[0] for kept in self.shop.get_fact("unreadable_sources") or []]).to(equal(["shop/broken.whiteboard"]))
+        with it("should keep the file as a source that does not parse"):
+            expect(list(_not_parsing(self.fixture.practice))).to(equal(["shop/broken.whiteboard"]))
 
     with context("with a class read again by a refresh"):
         with before.all:
@@ -273,6 +403,516 @@ with description("Clean Engineering reading code into its graph"):
 
         with it("should keep no import of the file deleted"):
             expect(sorted(self.shop.get_fact("imported_classes_by_file") or {})).to(equal(["shop/cart.py"]))
+
+    # Card 3010252d6928 (#187): a folder counts the documentation of each of its public files, so a refresh of one file
+    # parsed every other file of its folder again; a file that has not changed since a read parsed it keeps what it wrote.
+    with context("with one file of its folder refreshed, the others unchanged"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            # A parse of the till now would find it broken, so what the folder says of it can only be what was kept.
+            self.parsed = _refresh_noting_parses(self.fixture, "shop/cart.py", refused={"till.py"})
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should parse none of the unchanged files again"):
+            expect("till.py" in self.parsed).to(equal(False))
+
+        with it("should keep what the unchanged files document, as a read parsed it"):
+            expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
+
+    # Card 4cf85933af2c: what a read kept of each file's documentation was not saved with the graph, so the first
+    # refresh after a start parsed every file of the folder again, 0.6 s of it for harness/graph's 98 files.
+    with context("with one file of its folder refreshed, in a graph held from its saved file as a start holds it"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            graph = self.fixture.practice.reading.graph
+            graph.practices.hold(SavedGraph.from_document(json.loads(json.dumps(SavedGraph.from_graph(graph).document))))
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            self.parsed = _refresh_noting_parses(self.fixture, "shop/cart.py", refused={"till.py"})
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should parse none of the unchanged files again"):
+            expect("till.py" in self.parsed).to(equal(False))
+
+        with it("should keep what the unchanged files document"):
+            expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
+
+    # Card baf9af6cecfc (the Graph robot): opening one code file of a graph opened by names parsed every public sibling
+    # of its folder for its documentation, 1.0 s for harness/graph, and read every model document of its folder,
+    # adding 1,311 nodes of classes whose code nobody opened.
+    with context("with one file of its folder opened, in a graph opened by names"):
+        with before.all:
+            self.made = SPEC_FOLDERS.temporary()
+            root = Path(self.made.name).resolve()
+            files = {"shop/.context/module-context.md": "# Shop\n", "shop/.context/shop-model.md": _SHOP_LEDGER, "shop/cart.py": _CART, "shop/till.py": _TILL}
+            for path, text in files.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.graph = Graph(PRACTICE_CATALOGUE.create_all())
+            self.graph.reads.open_names(root)
+            self.reading = self.graph.practices.named("clean_engineering").reading
+            self.parsed = _parses_while(self.reading.practice.formats, lambda: self.graph.reads.open_files([root / "shop/cart.py"]))
+            self.shop = next(node for node in self.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with after.all:
+            self.made.cleanup()
+
+        with it("should parse no sibling the graph has not read"):
+            expect(self.parsed).to(equal(["cart.py"]))
+
+        with it("should say how many of the folder's public files are not read yet"):
+            expect(self.shop.get_fact(PUBLIC_SOURCES_NOT_READ)).to(equal(1))
+
+        with it("should read no model document of the folder"):
+            expect([node.name for node in self.reading.in_graph.nodes("OoadClass")]).not_to(contain("Ledger"))
+
+        with context("then the folder opened"):
+            with before.all:
+                self.graph.reads.open_node("clean_engineering", self.shop)
+                self.shop = next(node for node in self.reading.in_graph.nodes("Module") if node.name == "shop")
+
+            with it("should read what every public file documents"):
+                expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
+
+            with it("should read the folder's model documents"):
+                expect([node.name for node in self.reading.in_graph.nodes("OoadClass")]).to(contain("Ledger"))
+
+    # Card 4ce06e39d4e0: what a sibling documents is kept only while it is unchanged, and a sibling that does not parse
+    # stays on its folder with the reason while it is kept.
+    with context("with one file of its folder refreshed and a sibling changed"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            (self.fixture.root / "shop/till.py").write_text(_TILL_UNNOTED, encoding="utf-8")
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            self.parsed = _refresh_noting_parses(self.fixture, "shop/cart.py")
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should parse the changed sibling again"):
+            expect("till.py" in self.parsed).to(equal(True))
+
+        with it("should read what the changed sibling documents now"):
+            expect(self.shop.get_fact("public_source_internal")).to(equal(""))
+
+    with context("with one file of its folder refreshed beside a sibling that does not parse"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            self.parsed = _refresh_noting_parses(self.fixture, "shop/cart.py")
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should not parse the sibling again"):
+            expect("broken.py" in self.parsed).to(equal(False))
+
+        with it("should keep the sibling with the reason it does not parse"):
+            expect(_not_parsing(self.fixture.practice)).to(equal(_BROKEN_REASON))
+
+    # Card 29abf656bc6d: a file that does not parse is kept as this read decides it, so a file fixed since is no
+    # longer kept, however the refresh reached it.
+    with context("with a sibling that did not parse fixed since, and another file of its folder refreshed"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
+            (self.fixture.root / "shop/broken.py").write_text("class Broken:\n    pass\n", encoding="utf-8")
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should no longer keep the sibling as a file that does not parse"):
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
+
+    with context("with a file that did not parse fixed and refreshed"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
+            (self.fixture.root / "shop/broken.py").write_text("class Broken:\n    pass\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/broken.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should no longer keep the file as one that does not parse"):
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
+
+    # Card 73e32fe5b805: a file deleted since is no file a read decides, so it is dropped because it is gone.
+    with context("with a file that did not parse deleted and refreshed"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
+            (self.fixture.root / "shop/broken.py").unlink()
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/broken.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should no longer keep the file deleted as one that does not parse"):
+            expect(_not_parsing(self.fixture.practice)).to(equal({}))
+
+    # Card 7628576f6be6: a graph saved to JSON and read back keeps each file that does not parse with its reason, so the source-parses rule reports it from the graph read back as from the graph read.
+    with context("with a folder holding a file that does not parse, its graph saved and read back"):
+        with before.all:
+            from harness.graph.rule_context import RuleCheckContext
+            from harness.graph.rule_fixture import SchemaRuleRun
+            from cdd_guidance.practices.clean_engineering.rules.rule_examples import BY_SLUG
+
+            fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
+            fixture.practice.reading.in_graph.rule_run.check()
+            graph = Graph()
+            graph.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(fixture.practice.reading.graph).text))
+            self.restored = graph.practices.named(fixture.practice.key)
+            broken = self.restored.reading.in_graph.nodes("UnreadableSource")[0]
+            self.reported = SchemaRuleRun(BY_SLUG["source-parses"], RuleCheckContext(self.restored)).node_hits(broken)
+
+        with it("should keep the file with the same reason"):
+            expect(_not_parsing(self.restored)).to(equal(_BROKEN_REASON))
+
+        with it("should report the file with its path and reason"):
+            expect(self.reported).to(equal([
+                "Source file shop/broken.py: Python does not parse at line 1: invalid syntax; fix it so its classes can be checked."
+            ]))
+
+    # Card 6f0dc3a37b1d: the documentation a sibling wrote is kept only while the file is as the read that parsed it
+    # found it, so an edit the kept time and size cannot tell apart, or one made while a read parsed the file, is read.
+    with context("with a sibling edited while a read parses it"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            till = self.fixture.root / "shop/till.py"
+            till.write_text(_TILL + "\n", encoding="utf-8")
+            formats = self.fixture.practice.formats
+            for_file = type(formats).for_file
+            edit = lambda path: till.write_text(_TILL_UNNOTED + "\n\n# edited while parsed\n", encoding="utf-8") if path.name == "till.py" else None
+            type(formats).for_file = lambda held, path: (edit(path), for_file(held, path))[1]
+            try:
+                self.fixture.practice.reading.graph.refresh([str(till)])
+            finally:
+                type(formats).for_file = for_file
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should read what the sibling documents now at the next refresh"):
+            expect(self.shop.get_fact("public_source_internal")).to(equal(""))
+
+    with context("with a sibling rewritten at the same size and modification time"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            till = self.fixture.root / "shop/till.py"
+            stamp = till.stat()
+            till.write_text(_TILL_UNNOTED, encoding="utf-8")
+            os.utime(till, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should read what the sibling documents now"):
+            expect(self.shop.get_fact("public_source_internal")).to(equal(""))
+
+    with context("with a sibling deleted and refreshed"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            till = self.fixture.root / "shop/till.py"
+            till.unlink()
+            self.fixture.practice.reading.graph.refresh([str(till)])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should keep no documentation of the file deleted"):
+            expect(list(self.shop.get_fact(PUBLIC_SOURCES_READ))).to(equal(["cart.py"]))
+
+    # Card 3010252d6928 (#187): a refresh linked the type of every property, operation and parameter the practice holds
+    # again, about 2 s of each one-file refresh of this repository; it links again only those of the files it links
+    # (*RelinkedFiles*), and every other member keeps the edges to the classes its type names.
+    with context("with one file refreshed whose names no other file writes"):
+        with before.all:
+            self.fixture = practice_from_files({
+                "shop/cart.py": "class Line:\n    pass\n\n\nclass Cart:\n    def __init__(self) -> None:\n        self.line: Line = Line()\n",
+                "shop/till.py": "class Coin:\n    pass\n\n\nclass Till:\n    def __init__(self) -> None:\n        self.coin: Coin = Coin()\n",
+            })
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass\n\n\nclass Cart:\n    def __init__(self) -> None:\n        self.line: Line = Line()  # one line\n", encoding="utf-8")
+            linked: list[str] = []
+            link_property = ClassNodes._link_property
+            ClassNodes._link_property = lambda nodes, cls, prop: (linked.append(prop.name), link_property(nodes, cls, prop))[1]
+            try:
+                self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            finally:
+                ClassNodes._link_property = link_property
+            self.linked = linked
+            in_graph = self.fixture.practice.reading.in_graph
+            self.till = next(node for node in in_graph.nodes("OoadClass") if node.name == "Till")
+
+        with it("should link again only the members of the file it read"):
+            expect(self.linked).to(equal(["line"]))
+
+        with it("should keep the edges of the members it did not link again"):
+            expect([edge.child.name for edge in self.fixture.practice.reading.graph.edges.from_parent("relative", self.till)]).to(equal(["coin"]))
+
+    # Card 4ce06e39d4e0: a member of a file the refresh did not read is linked again when its type names a class the
+    # refresh dropped, added or read again, so a refresh that linked too few files would leave it linked to the wrong
+    # class or to none.
+    # Two files beside the till declare Line, so the till's Line, which it does not import, names neither; once the
+    # refresh drops one, it names the other.
+    with context("with a refresh that drops one of two classes of the name a member of another file names"):
+        with before.all:
+            till = "class Till:\n    def __init__(self) -> None:\n        self.line: Line = Line()\n"
+            self.fixture = practice_from_files(
+                {"shop/cart.py": "class Line:\n    pass\n\n\nclass Cart:\n    pass\n", "shop/line.py": "class Line:\n    pass\n", "shop/till.py": till}
+            )
+            (self.fixture.root / "shop/cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+
+        with it("should link the member to the class of the name left"):
+            expect(_types_of_till(self.fixture)).to(equal([("Line", "shop/line.py")]))
+
+    # Card 01719d6c86bb: a class renamed in the file a refresh reads can take the name a member of an unchanged file
+    # names. Here the till's Line, which it does not import, names the one Line until the cart's Item is renamed Line;
+    # then two files declare Line, so it names neither, and only a refresh that links the till again drops the edge.
+    with context("with a refresh that renames a class to the name a member of another file names"):
+        with before.all:
+            till = "class Till:\n    def __init__(self) -> None:\n        self.line: Line = Line()\n"
+            self.fixture = practice_from_files(
+                {"shop/cart.py": "class Item:\n    pass\n", "shop/line.py": "class Line:\n    pass\n", "shop/till.py": till}
+            )
+            self.before = _types_of_till(self.fixture)
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+
+        with it("should have linked the member to the one class of the name before the rename"):
+            expect(self.before).to(equal([("Line", "shop/line.py")]))
+
+        with it("should link the member to neither class of the name once two declare it"):
+            expect(_types_of_till(self.fixture)).to(equal([]))
+
+        with it("should leave the member's class depending on neither class of the name"):
+            reading = self.fixture.practice.reading
+            till = next(node for node in reading.in_graph.nodes("OoadClass") if node.name == "Till")
+            expect([edge.child.name for edge in reading.graph.edges.from_parent("dependsOn", till)]).to(equal([]))
+
+        # Card 1f9a67ec31b2: the till builds its Line, which the read keeps as a composition.
+        with it("should leave the member's class in no relationship with either class of the name"):
+            expect(_relationships_of_till(self.fixture)).to(equal([]))
+
+    # Cards 1f9a67ec31b2 and bea349e7e47c: a refresh makes again only the relationships the read found from a class's
+    # fields; one a person wrote on the class's model stays as they wrote it. The till and its model sit in pos, apart
+    # from the basket the refresh reads, so the refresh links the till again, since it names Basket, without reading
+    # pos's model again. Two things keep the written aggregation as it is: it carries no read mark, so the refresh does
+    # not drop it (ClassNodes.link_types), and the fields read again make no relationship for a pair that already has
+    # one of any kind (FieldLinks), so no association is read back beside it.
+    with context("with a relationship a person wrote on a class a refresh links again without reading its model"):
+        with before.all:
+            model = "# pos\n\n## Till <<Entity>>\n\n------\n+ << aggregation >> line: Line\n----\n"
+            till = (
+                "from shop.cart import Line\nfrom shop.basket import Basket, Purse\n\n\nclass Till:\n"
+                "    def __init__(self, line: Line, basket: Basket) -> None:\n        self.line: Line = line\n        self.basket: Basket = basket\n"
+            )
+            self.fixture = practice_from_files({
+                "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": till,
+                "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n", "pos/.context/pos-model.md": model,
+            })
+            # The basket's file now declares the purse the till's file imports, so the till's file links again.
+            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    pass\n\n\nclass Purse:\n    pass\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
+
+        with it("should link the till's file again"):
+            expect(self.fixture.practice.reading.relinked_files.files).to(contain("pos/till.py"))
+
+        # Card 30f81e1f461f: exactly the written aggregation, so a relationship read again beside it fails the example.
+        with it("should keep only the relationship the person wrote with Line"):
+            expect(_relationship_marks_of_till(self.fixture.practice.reading, "Line")).to(equal([("aggregation", [])]))
+
+        with it("should read again the relationship the till's other field gives it"):
+            expect(_relationship_marks_of_till(self.fixture.practice.reading, "Basket")).to(equal([("association", [REACHED_FACT, THROUGH_FACT])]))
+
+    # Card 2d981fb8cda1: the read found the till's association with Line first, then a person wrote that same
+    # relationship on the till's model. The written relationship is one edge with the read one, and keeps no read mark,
+    # so a refresh that links the till again without reading its model never drops it.
+    with context("with a relationship a person writes on a class after the read found the same one"):
+        with before.all:
+            self.written = _WrittenAfterTheRead("<< association >> line: Line")
+
+        with it("should have read the association from the till's field first"):
+            expect(self.written.read_first).to(equal([("association", [REACHED_FACT, THROUGH_FACT])]))
+
+        # Card 062b6de15bc1: neither mark of the read stays on the written relationship, nor comes back in its save.
+        with it("should keep the association the person wrote with no read mark"):
+            expect(self.written.written).to(equal([("association", [])]))
+
+        with it("should save the association the person wrote with no read mark"):
+            expect(self.written.saved).to(equal([("association", [])]))
+
+        with it("should keep the association the person wrote through a refresh that links the till again"):
+            expect(_relationship_marks_of_till(self.written.fixture.practice.reading, "Line")).to(equal([("association", [])]))
+
+        # Card f8de84d0a6bc: the written association takes the read one's place, so the till's relationships keep
+        # their order in the explorer.
+        with it("should keep the association with Line before the one with Basket"):
+            expect(self.written.order).to(equal(["Line", "Basket"]))
+
+    # Card eb658b554046: the read found the till's association with Line, then a person wrote a composition between the
+    # same two classes. The written one stands for the pair, so the read association goes as soon as the model is read.
+    with context("with a relationship of another kind a person writes on a class after the read found one"):
+        with before.all:
+            self.written = _WrittenAfterTheRead("<< composition >> line: Line")
+
+        with it("should have read the association from the till's field first"):
+            expect(self.written.read_first).to(equal([("association", [REACHED_FACT, THROUGH_FACT])]))
+
+        with it("should keep only the composition the person wrote"):
+            expect(self.written.written).to(equal([("composition", [])]))
+
+        with it("should save only the composition the person wrote"):
+            expect(self.written.saved).to(equal([("composition", [])]))
+
+        # Card 30f81e1f461f: not ClassNodes._forget_read_of, which acts when the model is read. The refresh of the basket
+        # links the till again: it drops the till's relationships read from its fields, reads the fields again, and makes
+        # none for a pair a person wrote a relationship on, whatever its kind (FieldLinks), so no association comes back
+        # beside the composition.
+        with it("should keep only the composition the person wrote through a refresh that links the till again"):
+            expect(_relationship_marks_of_till(self.written.fixture.practice.reading, "Line")).to(equal([("composition", [])]))
+
+    # Card af27ad3fcfee: a person wrote two relationships of different kinds between the till and Line, the association
+    # the read found first among them. Each written kind stands, so the read association keeps its place before Basket.
+    with context("with two relationships of different kinds a person writes between the same two classes"):
+        with before.all:
+            self.written = _WrittenAfterTheRead("<< association >> line: Line", "<< composition >> spare: Line")
+
+        with it("should keep both relationships the person wrote with no read mark"):
+            expect(self.written.written).to(equal([("composition", []), ("association", [])]))
+
+        with it("should keep the association with Line before the one with Basket"):
+            expect(self.written.order).to(equal(["Line", "Line", "Basket"]))
+
+    with context("with a refresh that adds a class a member of another file names"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/cart.py": "class Item:\n    pass\n", "shop/till.py": _till_of("Line")})
+            (self.fixture.root / "shop/cart.py").write_text("class Item:\n    pass\n\n\nclass Line:\n    pass\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+
+        with it("should link the member to the class added"):
+            expect(_types_of_till(self.fixture)).to(equal([("Line", "shop/cart.py")]))
+
+    with context("with a refresh of the file of a class a member of another file names, the class kept"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/cart.py": "class Line:\n    pass\n", "shop/till.py": _till_of("Line")})
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass  # read again\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            self.line = next(node for node in self.fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Line")
+            self.till_line = next(node for node in self.fixture.practice.reading.in_graph.nodes("Property") if node.source.file == "shop/till.py")
+
+        with it("should link the member to the class as read again"):
+            expect([edge.child is self.line for edge in self.fixture.practice.reading.graph.edges.from_parent("hasType", self.till_line)]).to(equal([True]))
+
+    # Card df1f8e4d6e28: the till calls the cart's operation through what a factory answers, so its text names no class
+    # of the cart's file; only the edge it lost when the refresh read the cart's file again says to link it again.
+    with context("with a refresh of the file of an operation a member of another file calls without naming its class"):
+        with before.all:
+            self.fixture = practice_from_files({
+                "shop/cart.py": "class Cart:\n    def total(self) -> int:\n        return 1\n",
+                "shop/factory.py": "from shop.cart import Cart\n\n\ndef make() -> Cart:\n    return Cart()\n",
+                "shop/till.py": "from shop.factory import make\n\n\nclass Till:\n    def pay(self) -> int:\n        return make().total()\n",
+            })
+            (self.fixture.root / "shop/cart.py").write_text("class Cart:\n    def total(self) -> int:\n        return 1  # read again\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            in_graph = self.fixture.practice.reading.in_graph
+            self.total = next(node for node in in_graph.nodes("Operation") if node.name == "total")
+            self.pay = next(node for node in in_graph.nodes("Operation") if node.name == "pay")
+
+        with it("should link the member to the operation as read again"):
+            invoked = [edge.child for edge in self.fixture.practice.reading.graph.edges.from_parent("invokes", self.pay)]
+            expect([node is self.total for node in invoked if node.name == "total"]).to(equal([True]))
+
+
+    # Card 9a4a99728aad: each refresh read the text of every code file the graph holds again from disk, to ask whether
+    # it names what the refresh changed, and each spec's text again for the classes it imports, about 1 s of a check of
+    # one file; a file is read again only when it changed since. A file in the folder of the file refreshed is still
+    # read, for the text its documentation was kept from (``PUBLIC_SOURCES_READ``), so the file left is in another folder.
+    with context("with a refresh of one file, beside a file of another folder and a spec it leaves as they were"):
+        with before.all:
+            from pathlib import Path
+
+            from cdd_guidance.practices.source_code import script_imports
+
+            self.fixture = practice_from_files({
+                "shop/cart.py": "class Line:\n    pass\n",
+                "till/till.py": _till_of("Line"),
+                "till/till_spec.py": "from till.till import Till\n\n\nclass FakeTill(Till):\n    pass\n",
+            })
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass\n\n\nclass Tray:\n    pass\n", encoding="utf-8")
+            self.imports_read: list[str] = []
+            kept_imports = script_imports.ScriptImports.class_references
+            script_imports.ScriptImports.class_references = lambda imports, file, *args, **kwargs: (self.imports_read.append(_whole_path(file)), kept_imports(imports, file, *args, **kwargs))[1]
+            try:
+                with files_read() as self.read:
+                    self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            finally:
+                script_imports.ScriptImports.class_references = kept_imports
+
+        with it("should not read the file it left again"):
+            expect([(self.fixture.root / file).resolve() in self.read for file in ("shop/cart.py", "till/till.py")]).to(equal([True, False]))
+
+        with it("should not read the classes the spec imports again"):
+            expect(_whole_path(self.fixture.root / "till/till_spec.py") in self.imports_read).to(equal(False))
+
+        with it("should keep the files' texts with the files every reader of its graph shares"):
+            reading = self.fixture.practice.reading
+            expect(reading.code_index.kept_files is KeptCodeFiles.of(reading.graph)).to(equal(True))
+
+    # Card 055a899e26f5: what the code index keeps of a file between refreshes follows the file: its text as it is now
+    # once it changed, and nothing once a refresh names it deleted or renamed.
+    with context("with a file kept between refreshes"):
+        with before.each:
+            self.fixture = practice_from_files({"shop/cart.py": "class Line:\n    pass\n", "till/till.py": _till_of("Line")})
+            self.till = self.fixture.root / "till/till.py"
+            self.reading = self.fixture.practice.reading
+            # A refresh that changes a class name asks every file the graph holds whether it names it, so it keeps them.
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass\n\n\nclass Tray:\n    pass\n", encoding="utf-8")
+            self.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+
+        with it("should keep it"):
+            expect(self.till in self.reading.code_index.kept_files).to(equal(True))
+
+        with context("that then changes"):
+            with it("should give its text as it is now"):
+                self.till.write_text(_till_of("Line") + "\n# read again\n", encoding="utf-8")
+                self.reading.graph.refresh([str(self.till)])
+                expect(self.reading.code_index.answers.text_of("till/till.py")).to(equal(_till_of("Line") + "\n# read again\n"))
+
+        with context("that a refresh then names deleted"):
+            with it("should keep it no longer"):
+                self.till.unlink()
+                self.reading.graph.refresh([str(self.till)])
+                expect(self.till in self.reading.code_index.kept_files).to(equal(False))
+
+        with context("that a refresh then names renamed"):
+            with before.each:
+                self.register = self.till.with_name("register.py")
+                self.till.rename(self.register)
+                self.reading.graph.refresh([str(self.till), str(self.register)])
+
+            with it("should keep its old path no longer"):
+                expect(self.till in self.reading.code_index.kept_files).to(equal(False))
+
+            with it("should give its text under its new path"):
+                expect(self.reading.code_index.answers.text_of("till/register.py")).to(equal(_till_of("Line")))
+
+
+    # Card 055a899e26f5: the classes a spec's own text imports are kept by its text, and a script's imports also mean
+    # what the path aliases of its nearest tsconfig say; a tsconfig changed since leads its imports to the folder it names
+    # now.
+    with context("with a script spec importing through a tsconfig alias the tsconfig then changes"):
+        with before.all:
+            import json
+
+            def tsconfig(target: str) -> str:
+                return json.dumps({"compilerOptions": {"baseUrl": ".", "paths": {"@shop/*": [f"../{target}/*"]}}})
+
+            self.fixture = practice_from_files({
+                "shop/line.ts": "export class Line {}\n",
+                "other/line.ts": "export class Line {}\n",
+                "web/tsconfig.json": tsconfig("shop"),
+                "web/till.spec.ts": "import { Line } from '@shop/line';\n\nclass FakeLine extends Line {}\n",
+            })
+            index = self.fixture.practice.reading.code_index
+            self.before = index.file("web/till.spec.ts").class_named("Line").source.file
+            (self.fixture.root / "web/tsconfig.json").write_text(tsconfig("other"), encoding="utf-8")
+            index.forget()
+            self.after = index.file("web/till.spec.ts").class_named("Line").source.file
+
+        with it("should name the class of the folder the alias named first"):
+            expect(self.before).to(equal("shop/line.ts"))
+
+        with it("should name the class of the folder the alias names now"):
+            expect(self.after).to(equal("other/line.ts"))
+
 
     # Hardening regression run (graph_build_heavy_spec): OoadClass's property named properties took the place of the
     # group its class's properties sit under, so it was its own parent and a save walking up from it never ended.
@@ -408,6 +1048,24 @@ with description("Clean Engineering reading the classes its model documents desc
 
         with it("should mark the class as one a model document describes, not one code declares"):
             expect(self.ledger and self.ledger.get_fact(DESCRIBED_FACT)).to(be_true)
+
+    # Card 7a4bfdc236ea: a graph opened by names reads a model document before the code its cards describe, so the
+    # document's File node held the classes until the code joined them, and stayed, holding nothing, where a read of the
+    # two together holds none: every edit of the document's cards then left the graph unlike a fresh read.
+    with context("with the model document read before the code that declares its class and every member of its card"):
+        with before.all:
+            card = "# shop\n\n## Ledger <<Entity>>\n\n------\n----\n+ record(entry: str): str\n"
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/.context/shop-model.md": card})
+            (self.fixture.root / "shop" / "ledger.py").write_text(_LEDGER_CODE, encoding="utf-8")
+            checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
+            self.fixture.practice.reading.graph.reads.refreshed([str(self.fixture.root / "shop" / "ledger.py")], checked)
+
+        with it("should hold the class once, at its code"):
+            expect([node.source.file for node in _classes(self.fixture)]).to(equal(["shop/ledger.py"]))
+
+        with it("should hold no File node of the document, as a read of the document and the code together holds none"):
+            files = [node.source.file for node in self.fixture.practice.reading.in_graph.nodes("UnreadableSource")]
+            expect(files).not_to(contain("shop/.context/shop-model.md"))
 
     with context("with code that declares a class of the card's name in a folder its own model document describes"):
         with before.all:

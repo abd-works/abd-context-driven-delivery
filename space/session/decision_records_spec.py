@@ -2,7 +2,6 @@
 record_decisions_session instructions (session.py, decision_records.py)."""
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +21,7 @@ from space.session.session import Session, SessionNotFoundError
 from space.session.sessions import Sessions
 
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _open_session(root: Path) -> Path:
@@ -40,7 +40,7 @@ def _expanded(action_name: str) -> str:
 
 with description("a session's decision records"):
     with before.each:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         self.root = Path(self.tmp.name)
         self.work = _open_session(self.root)
         self.session = Sessions(self.root).current()

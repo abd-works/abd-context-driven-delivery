@@ -1,0 +1,30 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:24:32.775730+00:00",
+  "prompts": [
+    {
+      "id": "82a8b4e8311b",
+      "text": "The person's order, 2026-12-13, speed 4. A warm refresh of one file takes 0.4-0.54 s and a check of one file 0.5-0.66 s (performance-plan-20261211.md, robots 14 and 19), against 300 ms. Profile on a clone and cut what each reads or checks beyond the changed file's nodes.",
+      "steps": [
+        {
+          "text": "Profile both on a clone",
+          "state": "pending"
+        },
+        {
+          "text": "Red budget examples",
+          "state": "pending"
+        },
+        {
+          "text": "Cut the top costs",
+          "state": "pending"
+        },
+        {
+          "text": "Before and after table; run the touched unit specs; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Speed",
+      "title": "A refresh or check of one file answers in under 300 ms"
+    }
+  ]
+}

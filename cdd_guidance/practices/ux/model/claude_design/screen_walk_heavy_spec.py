@@ -1,7 +1,6 @@
 """The walk of a story canvas's screens: each screen the explorer plays, rendered in Node at the step before its
 scenario's first Then and at its last Then, with the values each step names found or left out. Heavy: runs Node."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -9,12 +8,13 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.fixture_screen import FixtureScreen, ScenarioSource
-from cdd_guidance.practices.ux.model.claude_design.screen_walk import STILL, StoryCanvasWalk
+from cdd_guidance.practices.ux.model.claude_design.screen_walk import STILL, UNCHANGING, StoryCanvasWalk
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
-from cdd_guidance.practices.ux.model.nodes import Screen
+from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
 from harness.design_canvas.versions import CanvasVersions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A component the screen imports from the global scope, as a design system's bundle defines one: it uses hooks.
 _SHOP_JS = """
@@ -57,7 +57,8 @@ _WARNS = """class Component extends DCLogic {
   }
 }"""
 
-# A screen with a state for each step group of a scenario with two actions, picked by the group's position.
+# A screen with a state for each step group of a scenario with two When→Then pairs, picked by the group's position:
+# where the first pair leaves the cart, then where the second does.
 _FOLLOWS_EACH_GROUP = """class Component extends DCLogic {
   scenarioStates() { return {"Add a line, then remove one": [
     {"lines": [{"plan": "Atlas", "price": 193}]},
@@ -156,22 +157,28 @@ def _two_actions_map() -> StoryMap:
     return story_map
 
 
-def _ux_map(*shown_steps: tuple[str, int]) -> UxMap:
-    """The Cart screen showing Add Line To Cart and each of shown_steps, a step's key with its place in its scenario."""
+def _ux_map(scenario: str = "", *pairs: tuple) -> UxMap:
+    """The Cart screen showing Add Line To Cart and carrying out each of pairs of scenario (``Story › Scenario``), each
+    pair its When and its Then, each a step's words and its place in the scenario, through an interaction of its own.
+    With no pairs the screen carries out none, so the explorer derives the scenario's groups for it."""
     screen = Screen("Cart", 1)
     screen.prototype = "screens/cart.dc.html"
     screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
-    for step, place in shown_steps:
-        screen.show_step(linked(_LINE_EPICS, step, place))
+    for (when, when_place), (then, then_place) in pairs:
+        interaction = Interaction(f"carry out {when}", len(screen.interactions))
+        interaction.pair_with(linked(_LINE_EPICS, f"{scenario} › {when}", when_place), [linked(_LINE_EPICS, f"{scenario} › {then}", then_place)])
+        screen.append_interaction(interaction)
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
 
 
 def _two_actions_ux_map() -> UxMap:
-    """The screen shows the step before each Then and the last step, so each action and its outcome is a group."""
-    return _ux_map(*((f"Add Line To Cart › Add a line, then remove one › {step}", place) for step, place in
-                     (('the Customer adds a line', 2), ('the Customer removes a line', 4), ('the cart holds only "Ace" at $153/mo', 5))))
+    """The screen carries out both When→Then pairs, so each pair is a step group ending on its Then: the Given, the
+    first When and its Then; then the second When and its Then."""
+    return _ux_map("Add Line To Cart › Add a line, then remove one",
+                   (("the Customer adds a line", 2), ('the cart holds "Atlas" and "Ace" at $346/mo', 3)),
+                   (("the Customer removes a line", 4), ('the cart holds only "Ace" at $153/mo', 5)))
 
 
 def _named_after_its_value_map() -> StoryMap:
@@ -251,7 +258,7 @@ def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = No
 
 with description("a walk of a story canvas's screens") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name) / "design-canvas"
 
     with after.each:
@@ -271,13 +278,14 @@ with description("a walk of a story canvas's screens") as self:
         with it("should name each value of the Then that the screen leaves out"):
             expect(_walk(self.root, _FROZEN).misses[:2]).to(equal(['Add Line To Cart › Add one more line › "Ace"', "Add Line To Cart › Add one more line › $346"]))
 
-        with it("should count the scenario's first action as opening the screen, so its only misses are values"):
-            expect(_walk(self.root, _FROZEN).misses[2:]).to(equal([]))
+        # Card 1a452b144575: a scenario of one action whose screen never changed was never reported.
+        with it("should name the play as the same at every step, though its only action opens the screen"):
+            expect(_walk(self.root, _FROZEN).misses[2:]).to(equal(["Add Line To Cart › Add one more line › (screen is the same at every step)"]))
 
-        with it("should name a later action after which the screen stays as it was, so a reader's press shows nothing happen"):
+        with it("should name a play of two actions once, as the same at every step, not each action"):
             report = _walk(self.root, _FROZEN, _two_actions_map(), _two_actions_ux_map())
-            expect([miss for miss in report.misses if STILL in miss]).to(
-                equal(["Add Line To Cart › Add a line, then remove one › (screen stays as it was after): When the Customer removes a line"]))
+            expect([miss for miss in report.misses if STILL in miss or UNCHANGING in miss]).to(
+                equal(["Add Line To Cart › Add a line, then remove one › (screen is the same at every step)"]))
 
     with context("whose scenario has two actions, each with its outcome"):
         with it("should find every value, and a change after each action, when the screen shows a state for each step group"):
@@ -330,7 +338,7 @@ with description("a walk of a story canvas's screens") as self:
 
 with description("a walk of a production view beside the prototype it stands in for") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name) / "design-canvas"
 
     with after.each:

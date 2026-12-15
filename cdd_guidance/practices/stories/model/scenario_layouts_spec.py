@@ -4,7 +4,6 @@ markdown beside a story test in Python or TypeScript. Each layout gives the grap
 Where markdown and code both write a story, they merge: the markdown gives each scenario and its steps, the code gives
 their bodies, and a scenario only the code writes is added; no scenario of the markdown is lost to the code."""
 
-import tempfile
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect
@@ -32,12 +31,13 @@ from cdd_guidance.practices.stories.model.fixtures.scenario_layouts import (
 )
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 class _Layout:
     """One project written in a layout, read into a graph as a session's graph reads it."""
 
     def __init__(self, files: dict[str, str]) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name)
         (self.root / ".git").mkdir()
         for name, text in files.items():

@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:20.922159+00:00",
+  "prompts": [
+    {
+      "id": "e1b5f41e5c41",
+      "text": "graph.batch of 5 edits took 1.01 s and is still running; its limit is 1 s. What slowed it: it waited beside description.new_context. It passed this limit once since the cdd server started. It ran Python for 0.0 s of 1.0 s. Running beside it: description.new_context (ran Python for 1.4 s), context.move_before (ran Python for 0.0 s), links owed, linking the practices an edit's read left to what it read (ran Python for 0.0 s). Its thread stood in: WaitedLock._waited_for_holder (harness/agent_tools/thread_waits.py:414) < WaitedLock.take (harness/agent_tools/thread_waits.py:404) < EditTurn.acquire (harness/graph/change_log.py:282) < EditTurn.__enter__ (harness/graph/change_log.py:291) < GraphReads.unchanging (harness/graph/graph_reads.py:1078) < NodeBatch.answered (harness/graph/node_batch.py:162) < Graph.batch (harness/graph/graph.py:2656) < ToolSubjectLoader.given_the_call.<locals>.on_the_call (harness/agent_tools/agent_tools.py:833). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-5-node-edits-is-answered-with-its-files-written/step-3, for dataset cdd-stories-250-node-scenarios-file. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited beside description.new_context"
+    }
+  ]
+}

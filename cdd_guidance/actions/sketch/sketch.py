@@ -80,7 +80,9 @@ class Sketch(GuidanceAction):
         module: str = "",
     ) -> str:
         """Save the session's sketch as {session root}/.context/{session name}-sketch.md, replacing the one there, and
-        return its path. One file holds every practice's section, so a session has one sketch.
+        return its path. One file holds every practice's section, so a session has one sketch. The file is left uncommitted:
+        commit and push it, with its grill answers, only once the person accepts the pass at review_sketch, so their
+        file explorer and content viewer mark just the lines the next pass changes.
         paths: a file, a list of files, or a folder. Pass paths. This action reads them locally. Do not pass the sketch body in content.
         content: in-process text. Leave this empty on an MCP call.
         module: a module's folder under the session root, for a sketch of that module alone; it goes in that module's .context folder."""
@@ -122,7 +124,7 @@ class Sketch(GuidanceAction):
     @skill
     @agent_instructions
     def sketch(self, guidance: GuidanceArg) -> str:
-        """Ask the scoping questions first: each listed guidance's Scope section, a few at a time, until you know what the work is trying to accomplish, where it starts, from whose point of view, what is new against what already exists, and which areas it touches. Then say back in plain English what you understood, in a few sentences with no names you invented, and wait for the person's yes before writing anything, because a shell written without that context has to be thrown away. Confirm views only when the user did not already name them. Write a high-level shell in one integrated sketch file, one section per practice. The shell's level of detail is that fidelity's Scaffold section; the notation is the practice sketch template. Then ask which theme to start. Ask three or four questions from that fidelity's Sketch section, then sketch those answers into the existing sections. Practice Rules apply after those answers, not to the shell. The reply includes these sketch instructions, each practice's sketch template, and each practice's rules."""
+        """Sketch a high-level shell of the work in one sketch file, one section per practice, once the scope is agreed. Ask the scoping questions first: each listed guidance's Scope section, a few at a time, until you know what the work is trying to accomplish, where it starts, from whose point of view, what is new against what already exists, and which areas it touches. Then say back in plain English what you understood, in a few sentences with no names you invented, and wait for the person's yes before writing anything, because a shell written without that context has to be thrown away. Confirm views only when the user did not already name them. Write a high-level shell in one integrated sketch file, one section per practice. The shell's level of detail is that fidelity's Scaffold section; the notation is the practice sketch template. Then ask which theme to start. Ask three or four questions from that fidelity's Sketch section, then sketch those answers into the existing sections. Practice Rules apply after those answers, not to the shell. The reply includes these sketch instructions, each practice's sketch template, and each practice's rules."""
         self._work_on(guidance)
         self.work.each(self._scope_text)
         "save_sketch the shell in the same turn it is written. After three or four grill answers, sketch the theme into that same file, save_sketch again, then review_sketch. Do not ask the next theme until that review confirms the sketch."

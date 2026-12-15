@@ -16,6 +16,9 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap, UxMapNotEmbedded
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import OrderingMap, outline
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
+from space.session.spec_support.folder_reaper import remove_folder
 
 
 def explorer_tree_in(page):
@@ -56,6 +59,10 @@ with description("a UX map written as an HTML mockup"):
 
     with it("should show each screen as an article"):
         expect(self.rendered).to(contain('<article class="screen" data-slug="catalog"'))
+
+    with it("should write each screen's markup on a line of its own, so an edit of one screen writes only its line"):
+        articles = [line for line in self.rendered.splitlines() if '<article class="screen"' in line]
+        expect(len(articles)).to(equal(len(self.source.screens)))
 
     with it("should import the story JavaScript"):
         expect(self.rendered).to(contain('src="stories/place_order.js" data-ux-story-ref'))
@@ -151,13 +158,10 @@ with description("a UX map written as an HTML mockup"):
     # A graph opened from its save holds Stories' nodes as plain nodes, with only their saved facts and edges.
     with context("with a story map and story tests read from markdown, on a graph opened again from its save"):
         with before.all:
-            import shutil
-            import tempfile
-
             from harness.graph.graph import Graph
 
-            self.working_copy = Path(tempfile.mkdtemp())
-            shutil.copytree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
+            self.working_copy = Path(SPEC_FOLDERS.made())
+            copy_tree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
             fresh = Graph()
             fresh.load_working_copy(str(self.working_copy), {"stories": "."})
             fresh.save_json()
@@ -167,9 +171,7 @@ with description("a UX map written as an HTML mockup"):
             self.reopened_tree = explorer_tree_in(render_showing_first_story(reopened))
 
         with after.all:
-            import shutil
-
-            shutil.rmtree(self.working_copy, ignore_errors=True)
+            remove_folder(self.working_copy)
 
         with it("should place the screen under the epic of the story it shows"):
             expect([node["key"] for node in self.reopened_tree["nodes"]]).to(equal(["epic:Fill Cart"]))

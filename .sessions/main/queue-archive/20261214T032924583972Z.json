@@ -1,0 +1,180 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:29:24.583972+00:00",
+  "prompts": [
+    {
+      "id": "b9425cd866d9",
+      "text": "From the memory breakdown (card bb9f39384f6b): SavedGraph.from_file decodes the whole 256 MB graph.json at once, 4.5 s with a peak of 1,049 MB private, before the graph is restored (2.6-2.9 s) and the records let go; the same peak at every server start and every worker start. Read and restore one practice's records at a time, so the peak is one practice's records (Clean Engineering's) rather than the whole file's.",
+      "steps": [
+        {
+          "text": "[interruption] The person, 2026-12-13: \"the file needs the full data but the way you load it doesn't\". Done: the file is read from disk a piece at a time (JsonPartsRead.of_file with sinks), each id looked up to its node as it is read and the edge recorded between the nodes straight away (RecordsRestored); no whole-file records or Edge[str] are built. Peak measured before and after on a copy of main's saved graph.",
+          "state": "done",
+          "title": "Load straight into node objects, no copied records"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-13, word for word: \"I don't want numbers you can't understand, the file needs to be readable, but when you load the object just add associations\". Done: graph.json is unchanged, every node's whole id where it was; each Node is made once from its record and each edge only adds the association between two node objects already made.",
+          "state": "done",
+          "title": "The file stays readable; the load only adds links between objects"
+        },
+        {
+          "text": "[interruption] From card d2e570a6f3d4: the restored worker's last-answer edges kept decoded id strings (about 48 MB). Done: KeptGraph._built_anew keeps its AnsweredGraph written from the graph it holds (SavedGraph.from_graph), so each edge names its ends by the nodes' own ids; graph_worker_spec example red before.",
+          "state": "done",
+          "title": "The restored worker's last-answer edges keep id strings"
+        },
+        {
+          "text": "Measured before, in a process of its own on a copy of main's saved graph (247 MB, 105,799 nodes, 450,082 edges): server open (GraphReads.open_saved) 2.9 s, peak 1,298 MB private, 960 MB held; worker restore and answer kept 6.7-6.9 s, peak 1,231 MB, 1,216 MB held. File layout: practices stories, ddd, ux, clean_engineering, bdd; 104,310 Clean Engineering edge ends and 5,360 Stories ends are nodes of a later practice",
+          "state": "done"
+        },
+        {
+          "text": "Done in 63508686a (JsonPartsRead sinks and of_file) and 013199011 (SavedGraphRecords, RecordsRestored, GraphPractices.reopen_from and hold_file, BuildOrder.held_in, KeptGraph answer from the graph; SavedGraph.let_go and SavedGraphFile.read's copy removed). Red first: graph_opened_from_saved_file_spec (5 saved nodes, 5 edges between ids made), graph_worker_spec (answer edges held id copies), json_parts_spec (no sinks, no of_file)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Measured after: server open 2.8 s, peak 761 MB, 755 MB held; worker restore with answer 6.2-6.6 s, peak 943 MB, 939 MB held; the restored graph saves the same nodes, edges and violations, each parent's edges of a kind in the same order. Table in .sessions/main/memory-breakdown.md (39f1207f1); harness/graph module context updated in 013199011. No throwaway cdd server was run: both code paths measured alone",
+          "state": "done"
+        },
+        {
+          "text": "Touched unit specs pass (json_parts, graph_opened_from_saved_file, graph_worker, saved_graph, graph_reads, graph_current, checked_graph, edge, edge_index, practice_restore, build_order, graph_build, answered_graph, graph_json); all three commits pushed to origin/main; scratch copy, old-code worktree and scripts removed, no throwaway process left",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Restore the saved graph practice by practice"
+    },
+    {
+      "id": "2661a62a720f",
+      "text": "Found by the lead, 2026-12-13: a push of main was refused: 'File .sessions/main/violation-history.jsonl is 111.12 MB; this exceeds GitHub's file size limit of 100.00 MB'. The automatic session commit 303062d52 ('sessions: main guidance practice ux toggled sessions: main guidance version raised') committed it; origin held it at 53.7 MB. Every later push of main fails the same way while it is committed, and the robot whose commits sat behind it reported them pushed when they were not. The lead rebuilt the unpushed commits without it (8bca831ea on origin); the 116 MB file is now modified and uncommitted on disk. Find what writes it (ViolationHistory.record, cdd_guidance/actions/validate) and what commits it (the session's automatic commits), then keep it bounded: keep only the history the comparisons read (the runs each fidelity's latest report and the one before it fold in), or keep it out of git if nothing on another machine reads it; decide by what reads it (grep violation-history). Test first: a history past its limit after record holds only what is kept. Then say how big the file is after one validate.",
+      "steps": [
+        {
+          "text": "Find what writes, reads and commits the history: found ViolationHistory._append writes it on every validate (checked_graph.save); only its own record reads it back (HistoryTail: each fidelity's last run, its hits, whether judged) and scripts/backfill_violation_history.py rebuilds it from reports; nothing on another machine reads it. SessionSaves._save (space/session/session_saves.py) commits the whole .sessions folder with untracked=True on every board change ('sessions: main guidance ... toggled'). main's file: 555 runs, 224,076 found lines (115 MB), 422 runs of clean-engineering-code. Decision: keep the runs of each fidelity's two latest reports, and keep the file out of git (CddWrittenFiles), since every save would store a new copy",
+          "state": "done"
+        },
+        {
+          "text": "Test first, then bound ViolationHistory: done in 806363835, a history past 8 MB is written again with each fidelity's two latest runs",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Test first, then keep the history out of session saves and refuse a file over 50 MB: done in d2dc4fb17 (CddWrittenFiles names violation-history.jsonl; SessionSaves raises SessionFileTooLarge)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Module contexts updated, 14 histories untracked, .sessions/.gitignore names them, main's file cut from 116.9 MB to 2.8 MB (84a07923c, 5a1f32371); 3.1 MB after the next live validate",
+          "state": "done"
+        },
+        {
+          "text": "Pushed: the six unpushed commits rebuilt on origin/main with 52c577e96's history set to origin's 53.7 MB copy (final tree unchanged), no file over 100 MB, origin/main = 5a1f32371",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "The violation history never grows past what git can push"
+    },
+    {
+      "id": "a9d45fb6a011",
+      "text": "The person's order, 2026-12-13, speed 1. Editing the story map (.context/story-map.md) or a story test (*_story.test.md, .story.test.py) by hand and then reading it takes 1.6-3.1 s today (performance-plan-20261211.md, robots 18, 19, 21: a description added on the story map 1.6-2.4 s, a scenario of view_story_map_story.test.md reworded 2.8-3.1 s first after a load, 0.6-0.9 s after), against the 300 ms budget. Profile both on a clone (git clone --shared, own .sessions and CDD_HOME), find what a hand edit reads, links or checks beyond the nodes the edit changed, and cut it. Before and after table in the performance plan.",
+      "steps": [
+        {
+          "text": "Profile on the clone (scratchpad clone, hand.py <clone> <rounds> <profile rounds> editor|check, WHICH=map|test; tree.py and callers.py read the .pstats): before = story map description 1.1-1.6 s editor / 1.55-1.7 s with rules (9.3 s first); story test scenario reworded 0.48-0.55 s editor / 0.7 s with rules",
+          "state": "done"
+        },
+        {
+          "text": "Cuts done, each with a red-first spec and pushed: 044b6f84f map placing no story skips _parts_by_story; 2dd6cb5c5 RelinkedSteps._refreshed once per document; 0804516fe DocumentLinks resolves each path once; 317dd7a21 old path folders looked up among map nodes; 4348d2725 NodesByPath limit an eighth of nodes; e3bc80ba2 put_in_source_order tells NodesByPath the placed nodes. After: map 0.84-1.2 s editor / 1.42-1.5 s rules; story test 0.44-0.46 s editor / 0.65-0.68 s rules. Plan section written (2d394e0ea)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Stopped at the person's word (300 ms target dropped): the structural cut (read again only the map nodes whose own lines changed, a digest of each node's heading and description kept as a fact, matched by path, the rest kept with edges through a PracticeLoading.keep_through_refresh) was designed and half made, then thrown away; no code left. The smaller cuts and the 9.7 s first edit with rules were not started.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Measured again at e3bc80ba2 (map editor read 0.86-1.21 s) and wrote where the card ended in the performance plan: 0e7aaec3c, committed; push refused by GitHub (111 MB violation-history.jsonl in an earlier unpushed commit of main)",
+          "state": "done"
+        },
+        {
+          "text": "Removed the scratchpad clone (1.3 GB), tmp (85 MB), home, the scripts, run*.log, spy-*.txt, prof-* and server-run logs; heavy-run.txt left; no throwaway server or worker was running",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A hand edit of the story map or a story test reads in under 300 ms"
+    }
+  ]
+}

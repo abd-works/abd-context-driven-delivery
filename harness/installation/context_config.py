@@ -9,8 +9,6 @@ from harness.process.answer_reads import AnswersGiven
 
 CONTEXT_FOLDER = ".context"
 CONFIG_NAME = "config.json"
-DEFAULT_FORMAT = "default"
-"""What a project's ``default_formats`` writes for a fidelity's own default format."""
 
 
 class MalformedContextConfigError(JsonFileUnreadable):
@@ -58,6 +56,13 @@ class ContextConfig:
         ``config.json`` is unreadable, so ``update`` never saves a partial configuration over the project's file."""
         return self._held.read()
 
+    @property
+    def reading(self) -> object | None:
+        """The read of ``config.json`` the configuration is held from: the same object until the file is read again
+        after a change, none when the project has none (*HeldJsonFile.reading*). What is worked out from the
+        configuration is kept for as long as this is the same object."""
+        return self._held.reading
+
     def save(self, configuration: Mapping[str, Any]) -> Path:
         return self._held.write(configuration)
 
@@ -88,23 +93,31 @@ class ContextConfig:
         """Whether the project's ``guidelines`` list names the guideline called name."""
         return self._match_key(name) in {self._match_key(each) for each in self.guidelines() or []}
 
+    @property
+    def refuses_hand_edits(self) -> bool:
+        """Whether an agent's Edit or Write of a practice's model file is refused, as ``refuse_hand_edits`` says; off
+        when the project says nothing. Off, the agent writes a model file by hand and the graph reads it again, which
+        lets an agent change many nodes in one write instead of one node tool call for each."""
+        return self.load().get("refuse_hand_edits") is True
+
     def practice_folder(self, practice: str) -> str | None:
         return self._value_named("practice_folders", practice)
 
-    def default_formats(self, practice: str, fidelity: str) -> list[str] | None:
-        """The formats a fidelity is chosen in until its session chooses, as ``default_formats`` names them: under
-        ``"practice.fidelity"``, else ``"practice"``, else ``"*"`` for every fidelity, such as
-        ``{"*": ["default", "drawio", "whiteboard"], "ux.mockup": ["claude_design"]}``, where ``default`` is the
-        fidelity's own default format. None when the project names no defaults for it."""
-        section = self.load().get("default_formats")
+    def formats_of(self, practice: str, fidelity: str) -> dict[str, Any]:
+        """The format settings the ``formats`` section gives a fidelity, its layers merged from the widest to the
+        nearest, each nearer one overriding the wider for what it names: ``"*"`` for every practice, ``"practice"``,
+        then ``"practice.fidelity"``, such as ``{"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio"]},
+        "ux.mockup": {"diagram": ["claude_artifact"]}}``. Each setting is the fidelity's ``current`` group, its
+        ``switched_on`` groups (``current`` standing for its current group), or a group's formats, such as the
+        languages under ``code``. Empty when the project names none for it."""
+        section = self.load().get("formats")
         if not isinstance(section, Mapping):
-            return None
-        lists = {self._match_key(str(key)): value for key, value in section.items() if isinstance(value, list)}
-        for key in (f"{practice}.{fidelity}", practice, "*"):
-            found = lists.get(self._match_key(key))
-            if found is not None:
-                return [str(name).strip() for name in found if str(name).strip()]
-        return None
+            return {}
+        layers = {self._match_key(str(key)): value for key, value in section.items() if isinstance(value, Mapping)}
+        merged: dict[str, Any] = {}
+        for key in ("*", practice, f"{practice}.{fidelity}"):
+            merged.update(layers.get(self._match_key(key), {}))
+        return merged
 
     def _value_named(self, section: str, name: str) -> str | None:
         wanted = self._match_key(name)

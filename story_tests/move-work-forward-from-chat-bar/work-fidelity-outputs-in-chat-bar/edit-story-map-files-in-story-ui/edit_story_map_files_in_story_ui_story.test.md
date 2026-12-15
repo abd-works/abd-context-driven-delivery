@@ -20,9 +20,9 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 
 ## Examples
 
-### sessions ([Session](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_root](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
+### sessions ([Session](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_folders](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
 
-| session | practices enabled | practice roots | stories it names |
+| session | practices enabled | practice folders | stories it names |
 | --- | --- | --- | --- |
 | ++checkout-flow++ | Stories, UX, Clean Engineering | harness/.context/stories, harness/.context/ux, harness/.context | Open Story UI Side Panel From Chat Bar, Open Kanban Side Panel From Chat Bar |
 | ++billing-report++ | Stories, DDD | billing/.context/stories, billing/.context | Report Billing By Month |

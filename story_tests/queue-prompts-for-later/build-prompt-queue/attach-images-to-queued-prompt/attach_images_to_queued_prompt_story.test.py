@@ -29,22 +29,22 @@ with story("Attach Images To Queued Prompt"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS, queued with SCREENSHOT_PNG pasted in its draft"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
         with when("the queue attaches SCREENSHOT_PNG to WRITE_THE_SCENARIOS"):
-            # Prompt Queue mod -> PromptQueue.attach(prompt, filename, media_type, data)
-            self.answered = self.queue.attach(id_of(self.queue, WRITE_THE_SCENARIOS), SCREENSHOT_NAME, "image/png", base64.b64encode(SCREENSHOT_PNG).decode())
+            # Prompt Queue mod -> item.attach -> Item.attach(filename, media_type, data)
+            self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).attach(SCREENSHOT_NAME, "image/png", base64.b64encode(SCREENSHOT_PNG).decode())
         with then("WRITE_THE_SCENARIOS lists one attached file"):
-            expect(len(self.answered.prompts[0].attachments)).to(equal(1))
+            expect(len(self.queue.prompts[0].attachments)).to(equal(1))
         with and_("that file holds SCREENSHOT_PNG's bytes, named for the prompt"):
-            attached = Path(self.answered.prompts[0].attachments[0])
+            attached = Path(self.queue.prompts[0].attachments[0])
             expect(attached.read_bytes()).to(equal(SCREENSHOT_PNG))
-            expect(attached.name).to(contain(id_of(self.answered, WRITE_THE_SCENARIOS)))
+            expect(attached.name).to(contain(id_of(self.queue, WRITE_THE_SCENARIOS)))
     with scenario("Delete a prompt's files when it leaves the queue"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS, with SCREENSHOT_PNG attached"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
-            self.queue.attach(id_of(self.queue, WRITE_THE_SCENARIOS), SCREENSHOT_NAME, "image/png", base64.b64encode(SCREENSHOT_PNG).decode())
+            self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).attach(SCREENSHOT_NAME, "image/png", base64.b64encode(SCREENSHOT_PNG).decode())
             self.attached = Path(self.queue.prompts[0].attachments[0])
         with when("the person removes WRITE_THE_SCENARIOS"):
-            # Prompt Queue mod -> PromptQueue.remove(prompt) -> QueuedPrompt.delete_attachments(folder)
-            self.queue.remove(id_of(self.queue, WRITE_THE_SCENARIOS))
+            # Prompt Queue mod -> item.remove -> Item.remove() -> Item.delete_attachments(folder)
+            self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).remove()
         with then("the file SCREENSHOT_PNG was saved as is deleted"):
             expect(self.attached.exists()).to(equal(False))
         with and_("the queue archive's copy of WRITE_THE_SCENARIOS names that file as deleted, no longer as attached"):
@@ -54,6 +54,6 @@ with story("Attach Images To Queued Prompt"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
         with when("the queue attaches SCREENSHOT_PNG to MISSING_PROMPT"):
-            self.attaching = lambda: self.queue.attach(MISSING_PROMPT, SCREENSHOT_NAME, "image/png", base64.b64encode(SCREENSHOT_PNG).decode())
+            self.attaching = lambda: self.queue.item(MISSING_PROMPT).attach(SCREENSHOT_NAME, "image/png", base64.b64encode(SCREENSHOT_PNG).decode())
         with then("it is told no prompt MISSING_PROMPT is on the queue"):
             expect(self.attaching).to(raise_error(PromptNotQueued, contain(f"no prompt {MISSING_PROMPT!r} is on the queue")))

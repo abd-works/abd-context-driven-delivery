@@ -47,6 +47,17 @@ def _operation_in(file: str, check: PracticeGraphRule) -> Node:
     return operation
 
 
+def _kept(operation: Node, edited_only: bool = False, surveyed: bool = False) -> bool:
+    """Whether a save of the files a validate was given keeps operation, held by its practice: of a validate that checks
+    the edited files alone with edited_only, after the save surveys the practice's nodes with surveyed."""
+    in_graph = operation.practice.reading.in_graph
+    in_graph.hold(operation)
+    files = SavedFiles(_GIVEN, edited_only=edited_only)
+    if surveyed:
+        files.survey([in_graph])
+    return any(node is operation for node in files.kept_nodes(in_graph))
+
+
 def _found(file: str, check: PracticeGraphRule) -> Violation:
     return _operation_in(file, check).rules[_SLUG].violations[0]
 
@@ -63,7 +74,7 @@ with description("a graph rule's scope") as self:
             expect(_found("src/orders/order.py", _PathsRule()).is_reported_for(_GIVEN, judge_all=False)).to(be_true)
 
         with it("should not keep the node of a violation outside those paths in the graph a validate checks"):
-            expect(SavedFiles(_GIVEN).keeps_node(_operation_in(_ELSEWHERE, _PathsRule()))).to(be_false)
+            expect(_kept(_operation_in(_ELSEWHERE, _PathsRule()))).to(be_false)
 
     with context("declared all, the whole working copy"):
         with before.each:
@@ -80,7 +91,19 @@ with description("a graph rule's scope") as self:
             expect(self.found.is_reported_for(_GIVEN, judge_all=False)).to(be_true)
 
         with it("should keep the node of that violation in the graph a validate checks"):
-            expect(SavedFiles(_GIVEN).keeps_node(self.operation)).to(be_true)
+            expect(_kept(self.operation)).to(be_true)
+
+    # Card 0ac705f75cda: a check of one code file wrote, and the server read back, the 4,000 nodes the whole-code rules
+    # found violations on across this repository, 14 MB, on every edit; a full validate still reports them.
+    with context("declared all, checked after an edit, which checks the edited files alone"):
+        with it("should not keep the node of a violation outside the edited files in the graph the check reads"):
+            expect(_kept(_operation_in(_ELSEWHERE, _WholeRule()), edited_only=True)).to(be_false)
+
+        with it("should not keep it once the save surveyed the practice's nodes"):
+            expect(_kept(_operation_in(_ELSEWHERE, _WholeRule()), edited_only=True, surveyed=True)).to(be_false)
+
+        with it("should keep the node of a violation inside the edited files"):
+            expect(_kept(_operation_in("src/orders/order.py", _WholeRule()), edited_only=True, surveyed=True)).to(be_true)
 
     with context("declared all, of a rule that requires a judge"):
         with before.each:

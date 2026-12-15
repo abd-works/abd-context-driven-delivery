@@ -1,0 +1,252 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T00:16:12.061596+00:00",
+  "prompts": [
+    {
+      "id": "2380cf8ecaab",
+      "text": "From the review of card 959d64528f45 (e604968ea): (1) harness/graph/graph_reads.py:207-211 _taken skips _rest_waited_for when the thread already holds the graph's reads, so the check after an edit (space/session/validation/changed_artifact.py:77 take_if_free, then refreshed at graph_reads.py:1080) and graph.load / load_files (graph.py:2811, 2847) get in while the rest's worker runs; a refresh made from the Stories-and-UX graph could be taken after the rest's answer and saved as the whole graph. (2) graph_reads.py:772-791 unchanging and :804 changed_in_place let every practice's edit through, so a graph.batch (node_batch.py:162) holding a Clean Engineering, BDD or DDD edit looks its node up on a graph that has none and fails instead of waiting. Make every caller that is not a Stories or UX view or edit wait for the rest, whether or not it already holds the reads, and make a batch or edit naming another practice wait. Test first in views_first_spec with the rest held, through the real changed_in_place and changed_by rather than a hand-written change: a refresh after an edit waits; graph.load waits; a batch with a Clean Engineering edit waits and then succeeds; read_again_after_build takes an edit made while the worker reads; the graph is saved after the rest; a node keeps the whole read's identity; an edit is not made twice. Replace the 0.05 s wait in 'should keep a refresh of the code waiting' with an event so it cannot pass by timing. Correct the docstrings of lets_reads_go (graph_build.py:207-209, cite _taken_beside_views), _taken_beside_views (graph_reads.py:214-217), _rest_read (:416, 'except while its worker reads') and module-context.md.",
+      "steps": [
+        {
+          "text": "Read e604968ea, 4335990d4 and graph_reads: found _taken skips _rest_waited_for when held (check after edit via take_if_free -> refreshed; graph.load_working_copy / load_files hold reads.changing and set scope first); _made_current/_read_first_or_waited skip waiting when held (a batch holding unchanging looks a CE node up on the part graph); unchanging/changed_in_place name no practice.",
+          "state": "done"
+        },
+        {
+          "text": "Red examples in views_first_spec: _ChangesBesideTheRest (edit via real unchanging+changed_in_place; refresh, check holding the reads, batch naming CE each wait for the rest, seen by a spy on ViewsFirst.wait, no timing), _LoadBesideTheRest; unlogged in-place edit read again via read_again_after_build; saved with edit; ids equal a fresh whole read; name held once. Red 6 of 35, then green",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed: GraphReads.taken (public, was _taken) always waits for the rest letting the reads go, except on the rest's thread (_rest_read_on) and while the first practices are read (ViewsFirst.reads_rest); _read_first_or_waited and _made_current wait for the rest when held unless the named practices are shown; unchanging(practices) / changed_in_place(files, change, practices) wait unless every practice is read first (naming none inside a held block goes on as that block decided); Graph.load_working_copy / load_files take reads.taken(); NodeBatch._practices_edited from each tool's practice_class; callers name their practice (persistent_node, opened_model, session_graph, stories opened_story_map, links_followed)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Docstrings (lets_reads_go, taken, _taken_beside_views, _rest_read, _read_first_or_waited) and module-context.md, graph-populate-model.md corrected; specs green: views_first, graph_reads, graph_build (over budget once in parallel, passes alone), node_batch, persistent_node, opened_model, graph_current, graph, session_graph, links_followed, opened_story_map, changed_artifact, changed_artifact_placement",
+          "state": "done"
+        },
+        {
+          "text": "Commit only own paths, push, check origin/main, report",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] 31c913887's main path is sound. taken() always waits, let_go gives back and takes back every hold, no wake-up can be lost, and lock order holds. Four specs pass.\nProblems:\n(1) HIGH: a graph.batch can start a views-first read inside unchanging. Its first Stories edit goes ahead beside the views, then a Clean Engineering edit's current_of lets the reads go mid-batch (graph_reads.py:374-381, 597-639). The rest then re-reads the first edit's file before the batch wrote it, and the graph drops the edit (node_batch.py:160 warns of this).\n(2) node_batch.py:176-186 _practices_edited opens practices with no reads held and raises UnknownPractice for the whole batch.\n(3) graph_reads.py:1049-1072 hold_whole and read_whole wait bare before taken(). That would deadlock for a caller holding the reads; none does yet.\n(4) opened_story_map.py:456/483 name Stories alone for moves that change every practice's nodes.\n(5) views_first_spec's check and batch examples bypass take_if_free and the real _practices_edited.\n(6) The docs: the taken docstring, module-context's ViewsFirst paragraph telling old behaviour, and the practices=None default.\nQueued for Views.",
+          "state": "done",
+          "title": "Review: the waits are sound, but a batch can start the views-first read and lose an earlier edit"
+        }
+      ],
+      "is_done": true,
+      "robot": "Views",
+      "title": "Only Stories and UX work gets in while the rest of the graph is read"
+    },
+    {
+      "id": "c890c6a84557",
+      "text": "Decided by the person, 2026-12-13: stop idle graph workers, rather than one graph and worker per folder. A graph worker holds a whole graph (about 1.5-1.8 GB each); today extra workers stay alive after their session's work is done. Stop a worker after it has had no order for a while (choose the time from what the breakdown shows, about 10 minutes), freeing its memory, and start it again when the next order comes, with its graph restored from the saved graph. Never stop a worker with an order running or waiting. Test first: a unit example with a fake clock that an idle worker stops after the time and one with an order waiting does not; and a heavy example that a stopped worker starts again and answers an order on the same graph.",
+      "steps": [
+        {
+          "text": "Design: idle time 10 min from the breakdown (a restarted worker pays about 10 s plus about 3 s cold caches). New harness/graph/idle_worker.py: IdleWorkerStop per GraphBuild, told when each order ends; one sweeper thread per process (IdleWorkers) checks every minute; stops the worker only when no build runs or waits (builds apart) and the worker's turn is free; HeldAnswer.worker_stopped lets the graph's saved file stand again when it holds what the graph holds",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Unit spec first, fake clock (harness/graph/idle_worker_spec.py): red on the missing module, then green, 8 examples",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Heavy spec harness/graph/idle_worker_heavy_spec.py: a stopped worker starts again and answers an order on the same graph (written, not run; the lead runs it)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Module context names the idle stop; idle_worker_spec, graph_build_spec, graph_worker_spec, worker_process_spec pass; committed 521b9290f and pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Commit 521b9290f. The design holds up. An order takes the worker's turn before it builds its order, and the idle stop needs that same turn, so an order can't lose its worker to the idle thread. After a stop, the graph stands on its saved file only when its revision and file stamp still match; otherwise the next order carries the whole graph, so unsaved edits are kept. idle_worker_spec passes (9 examples), and module-context.md is accurate. Problems:\n(1) MEDIUM: IdleWorkers._look (idle_worker.py:88-91) has no error handling. One failing stop ends the thread for good, and no worker is stopped again until a restart.\n(2) MEDIUM: worker_stopped changes HeldAnswer from the idle thread while holding only the worker's turn (idle_worker.py:58-62, graph_build.py:553-572), so a reader could see it half-changed. It's a narrow race, not proven.\n(3) LOW: the idle thread is a daemon loop with no way to end it when the server closes. stop_worker doesn't tell IdleWorkerStop.\n(4) LOW: there are no examples for the race, stop_idle, a failing stop, or watch starting the thread. The heavy spec calls stop_if_idle directly and never runs the real thread.\n(5) LOW: one commit, so the history can't show the tests came first. The robot reported red on the missing module first.",
+          "state": "done",
+          "title": "Idle stop is sound; the idle thread can die on one error, and a narrow race to check"
+        }
+      ],
+      "is_done": true,
+      "robot": "Memory",
+      "title": "Stop a graph worker that sits idle"
+    },
+    {
+      "id": "1f2603fee628",
+      "text": "Found by the lead, 2026-12-13 19:00, on a full disk: .sessions/main/validation-reports holds 1,302 report files, 2.3 GB, kept since 2026-10-31 and never removed; 630 of them (1.4 GB) were written today alone, and single Clean Engineering code reports reach 111-120 MB. Every validate run writes a new report and nothing ever deletes one. Keep only the latest report for each practice and fidelity (plus the one before it, if a comparison needs it), and remove older ones when a new report is written; give a report over 10 MB a reason to be that big or write it smaller (for example findings only, no repeated node text). Find the writer of validation-reports (grep for 'validation-reports'), test first with a fake folder: writing a new report leaves only the latest per practice and fidelity. Say in the report how much a validate run now leaves on disk.",
+      "steps": [
+        {
+          "text": "Find the writer and every reader of validation-reports. Found: ValidationReports.new (space/session/validation/validation_report.py) claims each report; CheckedGraph.save (cdd_guidance/actions/validate/checked_graph.py) writes the violation graph .json, then the .md (ReportFiles.save, which already drops older checked graphs), then ViolationHistory.record, which folds the PREVIOUS run's judgment in by reading that previous report's .md. Readers: ReportFile.from_fidelity (latest, else newest earlier with a result), Ticket reports (latest per fidelity), scripts/backfill_violation_history.py (one-off rebuild). History lives in violation-history.jsonl, so only the latest report and the one before it are needed, and only after record. No report written since Dec is over 10 MB: the two 116-125 MB .json are from 2026-11-16, before save_at kept only violated nodes; a code report's .json is now about 5.5 MB (3.6 MB violations, 1.3 MB nodes).",
+          "state": "done"
+        },
+        {
+          "text": "Write red examples in space/session/validation/validation_reports_spec.py on a fake folder: dropping before a saved report leaves only it and the one before it of its fidelity, removes each dropped report's .json, leaves other fidelities and newer reports alone. Done: 4 examples red (no drop_older); validate_spec wiring example red (4 ddd-tactics reports, expected 2) with the call disabled.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Make them green: ValidationReports.drop_older + ValidationReport.remove; CheckedGraph.save calls it through ReportFiles.drop_older once the history has recorded the run; space/session/.context/module-context.md says it. Committed d3a927248.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs, commit only my paths, push, check origin/main: validation_reports_spec, validate_spec, save_validation_report story test pass; d3a927248 on origin/main",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] d3a927248 keeps each fidelity's latest report and the one before it, removed after the history is recorded, in the right order. Two problems: (1) ValidationReport.remove (space/session/validation/validation_report.py:109-117) retries a PermissionError with chmod and unlink left uncaught, so a report locked by another process on Windows fails the validate after its result is saved, and the .json beside it is never tried; no example covers a locked file. (2) ValidationReports.drop_older (:265-274) keeps only reports newer than the one saved and the single one before it, so with two older validates still running, or a finished report beside a running one, it removes a running validate's report and can remove the finished one meant for comparison; it should skip unfinished reports and count only finished ones as the one before. Gaps: no example of fidelities sharing a prefix (the pattern already keeps them apart); ReportFiles.drop_older reaches through report.fidelity.session_output.validation_reports. Both problems queued for Cleanup.",
+          "state": "done",
+          "title": "Two problems: a locked report fails the validate; a running validate's report can be removed"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "Keep only the latest validation reports, not every one ever written"
+    },
+    {
+      "id": "c315b67b6bde",
+      "text": "From the review of card 1f2603fee628 (d3a927248): ValidationReport.remove (space/session/validation/validation_report.py:109-117) catches a PermissionError once, then runs os.chmod and unlink again with nothing around them, so a report locked by another process on Windows (or a chmod that fails) raises up through ValidationReports.drop_older, ReportFiles.drop_older and CheckedGraph.save, failing a validate whose result is already saved, and the .json beside a report that failed is never tried. Catch OSError at the removal of each file, log it naming the file, and leave the file for the next validate; try the .json even when the .md failed. Never catch Exception (never-swallow-exceptions). Test first with a fake locked file: the validate answers its result, the locked file stays, the others go.",
+      "steps": [
+        {
+          "text": "Write red examples in validation_reports_spec.py: a report whose .md removal fails (fake locked file: unlink raises PermissionError) stays, its .json and the other older reports still go, and the failure is logged naming the file; drop_older raises nothing. Done: 4 examples red with the PermissionError raised up.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Make them green: ValidationReport.remove catches OSError at each file's removal (after one chmod-and-retry for read-only, now in _delete), logs it naming the file via logging.getLogger(__name__), tries the .json even when the .md failed. Committed db38ddcbb.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run validation_reports_spec, commit only my paths, push, check origin/main: passes; db38ddcbb on origin/main",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] db38ddcbb does what the card asked: ValidationReport.remove (space/session/validation/validation_report.py:112-130) removes the .md and the .json each in its own try, catches OSError only, logs a warning naming the file and leaves it, and still tries the .json when the .md fails; a missing file is not logged (unlink missing_ok). The spec fakes a locked .md and checks it stays, its .json goes, other reports go and the log names the file. Two small gaps, both queued for Cleanup: (1) _delete (:128) runs os.chmod on a file that may vanish after the first failed unlink, raising FileNotFoundError, which remove logs as a failed removal though the file is gone; (2) no example guards that a missing file is not logged.",
+          "state": "done",
+          "title": "Fix is right; two small gaps: a file gone mid-retry is logged, a missing file has no example"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "A report that cannot be removed never fails the validate"
+    }
+  ]
+}

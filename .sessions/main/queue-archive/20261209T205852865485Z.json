@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T20:58:52.865485+00:00",
+  "prompts": [
+    {
+      "id": "6247ba0fd0e4",
+      "text": "A lead's task list with no card of its own never overwrites another card's steps: today it is copied over the last card worked, which wiped Gizmo [de864049c829]'s steps",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Track Working Prompt From Chat",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a task list while a card is worked is that card's steps; a task list with no card worked leaves every card as it is",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); where the task list is copied onto a card and how it knows the card being worked",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,316 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-13T23:57:37.329068+00:00",
+  "prompts": [
+    {
+      "id": "e16432afb63d",
+      "text": "Found by the lead, 2026-12-13 18:45, on a full disk: after a cdd.restart, the stopped server process (pid 58116) left four folders %TEMP%\\cdd-graph-answers-58116-* holding answer-1.json files of 121-244 MB each, about 840 MB in all, and an older folder cdd-graph-answers-51uzhh12 (115 MB, 14:20) has no pid in its name. Every restart leaves the same, on a disk that is nearly full. Remove a worker's answer folder when its answer has been read, and on server start remove the answer folders of server processes no longer running; name every answer folder with its server's pid so that can be told. Test first: a unit example with a fake process table that a dead process's answer folder is removed at start and a live one's is kept, and one that an answer read leaves no folder.",
+      "steps": [
+        {
+          "text": "Find where the answers folders are made and why 58116's stayed: found GraphTempFolders (harness/graph/graph_temp_folders.py) already names each folder with its pid and sweeps ended processes' folders once at server start (+60 s); 58116 logged its end at 23:43:40 but was still running at 20156's sweep at 23:44:10 (freed 0 bytes), so nothing looked again. The files are the copy of the saved graph a start opens from (copy_for_open, answer-1.json) and the worker answers HeldAnswer keeps on disk after reading them; 3 of 20156's are 0-byte copies left by ENOSPC in SavedGraphFile.read",
+          "state": "done"
+        },
+        {
+          "text": "Red: graph_temp_folders_spec with a fake process table (a dead owner's folder removed at the sweep, a live one's kept, then removed by a look later once it ended) and graph_build_spec (an answer taken leaves no answer file): both failed for the right reason",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Green: GraphTempFolders(processes, later) looks again every 60 s at the processes whose folders a sweep kept and sweeps once one ended; WorkerBuild.carry_out removes the answer file once taken; module-context.md says both",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran graph_temp_folders_spec, graph_build_spec, graph_reads_spec, views_first_spec: all pass. Committed cf67e7c14 with --only, pushed, on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A stopped server's graph answer files are removed, not left in Temp"
+    },
+    {
+      "id": "7e9689727958",
+      "text": "From card 239bd14224e3 (74a5c94c4), open question 1: when the graph worker process itself runs out of space while writing its answer, it exits with an error, which raises GraphBuildFailed, marks the graph stale and still ends the put-off-reads thread. Give the worker its own exit code for 'no space left on device' (harness/graph/graph_worker.py), have GraphBuild raise BuildOrderNotWritten (or a sibling) for it so put_off_reads.py tells the chat once and retries after NO_SPACE_RETRY_SECONDS, as it does for a refused order or save, and keep any other worker failure as it is. Also give SessionGraph.no_space (space/session/session_graph.py) an example of its own. Test first with a fake worker that exits with that code.",
+      "steps": [
+        {
+          "text": "Read 74a5c94c4, graph_worker.py exit codes and how WorkerBuild reads a worker's exit: only the kept worker serves the server; any failure exited 1 -> GraphBuildFailed; put_off_reads already retries any OSError with ENOSPC",
+          "state": "done"
+        },
+        {
+          "text": "Red: graph_build_spec (fake worker exits NO_SPACE_EXIT -> WorkerAnswerNotWritten, ENOSPC, names and removes the answer, turn let go; exit 1 still GraphBuildFailed), graph_worker_spec (kept worker says done 4), graph_catch_up_spec (refresh through a fake worker: not stale, manifest kept), put_off_reads_spec (retry), session_graph_spec (SessionGraph.no_space sends the chat a failure): 10 failed before the fix",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Green: NO_SPACE_EXIT and WorkerAnswerNotWritten in graph_build.py (WorkerBuild._failed), graph_worker._exit_for, graph_reads catches it with BuildOrderNotWritten, module-context updated",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run touched unit specs (5 files, 250 examples pass), commit d91c4ffca with --only, pushed, on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A worker that runs out of disk space leaves the put-off reads running"
+    },
+    {
+      "id": "239bd14224e3",
+      "text": "Live server log ~/.cdd/server.log, 2026-12-13 18:08 local: the background save of the main session's graph (PutOffReads._run -> _caught_up -> _run_rules_not_yet_run -> save_caught_up -> save_whole -> Graph.save_json -> SavedGraphFile.save -> FileSwap.write_through) failed with 'OSError: [Errno 28] No space left on device', and 'Exception in thread put-off-reads' ended the thread, so no put-off file is read again until a restart. A graph worker's answer write (GraphBuild._worker_answered -> JsonParts.written_at) failed the same way. A save that fails for lack of space should be told to the chat and retried later, and the thread should survive it. Reproduce with a FileSwap whose write raises OSError(28).",
+      "steps": [
+        {
+          "text": "Read the failing paths. Found: the save is PutOffReads._saved -> GraphReads.save_caught_up -> PutOffSave.wait_until_saved (which keeps the save waiting when it fails) -> FileSwap.write_through; the 'answer write' is the worker's ORDER written in the server (WorkerBuild._worker_answered -> BuildOrder.written_at -> JsonParts.written_at), which _build_or_mark_stale then marks the graph stale for, though nothing changed. Chat is told through graph.failures_told (SessionGraph._told sends to the session's chat, else the log).",
+          "state": "done"
+        },
+        {
+          "text": "Write failing specs: put_off_reads_spec (save refused for lack of space: told, thread goes on, saved again after a wait; read refused: file put back and read again; halt wakes the wait), graph_build_spec (order not written -> BuildOrderNotWritten, an OSError naming the order file), graph_catch_up_spec (refresh whose order is not written leaves the graph not stale; GraphReads.tell_no_space tells failures_told)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix: PutOffReads catches OSError ENOSPC, tells once per run of refusals (GraphReads.tell_no_space -> WriteFailuresTold.no_space, SessionGraph sends to the chat), puts back what it took and waits NO_SPACE_RETRY_SECONDS (woken by halt/stop) before trying again; WorkerBuild raises BuildOrderNotWritten; _build_or_mark_stale treats it as WorkerStopped",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs, update harness/graph/.context, commit only my paths and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Keep the put-off reads thread alive when the disk is full"
+    },
+    {
+      "id": "bb9f39384f6b",
+      "text": "The person, 2026-12-13: 'what is the 6.6 GB for this repo? I want an analysis and breakdown.' Measure, on a throwaway server on a copy of this repository (never the live one), what the cdd server and each graph worker hold after a restart and after a few minutes of node edits: private bytes per process, and inside each, how much is the graph (per practice), the saved-graph text, the change log, rule objects and findings, explorer and view caches, the drawings kept, module imports, and anything else over 50 MB, with the objects counted by type. Say how many workers run per session and per folder, and why each one exists. Compare with the live server now (pid on the front door port 47800, about 3.3 GB, and its main worker about 1.8 GB). Write it to .sessions/main/memory-breakdown.md as a table in plain English, biggest first, with what each part is for and what could be dropped or shared. Change no code; queue each fix it finds as its own item for the robot that owns the code. Watch the disk: it is nearly full, so keep the copy small, remove it after, and stop if free space drops under 2 GB.",
+      "steps": [
+        {
+          "text": "Check free space: 1.64 GB free (under 2 GB), so no copy or throwaway server; live processes read from Windows only: server 3.3 GB, main worker 4.4 GB, two workers 1.6 GB (sessions comment-on-violations... and story-explorer-class-boxes..., worktrees gone, same folder), dev server on ~/.cdd/dev 0.55 + 1.1 GB",
+          "state": "done"
+        },
+        {
+          "text": "Measured in a process of its own reading .sessions/main/graph.json in place: imports 0.6 s 48 MB, decode 4.5 s peak 1 GB, restore 2.6-2.9 s, graph 0.96 GB, +150 MB for the worker's kept answer (AnsweredGraph); by practice CE 361 MB, Stories 84, BDD 83 deep-sized; no drawio or whiteboard nodes in the graph",
+          "state": "done"
+        },
+        {
+          "text": "Write .sessions/main/memory-breakdown.md: worker start cost first, then table biggest first, formats section, what could be dropped or shared, what could not be measured",
+          "state": "done"
+        },
+        {
+          "text": "Queue each fix found as its own item for the robot that owns the code; commit the breakdown with git commit --only and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Memory",
+      "title": "A breakdown of what the server's and the workers' memory holds"
+    },
+    {
+      "id": "c293e45a0c72",
+      "text": "From the review of card c890c6a84557 (521b9290f): (1) IdleWorkers._look (harness/graph/idle_worker.py:88-91) has no error handling, so one stop_if_idle that raises (for example worker.stop() failing) ends the thread for good; _looking stays set, so watch never starts it again, and no worker is stopped until a restart. Catch and log a failed stop, keep looking, and try that worker again on the next look. (3) The idle thread is a daemon loop with no way to end it: give IdleWorkers a stop the server's close calls, and have GraphBuild.stop_worker tell IdleWorkerStop so a stopped worker is not stopped again. (4) Add unit examples for a failing stop, IdleWorkers.stop_idle, watch starting the thread once, and the thread ending on close; make idle_worker_heavy_spec.py drive the real thread with a short idle time instead of calling stop_if_idle directly. Show each new example failing before the fix, in its own commit.",
+      "steps": [
+        {
+          "text": "Read idle_worker.py, GraphBuild.stop_worker and how the server ends (cdd_architecture overlay): found the server's close is PROCESS_ENDING (before_ending at exit and os._exit end, when_stopping for a stop, when_stop_called_off when it never comes); background threads log with _LOG.exception and a noqa BLE001 reason, as writes_after_answer does",
+          "state": "done"
+        },
+        {
+          "text": "Red: unit examples in idle_worker_spec.py for a failing stop (logged, looking goes on, tried again next look), IdleWorkers.stop_idle, watch starting the thread once, the thread ending on close, and a worker stopped by GraphBuild.stop_worker not stopped again; run them failing and commit the red specs on their own",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix: IdleWorkers catches and logs a failed stop and keeps looking, closes on PROCESS_ENDING (and opens again when a stop is called off), GraphBuild.stop_worker tells IdleWorkerStop; idle time 2 minutes, looked at every 15 s (the person: a worker that loads in seconds should stop sooner); specs green, commit",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "idle_worker_heavy_spec.py drives the real thread with a short idle time instead of calling stop_if_idle; module-context.md says 2 minutes, every 15 s, and the close; commit only my paths and push, check origin/main",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Report the card to the lead in the brief's form, heavy spec named to run",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Memory",
+      "title": "The idle-worker thread survives a failing stop and ends with the server"
+    },
+    {
+      "id": "f2e37243e29c",
+      "text": "From the review of card c890c6a84557 (521b9290f): (2) HeldAnswer.worker_stopped (harness/graph/idle_worker.py:58-62 with graph_build.py:553-572) changes _worker_holds and _stand_on from the idle thread while holding only the worker's turn, not the graph's reads, so a reader of the answer on another thread could see it half-changed. First write a unit example that shows the race, with a reader between the two changes; if it is real, make the change under the lock the readers take, or as one swap of a single object. If the example shows no reader can see it, record why in module-context.md and close the card.",
+      "steps": [
+        {
+          "text": "Read HeldAnswer and who calls it on which lock: found orders are made under the worker's turn, which the idle thread also holds, so an order never sees worker_stopped half done; but changed, changed_by, saved_as, opened_from and stands_on_saved_file run under the graph's reads, not that turn. A reader between `_worker_holds = None` and `_stand_on` sees no file standing, which is true once the worker is stopped (harmless). The real race is inside _stand_on: an edit's changed_by between its `_edited_at = revision` and `_edited = set()` has its edited files wiped while _edited_at says they were noted, so the next refresh starts from the saved file without reading the edited file again",
+          "state": "done"
+        },
+        {
+          "text": "Red: graph_build_spec example with an edit's changed_by between _stand_on's two changes (a pause at the set() call) leaving file_with_edits naming the edited file or none; and idle_worker_spec example for a stopped callback that raises being told again at the next look; commit the red specs on their own",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix: HeldAnswer changes and reads its state under one lock of its own (stage only HeldAnswer's hunks of graph_build.py); IdleWorkerStop clears its idle count only once stopped has told the answers; specs green; module-context.md; commit, push",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Report the card to the lead in the brief's form",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Memory",
+      "title": "Stopping an idle worker changes the held answer under the graph's reads"
+    }
+  ]
+}

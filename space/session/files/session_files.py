@@ -43,19 +43,26 @@ class EmptyPathNamedError(ValueError):
 
 
 class RootDeleteRefused(PermissionError):
-    """A delete aimed at one of the session's roots, the folder it works in, a folder a practice writes under, or a file
-    or folder a person added to a practice, or at a folder holding one: deleting it would take every file the session
-    works on there, and leave its practices reading and writing into nothing. It names the path refused, and the root it
-    holds when it is not the root itself."""
+    """A delete aimed at one of the session's roots, the folder it works in or a folder a practice writes under, or at a
+    folder holding one: deleting it would take every file the session works on there, and leave its practices reading
+    and writing into nothing. It names the path refused, and the root it holds when it is not the root itself."""
 
-    def __init__(self, path: str, root: str, is_folder: bool) -> None:
+    def __init__(self, path: str, root: str) -> None:
         if root:
             reason = f"{path} holds {root}, one of the session's roots, which is not deleted: delete the files and folders beside it"
-        elif is_folder:
-            reason = f"{path} is one of the session's roots, which is not deleted: delete the files and folders in it"
         else:
-            reason = f"{path} is one of the session's roots, a file a practice reads as a root, which is not deleted while it is one"
+            reason = f"{path} is one of the session's roots, which is not deleted: delete the files and folders in it"
         super().__init__(reason)
+        self.path = path
+
+
+class PathOutsideAreasError(PermissionError):
+    """A delete of a file none of the session's areas holds, or of a folder holding one: the session works on its areas
+    alone, so what lies outside them is another's work. It names the path, and the file in it that is outside them."""
+
+    def __init__(self, path: str, outside: str) -> None:
+        holds = "" if outside == path else f" holds {outside}, which"
+        super().__init__(f"{path}{holds} is in none of the session's areas, so it is not deleted: put it in an area first, with Add to area in the file menu or session.add_to_area")
         self.path = path
 
 
@@ -76,19 +83,23 @@ class SessionFiles:
         self._listing = WORKING_COPY_FILES
         # The files the session's branch changed, which the board's changed-files filter reads.
         self.branch_changes = BranchChanges(session)
+        # Each folder's files as last looked at on the disk, with the listing they were looked at for: looking at some
+        # 7,000 files takes seconds, so the look is kept for as long as the working copy's listing is.
+        self._looked: dict[Path, tuple[list[str], list[Path]]] = {}
+        # under_root's answer, with the files and the branch's changes it was made from.
+        self._under_root: tuple[list[Path], set[Path], list[FileEntry]] | None = None
 
     @property
     def file_manager(self) -> FileManager:
         """The session's file manager, held in memory, reading under the session's roots: the folder each practice works
-        in, as ``session.json`` records it or by the practice's default, the folder its declared outputs sit under,
-        each file or folder a person added to its fidelities as a root, and each folder those outputs are written in, such as the ``story_tests`` beside the Stories root's ``.context``. A
-        new one when those roots change."""
+        in, as the repository's ``.context/config.json`` names it or by the practice's default, the folder its declared
+        outputs sit under, and each folder those outputs are written in, such as the ``story_tests`` beside the Stories
+        root's ``.context``. A new one when those roots change."""
         practices = self._session.own_practices.values()
         named = frozenset(
             {practice.folder for practice in practices}
             | {practice.output_root for practice in practices}
             | {folder for practice in practices for folder in practice.output_folders}
-            | {root for practice in practices for root in practice.kept_roots}
         )
         if self._file_manager is None or self._roots_named != named:
             # Resolving a path asks the file system, so the roots are resolved only when the roots named change.
@@ -151,9 +162,15 @@ class SessionFiles:
         .gitignore leaves out, such as node_modules or a build, is left out; elsewhere every file under it but those
         folders' kind."""
         changed = self.branch_changes.files()
+        files = self.files_at(self._session.work_root)
+        held = self._under_root
+        if held is not None and held[0] is files and held[1] is changed:
+            return held[2]
         repo = self._session.repo
         # A file's real path asks the disk, so it is found only while the branch changed something to look for.
-        return [FileEntry(repo.path_from_top(path), True, bool(changed) and path.resolve() in changed) for path in sorted(self._files_at(self._session.work_root))]
+        entries = [FileEntry(repo.path_from_top(path), True, bool(changed) and path.resolve() in changed) for path in sorted(files)]
+        self._under_root = (files, changed, entries)
+        return entries
 
     def in_roots(self) -> list[FileEntry]:
         """Every file in the session's folders: under the folder it works in, as ``under_root`` lists it, and in each
@@ -164,7 +181,7 @@ class SessionFiles:
         files = {Path(entry.path): entry for entry in self.under_root()}
         changed = self.branch_changes.files()
         repo = self._session.repo
-        for path in (file for root in outside for file in self._files_at(root)):
+        for path in (file for root in outside for file in self.files_at(root)):
             entry = FileEntry(repo.path_from_top(path), True, path.resolve() in changed)
             files.setdefault(Path(entry.path), entry)
         return [files[path] for path in sorted(files)]
@@ -172,14 +189,17 @@ class SessionFiles:
     def listed_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
         """entries, files of the session's folders, each with the fidelities whose files it is and the link it is
         published at, as listing lists them for the selection (``of_root``): Session files, the rule
-        ticket.root_files answers by."""
+        ticket.files_under_workpath answers by."""
         return [listing.of_root(entry) for entry in self._placed(entries)]
 
     def every_one_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
-        """entries, files of the session's folders, each with the fidelities whose files it is and the link it is
-        published at, every one listed whatever is selected (``of_any``): All files, which no practice, fidelity or
-        format filter narrows."""
-        return [listing.of_any(entry) for entry in self._placed(entries)]
+        """entries, files of the session's folders, each with the link it is published at, every one listed whatever is
+        selected (``of_any``): All files, which no practice, fidelity or format filter narrows. No fidelity is asked
+        which files are its: deciding that reads the session's knowledge graph, so a listing of some 8,000 files would
+        wait out the graph's first read after a restart, minutes on a whole repository, for fidelities All files never
+        filters on (card ae8177b9ed81)."""
+        repo = self._session.repo.root
+        return [listing.of_any(entry.linked(publication_of(repo / entry.path))) for entry in entries]
 
     def _placed(self, entries: list[FileEntry]) -> list[FileEntry]:
         """entries, each with the fidelities whose files it is (none for a file no fidelity declares) and the link it is
@@ -198,7 +218,7 @@ class SessionFiles:
         fidelities = [fidelity for practice in self._session.own_practices.values() if practice.enabled for fidelity in practice.fidelities]
         return {fidelity.slug: set(fidelity.session_output.written.held_among(files)) for fidelity in fidelities if fidelity.session_output is not None}
 
-    def _files_at(self, root: Path) -> list[Path]:
+    def files_at(self, root: Path) -> list[Path]:
         """The file root is, or every file under the folder it is, as ``under_root`` lists a folder's files: each once,
         under its own path, so a file reached through a link under root is left out, listed under its own path when that
         is in a root and not at all when it lies outside every root; what a change to a session.json leaves beside it is
@@ -209,13 +229,21 @@ class SessionFiles:
             return [root]
         if not root.is_dir():
             return []
-        listed = self._tracked_under(root) if self._session.repo.is_clone else self._walked_under(root)
+        if not self._session.repo.is_clone:
+            return self._on_disk(root, self._walked_under(root))
+        names = self._listing.tracked_under(root)
+        held = self._looked.get(root)
+        if held is not None and held[0] is names:
+            return held[1]
+        files = self._on_disk(root, [root / name for name in names])
+        self._looked[root] = (names, files)
+        return files
+
+    def _on_disk(self, root: Path, listed: list[Path]) -> list[Path]:
+        """The files among listed, files under root, that are on the disk under their own path and someone's work."""
         record = self._session.record
         linked = cache(is_link)
         return [path for path in listed if long_path(path).is_file() and not record.is_left_beside(path) and not any(map(linked, _folders_between(root, path)))]
-
-    def _tracked_under(self, root: Path) -> list[Path]:
-        return [root / name for name in self._listing.tracked_under(root)]
 
     def _walked_under(self, root: Path) -> list[Path]:
         return [path for path in _files_below(root) if not UNREAD_FOLDERS.intersection(path.relative_to(root).parts)]
@@ -237,7 +265,9 @@ class SessionFiles:
         """Delete the file or folder named, a folder with every file in it, and answer its path from the project. What
         may be deleted lies under the session's roots: a path outside them is refused (*PathOutsideRootsError*), as is a
         root itself (*RootDeleteRefused*), a path not there (*NamedPathNotFoundError*), and, by the file manager, the
-        session's own session.json or a folder holding it, and anything inside a .git folder."""
+        session's own session.json or a folder holding it, and anything inside a .git folder. Once the session has
+        areas, a file none of them holds, or a folder holding one, is refused too (*PathOutsideAreasError*), but for what
+        lies in the session's own folders."""
         target = self._deletable(named)
         FileDeletion(str(named), target, self._session.record).run()
         self._listing.changed()
@@ -256,8 +286,25 @@ class SessionFiles:
         root = next((root for root in self._roots if root == target or (target in root.parents and root.exists())), None)
         if root is not None:
             held = "" if root == target else self._session.repo.path_from_top(root)
-            raise RootDeleteRefused(str(named), held, target.is_dir() and not is_link(target))
+            raise RootDeleteRefused(str(named), held)
+        self._refuse_outside_areas(target)
         return target
+
+    def _refuse_outside_areas(self, target: Path) -> None:
+        outside = self._outside_areas(target)
+        if outside is not None:
+            raise PathOutsideAreasError(self._session.repo.path_from_top(target), outside)
+
+    def _outside_areas(self, target: Path) -> str | None:
+        """The first file at target, a file or a folder, that none of the session's areas holds, from the project's top;
+        none when they hold it whole, or when it lies in one of the session's own folders, which no area needs to hold."""
+        if any(folder.resolve() in (target, *target.parents) for folder in self._own_folders):
+            return None
+        areas, from_top = self._session.filter.area_files, self._session.repo.path_from_top
+        if areas.holds(from_top(target)):
+            return None
+        files = _files_below(target) if target.is_dir() and not is_link(target) else [target]
+        return next((name for name in map(from_top, sorted(files)) if not areas.holds(name)), None)
 
     def existing(self, named: str | Path) -> Path:
         """The path named, read as the session reads every path its agent writes (``SessionPaths.path_named``), once

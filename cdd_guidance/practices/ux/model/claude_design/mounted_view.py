@@ -123,7 +123,8 @@ class MountedViewMarkup(ScreenMarkup):
     screen's frame (``.canvas-screen``, which *StoryScreen* draws and whose width the bundle's container rules read),
     in a wrapper of its own (``.canvas-mount``, which the bundle's scoped selectors and design tokens answer to, so a
     ported screen in the same kind of frame keeps its own theme). It hands the view every
-    object the scenario bound, the repositories, the step group's position, and the explorer's ``go``. *size* is the
+    object the scenario bound, the repositories, the step group's position, the values of the outline row the explorer
+    picked (``example``, by the Examples table's columns), and the explorer's ``go``. *size* is the
     hint size the editor gives it."""
 
     view: str
@@ -135,7 +136,7 @@ class MountedViewMarkup(ScreenMarkup):
         return self.bundle.head
 
     def body_for(self, position_settings: list[str], theme: str = "") -> str:
-        given = 'bound="{{ bound }}" repositories="{{ repositories }}" position="{{ position }}" go="{{ go }}"'
+        given = 'bound="{{ bound }}" repositories="{{ repositories }}" position="{{ position }}" example="{{ example }}" go="{{ go }}"'
         themed = f' data-theme="{theme}"' if theme else ""
         return (f'<div class="canvas-mount"{themed}>\n<x-import component-from-global-scope="{self.bundle.component}" '
                 f'view="{self.view}" {given} hint-size="{self.size}"></x-import>\n</div>')

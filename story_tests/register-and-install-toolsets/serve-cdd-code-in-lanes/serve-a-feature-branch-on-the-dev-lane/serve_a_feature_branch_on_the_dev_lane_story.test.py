@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from expects import be_false, equal, expect
@@ -8,6 +7,7 @@ from expects import be_false, equal, expect
 from harness.mcp.server_lanes import ServerLanes
 from harness.mcp.examples.server_lanes_examples import seed_lanes, seed_main_checkout, seed_ticket_worktree, CHECKOUT_FLOW
 from story_test import and_, given, scenario, story, then, when
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Epic: Register And Install Toolsets
 # Sub-epic: Serve CDD Code In Lanes
@@ -21,7 +21,7 @@ from story_test import and_, given, scenario, story, then, when
 with story("Serve A Feature Branch On The Dev Lane"):
     with scenario("Serve the feature's worktree as it is on disk"):
         with given("checkout-flow's worktree seed_ticket_worktree has its branch CHECKOUT_FLOW out"):
-            self.lanes = seed_lanes(Path(tempfile.mkdtemp()))
+            self.lanes = seed_lanes(Path(SPEC_FOLDERS.made()))
             root = self.lanes.stable.home.folder.parent
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root))
         with when("the Person serves that worktree from disk"):

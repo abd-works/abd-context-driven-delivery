@@ -4,7 +4,6 @@ is written at development, so a validate of behavior leaves its folder out, thou
 names every spec."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -15,6 +14,7 @@ import cdd_guidance.actions  # noqa: F401 - registers the actions with the actio
 from cdd_guidance.actions.validate.checked_fidelity import CheckedFidelity
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SIGNATURES = 'from mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        # BDD: SIGNATURE\n        pass\n'
 _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\n\nwith description("a shelf"):\n    with it("should count its books"):\n        expect(1).to(equal(1))\n'
@@ -30,7 +30,7 @@ def _folders(session, fidelity: str) -> list[str]:
 with description("the folders a validate of a BDD fidelity checks in a session whose graph has read its specs") as self:
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="checked-fidelity-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="checked-fidelity-")).resolve()
         (self.repo / ".git").mkdir()
         work = self.repo / "work"
         (work / "basket").mkdir(parents=True)

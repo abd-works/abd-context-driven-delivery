@@ -1,7 +1,6 @@
 """BDD spec — whether a folder is a git clone the board can list worktrees in."""
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, expect
@@ -12,11 +11,12 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
 from space.repo.repo import Repo  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 with description("a project folder") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="clone-spec-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="clone-spec-"))
 
     with after.each:
         shutil.rmtree(self.root, ignore_errors=True)

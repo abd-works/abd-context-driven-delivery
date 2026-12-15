@@ -15,10 +15,12 @@ from harness.graph.edge import Edge
 from harness.graph.explorer import GraphLoaded, NodeSource
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import Graph, Node, Source
+from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated, SavedNode
 from harness.graph.violation import Violation
 from harness.graph.violation_correction import ViolationCorrection
+from harness.graph.whole_check import files_left_said
 from harness.installation.data_class import SourceFile, data_field
 
 from space.session.files.file_comments import PROCESSED, FileComment
@@ -28,6 +30,7 @@ from space.session.files.file_view_filter import FileViewFilter
 from space.session.files.session_files import NamedPathNotFoundError
 
 if TYPE_CHECKING:
+    from harness.graph.whole_check import BrokenInFile
     from space.session.session import Session
 
 FoldKind = Literal["class", "block", "section"]
@@ -251,13 +254,28 @@ class SessionFile:
     @property
     @data_field
     def changes(self) -> list[FileChange]:
-        """What the chat changed in this file for the processed comments on it: the file as it read when the first of
-        them was sent, against the file now. A change made by hand meanwhile is not told apart from the chat's; none
-        once the processed comments are cleared."""
+        """What changed in this file: while comments on it are processed, what the chat changed for them, the file as it
+        read when the first of them was sent against the file now, a change made by hand meanwhile not told apart from
+        the chat's; else what is not committed, the file as its branch last committed it against the file now. None for
+        a file its branch never committed or has not changed."""
         sent = next((comment.sent_text for comment in self.comments if comment.state == PROCESSED and comment.sent_text), None)
-        if sent is None:
+        before = sent if sent is not None else self._committed_text
+        if before is None:
             return []
-        before, now = sent.splitlines(), self.text.splitlines()
+        return self._changes_since(before)
+
+    @property
+    def _committed_text(self) -> str | None:
+        """The text the file's branch last committed, asked of git only for a file the branch changed: the changed
+        files are kept a moment for every page, so an unchanged file starts no git."""
+        checkout = self._session.checkout
+        path = Path(checkout.root) / self._path
+        if path.resolve() not in self._session.session_files.branch_changes.files():
+            return None
+        return checkout.repo.working_tree.committed_text(path)
+
+    def _changes_since(self, text: str) -> list[FileChange]:
+        before, now = text.splitlines(), self.text.splitlines()
         opcodes = SequenceMatcher(None, before, now, autojunk=False).get_opcodes()
         return [FileChange(_CHANGE_KINDS[tag], self._changed_lines(j1, j2), before[i1:i2]) for tag, i1, i2, j1, j2 in opcodes if tag != "equal"]
 
@@ -304,6 +322,8 @@ class SessionFile:
         or while the graph holds no practice that reads steps."""
         if not (self._reads_rules or self._cross_file):
             return []
+        if self._cross_file:
+            self._graph_current_with_this_file
         graph = self._session.graph
         steps = (node for practice in graph.practices.opened.values() for node in practice.reading.steps())
         nodes = [node for node in steps if node.source is not None and self._holds(node.source)]
@@ -318,17 +338,19 @@ class SessionFile:
         file the edge keeps, in line order; none while the viewer asks for no folds and no rules. With rules and no
         cross_file, the file is read on its own, as its rules are, so only what the file itself declares opens and the
         session's whole graph is never read for it; with folds alone, the session's graph reads this one file again;
-        with cross_file, the session's graph is made current first."""
+        with cross_file, the session's graph is made current first, with this file read into it."""
         if not self._reads_graph:
             return []
         last_line = self.text.count("\n") + 1
         if self._reads_rules and not self._cross_file:
             return self._session.session_graph.alone.reached_in(self._alone_folder, self._located, last_line)
         if self._cross_file:
-            self._session.session_graph.current()
+            self._graph_current_with_this_file
         else:
             self._graph_holds_this_file
-        held = [node for node in self._session.graph.member_nodes() if node.source is not None and self._holds(node.source)]
+        practices = self._session.graph.practices.opened.values()
+        members = {kind for practice in practices for kind in (*practice.reading.class_types, *practice.reading.member_types)}
+        held = [node for node in self._held_here() if node.type in members]
         reached = LinesReached(held)
         return [reach for named in dict.fromkeys(node.source.file for node in held) for reach in reached.within(named, 1, last_line)]
 
@@ -415,6 +437,13 @@ class SessionFile:
         found = self._unique([*own, *(self._cross_file_violations() if self._cross_file else [])])
         return [FileViolation(violation, self.range(violation.line or 1, violation.end_line or violation.line or 1), self._guidance_stating(violation)) for violation in found]
 
+    @property
+    @data_field
+    def files_left(self) -> str:
+        """With cross_file, how many files a practice reads the check did not read: none of them uses this file or is used
+        by it, but the rules that compare files did not see them. Empty when none is left."""
+        return files_left_said(self._broken_over_all.files_left) if self._cross_file else ""
+
     def _guidance_stating(self, violation: Violation) -> str:
         """The slug of the guidance that states the rule violation breaks, of the session's practice that checks it;
         none for a practice the session does not hold."""
@@ -437,8 +466,21 @@ class SessionFile:
         A file's own read reads every file its practices link it to, such as a story test's whole story map, so folds
         never make one."""
         self._graph_holds_this_file
+        return [SavedNode.from_node(node) for node in self._held_here()]
+
+    def _held_here(self) -> list[Node]:
+        """Each node the session's graph holds that is read from this file, found by the files each practice's nodes
+        name (*NodesByFile*), never by reading every node: a graph of the whole working copy holds tens of thousands,
+        and reading each practice's every one to find the few of one file was most of a view's time (card
+        2f59d5e59009)."""
         practices = self._session.graph.practices.opened.values()
-        return [SavedNode.from_node(node) for practice in practices for node in practice.reading.in_graph.nodes() if node.source is not None and self._holds(node.source)]
+        named = (node for practice in practices for node in practice.reading.in_graph.naming_lines_where(self._may_be_this_file))
+        return [node for node in named if node.source is not None and self._holds(node.source)]
+
+    def _may_be_this_file(self, named: str) -> bool:
+        """Whether named, a file as a practice names it from its root, ends in this file's own name, so its nodes are
+        worth comparing with this file (``_holds``)."""
+        return named.replace("\\", "/").rpartition("/")[2].lower() == self._located.name.lower()
 
     def _own_violations(self) -> list[Violation]:
         """What reading the file on its own finds broken, and what the session's last validate saved, which can hold a
@@ -450,7 +492,7 @@ class SessionFile:
     def _cross_file_violations(self) -> list[Violation]:
         """What the whole working copy finds broken in this file that reading it alone does not."""
         alone = {self._key(violation) for violation in self._alone.violations()}
-        return [violation for violation in self._whole.violations() if self._is_this_file(violation.location) and self._key(violation) not in alone]
+        return [violation for violation in self._broken_over_all.violations if self._is_this_file(violation.location) and self._key(violation) not in alone]
 
     def _unique(self, violations: list[Violation]) -> list[Violation]:
         """Each broken rule once, however many reads found it on the same lines."""
@@ -488,7 +530,7 @@ class SessionFile:
         """The session's graph made to hold this file as it is now, once for this view of the file: as it is, when what
         the graph was read from keeps the file as it is now, else by reading this one file again, as the check after an
         edit does; none when nothing was read. Making the whole graph current instead reads the whole working copy
-        whenever the graph holds less, such as after the Graph app read only the practice roots, which takes many
+        whenever the graph holds less, such as after the Graph app read only the practices' folders, which takes many
         minutes on a large repository and holds every other call to the graph behind it (ryder-04)."""
         graph = self._session.graph
         if graph.manifest is not None and graph.manifest.file_key.keeps_as_is(self._located):
@@ -496,9 +538,18 @@ class SessionFile:
         return graph.refresh([str(self._located)])
 
     @cached_property
-    def _whole(self) -> SavedGraph:
-        """The session's whole graph, made current first, so this file is in it as it is now."""
-        return self._session.session_graph.as_saved()
+    def _graph_current_with_this_file(self) -> GraphRebuilt | None:
+        """The session's graph made current once for this view of the file, with this file read into it: a session's
+        graph opens by names, epics down to stories and modules, and reads a file only when something opens it
+        (``SessionGraph.current``, card ff6d88a35590)."""
+        return self._session.session_graph.current(files=[self._located])
+
+    @cached_property
+    def _broken_over_all(self) -> BrokenInFile:
+        """What the whole working copy finds broken in this file, with the session's graph made current first, so this file
+        is in it as it is now."""
+        self._graph_current_with_this_file
+        return self._session.session_graph.broken_over_all(self._located)
 
     @cached_property
     def _last_validate(self) -> SavedGraph | None:

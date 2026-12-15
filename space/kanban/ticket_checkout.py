@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from harness.chat.chat import Chat
 from harness.installation.data_class import data_field
 from space.kanban.leaving_handoff import LeavingHandoff
+from space.repo.cdd_written import CDD_WRITTEN
 from space.repo.latest_release import LatestRelease
 from space.repo.repo import Branch, Repo
 from space.repo.worktree import WorktreeFolderTakenError
@@ -116,9 +117,40 @@ class TicketCheckout:
     @property
     def worktree(self) -> str:
         """The folder of the ticket's own worktree, where its chat works, as git lists it; empty while it has none. It
-        is read from git each time and never written to the session, so switching never changes a tracked file."""
+        is its session's checkout's own worktree, so the card and a chat in the worktree agree whose it is, else the
+        repository's own folder while its branch is checked out there, as main's is; none while its branch is not its
+        own. It is never written to the session here, so switching never changes a tracked file."""
+        if self.branch_refused:
+            return ""
+        own = self._ticket.session.checkout.own_worktree
+        if own is not None:
+            return str(own.root)
         found = self._ticket.board.worktrees.get(self.branch)
-        return str(found.root) if found else ""
+        return str(found.root) if found is not None and found.is_main_clone else ""
+
+    @property
+    def branch_refused(self) -> str:
+        """Why the ticket may not act on the branch it would work on, such as one another ticket's record names, or two
+        records name; empty while its branch is its own."""
+        return self._ticket.session.checkout.branch_refused
+
+    def refuse_unowned_branch(self) -> None:
+        """Refuse, before anything changes, to open or close the ticket while its branch is not its own: closing would
+        commit, push, merge or delete another ticket's work, or act on a new empty branch while the work stays where it
+        is."""
+        refused = self.branch_refused
+        if refused:
+            raise TicketBranchNotOwnedError(self._ticket.name, refused)
+
+    def refuse_worktree_astray(self) -> None:
+        """Refuse, before anything changes, to close the ticket while its own worktree is not on its own branch: on
+        another branch, whose work a close would leave beside a merge of nothing, or on no branch, as while a rebase runs,
+        when deleting its branch would take it from under the rebase."""
+        # What a worktree has out is read from git now, since a person may have switched it since the listing was read.
+        self._ticket.board.sessions.worktrees.forget()
+        astray = self._ticket.session.checkout.worktree_astray
+        if astray:
+            raise TicketWorktreeAstrayError(self._ticket.name, astray)
 
     @property
     def chat(self) -> Chat | None:
@@ -148,7 +180,9 @@ class TicketCheckout:
     @property
     def _own_branch(self) -> Branch | None:
         """The ticket's own branch while git has it, checked out or not, and it is not the default branch: leaving can
-        merge and delete it. None otherwise."""
+        merge and delete it. None otherwise, and while the branch is not its own."""
+        if self.branch_refused:
+            return None
         return self.branch if self.branch.exists and not self.branch.is_default else None
 
     def open(self) -> None:
@@ -159,6 +193,10 @@ class TicketCheckout:
         and pushed. Two branches that could each be the ticket's are named instead of either being guessed, and a
         folder in the way of its worktree raises ``TicketWorktreeBlockedError``."""
         board = self._ticket.board
+        # Which worktree has which branch out is read from git now: a person may have switched or detached one, or
+        # deleted its branch, since the listing was read, and the folder in the way is then named rather than reused.
+        board.sessions.worktrees.forget()
+        self.refuse_unowned_branch()
         if not self.worktree:
             self._refuse_unclear_branch()
             board.sessions.saves.now(f"sessions: save before opening {self._ticket.name}")
@@ -317,6 +355,29 @@ class EditsInTheWayOfMergeError(RuntimeError):
         self.files = files
 
 
+class TicketBranchNotOwnedError(RuntimeError):
+    """Raised when a ticket is opened or closed while the branch it would work on is not its own, such as one another
+    ticket's record names, or two records name. It names the ticket, why, and the record file to set right with the
+    value to set there, and nothing of the ticket changes, so a person sets the record right before closing or opening
+    it again."""
+
+    def __init__(self, ticket: str, refused: str) -> None:
+        super().__init__(f"{ticket} is neither opened nor closed: {refused}; then try again")
+        self.ticket = ticket
+        self.refused = refused
+
+
+class TicketWorktreeAstrayError(RuntimeError):
+    """Raised when a ticket is closed while its own worktree is not on its own branch: on another branch, such as one a
+    person started there, or on no branch, as while a rebase runs. Closing would commit, merge or delete beside that
+    work, or delete the branch under a rebase, so nothing of the ticket changes and the refusal says what is there."""
+
+    def __init__(self, ticket: str, astray: str) -> None:
+        super().__init__(f"{ticket} is not closed: {astray}")
+        self.ticket = ticket
+        self.astray = astray
+
+
 class TicketBranchUnclearError(LookupError):
     """Raised when a ticket with no branch of its own is opened while several branches hold its name, as the Claude
     desktop app names them; it names the ticket and those branches, so a person picks one rather than a guess."""
@@ -372,9 +433,12 @@ class LeaveChoices:
     def unsaved_work(self) -> list[str]:
         """The files in the ticket's own worktree with changes nobody committed, new files among them: deleting the
         worktree or the branch without a commit loses them, since closing does only what the person ticks. None while
-        the ticket has no worktree of its own."""
+        the ticket has no worktree of its own. The files CDD writes as it works (*CddWrittenFiles*), such as a saved
+        graph and the lock beside it, are no one's work, so they are never named, whatever the repository ignores."""
         worktree = self._own_worktree
-        return worktree.working_tree.uncommitted() if worktree is not None else []
+        if worktree is None:
+            return []
+        return [path for path in worktree.working_tree.uncommitted() if not CDD_WRITTEN.holds(path)]
 
     @property
     @data_field

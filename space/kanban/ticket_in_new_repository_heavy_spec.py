@@ -8,7 +8,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +18,7 @@ from expects import be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.spec_support import SpecChat, SpecServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TOOLSETS = (
     "space.kanban.board:Board",
@@ -52,12 +52,12 @@ def worktree_of(folder: Path, branch: str) -> Path | None:
 # (S) Person --> Activate Ticket
 with description("a ticket in a folder just made a git repository") as self:
     with before.all:
-        self.config = Path(tempfile.mkdtemp(prefix="cdd-claude-config-"))
+        self.config = Path(SPEC_FOLDERS.made(prefix="claude-config-"))
         self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
         self.server = SpecServer(TOOLSETS)
         self.server.start()
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-new-repository-"))
+        self.top = Path(SPEC_FOLDERS.made(prefix="new-repository-"))
         self.folder = self.top / "demo"
         self.folder.mkdir()
         self.chat = SpecChat(self.server, self.folder)

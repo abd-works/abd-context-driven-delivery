@@ -2,7 +2,6 @@
 
 Git is stubbed at the one boundary *CddVersion* runs it through, so this spec reaches no network."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect, raise_error
@@ -12,6 +11,7 @@ from harness.mcp.mcp_annotations import LongCall
 from harness.release.cdd_version import CddVersion, VersionAlreadySet, VersionNotAfterRelease, VersionNotValid
 from harness.release.project_version import VersionStanding
 from harness.git.git import RepoConnectError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def pyproject(version: str) -> str:
@@ -37,7 +37,7 @@ class OriginStub:
 
 with description("the CDD version a chat runs") as self:
     with before.each:
-        self.checkout = Path(tempfile.mkdtemp(prefix="cdd-version-"))
+        self.checkout = Path(SPEC_FOLDERS.made(prefix="version-"))
         (self.checkout / "pyproject.toml").write_text(pyproject("0.1.0"), encoding="utf-8")
 
     with after.each:
@@ -142,9 +142,41 @@ with description("the CDD version a chat runs") as self:
             expect(self.checked(OriginStub(None, is_reachable=False)).summary).to(contain("could not resolve host"))
 
 
+class TagsOnceThenFailingStub(OriginStub):
+    """Git that lists a release tag the first time and cannot run the listing again, as on a busy machine."""
+
+    def run(self, *args: str, timeout: float | None = None) -> str:
+        if args[0] == "tag" and any(ran[0] == "tag" for ran in self.ran):
+            self.ran.append(args)
+            raise RepoConnectError("Cannot connect git: git tag --list failed: timed out.")
+        return super().run(*args, timeout=timeout)
+
+
+with description("one answer of the CDD version a chat runs") as self:
+    with before.each:
+        self.checkout = Path(SPEC_FOLDERS.made(prefix="version-once-"))
+        (self.checkout / "pyproject.toml").write_text(pyproject("0.1.0"), encoding="utf-8")
+        self.origin = TagsOnceThenFailingStub("0.1.0", folder=self.checkout)
+        self.answer = CddVersion(self.origin).read()
+
+    with after.each:
+        shutil.rmtree(self.checkout, ignore_errors=True)
+
+    with it("should not raise when a later git run fails after an earlier one saw a tag"):
+        expect(lambda: (self.answer.version, self.answer.latest, self.answer.standing, self.answer.summary)).not_to(raise_error)
+
+    with it("should ask git for the tags once for all its fields"):
+        _ = (self.answer.version, self.answer.latest, self.answer.standing, self.answer.summary)
+        expect([args for args in self.origin.ran if args[0] == "tag"]).to(equal([("tag", "--list", "v*", "--sort=-v:refname")]))
+
+    with it("should have its fields agree with each other"):
+        expect((self.answer.latest, self.answer.standing)).to(equal(("v0.1", VersionStanding.CURRENT)))
+        expect(self.answer.summary).to(equal("CDD v0.1 is the latest release."))
+
+
 with description("the next CDD version") as self:
     with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-next-version-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="next-version-"))
         (self.project / "pyproject.toml").write_text(pyproject("0.1.0") + '\n[tool.setuptools]\npackages = []\n', encoding="utf-8")
         self.project_git = OriginStub("0.1.0", folder=self.project)
         self.subject = CddVersion(OriginStub("0.1.0", folder=self.project), self.project_git)

@@ -7,6 +7,7 @@ from mamba import before, context, description, it
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode
 from harness.graph.graph import Node, Source
+from harness.graph.node_metric import NodeMetric
 from harness.graph.saved_graph import NodeIdentity
 from harness.installation.data_class import data_field, data_of
 
@@ -65,10 +66,13 @@ with description("a node of the graph sent as data"):
             self.lamp = Node(None, NodeIdentity(type="OoadClass", node_id="desk/lamp.py::Lamp", name="Lamp"), Source("desk/lamp.py", 1, 30))
             self.lamp.children.append(self.switch_on)
             self.switch_on.children.append(self.light)
-            self.found = data_of(FilteredNode(self.switch_on, [self.lamp], []))
+            self.found = data_of(FilteredNode(self.switch_on, [self.lamp], [], [NodeMetric("speed", "speed in s", 0.17, 0.3)]))
 
         with it("should name the nodes above it by their ids, which names alone cannot tell apart"):
             expect(self.found["ancestors"]).to(equal(["desk/lamp.py::Lamp"]))
+
+        with it("should send its metrics, as its entry in the explorer tree does"):
+            expect([metric["said"] for metric in self.found["metrics"]]).to(equal(["speed in s: 0.17, limit 0.3"]))
 
         with it("should name the nodes below it by their ids"):
             expect(self.found["children"]).to(equal(["desk/lamp.py::Bulb.light"]))

@@ -1,14 +1,14 @@
 """A Draw.io layout scanner: which files it reads, and what the whole set of scanners reports."""
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, contain, equal, expect
-from mamba import before, description, it, context
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.drawio.scanners._drawio_base import DrawioScanner
 from cdd_guidance.practices.clean_engineering.model.drawio.scanners.prefer_short_routes_scanner import (
     PreferShortRoutesScanner,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FAR_APART = """\
 <mxfile host="test">
@@ -66,14 +66,14 @@ _ASSOCIATION_HEAD = "endArrow=open;endSize=12;"
 
 
 def _rules_reported(head: str) -> list:
-    path = Path(tempfile.mkdtemp()) / "payments.drawio"
+    path = Path(SPEC_FOLDERS.made()) / "payments.drawio"
     path.write_text(_TWO_EDGES_TO_ONE_POINT.replace("{head}", head), encoding="utf-8")
     report = DrawioScanner(scan_root=path.parent).run_report([str(path)])
     return [item["rule"] for item in report["violations"] if item["rule"] in ("distinct-anchor-points", "edges-do-not-overlap-edges")]
 
 
 def _diagram_in_examples() -> Path:
-    folder = Path(tempfile.mkdtemp()) / "examples"
+    folder = Path(SPEC_FOLDERS.made()) / "examples"
     folder.mkdir()
     path = folder / "model.drawio"
     path.write_text(_FAR_APART, encoding="utf-8")
@@ -81,6 +81,9 @@ def _diagram_in_examples() -> Path:
 
 
 with description("a Draw.io layout scanner"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("with a diagram inside a folder a workspace scan skips"):
         with before.each:
             self.path = _diagram_in_examples()
@@ -96,8 +99,14 @@ with description("a Draw.io layout scanner"):
     # A scan reads every scanner's rules over the diagram, so each context scans once, before its examples read the report.
     with context("that prefers short routes, given two related classes far apart"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             path = _diagram_in_examples()
             self.violations = PreferShortRoutesScanner(explicit_paths=[path]).scan(path.parent, [path])
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should report the gap between them"):
             expect(self.violations[0].message).to(contain("endpoint gap"))
@@ -149,3 +158,8 @@ with description("a Draw.io layout scanner"):
 
         with it("should scan the folder the paths share"):
             expect([item["rule"] for item in self.report["violations"]]).to(contain("prefer-short-routes"))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

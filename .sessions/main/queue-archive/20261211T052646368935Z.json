@@ -1,0 +1,40 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:26:46.368935+00:00",
+  "prompts": [
+    {
+      "id": "f7de029bd871",
+      "text": "Canvas comments \u2014 Arrange Panes (sub-epic): pane order fixed, an empty pane opens on the session root, a pane's app starting (yellow), running (green) or failed (red plus the failure icon), and Stop a pane following the parent's When changes the screen",
+      "steps": [
+        {
+          "text": "Pane order fixed and an empty pane opens on the session root, published",
+          "state": "done"
+        },
+        {
+          "text": "Overlays: none (UX map content). 'Stop a pane following the parent' already had both interactions on guidance-page-following (acts stop-explorer-following, select-toggle-formats-in-graph), but no Given linked a pane layout example, so the Given drew the Story Explorer off and stopping its sync showed nothing. Fixed with step.rename in drive_child_windows_from_a_parent_story.test.md: its Given now links pane layout 'graph leads the explorer'; 'Start a pane following the parent' links 'explorer not following' (uncommitted). Mockup added acts kg-app-starting, kg-app-running, kg-app-failed-to-start",
+          "state": "done"
+        },
+        {
+          "text": "Toggle Pane interactions written with screen.new_interaction on guidance-page/guidance-page-panes-on-and-off (ux.json L447-512, uncommitted): 'the Knowledge Graph app finishes starting, its app running' (starting-then-running step-4 -> step-5, act kg-app-running); 'the Person turns the Knowledge Graph app pane on in the guidance panel, its app starting before it fails' (fails-to-start step-2 -> step-3, act kg-app-starting); 'the Knowledge Graph app fails to start, its entry red and the failure icon showing' (fails-to-start step-4 -> step-5 and step-5/step-1, act kg-app-failed-to-start). A first name for the second said 'then failing', wrong for its pair: removed with screen.remove_interaction with the failure one and both added again in scenario order. Earlier blocker (AttributeError _child_lists, duplicate) fixed by e0e3aa50",
+          "state": "done"
+        },
+        {
+          "text": "Validate ux-mockup on ux.json (edited_only), report .sessions/main/validation-reports/ux-mockup-20261211T042830.md: 35 graph hits in 4 rules, none on the three new interactions or the kg-app acts. positions-hold-no-data 32, every-scenario-has-a-state 1 (Work fidelity outputs in chat bar), screen-files-from-production 1, all there before; interaction-carries-a-whole-pair 1 at ux.json L4005 'the chat bar shows its status row' (Show Failure Icon In Status Row), card 3ba17210fba2's to fix",
+          "state": "done"
+        },
+        {
+          "text": "Reported to the lead the interactions written, so Mockup renders, walks (these Whens no longer leave the screen as it was) and publishes",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] (1) Does each step of a pane's app starting, running and failing to start now change the screen, and does stopping a pane following the parent show the explorer stop following? (2) Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (the version Mockup publishes after this card). (3) Then in the Story explorer: 1. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app starting, then running (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running); 2. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app that fails to start (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start). (4) Click Given, then each When and Then in turn. (5) Look for the Knowledge Graph app's dot in the pane bar going yellow when it is turned on, then green with the graph in its pane when it finishes starting; in the second scenario yellow, then red, with the failure icon red in the status row. Nothing must stay as the Given left it after a When. \u2014 answered 2026-12-10: \"not a single one of these looks done - am i looking at th rigght canvas\" \u2192 card [16194fb887cc]",
+          "state": "done",
+          "title": "Do a pane's app starting, running and failing now show on the screen?"
+        }
+      ],
+      "is_done": true,
+      "title": "Rewrite the Arrange Panes scenarios",
+      "is_open": true
+    }
+  ]
+}

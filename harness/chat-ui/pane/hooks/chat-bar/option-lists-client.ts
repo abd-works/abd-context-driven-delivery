@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import { closeActionPicker, currentActionPicker } from './action-picker-client'
 import { closeCard, closeRepoList, closeSessionList, currentChatBarView } from './session-dialogs-client'
 import { closeOverlayList, isOverlayListOpen } from './overlay-choices-client'
+import { currentRobotSessionAsk } from './robot-session-client'
 
 // The keys of the elements each list box of options on the chat bar, and the pinned session card, owns: its button and its rows. A press anywhere
 // else, or typing in the prompt, closes it, as a click outside a menu does.
@@ -22,7 +23,7 @@ function isOwnedBy(owned: RegExp, element: string): boolean {
 // Each list is read and closed by a direct call: the engine refuses $ handed to a function kept in a table.
 export async function closeOptionListsOutside($: EngineInterface, element: string = ''): Promise<void> {
   const view = await currentChatBarView($)
-  if (!isOwnedBy(SESSION_LIST_KEYS, element) && view.isSessionListOpen) await closeSessionList($)
+  if (!isOwnedBy(SESSION_LIST_KEYS, element) && (view.isSessionListOpen || (await currentRobotSessionAsk($)).robot)) await closeSessionList($)
   if (!isOwnedBy(REPO_LIST_KEYS, element) && view.isRepoListOpen) await closeRepoList($)
   if (!isOwnedBy(ACTION_LIST_KEYS, element) && (await currentActionPicker($)).isOpen) await closeActionPicker($)
   if (!isOwnedBy(OVERLAY_LIST_KEYS, element) && (await isOverlayListOpen($))) await closeOverlayList($)

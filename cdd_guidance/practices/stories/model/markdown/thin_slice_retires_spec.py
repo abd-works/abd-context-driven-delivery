@@ -2,14 +2,14 @@
 behaviour names, under **Stories this increment retires:**, the stories its new stories replace, so the map keeps the
 existing stories as its spine and every drawn thin slice can mark the ones that will go."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = (
     "# (E) Sell Books\n## (E) Take Orders\n"
@@ -42,7 +42,7 @@ _THIN_SLICE = (
 
 def _read(text: str) -> tuple:
     """The thin slice text holds, read onto a story map in a folder of its own: the thin slice and the map."""
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(SPEC_FOLDERS.made())
     (folder / "thin-slice.md").write_text(text, encoding="utf-8")
     story_map = MarkdownStoryMap().parse(_MAP)
     return ThinSlice.from_folder(folder, story_map, folder), story_map
@@ -50,7 +50,13 @@ def _read(text: str) -> tuple:
 
 with description("a thin slice whose later increment retires a story an earlier one delivered"):
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.thin_slice, self.story_map = _read(_THIN_SLICE)
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with context("that is read"):
         with it("should give the later increment the map's stories it retires"):

@@ -131,6 +131,9 @@ a:hover { color: #C64514; }
 .ticket-title-line .child-title { pointer-events: auto; flex: 1; min-width: 0; font: inherit; font-size: 11px; padding: 1px 4px; background: var(--surface, transparent); color: inherit; border: 1px solid var(--border); border-radius: 3px; }
 .ticket-title { position: relative; flex: 1 1 0; min-width: min-content; font-weight: 600; line-height: 1.3; overflow-wrap: break-word; hyphens: manual; pointer-events: none; }
 .ticket-meta { position: relative; color: var(--muted); font: 11px var(--mono); pointer-events: none; }
+/* Why the ticket has no branch of its own, so a person sees why opening and closing it are refused, and what to set right.
+   It lies over the card's hit button and takes the pointer, so the record and value it names can be selected and copied. */
+.card-branch-refused { position: relative; color: var(--error); font: 11px var(--mono); overflow-wrap: anywhere; user-select: text; cursor: text; }
 .expand-mark { flex-shrink: 0; width: 20px; height: 20px; padding: 0; background: transparent; border: 1px solid var(--border); border-radius: 4px; }
 .board-root .expand-mark { color: var(--muted); font: 12px var(--mono); }
 .board-root .expand-mark:hover { color: var(--text); background: var(--raised); }
@@ -138,6 +141,9 @@ a:hover { color: #C64514; }
 /* A ticket's face sits in its comment wrapper, which places what it holds from its own corner, inside the card's padding;
    the mark goes back to the card's corner, in the right padding the card keeps for it, clear of the title line's buttons. */
 .ticket-card > .commentable > .expand-mark.card-mark { top: -4px; right: -22px; }
+/* The card's hit button is positioned and covers the card, so the comment box under it is positioned too, after the button,
+   and its buttons are above it. */
+.ticket-card > .commentable > .comment-place { position: relative; }
 .segments { position: absolute; top: 28px; right: 7px; z-index: 1; display: flex; flex-direction: column; gap: 3px; }
 .segment-hit { display: block; padding: 0; background: transparent; border: 0; }
 .segment { display: block; width: 14px; height: 7px; border-radius: 1px; }
@@ -302,12 +308,27 @@ ul.help-overview, ul.help-guidance { padding-left: 18px; }
 .dialog-warning { padding: 8px 10px; background: rgba(239, 68, 68, 0.12); border: 1px solid var(--error); border-radius: 4px; color: var(--text); font-size: 12px; }
 .dialog-warning-text { margin: 0 0 6px; color: var(--error); line-height: 1.5; }
 .dialog-warning-files { margin: 0; padding-left: 18px; font: 12px var(--mono); overflow-wrap: anywhere; }
-.roots-dialog { width: 600px; }
-.root-line { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 10px; background: var(--raised); border: 1px solid var(--border); border-radius: 4px; }
-.root-label { font-weight: 600; font-size: 12px; }
-.root-path { font: 12px var(--mono); overflow-wrap: anywhere; }
-.root-standing { color: var(--muted); font: 12px var(--mono); }
-.root-buttons { display: flex; gap: 6px; }
+.areas-dialog { width: 680px; }
+.workpath-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 10px; background: var(--raised); border: 1px solid var(--border); border-radius: 4px; }
+.workpath-label { font-weight: 600; font-size: 12px; }
+.folder-path { font: 12px var(--mono); overflow-wrap: anywhere; }
+.areas { display: flex; flex-direction: column; gap: 14px; }
+.area { display: flex; flex-direction: column; gap: 6px; }
+.area-head { display: flex; align-items: baseline; gap: 10px; }
+.area-head .action { margin-left: auto; }
+.area-name { font-weight: 600; font-size: 13px; }
+.area-note { margin: 0; color: var(--muted); font-size: 12px; }
+.area-nodes { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 4px; }
+.area-node { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px 5px 0; }
+.area-node + .area-node { border-top: 1px solid var(--border); }
+.node-shown { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; padding-left: 8px; border-left: 3px solid var(--border); }
+.node-name { font-size: 13px; overflow-wrap: anywhere; }
+.node-path { flex-basis: 100%; color: var(--muted); font: 11px var(--mono); overflow-wrap: anywhere; }
+.area-node .action { flex-shrink: 0; }
+.node-finder { display: flex; flex-direction: column; gap: 6px; }
+.node-finder-line { display: flex; gap: 6px; }
+.node-finder-line input { flex: 1; min-width: 0; padding: 5px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font: inherit; font-size: 12px; }
+.found-nodes { max-height: 220px; overflow: auto; }
 .folder-place { display: flex; align-items: center; gap: 10px; }
 .folder-list { display: flex; flex-direction: column; max-height: 300px; overflow: auto; padding: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; }
 .board-root .folder-entry-button { padding: 5px 8px; background: transparent; border: 0; border-radius: 3px; color: var(--text); font: 12px var(--mono); text-align: left; cursor: pointer; }

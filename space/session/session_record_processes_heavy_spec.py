@@ -3,7 +3,6 @@ a render and the board do to one ticket's record."""
 import json
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -16,6 +15,7 @@ from mamba import after, before, context, description, it
 
 from harness.installation.json_file import JsonFileUnreadable
 from space.session import Sessions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 SESSION = "refund-order"
 PROCESSES = 4
@@ -58,7 +58,7 @@ with session.record.held():
 
 def project_with_session() -> Path:
     """A plain folder holding the session refund-order, titled, with no test tier recorded."""
-    project = Path(tempfile.mkdtemp(prefix="record-processes-"))
+    project = Path(SPEC_FOLDERS.made(prefix="record-processes-"))
     folder = project / ".sessions" / SESSION
     folder.mkdir(parents=True)
     (folder / "session.json").write_text(json.dumps({"name": SESSION, "title": "Refund an order"}), encoding="utf-8")

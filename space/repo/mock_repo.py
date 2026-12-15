@@ -145,6 +145,8 @@ class MockGit:
         self.lock = threading.RLock()
         self.origin = HeldOrigin(self)
         self.branches = HeldBranches(self)
+        # The content each committed file held, by the hash its branch keeps for it.
+        self.contents: dict[str, bytes] = {}
 
     # --- What a spec seeds -------------------------------------------------------------------------------------------
 
@@ -164,6 +166,8 @@ class MockGit:
             if not self.branches.has(branch):
                 self.branches.add(branch)
             folder.mkdir(parents=True, exist_ok=True)
+            # git keeps each linked worktree's own folder in the clone's .git/worktrees, which changes as one is added.
+            (self.root / ".git" / "worktrees" / folder.name).mkdir(parents=True, exist_ok=True)
             (folder / ".git").write_text(f"gitdir: {self.root / '.git' / 'worktrees' / folder.name}\n", encoding="utf-8")
             self.checked_out[folder.resolve()] = branch
         self.serve(folder.resolve())
@@ -191,10 +195,17 @@ class MockGit:
             self.checked_out[checkout] = branch
             self.calls.append(("check_out", branch))
 
+    def detach(self, checkout: Path) -> None:
+        """The checkout at checkout left on no branch, as git leaves a worktree while a rebase runs."""
+        with self.lock:
+            self.checked_out[checkout] = ""
+            self.calls.append(("detach", str(checkout)))
+
     def remove_worktree(self, folder: Path) -> None:
         with self.lock:
             self.checked_out.pop(folder, None)
             shutil.rmtree(folder, ignore_errors=True)
+            shutil.rmtree(self.root / ".git" / "worktrees" / Path(folder).name, ignore_errors=True)
             self.calls.append(("remove_worktree", str(folder)))
 
 
@@ -206,10 +217,10 @@ class MockGitFacts(GitFacts):
         self._root = root
 
     def head_branch(self) -> str:
-        return self._held.branch_of(self._root)
+        return self._held.branch_of(self._root) or "HEAD"
 
     def is_on_branch(self) -> bool:
-        return True
+        return bool(self._held.branch_of(self._root))
 
     def head_commit(self) -> str:
         log = self._held.branches.logs.get(self._held.branch_of(self._root), [])
@@ -328,9 +339,18 @@ class MockWorkingTree(WorkingTree):
         with held.lock:
             tree = held.branches.trees.get(held.branch_of(self._repo.root), {})
             changed = {path: digest for folder in paths for path, digest in self._files(Path(folder)).items() if tree.get(path) != digest and (untracked or path in tree)}
+            for path in changed:
+                content = (self._repo.root / path).read_bytes()
+                held.contents[hashlib.sha1(content).hexdigest()] = content
             if changed:
                 held.branches.record_commit(held.branch_of(self._repo.root), changed, message)
         return self._repo.current_commit
+
+    def committed_text(self, path: str | Path) -> str | None:
+        held = self._repo.held
+        digest = held.branches.trees.get(held.branch_of(self._repo.root), {}).get(self._relative(path))
+        content = held.contents.get(digest) if digest is not None else None
+        return content.decode("utf-8") if content is not None else None
 
     def uncommitted(self, under: Path | None = None) -> list[str]:
         """The files in this checkout, or under a folder of it, whose content its branch has not committed, as paths
@@ -435,6 +455,11 @@ class MockBranch(Branch):
         if self._repo.current_branch != self:
             return committed
         return sorted({*committed, *self._repo.working_tree.uncommitted()})
+
+    def commits_not_on_default(self) -> list[str]:
+        logs = self._repo.held.branches.logs
+        on_default = set(logs.get(self._repo.held.default_branch, []))
+        return [subject for subject in reversed(logs.get(self.name, [])) if subject not in on_default]
 
     def check_out(self) -> Branch:
         self._repo.held.check_out(self._repo.root, self.name)

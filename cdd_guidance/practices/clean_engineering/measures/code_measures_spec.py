@@ -1,11 +1,10 @@
 """The code measures the reader keeps as facts: the tool and limit a project chooses for each measure, the facts a read
 of named files leaves on each function, class and module, and the limit rules that read them. The outside tool, lizard,
 is stood in for here, at the one place the practice asks a tool; code_measures_heavy_spec.py runs the real ones."""
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_none, be_true, contain, equal, expect, have_len, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     AVERAGE_CLASS_COMPLEXITY,
@@ -29,11 +28,13 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     MeasureNotTaken,
     NoToolChosen,
 )
+from cdd_guidance.practices.clean_engineering.measures.checked_measures import FILES_MEASURED_FACT
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool, MeasuringToolNotInstalled, ToolDoesNotTakeMeasure
 from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.code_measure_limits import MEASURE_LIMIT_RULES
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import MEASURES_CHOSEN, measured, measured_example_pair, measured_module_example_pair, practice_from_files
 from harness.graph.saved_graph import SavedGraph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = '''class Cart:
     """A customer's cart."""
@@ -159,6 +160,25 @@ class StandInRadon(MeasuringTool):
         self._takes = {LEAST_MAINTAINABILITY.name: lambda measured: 65}
 
 
+class LinesLizard(MeasuringTool):
+    """Lizard, stood in for where a module's longest file is read: each file's lines, counted, the longest kept."""
+
+    name = "lizard"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._takes = {LONGEST_FILE_LINES.name: self._longest}
+
+    def value(self, measure, measured):
+        return super().value(measure, measured) if measure.name in self._takes else None
+
+    def _longest(self, measured) -> int:
+        counted = {file: len(file.read_text(encoding="utf-8").splitlines()) for file in measured.files}
+        longest = max(counted, key=lambda file: counted[file])
+        measured.keep_file(LONGEST_FILE_LINES, longest)
+        return counted[longest]
+
+
 class MeasuresNothing(MeasuringTool):
     """An outside tool that finds nothing to measure, so only the practice's own reader answers."""
 
@@ -245,6 +265,12 @@ def _hits_with(slug: str, kind: str, value) -> list[str]:
 
 
 with description("the tools a project chooses for its code measures") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("with a code measures section in its config that names nothing"):
         with before.all:
             self.chosen = ChosenTools({})
@@ -340,10 +366,16 @@ with description("the tools a project chooses for its code measures") as self:
 
     with context("read from a project's top folder"):
         with before.all:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-chosen-tools-"))
+            self.made_all = SPEC_FOLDERS.since()
+            self.project = Path(SPEC_FOLDERS.made(prefix="chosen-tools-"))
             (self.project / ".context").mkdir()
             (self.project / ".context" / "config.json").write_text('{"code_measures": {"limits": {"code_lines": 80}}}', encoding="utf-8")
             (self.project / "src" / "shop").mkdir(parents=True)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should be the choices of that folder's config"):
             expect(ChosenTools.of_project(self.project).limit(CODE_LINES)).to(equal(80))
@@ -363,8 +395,24 @@ with description("the tools a project chooses for its code measures") as self:
         with it("should look up the session's project once, not once for each node, since finding it reads the disk"):
             expect(self.session.lookups).to(equal(1))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("the code measures the reader keeps of the files a read names") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("in a project that chose the shipped tools"):
         with before.all:
             self.fixture = measured(practice_from_files({**MEASURES_CHOSEN, **_SHOP_CARD, "shop/cart.py": _CART, "shop/cart_spec.py": _CART_SPEC}), _STAND_INS)
@@ -504,11 +552,17 @@ with description("the code measures the reader keeps of the files a read names")
 
     with context("by the refresh of the files a validate names"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.fixture = practice_from_files({**MEASURES_CHOSEN, "shop/cart.py": _CART})
             reading = self.fixture.practice.reading
             reading.measuring_tools.update(_STAND_INS)
-            self.checked = Path(tempfile.mkdtemp(prefix="cdd-checked-")) / "checked.json"
+            self.checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
             reading.graph.reads.refreshed(["shop/cart.py"], self.checked)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should keep each function's measures on the node the refresh read"):
             expect(_kept(self.fixture, "Operation", "total", ["paths_through"])).to(equal({"paths_through": 14}))
@@ -522,8 +576,170 @@ with description("the code measures the reader keeps of the files a read names")
             total = next(node for node in saved.nodes if node.name == "total")
             expect(total.facts["paths_through"]).to(equal(14))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
+
+def _refreshed_measures(files: dict, refreshed: str, tools: dict, kept: bool = True) -> object:
+    """A practice read whole from files and measured, then refreshed with the one file refreshed, as a validate after an
+    edit refreshes the files it names; with kept off, its modules keep no file's answers, as in a graph saved before
+    they kept them."""
+    fixture = measured(practice_from_files(files), tools)
+    if not kept:
+        for module in fixture.practice.reading.in_graph.nodes("Module"):
+            module.forget_fact(FILES_MEASURED_FACT)
+    checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
+    fixture.practice.reading.graph.reads.refreshed([refreshed], checked)
+    return fixture
+
+
+class _NotingLizard(LinesLizard):
+    """Lizard, stood in for where a module's longest file is read, giving the name of each file it is asked to measure
+    to asked."""
+
+    def __init__(self, asked: list[str]) -> None:
+        super().__init__()
+        self._asked = asked
+
+    def value(self, measure, measured):
+        self._asked.extend(file.name for file in measured.files)
+        return super().value(measure, measured)
+
+
+def _unmeasured_shop(asked: list[str], config: dict = MEASURES_CHOSEN) -> object:
+    """A practice read whole from a module of three files, one of them values alone, none of it measured; asked is given
+    the name of each file lizard is asked to measure, from then on."""
+    files = {**config, **_SHOP_CARD, "shop/cart.py": _CART, "shop/invoice.py": _INVOICE, "shop/rates.py": "TAX = 2\n"}
+    fixture = practice_from_files(files)
+    fixture.practice.reading.measuring_tools.update({"lizard": lambda: _NotingLizard(asked), "radon": MeasuresNothing})
+    return fixture
+
+
+def _changed_by_hand(asked: list[str]) -> object:
+    """The shop module no check has measured, refreshed once the body of one file was changed by hand, as an editor's
+    save refreshes it, running no rules; asked is given the name of each file lizard is asked to measure."""
+    fixture = _unmeasured_shop(asked)
+    cart = fixture.root / "shop/cart.py"
+    cart.write_text(_CART.replace("return not self._lines", "return len(self._lines) == 0"), encoding="utf-8")
+    fixture.practice.reading.graph.reads.refresh([str(cart)], apart=False, checks=False)
+    return fixture
+
+
+def _said_of_module(fixture: object) -> list[str]:
+    """Each metric of the module shop, as the explorer tree says it."""
+    module = next(node for node in fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+    return [metric.said for metric in fixture.practice.reading.metrics_of(module)]
+
+
+# A refresh measured a module over the files it read alone: harness/graph's longest file read 56 lines after a refresh,
+# 1,599 after a whole read (card 2f5349326f11).
+with description("a module's measures after a refresh of one of its files") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with context("with another file of the module longer than the one refreshed"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            files = {**MEASURES_CHOSEN, **_SHOP_CARD, "shop/cart.py": _CART, "shop/invoice.py": _INVOICE}
+            self.fixture = _refreshed_measures(files, "shop/cart.py", {"lizard": LinesLizard, "radon": MeasuresNothing})
+            self.invoice_lines = len(_INVOICE.splitlines())
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
+
+        with it("should keep the module's longest file the longer one the refresh did not read"):
+            expect(_kept(self.fixture, "Module", "shop", ["longest_file_lines", "longest_file_lines_file"])).to(equal({"longest_file_lines": self.invoice_lines, "longest_file_lines_file": "shop/invoice.py"}))
+
+    with context("in a graph saved before its modules kept their files' answers"):
+        with before.all:
+            files = {**MEASURES_CHOSEN, **_SHOP_CARD, "shop/cart.py": _CART, "shop/invoice.py": _INVOICE}
+            self.fixture = _refreshed_measures(files, "shop/cart.py", {"lizard": LinesLizard, "radon": MeasuresNothing}, kept=False)
+
+        with it("should say the module's longest file is not measured yet, rather than the refreshed file's"):
+            expect([said for said in _said_of_module(self.fixture) if said.startswith(LONGEST_FILE_LINES.label)]).to(equal([f"{LONGEST_FILE_LINES.label}: not measured yet, limit 800"]))
+
+    # Card 4cf85933af2c: the first body changed by hand in a module after the graph opened measured every file of the
+    # module, 1.6 s for 98 files, though the refresh ran no rule to read it.
+    with context("that runs no rules, in a module no check has measured"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            self.asked: list[str] = []
+            self.fixture = _changed_by_hand(self.asked)
+            self.shown = _said_of_module(self.fixture)
+            self.asked_by_refresh = sorted(set(self.asked))
+            self.asked.clear()
+            self.fixture.practice.reading.graph.reads.refresh([str(self.fixture.root / "shop/cart.py")], apart=False)
+
+        with after.all:
+            self.made_all.remove()
+
+        with it("should measure only the file changed"):
+            expect(self.asked_by_refresh).to(equal(["cart.py"]))
+
+        with it("should say of the module's measures that they are not measured yet, never nothing and never zero"):
+            expect([said for said in self.shown if said.startswith(LONGEST_FILE_LINES.label)]).to(equal([f"{LONGEST_FILE_LINES.label}: not measured yet, limit 800"]))
+
+        with it("should measure at its next check only the file the check names"):
+            expect(sorted(set(self.asked))).to(equal(["cart.py"]))
+
+        with it("should still say the module's longest file is not measured yet"):
+            expect([said for said in _said_of_module(self.fixture) if said.startswith(LONGEST_FILE_LINES.label)]).to(equal([f"{LONGEST_FILE_LINES.label}: not measured yet, limit 800"]))
+
+    # Card 02991e4881d9: the first check of one file of harness/graph after a start measured all 102 files of the module,
+    # 2.8 s of the check; a check now measures the files it names, and a validate of the module's folder all of them.
+    with context("with the file a check names past the limit, in a module no check has measured"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            self.asked: list[str] = []
+            limited = {".context/config.json": '{"code_measures": {"limits": {"longest_file_lines": 5}}}'}
+            self.fixture = _unmeasured_shop(self.asked, limited)
+            self.fixture.practice.reading.graph.reads.refreshed(["shop/cart.py"], Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json")
+
+        with after.all:
+            self.made_all.remove()
+
+        with it("should measure only the file named"):
+            expect(sorted(set(self.asked))).to(equal(["cart.py"]))
+
+        with it("should have the module's longest file rule report the file named, which is past the limit whatever the others hold"):
+            expect(self.fixture.hits(BY_SLUG["limit-module-file-lines"])).to(contain(contain("in shop/cart.py, over the limit of 5.")))
+
+        with it("should keep the modules that import the module, which the graph counts without measuring any file"):
+            expect(_kept(self.fixture, "Module", "shop", ["modules_importing"])).to(equal({"modules_importing": 0}))
+
+    # Card e2a4ea8ed09c: a block is found only by comparing every production file, so it is measured only by a check
+    # that names the whole working copy, as a hardening validate of the repository's top folder does; a narrower check
+    # would count only the copies among what it named, a figure that changes with what was checked.
+    with context("with a block of code the refreshed file's module repeats in a file the refresh did not read"):
+        with before.all:
+            files = {**_COPIED_ACROSS_MODULES, "shop/till.py": "class Till:\n    def open(self) -> int:\n        return 0\n"}
+            self.fixture = _refreshed_measures(files, "shop/till.py", _READER_ALONE)
+
+        with it("should say the module's copied blocks are not measured yet, since the check named one file"):
+            expect(_said_of_module(self.fixture)).to(contain(f"{COPIED_CODE_BLOCKS.label}: not measured yet, limit 0"))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("the methods one call into a class can set off") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("with a class whose method calls the methods of other classes"):
         with before.all:
             self.fixture = measured(practice_from_files({**MEASURES_CHOSEN, "shop/invoice.py": _INVOICE}), _READER_ALONE)
@@ -534,21 +750,86 @@ with description("the methods one call into a class can set off") as self:
         with it("should count the class's coupling: the other classes it depends on"):
             expect(_kept(self.fixture, "OoadClass", "Invoice", ["classes_depended_on"])).to(equal({"classes_depended_on": 2}))
 
+    # Card 2f5349326f11: a refresh measured only the classes of the files it read, so a class whose calls into another
+    # file were linked again kept the count of the methods it called before (JsonParts: 5 after a refresh, 4 after a
+    # whole read, once a subclass that overrode one of its methods was taken out).
+    with context("with a class whose method calls a method of another file, refreshed after that method is renamed"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            files = {
+                **MEASURES_CHOSEN,
+                "shop/tax.py": "class Tax:\n    def rate(self) -> int:\n        return 2\n",
+                "shop/bill.py": (
+                    "from shop.tax import Tax\n\n\nclass Bill:\n    def __init__(self, tax: Tax) -> None:\n        self._tax = tax\n\n"
+                    "    def total(self) -> int:\n        return self._tax.rate()\n"
+                ),
+            }
+            self.fixture = measured(practice_from_files(files), _READER_ALONE)
+            self.before = _kept(self.fixture, "OoadClass", "Bill", ["methods_set_off"])
+            tax = self.fixture.root / "shop/tax.py"
+            tax.write_text(files["shop/tax.py"].replace("rate", "levy"), encoding="utf-8")
+            checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
+            self.fixture.practice.reading.graph.reads.refreshed([str(tax)], checked)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
+
+        with it("should have counted the method of the other file"):
+            expect(self.before).to(equal({"methods_set_off": 3}))
+
+        with it("should count it no longer, as a whole read does"):
+            expect(_kept(self.fixture, "OoadClass", "Bill", ["methods_set_off"])).to(equal({"methods_set_off": 2}))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("a module's average class complexity") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("with two classes the tool measured and a package inside the module"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.fixture = measured(practice_from_files(_MODULES_AND_A_PACKAGE), {"lizard": CountingLizard, "radon": MeasuresNothing})
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should average the total complexity of the classes of its files and packages"):
             totals = [_node(self.fixture, "OoadClass", name).get_fact("total_complexity") for name in ("Cart", "Price")]
             expect(_kept(self.fixture, "Module", "shop", ["average_class_complexity"])).to(equal({"average_class_complexity": round(sum(totals) / 2, 2)}))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("the blocks of code a module repeats from another file") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("with a block of six lines, over fifty tokens, written in a file of each of two modules"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.fixture = measured(practice_from_files(_COPIED_ACROSS_MODULES), _READER_ALONE)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should count the block once on each module"):
             counted = [_kept(self.fixture, "Module", name, ["copied_code_blocks"]) for name in ("shop", "catalogue")]
@@ -574,8 +855,16 @@ with description("the blocks of code a module repeats from another file") as sel
             short = {**_COPIED_ACROSS_MODULES, "catalogue/book.py": "class Book:\n" + _TOTAL_SIGNATURE + "".join(_COPIED_BLOCK.splitlines(keepends=True)[:3]) + "        return 0\n"}
             expect(_kept(measured(practice_from_files(short), _READER_ALONE), "Module", "catalogue", ["copied_code_blocks"])).to(equal({"copied_code_blocks": 0}))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("a measuring tool asked for a measure") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that it does not take"):
         with it("should refuse, naming the tool, the measure and the measures it takes"):
             expect(lambda: StandInLizard().value(CODE_LINES, None)).to(
@@ -591,8 +880,16 @@ with description("a measuring tool asked for a measure") as self:
                 raise_error(MeasuringToolNotInstalled, contain("'lizard'", "'paths_through'", "pip install"))
             )
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("a limit on a code measure") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("on a function whose measure is past its limit"):
         with it("should report more paths through it than the limit, naming the measure in plain words"):
             expect(_hits_with("limit-paths-through-a-function", "Operation", 11)).to(contain(contain("Function 'total' has 11 paths through it (cyclomatic complexity), over the limit of 10.")))
@@ -646,7 +943,13 @@ with description("a limit on a code measure") as self:
     with context("on a class whose measure is at its limit"):
         # Each read builds a project's graph, so both are read once, before the example.
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.at_limit = [_hits_with("limit-class-coupling", "OoadClass", 14), _hits_with("limit-class-response", "OoadClass", 50)]
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should report neither its coupling nor the methods one call into it can set off"):
             expect(self.at_limit).to(equal([[], []]))
@@ -717,3 +1020,8 @@ with description("a limit on a code measure") as self:
 
         with it("should report a module that repeats a block of code from another module's file, and pass the repaired one"):
             self.copied_blocks_pair.check()
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

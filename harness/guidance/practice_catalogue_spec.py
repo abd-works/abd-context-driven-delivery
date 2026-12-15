@@ -56,6 +56,15 @@ with description("the practice catalogue"):
         with it("should give each reader practices of its own"):
             expect(self.first[0]).not_to(be(self.second[0]))
 
+        with it("should give each reader fidelities of its own"):
+            expect(self.first[0].fidelities["story_map"]).not_to(be(self.second[0].fidelities["story_map"]))
+
+        with it("should give each reader's fidelity the files it writes as its own"):
+            expect(self.first[0].fidelities["story_map"].outputs).not_to(be(self.second[0].fidelities["story_map"].outputs))
+
+        with it("should read each practice's document from one parse of its file as it is now"):
+            expect(self.first[0].document).to(be(self.second[0].document))
+
         with it("should leave one reader's fidelity format as it was when the other's changes"):
             self.first[0].fidelities["story_map"].format = "drawio"
             expect(self.second[0].fidelities["story_map"].format).not_to(equal("drawio"))

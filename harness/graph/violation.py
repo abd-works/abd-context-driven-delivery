@@ -154,6 +154,24 @@ class Violation:
     def end_line(self) -> int | None:
         return int(self._location.end_line) if self._location.end_line else self.line
 
+    def moved(self, held: Source, now: Source) -> Violation:
+        """This violation where it stands once the node it was found on moved from held to now, as a refresh reads a node
+        again below a line added above it: at the node's lines now when it stood at the node's lines, else at its lines in
+        the node's file as far on as the node's first line went; itself when the node did not move, or the violation
+        names lines of another file or none."""
+        if self.line is None or self._location.file != (held.file or ""):
+            return self
+        if (self.line, self.end_line) == (held.start_line, held.end_line):
+            lines = (now.start_line, now.end_line)
+        else:
+            shift = (now.start_line or 0) - (held.start_line or 0)
+            lines = (self.line + shift, (self.end_line or self.line) + shift)
+        if lines == (self.line, self.end_line):
+            return self
+        moved = copy.copy(self)
+        moved._location = Location(self._location.file, *lines)
+        return moved
+
     @property
     @data_field
     def message(self) -> str:
@@ -214,10 +232,11 @@ class Violation:
         return f"{self.subject}: {self._message}" if self.subject else self._message
 
     def is_under(self, prefixes: list[str]) -> bool:
-        """True when this violation's file is one of the path prefixes or sits under one."""
+        """True when this violation's file is one of the path prefixes or sits under one; every file sits under ``.``, the
+        top folder, as a check of the repository names it."""
         location = self.location.replace("\\", "/")
         folders = [prefix.replace("\\", "/").strip("/") for prefix in prefixes if str(prefix).strip()]
-        return any(location == folder or location.startswith(f"{folder}/") for folder in folders)
+        return any(folder == "." or location == folder or location.startswith(f"{folder}/") for folder in folders)
 
     def quoted_from(self, location: str, source: Source) -> Violation:
         """This violation named from location, with the lines around it to be quoted from the file source names when a

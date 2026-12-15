@@ -1,17 +1,21 @@
 """ConformsToSchema. The framework's own graph rule, which every practice checks on every graph build: content conforms
-to its schema, so every node has each relationship its schema type requires, up to the fidelity being worked.
+to its schema, so every node has each relationship its schema type requires, up to the fidelity being worked, and leads to
+one node by each relationship the schema lets lead to one.
 
 A practice's schema, with the schemas of the patterns its graph applies, says which relationships each of its types
-requires (*RequiredRelationship*, made by ``PracticeSchema.requirements``). The rule is on for every practice without a
+requires (*RequiredRelationship*, made by ``PracticeSchema.requirements``), and which lead to one node at most
+(*SingleRelationship*, made by ``PracticeSchema.limits``). The rule is on for every practice without a
 schema naming it in a ``rules:`` block: the graph's pattern overlays add it to the checks of every practice
 (``PatternOverlays.checks_of``), and the practice's schema gives it to every node type and gives it its prose.
 """
 
 from __future__ import annotations
 
+import weakref
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.graph.schema_edges import SchemaKey
@@ -21,6 +25,8 @@ from harness.guidance.rule import Rule
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.rule_context import RuleCheckContext
+    from harness.graph.rule_reach import ChangeSoFar
+    from harness.guidance.guidance import PracticeGuidance
 
 
 EXEMPT_FACT = "exempt_relationships"
@@ -29,16 +35,73 @@ EXEMPT_FACT = "exempt_relationships"
 
 
 @dataclass(frozen=True)
-class RequiredRelationship:
-    """One relationship a schema type requires of its nodes: the owner type, the field naming the relationship, the
-    node types it may lead to, the schema that requires it (``clean_engineering practice``, ``lern_domain_driven
-    pattern``), and the stage of the fidelity that creates the owner and the earliest target; a stage is none when no
-    schema says which fidelity creates the type."""
+class JudgedRelationship:
+    """One relationship a schema type gives its nodes, as the rule judges it: the owner type, the field naming the
+    relationship, the node types it may lead to, and the schema that writes it (``clean_engineering practice``,
+    ``lern_domain_driven pattern``)."""
 
     owner: SchemaKey
     field: str
     targets: tuple[str, ...]
     source: str
+
+    def findings(self, context: RuleCheckContext) -> list[Finding]:
+        """Each node of the owner type that breaks it (``fault_of``), with what it breaks; none when the graph cannot
+        judge it."""
+        if not self.judged_in(context):
+            return []
+        faults = ((node, self.fault_of(node, context)) for node in self.owners(context))
+        return [Finding(node, fault) for node, fault in faults if fault]
+
+    def judged_in(self, context: RuleCheckContext) -> bool:
+        """Whether the graph can judge it: some practice open in the graph names one of its target types. A link into a
+        practice the graph does not read, such as a step's invokes while the session has Clean Engineering off, has no
+        node to lead to, so it is left to the AI judge, as on a load of named files."""
+        return not context.read_node_types.isdisjoint(self.targets)
+
+    def owners(self, context: RuleCheckContext) -> list[Node]:
+        """The checked practice's nodes of the owner type, read as either of its node types; a step's phase key
+        (``when``) holds a ``Step`` only when the step is of that phase."""
+        return [node for node_type in self.owner.node_types for node in context.nodes(node_type) if self.owns(node)]
+
+    def owns(self, node: Node) -> bool:
+        """Whether node is of the owner type (``owners``)."""
+        phase = self.owner.phase
+        if node.type not in self.owner.node_types:
+            return False
+        return not phase or node.type != self.owner.node_type or node.get_fact("phase", "") == phase
+
+    def led_to(self, node: Node, context: RuleCheckContext) -> list[Node]:
+        """Each node of a target type an edge of the field leads node to, or, for a child list, node holds under any kind
+        its practice records it."""
+        linked = context.held_by(node) if NODE_TYPE_TABLES.is_child_list(self.field) else context.targets(node, self.field)
+        return [target for target in linked if target.type in self.targets]
+
+    def fault_of(self, node: Node, context: RuleCheckContext) -> str:
+        """What node breaks of this relationship, as a finding says it; empty when it breaks nothing."""
+        raise NotImplementedError
+
+
+@dataclass(frozen=True)
+class SingleRelationship(JudgedRelationship):
+    """One relationship a schema lets lead a node to one node at most."""
+
+    def fault_of(self, node: Node, context: RuleCheckContext) -> str:
+        """The nodes node leads to by this relationship when they are more than one; none otherwise."""
+        names = [target.name for target in {target.node_id: target for target in self.led_to(node, context)}.values()]
+        if len(names) < 2:
+            return ""
+        return (
+            f"{node.type} '{node.name}' leads by {self.field} to {len(names)} nodes, {', '.join(names[:-1])} and {names[-1]}, "
+            f"and the {self.source} schema lets it lead to one."
+        )
+
+
+@dataclass(frozen=True)
+class RequiredRelationship(JudgedRelationship):
+    """One relationship a schema type requires of its nodes, with the stage of the fidelity that creates the owner and
+    the earliest target; a stage is none when no schema says which fidelity creates the type."""
+
     owner_stage: int | None
     target_stage: int | None
 
@@ -52,26 +115,15 @@ class RequiredRelationship:
             return self.target_stage == self.owner_stage
         return self.target_stage <= current_stage
 
-    def judged_in(self, context: RuleCheckContext) -> bool:
-        """Whether the graph can judge it: some practice open in the graph names one of its target types. A link into a
-        practice the graph does not read, such as a step's invokes while the session has Clean Engineering off, has no
-        node to lead to, so it is left to the AI judge, as on a load of named files."""
-        return not context.read_node_types.isdisjoint(self.targets)
+    def is_asked_of(self, node: Node) -> bool:
+        """Whether node, one of the owner type, is held to it: its practice's reader names it on none that is not
+        (``EXEMPT_FACT``), such as an example in an area of the story map no model is written for."""
+        return self.field not in (node.get_fact(EXEMPT_FACT) or [])
 
-    def owners(self, context: RuleCheckContext) -> list[Node]:
-        """The checked practice's nodes of the owner type, read as either of its node types; a step's phase key
-        (``when``) holds a ``Step`` only when the step is of that phase."""
-        phase, general = self.owner.phase, self.owner.node_type
-        nodes = [node for node_type in self.owner.node_types for node in context.nodes(node_type)]
-        return [node for node in nodes if not phase or node.type != general or node.get_fact("phase", "") == phase]
-
-    def gap_on(self, node: Node, context: RuleCheckContext) -> str:
-        """What node lacks of this relationship: none when an edge of the field leads from it to a node of a target type,
-        or, for a child list, when it holds a node of a target type under any kind its practice records it."""
-        if self.field in (node.get_fact(EXEMPT_FACT) or []):
-            return ""
-        linked = context.held_by(node) if NODE_TYPE_TABLES.is_child_list(self.field) else context.targets(node, self.field)
-        if any(target.type in self.targets for target in linked):
+    def fault_of(self, node: Node, context: RuleCheckContext) -> str:
+        """What node lacks of this relationship: none when it is not held to it (``is_asked_of``), or leads to a node of a
+        target type (``led_to``)."""
+        if not self.is_asked_of(node) or self.led_to(node, context):
             return ""
         return (
             f"{node.type} '{node.name}' has no {self.field} relationship to {' | '.join(self.targets)}, "
@@ -80,7 +132,8 @@ class RequiredRelationship:
 
 
 class ConformsToSchema(PracticeGraphRule):
-    """Every node has each relationship its schema type requires, up to the fidelity its practice works at now."""
+    """Every node has each relationship its schema type requires, up to the fidelity its practice works at now, and leads
+    to one node by each its schema lets lead to one."""
 
     slug = "conforms-to-schema"
     rule = Rule(
@@ -89,28 +142,49 @@ class ConformsToSchema(PracticeGraphRule):
             "Content conforms to its schema: every node has each relationship its schema type requires, up to the "
             "fidelity being worked. It checks only what the schema requires (a field written `name?:` is optional) and "
             "only for the fidelities worked so far: a relationship whose target a later fidelity creates is not "
-            "required yet. Validate keeps only the findings inside the work's scope: the session's stories and "
+            "required yet. A relationship the schema writes alone, such as `root: entityRoot`, leads to one node, so a "
+            "node that leads to two by it is reported at every fidelity; one written as a list, such as "
+            "`consumers: [aggregate]`, leads to any number. Validate keeps only the findings inside the work's scope: the session's stories and "
             "everything under them, and the files the call names. It runs only on a graph that holds the session's whole "
             "working copy across its practices, so links across practices are judged; on a load of named files alone, "
             "or for a link into a practice the graph does not read (a step's invokes while Clean Engineering is off), "
             "the AI judge weighs them."
         ),
     )
+    # It reads the phase and exempt relationships of its practice's nodes and the ends of every edge they keep: an edge
+    # is kept on its parent's practice, so the edges leaving them are the practice's own.
+    reads = EarlierReads(frozenset({"phase", EXEMPT_FACT}), edge_kinds=None)
+
+    def __init__(self) -> None:
+        # What each practice was last checked against (``_checked_against``), by the practice, so a refresh after its
+        # fidelity, or the practices the graph holds, changed checks it again though no node did.
+        self._checked: weakref.WeakKeyDictionary[PracticeGuidance, tuple] = weakref.WeakKeyDictionary()
+
+    def changed_by(self, change: ChangeSoFar, practice: PracticeGuidance) -> bool:
+        """Whether a refresh changed what the check reads (``reads``), or what it last checked practice against."""
+        return self._checked.get(practice) != self._checked_against(practice) or super().changed_by(change, practice)
 
     def applies_to(self, node_type: str) -> bool:
         """Every node type: every type a schema names may require a relationship."""
         return True
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
-        """Each node missing a relationship its schema requires at the practice's current fidelity, with what it lacks."""
+        """Each node missing a relationship its schema requires at the practice's current fidelity, with what it lacks,
+        and each that leads to more nodes than the one its schema lets it."""
+        self._checked[context.practice] = self._checked_against(context.practice)
         if self._reads_only_named_files(context):
             return []
         schema = context.practice.reading.in_graph.rule_run.schema
-        stage = schema.current_stage
-        due = [requirement for requirement in schema.requirements if requirement.required_at(stage) and requirement.judged_in(context)]
-        found = ((node, requirement.gap_on(node, context)) for requirement in due for node in requirement.owners(context))
-        return [Finding(node, gap) for node, gap in found if gap]
+        return [finding for relationship in (*schema.requirements_due, *schema.limits) for finding in relationship.findings(context)]
 
+    def _checked_against(self, practice: PracticeGuidance) -> tuple:
+        """What the check judges practice against beside its nodes and edges: the stage of the fidelity it works at, which
+        relationships are due, whether the graph holds the whole working copy, and the practices it holds, whose types a
+        relationship can lead to."""
+        graph = practice.reading.graph
+        opened = frozenset(graph.practices.opened) if graph is not None else frozenset()
+        over_whole = graph is not None and graph.scope.over_whole
+        return practice.reading.in_graph.rule_run.schema.current_stage, over_whole, opened
 
     def _reads_only_named_files(self, context: RuleCheckContext) -> bool:
         """Whether the graph holds only the files a load named (`graph.load_files`), not the session's whole working

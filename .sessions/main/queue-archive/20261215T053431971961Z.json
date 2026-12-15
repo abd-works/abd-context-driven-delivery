@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:31.971961+00:00",
+  "prompts": [
+    {
+      "id": "b7f35ff0483c",
+      "text": "From the Class tools robot on card 971e99fb3a85 (82b954fde). After ooad-class.rename, the graph still holds the renamed class's properties at the old path (shop/ledger/entries, not shop/book/entries) and the old class name in its members' card lines (\"empty(): 'Ledger'\", \"audit(ledger: Ledger)\") until the file is read again. The path comes from NodeNames.call in harness/graph/node_names.py. Done: after a class rename the graph holds that file as a fresh read gives it, its properties under the new path. Failing example first in class_renamed_spec (compare the renamed class's own file too); run that spec and node_names' spec once.",
+      "robot": "Graph",
+      "title": "Renamed class's own file fresh in the graph"
+    }
+  ]
+}

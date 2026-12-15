@@ -131,10 +131,18 @@ class DesignCanvas:
         self._boards: Dict[str, CanvasBoard] = {}
         self._order: List[str] = []
         self._files: Dict[str, str] = {}
+        self._launch_board: Optional[str] = None
 
-    @property
-    def _launch_page(self) -> Optional[str]:
-        return self._pages[0]["id"] if self._pages else None
+    def launch_in_play(self, name: str) -> None:
+        """Open the canvas with artboard name filling the window in play mode, on its page. Claude Design opens this
+        view for an address it does not know, such as a link from outside the canvas naming a node, and passes that
+        address on to the canvas's page, so the artboard opened finds the node in play mode."""
+        self._launch_board = name
+
+    def _launch(self) -> dict:
+        if self._launch_board is not None:
+            return {"view": "focused", "page": self._boards[self._launch_board].get("page"), "file": self._launch_board}
+        return {"view": "canvas", "page": self._pages[0]["id"] if self._pages else None}
 
     def add_page(self, page_id: str, name: str) -> None:
         self._pages.append({"id": page_id, "name": name})
@@ -163,13 +171,22 @@ class DesignCanvas:
 
     def _canvas_json(self) -> str:
         layout = self.project.layout
-        pages = self._pages + [page for page in layout.get("pages", []) if page.get("id") not in {own["id"] for own in self._pages}]
-        added = {name: board for name, board in layout.get("boards", {}).items() if name not in self._boards and self.project.holds(name)}
+        kept = layout.get("boards", {})
+        # A board in a folder this render draws into, such as screens/, that it no longer draws is one it drew before
+        # for a screen now gone; a board people added elsewhere stays while the project holds its artboard.
+        drawn_into = {name.rsplit("/", 1)[0] for name in self._boards if "/" in name}
+        added = {name: board for name, board in kept.items()
+                 if name not in self._boards and self.project.holds(name) and not ("/" in name and name.rsplit("/", 1)[0] in drawn_into)}
+        # A page people added stays, unless every board it held is gone, as a screen's own page is once its screen is.
+        shown_on = {board.get("page") for board in {**self._boards, **added}.values()}
+        emptied = {board.get("page") for board in kept.values()} - shown_on
+        own = {page["id"] for page in self._pages}
+        pages = self._pages + [page for page in layout.get("pages", []) if page.get("id") not in own and page.get("id") not in emptied]
         return json.dumps({
             "v": 3,
             "createdOnFiles": {"v": 1, "at": FILES_CREATED_AT},
             "title": self.title,
-            "launch": {"view": "canvas", "page": self._launch_page},
+            "launch": self._launch(),
             "pages": pages,
             "boards": {**self._boards, **added},
             "order": self._order + list(added),

@@ -12,7 +12,7 @@ Rules for rendering and auditing UML class diagrams in Draw.io under clean engin
 - **Subclasses of one base fan out from one arrowhead.** Every subclass arrow ends at the middle of one side of its base, the side most of them face, so the base shows one arrowhead. A short stem leaves the arrowhead, and a straight line runs from the end of the stem to each subclass at whatever angle it lies, the standard UML tree. Each subclass still has its own arrow to the base, so the diagram reads back with every base.
 - **Colour shows the module.** A page holding two or more modules colours each card by its module, so a reader sees where a class lives without a tab per module.
 - **Labels name the relationship.** An arrow carries the property it stands for.
-- **One arrow per relationship.** A subclass restating its base's field draws no arrow, and two opposite arrows draw only the stronger. A class no field reaches gets one dashed arrow from its first use in an operation, so no card stands alone.
+- **One arrow per relationship.** A subclass restating its base's field draws no arrow, and two opposite arrows draw only the stronger. An arrow an earlier render drew stays while its class still says it, so drawing again takes off only what the model no longer says. Only a relationship, a dependency or a base the model writes draws an arrow; a class none reaches stands on its own.
 
 A good diagram comes from a good model: mark each relationship with `<< composition >>`, `<< aggregation >>`, or `<< association >>` and write `Derived : Base` on the class heading, because those are what draw the arrows.
 

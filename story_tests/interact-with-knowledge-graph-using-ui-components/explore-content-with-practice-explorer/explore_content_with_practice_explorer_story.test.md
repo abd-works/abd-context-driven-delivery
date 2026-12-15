@@ -7,13 +7,13 @@ section: body
 
 # Sub-epic: Explore Content With Practice Explorer
 
-Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md): the stories of what a node selected in the graph view opens in the file view. Their steps are in `switch-files-app-between-files-and-graph.story.shared.py`, replayed by that folder's domain and server specs.
+Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md): the stories of what a node selected in the Knowledge Graph app opens in the file view. Their steps are in `switch-files-app-between-files-and-graph.story.shared.py`, replayed by that folder's domain and server specs.
 
 ### Domain terms
 
 - ++Files app++ — the page beside the chat that lists the files a link names and shows the open ones in the source view (`harness/files_app/`).
-- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders, or the session's graph in the graph view.
-- ++graph view++ — the file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
+- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders.
+- ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's checkout and narrowed to the session's areas and its filters, apart from the File Explorer.
 - ++guidance selection++ — the stages, practices and format groups the session has selected, which the Files app's buttons and the chat bar's dots and chips show (`Session.guidance_selection`).
 - ++node++ — a class, operation, story or other element the session's graph reads from a file, with the lines it covers.
 
@@ -46,6 +46,70 @@ Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](render-pra
 | ++Delete Ticket++ | story | story-map.md | 315 to 319 |
 | ++Clean Engineering++ | practice root | none | none |
 
+## Story: Display Node In Practice Explorer From Explorer Selection
+
+A node selected in one explorer is displayed in the practice explorer of its practice, opened with its children, so opening a node of another practice is a practice explorer following the selection rather than a box drawn in the explorer the person is in. Replaces See Node Edges And Facts, which had no text and no scenarios.
+
+### Domain terms
+
+- [pane](../../../harness/panes/.context/panes-model.md#pane): one UI under the guidance panel; the parent puts the node a person selects on the session, and a synced pane follows it.
+- selection path: the node selected and the path to it, which the session keeps (`Session.select`, `SelectionPath`).
+- Story Explorer: the Stories pane showing the story hierarchy; Class Explorer: the Clean Engineering pane showing classes as boxes with their operations and properties.
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.sessions/graph-fixes/story-map-redundancy-analysis.md` | opening a class or any node is a practice explorer opened from an edge in another explorer; there are no class boxes; See Node Edges And Facts goes into this story |
+| `.context/main-sketch.md`, Follow The Parent In The Story Explorer | the Knowledge Graph as parent, the Story Explorer synced: selecting the scenario Add One Book selects it in the Story Explorer, open with its steps |
+| `.context/main-sketch.md`, Select A Story In The Story Editor | a card selected in the Story Editor moves the other panes, not the chat: the Story Explorer selects the story and opens its scenarios, the Content Viewer opens the story map at its line, and no open_file is sent to the chat |
+| `.context/main-sketch.md`, StoryExplorerView | draws no class boxes: a step's term selects its class, and the Class Explorer, synced, opens it |
+| `harness/panes/.context/panes-model.md`, Pane.follow | a synced pane selects and opens, with all its children, the deepest node of its practice on the session's selection path |
+
+#### Scenario: A scenario selected in the Knowledge Graph Explorer is displayed in the Story Explorer
+
+*Given* the Knowledge Graph Explorer is the parent and the Story Explorer is synced
+*When* the Person selects the scenario *Add One Book* of *Add Book To Cart* in the Knowledge Graph Explorer
+
+```realization
+pane.select(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+  -> Session.select(path)
+storyExplorer.follow()
+```
+
+*Then* the Story Explorer shows *Add One Book* selected, open with its steps
+
+#### Scenario: A story card selected in the Story Editor is displayed in the Story Explorer and the Content Viewer
+
+*Given* the Story Editor is the parent, and the Story Explorer and the Content Viewer are synced
+*When* the Person selects the story card *Add Book To Cart*
+
+```realization
+pane.select(SelectionPath(stories, Sell Books, Add Book To Cart))
+  -> Session.select(path)
+storyExplorer.follow()
+contentViewer.follow()
+```
+
+*Then* the Story Explorer shows *Add Book To Cart* selected, open with its scenarios
+*And* the Content Viewer shows the story map at the line of *Add Book To Cart*
+*But* no open file request is sent to the chat
+
+#### Scenario: A class a step names is displayed in the Class Explorer, not drawn as a box in the Story Explorer
+
+*Given* the Story Explorer is the parent and the Class Explorer is synced
+*And* the step *the cart holds one book* names the class *Cart*
+*When* the Person selects *Cart* in that step in the Story Explorer
+
+```realization
+pane.select(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book, the cart holds one book, names, Cart))
+  -> Session.select(path)
+classExplorer.follow()
+```
+
+*Then* the Class Explorer shows the class *Cart* selected, open with its operations and properties
+*But* the Story Explorer draws no class box for *Cart*
+
 ## Story: Open Several Files From Graph Nodes
 
 ### Evidence
@@ -56,22 +120,16 @@ Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](render-pra
 
 #### Scenario: Selecting a node opens its file
 
-*Given* the Files app shows checkout-flow's graph  
+*Given* the Knowledge Graph app shows checkout-flow's graph  
   *But* no file is open  
 *When* the Person selects Ticket.activate  
 *Then* ticket.py opens in the source view at lines 460 to 465
-
-##### Example: another project
-
-*Given* the Files app is opened on ++another project++ and shows checkout-flow's graph, whose class Ticket defines delete  
-*When* the Person selects Ticket.delete  
-*Then* that project's ticket.py opens in the source view, not the CDD checkout's
 
 #### Scenario: Selecting a node whose file has moved says so
 
 Found on 2026-11-19 (exploratory testing, pixel-08): a node whose file was moved or deleted after the graph was read answered no lines, as a node read from no lines does, so the selection did nothing and the file of the node selected before stayed on show with no word that this node's source was gone. Acceptance test: `space/session/session_graph_spec.py`.
 
-*Given* the graph view shows the class Ticket, read from *ticket.py*, and *ticket.py* was moved on disk since the graph was read
+*Given* the Knowledge Graph app shows the class Ticket, read from *ticket.py*, and *ticket.py* was moved on disk since the graph was read
 *When* the Person selects Ticket
 *Then* the Files app says Ticket did not open because nothing is at *ticket.py*, naming the file
 *And* the node selected before stays selected, with its own file on show
@@ -80,13 +138,13 @@ Found on 2026-11-19 (exploratory testing, pixel-08): a node whose file was moved
 
 Round 3 of exploratory testing (r3-lens-07): a file a chat changed after the graph was read kept its nodes' old line numbers, so the lines of another member were marked in the new text and the selected one stayed folded. Acceptance test: `space/session/session_graph_spec.py`.
 
-*Given* the graph view shows Ticket.close, read from lines 5 to 6 of *ticket.py*, and two lines were added at the top of *ticket.py* since the graph was read
+*Given* the Knowledge Graph app shows Ticket.close, read from lines 5 to 6 of *ticket.py*, and two lines were added at the top of *ticket.py* since the graph was read
 *When* the Person selects Ticket.close
 *Then* *ticket.py* opens at lines 7 to 8, where Ticket.close is now
 
 #### Scenario: Selecting nodes in two files opens both files
 
-*Given* the Files app shows checkout-flow's graph, with Ticket.activate selected and ticket.py open  
+*Given* the Knowledge Graph app shows checkout-flow's graph, with Ticket.activate selected and ticket.py open  
 *When* the Person also selects Board.reread  
 *Then* ticket.py and board.py are both open in the source view
 
@@ -104,7 +162,7 @@ Requested by the person on 2026-11-16: each of several open files collapses and 
 
 #### Scenario: Selecting a folder's node opens every listed file below it
 
-*Given* the Files app shows checkout-flow's graph  
+*Given* the Knowledge Graph app shows checkout-flow's graph  
 *When* the Person selects the Clean Engineering root, which no file's lines hold  
 *Then* ticket.py opens in the source view  
   *And* board.py opens below it at lines 104 to 397, the lines Board covers
@@ -113,7 +171,72 @@ Requested by the person on 2026-11-16: each of several open files collapses and 
 
 Round 3 of exploratory testing (r3-lens-01): a package, a module or an aggregate is read from a folder, and the refusal for a file moved since the graph was read took the folder for a file that is gone, so every folder node failed to open. Acceptance test: `space/session/session_graph_spec.py`.
 
-*Given* the Files app shows checkout-flow's graph, whose package kanban is the folder holding ticket.py and board.py  
+*Given* the Knowledge Graph app shows checkout-flow's graph, whose package kanban is the folder holding ticket.py and board.py  
 *When* the Person selects the package kanban  
 *Then* ticket.py and board.py both open, each at the lines of the class it holds  
   *But* a package whose folder was moved since the graph was read is refused, naming the folder
+
+#### Scenario: Selecting a node of another project opens that project's file
+
+*Given* the Knowledge Graph app is opened on ++another project++ and shows checkout-flow's graph, whose class Ticket defines delete
+*When* the Person selects Ticket.delete
+*Then* that project's ticket.py opens in the source view, not the CDD checkout's
+
+## Story: Keep Open Nodes On The Pane
+
+Increment 3 sketch, 2026-12-09: what a person opens or folds in a pane is kept on the pane, not in the page.
+
+#### Scenario: A pane remembers the nodes open in it
+
+*Given* the epic *Sell Books* is closed in the Knowledge Graph Explorer
+*When* the Person opens it
+*And* the Person reloads the pane
+
+```realization
+pane.open_node(SelectionPath(stories, Sell Books))
+```
+
+*Then* *Sell Books* is still open in the Knowledge Graph Explorer
+*And* it stays as it was in the File Explorer
+
+#### Scenario: A lane folded in the Story Editor stays folded
+
+*Given* the epic *Sell Books* is open in the Story Editor
+*When* the Person folds it
+
+```realization
+pane.close_node(SelectionPath(stories, Sell Books))
+```
+
+*Then* the lane shows folded
+*And* a reloaded Story Editor shows it folded
+*But* nothing is kept in the page's localStorage
+
+## Story: Walk The Increment Tree
+
+#### Scenario: The increments are their own view down the increment tree
+
+Increment 3 sketch, 2026-12-09: "Increment is another view that goes down the increment tree".
+
+*Given* the thin slice holds *Increment 3* with the story *Add Book To Cart*
+*And* the guidance panel has the Specification stage selected
+*When* the Person opens the increment view
+
+```realization
+trees = pane.trees()
+```
+
+*Then* it shows *Increment 3*, its stories, and under them their scenarios
+
+#### Scenario: Scenarios leave the increment tree with the Specification stage
+
+*Given* the increment view shows *Increment 3* with its stories and their scenarios
+*When* the Person turns the Specification stage off in the guidance panel
+
+```realization
+guidanceSelection.toggle("specification")
+trees = pane.trees()
+```
+
+*Then* the increment view shows *Increment 3* and its stories
+*But* no scenario

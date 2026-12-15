@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T06:35:13.993205+00:00",
+  "prompts": [
+    {
+      "id": "a6b03b58ba94",
+      "text": "graph.batch of 16 edits took 30.01 s and is still running; its limit is 3 s. What slowed it: the work of graph.batch itself. It passed this limit 13 times, at worst 30.01 s since the cdd server started. It ran Python for 25.2 s of 30.0 s. Running beside it: links owed, linking the practices an edit's read left to what it read (ran Python for 0.0 s). Its thread stood in: content_hash (harness/graph/graph_manifest.py:49) < FileKey.keeps_as_is (harness/graph/graph_manifest.py:148) < GraphReads.holds_path_as_read.<locals>.<genexpr> (harness/graph/graph_reads.py:381) < GraphReads.holds_path_as_read (harness/graph/graph_reads.py:381) < PersistentNode._refused_before_waiting (harness/graph/persistent_node.py:413) < PersistentNode.load (harness/graph/persistent_node.py:398) < ToolSubjectLoader.given_the_call.<locals>.on_the_call (harness/agent_tools/agent_tools.py:833) < _OperationOnSubject._body.<locals>.on_subject (harness/agent_tools/agent_tools.py:905). Server process 55404. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-20-node-edits-is-answered-with-its-files-written/step-3, for dataset cdd-stories-250-node-scenarios-file. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: the work of graph.batch itself"
+    }
+  ]
+}

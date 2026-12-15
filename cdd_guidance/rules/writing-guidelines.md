@@ -44,3 +44,6 @@ do not use AI jargon in place of actual meaningfully specific domain terms. you 
 - hydrate
 - hosts (never for Guidance, a toolset, an operation, a tool, or instructions; MCP host and hook server keep those names) ; unless specfically appropriate
 update this list whenever I say this word is banned.
+
+**Reports and metrics**
+Name every metric in full plain English, never by its abbreviation (CCN, WMC, CBO, RFC, LCOM4, SCC): say "how many other classes a class depends on", not "CBO", so the reader knows what the number means. Put the established name in brackets once, in a definition. In a trend table, mark each change as better, worse or about the same with a colour, so direction is seen without reading the numbers.

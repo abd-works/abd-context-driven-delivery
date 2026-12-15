@@ -46,6 +46,8 @@
   --card-min-w:  1px;
   --card-radius: var(--radius-md);
   --row-gap:     6px;
+  /* The buttons at the left of each row: one 20px button wide, with 2px around it. */
+  --row-buttons-width: 24px;
   --toolbar-bg:  rgba(246,245,243,0.92);
 }
 
@@ -187,6 +189,14 @@ body {
 }
 .mode-switch button.active { background: var(--accent); color: #0B0B0B; }
 .mode-switch button:not(.active):hover { color: var(--text); }
+
+/* One badge per format: green caught up, yellow behind, red failed, grey off. */
+.mode-switch button.format-badge { display: inline-flex; align-items: center; gap: 4px; color: #0B0B0B; }
+.mode-switch button.format-badge.caught-up { background: var(--success); }
+.mode-switch button.format-badge.behind    { background: var(--warning); }
+.mode-switch button.format-badge.failed    { background: var(--error); color: #FFFFFF; }
+.mode-switch button.format-badge.off       { background: none; color: var(--muted); border: 1px dashed var(--border); }
+.format-behind { font-weight: 700; }
 
 /* Drag handles — shared affordance for every reorderable row (Epic/SubEpic/Story/
    Scenario/Step/Example row). Whole row is draggable; handle glyph is the visual cue. */
@@ -536,6 +546,23 @@ body {
 .story-card-header .type-label-row {
   /* first row - centered type label with rule, icons on sides */
 }
+
+/* The story's actor, above its name, as the heading writes it before the arrow: small and muted, typed into in place. */
+.story-actor-input {
+  order: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs, 11px);
+  font-style: italic;
+  color: var(--text-muted, var(--text));
+  padding: 0;
+  margin-bottom: 2px;
+  width: 100%;
+}
+.story-actor-input::placeholder { opacity: 0.4; }
+.story-actor-input:focus { color: var(--text); }
 
 .story-name-input {
   order: 1;                   /* second row - takes remaining space */
@@ -939,10 +966,12 @@ body {
 
 /* A lane's controls sit at its left, beside its drag handle and type, where a story card's sit, so a lane wider
    than the screen still shows them. */
+/* They stop to the right of the row buttons, which stay at the canvas's left edge above them, so a scrolled lane's fold
+   button is never under those buttons. */
 .epic-lane .type-label-left,
 .sub-epic-lane .type-label-left {
   position: sticky;
-  left: var(--space-sm);
+  left: calc(var(--row-buttons-width) + var(--space-sm));
 }
 
 .add-node-popover {
@@ -983,16 +1012,24 @@ body {
   cursor: default;
 }
 
-.add-node-popover-input {
-  border: 1px solid var(--border);
+/* Delete's question beside a button near the window's left edge, which leftwards would run off the window. */
+.remove-node-question.opens-rightwards {
+  left: 0;
+  right: auto;
+}
+
+/* A new node's name field, on its card where the add put it: outlined, so the person sees where to type its name. */
+.new-node-name,
+.new-node-name.story-name-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  border: 1px solid var(--accent-soft);
   border-radius: var(--radius-sm);
   padding: 3px 6px;
-  min-width: 24ch;
-  max-width: 48ch;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--text);
   background: var(--surface);
+  pointer-events: auto;
+  cursor: text;
 }
 /* ── 13. Inline save controls ────────────────────────────── */
 .inline-controls {
@@ -1281,6 +1318,14 @@ body {
 }
 
 .status-dot.fixing { background: var(--warning); }
+
+/* What a long load or save is doing: a quiet band, not a failure, its step and how long it has run in the page's
+   monospace so the seconds do not shift the text as they count. */
+.edit-failure.wait-shown {
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
 .status-dot.fixed { background: var(--success, #28a745); }
 
 .failure-band-text {
@@ -1342,11 +1387,14 @@ body {
 /* The buttons at the left of a row collapse and expand every card in it, and for epics and sub-epics show every
    description. They stay at the left edge as the canvas scrolls along; the epic and sub-epic rows' stay at the top with
    their row, and a story row's scroll under them. */
+/* The column holding them is exactly their width, --row-buttons-width, so the lanes begin right beside them. */
 .row-buttons {
   position: sticky;
   left: 0;
   top: 0;
   z-index: 21;
+  box-sizing: border-box;
+  width: var(--row-buttons-width);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1356,6 +1404,32 @@ body {
 .sub-epic-row-buttons { top: calc(var(--epic-row-height, 0px) + var(--row-gap)); }
 .nested-sub-epic-row-buttons { position: sticky; top: auto; z-index: 5; align-self: start; }
 .story-row-buttons { position: sticky; top: auto; z-index: 5; align-self: start; }
+/* Unassigned, unfolded in Increment View, stays in view under the epic and sub-epic rows as the map scrolls down, its
+   name bar above its cards, so a story can be dropped on it from any increment below; the increments scroll under it,
+   and its drop band, on the page's background, hides them behind its cards. */
+.unassigned-lane {
+  --unassigned-top: calc(var(--epic-row-height, 0px) + var(--sub-epic-row-height, 0px) + 2 * var(--row-gap));
+  position: sticky;
+  top: var(--unassigned-top);
+  z-index: 16;
+  background: var(--bg);
+}
+.increment-cards-dropzone.unassigned-lane,
+.story-cell.unassigned-lane,
+.empty-parent-dropzone.unassigned-lane,
+.row-buttons.unassigned-lane {
+  top: calc(var(--unassigned-top) + var(--unassigned-bar-height, 0px) + var(--row-gap));
+}
+/* The drop band also covers the gap above it, so nothing scrolling under shows between the name bar and the cards. */
+.increment-cards-dropzone.unassigned-lane { z-index: 15; box-shadow: 0 calc(-1 * var(--row-gap)) 0 var(--bg); }
+.story-cell.unassigned-lane, .empty-parent-dropzone.unassigned-lane { z-index: 17; background: transparent; }
+.row-buttons.unassigned-lane { z-index: 18; }
+/* A card's open question, such as Delete's, is drawn above every other card and lane: a neighbouring card, lifted as
+   the pointer passes over it, would otherwise cover the question's Delete and take the click. */
+.story-cell:has(.add-node-popover-card) { z-index: 22; }
+/* A story held over it still lights it, on a background nothing shows through. */
+.increment-row.unassigned-lane.drag-over,
+.increment-cards-dropzone.unassigned-lane.drag-over { background: linear-gradient(var(--accent-dim), var(--accent-dim)), var(--bg); }
 .col-resize {
   position: absolute;
   top: 0;
@@ -1380,12 +1454,14 @@ body {
 .story-cell.clipped { min-width: 0; overflow: hidden; }
 .story-cell.clipped .story-card { min-width: 0; max-width: 100%; width: auto; }
 .hug-titles .story-cell { contain: inline-size; }
+/* A story a folded increment hides keeps its column a card wide, so folding never moves the map sideways. */
+.folded-story-width { width: var(--story-width); height: 0; pointer-events: none; }
 
 /* An epic's or sub-epic's name stays in view while the canvas scrolls along a wide lane, so a lane never shows only
    its type label. */
 .epic-lane .node-label, .sub-epic-lane .node-label {
   position: sticky;
-  left: var(--space-sm);
+  left: calc(var(--row-buttons-width) + var(--space-sm));
   align-self: flex-start;
   max-width: 100%;
 }

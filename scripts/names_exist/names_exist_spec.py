@@ -7,15 +7,15 @@ names_exist_heavy_spec.py.
 """
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
-from expects import be_empty, equal, expect, raise_error
+from expects import be_a, be_empty, equal, expect
 from mamba import after, before, description, it
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from names_exist import MissingName, PythonNames, RuffDidNotRun  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _FILES = {
     "holder.py": "from contextvars import ContextVar\n\n\n@contextmanager\ndef answering():\n    yield ContextVar('call')\n",
@@ -39,7 +39,7 @@ def _found_in(spec, file: str) -> list[MissingName]:
 
 with description("the names a repository's Python code uses"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="names-exist-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="names-exist-"))
         for name, text in _FILES.items():
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(text, encoding="utf-8")
@@ -87,13 +87,18 @@ with description("the names a repository's Python code uses"):
 
 with description("a names check run where ruff does not run, as in a Python without ruff installed"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="names-exist-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="names-exist-"))
         (self.root / "holder.py").write_text(_FILES["holder.py"], encoding="utf-8")
         not_ruff = (sys.executable, "-c", "import sys; sys.exit(1)")
-        self.check = PythonNames(self.root, ["holder.py"], reads_outside=False, ruff=not_ruff)
+        # The check starts a Python process in place of ruff, 80-90 ms on Windows, so it runs once here, as the check of
+        # the subject above does, and the example reads what it answered.
+        try:
+            self.answer = PythonNames(self.root, ["holder.py"], reads_outside=False, ruff=not_ruff).undefined_names()
+        except RuffDidNotRun as refusal:
+            self.answer = refusal
 
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
     with it("should refuse, naming the extra to install, rather than find no undefined name"):
-        expect(lambda: self.check.undefined_names()).to(raise_error(RuffDidNotRun))
+        expect(self.answer).to(be_a(RuffDidNotRun))

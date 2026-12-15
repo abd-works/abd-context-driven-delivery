@@ -2,18 +2,18 @@
 is refused; a holder that claims again keeps the file until its first claim is given back."""
 import os
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.process.lock_file import LockFile, LockFileHeld
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a lock file") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="lock-file-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="lock-file-"))
         self.path = self.folder / "start.lock"
         self.lock = LockFile(self.path, wait_seconds=0)
         self.second = LockFile(self.path, wait_seconds=0)

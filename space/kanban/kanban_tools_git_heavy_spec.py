@@ -5,7 +5,6 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 from unittest.mock import patch
@@ -21,10 +20,11 @@ from harness.chat.chat import CHAT_GONE_SECONDS, Chat  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
 from space.repo.repo import Branch, Repo  # noqa: E402
 from space.session import Sessions  # noqa: E402
-from space.kanban.progress_cache import PROGRESS_CACHE_FILE  # noqa: E402
+from space.repo.cdd_written import PROGRESS_CACHE_FILE  # noqa: E402
 
 from space.kanban.board_tools_examples import ProjectTools  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The session records with nothing left off origin's main: none uncommitted, none unpushed.
 SAVED = {"uncommitted": "", "unpushed": ""}
@@ -50,8 +50,8 @@ class LiveChats:
     their own, where a chat's title is read. Both folders are throwaway ones of their own."""
 
     def __init__(self) -> None:
-        self.chats = Path(tempfile.mkdtemp(prefix="kanban-chats-"))
-        self.claude_config = Path(tempfile.mkdtemp(prefix="kanban-claude-config-"))
+        self.chats = Path(SPEC_FOLDERS.made(prefix="kanban-chats-"))
+        self.claude_config = Path(SPEC_FOLDERS.made(prefix="kanban-claude-config-"))
         self._prior = {name: os.environ.get(name) for name in ("CDD_CHATS_FOLDER", "CLAUDE_CONFIG_DIR")}
         os.environ["CDD_CHATS_FOLDER"] = str(self.chats)
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.claude_config)
@@ -149,7 +149,7 @@ with description("the board tools") as self:
         # Every ticket's record is kept on main: each change a tool makes to one is committed there and pushed at once.
         with context("with main pushed to an origin"):
             with before.each:
-                self.origin = Path(tempfile.mkdtemp(prefix="kanban-origin-"))
+                self.origin = Path(SPEC_FOLDERS.made(prefix="kanban-origin-"))
                 subprocess.run(["git", "init", "-q", "--bare", str(self.origin)], check=True)
                 subprocess.run(["git", "remote", "add", "origin", str(self.origin)], cwd=self.project.root, check=True)
                 subprocess.run(["git", "push", "-q", "-u", "origin", "main"], cwd=self.project.root, check=True)

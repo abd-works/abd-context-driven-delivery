@@ -1,0 +1,89 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:05:46.273239+00:00",
+  "prompts": [
+    {
+      "id": "2463e4ae1aea",
+      "text": "Stories: a story's domain terms, evidence, notes and front matter, and several actors; an epic's estimate; backgrounds (new, change a given, remove) on a story or scenario; a scenario back from an outline; a step's actor; an increment's retires and the order of its stories. Each written in every format that holds the node (NodeToolCoverage.formats_of): the story map and thin slice markdown, drawio and whiteboard for an epic, a story and an increment; the scenarios file and the story test code for a background, a scenario and a step, which no drawing holds. Failing specs first.",
+      "steps": [
+        {
+          "text": "HANDED OVER at the start, no file written, nothing uncommitted: the robot's context was past half full after card 277f7e1f10eb. Only looked up where things are; no design is made.\nOrder from the lead, 2026-12-14: do now the half that does not wait for the Guidance robot (beaf0683a530): each fact and child this card names is read from and written to every format that holds it, in the Stories practice's own files, a failing example on the Bookshop fixture first for each. Leave the tools (editable_fields, editable_links, child_kinds, movable_under, the one add) until the lead says Guidance's first part is on main. Do not edit harness/graph or harness/guidance. Commit --only and push each finished fact on its own. Run nothing over a minute; add cases to fixtures/bookshop_project.py and fixtures/bookshop, no project or loader of your own, one setup for many checks.\nWhere to look, under cdd_guidance/practices/stories/model:\n- schema.yaml lines 21 to 88 hold the facts: estimate, retires, domain_terms, evidence, front_matter, background.\n- story_map.py holds the edits to follow: Step.rename and edit_keyword (1230, 1241), Scenario.make_outline (1705), Story.change_actor and change_kind (2224, 2234; change_actor takes one actor), Increment.add_story and remove_story (1119, 1131), StoryNode.rendered_on and rendered_in_code (496, 506).\n- Writers: markdown/nodes.py (estimate 515 to 521, front matter 371), markdown/map_reading.py, markdown/increment_node_lines.py, markdown/scenario_node_lines.py (rendered_over), story_test_blocks.py (rendered_over), diagram_story_map.py (estimate_label 456). Reader of a story's comment in code (actor, kind, domain terms, evidence, front matter): code_story_map.py 275 to 290.\n- Specs to follow: story_map_edits_spec.py (401 examples, about 40 s), scenario_outline_edits_spec.py, merged_line_edits_spec.py.\n- What is missing, by fact and format: .sessions/main/node-tool-coverage.md, lines 94 to 127.\nNext: take one fact at a time, starting with the epic's estimate (it has a reader and writers in markdown and drawings already), and check read, write and read again in each format NodeToolCoverage.formats_of names for it. Step 5, the note after a scenario's steps, is also a fact in the scenarios file and needs no tool to be read and written.",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing specs for each",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build them on the base operations",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "A scenario's note written after its steps has no tool, found on card 2c8f831bb29d (session main, branch main, at commit d66408858 with the Session robot's changes uncommitted). Three calls of scenario.edit_description, each with file \"story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md\" and description \"Test: `space/kanban/app/src/kanban/ticket/areas-client.spec.ts`.\", and read_path \"move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/choose-ticket-workpath-and-areas/\" followed by (1) \"show-a-ticket-s-three-areas\", (2) \"add-a-node-to-an-area\", (3) \"take-a-node-out-of-an-area\". Each answered the scenario with the new description_text, and wrote it under the scenario's heading; the quoted note after the steps, \"> Requested 2026-12-14, not built yet ...\", stayed, and description_text does not hold it. Give that note a tool, then take these three notes out with it: all three scenarios are built (644617e22).",
+          "state": "pending",
+          "title": "A note after a scenario's steps can be changed and removed by a tool",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ]
+          }
+        }
+      ],
+      "is_done": false,
+      "robot": "Stories",
+      "title": "Every fact of a story, scenario and step has a tool"
+    }
+  ]
+}

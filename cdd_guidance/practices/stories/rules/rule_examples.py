@@ -32,8 +32,8 @@ def stories_fixture(folder: Path) -> RuleFixture:
 
 
 def stories_example_pair(slug: str) -> RulePair:
-    """The rule's example: the story tests of its faulty folder and of its repaired one, each read into a graph. A spec
-    reads it once and checks it in its example, since reading the two folders is most of the time a check takes."""
+    """The rule of slug with its example's faulty and repaired folders, each read as a live load reads it; a spec whose
+    reads are too slow for one example makes the pair in its before.all and checks it in the example."""
     root = _EXAMPLES / slug
     return RulePair(BY_SLUG[slug], stories_fixture(root / "faulty"), stories_fixture(root / "repaired"))
 
@@ -98,6 +98,12 @@ def _story_test(given: str, when: str, then: str) -> dict[str, str]:
     return {"story-map.md": _TAKE_ORDERS_MAP, _STORY_TEST_FILE: test}
 
 
+# What the steps of that story test run, and how the scenario it tests says them.
+_ORDER_PLACED = ("basket = Basket()", "order = basket.place()", "expect(order.lines).to(have_len(1))")
+_EMPTY_BASKET_GIVEN = "*Given* a Customer with an empty basket"
+_ONE_BOOK_STEPS = ("*When* the Customer places an order for one book", "*Then* the order holds one line")
+
+
 def _steps_scenario(name: str, *steps: str) -> str:
     """A scenario of the given step lines, each already written with its keyword: ``*Given* a Customer``."""
     return f"#### Scenario: {name}\n\n" + "\n".join(steps) + "\n"
@@ -128,6 +134,24 @@ _CUSTOMER_ACTS = _steps_scenario("No profile before the account is verified", "*
     "*When* the **Customer** opens the profile page", "*Then* the page says the account is not verified yet")
 
 
+def _catalog_outline(*lines: str) -> str:
+    """An outline of the catalog, whose Then names a book and its place, with the given lines of its Examples table."""
+    return (
+        "#### Scenario Outline: See the catalog\n\n*Given* the shop sells the [book](domain-model.md#book) {book}\n"
+        "*When* the Customer opens the catalog\n*Then* the catalog shows {book} {position}\n\n#### Examples\n\n"
+        "| example | [book](domain-model.md#book) | position |\n|---|---|---|\n" + "\n".join(lines) + "\n"
+    )
+
+
+_LISTED_BOOKS = ("| Dune | ++Dune++ | first |", "| Emma | ++Emma++ | second |")
+# The withdrawn book is not shown at all, so its line leaves the Then's {position} empty; repaired, it is a scenario of
+# its own.
+_WITHDRAWN_IN_THE_OUTLINE = _catalog_outline(*_LISTED_BOOKS, "| Secret | ++Secret++ | |", "| Walden | ++Walden++ | last |")
+_WITHDRAWN_APART = _catalog_outline(*_LISTED_BOOKS, "| Walden | ++Walden++ | last |") + "\n" + _steps_scenario(
+    "A withdrawn book is not shown", "*Given* the shop has withdrawn the book ++Secret++",
+    "*When* the Customer opens the catalog", "*Then* the catalog does not show Secret")
+
+
 # A rule's failing files and its repaired files, written here where an example folder of story tests would say no more:
 # each side is a small story map, with a scenarios file or a story test where the rule reads one.
 FILE_PAIRS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
@@ -135,7 +159,10 @@ FILE_PAIRS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
         {"story-map.md": _map(("Take Orders", 2))},
         {"story-map.md": _map(("Take Orders", 2), ("Ship Orders", 2))},
     ),
-    "outline-requires-many-permutations": (_scenarios("Place Order", _outline(2)), _scenarios("Place Order", _outline(3))),
+    "outline-holds-examples-of-the-same-steps": (_scenarios("Place Order", _outline(1)), _scenarios("Place Order", _outline(2))),
+    "outline-examples-fill-every-placeholder": (
+        _scenarios("Place Order", _WITHDRAWN_IN_THE_OUTLINE), _scenarios("Place Order", _WITHDRAWN_APART),
+    ),
     "scenarios-name-a-story-on-the-map": (_scenarios("Refund Order", _scenario("Order one book")), _scenarios("Place Order", _scenario("Order one book"))),
     "when-holds-the-operation": (_scenarios("Place Order", _scenario("Order one book", when="…")), _scenarios("Place Order", _scenario("Order one book"))),
     "story-scenarios-at-most-seven": (
@@ -156,6 +183,11 @@ FILE_PAIRS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
     "code-steps-invoke-code": (
         _story_test("basket = Basket()", "pass", "expect(order.lines).to(have_len(1))"),
         _story_test("basket = Basket()", "order = basket.place()", "expect(order.lines).to(have_len(1))"),
+    ),
+    # A scenario whose Customer opens the catalog first, in a step its story test leaves out; repaired, both write the same.
+    "story-test-writes-its-scenarios-steps": (
+        {**_story_test(*_ORDER_PLACED), **_scenarios("Place Order", _steps_scenario("Order one book", _EMPTY_BASKET_GIVEN, "*When* the Customer opens the catalog", "*Then* the catalog lists each book", *_ONE_BOOK_STEPS))},
+        {**_story_test(*_ORDER_PLACED), **_scenarios("Place Order", _steps_scenario("Order one book", _EMPTY_BASKET_GIVEN, *_ONE_BOOK_STEPS))},
     ),
 }
 

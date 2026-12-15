@@ -13,6 +13,7 @@ import json
 import re
 import textwrap
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from cdd_guidance.practices.source_code import CodeLanguage, WrittenBlock, WrittenKey
@@ -56,6 +57,9 @@ class StoryFilePlace:
     stories: List[Story]
     epic_folder: str
     examples_folder: str
+    story_order: str = ""
+    """Where the first story comes on the story map, where epic is read from a scenarios file, which holds that story
+    alone and so says nothing of its place (*StoryTree* ``order_of``); empty where epic is the map's own."""
 
     @property
     def folder(self) -> str:
@@ -66,7 +70,7 @@ class StoryFilePlace:
     def orders(self) -> str:
         """Where the file comes among the story files of the map: its epic's order, then its first story's place
         among the epic's stories, so the files are read back in the map's order whatever their names."""
-        return f"{self.epic.order_path()}.{self.epic.stories.index(self.stories[0]) + 1}"
+        return self.story_order or f"{self.epic.order_path()}.{self.epic.stories.index(self.stories[0]) + 1}"
 
 
 def as_read(written: Optional[WrittenBlock], language: Optional[CodeLanguage], key: WrittenKey) -> Optional[WrittenBlock]:
@@ -74,13 +78,16 @@ def as_read(written: Optional[WrittenBlock], language: Optional[CodeLanguage], k
     return written if written is not None and written.is_in(language, key) else None
 
 
+def actor_lines(story: Story, prefix: str) -> List[str]:
+    """The line of the story's comment that names the actor it points from; none when it names no actor."""
+    actor = story.actor
+    return [f"{prefix}Actor: {actor}"] if actor else []
+
+
 def story_description(story: Story, prefix: str) -> List[str]:
     """The story's actor and, when it is not a user story, its kind, as the lines of its comment; the outline
     notations name a kind the same way, only when it is not user."""
-    lines: List[str] = []
-    actor = (story.actors[0] if story.actors else "").strip()
-    if actor:
-        lines.append(f"{prefix}Actor: {actor}")
+    lines = actor_lines(story, prefix)
     if story.story_type is not StoryType.USER:
         lines.append(f"{prefix}Kind: {StoryType(story.story_type).value}")
     return lines
@@ -169,6 +176,10 @@ class StoryWriting:
     def __init__(self, language: Optional[CodeLanguage]) -> None:
         self.language = language
 
+    def import_library_of(self, project: Path, folder: str) -> None:
+        """Have a story file written in folder, named from project's root, import the story-test helpers that project
+        keeps; a language whose story files import them by name alone has nothing to find."""
+
     heading_template: List[str] = []
     """The lines that open a new story file, from its epic's `name` and the file's `orders`."""
 
@@ -204,13 +215,24 @@ class StoryWriting:
     def story_open(self, story: "Story") -> List[str]:
         raise NotImplementedError(f"{type(self).__name__} must spell story_open")
 
+    def scenario_block(self, scenario: "Scenario", indent: str) -> List[str]:
+        """The lines scenario is written as at indent: its opening, and each of its steps under it."""
+        return self._scenario_lines(scenario, indent)
+
+    def step_block(self, step: "Step", indent: str) -> List[str]:
+        """The lines step is written as at indent on its own, as a scenario's step or as an And or But chained onto a
+        step: its opening and its body."""
+        lines = self._and_lines(step, indent) if step.continuation else self._own_step_lines(self._verb(step), step, indent)
+        lines[-1] += self.statement_end
+        return lines
+
     def story_background_lines(self, background: "Background") -> List[str]:
         return []
 
     def scenario_background_lines(self, background: "Background", indent: str) -> List[str]:
         return []
 
-    def _quoted(self, text: str) -> str:
+    def quoted(self, text: str) -> str:
         """text as a quoted name in this language, its backslashes and quotes escaped."""
         mark = self.quote_mark
         return mark + re.sub(r"[\\" + mark + "]", lambda found: "\\" + found.group(0), text) + mark
@@ -240,14 +262,19 @@ class StoryWriting:
     def _step_lines(self, clause: StepClause, indent: str) -> List[str]:
         """One step and the steps chained onto it, each with its body. A body not written yet gets the placeholder."""
         step = clause.step
-        lines = [self._step_open(clause.verb, step, indent)] + self._body_lines(step, indent + self.language.indent)
-        lines.extend(self._closing(self.step_closing, indent))
+        lines = self._own_step_lines(clause.verb, step, indent)
         for extra in [*step.ands, *clause.continuations]:
-            lines.append(self._and_open(extra, indent))
-            lines.extend(self._body_lines(extra, indent + self.language.indent * self.and_body_depth))
-            lines.extend(self._closing(self.and_closing, indent))
+            lines.extend(self._and_lines(extra, indent))
         lines[-1] += self.statement_end
         return lines
+
+    def _own_step_lines(self, verb: str, step: "Step", indent: str) -> List[str]:
+        """step opened with verb, with its body, and none of the steps chained onto it."""
+        return [self._step_open(verb, step, indent), *self._body_lines(step, indent + self.language.indent), *self._closing(self.step_closing, indent)]
+
+    def _and_lines(self, step: "Step", indent: str) -> List[str]:
+        """step, an And or But chained onto a step, opened with its verb, with its body."""
+        return [self._and_open(step, indent), *self._body_lines(step, indent + self.language.indent * self.and_body_depth), *self._closing(self.and_closing, indent)]
 
     def _is_as_read(self, node: "Story | Scenario") -> bool:
         return as_read(node.written, self.language, node.code_key) is not None
@@ -278,7 +305,7 @@ class StoryWriting:
         if written is not None:
             return written.lead + written.heading + written.inside + written.closing + written.close
         inner = indent + self.language.indent
-        opening = [self._filled(self.scenario_opening, indent=indent, name=self._quoted(scenario.name))]
+        opening = [self._filled(self.scenario_opening, indent=indent, name=self.quoted(scenario.name))]
         lines = list(opening)
         lines += scenario.setup.lines_in(self.language, inner, "")
         for background in own_backgrounds(scenario):
@@ -291,11 +318,11 @@ class StoryWriting:
         return lines + self._closing(self.scenario_closing, indent)
 
     def _step_open(self, verb: str, step: "Step", indent: str) -> str:
-        return self._filled(self.step_opening, indent=indent, verb=verb, text=self._quoted(step.text), callback=self._callback(step))
+        return self._filled(self.step_opening, indent=indent, verb=verb, text=self.quoted(step.text), callback=self._callback(step))
 
     def _and_open(self, step: "Step", indent: str) -> str:
         verb = self.and_verbs[1] if step.keyword == "But" else self.and_verbs[0]
-        return self._filled(self.and_opening, indent=indent, verb=verb, text=self._quoted(step.text), callback=self._callback(step))
+        return self._filled(self.and_opening, indent=indent, verb=verb, text=self.quoted(step.text), callback=self._callback(step))
 
     def _callback(self, step: "Step") -> str:
         """The opening of a step's callback in a language that writes one; async when its body awaits."""

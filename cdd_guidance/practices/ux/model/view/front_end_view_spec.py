@@ -135,6 +135,26 @@ with description("a front-end view written in TypeScript"):
         with it("should be as it was written, types and all"):
             expect(TypeScriptView().render(self.view)).to(equal(_TYPED))
 
+    with context("whose component is called by another name"):
+        with before.all:
+            self.renamed = TypeScriptView().render(self.view.component_renamed("CheckoutView", "PaymentView"))
+
+        with it("should declare the component by its new name"):
+            expect(self.renamed).to(contain("export function PaymentView({ cart, onPaid"))
+
+        with it("should change no other line, the screen's name in its comment and its attribute left as they are"):
+            changed = [(was, now) for was, now in zip(_TYPED.splitlines(), self.renamed.splitlines()) if was != now]
+            expect(changed).to(equal([(
+                'export function CheckoutView({ cart, onPaid, note = "Total: due" }: CheckoutProps): JSX.Element {',
+                'export function PaymentView({ cart, onPaid, note = "Total: due" }: CheckoutProps): JSX.Element {',
+            )]))
+
+        with it("should rename a tag that mounts it and an export of it as well"):
+            mounted = TypeScriptView().parse("export function CartView() {\n  return <p>Cart</p>;\n}\nexport const App = () => <CartView />;\nexport default CartView;\n")
+            expect(TypeScriptView().render(mounted.component_renamed("CartView", "BasketView"))).to(equal(
+                "export function BasketView() {\n  return <p>Cart</p>;\n}\nexport const App = () => <BasketView />;\nexport default BasketView;\n"
+            ))
+
     with context("whose component is an arrow function that takes its props whole"):
         with before.all:
             self.view = TypeScriptView().parse(_ARROW_VIEW)

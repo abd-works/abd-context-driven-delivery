@@ -1,7 +1,6 @@
 """Specs for finding the Claude Code chat process that started the cdd header helper."""
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -12,6 +11,7 @@ from expects import be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.process.claude_chat_process import ClaudeChatProcess, ClaudeSessionFileUnreadable
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 SHELL = 41
 CHAT = 42
@@ -35,7 +35,8 @@ class StandInProcessTree:
 
 with description("the Claude Code chat a header helper runs for"):
     with before.each:
-        self.config = Path(tempfile.mkdtemp())
+        self.made = SPEC_FOLDERS.since()
+        self.config = Path(SPEC_FOLDERS.made())
         self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
         (self.config / "sessions").mkdir()
@@ -45,6 +46,9 @@ with description("the Claude Code chat a header helper runs for"):
             os.environ.pop("CLAUDE_CONFIG_DIR", None)
         else:
             os.environ["CLAUDE_CONFIG_DIR"] = self.prior_config
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that Claude Code has recorded in its sessions folder"):
         with before.each:
@@ -65,7 +69,8 @@ with description("the Claude Code chat a header helper runs for"):
 
 with description("the session file Claude Code keeps for a chat process"):
     with before.each:
-        self.config = Path(tempfile.mkdtemp())
+        self.made = SPEC_FOLDERS.since()
+        self.config = Path(SPEC_FOLDERS.made())
         self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
         (self.config / "sessions").mkdir()
@@ -75,6 +80,9 @@ with description("the session file Claude Code keeps for a chat process"):
             os.environ.pop("CLAUDE_CONFIG_DIR", None)
         else:
             os.environ["CLAUDE_CONFIG_DIR"] = self.prior_config
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that holds text that is not JSON"):
         with before.each:

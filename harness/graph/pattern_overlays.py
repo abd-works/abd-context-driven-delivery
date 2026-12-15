@@ -37,6 +37,11 @@ class GraphOverlay:
     """Relationship kinds of the pattern's schema that place a node as a child in the explorer tree; every other kind is
     listed under its kind's name."""
 
+    writes_facts: frozenset[str] = frozenset()
+    """The facts the overlay writes on the practices' nodes, once every practice has read: a node a refresh read again
+    holds none of them until the overlay reads, so a refresh that compares a node read again with the node it replaces,
+    to tell whether a practice reading after it would link anything else (*PracticesReadAgain*), leaves them out."""
+
     def __init__(self, pattern: PracticeGuidance) -> None:
         self.pattern = pattern
         """The pattern's guidance, which owns this overlay; its rules give each of the overlay's graph rules its prose."""
@@ -56,9 +61,19 @@ class GraphOverlay:
     def read(self, graph: Graph) -> None:
         """Add this pattern's nodes and edges to the practices ``graph`` holds."""
 
+    def let_go_of(self, graph: Graph) -> None:
+        """Keep nothing of graph once its holder lets go of it while the overlay lives on, as a supplement's does with
+        the practices that hold it (``GraphPractices.let_go``); nothing for an overlay that keeps nothing from one read
+        to the next."""
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file this overlay's read of a graph of the folder root reads, as a practice names its own
         (``PracticeReading.candidate_files``), so a graph's manifest keys them; none for an overlay that reads none."""
+        return []
+
+    def code_files_of(self, node: Node) -> list[str]:
+        """The code files, named from the graph's folder, this pattern says make up node, such as the view of a screen;
+        none for a node the pattern writes no code for."""
         return []
 
     def adds_rules_to(self, node: Node) -> bool:

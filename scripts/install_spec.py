@@ -10,18 +10,21 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import before, description, it
+from mamba import after, before, description, it
 
 import harness.hooks  # noqa: F401 - registers the hook installation with the Installer, as the script does
 import harness.mcp.mcp_server  # noqa: F401 - registers the MCP server's installation with the Installer
 from harness.installation.json_file import JsonFileUnreadable
 from harness.mcp.cdd_home import CddHome
 from harness.process.claude_chat_process import claude_config_folder
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SCRIPT = Path(__file__).resolve().parent / "install.py"
 _spec = importlib.util.spec_from_file_location("cdd_install_script", _SCRIPT)
 install = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(install)
+# Every install registers CDD's apps first, so they are imported here, not timed as part of the first example that installs.
+install._registered_apps()
 
 
 class FakeServed:
@@ -29,9 +32,12 @@ class FakeServed:
 
     def __init__(self) -> None:
         self.updated = 0
+        # Whether each update kept the person's edits in the build served before.
+        self.kept_edits: list[bool] = []
 
-    def update(self) -> str:
+    def update(self, keeps_edits: bool = True) -> str:
         self.updated += 1
+        self.kept_edits.append(keeps_edits)
         return "running (pid 7, pinned C:/home/dev/runtime)"
 
 
@@ -58,11 +64,15 @@ class FakeInstaller:
     def __init__(self, is_claude_code: bool = True) -> None:
         self.layout = FakeLayout(is_claude_code)
 
+    def write_language_adapters(self) -> list[Path]:
+        """A pin writes the adapters before it switches, so its build takes them; this one writes none."""
+        return []
+
 
 with description("the cdd server's restart in an install from the latest release"):
     with before.each:
         self.server = FakeServer()
-        self.result = install._serve_this_checkout(FakeInstaller(), self.server)
+        self.result = install._serve_this_checkout(FakeInstaller(), self.server, keeps_edits=True)
 
     with it("should serve the checkout's current commit on its lane, so the chat bar shows the release just merged"):
         expect(self.server.served.updated).to(equal(1))
@@ -76,7 +86,7 @@ with description("the cdd server's restart in an install from the latest release
     with description("for an IDE other than Claude Code"):
         with it("should leave the chats' entry alone, since only Claude Code chats read it"):
             server = FakeServer()
-            install._serve_this_checkout(FakeInstaller(is_claude_code=False), server)
+            install._serve_this_checkout(FakeInstaller(is_claude_code=False), server, keeps_edits=True)
             expect(server.cdd_entry.pointed).to(equal(0))
 
 
@@ -142,6 +152,7 @@ with description("an install told where to go by something that is no IDE or no 
 
 with description("an install stopped by a file a person keeps that cannot be read"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         unreadable = JsonFileUnreadable(Path("C:/home/.cdd/runtime.json"), ValueError("Expecting property name"))
 
         def install_in_full(*_args: object) -> int:
@@ -152,10 +163,15 @@ with description("an install stopped by a file a person keeps that cannot be rea
         self.errors = io.StringIO()
         try:
             with redirect_stderr(self.errors):
-                folder = str(Path(tempfile.mkdtemp(prefix="install-unreadable-")) / ".claude")
+                folder = str(Path(SPEC_FOLDERS.made(prefix="install-unreadable-")) / ".claude")
                 self.exit = install._install(install._parser().parse_args(["--ide", "Claude", "--path", folder]))
         finally:
             install._install_in_full = installed_in_full
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should exit with the unreadable exit, not a traceback"):
         expect(self.exit).to(equal(install.UNREADABLE_EXIT))
@@ -177,7 +193,8 @@ class _InstallingInstaller:
 
 with description("an install whose cdd home serves a checkout that no longer exists"):
     with before.each:
-        folder = Path(tempfile.mkdtemp(prefix="install-gone-checkout-"))
+        self.made = SPEC_FOLDERS.since()
+        folder = Path(SPEC_FOLDERS.made(prefix="install-gone-checkout-"))
         self.gone = folder / "gone-checkout"
         (folder / "runtime.json").write_text(
             json.dumps({"source": str(self.gone), "mode": CddHome.CHECKOUT, "python": sys.executable}), encoding="utf-8"
@@ -188,6 +205,11 @@ with description("an install whose cdd home serves a checkout that no longer exi
         self.errors = io.StringIO()
         with redirect_stderr(self.errors):
             self.exit = install._install_in_full(install._parser().parse_args([]), self.installer, self.server)
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should refuse with the refused exit, before anything is written"):
         expect(self.exit).to(equal(install.REFUSED_EXIT))
@@ -300,8 +322,11 @@ class _PinnedServed:
 
     def __init__(self) -> None:
         self.home = type("Home", (), {"mode": "checkout", "PINNED": "pinned"})()
+        # Whether each pin kept the person's edits in the build served before.
+        self.kept_edits: list[bool] = []
 
-    def pin(self) -> str:
+    def pin(self, keeps_edits: bool = True) -> str:
+        self.kept_edits.append(keeps_edits)
         return "running (pid 9, pinned C:/home/runtime)"
 
 
@@ -362,7 +387,7 @@ with description("the lines an install prints"):
 class _ServedThatDoesNotStart(FakeServed):
     """The code a lane serves, whose server does not start once the lane switches to it."""
 
-    def pin(self) -> str:
+    def pin(self, keeps_edits: bool = True) -> str:
         from harness.process.server_daemon import ServerRestartFailed
 
         raise ServerRestartFailed("the cdd server", ValueError("Task Scheduler did not run the launcher"), None)
@@ -375,10 +400,27 @@ with description("a pin whose server does not start"):
         self.server.served = _ServedThatDoesNotStart()
         self.errors = io.StringIO()
         with redirect_stdout(io.StringIO()), redirect_stderr(self.errors):
-            self.exit = install._switch_server_only(argparse.Namespace(update=False, serve_from_checkout=False, pin_runtime=True), FakeInstaller(), self.server)
+            self.exit = install._switch_server_only(argparse.Namespace(update=False, serve_from_checkout=False, pin_runtime=True, replace_edited_instructions=False), FakeInstaller(), self.server)
 
     with it("should fail the install"):
         expect(self.exit).to(equal(install.SERVER_NOT_STARTED_EXIT))
 
     with it("should say the server did not start, and why"):
         expect(self.errors.getvalue()).to(contain("cdd server not started: the cdd server did not restart: Task Scheduler did not run the launcher"))
+
+
+# Card 2df588b44564: the global robot instructions live in the build the lane serves, so a pin keeps the person's edits
+# there unless the install is told to replace them.
+def _pinned_with(*options: str) -> _PinnedServer:
+    server = _PinnedServer()
+    with redirect_stdout(io.StringIO()):
+        install._switch_server_only(install._parser().parse_args(["--pin-runtime", *options]), _StaleInstaller(""), server)
+    return server
+
+
+with description("a pin of the code a lane serves"):
+    with it("should keep the markdown the person edited in the build served before"):
+        expect(_pinned_with().served.kept_edits).to(equal([True]))
+
+    with it("should replace it with the commit's when told to replace edited instructions"):
+        expect(_pinned_with("--replace-edited-instructions").served.kept_edits).to(equal([False]))

@@ -21,8 +21,8 @@ def _written_in_code(*names: str) -> Scenario:
     return code
 
 
-def _story_with_outline() -> tuple:
-    outline = Scenario("Apply a voucher to one line")
+def _story_with_outline(name: str = "Apply a voucher to one line") -> tuple:
+    outline = Scenario(name)
     outline.is_outline, outline.source = True, source_at("tests/story_tests/apply_voucher_story.test.md", 10)
     outline.steps = [Step("the Customer applies {voucher}", StepType.WHEN, 1)]
     outline.examples["ALL10"] = {"example": "ALL10"}
@@ -57,6 +57,13 @@ with description("a markdown scenario taking the code of its story test") as sel
         StoryTestScenarios(story_map).take([read], _SHARED_FILE)
         expect([(scenario.name, list(scenario.examples), scenario.code_file) for scenario in story.scenarios]).to(equal([
             ("Apply a voucher to one line", ["ALL10"], _SHARED_FILE)]))
+
+    with it("should merge the story test's outline naming its row inside its name into the markdown outline whose placeholder stands there"):
+        story, story_map = _story_with_outline("Leave {voucher} unchanged then return to order review")
+        read = _read_story("Leave ${row.example} unchanged then return to order review")
+        StoryTestScenarios(story_map).take([read], _SHARED_FILE)
+        expect([(scenario.name, list(scenario.examples), scenario.code_file) for scenario in story.scenarios]).to(equal([
+            ("Leave {voucher} unchanged then return to order review", ["ALL10"], _SHARED_FILE)]))
 
     with it("should merge a story test's scenario of the same name into the markdown scenario"):
         story, story_map = _story_with_outline()

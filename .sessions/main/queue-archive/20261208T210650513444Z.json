@@ -1,0 +1,33 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:06:50.513444+00:00",
+  "prompts": [
+    {
+      "id": "284c0590fdb1",
+      "text": "[decision required] Finish what graph-fixes left: the List Every File In Session Folders scenarios edits, and the heavy and e2e specs its changes touch, run only on the person's yes",
+      "steps": [
+        {
+          "text": "List Every File In Session Folders: steps 6 and 7 of the first scenario brought to the 2026-12-05 All files definition through step.edit_text (698f5297c, pushed). story.edit_description answered but wrote only the map, which already held the new text; the scenarios file's own description under the story heading still names the old browser test and 'the session's root' and no tool writes it",
+          "state": "done"
+        },
+        {
+          "text": "README.md line: no uncommitted line left. 271b27cbc (Sparky) committed 'And it lists README.md, a file no fidelity declares, while a practice is selected', which agrees with the 2026-12-05 definition above it; nothing to decide",
+          "state": "done"
+        },
+        {
+          "text": "Heavy specs: left for the lead's single run once every robot is done",
+          "state": "pending"
+        },
+        {
+          "text": "E2E specs: left for the lead's single run once every robot is done",
+          "state": "pending"
+        },
+        {
+          "text": "[decision required] Off-map story_tests folders. Removed 4 empty or untracked ones. The rest are linked from the map at their old paths ('Replaces [Switch Session](.../work-in-a-session/choose-and-hand-off-session/...)', comment-on-any-window's 7 links, the whole move-work-forward-on-session-board epic folder after the epic became Move Work Forward On Board), and the map cannot be hand-edited, so a git mv breaks those links. Decide: move each folder and relink through the map tools, or keep them where the map links them. read-classes-in-class-boxes and integrate-practice-content-editor-apps-in-chat-bar hold stories the map says were replaced on 2026-12-06: delete them?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    }
+  ]
+}

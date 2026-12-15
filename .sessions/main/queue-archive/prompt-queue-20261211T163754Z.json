@@ -1,0 +1,229 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "1b1797579149",
+      "text": "The full unit run of 2026-12-11 fails two story tests. Commit 691ece7ac (2026-12-10) changed ChatNotConnectedError's message to \"chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it\". The scenarios still expect \"...is not connected: is the cdd-board mod loaded in it?\". The failing steps:\n- Add File Or Selection To Chat Context (domain), \"Say so when the chat is not connected\";\n- Send Comments To Chat As Draft (domain), \"Keep the comment unsent when the chat is not connected\".\nRename each Then step with step.rename in story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md and story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md. Then update the matching @s.then text and expect_refused in each folder's .story.shared.py, and run both story tests through story_test.",
+      "steps": [
+        {
+          "text": "Rename the Then steps in both scenario files with step.rename",
+          "state": "pending"
+        },
+        {
+          "text": "Update the two shared step files and run both story tests",
+          "state": "done"
+        },
+        {
+          "text": "Commit with --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead",
+      "title": "Story tests expect the old not-connected message"
+    },
+    {
+      "id": "f963c5c95477",
+      "text": "[decision required] The person checks each decision the lead and the robots made overnight, listed in C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\overnight-decisions.md, and says which stand and which to undo.",
+      "steps": [
+        {
+          "text": "Run claude auth login so the Queue robot can rerun the end-to-end test",
+          "state": "pending"
+        },
+        {
+          "text": "Read each critical review item in overnight-decisions.md and keep or undo it",
+          "state": "pending"
+        },
+        {
+          "text": "Walk the rebuilt design canvas Mockup published and its walk report",
+          "state": "pending"
+        }
+      ],
+      "robot": "lead",
+      "title": "Morning review of the overnight decisions"
+    },
+    {
+      "id": "d5ca25161b35",
+      "text": "2026-12-11 07:19 UTC, main checkout: cdd.restart answered \"ServerDidNotStart: the cdd server at http://127.0.0.1:47800/mcp did not answer within 60 seconds\". It really did fail: ~/.cdd/front-door.json still named the old server behind the door (pid 55264, port 54037), so the cdd.ping pong afterwards came from the old server. The new server, pid 14484, logged \"07:19:19Z started a cdd server behind the front door\" and \"07:19:36Z ... answers on port 47800\", so it published its address in 17 s, but ServersBehind._answering (harness/mcp/servers_behind.py) never got a ping from the port in its heartbeat within _START_SECONDS, and the log has no line about stopping 14484 afterwards. A second cdd.restart at 07:23 worked (pid 1876, port 51087; the front door was also renewed because it ran older code). Find why 14484 published but did not answer its heartbeat port's ping: whether the heartbeat was written late, or the ping timed out while the server loaded. Also, the error names the front door's address, not the new server's private port, and the stop of the unanswering server leaves no log line. Make a slow-starting server either be waited for or reported truthfully, and test it.",
+      "steps": [
+        {
+          "text": "Find which raise produced ServerDidNotStart at 07:19 and why 14484 did not answer its ping. Found:\n(1) The raise was servers_behind.py:163 (ServersBehind._answering, via swap_in_for_this_server), as the cdd.restart traceback in server.log shows; the server_daemon path did not run.\n(2) The heartbeat is not late: it is written 0.4 s after start. The ping timed out while the server loaded: serve() published and started warm_open_sessions BEFORE building the web app, so the main thread imported mcp/pydantic/starlette/uvicorn while the warm-graph-main thread restored the session graph in pure Python, holding the interpreter (py-spy dump). Idle machine: first ping 3.5 s with no warm-up, 12.2 s with it; at 07:19 the machine was loaded, so it ran past the 43 s left.\n(3) The stop line was written but overwritten: a server's output handle (launcher Popen with open(log, 'a')) writes at its own file position on Windows, so its tracebacks overwrite lines others appended. This also ate the 07:23 restart's lines.\n(4) The error named the lane's address because ServerDidNotStart was built with the McpDaemon.",
+          "state": "done"
+        },
+        {
+          "text": "Flow A: slow_server_start_heavy_spec.py, a real process through the CDD launcher from a throwaway checkout whose harness.mcp beats at once and answers late or never: 9 examples pass; its log-line example fails with the old launcher",
+          "state": "done"
+        },
+        {
+          "text": "Fix, in 786fcfe30: serve() makes the web app before publishing and warming (first ping 3.4 s with the warm-up on); StartingServer waits 60 s, then while the heartbeat is fresh up to 180 s, and ServerDidNotStart names the server's own pid and private port and what it did; the stop is logged; both launchers write a started process's output through AppendOnlyLog; the 'answers' line names the private port",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs: starting_server_spec (new, 15), mcp_daemon_spec, servers_behind_spec, server_daemon_spec, launched_process_spec, capped_log_file_spec pass; committed with --only and pushed (786fcfe30)",
+          "state": "done"
+        },
+        {
+          "text": "From the lead: older_front_door_heavy_spec failed 2 of 11 after 6c7553188. Found: the door did renew onto the checkout's code, but 6c7553188 left front_door.py with LF endings in the working copy and CddHome._place copied it as text, so Windows wrote the copy with CRLF and its byte hash (the door's version) differed. Fixed in 07dc0b3a3: _place copies byte for byte. cdd_home_spec 35 pass (new example red first), older_front_door_heavy_spec 11 of 11",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "cdd.restart says the server did not start when it did"
+    },
+    {
+      "id": "74ada25ab84f",
+      "text": "2026-12-11 ~08:10 UTC, main checkout at 6a380f385: harness/mcp/restart_call_made_before_heavy_spec.py fails 1 of 1, 'a call made before a restart and answered after it, on a project with a session open it should answer it from a session of the practices the restarted tools know'. before_each (line 31) calls self.host.dispatch(\"cdd.restart\", {}) and gets NoLaneToRestart: 'cdd.restart restarts a lane's cdd server behind its front door; this host serves no lane' (mcp_server.py:994, in restart). The spec dates from dd137261d (issue 153); NoLaneToRestart came with 65060de0f, when cdd.restart moved to starting a new server behind the front door, so the failure is older than Server's fixes tonight. Every other harness/mcp and harness/process heavy spec passes. Make the spec test what issue 153 guards (a call made before a restart opens its session through the restarted code) on a host that serves a lane, or through the restart path that now exists, and run it to passing with PYTHONUTF8=1 and a throwaway CDD_HOME.",
+      "steps": [
+        {
+          "text": "Find what issue 153 guards now. Found: dd137261d's fix lived in ProjectToolsets.restarted (the in-place reload: the old SESSION_OPENING opening its sessions through the re-imported one). 65060de0f deleted the in-place reload, and the merge dropped dd137261d's production change with it; only its spec remained, calling cdd.restart on an in-process host, which now raises NoLaneToRestart. No process changes its code under a held call any more: the old server answers its calls on its own code, or a cut-off read is answered again by the new server (front_door_heavy_spec covers that). What remains of issue 153: a chat's call on a project with a session open, after cdd.restart, opens its session on the new server's code and is answered by its tools",
+          "state": "done"
+        },
+        {
+          "text": "Rewrote restart_call_made_before_heavy_spec on a real lane (SpecServer: front door and servers from a throwaway cdd home, the Generate toolset): the chat calls generate.generate on a project with a session open, calls cdd.restart, and calls it again; the answer after names story-map.md, equals the one before, and comes from a new server",
+          "state": "done"
+        },
+        {
+          "text": "Ran it: 3 of 3 pass (18 s), its cdd-home temp folder removed; committed with --only and pushed (bb4a708f8)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "Restart spec runs cdd.restart on a host with no lane"
+    },
+    {
+      "id": "afabddc1171d",
+      "text": "Found by Server on card 74ada25ab84f: SpecServer.stop() in harness/mcp/spec_support.py never removes the throwaway cdd-home-* folder it creates, so about 140 of them (44-49 KB each) pile up in %TEMP% from heavy spec runs. Make stop() remove the home when SpecServer made it (not a home a spec passed in), after checking that no heavy spec reads the home after stop(). Test that a SpecServer started and stopped leaves no cdd-home-* folder, then remove the leftover cdd-home-* folders in %TEMP% older than two hours.",
+      "steps": [
+        {
+          "text": "Check every spec using SpecServer for a read of its home after stop(). Found: stop() already removed its home (shutil.rmtree, ignore_errors), so no spec can read the home's files after stop(). The removal failed only on folders: the published mods are copied from the checkout with their folders' Windows read-only flag, so empty claude-plugins trees stayed. The only caller naming a home is spec_support's `stop FOLDER PORT` command, which names the home its install made and wants it removed, so stop() keeps removing whatever home it serves",
+          "state": "done"
+        },
+        {
+          "text": "spec_support_heavy_spec: new example 'should leave no folder of its home behind once stopped', red first; stop() now deletes the home through FolderDeletion (clears read-only flags and retries)",
+          "state": "done"
+        },
+        {
+          "text": "spec_support_heavy_spec 5 of 5 pass; committed with --only and pushed (fe941b0db)",
+          "state": "done"
+        },
+        {
+          "text": "Removed 107 cdd-home-* folders older than two hours from %TEMP% through FolderDeletion, none left over; 47 newer ones kept, which running specs may still hold",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "Spec servers remove the cdd homes they make"
+    },
+    {
+      "id": "52198710329b",
+      "text": "Found by Server on card afabddc1171d: ClaudeMarketplace copies the mods into each lane's claude-plugins folder with the checkout's Windows read-only flag on their folders, and its own rmtree(ignore_errors=True) calls (harness claude_marketplace.py lines 136 and 254) then cannot delete those folders. So a republish keeps old folders, and a plugin the code no longer publishes keeps an empty folder in the lane. Delete through FolderDeletion (as SpecServer.stop now does), test that a republish leaves no old folder and a dropped plugin leaves none, and run the heavy specs that publish to a lane.",
+      "steps": [
+        {
+          "text": "cdd_home_spec: a checkout whose mod folders carry the read-only flag, losing a board folder and the prompt queue's manifest; both examples red first",
+          "state": "done"
+        },
+        {
+          "text": "Fix: publish_from deletes through the new FolderDeletion.delete_unheld (clears read-only flags, leaves what a running program holds, no takeover, since it runs on every restart); _withdraw_all_but through FolderDeletion.delete",
+          "state": "done"
+        },
+        {
+          "text": "cdd_home_spec 37, claude_plugins_spec 10; heavy cdd_home 2, cdd_home_lanes 8, cdd_home_pin 25, spec_support 5 all pass; committed with --only and pushed (272632759). Live lanes untouched",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Mostly sound, no blockers. delete_unheld clears flags and retries; held files are left in place and the fresh copy writes over them. No rmtree(ignore_errors) is left, and nothing slows a normal restart. Problems: (1) cdd_home_spec.py ~193-217: the new examples set the read-only flag on folders only, which on Windows doesn't block deletion, so they would pass without the fix. They need read-only files, an assertion that those files are gone, and a run that fails at HEAD~1. (2) claude_marketplace.py:255-256: if a withdrawn plugin is only partly deleted and loses its manifest, it is never withdrawn again, and nothing logs the failed delete. (3) claude_marketplace.py:256: _withdraw_all_but uses the full delete(), which falls back to takeown/icacls/PowerShell on a held file, so a restart that withdraws a plugin can be slow.",
+          "state": "pending",
+          "title": "Review of 52198710329b: sound, but the tests don't prove the read-only fix"
+        }
+      ],
+      "is_done": false,
+      "robot": "Server",
+      "title": "Lane plugin folders are deleted despite their read-only flag"
+    },
+    {
+      "id": "7bb576fd3128",
+      "text": "Found by Server on card 52198710329b: three examples in harness/mcp/cdd_home_spec.py run 0.10 to 0.16 s against the unit tier's 100 ms budget: 'should publish the changed mod' (slow before) and the two new read-only-folder examples. Each runs real git through serve_from. By the slow-test-split-by-tier rule, fake the git branch lookup at the class serve_from already sends through, so the unit examples answer at once, and keep the real git crossing in a heavy example under the same subject. Run cdd_home_spec to all examples under budget.",
+      "steps": [
+        {
+          "text": "Profile the three slow examples: serve_from runs no git here (the checkout has no .git, so Checkout.branch returns without running git); the time is the real file copying publish_mods does, about 25 ms a serve_from, plus the checkout and the teardown",
+          "state": "done"
+        },
+        {
+          "text": "Move the examples that publish twice (changed mod with its new-version sibling, the two read-only-folder examples) to cdd_home_heavy_spec under the same subject 'a cdd home's Claude Code plugins'; the heavy spec now tears down with FolderDeletion",
+          "state": "done"
+        },
+        {
+          "text": "cdd_home_spec 33/33, slowest 0.087 s over four runs; cdd_home_heavy_spec 6/6, no cdd-home folder left",
+          "state": "done"
+        },
+        {
+          "text": "Committed 9bc57b87b with --only and pushed; report sent",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "cdd_home_spec examples stay under the unit budget"
+    },
+    {
+      "id": "66d16d4e3202",
+      "text": "Review of 52198710329b, problem 1: the new examples in harness/mcp/cdd_home_spec.py (~193-217) set the read-only flag only on folders (_read_only_folders filters is_dir()). On Windows a read-only folder does not block deletion; read-only files do. So both examples would pass with the fix removed. Make the helpers mark the copied files read-only too, assert those files are gone after a republish and after a withdraw, and check that the examples fail at HEAD~1 (before 272632759).",
+      "steps": [
+        {
+          "text": "Experiment: on this Windows machine a read-only folder does block shutil.rmtree (the folders stay), and so does a read-only file; the main checkout's folders carry the flag, its files do not",
+          "state": "done"
+        },
+        {
+          "text": "Helpers mark files and folders read-only; the lane's published files are marked read-only before the republish and the withdraw; new its: files gone after republish, files gone after withdraw, published files writable. Found and fixed: with read-only checkout files the manifest write failed with access denied, so publish_from now copies contents only (shutil.copyfile)",
+          "state": "done"
+        },
+        {
+          "text": "Red with claude_marketplace.py from before 272632759, and with only the copy fix on that old file (four deletion examples fail); green at the fix: cdd_home_heavy_spec 9/9, cdd_home_spec 33/33, claude_plugins_spec 10/10",
+          "state": "done"
+        },
+        {
+          "text": "Committed 30a4c7367 with --only and pushed; reported",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "Read-only plugin tests use read-only files and fail without the fix"
+    },
+    {
+      "id": "f1a3de7c3cf2",
+      "text": "Review of 52198710329b, problems 2 and 3: in harness/mcp/claude_marketplace.py:255-256, _withdraw_all_but deletes a withdrawn plugin with FolderDeletion.delete(). If the delete is only partial and takes the manifest, is_published is then false and the folder is never withdrawn again, and nothing logs the failure. delete() also falls back to takeown, icacls and PowerShell on a held file, which slows a restart that withdraws a plugin. Use delete_unheld() there as publish does, log a delete that leaves files behind, and withdraw a plugin folder that is not one the code publishes even after it has lost its manifest (keeping .claude-plugin, the marketplace's own listing). Test each.",
+      "steps": [
+        {
+          "text": "Failing examples in cdd_home_spec, publishing from a checkout that declares no mods so nothing is copied: a manifest-less plugin folder is withdrawn (red), a held file is logged (red, and 0.35 s through delete's takeown fallback), the cdd plugin and the listing are kept",
+          "state": "done"
+        },
+        {
+          "text": "_withdraw_all_but deletes every plugin folder not kept, except the .claude-plugin listing folder, with delete_unheld, and logs a warning naming up to five files a delete left behind; module-context updated",
+          "state": "done"
+        },
+        {
+          "text": "cdd_home_spec 39/39 (all under budget), claude_plugins_spec 10/10, cdd_home_heavy_spec 9/9",
+          "state": "done"
+        },
+        {
+          "text": "Committed 4c0e01317 with --only and pushed; reported",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "A partly withdrawn plugin is logged and withdrawn again"
+    }
+  ],
+  "themes": {
+    "lead": "Small fixes the lead does itself: test text out of step with the code, one-line repairs",
+    "Server": "The cdd server's lane: harness/mcp front door, servers behind it, restarts and their logs"
+  },
+  "kinds": {
+    "Server": "strategic"
+  }
+}

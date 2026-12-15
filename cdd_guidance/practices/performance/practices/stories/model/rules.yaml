@@ -1,0 +1,8 @@
+# Performance overlay on stories: a Then step that holds a target in its text. Extend only.
+then:
+  rules:
+    - target-names-its-dataset
+    - target-has-budget-test
+    - latest-measurement-meets-target
+    - measurement-is-current
+    - budget-raised-only-by-person

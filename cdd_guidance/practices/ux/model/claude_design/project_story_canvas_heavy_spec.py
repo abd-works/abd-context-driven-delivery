@@ -5,7 +5,6 @@ explorer, the canvas is rendered into the working version, and the walk renders 
 import json
 import os
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect
@@ -18,6 +17,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import P
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.claude_design.borrowed_node_modules import node_modules_with_esbuild
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO = Path(__file__).resolve().parents[5]
 # An esbuild the repository already installs for one of its apps; the throwaway project borrows its node_modules.
@@ -59,7 +59,7 @@ shareStory('Order Plan', () => {
 """
 
 UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": ["[Order Plan](#place-order/order-plan)"], "image": "", "prototype": ""}]}
+    {"name": "order-plan", "slug": "order-plan", "shows": ["[Order Plan](#place-order/order-plan)"], "image": "", "prototype": ""}]}
 
 
 def link_folder(link: Path, target: Path) -> None:
@@ -77,7 +77,7 @@ def write(root: Path, path: str, text: str) -> None:
 
 with description("a LERN project's story canvas rendered in one call, for real") as self:
     with before.all:
-        self.folder = tempfile.mkdtemp(prefix="cdd-story-canvas-")
+        self.folder = SPEC_FOLDERS.made(prefix="story-canvas-")
         root = Path(self.folder)
         link_folder(root / "node_modules", _NODE_MODULES)
         write(root, "tsconfig.json", json.dumps({"compilerOptions": {"target": "es2020", "module": "esnext"}}))

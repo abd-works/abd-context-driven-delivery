@@ -6,23 +6,26 @@ import os
 import sys
 from pathlib import Path
 
-from harness.installation.json_file import JsonFile, JsonFileUnreadable
+from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileUnreadable
 from harness.installation.repository_toolsets import RepositoryToolsets
 from harness.installation.toolset_import_check import ToolsetImportCheck
 from harness.git.checkout import Checkout
 from harness.git.folder_deletion import FolderDeletion
 from harness.git.git import Git, RepoConnectError
 from harness.mcp.claude_marketplace import ClaudeMarketplace
+from harness.mcp.lane_heartbeats import LaneHeartbeats
 from harness.mcp.mcp_address import DEV_LANE_FOLDER
-from harness.mcp.runtime_build import BUILD_PREFIX, PinFailed, RuntimeBuild
+from harness.mcp.runtime_build import BUILD_PREFIX, BUILD_READYING, BUILDING_SUFFIX, PinFailed, RuntimeBuild
+from harness.process.claude_chat_process import ChatEnvironment
+from harness.process.left_behind_clearing import ClearingRefused, RemovedFolder
 from harness.process.process import PythonInterpreter
 
 CDD_HOME_ENV = "CDD_HOME"
-# The builds a lane keeps: the one it serves and the ones before it, which a server still stopping may run from.
-BUILDS_KEPT = 3
 
 # The front door each lane's home runs (harness/mcp/front_door.py), which an install copies into the home.
 _FRONT_DOOR_SOURCE = Path(__file__).resolve().with_name("front_door.py")
+# Where a checkout keeps the front door's code, which cdd.restart takes into the lane's home on a lane serving it.
+_FRONT_DOOR_IN_CHECKOUT = Path("harness") / "mcp" / _FRONT_DOOR_SOURCE.name
 
 class RuntimeNotInstalled(Exception):
     """``~/.cdd/runtime.json`` names no checkout, so there is no code to serve."""
@@ -61,12 +64,15 @@ class CddHome:
     def __init__(self, folder: Path | str | None = None) -> None:
         named = folder or os.environ.get(CDD_HOME_ENV) or Path.home() / ".cdd"
         self.folder = Path(named).resolve()
-        # Which checkout the server runs, in which mode, on which Python.
-        self._runtime_file = JsonFile(self.folder / "runtime.json", RuntimeRecordUnreadable)
+        # Which checkout the server runs, in which mode, on which Python: held once read, and read again only once the
+        # file's time or size changes, since the stable lane asks the dev lane's on every call (#189).
+        self._runtime_file = HeldJsonFile(JsonFile(self.folder / "runtime.json", RuntimeRecordUnreadable))
         # Where the running server publishes its address and pid, for tools that look for it without calling it.
         self.state_file = JsonFile(self.folder / "server.json", ServerStateUnreadable)
         # The Claude Code marketplace this home publishes: the cdd plugin and the mods of the code the server runs.
         self.marketplace = ClaudeMarketplace(self.folder / "claude-plugins", self)
+        # Where each server behind this lane's front door writes its heartbeat and the pid file of its start.
+        self.heartbeats = LaneHeartbeats(self.folder / "heartbeats")
 
     @property
     def is_dev_lane(self) -> bool:
@@ -159,11 +165,20 @@ class CddHome:
         return PythonInterpreter(self._runtime().get("python") or sys.executable)
 
     @property
+    def front_door_environment(self) -> dict[str, str]:
+        """The environment the lane's front door runs with: this process's own, without the variables Claude Code gives
+        the one chat that may have started it, its messaging token and its account, organisation and session ids among
+        them, since the lane answers every chat (card 370801940f61)."""
+        return ChatEnvironment().left_out_of(os.environ)
+
+    @property
     def server_environment(self) -> dict[str, str]:
-        """What the server process needs to import the source checkout's packages and keep bytecode out of it: the
-        checkout's toolsets say both, as they do for the hook daemon."""
+        """The environment a server behind the front door runs with: the front door's, and what the server process needs
+        to import the source checkout's packages and keep bytecode out of it, which the checkout's toolsets say, as they
+        do for the hook daemon."""
         toolsets = RepositoryToolsets(self.source)
         return {
+            **self.front_door_environment,
             "PYTHONPATH": toolsets.pythonpath(),
             "PYTHONPYCACHEPREFIX": toolsets.pycache_prefix(),
             "PYTHONIOENCODING": "utf-8",
@@ -178,53 +193,105 @@ class CddHome:
         if not self.is_installed:
             self.pin(checkout)
 
-    def _place(self, script: Path, placed: Path) -> None:
-        """Copy script to placed, unless placed already holds the same text."""
-        text = script.read_text(encoding="utf-8")
-        if not placed.is_file() or placed.read_text(encoding="utf-8") != text:
-            placed.write_text(text, encoding="utf-8")
+    def take_front_door_from_source(self) -> None:
+        """Copy the front door's code from the code this lane serves into the lane's home, as cdd.restart does first on
+        a lane serving a checkout from disk, so a change to the front door goes live with the restart, with no install
+        (card a917aab10e66); the home's copy is kept when that code holds no front door."""
+        served = self.source / _FRONT_DOOR_IN_CHECKOUT
+        if served.is_file():
+            self._place(served, self.front_door_script)
 
-    def pin(self, checkout: Path | str) -> str:
+    def _place(self, script: Path, placed: Path) -> None:
+        """Copy script to placed byte for byte, unless placed already holds the same bytes: a front door's version is a
+        hash of its file's bytes, so a copy written as text, whose line endings Windows changes, ran as another version
+        than the checkout's."""
+        written = script.read_bytes()
+        if not placed.is_file() or placed.read_bytes() != written:
+            placed.write_bytes(written)
+
+    def pin(self, checkout: Path | str, keeps_edits: bool = True) -> str:
         """Serve ``checkout``'s current commit from a checked build of its own (``build``, ``switch_to``); a commit with a
         toolset that does not import is refused with *ToolsetsDoNotImport*, and the lane keeps serving what it served.
-        Answers the commit, and the uncommitted changes to the checkout's code the pin left out."""
+        A checked build is readied (*BuildReadying*, such as its apps' packages installed) before the lane serves it, so
+        the chats it moves find the new code ready. Markdown the person edited in the build the lane serves, such as the
+        global robot instructions, is kept in the new build unless keeps_edits is false, or unless the new commit changed
+        that file too: then the build holds the commit's version and the answer reports the clash, which the install
+        prints. Answers the commit, the uncommitted changes to the checkout's code the pin left out, and the clashes."""
         build = self.build(checkout)
         build.check()
+        clash_report = ""
+        if keeps_edits and self.is_installed and self.mode == self.PINNED:
+            clash_report = build.keep_edits_from(self.source).clash_report
+        BUILD_READYING.ready(build)
         self.switch_to(build)
-        return str(build)
+        return "; ".join(part for part in (str(build), clash_report) if part)
 
     def build(self, checkout: Path | str) -> RuntimeBuild:
         """The build of ``checkout``'s current commit in this lane, ``runtime-<commit>``, checked or not yet."""
         return RuntimeBuild(self.folder, Path(checkout), self.interpreter)
 
     def switch_to(self, build: RuntimeBuild) -> None:
-        """Serve a checked build: the runtime record names it, the mods are published from it, and the builds older than
-        the last few are removed. An unchecked build is refused with *BuildNotChecked*."""
+        """Serve a checked build: the runtime record names it, the mods are published from it, and the builds no lane
+        uses are removed (``unused_builds``), each in a process of its own, so the switch does not wait on deleting them.
+        An unchecked build is refused with *BuildNotChecked*."""
         build.require_checked()
         self._save_runtime(build.checkout, self.PINNED, build.folder, commit=build.commit)
         self.marketplace.publish_mods(self.source)
-        self._remove_old_builds()
+        for unused in self.unused_builds():
+            FolderDeletion(unused).delete_apart()
 
     def check_served(self) -> None:
         """Refuse the code this lane serves with *ToolsetsDoNotImport* unless every toolset the server enrols imports
         there, in a separate Python, as a server restarting onto a checkout served from disk asks first."""
         ToolsetImportCheck(self.interpreter, self.source).require()
 
-    def _remove_old_builds(self) -> None:
-        """Remove the builds older than the last few, newest kept by when they were built, never the one served."""
-        builds = sorted(self.folder.glob(f"{BUILD_PREFIX}*"), key=lambda folder: folder.stat().st_mtime, reverse=True)
-        served = self.source.resolve()
-        for build in builds[BUILDS_KEPT:]:
-            if build.is_dir() and build.resolve() != served:
-                FolderDeletion(build).delete()
+    @property
+    def lane_homes(self) -> tuple[CddHome, CddHome]:
+        """Both lanes' homes, whichever this is: the stable lane's, and the dev lane's inside it."""
+        stable = self if not self.is_dev_lane else CddHome(self.lanes_folder)
+        return stable, self if self.is_dev_lane else CddHome(self.lanes_folder / DEV_LANE_FOLDER)
 
-    def serve_current(self, checkout: Path | str) -> None:
+    def unused_builds(self) -> list[Path]:
+        """The runtime builds (``runtime-<commit>``) in both lanes' homes that no lane uses: none of the lanes' runtime
+        records serves it, and no live server runs it, by the heartbeat each server writes, so a server swapped away
+        from a build keeps it while it finishes its calls. A build still being written (``.building``) is the pin's
+        writing it. A lane whose runtime record does not read refuses with *ClearingRefused*, since which build it
+        serves is not known."""
+        used = {folder.resolve() for home in self.lane_homes for folder in home._used_folders()}
+        builds = [folder for home in self.lane_homes if home.folder.is_dir() for folder in home.folder.glob(f"{BUILD_PREFIX}*")]
+        return [build for build in builds if build.is_dir() and not build.name.endswith(BUILDING_SUFFIX) and build.resolve() not in used]
+
+    def remove_unused_builds(self) -> list[RemovedFolder]:
+        """Remove every build ``unused_builds`` names, in this process, long paths and read-only files included
+        (*FolderDeletion*); answer each one removed with the bytes it held. A cdd server's start runs it, so builds a
+        pin made and a later pin or a switch to a checkout on disk left are freed (card eb3ecfb2cd64)."""
+        removed = (RemovedFolder.removed(build, lambda folder: FolderDeletion(folder).delete()) for build in self.unused_builds())
+        return [folder for folder in removed if folder is not None]
+
+    def remove_ended_heartbeats(self) -> int:
+        """Remove the heartbeat and pid files of every server of both lanes whose process has ended
+        (*LaneHeartbeats.remove_ended*); answer how many servers' files were removed. A cdd server's start runs it, since
+        a server stopped from outside leaves them (card eb3ecfb2cd64)."""
+        return sum(home.heartbeats.remove_ended() for home in self.lane_homes)
+
+    def _used_folders(self) -> list[Path]:
+        """The folder this lane's runtime record serves, and each folder a live server of this lane runs, by its
+        heartbeat."""
+        try:
+            served = [self.source] if self.is_installed else []
+        except RuntimeRecordUnreadable as unreadable:
+            raise ClearingRefused(f"no runtime build was removed: {unreadable}") from unreadable
+        return served + [Path(source) for source in self.heartbeats.live_sources()]
+
+    def serve_current(self, checkout: Path | str, keeps_edits: bool = True) -> str:
         """Serve ``checkout``'s current code the way the server already serves it: as it is on disk for a person working
-        on CDD itself, who chose that, else pinned to its current commit."""
+        on CDD itself, who chose that, else pinned to its current commit, keeping the person's edits unless keeps_edits
+        is false. Answers what the pin answers, such as an edit that clashed with the commit; nothing when served from
+        disk, where no build is made."""
         if self.is_installed and self.mode == self.CHECKOUT:
             self.serve_from(checkout)
-            return
-        self.pin(checkout)
+            return ""
+        return self.pin(checkout, keeps_edits)
 
     def serve_from(self, checkout: Path | str) -> None:
         """Run the server on ``checkout`` as it is on disk, so a ``cdd.restart`` picks up its edits."""

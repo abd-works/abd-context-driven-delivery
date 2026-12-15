@@ -13,13 +13,13 @@ from __future__ import annotations
 import json
 import shutil
 import socket
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 from harness.apps.app import App, AppPackage, AppPage, AppServer, AppStatus, NodeScript, Npm, NpmRun, PortProbe
 import space.kanban  # noqa: F401 - registers the Kanban and Story UI apps, as the cdd server does when it loads every toolset
 from space.kanban.session_board_examples import BacklogFileSeed
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 @dataclass(frozen=True)
 class AppExample:
@@ -125,7 +125,7 @@ class ThrowawayApp:
     def __init__(self, example: AppExample, ports: ThrowawayPorts | None = None, npm: Npm | None = None) -> None:
         self.example = example
         self.npm = npm or ThrowawayNpm()
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-app-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="app-"))
         self.port = free_port()
         self._ports = ports
         self._replaced = App.load(example.label)

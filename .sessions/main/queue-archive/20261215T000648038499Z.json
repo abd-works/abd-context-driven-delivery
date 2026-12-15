@@ -1,0 +1,35 @@
+{
+  "chat": "b57d8a77-1faf-4cb8-a368-b471ff745129",
+  "taken_off": "2026-12-15T00:06:48.038499+00:00",
+  "prompts": [
+    {
+      "id": "2be24e91e5b4",
+      "text": "Third of five DDD cards from the person's \"nothind for aggregates or each tactic\". Build the rules ddd.md already states for members, as schema, tools and checks: an entity or value object belongs to exactly one aggregate (a move takes it from the old one); an entity and a root have exactly one identity property, a value object has none (identity-test-entity-vs-vo, aggregate-root-identity-and-entry); a class outside an aggregate refers only to its root, never to a member inside (members-composed-by-root, cross-aggregate-dependency-drawn). Tools: add an entity or a value object, the first one in an empty aggregate too; move one to another aggregate; set an entity's identity; add and remove an entity's associates; change an entity to a value object and back, in every format.",
+      "steps": [
+        {
+          "text": "Failing specs for each rule and tool",
+          "state": "pending"
+        },
+        {
+          "text": "Schema, tools and refusals",
+          "state": "pending"
+        },
+        {
+          "text": "Rules with a failing and a repaired example",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched specs; commit --only, push, verify",
+          "state": "pending"
+        },
+        {
+          "text": "Already written and pushed with card 6dc97e6de838 in a5b7b1964, no patch needed: set_stereotypes between entity and value object in card and code, identity_set, move_under refused for a class whose code is in the old aggregate's folder (model/building_blocks.py, code_members.py, stereotypes.py, nodes.py). Left: rules with failing and repaired examples, ddd.md text, per-card steps",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Domain design",
+      "title": "Entities and value objects: one aggregate each, identity, and changing one into the other"
+    }
+  ]
+}

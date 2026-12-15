@@ -24,12 +24,12 @@ A pattern's guidance, written in TypeScript unless the pattern names another lan
 A file a pattern's overlay reads once: the node type it becomes and the facts it carries on it, so a rule never opens a file.
 
 + FactFile(relative: str, text: str)
-+ FactFile.at(root: Path, path: Path, *held): FactFile
 ------
 + relative: str
 + node_type: str
 + facts: dict
 ----
++ FactFile.at(root: Path, path: Path, *held): FactFile
 
 ## DomainDrivenStack : Pattern
 

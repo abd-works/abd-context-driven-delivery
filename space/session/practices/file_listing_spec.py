@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from expects import equal, expect
 from mamba import before, context, description, it
 
+from space.session.area_files import AreaFiles
 from space.session.practices.file_listing import FileListing
 from space.session.files.file_manager import FileEntry
 from space.session.practices.practice_session_output import Publication
@@ -33,15 +34,16 @@ def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, 
     )
 
 
-def listing_of(selection, linked: list[str] | None = None, *, is_repository: bool = True, is_main: bool = False) -> FileListing:
+def listing_of(selection, linked: list[str] | None = None, *, is_repository: bool = True, is_main: bool = False, areas: AreaFiles | None = None) -> FileListing:
     """A listing for the session checkout-flow, whose sketch is checkout-flow-sketch.md in a .context folder, or for
-    main, the session of the whole repository."""
-    return FileListing(selection, linked or [], is_repository, SessionPaths(SimpleNamespace(name=SESSION)), is_main=is_main)
+    main, the session of the whole repository; areas are the files its areas hold, every file while they hold none."""
+    session_filter = SimpleNamespace(area_files=areas or AreaFiles.whole())
+    return FileListing(selection, linked or [], is_repository, SessionPaths(SimpleNamespace(name=SESSION)), session_filter, is_main=is_main)
 
 
 def board(path: str) -> FileEntry:
     """A whiteboard file published to its board's address."""
-    return FileEntry(path, True).linked(Publication("https://claude.ai/artifact/board", "whiteboard"))
+    return FileEntry(path, True).linked(Publication("https://claude.ai/artifact/board", "claude_artifact"))
 
 
 with description("a listing of a session's files") as self:
@@ -71,8 +73,8 @@ with description("a listing of a session's files") as self:
     # too; requested 2026-11-20: "whiteboard isn't a separate format, there's only a button for 'diagram'".
     with context("with the diagram group selected"):
         with it("should list the whiteboard beside the draw.io file, and not the markdown"):
-            listing = listing_of(selection([STORY_MAP], [["drawio", "whiteboard"]]), is_repository=True)
-            shown = [listing.of_fidelity(STORY_MAP, FileEntry(f".context/story-map.{extension}", True)).is_listed for extension in ("md", "drawio", "whiteboard")]
+            listing = listing_of(selection([STORY_MAP], [["drawio", "claude_artifact"]]), is_repository=True)
+            shown = [listing.of_fidelity(STORY_MAP, FileEntry(f".context/story-map.{extension}", True)).is_listed for extension in ("md", "drawio", "claude_artifact")]
             expect(shown).to(equal([False, True, True]))
 
     # The Files app says why it lists nothing when the formats chosen leave out every file of the fidelities listed;
@@ -100,7 +102,7 @@ with description("a listing of a session's files") as self:
     # card b3baca601096).
     with context("with the story map choosing markdown and the diagram, and another fidelity of the stage only code"):
         with before.each:
-            self.listing = listing_of(selection([STORY_MAP, "ux-ia"], chosen_by={STORY_MAP: [["markdown"], ["drawio", "whiteboard"]], "ux-ia": [["typescript"]]}), is_repository=True)
+            self.listing = listing_of(selection([STORY_MAP, "ux-ia"], chosen_by={STORY_MAP: [["markdown"], ["drawio", "claude_artifact"]], "ux-ia": [["typescript"]]}), is_repository=True)
 
         with it("should list the story map's markdown and draw.io files"):
             shown = [self.listing.of_fidelity(STORY_MAP, FileEntry(f".context/story-map.{extension}", True)).is_listed for extension in ("md", "drawio")]
@@ -163,6 +165,32 @@ with description("a listing of a session's files") as self:
 
         with it("should say a file the branch changed is the session's work"):
             expect(self.listing.of_any(FileEntry("orders/order.py", True, True).belonging_to([CODE])).is_session_work).to(equal(True))
+
+    # The person (2026-12-14): once a session has areas, its lists follow them, and only All files goes on listing every
+    # file.
+    with context("for a session whose areas hold the story map and the tests of one sub-epic"):
+        with before.each:
+            self.listing = listing_of(selection([STORY_MAP, CODE], practices=(False,)), areas=AreaFiles([".context/story-map.md"], ["story_tests/fill-cart"]))
+
+        with it("should list the files the areas hold"):
+            held = [FileEntry(".context/story-map.md", True).belonging_to([STORY_MAP]), FileEntry("story_tests/fill-cart/add_book_story.test.md", True)]
+            expect([self.listing.of_root(entry).is_listed for entry in held]).to(equal([True, True]))
+
+        with it("should leave out a file none of them holds, blaming no format"):
+            entry = self.listing.of_root(FileEntry("orders/order.py", True).belonging_to([CODE]))
+            expect((entry.is_listed, entry.hidden_by_formats)).to(equal((False, [])))
+
+        with it("should leave it out of its fidelity's own files too"):
+            expect(self.listing.of_fidelity(CODE, FileEntry("orders/order.py", True)).is_listed).to(equal(False))
+
+        with it("should still list a file its fidelity has yet to write"):
+            expect(self.listing.of_fidelity(CODE, FileEntry("orders/refund.py", False)).is_listed).to(equal(True))
+
+        with it("should still list the session's sketch"):
+            expect(self.listing.of_root(FileEntry(f".context/{SESSION}-sketch.md", True, True)).is_listed).to(equal(True))
+
+        with it("should list every file in All files"):
+            expect(self.listing.of_any(FileEntry("orders/order.py", True)).is_listed).to(equal(True))
 
     # The sketch action writes one file for every practice, which no fidelity declares, and the person reviews it next;
     # reported 2026-11-18 (Nov 18 demo, "bug 1"): the Files app opened from the chat bar without the sketch just written.

@@ -1,21 +1,27 @@
 """The addresses in Claude that a design canvas's versions were published to, kept beside them."""
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.installation.json_file import JsonFile
 from harness.installation.published_links import ArtifactAddress, PublishedLinks, PublishedLinksUnreadable
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("the addresses a folder's design canvas versions were published to") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.made = SPEC_FOLDERS.since()
+        self.folder = Path(SPEC_FOLDERS.made())
         self.file = self.folder / "versions.json"
         self.links = PublishedLinks(JsonFile(self.file))
         self.links.record("version-1", "https://claude.ai/artifact/first")
         self.links.record("version-2", "https://claude.ai/artifact/second")
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should keep each address under its version's name"):
         expect(self.links.of("version-1")).to(equal("https://claude.ai/artifact/first"))
@@ -72,7 +78,7 @@ with description("the addresses a folder's design canvas versions were published
 
     with context("with no record kept yet"):
         with it("should keep no address"):
-            expect(PublishedLinks(JsonFile(Path(tempfile.mkdtemp()) / "versions.json")).all()).to(equal({}))
+            expect(PublishedLinks(JsonFile(Path(SPEC_FOLDERS.made()) / "versions.json")).all()).to(equal({}))
 
 
 # Exploratory testing, ember-05: Claude gives one artifact two addresses, and a comment arrives with the one the person

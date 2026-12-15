@@ -41,7 +41,7 @@ def lines_of(world, name: str) -> list[tuple[str, int, int]]:
 
 @shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a node opens its file")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
@@ -56,7 +56,7 @@ def _(s):
 
 @shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a folder's node opens every listed file below it")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 

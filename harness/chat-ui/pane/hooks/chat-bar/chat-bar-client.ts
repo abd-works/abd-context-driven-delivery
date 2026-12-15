@@ -13,6 +13,7 @@ import { debugCommandOf } from '../shared/debug-command'
 import type { FormatGroupData, GuidanceSelectionData } from '@cdd/space/session/session'
 
 import { FidelityProgressClient, PracticeDotClient } from './fidelity-progress-client'
+import { FoldedReads } from './folded-reads'
 import { currentGuidance } from './guidance-client'
 import { StageClient } from './stage-client'
 
@@ -147,12 +148,13 @@ export class ChatBarClient {
     })
   }
 
-  // One dot per practice with fidelities in the stages shown, on or off, as Python's PracticeProgress sends them: a press
-  // turns the practice on or off for the session, all its fidelities of those stages.
+  // One dot per practice with fidelities in the stages shown, as Python's PracticeProgress sends them, on or off as the
+  // session's guidance selection holds the practice, so a press shows on the dot at once: a press turns the practice on
+  // or off for the session, all its fidelities of those stages.
   get practiceDots(): PracticeDotClient[] {
     const ticket = this.ticket
     if (!ticket) return []
-    return (ticket.practice_progress ?? []).map(progress => new PracticeDotClient(progress, progress.fidelities.flatMap(sent => {
+    return (ticket.practice_progress ?? []).map(progress => new PracticeDotClient({ ...progress, is_on: this.guidance ? this.isPracticeOn(progress.practice.key) : progress.is_on }, progress.fidelities.flatMap(sent => {
       const shown = ticket.progress.find(each => each.fidelity.slug === sent.fidelity.slug)
       return shown ? [new FidelityProgressClient(shown, ticket, this)] : []
     })))
@@ -251,10 +253,23 @@ export async function currentChatBar($: EngineInterface): Promise<ChatBarClient>
   return new ChatBarClient(await read($, chatBar), await currentGuidance($))
 }
 
+// Each chat's board reads, by the chat's id, folded (FoldedReads). A promise is nothing a drawing reads and no JSON an
+// atom can hold, so the reads are kept here, one for each chat this mod serves.
+const boardReadsOfChats = new Map<string, FoldedReads>()
+
+// Reads the board for the bar: at once when no read is under way, else once the read under way ends, folded with every
+// other ask made meanwhile, so the read answering an ask always starts after it.
+export async function refreshChatBar($: EngineInterface): Promise<void> {
+  const chat = await $.session.id()
+  let reads = boardReadsOfChats.get(chat)
+  if (!reads) boardReadsOfChats.set(chat, (reads = new FoldedReads()))
+  return reads.asked(() => readChatBar($))
+}
+
 // A failed read keeps the last board and says why, so the bar never draws old state as if it were current. A server that
 // refuses the read because it waits to restart, for a repin or an install, is not a failed board: the bar says cdd is
 // restarting and reads again shortly, with no red line and no reconnect prompt, since the server answers once it is back.
-export async function refreshChatBar($: EngineInterface): Promise<void> {
+async function readChatBar($: EngineInterface): Promise<void> {
   try {
     const board = await readBoard($)
     await update($, chatBar, json => ({ ...json, board, problem: null, isRestarting: false }))

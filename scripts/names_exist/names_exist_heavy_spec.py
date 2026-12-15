@@ -8,7 +8,6 @@ import _winapi
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, equal, expect
@@ -17,6 +16,7 @@ from mamba import after, before, description, it
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from names_exist import REPO, MissingName, RepositoryNames, TypeScriptNames  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _COMPILER_PACKAGES = REPO / "harness" / "graph" / "app" / "node_modules"
 _CONFIG = '{"compilerOptions": {"strict": true, "noEmit": true, "target": "es2022", "module": "esnext", "moduleResolution": "bundler"}, "include": ["*.ts"]}'
@@ -30,7 +30,7 @@ with description("this repository's code"):
 
 with description("a TypeScript project"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="names-exist-ts-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="names-exist-ts-"))
         self.project = self.root / "chat-bar"
         self.project.mkdir()
         (self.project / "tsconfig.json").write_text(_CONFIG, encoding="utf-8")

@@ -15,7 +15,8 @@ if str(_REPO) not in sys.path:
 
 from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonNavComponent, JsonUxMap
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import BROWSE_SCENARIO, BROWSE_STEP, BROWSE_STORY, OrderingMap, outline
+from cdd_guidance.practices.ux.model.story_link import HalfStepPair
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import BROWSE_PAIR, BROWSE_SCENARIO, BROWSE_STATE, BROWSE_STORY, OPEN_CART_PAIR, OrderingMap, outline
 
 _LIST = "#browse/list"
 _OPENS_LIST = f"[Browse › List › the Customer opens the list]({_LIST}/step-1)"
@@ -37,9 +38,13 @@ with description("a UX map written as JSON"):
             expect([self.catalog["type"], controls[0]["type"], controls[1]["type"]]).to(equal(["Screen", "Control", "StoryDemoControl"]))
 
         with it("should write what a screen shows under the model's names"):
-            expect([self.catalog["story_keys"], self.catalog["scenario_keys"]]).to(equal([
+            expect([self.catalog["shows"], self.catalog["shows_scenarios"]]).to(equal([
                 [BROWSE_STORY], [BROWSE_SCENARIO]]))
-            expect(self.catalog["step_keys"]).to(equal([BROWSE_STEP]))
+            expect("step_keys" in self.catalog).to(equal(False))
+
+        with it("should write the When→Then pair the screen carries out itself, with where it keeps the screen"):
+            expect(self.catalog["interactions"][0]["pair"]).to(equal(BROWSE_PAIR))
+            expect(self.catalog["interactions"][0]["state"]).to(equal(BROWSE_STATE))
 
         with it("should write the map's context as one record"):
             expect([self.data["context"]["notes"], self.data["context"]["invariants"]]).to(equal([
@@ -57,6 +62,16 @@ with description("a UX map written as JSON"):
         with it("should name the screen a tab shares the chrome of by its path"):
             saved = next(screen for screen in self.data["screens"] if screen["name"] == "Cart - Saved")
             expect(saved["chrome_of"]).to(equal({"path": "cart"}))
+
+        with it("should write an interaction's When and the Thens that answer it together, each as a link to its step's path"):
+            interaction = self.catalog["regions"][0]["controls"][0]["interactions"][0]
+            expect(interaction["pair"]).to(equal(OPEN_CART_PAIR))
+
+        with it("should write no pair for an interaction that carries out none"):
+            source = OrderingMap().build(UxMap.create())
+            source.find_screen("Catalog").regions[0].controls[0].interactions[0].pair = None
+            interaction = json.loads(JsonUxMap.create().render(source))["screens"][0]["regions"][0]["controls"][0]["interactions"][0]
+            expect(list(interaction)).not_to(contain("pair"))
 
     with context("whose screen is renamed in the file"):
         with before.each:
@@ -95,24 +110,75 @@ with description("a UX map written as JSON"):
             kinds = (type(self.parsed.content_types[0]), type(self.parsed.nav_components[0]))
             expect(kinds).to(equal((JsonContentType, JsonNavComponent)))
 
-    with context("that keeps a screen's state at the steps it shows"):
+    with context("that keeps a screen's state while an interaction's pair runs"):
         with before.each:
             data = json.loads(self.rendered)
             screen = data["screens"][0]
             screen["state"] = {"page": "catalog"}
-            screen["step_keys"] = [_OPENS_LIST, _EVERY_BOOK]
-            screen["step_states"] = [{"step": _OPENS_LIST, "state": {"page": "list", "sheetOpen": True}}]
+            screen["interactions"] = [{"type": "Interaction", "name": "open list", "trigger": "opens",
+                                       "pair": {"when": _OPENS_LIST, "thens": [_EVERY_BOOK]},
+                                       "state": {"page": "list", "sheetOpen": True}}]
             self.written = json.loads(JsonUxMap.create().render(JsonUxMap.create().parse(json.dumps(data))))["screens"][0]
 
         with it("should write the screen's own state back"):
             expect(self.written["state"]).to(equal({"page": "catalog"}))
 
-        with it("should write every step it shows by its key"):
-            expect(self.written["step_keys"]).to(equal([_OPENS_LIST, _EVERY_BOOK]))
+        with it("should write the pair and the state it keeps the screen at together, on the interaction"):
+            interaction = self.written["interactions"][0]
+            expect((interaction["pair"], interaction["state"])).to(equal((
+                {"when": _OPENS_LIST, "thens": [_EVERY_BOOK]}, {"page": "list", "sheetOpen": True})))
 
-        with it("should write the state it keeps at a step under the step's key"):
-            expect(self.written["step_states"]).to(equal([
-                {"step": _OPENS_LIST, "state": {"page": "list", "sheetOpen": True}}]))
+    with context("whose screen still links a step on its own"):
+        with before.each:
+            data = json.loads(self.rendered)
+            data["screens"][0]["step_keys"] = [_OPENS_LIST]
+            self.lone = json.dumps(data)
+
+        # Card c2c04bc8625d: refusing the read failed the whole graph build of a project whose ux.json still held them.
+        with it("should read the rest of the map"):
+            expect([screen.name for screen in JsonUxMap.create().parse(self.lone).screens]).to(equal([screen.name for screen in self.source.screens]))
+
+        with it("should keep the lone step on the screen, by its field, for the UX rules to report"):
+            expect(JsonUxMap.create().parse(self.lone).screens[0].steps_served_alone).to(equal({"step_keys": [_OPENS_LIST]}))
+
+        with it("should write the lone step back as it was, so nothing is lost before it is paired"):
+            expect(json.loads(JsonUxMap.create().parse(self.lone).save())["screens"][0]["step_keys"]).to(equal([_OPENS_LIST]))
+
+    # Card 24442dc53aa9: a link that names no path stopped the read of the whole map.
+    with context("whose screen shows a scenario by its key alone"):
+        with before.each:
+            data = json.loads(self.rendered)
+            data["screens"][0]["shows_scenarios"] = ["Browse › List"]
+            self.parsed = JsonUxMap.create().parse(json.dumps(data))
+
+        with it("should read the rest of the map"):
+            expect([screen.name for screen in self.parsed.screens]).to(equal([screen.name for screen in self.source.screens]))
+
+        with it("should write the key back as it was, for shown-links-name-a-node to report"):
+            expect(json.loads(self.parsed.save())["screens"][0]["shows_scenarios"]).to(equal(["Browse › List"]))
+
+    # Card a9b751363a0e: a control holds the old fields as a screen does, and step_states maps each step to a state.
+    with context("whose control still keeps a state for each step on its own"):
+        with before.each:
+            data = json.loads(self.rendered)
+            self.states = {_OPENS_LIST: {"page": "list"}, _EVERY_BOOK: {"page": "list", "sheetOpen": True}}
+            data["screens"][0]["regions"][0]["controls"][0]["step_states"] = self.states
+            self.parsed = JsonUxMap.create().parse(json.dumps(data))
+
+        with it("should keep the mapping on the control, by its field"):
+            expect(self.parsed.screens[0].regions[0].controls[0].steps_served_alone).to(equal({"step_states": self.states}))
+
+        with it("should write the mapping back as it was"):
+            expect(json.loads(self.parsed.save())["screens"][0]["regions"][0]["controls"][0]["step_states"]).to(equal(self.states))
+
+    with context("whose interaction names a When with no Then"):
+        with before.each:
+            data = json.loads(self.rendered)
+            data["screens"][0]["regions"][0]["controls"][0]["interactions"][0]["pair"]["thens"] = []
+            self.half = json.dumps(data)
+
+        with it("should refuse the half pair, naming it"):
+            expect(lambda: JsonUxMap.create().parse(self.half)).to(raise_error(HalfStepPair, contain("names no Then")))
 
     with context("that names a path no screen of the map is at"):
         with before.each:

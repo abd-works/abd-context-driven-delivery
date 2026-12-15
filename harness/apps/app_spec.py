@@ -13,10 +13,12 @@ from urllib.parse import urlencode
 from expects import be_a, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.apps.app import APPS, CHECKOUT, App, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe
+from harness.apps.app import APPS, CHECKOUT, App, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe, SharedPackages
+from harness.git.folder_deletion import FolderDeletion
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.installation.data_class import data_of
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def free_port() -> int:
@@ -47,7 +49,7 @@ def package_in(folder: Path, scripts: dict[str, str]) -> None:
 
 with description("an app") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="app-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="app-"))
         self.port = free_port()
         self.ports = MachinePorts()
         self.app = App("Throwaway", AppPackage(self.folder), AppPage(AppServer(NodeScript(self.folder, "serve.js"), (self.port,), self.ports), "/story-map"))
@@ -184,8 +186,8 @@ class RunningServer(AppServer):
 
 with description("an app installed again") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="app-"))
-        self.imported = Path(tempfile.mkdtemp(prefix="adapter-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="app-"))
+        self.imported = Path(SPEC_FOLDERS.made(prefix="adapter-"))
         self.npm = RecordingNpm()
         package_in(self.folder, {"build": "vite build"})
         (self.folder / "main.tsx").write_text("export {}", encoding="utf-8")
@@ -335,7 +337,7 @@ with description("an app's server"):
 
     with context("in this checkout, with its lane serving a copy that holds its script"):
         with before.each:
-            self.served = Path(tempfile.mkdtemp(prefix="served-"))
+            self.served = Path(SPEC_FOLDERS.made(prefix="served-"))
             (self.served / "space" / "kanban" / "app").mkdir(parents=True)
             (self.served / "space" / "kanban" / "app" / "serve.js").write_text("", encoding="utf-8")
 
@@ -360,7 +362,7 @@ with description("an app's server"):
 with description("the registry of apps") as self:
     with before.each:
         self.held = APPS.registered
-        self.folder = Path(tempfile.mkdtemp(prefix="app-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="app-"))
 
     with after.each:
         for app in self.held:
@@ -428,3 +430,147 @@ with description("the app servers an install stops") as self:
         with it("should have nothing to start again"):
             stopped = Apps().stop_servers()
             expect(stopped.start_again()).to(equal([]))
+
+
+# The board's server runs from the Kanban's package and serves the Story UI too, so the Story UI opened on code whose
+# Kanban package is not installed would start a server that cannot run.
+with description("an app whose server another app's package runs") as self:
+    with before.each:
+        self.held = APPS.registered
+        self.board_folder = Path(SPEC_FOLDERS.made(prefix="board-"))
+        self.editor_folder = Path(SPEC_FOLDERS.made(prefix="editor-"))
+        for folder in (self.board_folder, self.editor_folder):
+            package_in(folder, {})
+        self.npm = RecordingNpm()
+        self.server = RunningServer(free_port(), is_running=False)
+        App("Kanban", AppPackage(self.board_folder, npm=self.npm), AppPage(self.server)).register()
+        self.editor = App("Story UI", AppPackage(self.editor_folder, npm=self.npm), AppPage(self.server, "/story-map")).register()
+
+    with after.each:
+        for app in self.held:
+            app.register()
+        for folder in (self.board_folder, self.editor_folder):
+            shutil.rmtree(folder, ignore_errors=True)
+
+    with context("with neither package installed"):
+        with it("should install the other app's packages too when opened"):
+            self.editor.open(call=ToolCall())
+            expect((self.board_folder / "node_modules").is_dir()).to(equal(True))
+
+        with it("should start their server once both are installed"):
+            self.editor.open(call=ToolCall())
+            expect(self.server.starts).to(equal(1))
+
+    with context("with both packages installed and unchanged"):
+        with before.each:
+            for app in APPS.sharing_server_with(self.editor):
+                app.install()
+            self.npm.calls.clear()
+
+        with it("should open without running npm"):
+            self.editor.open(call=ToolCall())
+            expect(self.npm.calls).to(equal([]))
+
+
+# A pin builds the commit into a runtime folder of its own, and the server runs its apps from there, so the install
+# that pins installs each app's packages in that runtime before the chats move to it.
+with description("the apps installed into a build of the checkout") as self:
+    with before.each:
+        self.checkout = Path(SPEC_FOLDERS.made(prefix="checkout-"))
+        self.build = Path(SPEC_FOLDERS.made(prefix="runtime-"))
+        self.npm = RecordingNpm()
+        self.apps = Apps()
+        for label in ("Kanban", "Graph"):
+            (self.checkout / label).mkdir()
+            self.apps.register(App(label, AppPackage(self.checkout / label, npm=self.npm), AppPage(RunningServer(free_port()))))
+        (self.build / "Kanban").mkdir()
+        package_in(self.build / "Kanban", {})
+
+    with after.each:
+        for folder in (self.checkout, self.build):
+            shutil.rmtree(folder, ignore_errors=True)
+
+    with it("should install the packages in the build, not in the checkout"):
+        self.apps.install_into(self.checkout, self.build)
+        expect([(self.build / "Kanban" / "node_modules").is_dir(), (self.checkout / "Kanban" / "node_modules").exists()]).to(equal([True, False]))
+
+    with it("should say which app it installed, and where"):
+        expect(self.apps.install_into(self.checkout, self.build)).to(equal([f"Kanban installed in {self.build / 'Kanban'}"]))
+
+    with context("whose npm fails for one app"):
+        with before.each:
+            self.npm.run = lambda folder, *arguments: NpmRun(1, stderr="npm error code ENOENT")
+
+        with it("should say why that app was not installed"):
+            expect(self.apps.install_into(self.checkout, self.build)).to(equal([f"Kanban not installed in {self.build / 'Kanban'}: npm error code ENOENT"]))
+
+    # Each pin makes a new build, so a build installing its own packages put the same 1.6 GB on disk again for every
+    # pin, and removing the old builds deleted it file by file. The builds of a lane share one copy of each app's
+    # packages for each fingerprint of its package files, and a build links to it.
+    with context("that share the packages of every build of the lane"):
+        with before.each:
+            self.shared = SharedPackages(Path(SPEC_FOLDERS.made(prefix="packages-")))
+            self.apps.install_into(self.checkout, self.build, self.shared)
+            self.npm.calls.clear()
+            self.next_build = Path(SPEC_FOLDERS.made(prefix="runtime-"))
+            (self.next_build / "Kanban").mkdir()
+            package_in(self.next_build / "Kanban", {})
+
+        with after.each:
+            for folder in (self.next_build, self.shared.folder):
+                shutil.rmtree(folder, ignore_errors=True)
+
+        with it("should keep the build's packages in the shared folder, linked from the build"):
+            expect((self.build / "Kanban" / "node_modules").resolve().is_relative_to(self.shared.folder.resolve())).to(equal(True))
+
+        with it("should run no npm for the next build whose package files are the same"):
+            self.apps.install_into(self.checkout, self.next_build, self.shared)
+            expect(self.npm.calls).to(equal([]))
+
+        with it("should link the next build whose package files are the same to the same packages"):
+            self.apps.install_into(self.checkout, self.next_build, self.shared)
+            expect((self.next_build / "Kanban" / "node_modules").resolve()).to(equal((self.build / "Kanban" / "node_modules").resolve()))
+
+        with context("and a next build whose package files changed"):
+            with before.each:
+                package_in(self.next_build / "Kanban", {"build": "vite build"})
+
+            with it("should install its packages again"):
+                self.apps.install_into(self.checkout, self.next_build, self.shared)
+                expect(self.npm.calls).to(contain("install"))
+
+            with it("should leave the first build's packages as they were"):
+                self.apps.install_into(self.checkout, self.next_build, self.shared)
+                expect((self.next_build / "Kanban" / "node_modules").resolve()).not_to(equal((self.build / "Kanban" / "node_modules").resolve()))
+
+        with context("once the first build is removed"):
+            with before.each:
+                kept = (self.build / "Kanban" / "node_modules").resolve()
+                (kept / "left-by-npm.js").write_text("", encoding="utf-8")
+                FolderDeletion(self.build).delete()
+                self.kept = kept
+
+            with it("should keep the shared packages for the next build"):
+                expect((self.kept / "left-by-npm.js").exists()).to(equal(True))
+
+        with context("and a next build of an app that builds a page"):
+            with before.each:
+                package_in(self.build / "Kanban", {"build": "vite build"})
+                (self.build / "Kanban" / "main.tsx").write_text("export {}", encoding="utf-8")
+                self.apps.install_into(self.checkout, self.build, self.shared)
+                package_in(self.next_build / "Kanban", {"build": "vite build"})
+                (self.next_build / "Kanban" / "main.tsx").write_text("export {}", encoding="utf-8")
+                self.npm.calls.clear()
+
+            with it("should build no page for the next build whose page sources are the same"):
+                self.apps.install_into(self.checkout, self.next_build, self.shared)
+                expect(self.npm.calls).to(equal([]))
+
+            with it("should link the next build's page to the same built page"):
+                self.apps.install_into(self.checkout, self.next_build, self.shared)
+                expect((self.next_build / "Kanban" / "dist").resolve()).to(equal((self.build / "Kanban" / "dist").resolve()))
+
+            with it("should build the page again for a next build whose page sources changed"):
+                (self.next_build / "Kanban" / "main.tsx").write_text("export const changed = 1", encoding="utf-8")
+                self.apps.install_into(self.checkout, self.next_build, self.shared)
+                expect(self.npm.calls).to(equal(["run", "build"]))

@@ -2,7 +2,6 @@
 per sketch story's single main-flow scenario.
 """
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -14,10 +13,11 @@ for _cat in ("cdd_guidance/practices", "tools"):
         sys.path.insert(0, _p)
 
 from expects import be_true, contain, equal, expect
-from mamba import before, description, it
+from mamba import after, before, description, it
 
 from harness.catalog_generator.catalog_generator import Catalog, CatalogProject
 from harness.catalog_generator.git_citation import GitCitation
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("Build Git-URL Source Citation For Every Reference"):
@@ -48,7 +48,13 @@ with description("Build Git-URL Source Citation For Every Reference"):
 with description("Embed Local Assets And Content Into Generated HTML"):
     with description("given a panel's markdown/code content"):
         with before.all:
-            self.tmp = Path(tempfile.mkdtemp())
+            self.made_all = SPEC_FOLDERS.since()
+            self.tmp = Path(SPEC_FOLDERS.made())
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("writes the literal content into the generated HTML with no runtime fetch"):
             catalog = Catalog(CatalogProject(self.tmp, self.tmp), GitCitation("https://github.com/org/repo", "abc123"))

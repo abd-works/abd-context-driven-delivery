@@ -2,7 +2,6 @@
 diagram: contexts and aggregates as nested modules, building blocks as classes with their stereotypes."""
 
 import html
-import tempfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -11,8 +10,10 @@ from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.drawio.scanners._drawio_base import DrawioScanner
 from harness.drawio import CellStyle, DrawioCell
+from harness.guidance.practice_formats import Written
 from cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map import DrawIOAggregateCell, DrawIOBoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _EXAMPLES = Path(__file__).resolve().parent.parent / "_examples" / "expected"
 _MAP = (_EXAMPLES / "bounded-context-map.md").read_text(encoding="utf-8")
@@ -70,7 +71,7 @@ def _overlapping(boxes):
 
 
 def _layout_violations(xml):
-    with tempfile.TemporaryDirectory() as folder:
+    with SPEC_FOLDERS.temporary() as folder:
         path = Path(folder) / "model.drawio"
         path.write_text(xml, encoding="utf-8")
         return [
@@ -327,3 +328,45 @@ with description("an aggregate view of code drawn from the knowledge graph"):
 
     with it("should link each class card to the code its building block is declared in"):
         expect('link="cart.py"' in self.text).to(equal(True))
+
+
+_WIDENED_CARD = "ordering-custom-order--payment"
+
+
+def _line_moved_to_basket(text):
+    """text, the bookshop's domain model, with the card of OrderLine moved from the Order aggregate to Basket."""
+    start, end = text.index("#### OrderLine"), text.index("#### Payment")
+    basket = text.index("#### Basket ")
+    return text[:start] + text[end:basket] + text[start:end] + text[basket:]
+
+
+with description("an aggregate view drawn again over the drawing as it is"):
+    with context("with a class moved into an aggregate that has a small frame"):
+        with before.all:
+            from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP
+
+            self.before = DrawIOBoundedContextMap().render(MarkdownBoundedContextMap().parse(BOOKSHOP))
+            # The edit gives the card the id its new place gives it, where it stood.
+            held = self.before.replace("ordering-custom-order--orderline", "ordering-custom-basket--orderline")
+            moved = MarkdownBoundedContextMap().parse(_line_moved_to_basket(BOOKSHOP))
+            self.after = DrawIOBoundedContextMap().render(moved, Written(held))
+            widened = ET.fromstring(held)
+            size = next(cell.find("mxGeometry") for cell in widened.iter() if cell.get("id") == _WIDENED_CARD and cell.find("mxGeometry") is not None)
+            size.set("width", "420")
+            self.widened = DrawIOBoundedContextMap().render(moved, Written(ET.tostring(widened, encoding="unicode")))
+            self.frames = _containers(self.after, "aggregate")
+            self.cards = {card: box for (_module, card), box in _class_cards(self.after).items()}
+
+        with it("should stand its card inside that frame, made taller for it"):
+            expect(_holds(self.frames["Basket"], self.cards["ordering-custom-basket--orderline"])).to(equal(True))
+
+        with it("should leave every other card where it stood"):
+            stood = {card: box for (_module, card), box in _class_cards(self.before).items()}
+            expect([card for card, box in self.cards.items() if card in stood and box != stood[card]]).to(be_empty)
+
+        with it("should draw no two frames over each other"):
+            expect(_overlapping(self.frames.values())).to(be_empty)
+
+        with it("should keep a card a person made wider as wide as they made it"):
+            cards = {card: box for (_module, card), box in _class_cards(self.widened).items()}
+            expect(cards[_WIDENED_CARD].w).to(equal(420))

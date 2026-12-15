@@ -13,13 +13,13 @@ A node's id is `{practice}:{type}:{file or folder}:{name}`, with the owning clas
 ## Graph
 
 The toolset the graph tools run on. A session holds one (`Session.graph`), with the session's practices in it; each project's cdd runtime also holds one for calls that work in no session. Annotated `@language_adapter(language="typescript")`, so the explorer app calls the same operations through the generated `GraphClientGenerated`. Each of its jobs is a part it makes once and keeps; its MCP operations are the one entry and hand each job to its part. It extends *GraphExplorer*, the `@hosted_only` class whose queries are published under the toolset name `graph` too. The call a tool answers stops here: a tool says whether its build runs apart, in a worker process (`call.request.answers_a_chat`), and hands its reads that word.
-
+------
 + practices: GraphPractices
 	// the practices it holds, those a load reads, and those open now
 + scope: LoadScope
 	// the folder and files of the load or refresh it last made; each read makes its own
 + build: GraphBuild
-	// loads, refreshes, and rule runs, here or in a worker for a chat's call
+	// loads, refreshes, and rule runs, in the process that holds the graph (CDR 0008)
 + schema_edges: SchemaEdges
 + applied_patterns: PatternOverlays
 + overlays: list[str]
@@ -28,6 +28,10 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 	// the loaded folder; graph.json lives in its .context
 + << composition >> file_texts: FileTexts
 	// the text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines)
++ << composition >> format_settings: FormatSettings
+	// (proposed, CDR 0006) the current format each fidelity is read from, and the formats each group is written in
++ << composition >> render_stamps: RenderStamps
+	// (CDR 0006) all it keeps of each drawing its nodes' edits drew; synch takes each one changed by hand as it is first
 ----
 + Graph(practices=None)
 	// holds practices, each of which then holds this graph and its PracticeNodes; with none, a set of its own from PRACTICE_CATALOGUE.create_all(fidelity=None)
@@ -60,7 +64,8 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 
 `@hosted_only`, extended by *Graph*: the explorer's queries, published as the graph's own tools under the toolset name
 `graph`. Each query makes a *Filter* for the *FilterRequest* its call sends, so no filter stays chosen on the server.
-
+------
+----
 + overlay_of(folder): Overlay
 	// @mcp. raises GraphFailure when the folder and its parents hold no practices/
 + practice_names(): list[str]
@@ -71,15 +76,17 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 + source_members(): list[NodeSource]
 + return_nodes(filter: FilterRequest | None = None), explorer_trees(filter=None), explorer_branch(node_id, filter=None)
 	// @mcp. explorer_trees sends each root with the entries below it closed; explorer_branch sends one
-	// entry's next level, so the page reads only the levels a person opens
+	// entry's next level, so the page reads only the levels a person opens; each is an ExplorerLevel, built only
+	// for the level sent, the same answer as serialize(...).kept_by(filter).opened()
 
 ## GraphReads (graph_reads.py)
 
 What a graph reads, and when: the graph makes it once and keeps it (`graph.reads`). It holds the lock that runs a load,
-a refresh, and a write alone (`changing`), since calls in one session can arrive at once. `apart` says a build runs in a
-worker process; the graph's tools work it out from the call they answer.
+a refresh, and a write alone (`changing`), since calls in one session can arrive at once. `apart` says a chat's call
+reads the views' practices first (*ViewsFirst*); the graph's tools work it out from the call they answer.
 
 + GraphReads(graph)
+------
 + changing: RLock
 ----
 + open(folder): None
@@ -91,17 +98,46 @@ worker process; the graph's tools work it out from the call they answer.
 + edited_files(apart): GraphLoaded
 	// build from only the edited files the scope names
 + practice_roots(apart): GraphLoaded
-	// every practice on the project's folder, reading the files under each practice's session_roots that are there, as load_files reads them; nothing saved
+	// every practice on the project's folder, reading the files under each practice's session_folders that are there, as load_files reads them; nothing saved
 + refresh(paths, apart): GraphLoaded
 + hold_whole(apart=False): None
-	// load the whole working copy when the graph holds only some files
+	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first as it takes the reads (taken), letting them go if it held them
++ current(apart, practices=None, files=None, drawn=None): GraphRebuilt
+	// drawn: the practices a view draws with what they link to of the rest (the design canvas: Stories, UX and the classes its steps name); made current as for no practice named, but answered once those are held while a whole read reads them first
++ reads_some_first: bool
++ shows_first(practices): bool
+	// whether the graph holds practices, read first, while the rest is read
++ after_rest(then): None
+	// then called once the rest is read, on the thread that read it; at once on a thread of its own when no such read is under way; never when the read fails
+- _read_views_first(rebuilt, manifest): None
+	// for a chat's call that must read the graph whole, holding neither the graph's reads nor the Change Log's turn as an edit or a batch does (_reads_views_first): the practices whose reading says read_first (Stories, UX) read alone, no rules, and held; then _read_rest on a thread of its own
+- _read_rest(manifest, since): None
+	// the whole read with the rules, saved, every practice from nothing of it, holding the graph's reads for the whole read (_taken_beside_views); every other call waits, letting the reads go if it held them (taken, _rest_waited_for); then the files the Change Log's changes after since name read again (_changed_since_read_again)
 + refreshed(paths, checked, apart=False): None
-	// refresh, and write the nodes read from paths at checked, as one change; the worker writes them when apart
+	// refresh, and write the nodes read from paths at checked, as one change
 + apply_overlays(overlays, apart): Graph
 	// apply the overlays and load the open folder again with them; answers the graph
 
-## GraphPractices (graph_practices.py)
+## ViewsFirst (views_first.py)
 
+The practices a whole read for a chat's call reads first, held while the rest is read after the call answers.
+
++ ViewsFirst()
+------
++ under_way: bool
+----
++ began(keys), shown()
++ ended(): list[Callable]
+	// what waited for the rest, for the read to call once it has read it
++ after_rest(then): bool
+	// keep then for the read under way; false when none is
++ shows(practices): bool
+	// whether the graph holds every practice named, read first, while the rest is read
++ wait(practices=None): None
+	// until the practices read first are held, when all those named were; else until the rest is read
+
+## GraphPractices (graph_practices.py)
+------
 + held: dict[str, PracticeGuidance]
 	// every practice the graph holds that reads into it, read or not
 + sharing: dict[str, PracticeGuidance]
@@ -118,7 +154,7 @@ worker process; the graph's tools work it out from the call they answer.
 + rebuild_trees()
 
 ## LoadScope (load_scope.py)
-
+------
 + folder: Path | None
 + named: list[Path] | None
 	// every file a load of edited files or a refresh names, gone or not; None for the whole folder
@@ -132,12 +168,20 @@ worker process; the graph's tools work it out from the call they answer.
 + folders: list[Path] | None
 
 ## GraphBuild (graph_build.py)
+------
+----
++ run(task: BuildTask, state=None), changed()
+	// a task (BuildTask(step, saves, checked, apart, rules_batch)) builds in this process; rules_batch (RulesBatchNotYetRun) says what it runs of what the rules have not yet run (RulesNotRun): every rule not yet run, only the rules its own files have not yet run, as a check after an edit runs, or one batch a catch-up runs in the background (RulesBatchNotYetRun.from_rules_not_run: one check over the whole of a practice, or as many not yet run nodes as BatchSizes gives the practice: NODES_NOT_YET_RUN_A_BATCH first, then sized from the last batch's time to take about BATCH_SECONDS, between FEWEST_BATCH_NODES and MOST_BATCH_NODES, at most doubling; with either go the practice's rules not yet run by name that check no whole practice, such as a node rule, which run nothing as a batch of their own, GraphReads._whole_checks_opened naming each practice's checks over the whole practice), through GraphReads.run_rules_batch_not_yet_run, which a catch-up runs a batch at a time, giving way between batches; revision counts each change to what the graph holds
+	// a batch costs about what its rules cost (card 0a45fcb26c4c): a refresh of no file on a graph unchanged since its overlays read it reads only the overlays it never read (OverlaysRead, overlays_read.py); RulesNotRun keeps the ids not yet run sorted, so a batch takes the first ones (first_nodes) and run_for keeps the rest in order, sorting nothing; SettledHeap.settle_new counts what it freezes as the young objects it collected, never walking the frozen ones (get_freeze_count)
++ OverlaysRead: build_began(since, reads_files), left_to_read(overlays), read(overlays, revision)
+	// the overlays the last builds read and the revision once they had read: what they recorded holds for a build that reads no file while the graph has not changed since
 
-+ run(task: BuildTask, state=None), carry_out(order), changed()
-	// a task that runs apart (BuildTask(step, saves, checked, apart)) builds in a worker (WorkerBuild); the worker's answer is taken whole (practices.hold) or as changes (WorkerBuild, each practice's restore). HeldAnswer counts each change, so an order names the last answer while the graph still holds it
+## LinksOwed (links_owed.py)
+
+The practices refreshes made for a chat's edits on a graph opened by names left unread, and the files those refreshes read: each would have been read again only to link its nodes to what a practice the refresh read holds, as DDD, Stories, UX and BDD link to a code file's classes. The graph reads them again over those files in one build (BuildStep.LINK) once the edit answered, in the background, giving way to every call; before a refresh that runs the rules, and before a call naming no practice (card 68a06042552d).
 
 ## PracticeNodes
-
+------
 + root, source_root, nodes(type=None), nodes_read_now(type=None), node(node_id), holds(node_id), node_types, offer_node_types(types), add(...), add_file(type, relative, name=""), hold(node), release(node), drop(dropped), put_in_source_order(), unused_node_id(type, name)
 	// add_file: the practice's node for a whole file or folder (a pattern's tier file, an aggregate's folder), the one held or a new one; one place for every pattern overlay
 	// it holds its nodes itself, by id, by type, and the relationship groups its tree puts edges under
@@ -148,10 +192,10 @@ worker process; the graph's tools work it out from the call they answer.
 + loading: PracticeLoading
 	// open(root), close(), forget_files(files): what a load, a refresh, or a restore does to the nodes the practice holds
 + restore: PracticeRestore
-	// nodes(saved), changes(changes), links(saved): one way to take saved state, for a restore and a worker's changes
+	// nodes(saved), changes(changes), links(saved): one way to take saved state, for a restore
 
 ## Inventory
-
+------
 + practices: dict[str, PracticeInventory]
 + overlays: list[str]
 + available_overlays: list[str]
@@ -160,13 +204,13 @@ worker process; the graph's tools work it out from the call they answer.
 ## AppliedOverlays
 
 Extends `Inventory`.
-
+------
 + message: str
 
 ## PracticeInventory
 
 One loaded practice as the explorer's inventory shows it, read from the graph that holds it (explorer.py).
-
+------
 + node_counts: dict[str, int]
 + edge_count: int
 + node_types: list[str]
@@ -183,6 +227,7 @@ A parsed object a practice reader added, or a plain node read back from `graph.j
 
 + Node(practice, identity: NodeIdentity, source)
 	// NodeIdentity(type, node_id, name): what a node is called, as one value
+------
 + practice: PracticeGuidance
 + type: str
 + node_id: str
@@ -231,6 +276,7 @@ One node's place in its practice's explorer tree, which the node makes once and 
 its `parent` and `children`; this part keeps whether its children are placed yet.
 
 + NodeTree(node)
+------
 ----
 + populate(parent=None): None
 	// for each edge kind by order, for each edge leaving the node:
@@ -258,7 +304,7 @@ Its edits are the ones every practice's model shares; a practice's node class bu
 such as `Epic.add_sub_epic(sub_epic)` on `add`, and a format's node class says how its lines are written
 (`written_lines`). Each edit changes the graph node it stands on, then writes the node's own lines in its file
 (`lines`), and answers; no file is rendered whole or read back, and no rule runs.
-
+------
 + practice_class: type | None
 	// class attribute: a practice's module sets itself on its model's base class when it is imported (`StoryNode.practice_class = Stories`), so the model never imports its practice
 + practice_kind: type
@@ -309,6 +355,8 @@ node of the file by as many lines as it added or took out, so the graph names th
 ----
 + write_over(lines: list[str]): None
 + take_out(): None
++ taken_back(): None
+	// the lines its last write put in taken out, every line after them moved up again, as a refused new card leaves it
 + put_after(above: NodeLines | None, lines: list[str]): None
 	// just after above's lines, or at the top of the file when none
 + move_before(other: NodeLines): None
@@ -321,18 +369,43 @@ node of the file by as many lines as it added or took out, so the graph names th
 ## FileTexts
 
 The text of each file the graph's nodes are written in, kept once (`file_texts.py`), so a node edits its lines without
-reading or rendering its whole file. Before a write it compares the file's modification time and size with what it
-kept, and reads that one file again when another hand changed it; it never reads the files related to it.
+reading or rendering its whole file. Those are current-format files only: a drawing is a render format, read and written
+through *RenderStamps*, which keep no text of it (CDR 0006). Before a write it compares the file's modification time and size with what it
+kept, and reads that one file again when another hand changed it; it never reads the files related to it. A stamp
+taken within a clock tick of the file's modification time is unsure, since a save of the same size in that tick leaves
+the time and size as they were: such a file is compared by its text until a stamp is taken once the tick is past, as
+git checks a racily clean entry (card 2dcfb41d162f). A stamp is sure only beside a text just read from the disk or just
+put there. Beside any other, such as one the file waits for, one the graph read before a person changed it, or one a
+refused edit put back, it is unsure: kept as the file's own, that text was written over the person's by the next edit
+(card 8821c7a75dd6).
+
+While a batch of edits holds its writes, a file drawn whole from the graph, as a UX map kept as the graph's slice is, is
+drawn once, when its text is next asked for or the batch ends, however many of the edits change it (card 11111d3f4095).
 
 + FileTexts()
+------
 ----
 + of(path: Path): list[str]
 	// the file's lines, read the first time it is asked for
 + write(path: Path, lines: list[str]): None
 	// the file written, and its modification time and size kept with its lines
 	// refused (FileChangedOutside) when the file changed since it was kept and the lines given were edited from the old text
++ write_drawn(path: Path, drawn: Callable[[], list[str]]): None
+	// the whole file written as drawn gives its lines from what the graph holds; asked once for a batch, at its end or
+	// when the text is next asked for, after every other file is written
++ kept(path: Path): list[str]
+	// the file's lines as they stood before a drawing that waits, which it does not ask for
 + new_line(path: Path): str
 	// the line ending its first line ends with, which a line written into it ends with too
++ forget(path: Path): None
+
+## EditPartlyTakenBack
+
+An edit failed partway and some of the files it wrote could not be put back (`files_of_edit.py`): changed by another hand since, or refused by the system. It names each with what it holds now, so a person checks it, and never says that nothing changed.
+
+------
++ failure: Exception
++ files: list[Path]
 
 ## ModelChildren
 
@@ -344,12 +417,12 @@ part makes the owner its parent.
 Extends `list`. The objects an owner refers to without owning them, such as the stories an increment delivers. Appending
 records a relationship edge and leaves the object under its own parent; an owner that moves to another graph records
 its references there.
-
+------
 + owner: ModelNode
 + kind: str
 
 ## EdgeType
-
+------
 + kind: str
 + order: int
 + display: str
@@ -359,7 +432,7 @@ its references there.
 	// the order _EDGE_ORDER gives the kind; a kind only an overlay schema names sits at 2 when direct, 7 otherwise
 
 ## Edge
-
+------
 + kind: str
 + order: int
 + display: str
@@ -392,7 +465,7 @@ Where each kind's group sits under a node in the explorer tree, lowest first. `E
 ## Source
 
 The text the explorer's source view shows.
-
+------
 + file: str
 + start_line: int
 + end_line: int
@@ -408,7 +481,7 @@ The text the explorer's source view shows.
 + align_to_example_export(name, files): None
 
 ## Call
-
+------
 + line: int
 + order: int
 + operation: str
@@ -419,48 +492,56 @@ The text the explorer's source view shows.
 
 *FilterChoices* (`graph.filter_choices`) answers what the explorer's filter offers, made for one question and kept by no one.
 
-+ FilterChoices(graph, practices, node_types, practices_before=None)
-+ node_types, offered_node_types, relationships, rules: list[str]
-	// after a change of practice, the chosen node types the new practices still hold stay chosen, with every type of each practice added
 
 *Filter* is made for one request; no filter stays chosen on the graph between calls.
-
-+ Filter(graph, request: FilterRequest | None)
+------
++ node_types, offered_node_types, relationships, rules: list[str]
+	// after a change of practice, the chosen node types the new practices still hold stay chosen, with every type of each practice added
 + practices, node_types, relationships, rules, paths: list[str]; violations: bool; name: str
 ----
 + matches(node): bool
 + lists(file): bool
 + collect(roots): list[FilteredNode]
++ FilterChoices(graph, practices, node_types, practices_before=None)
++ Filter(graph, request: FilterRequest | None)
 
 ## A practice in the graph (PracticeReading)
 
 What one practice gives the graph is its reading part, a *PracticeReading* (`harness/graph/practice_reading.py`) the practice holds as `practice.reading`, of the kind its class names (`reading_type`); the base reads nothing and checks the rules in `{package}.rules`, so a practice that only checks rules names no kind of its own. Each practice's kind of reading lives in `{practice}/model/graph_reading.py`, or in its own `{practice}/reading/` package for Clean Engineering and DDD, whose class models other practices import.
 
-+ held_in(graph, nodes): None
-	// the graph hands the part itself and the practice's PracticeNodes
+
+`PracticeReading.checks()` is its part of the graph's `checks`, which adds each active overlay's `rules_for(practice)` to the practice's own, then each always-on supplement the practice holds (`practice.supplements`), whatever overlays the session chose (`PatternOverlays.checks_of`). A practice's schema reads the same overlays (`PatternOverlays.overlays_for(practice)`: the applied patterns', then its supplements'), so a supplement's `practices/<practice>/model/rules.yaml` gives its node types the supplement's rules, labelled with its name (`tdd.bdd.Spec.unit-tier-fakes-every-boundary`), and their prose comes from the supplement's sections. The build reads each supplement's overlay after the practices, as it reads each pattern's, so it records its facts on their nodes; `node.rules` keeps those whose `node_types` hold the node's type, its file language's, or the Clean Engineering type a pattern's schema anchors it to.
+------
 + graph: Graph | None
 	// the graph that holds this practice; none for a practice no graph holds
 + in_graph: PracticeNodes | None
-+ checks(): dict[str, PracticeGraphRule]
-	// graph_checks with the rules the graph's overlays add
 + package: str
 	// the practice's Python package, from PracticeCatalogue
 + reads_after: tuple[type[PracticeGuidance], ...]
 	// the practices read first, by their classes; the build finds each open one with graph.practices.loaded(kind)
++ reads_of_earlier: dict[type[PracticeGuidance], EarlierReads]
+	// what it reads of each of reads_after when a refresh reads it again only because that one was: the facts, the
+	// edge kinds whose ends and whose facts, the file suffixes whose lines; none declared = EarlierReads.every().
+	// PracticesReadAgain leaves it as it is when the change so far there (ChangeSoFar) reaches none of it and no
+	// edge between the two practices came or went (RuleReach.joins_between), as one it makes from a dropped node;
+	// earlier_reads_heavy_spec records each read (EarlierReadsRecorder) and fails on anything it leaves out
 + node_types: tuple[str, ...]
 	// offered by the explorer before any node of them is read
++ graph_checks: dict[str, PracticeGraphRule]
+	// read once
+----
++ held_in(graph, nodes): None
+	// the graph hands the part itself and the practice's PracticeNodes
++ checks(): dict[str, PracticeGraphRule]
+	// graph_checks with the rules the graph's overlays add
 + read(): None
 	// offers node_types, then read_working_copy
 + read_working_copy(): None
 	// reads the practice's nodes, then links them to the nodes of the practices it reads after
-+ graph_checks: dict[str, PracticeGraphRule]
-	// read once
 + own_graph_checks(): dict[str, PracticeGraphRule]
 	// -> rules_in(f"{package}.rules")
 + rules_in(module_path: str): dict[str, PracticeGraphRule]
 	// a module function of practice_reading.py, not an operation: the module's BY_SLUG, else its RULES; a pattern's overlay reads its rules modules with it too
-
-`PracticeReading.checks()` is its part of the graph's `checks`, which adds each active overlay's `rules_for(practice)` to the practice's own, then each always-on supplement the practice holds (`practice.supplements`), whatever overlays the session chose (`PatternOverlays.checks_of`). A practice's schema reads the same overlays (`PatternOverlays.overlays_for(practice)`: the applied patterns', then its supplements'), so a supplement's `practices/<practice>/model/rules.yaml` gives its node types the supplement's rules, labelled with its name (`tdd.bdd.Spec.unit-tier-fakes-every-boundary`), and their prose comes from the supplement's sections. The build reads each supplement's overlay after the practices, as it reads each pattern's, so it records its facts on their nodes; `node.rules` keeps those whose `node_types` hold the node's type, its file language's, or the Clean Engineering type a pattern's schema anchors it to.
 
 ## GraphOverlay
 
@@ -484,7 +565,7 @@ What one pattern or one practice supplement gives the graph on top of the practi
 ## PracticeGraphRule
 
 One rule a practice checks on loaded nodes (`practice_rule.py`). A practice writes each rule as a subclass in its `rules` package.
-
+------
 + slug: str
 + node_types: tuple[str, ...]
 ----
@@ -508,7 +589,7 @@ One rule an overlay checks on several practices' nodes, such as TDD's `one-outco
 	Invariant: check reads only facts every named practice's reading records on its nodes
 
 ## RuleCheckContext
-
+------
 + practice: PracticeGuidance
 ----
 + node_data(node): dict
@@ -523,12 +604,15 @@ it fires.
 
 ## GraphRulesCollection
 
-A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that apply to one node, built by `GraphRulesCollection.from_node` from the slugs the practice's `model/schema.yaml` lists on the node's type (plus each active overlay's `schema.yaml` and `rules.yaml`). In the explorer tree it is the node's `rules` child.
-
+A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that apply to one node, built by `GraphRulesCollection.from_node` from the slugs the practice's `model/schema.yaml` lists on the node's type (plus each active overlay's `schema.yaml` and `rules.yaml`). In the explorer tree it is the node's `rules` child. It keeps only the rules made by slug (`of_slug`, `entries`) and those that found something: every rule is given to a rules run or a view made now, and a rules run lets go of those that found nothing (card b60121333034).
+------
 + node: Node
 + slugs: list[str]
+	// the slug of every rule, making none
++ made: list[GraphRule]
+	// the rules kept: those that found something, and those asked for by slug since
 + shown: list[GraphRule]
-	// every rule, or only the failing chosen ones when the graph's filter asks for violations
+	// every rule, those not made yet made now and not kept, or only the failing chosen ones when the graph's filter asks for violations
 + violations: list[Violation]
 + failed_slugs: list[str]
 + passing_slugs: list[str]
@@ -536,13 +620,17 @@ A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that ap
 + chosen(violations_only, selected): list[GraphRule]
 + record(check: PracticeGraphRule, finding: Finding): None
 	// the rule check's slug names on this node keeps the finding; a check the node has no rule for records nothing
++ found(rule: GraphRule, finding: Finding): None
+	// keeps the finding on rule, one of these rules, and keeps the rule
++ keep_only_failing(): None
+	// lets go of each rule made that found nothing, as Node.let_rules_go_unless_found does on a node they found something on
 + restore(violation): None
 
 ## GraphRule
 
 One schema rule on one node; it holds the graph check that runs it (a *PracticeGraphRule*) when one exists, rather
 than being one, and is no guidance *Rule*: a rule an agent judges has no check and keeps only the prose.
-
+------
 + node: Node
 + slug: str
 + body: str
@@ -566,7 +654,7 @@ than being one, and is no guidance *Rule*: a rule an agent judges has no check a
 ## Violation
 
 One place a rule is broken (`violation.py`). The saved graph keeps it, the explorer shows it under the node's rule, and the Validate action's report and the board read it back.
-
+------
 + rule: str
 + practice: str
 + node_id: str
@@ -597,6 +685,7 @@ practice, node id, and subject are that rule's, its node's, and its practice's. 
 `explorer.py`. Each is a `NodeAnswer`: it holds the node it describes and sends the node's `node_id`, `name`, and `type` from it.
 
 - `ExplorerEntry` — one node at one place in the explorer tree, with the entries below it there and its `label`, what the tree shows for it there.
+- `ExplorerLevel` — the entry a filter keeps for a node at its home place, opened one level, as `explorer_trees` and `explorer_branch` answer it: the same answer as the node's whole tree written out (`NodeTree.serialize`) and kept by the filter (`ExplorerEntry.kept_by`), worked out by one walk down the entries the tree writes at home that decides for each whether the filter keeps it at or below it, making an entry, a label and the rules (`answered_rules`, made for the answer alone when the node's rules were never made) only for the entries it sends. Writing the whole tree on every call took 6.5-8.7 s for Clean Engineering and 16.5-19.5 s for the Files app's view of one file on this repository, and kept a rule object for every node it passed (card 1e8d651968d6).
 - `PlaceLabels` — the labels of the entries one place holds, decided together: a folder by its path from the folder above, entries sharing a label with their file, a link by its words.
 - `FilteredNode` — a node `return_nodes` matched, with its practice, ancestors, children, and rules.
 - `NodeSource` — a node's file, text, lines, owning class, and `files`, each file it is written in, one for each format, each member it calls and class it reaches on each line its `invokes` or `dependsOn` edge keeps (`reaches`, a *ReachedOn* each, from the edge's `named_on`), and for a node read from a markdown file its `heading_folds`, each heading's section by its anchor (*MarkdownText.sections*), which the source view folds by; the opened node also lists every class, operation, and property the loaded graph holds, each as its own `NodeSource`, so a call in it can be opened. The practices name those types in their `PracticeGuidance.class_types` and `member_types`.
@@ -631,6 +720,335 @@ The graph names no practice, so each practice's `PracticeGuidance` class says wh
 A pattern's `GraphOverlay` declares `direct_kinds`, the relationship kinds of its schema the explorer shows as children.
 
 ---
+
+# Formats: one current format read, every other format rendered
+
+**Status: accepted on 2026-12-14 (card fc90b51a4923). FormatSettings and CurrentFormat are built
+(`format_settings.py`), and the readings read only the current format (UX's `_UxMapFiles` reads ux.json alone, Stories
+reads its story map from markdown alone, Clean Engineering and DDD keep no model of a drawing, and
+`PracticeFormats.graph_reads_drawings` is gone). RenderStamps are built (`render_stamps.py`, card e0901c7829f5): every
+drawing a node edit draws again (*DrawnAgain*) is read from disk only while it is drawn, written, stamped and let go,
+and *RendersKept* is gone. RenderFormat, as a class of its own that the Render action writes through, is still to
+come: the Render action still writes its files itself.** The decision is `cdr/0006-the-graph-reads-one-current-format.md`.
+
+Every fidelity of every practice has one **current format**: the one format group the knowledge graph reads that
+fidelity's nodes from and writes their edits to. A **format group** is the kind of format a person picks, as
+`Format.GROUPS` names it: markdown, diagram, code (and a group of its own for a format in none, such as `json`). The
+group is the format; which language or tool it is written in is a setting of the project, not a format of its own:
+
+- **Code** is written in any code language: the languages the project's CDD config names, or, when it names none, the
+  languages the repository's files are already written in. A language is one CDD reads code in, such as python,
+  typescript or javascript; a language the config names that CDD has no code adapter for is refused by name.
+- **Diagram** is drawn in one or more of three tools: `drawio`, `miro`, and `claude_artifact`, a board in Claude. The
+  Claude Whiteboard board and the Claude Design canvas are both Claude artifacts: the fidelity's own adapter for
+  `claude_artifact` says which one it draws, a whiteboard for the story map and the models, the design canvas for UX
+  mockup. The project's CDD config names which diagram tools it renders, as it names the languages of its code.
+
+Every other format a session switches on for the fidelity is a **render format**: written from the graph by the Render
+action, or by the Generate action when the content has to be moved with judgement, opened only while that write runs
+and let go of at once. The graph never reads a render format into nodes and keeps nothing of one after it is written
+but its *RenderStamp*.
+
+Code is the one current group that names several formats at once: a fidelity whose current group is code reads every
+language the project writes it in (python, typescript and javascript files in this repository), because each language
+is its own files and gives its own nodes, never a second form of a node another file gave. Every other current group
+names one format.
+
+Each format keeps its own editable file and its paths from the fidelity's `outputs`; nodes in every format are joined by
+their identity (`graph-identity.md`). This section changes only which file the graph reads and what it keeps.
+
+The settings come in layers, each later one overriding the one before for what it names:
+
+1. CDD's own, for every practice: a diagram is drawn in `drawio`; code is written in the languages the repository's
+   files are already written in, of those CDD reads code in.
+2. The fidelity's guidance: its `current` group in its practice markdown's YAML block, and the groups its `outputs` offer.
+3. The project's `.context/config.json` `formats` section: under `"*"` for every practice, `"<practice>"` for one
+   practice, `"<practice>.<fidelity>"` for one practice at one stage (a practice has one fidelity at each stage).
+4. The session's switched-on formats (`ticket.choose_formats`), which say which render formats are written at all.
+
+This project's `formats` section, as the person set it:
+
+```json
+"formats": {
+  "*":         { "switched_on": ["current", "diagram"], "diagram": ["drawio"], "code": ["python", "typescript", "javascript"] },
+  "ux":        { "switched_on": ["current"] },
+  "ux.mockup": { "switched_on": ["current", "diagram"], "diagram": ["claude_artifact"] }
+}
+```
+
+It replaces `default_formats`, whose `default` entry stood for the current format without naming it. The `diagram`
+entry names the diagram tools a fidelity renders, `drawio`, `miro` or `claude_artifact`, as the `code` entry names the
+languages; a project that names no `code` languages reads the ones its files are written in.
+
+The current group of each fidelity, as the graph reads it today and as each fidelity's YAML will name it:
+
+| Practice | Discovery | Specification | Implementation |
+|---|---|---|---|
+| Stories | story map: markdown | scenarios: markdown | acceptance tests: code |
+| Clean Engineering | modules: markdown | model: markdown | code: code |
+| DDD | bounded context: markdown | model: markdown | tactics: code |
+| BDD | behavior: code | realization: markdown | development: code |
+| UX | ia: json (the UX map) | mockup: json (the UX map) | front-end code: code |
+
+What goes, since each kept or read a second form:
+
+- (gone) `PracticeFormats.graph_reads_drawings` and the readings of drawings it allowed: Clean Engineering's and DDD's
+  *DrawingsRead*, which kept a parsed model of every drawing beside a model document; the Stories reading of a story map
+  drawn in draw.io; UX's reading of its map from `.drawio`, `.whiteboard`, `.md` and `.html` files beside `ux.json`.
+- (gone) *RendersKept*, the last render of each drawing, with the shortcuts it allowed (a render skipped when the
+  drawing stood as drawn, one part of a story map or one renamed node drawn alone, the ids before an edit taken from
+  the last render): a draw reads the drawing from disk and renders the model each time.
+- (done) *DrawnBefore* outlives no edit: it is made before the graph takes an edit, kept on the change, and let go once
+  the drawings are drawn again.
+- (done) *FileTexts* keeps the text of current-format files only: drawings are read and written through *RenderStamps*.
+- Each fidelity's `default_format`, replaced by `current`; `ContextConfig.default_formats` and
+  `FidelityFormats.default_formats`, replaced by *FormatSettings*.
+- The `whiteboard` and `claude_design` formats and the `canvas` group, replaced by the one diagram format
+  `claude_artifact`: `Format.GROUPS` names the diagram group `drawio`, `miro`, `claude_artifact`, and each fidelity's
+  `outputs` name `claude_artifact` where they named `whiteboard` or `claude_design`, at the same paths.
+
+## FormatSettings
+
+The *FormatSettings* say, for each fidelity of each practice, which format group is its current one and which
+formats each group is written in. The graph makes them once from the project's configuration and keeps them
+(`graph.format_settings`); the practice readings ask them which files to read, and the Render action and the session's
+format choices ask them which formats a group writes.
+
+The FormatSettings read the layers in order, CDD's own first and the project's most specific last, so a project changes
+one practice at one stage without restating the rest.
+
+- **Current Format.** The FormatSettings give each fidelity its *CurrentFormat*: the group the nearest layer names, with
+  the formats the nearest layer names for that group.
+- **Formats of a Group.** The FormatSettings say which formats a group is written in for a fidelity: this project's
+  diagrams are drawio, its code python, typescript and javascript, and UX mockup's diagram the Claude artifact its
+  adapter draws, the design canvas. Code a project's config names no languages for is written in the languages the
+  repository's files are in.
+- **Render Formats.** The FormatSettings make a *RenderFormat* for each format the session switched on for a fidelity
+  outside its current group.
+
+**Invariants**
+- A fidelity's current format is one group, and only the code group names more than one format in it.
+- A fidelity none of the layers gives a current group is refused (*CurrentFormatNotSet*), naming the practice and the
+  fidelity, never read in every format it declares.
+- A code language or a diagram tool the config names that CDD has no adapter for is refused (*FormatNotRead*), naming
+  it and the layer that named it, never skipped.
+
++ FormatSettings(config: ContextConfig, root: Path)
+------
+
+// Current Format
++ current_of(fidelity: FidelityGuidance): CurrentFormat
+	// -> ContextConfig.formats_of(practice, fidelity)
+
+// Formats of a Group
++ formats_of(fidelity: FidelityGuidance, group: str): list[Format]
+- _languages_held(): tuple[Format, ...]
+	// the code languages of the files under root, by extension, among those CDD reads code in; asked once
+	-> LoadScope.source_files(root, suffixes)
+
+// Render Formats
++ render_formats_of(fidelity: FidelityGuidance, switched_on: list[Format]): list[RenderFormat]
+	// every switched-on format outside the fidelity's current group, each once
+---<<reads>>--> ContextConfig
+---<<asks>>--> LoadScope
+---<<creates>>--> CurrentFormat
+---<<creates>>--> RenderFormat
+
+## CurrentFormat
+
+The *CurrentFormat* is the one format group a fidelity's nodes are read from and written to, with the formats of that
+group the project writes. A practice's reading reads a file into nodes only when one of its fidelities' CurrentFormats
+reads it, and a node tool writes a node's own lines into its current-format file, every render format after.
+
++ CurrentFormat(fidelity: FidelityGuidance, group: str, formats: tuple[Format, ...])
+------
++ group: str
++ formats: tuple[Format, ...]
++ suffixes: frozenset[str]
+	// the extensions of formats; a drawing's extension is never among them unless the diagram group is current
+----
++ reads(file: Path): bool
+	// whether file is one of the fidelity's outputs in one of formats; a drawing beside a model document is not
+	// -> FidelityGuidance.outputs
+
+## RenderFormat
+
+A *RenderFormat* is a format a session switched on for a fidelity outside its current group. The RenderFormat writes
+its file from the model the graph holds, opening the file only while the write runs, so a person's layout and the cells
+only the drawing holds are kept, and then lets the file and its model go. A change a person made in a render format is
+brought into the current format by the Render action when every change joins a node by its identity, else by the
+Generate action, and only then does the graph read it.
+
++ RenderFormat(fidelity: FidelityGuidance, format: Format, stamps: RenderStamps)
+------
++ format: Format
+----
++ write(drawn: ObjectModel): RenderStamp
+	// the file is read from disk, written over, stamped, and let go; nothing of its text or model stays in memory
+	// refused (FileChangedOutside) when stamps.changed_by_hand(file), so a person's edit is never written over
+	// -> PracticeFormats.render
+	// -> RenderStamps.stamp
+---<<asks>>--> RenderStamps
+
+## RenderStamps
+
+The *RenderStamps* keep, for each render-format file the graph wrote, only its *RenderStamp*: its size, its
+modification time, a hash of what was written and whose render wrote it (*RenderedBy*), never its text or a model of
+it. A stamp that no longer matches the file says a person changed it since the last write. Whose render wrote a file
+is how a fidelity tells its own drawing from another practice's drawing that its declared paths name too, such as a
+story map's drawing in an epic's `.context` under UX mockup's `{epic}/.context/{screen}.drawio`, without reading it
+(card e7b9a3baf139): *PracticeFiles* places each file a render of a practice that places its files by what they hold
+(UX) wrote at the fidelity whose render it was (`rendered_by`), and `UxReading.holds_none_of_its_model` answers that a
+drawing, board or HTML page in a render format no UX render stamped holds none of UX's model, so mockup's
+`{epic}/{screen}.html` lists no page a UX render did not write (card e01cb67f39a6); a page in UX's current format is
+UX's by where it is written, as before. The Render action stamps each drawing, board or page it saves in a render
+format of the fidelity it renders at (`Format.is_drawing_board_or_page`); a node edit's drawing is stamped with the fidelity whose
+declared outputs name it, and an edit that says no fidelity keeps whose its stamp already says. Stamps are saved with
+the graph, beside its manifest and not in it (`rendered`, *SavedStamps*), every field, each drawing by its path from the
+project, so a save with no manifest, as after the graph's overlays changed, keeps them too; the next cdd server restores
+them wherever it takes the saved graph as its graph's (cards 264a2f807953, 24d58cf0409a): each drawing is listed at the
+fidelity that rendered it again, and a drawing changed by hand while no server ran no longer matches its stamp's size
+and time, then hash, so its next write is refused. What a save keeps of them is `RenderStamps.saved`: nothing from a
+graph whose stamps were neither restored nor written in its process, so *SavedGraphFile* keeps the
+record the file holds, never writing none over the server's; every stamp, whole, once the saved stamps are restored;
+and before that only those stamped in this process, which the save puts over the file's stamp of each other drawing
+(`SavedStamps.over`), from the file as *SavedGraphFile* last read or wrote it, or as it reads it for its practices, so
+graph.json is read no extra time. Restoring merges by drawing too: a drawing this process stamped keeps its own stamp,
+every other takes its saved one (card 24d58cf0409a). A graph read whole again because the
+saved graph cannot be used, its graph key differing or its shape older, as after an upgrade, still keeps the stamps the
+file holds whose drawing still matches (`restored_still_matching`, card 9fc3aeeed014), since stamps say what is on disk,
+not what the graph was made under: *SavedGraphUnusable* carries them (`rendered`) from the read that refused the file,
+so graph.json is read no extra time, and a drawing changed since keeps no stamp. *SavedGraphFile* reads the stamps
+under its own folder (`SavedStamps.rooted_at`), whatever project the record names, so a graph.json copied to another
+checkout, which its graph key already refuses, carries no stamp of the old checkout's drawings into the new one (card
+8ccf373dd0e5). Every save drops the stamp of a drawing gone from disk (`SavedStamps.standing`), so the record does not
+grow with each drawing ever deleted; and a drawing whose stamp `let_go_of_deleted` let go, deleted from disk, is
+remembered until it is stamped again (`let_go`), so neither a save that is not whole nor a restore takes the file's older
+stamp of it back, which would refuse the drawing made again as a hand edit. A graph.json whose stamps record is not one
+is refused, as one whose manifest is not (*SavedGraphUnusable*); a save that reads such a file for its practices writes
+over it, since what it kept is read again from the working copy, but logs a warning naming the file and why first (card
+3eef3c04272b).
+
+What a person changed on a drawing by hand stays on it: it is read for a write as a tool last drew it (`read`), and what
+they changed is put onto what is written (`write`), as *DrawingMerge* says, the text it was last drawn with kept by
+*DrawingsLastDrawn* (card 8821c7a75dd6). Where that text is not kept, a drawing changed by hand is refused until it is
+rendered again (`stamp`), as the refusal tells the chat; `graph.synch` leaves it as it is, its edits waiting. Each drawing with no stamp, as one made before stamps were kept or brought by git,
+is stamped as it is when a server opens its checkout (`opened_on`, *DrawingsInGit*), so only a drawing with changes git
+does not hold, which counts as changed by hand, is refused from the start (card 335eeb2ad3ed). *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
+tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through it.
+
++ RenderStamps(written: Callable[[Path], None], clock: Callable[[], int])
+------
+----
++ read(file: Path): str
+	// the file's text for one write, kept nowhere: a drawing changed by hand as a tool last drew it, each cell where the person put it; refused (FileChangedOutside) when that is not known
++ as_it_is(file: Path): str
+	// the file's text, a hand edit included: what the cells before an edit are found on, which writes nothing
++ revision: int
+	// counted up when whose render wrote a stamped file changes, or a stamp is let go: when rendered_by is worth asking again
++ write(file: Path, written: str, by: RenderedBy | None, over: str | None, ids: Mapping[str, str]): RenderStamp
+	// what a person changed on a drawing is put onto written first; staged beside and swapped in (FileSwap), stamped, told to written; refused (FileChangedOutside) when what they changed is not known, or the file changed since over was read
+	-> [DrawingMerge](change-log-persistence-model.md#drawingmerge).onto(written, ids)
++ stamp(file: Path, written: str, by: RenderedBy | None): RenderStamp
+	// by none keeps whose render the file's stamp already says
++ rendered_by(practice: str): dict[Path, str]
+	// each file still there a render of practice wrote, with the fidelity whose render it was
++ changed_by_hand(file: Path): bool
+	// a file with no stamp is one git ignores or one made since the checkout was opened, so it is read over as it is
++ saved(project: Path): SavedStamps | None
+	// none when nothing is stamped or restored, so its save keeps the file's; whole once restored
++ kept(): dict[Path, RenderStamp]
+	// each stamp by the file's whole path
++ restored(stamps: dict[Path, RenderStamp])
+	// the stamps a saved graph kept, each as it was saved, for each drawing this process has not stamped
++ restored_still_matching(stamps: dict[Path, RenderStamp])
+	// as restored, only the stamps whose drawing still matches: what a graph read whole again under another key keeps
++ opened_on(in_git: DrawingsInGit)
++ let_go_of_deleted(): list[Path]
++ holds_changes_by_hand(file: Path): bool
+	// changed by hand since the last write, or before and still beside what it wrote
+---<<keeps>>--> RenderStamp
+
+## DrawingsInGit
+
+The drawings and boards of the checkout that holds a folder, as git knows them, asked once for all of them: none of a folder in no checkout, and none git ignores (card 335eeb2ad3ed). *RenderStamps* stamps from them each drawing it keeps no stamp of as a server opens the checkout.
+
+------
++ is_there: bool
+----
++ all(): list[Path]
++ uncommitted(): list[Path]
+
+## RenderStampsFile
+
+The render stamps on disk, `render-stamps.jsonl` in the folder the Change Log is kept in, out of git (card 335eeb2ad3ed). A line is written for each stamp taken and each let go, and the last line of a drawing stands, so the cdd server that ends and the one started in its place both write the file and neither loses a stamp of the other's. *RenderStamps* reads what was written since it last read before it answers anything, so a graph opened by names, which reads no saved graph, refuses to draw over a drawing a person changed before the server started or after, and takes a drawing the other server drew for no hand edit. Each drawing is named from the folder, so the stamps stay true of a checkout moved with it. A line that is no stamp is refused, naming the file and the line (*RenderStampsUnreadable*). Once the file is past a megabyte, the next server writes it again with each drawing's last stamp alone.
+
+------
+----
++ since_read(): dict[Path, RenderStamp | None]
++ keep(drawing: Path, stamp: RenderStamp | None)
+
+## DrawnPlaces
+
+Where CDD last drew the cells of each drawing, a file for each drawing in the folder `drawn-places` of the checkout's main session, out of git, which every session of the checkout shares (`opened_on`); a new worktree starts from the main clone's record while its drawing is the main clone's (card 9b99bbcde8f2). Each time a drawing is written over, it compares the drawing as it stood with where CDD last drew it, keeps the places a person gave, and answers in words each one the new drawing did not keep. For a drawing with no record, as in a new clone, the render says where a layout alone puts each cell (`CellsPlaced.laid_out`): each that stands elsewhere may be a person's, and one the new drawing does not keep is told once as places that may have been put back, for a whole sub-epic dragged together and a bar made wider too; nothing is said when nothing was put back. A record that cannot be read is refused, naming the file (*LastDrawnUnreadable*).
+
+## SavedStamps
+
+The render stamps a save of the graph keeps, beside its manifest (card 24d58cf0409a): whole when they are every stamp
+the graph keeps, so a save writes them as they are; not whole when the graph stamped drawings before it restored any.
+
+------
++ project: Path
++ stamps: dict[Path, RenderStamp]
++ whole: bool
++ let_go: frozenset[Path]
+	// the drawings the graph let go of, deleted from disk, before it restored any
+----
++ {static} from_record(record: dict): SavedStamps
+	// RenderStampsUnreadable naming what is wrong when record is not one, and the drawing by its whole path
++ record: dict
+	// the project, and each stamp by its drawing's path from it
++ rooted_at(project: Path): SavedStamps
+	// each drawing at the same name under project, the folder whose saved graph file read them; one outside the project whole
++ over(kept: SavedStamps | None): SavedStamps
+	// as they are when whole or the file keeps none; else the file's stamp of each drawing these do not stamp nor let go, and these
++ standing(): SavedStamps
+	// without the stamp of a drawing gone from disk: what every save writes
+---<<keeps>>--> RenderStamp
+
+## RenderStamp
+
+A *RenderStamp* is what is left in memory of one write of a render-format file: enough to tell the graph's own write
+from a person's, about a hundred bytes for each file.
+
+------
++ size: int
++ modified: int
++ written_hash: bytes
+	// 16 bytes of blake2b over what was written
++ unsure: bool
+	// taken within a clock tick of the file's time, so compared by its hash, as FileTexts judges a racily clean file
++ by: RenderedBy | None
+	// whose render wrote the file; none when the writer did not say
+----
++ {static} from_written(file: Path, written: str, by: RenderedBy | None, clock: Callable[[], int]): RenderStamp
+	// the file's size and modification time as it stands after the write, and the hash of written
++ matches(file: Path): bool
+	// size and modified compared first; the hash only when either differs or the stamp is unsure
++ {static} from_record(record: dict): RenderStamp
+	// the stamp a saved graph keeps; RenderStampsUnreadable naming the field missing or of the wrong type, never cast
++ record: dict
+	// every field as JSON keeps it in the saved graph's rendered record
++ {static} as_it_is(file: Path, clock: Callable[[], int]): RenderStamp
++ {static} of_no_known_text(): RenderStamp
+
+## RenderedBy
+
+The practice, by its key, and the fidelity whose render wrote a render-format file, kept on its *RenderStamp*.
+
+------
++ practice: str
++ fidelity: str
 
 # Clean Engineering
 

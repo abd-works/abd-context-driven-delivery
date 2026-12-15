@@ -1,15 +1,17 @@
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
-from expects import be_empty, contain, equal, expect, have_len
+from expects import be_empty, be_false, contain, equal, expect, have_len
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401  (registers the practices the fixture reads)
 from cdd_guidance.practices.stories.stories import Stories
 from harness.e2e_review.e2e_story_tree import E2eStoryTree
+from harness.graph.graph import Graph
 from harness.graph.rule_fixture import RuleFixture
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = ("# (E) Sell Books\n## (E) Take Orders\n"
         "### (S) Customer --> Gift Order\n### (S) Customer --> Return Order\n")
@@ -39,7 +41,7 @@ with description("the story tree of the end-to-end runs, read from the knowledge
         in_graph = self.fixture.practice.reading.in_graph
         self.step = next(node for node in in_graph.nodes("When"))
         self.graph.edges.relate("shownOn", self.step, next(node for node in in_graph.nodes("Story") if node.name == "Return Order"))
-        self.results = Path(tempfile.mkdtemp(prefix="e2e-tree-"))
+        self.results = Path(SPEC_FOLDERS.made(prefix="e2e-tree-"))
         self.written = E2eStoryTree(self.graph, self.fixture.root).write(self.results)
         self.tree = json.loads(self.written.read_text(encoding="utf-8"))
         self.sub_epic = self.tree["sub_epics"][0]
@@ -83,6 +85,38 @@ with description("the story tree of the end-to-end runs, read from the knowledge
             empty = RuleFixture(Stories, {"story-map.md": _MAP})
             written = E2eStoryTree(empty.practice.reading.graph, empty.root).write(self.results / "empty")
             expect(json.loads(written.read_text(encoding="utf-8"))["sub_epics"]).to(have_len(0))
+
+    with context("from a graph opened by names, which holds no scenario until its file is read"):
+        with before.all:
+            folder = SPEC_FOLDERS.temporary()
+            root = Path(folder.name).resolve()
+            termed = _SCENARIOS.replace("gifts it", "gifts the [Order](../../../.context/domain-model.md#order-aggregate-root-entity)")
+            unrun = "story_tests/sell-books/keep-shop/keep_shop_story.test.md"
+            files = {".context/story-map.md": _MAP + "## (E) Keep Shop\n### (S) Clerk --> Count Books\n", _SCENARIOS_FILE: termed, _UI_SPEC_FILE: _UI_SPEC, _RUN: _RESULTS,
+                     ".context/domain-model.md": "# Shop\n\n## Ordering\n\n### Order\n\n#### Order <<Aggregate Root>> <<Entity>>\n\n- `+total: Number` - what it costs\n",
+                     unrun: "# Sub-epic: Keep Shop\n\n## Story: Count Books\n\n#### Scenario: Count them\n\n*Given* a Clerk\n"}
+            for file, text in files.items():
+                (root / file).parent.mkdir(parents=True, exist_ok=True)
+                (root / file).write_text(text, encoding="utf-8")
+            graph = Graph(PRACTICE_CATALOGUE.create_all())
+            graph.reads.open_names(root)
+            self.named = json.loads(E2eStoryTree(graph, root).write(self.results / "named").read_text(encoding="utf-8"))["sub_epics"]
+            self.was_unrun_read = graph.reads.has_read(root / unrun)
+            folder.cleanup()
+
+        with it("should hold the scenarios and steps of each sub-epic with browser story tests"):
+            steps = [step["text"] for step in self.named[0]["stories"][0]["scenarios"][0]["steps"]]
+            expect(([sub_epic["folder"] for sub_epic in self.named], steps)).to(equal((["sell-books/take-orders"], ["given a Customer", "when the Customer gifts the Order", "then it ships"])))
+
+        with it("should link a step to the class its term leads to"):
+            links = self.named[0]["stories"][0]["scenarios"][0]["steps"][1]["links"]
+            expect([(link["kind"], link["name"]) for link in links]).to(contain(("names", "Order")))
+
+        with it("should give the runs of the sub-epic"):
+            expect([run["name"] for run in self.named[0]["runs"]]).to(equal(["run-1"]))
+
+        with it("should read no scenarios file of a sub-epic with no browser story test"):
+            expect(self.was_unrun_read).to(be_false)
 
     def _steps(self) -> list[dict]:
         return self.sub_epic["stories"][0]["scenarios"][0]["steps"]

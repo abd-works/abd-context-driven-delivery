@@ -1,0 +1,19 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:46.126260+00:00",
+  "prompts": [
+    {
+      "id": "61afd130323f",
+      "text": "Review fix for card 1e84700583e6 (b3405ac7a). Widen checked_stepped_and_whole to a change reaching another practice (a story or a domain class) and a removed node, and stop at each overlay; confirm in a scratch worktree at 003d555dc that it fails there. Make checked_with_second_edit_between_steps fire on the named step (first give-way after the first overlay read), not the 3rd call. In names_first_spec assert every rules entry follows the edit. Run graph_reads_spec and names_first_spec only.",
+      "steps": [
+        {
+          "text": "Independent judge: does the wider comparison show that a stepped check finds the same violations as a whole check, on cases that could tell them apart?",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "Wider stepped-versus-whole comparison"
+    }
+  ]
+}

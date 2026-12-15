@@ -1,0 +1,29 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:07:11.638762+00:00",
+  "prompts": [
+    {
+      "id": "29bbb3f34da9",
+      "text": "[decision required] Story UI examples: controls to add an example line, add a field, and reorder example lines (from Bolt's walk on 3fd6ba259e91)",
+      "steps": [
+        {
+          "text": "Survey the example tools: example.edit_field, example.rename, example.remove exist; example.move_before exists but Scenario.holding refuses every example move ('an example keeps the place its table gives it', asserted in story_map_edits_spec)",
+          "state": "done"
+        },
+        {
+          "text": "[decision required] Missing tools, all on the Stories model (Rivet's files): scenario.new_example (add a line to its Examples table), scenario.new_example_field (add a column, empty in every line), and example moves allowed within one table (ExampleNodeLines writing the row in its new place). Who writes them: Pixel on the Example and Scenario classes, or Rivet?",
+          "state": "pending"
+        },
+        {
+          "text": "Page controls once the tools exist: + line under the table, + field in the header, drag to reorder lines; client specs first",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only, push, cdd.restart, app.open; check by hand on a throwaway project",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pixel"
+    }
+  ]
+}

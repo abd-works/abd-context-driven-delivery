@@ -2,17 +2,19 @@
 
 import os
 import shutil
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
 from expects import be_a, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileBusy, JsonFileUnreadable
+from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileBusy, JsonFileUnreadable, KeptJsonFile
 from harness.process.answer_reads import ServedAnswers
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-os_replace = os.replace
+from harness.process import file_swap
+
+swap_replace = file_swap._replace
 
 
 class _OwnersError(JsonFileUnreadable):
@@ -22,7 +24,7 @@ class _OwnersError(JsonFileUnreadable):
 
 with description("a JSON file"):
     with before.each:
-        self.path = Path(tempfile.mkdtemp(prefix="json-file-")) / "nested" / "settings.json"
+        self.path = Path(SPEC_FOLDERS.made(prefix="json-file-")) / "nested" / "settings.json"
         self.file = JsonFile(self.path, _OwnersError)
 
     with context("that is not there"):
@@ -74,9 +76,9 @@ with description("a JSON file"):
                 failure = next(swaps, None)
                 if failure is not None:
                     raise failure
-                os_replace(staged, target)
+                swap_replace(staged, target)
 
-            with patch("harness.installation.json_file.os.replace", side_effect=refused_once):
+            with patch("harness.process.file_swap._replace", side_effect=refused_once):
                 self.file.write({"name": "beta"})
             expect(self.file.read()).to(equal({"name": "beta"}))
 
@@ -86,7 +88,7 @@ with description("a JSON file"):
         with it("should still be read"):
             self.file.write({"name": "alpha"})
             text = self.path.read_text(encoding="utf-8")
-            with patch("harness.installation.json_file.Path.read_text", side_effect=[PermissionError(13, "Permission denied"), text]):
+            with patch("harness.installation.json_file.JsonFile._read_letting_swaps", side_effect=[PermissionError(13, "Permission denied"), text]):
                 expect(self.file.read()).to(equal({"name": "alpha"}))
 
     with context("that a person saved with a byte-order mark"):
@@ -143,7 +145,7 @@ with description("a JSON file"):
 
 with description("a JSON file held between reads"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-held-json-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="held-json-"))
         self.path = self.folder / "session.json"
         JsonFile(self.path).write({"stage": "Discovery"})
         self.held = HeldJsonFile(JsonFile(self.path))
@@ -182,7 +184,7 @@ class _Answers:
 
 with description("a JSON file held for the answer its reader gives"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-held-json-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="held-json-"))
         self.path = self.folder / "config.json"
         JsonFile(self.path).write({"practice_folders": {"stories": "docs"}})
         self.answers = _Answers()
@@ -216,3 +218,48 @@ with description("a JSON file held for the answer its reader gives"):
             self.answers.current = None
             JsonFile(self.path).write({"practice_folders": {"stories": "elsewhere"}})
             expect(self.held.read()).to(equal({"practice_folders": {"stories": "elsewhere"}}))
+
+
+# Card d81405192281: every robot polls a chat's prompt queue, and each read of its file parsed it again, holding the
+# interpreter and the file while every other call of the cdd server waited.
+with description("a JSON file parsed once for every reader in the process"):
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="kept-json-"))
+        self.path = self.folder / "prompt-queue.json"
+        JsonFile(self.path).write({"robot": "Bolt"})
+        KeptJsonFile(self.path).read()
+        reads = JsonFile._read_letting_swaps
+        self.reads = []
+        self.counting = patch.object(JsonFile, "_read_letting_swaps", autospec=True, side_effect=lambda file, encoding: (self.reads.append(file.path), reads(file, encoding))[1])
+        self.counting.start()
+
+    with after.each:
+        self.counting.stop()
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that many readers read, unchanged"):
+        with it("should read the file once"):
+            for _reader in range(6):
+                KeptJsonFile(self.path).read()
+            expect(self.reads).to(equal([]))
+
+    with context("that another writer writes over at once with as many bytes"):
+        with it("should read what the other writer wrote"):
+            JsonFile(self.path).write({"robot": "Volt"})
+            expect(KeptJsonFile(self.path).read()).to(equal({"robot": "Volt"}))
+
+    with context("that a reader changes what it was given"):
+        with it("should keep what the file holds"):
+            KeptJsonFile(self.path).read()["robot"] = "Volt"
+            expect(KeptJsonFile(self.path).read()).to(equal({"robot": "Bolt"}))
+
+    with context("that its owner writes again with the object it holds"):
+        with it("should leave the file as it was without reading it again"):
+            version = KeptJsonFile(self.path).version
+            KeptJsonFile(self.path).write({"robot": "Bolt"})
+            expect((KeptJsonFile(self.path).version, self.reads)).to(equal((version, [])))
+
+    with context("that is deleted"):
+        with it("should read as empty"):
+            self.path.unlink()
+            expect(KeptJsonFile(self.path).read()).to(equal({}))

@@ -4,7 +4,6 @@ guidance that states the rule broken, the fidelity whose rules hold it, else its
 fixed by Clean Engineering's guidelines (found 2026-11-23)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -18,6 +17,7 @@ from harness.graph.saved_graph import NodeIdentity
 from harness.graph.violation import Finding
 from harness.graph.violation_correction import CorrectedPlace, ViolationCorrection, ViolationCorrections
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SLUG = "limit-operation-parameters"
 _NODE_ID = "clean_engineering:Operation:place"
@@ -58,7 +58,7 @@ def _graph_holding_place(root: Path) -> tuple[Graph, Node]:
 
 with description("a correction of a broken rule"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.graph, self.place = _graph_holding_place(self.root)
 
     with after.each:

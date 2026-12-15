@@ -60,7 +60,8 @@ class WorkingCopyFiles:
         if real == top:
             return listed
         inside = real.relative_to(top).as_posix() + "/"
-        return [path[len(inside):] for path in listed if path.startswith(inside)]
+        # Kept as the whole listing is, so a caller sees the same list until files change.
+        return self._kept(("tracked", real), lambda: [path[len(inside):] for path in listed if path.startswith(inside)])
 
     def changed(self) -> None:
         """List every folder again on its next search: files were written, deleted, or edited."""

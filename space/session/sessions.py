@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from functools import cached_property
 from pathlib import Path
 
-from harness.installation.json_file import JsonFileUnreadable
+from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileUnreadable
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
-from harness.agent_tools.tool_call import SESSION_OPENING, ToolCall
+from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.installation.files import command
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.annotations.name import Name
 from space.repo.repo import Repo
 from space.session.files.file_manager import FileManager
@@ -22,8 +23,10 @@ from harness.process.answer_reads import HeldForAnswer, ServedAnswers
 from space.session.open_sessions import OpenSessions
 from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundError
 from space.session.session_record import SESSION_FILE, SessionFields
+from space.session.branch_owners import BranchOwners, SessionClaims, WithheldBranches
 from space.session.checkout_worktrees import CheckoutWorktrees
-from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
+from space.session.resolved_folders import RESOLVED_FOLDERS
+from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER, WorkState
 
 BACKLOG_FOLDER = "_backlog"
 # Folders in `.sessions` whose names start with this are the ones the sessions share, such as the backlog.
@@ -193,6 +196,7 @@ class Sessions:
         """The open session of this chat; the main session, which works on the whole repository, when none is named."""
         return self.opened.current(call.chat_id if call is not None else "")
 
+    @long_call
     @mcp
     @command(name="switch-session")
     @agent_tool
@@ -230,12 +234,17 @@ class SessionListing:
         self._sessions = sessions
         # The open sessions' folders, listed once for each answer that asks.
         self._open_folders = HeldForAnswer[list[Path]]()
+        # Which session each branch belongs to, worked out once for each answer that asks.
+        self._branch_owners = HeldForAnswer[BranchOwners]()
+        # Each work session's session.json, read again only once it changes, by the session's folder.
+        self._records: dict[Path, HeldJsonFile] = {}
+        # The board's threads read the records at once, so the held records are let go and added to under one lock.
+        self._records_lock = threading.Lock()
+        # The branches given to no session, each logged once while its cause stands.
+        self._withheld = WithheldBranches()
 
     def work_folders(self) -> list[Path]:
-        open_folders = self._open()
-        closed = self._sessions.closed_folder
-        closed_folders = sorted(folder for folder in closed.iterdir() if folder.is_dir()) if closed.is_dir() else []
-        return open_folders + closed_folders
+        return self._open() + self._closed()
 
     def is_work_session(self, name: str) -> bool:
         return bool(name) and name != MAIN_SESSION_NAME and not name.startswith(_SHARED_FOLDER_MARK)
@@ -256,13 +265,64 @@ class SessionListing:
         """The names of the open work sessions in the repository's own .sessions."""
         return [folder.name for folder in self._open()]
 
+    def branch_owners(self) -> BranchOwners:
+        """Which work session, open or closed, each branch belongs to, from the sessions' names and what their records
+        name, read from their session.json files alone: a session made to read its record would find its own branch,
+        which asks this again. A closed session whose close kept its worktree still owns its branch."""
+        return self._branch_owners.get(self._sessions.answers.current, self._read_branch_owners)
+
     def forget(self) -> None:
         """List the open sessions again at the next ask: a session's folder was just moved or removed."""
         self._open_folders.drop()
+        self._branch_owners.drop()
+
+    def _read_branch_owners(self) -> BranchOwners:
+        open_folders = self._open()
+        closed_folders = self._closed()
+        # Records of folders no longer listed, such as one moved by a close, are let go.
+        listed = set(open_folders) | set(closed_folders)
+        with self._records_lock:
+            self._records = {folder: record for folder, record in self._records.items() if folder in listed}
+        return BranchOwners(self._claims_of(open_folders), self._claims_of(closed_folders), self._withheld)
+
+    def _claims_of(self, folders: list[Path]) -> SessionClaims:
+        """The names of the sessions in folders, the branch and worktree each one's record names, and each folder whose
+        record nobody can read, with what failed."""
+        claims: dict[str, list[str]] = {}
+        worktrees: dict[str, str] = {}
+        unreadable: dict[Path, str] = {}
+        for folder in folders:
+            try:
+                fields = SessionFields(self._record_of(folder).read())
+            except JsonFileUnreadable as failure:
+                unreadable[folder] = str(failure)
+                continue
+            if fields.branch:
+                claims.setdefault(fields.branch, []).append(folder.name)
+            if str(fields.worktree or "").strip():
+                worktrees[folder.name] = str(fields.worktree).strip()
+        records = {folder.name: folder / SESSION_FILE for folder in folders}
+        return SessionClaims((folder.name for folder in folders), claims, worktrees, unreadable, records)
+
+    def _record_of(self, folder: Path) -> HeldJsonFile:
+        with self._records_lock:
+            record = self._records.get(folder)
+            if record is None:
+                record = self._records[folder] = HeldJsonFile(JsonFile(folder / SESSION_FILE))
+            return record
 
     def _open(self) -> list[Path]:
         """The open sessions' folders, in name order, listed once for the answer being given."""
         return list(self._open_folders.get(self._sessions.answers.current, self._listed_open))
+
+    def _closed(self) -> list[Path]:
+        """The closed sessions' folders, in name order: listed in one pass, which tells each folder from a file with no
+        further question to the disk for each (#222)."""
+        try:
+            with os.scandir(self._sessions.closed_folder) as entries:
+                return sorted(Path(entry.path) for entry in entries if entry.is_dir())
+        except OSError:
+            return []
 
     def _listed_open(self) -> list[Path]:
         if not self._sessions.folder.is_dir():
@@ -289,23 +349,24 @@ class HeldSessions:
     def at(self, folder: Path) -> Session:
         """The one Session held for the record folder folder, made the first time it is asked for, its work kept beside
         its record until it is placed."""
-        key = folder.resolve()
+        key = RESOLVED_FOLDERS.of(folder)
         with self._held_lock:
             held = self._held.get(key)
             if held is None:
                 held = self._held[key] = Session(self._sessions, folder)
-            others = [session for path, session in self._held.items() if path != key]
-        self._let_go_of_idle_graphs(others)
+        self._let_go_of_idle_graphs(key)
         return held
 
-    def _let_go_of_idle_graphs(self, sessions: list[Session]) -> None:
-        """Let go of the graph of each of sessions nobody has asked for in a while, at most once a minute, so a server
-        that has worked in many sessions holds only the graphs still in use."""
+    def _let_go_of_idle_graphs(self, asked: Path) -> None:
+        """Let go of the graph of each session held but the one asked for at asked that nobody has asked for in a while,
+        at most once a minute, so a server that has worked in many sessions holds only the graphs still in use."""
         now = time.monotonic()
         if now - self._swept_at < SECONDS_BETWEEN_IDLE_SWEEPS:
             return
         self._swept_at = now
-        for session in sessions:
+        with self._held_lock:
+            others = [session for path, session in self._held.items() if path != asked]
+        for session in others:
             session.session_graph.let_go_when_idle(now)
 
     def moved(self, session: Session, moved_from: Path) -> None:
@@ -316,12 +377,19 @@ class HeldSessions:
             self._held[session.record_folder.resolve()] = session
         self._sessions.listing.forget()
 
-    def stop_reads_put_off(self) -> None:
-        """Stop the graph of every session held reading what calls put off (``SessionGraph.stop_reads_put_off``)."""
+    def let_go(self) -> None:
+        """Let go of every session held (``SessionGraph.let_go``): its graph reads nothing more and its workers end."""
         with self._held_lock:
             held = list(self._held.values())
         for session in held:
-            session.session_graph.stop_reads_put_off()
+            session.session_graph.let_go()
+
+    def graphs_open(self) -> list[OpenGraph]:
+        """The graph of each session held that has made one and not let it go."""
+        with self._held_lock:
+            held = list(self._held.values())
+        repository = self._sessions.repo.main_clone.root
+        return [OpenGraph(repository, session.name, count) for session in held if (count := session.session_graph.node_counter) is not None]
 
     def removed(self, session: Session) -> None:
         """Hold session no more, its folders deleted."""
@@ -359,13 +427,13 @@ class CallSessions:
     def forget_under(self, folder: Path) -> None:
         """Let go of the sessions of every checkout inside folder, such as a spec's throwaway project once it is removed,
         so their graphs and practices are not kept for as long as the process runs; a later call in a project there
-        makes its sessions again. Each session's graph first stops reading what calls put off, so none is left reading
-        a folder being removed."""
+        makes its sessions again. Each session is let go of (``HeldSessions.let_go``): its graph stops reading what calls
+        put off, so none is left reading a folder being removed, and its graph's kept worker ends."""
         top = folder.resolve()
         with self._lock:
             forgotten = [self._of_project.pop(root) for root in [root for root in self._of_project if root.is_relative_to(top)]]
         for sessions in forgotten:
-            sessions.held.stop_reads_put_off()
+            sessions.held.let_go()
 
     def saved_in(self, project: Path) -> Session:
         return self.of_project(project).current()
@@ -375,10 +443,17 @@ class CallSessions:
         in its own worktree keeps that session's details in the worktree's ``.sessions``."""
         return self.of_project(call.project).current(call)
 
-    def warm_in(self, call: ToolCall) -> None:
-        """Start making the graph of the session the call's chat has open current on a thread of its own
-        (``SessionGraph.warm``)."""
+    def warm_open_in(self, call: ToolCall) -> None:
+        """Start making the graph of the session the call's chat has open in its checkout current, on a thread of its own
+        (``SessionGraph.warm``): main's, for the cdd server's start, which names no chat. Every other session's graph
+        is made when a call first asks for it: warming the session of every chat working there held about 1,700 MB on
+        2026-12-14 that nothing had asked for in 25 minutes (card 03161d30b750)."""
         self.open_in(call).session_graph.warm(call)
+
+    def graphs_open(self) -> list[OpenGraph]:
+        with self._lock:
+            projects = list(self._of_project.values())
+        return [graph for sessions in projects for graph in sessions.held.graphs_open()]
 
     def named_in(self, session_file: str, call: ToolCall) -> Session:
         project = call.project if call.project is not None else Path(session_file).resolve().parent

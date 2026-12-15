@@ -3,7 +3,7 @@ the describe tree the reading keeps of it, so the render does not parse the file
 
 from pathlib import Path
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.bdd.bdd import Bdd
@@ -53,3 +53,51 @@ with description("BDD's formats") as self:
         with it("should take the describe tree the file holds now"):
             context_block = self.drawn.descriptions[0].children_in_order()[0]
             expect([child.name for child in context_block.children_in_order()]).to(equal(["should total the book's price", "should hold one line"]))
+
+
+_BEHAVIOR_HIERARCHY = """\
+a cart
+  that holds line items
+    it should place an order
+"""
+
+_REALIZATION = """\
+# BDD Realization — a cart
+
+## behavior driven development:
+
+### a cart
+
+#### that holds line items
+
+```
+it should place an order
+```
+"""
+
+
+with description("BDD's markdown") as self:
+    with context("at the behavior fidelity"):
+        with context("that holds a behavior hierarchy, indented"):
+            with before.all:
+                self.python = Bdd(fidelity="behavior").render("python", _BEHAVIOR_HIERARCHY, source="markdown").content
+
+            with it("should render each subject as its describe"):
+                expect(self.python).to(contain('with description("a cart"):'))
+
+            with it("should render each indented state as a context in it"):
+                expect(self.python).to(contain('    with context("that holds line items"):'))
+
+            with it("should render each it line as an observation in its state"):
+                expect(self.python).to(contain('        with it("should place an order"):'))
+
+        with context("that has been rendered from python"):
+            with it("should be the behavior hierarchy, indented"):
+                python = Bdd(fidelity="behavior").render("python", _BEHAVIOR_HIERARCHY, source="markdown").content
+                expect(Bdd(fidelity="behavior").render("markdown", python, source="python").content).to(equal(_BEHAVIOR_HIERARCHY))
+
+    with context("at the realization fidelity"):
+        with context("that holds a realization document, in headings"):
+            with it("should render its describe tree"):
+                python = Bdd(fidelity="realization").render("python", _REALIZATION, source="markdown").content
+                expect(python).to(contain('    with context("that holds line items"):'))

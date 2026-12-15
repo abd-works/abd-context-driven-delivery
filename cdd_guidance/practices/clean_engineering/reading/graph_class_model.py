@@ -9,12 +9,14 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
+from harness.graph.file_lines import text_at
 from harness.annotations.name import Name
 from harness.guidance.link_target import HeadingTargets, LinkTarget
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT
+from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.source_code.code_body import CODE_LANGUAGES, CodeBody, CodeLanguage
@@ -25,8 +27,6 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
 
 _CLASS = "OoadClass"
-# The nodes a folder is read as: a module, which has a module card, or a package.
-_FOLDER_KINDS = ("Module", "Package")
 _OPERATION = "Operation"
 # A call code writes on a class, `Ledger.record` or `Ledger.record(entry)`: the class's name, then the member's.
 _CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<member>[A-Za-z_$][\w$]*)")
@@ -35,9 +35,8 @@ _CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<member>[A-Za-z_$][\w
 class GraphClassModel:
     """The class model the graph reading holds of the files a drawing is made of. One model document draws the model the
     reading holds for it (``ModelDocuments.model_of``), already read with the graph, each class tied to its node by the
-    line its card starts on, the place the node keeps of it in that document. A drawing beside a model document draws
-    the model the reading keeps of it (``GraphReading.drawings``), each class tied to its node by its path: the class
-    the document beside it holds at the same path. Code draws the classes the code's nodes
+    line its card starts on, the place the node keeps of it in that document. A drawing beside a model document is a
+    render format the graph holds nothing of (CDR 0006). Code draws the classes the code's nodes
     hold, each with what it is for and the properties, operations and parameters their nodes hold, each operation with
     what it does and calls: the whole model the code writes, so a render of code takes it from the graph and does not
     read the code again."""
@@ -56,51 +55,55 @@ class GraphClassModel:
         files = [self._named(path) for path in paths]
         if all(PurePosixPath(file).name == CARD_NAME for file in files):
             return self._modules_drawn(files)
-        drawing = self._reading.drawings.of(files[0]) if len(files) == 1 else None
-        if drawing is not None:
-            return self._drawing_drawn(files[0], drawing)
         document = self._reading.model_documents.model_of(files[0]) if len(files) == 1 else None
         if document is not None:
             return self._document_drawn(files[0], document)
         return self._code_drawn(files)
 
-    def _drawing_drawn(self, relative: str, drawing: CleanEngineeringModel) -> CleanEngineeringModel:
-        """The class model the drawing at relative holds, as the reading keeps it (*DrawingsRead*), each class at the
-        place of the class node written at the card of the same path in the model document beside the drawing
-        (``classes_by_path``); a class at a path the document does not hold, such as one renamed on the drawing alone,
-        carries no place."""
-        document_at = PurePosixPath(relative).with_suffix(".md").as_posix()
-        document = self._reading.model_documents.model_of(document_at)
-        lines = {path: oclass.line for oclass, path in classes_by_path(document)} if document is not None else {}
-        for oclass, path in classes_by_path(drawing):
-            node = self._node_at(document_at, lines.get(path))
-            oclass.node_place = self.place_of(node) if node is not None else None
-        return drawing
-
     def _modules_drawn(self, cards: list[str]) -> CleanEngineeringModel:
         """The modules view the module cards at cards write, each card read on its own, so every module it heads is tied
         to the folder node described in that card, by the card's place, never by the module's name; a module of a card
-        no folder node is described in carries no place."""
-        described = {_posix(node.get_fact(CARD_FACT)) for kind in _FOLDER_KINDS for node in self._reading.in_graph.nodes(kind)}
+        no folder node is described in carries no place. A folder with no card of its own answers the card of the module
+        it is in, which draws that module alone."""
+        described = {_posix(node.get_fact(CARD_FACT)): node for node in self._reading.in_graph.nodes("Module")}
         modules: list[Module] = []
         for card in cards:
-            place = LinkTarget(self._root / card) if card in described else None
-            for module in self._reading.practice.model_document_format().parse((self._root / card).read_text(encoding="utf-8")).modules:
+            folder = described.get(card)
+            place = LinkTarget(self._root / card) if folder is not None else None
+            for module in self._reading.practice.model_document_format().parse(text_at(self._root / card)).modules:
                 module.sequential_order = len(modules) + 1
                 module.node_place = place
+                module.node_path = folder.path if folder is not None else ""
                 modules.append(module)
         drawn = self._reading.practice.model_document_format()
         drawn.modules = modules
         return drawn
 
     def _document_drawn(self, file: str, document: CleanEngineeringModel) -> CleanEngineeringModel:
-        """A copy of the model the reading holds for the document at file, each class at the place its node keeps of
-        its card there; a class no node is written at stays without a place."""
+        """A copy of the model the reading holds for the document at file, each class at the heading of its card there; a
+        class no node is written at, nor joined to its card, stays without a place."""
         drawn = document.clone()
+        joined = self._joined_to(file)
         for oclass in self._classes_of(drawn):
-            node = self._node_at(file, oclass.line)
-            oclass.node_place = self.place_of(node) if node is not None else None
+            node = self._node_at(file, oclass.line) or self._joined_at(joined, oclass.name)
+            oclass.node_place = self._headings.at(self._root / file, oclass.line) if node is not None else None
+            oclass.node_path = node.path if node is not None else ""
         return drawn
+
+    def _joined_to(self, file: str) -> list[Node]:
+        """Each class node the read joined a card of the document at file to (``CARD_READ_FACT``). A class two documents
+        describe keeps its place in one alone, the nearest its code, so a drawing of the other finds its node here, not
+        by the line."""
+        return [node for node in self._reading.in_graph.nodes(_CLASS) if file in (node.data.get(CARD_READ_FACT) or {})]
+
+    def _joined_at(self, joined: list[Node], card: str) -> Node | None:
+        """The one of joined, the nodes of a document's cards, at the path of the card called card, as the read joined
+        them: every one is of the folder the document describes, so the last part of the path tells them apart, and the
+        name as it is written tells apart two whose paths agree."""
+        found = [node for node in joined if Name(node.name).kebab == Name(card).kebab]
+        if len(found) > 1:
+            found = [node for node in found if node.name == card]
+        return found[0] if len(found) == 1 else None
 
     def _code_drawn(self, files: list[str]) -> CleanEngineeringModel | None:
         """The classes the code files declare, each in the module of the folder that holds it; none when the graph holds
@@ -129,8 +132,13 @@ class GraphClassModel:
         oclass.properties = [self._property_of(edge.child, place) for place, edge in enumerate(self._edges.from_parent("properties", node), start=1)]
         operations = [edge.child for edge in self._edges.from_parent("owns", node) if edge.child.type == _OPERATION]
         oclass.operations = [self._operation_of(operation, place) for place, operation in enumerate(operations, start=1)]
-        oclass.node_place = self.place_of(node)
+        self._placed(oclass, node)
         return oclass
+
+    def _placed(self, oclass: OoadClass, node: Node | None) -> None:
+        """Give oclass the place and the path of node, the class node it was made from; none for no node."""
+        oclass.node_place = self.place_of(node) if node is not None else None
+        oclass.node_path = node.path if node is not None else ""
 
     def _property_of(self, node: Node, order: int) -> Property:
         drawn = Property(node.name, order, str(node.get_fact("value_type") or ""))
@@ -141,13 +149,16 @@ class GraphClassModel:
     def _operation_of(self, node: Node, order: int) -> Operation:
         operation = Operation(node.name, order, str(node.get_fact("return_type") or ""))
         parameters = self._edges.from_parent("hasParameter", node)
-        operation.parameters = [Parameter(edge.child.name, place, str(edge.child.get_fact("type_hint") or "")) for place, edge in enumerate(parameters, start=1)]
+        operation.parameters = [self._parameter_of(edge.child, place) for place, edge in enumerate(parameters, start=1)]
         operation.description = str(_own(node, "description") or "")
         operation.is_static = bool(_own(node, "is_static"))
         operation.callees = list(_own(node, "callees") or [])
         operation.callee_cards = self._callee_cards(node, operation.callees)
         operation.body = CodeBody(str(_own(node, "body_text") or ""), _language_of(node.source.file))
         return operation
+
+    def _parameter_of(self, node: Node, place: int) -> Parameter:
+        return Parameter(node.name, place, str(node.get_fact("type_hint") or ""), str(node.get_fact("default") or ""))
 
     def _callee_cards(self, node: Node, callees: list[str]) -> dict[str, LinkTarget | None]:
         """For each of callees, the calls the operation at node writes, that is made on a class the graph joined it to by
@@ -209,20 +220,6 @@ def _language_of(file: str | None) -> CodeLanguage | None:
 def _own(node: Node, fact: str) -> object:
     """The fact node holds itself; none when only a node above it holds it, such as the class a member belongs to."""
     return node.facts.get(fact)
-
-
-def classes_by_path(model: CleanEngineeringModel) -> list[tuple[OoadClass, str]]:
-    """Each class of model with its path: the kebab case of each module's name from the top module down, then of the
-    class's name (``harness-graph/graph-reads``), so a drawing's class and its card in the document beside it are found
-    as one, never by the class's name alone."""
-    found: list[tuple[OoadClass, str]] = []
-    waiting: list[tuple[Module, list[str]]] = [(module, []) for module in model.modules]
-    while waiting:
-        module, above = waiting.pop(0)
-        levels = [*above, Name(module.name).kebab]
-        found.extend((oclass, "/".join([*levels, Name(oclass.name).kebab])) for oclass in module.classes)
-        waiting[:0] = [(inner, levels) for inner in module.modules]
-    return found
 
 
 def _posix(file: str | None) -> str:

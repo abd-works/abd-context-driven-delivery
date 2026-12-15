@@ -419,8 +419,10 @@ function keepRegion(r) {
   return keep('uxArea', r.uxArea)
 }
 
-function mkCell(counter, { value, style, vertex, edge, source, target, parent, x, y, w, h, waypoints }) {
-  const id = String(++counter.v)
+// A cell drawn inside a screen takes an id under the screen's own, numbered within the screen, so adding a screen
+// moves no other screen's ids and a rename of the screen moves its cells' ids with it; any other cell is numbered.
+function mkCell(counter, { id: named, value, style, vertex, edge, source, target, parent, x, y, w, h, waypoints }) {
+  const id = named ? named : parent && parent !== '1' ? `${parent}/${(counter.inside[parent] = (counter.inside[parent] || 0) + 1)}` : String(++counter.v)
   const parts = [
     `id="${id}"`,
     `value="${esc(value)}"`,
@@ -514,12 +516,13 @@ function renderRegion(r, cells, counter, sid, rx, ry, rw) {
 function generateXml(state) {
   const positions = layout(state.screens)
   const cells     = []
-  const counter   = { v: 1 }   // starts at 1; cell "0" and "1" are root stubs
+  const counter   = { v: 1, inside: {} }   // starts at 1; cell "0" and "1" are root stubs
 
-  // Pre-assign numeric IDs to screens so edges can reference them by name
+  // Each screen's id is the one its state gives it, from its path (`screen/<path>`), else numbered; edges reach
+  // screens by name through it.
   const screenNumId = {}
   for (const screen of state.screens) {
-    screenNumId[screen.name] = String(++counter.v)
+    screenNumId[screen.name] = screen.id || String(++counter.v)
   }
 
   for (const screen of state.screens) {
@@ -570,12 +573,13 @@ function generateXml(state) {
     }
 
     // Callout annotation
-    // What the screen serves, one line for each kind, its domain terms, then one line for each kind of thing each
-    // control serves. A served story, scenario or step arrives as label markup: a link when it has a target.
+    // What the screen serves, one line for each kind, a line for each field of steps an old map still serves alone
+    // (its value as JSON, already escaped), its domain terms, then one line for each kind of thing each control
+    // serves. A served story or scenario arrives as label markup: a link when it has a target.
     const lines = [
       screen.stories?.length   ? `<b>Stories:</b> ${screen.stories.join(' · ')}` : '',
       screen.scenarios?.length ? `<b>Scenarios:</b> ${screen.scenarios.join(' · ')}` : '',
-      screen.steps?.length     ? `<b>Steps:</b> ${screen.steps.join(' · ')}` : '',
+      ...(screen.alone || []).map(line => `<b>${esc(line.heading)}:</b> ${line.text}`),
       screen.terms?.length     ? `<b>Domain terms:</b> ${screen.terms.join(' · ')}` : '',
       ...(screen.served || []).map(line => `<b>${esc(line.by)} serves ${line.kind}:</b> ${line.items.join(' · ')}`),
     ].filter(Boolean)
@@ -583,6 +587,7 @@ function generateXml(state) {
       cells.push(mkCell(counter, {
         value: lines.join('<br>'),
         style: S.callout, vertex: true, parent: '1',
+        id: `${sid}/callout`,
         x: pos.x, y: pos.y + pos.h + CALLOUT_GAP, w: pos.w, h: Math.max(CALLOUT_H, lines.length * CALLOUT_LINE_H + CALLOUT_PAD),
       }).xml)
     }
@@ -647,7 +652,9 @@ function generateXml(state) {
         `entryX=${((entryX - tgtPos.x) / tgtPos.w).toFixed(3)};entryY=0;entryDx=0;entryDy=0;`
     }
 
+    // The arrow's id is the one its state gives it, from the paths of the screens it joins, else numbered.
     cells.push(mkCell(counter, {
+      id: conn.id,
       value: label,
       style: edgeStyle,
       edge: true, source: src, target: tgt, parent: '1',
@@ -747,7 +754,8 @@ function generateSiteMapPage(state) {
       const row = s.row !== undefined ? s.row : i
       const x = PAD_X + colNum * COL_W
       const y = PAD_Y + row * ROW_H
-      const id = String(++idCtr)
+      // The card's id is the one its state gives it, from its path (`flow/<path>`), else numbered.
+      const id = s.flowId || String(++idCtr)
       nameToId[s.name] = id
       cells.push(
         `                <mxCell id="${id}" value="${esc(s.name)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontStyle=1;fontSize=12;verticalAlign=middle;align=center;" vertex="1" parent="1">`,
@@ -781,7 +789,8 @@ function generateSiteMapPage(state) {
     const srcId = nameToId[conn.from]
     const tgtId = nameToId[conn.to]
     if (!srcId || !tgtId) continue
-    const id      = String(++idCtr)
+    // The arrow's id is the one its state gives it, from the paths of the screens it joins, else numbered.
+    const id      = conn.flowId || String(++idCtr)
     const isBidi  = siteConnSet.has(revKey)
     const revConn = isBidi ? conns.find(c => c.from === conn.to && c.to === conn.from) : null
     const label   = isBidi && revConn?.label && revConn.label !== (conn.label || '')

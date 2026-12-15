@@ -3,16 +3,17 @@
 // client, story-map-nodes.ts), and each card edits through its own node, which saves it through that node's own tool;
 // nothing here holds a story map of its own.
 
-import React, { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
+import React, { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { ChatClientGenerated } from '@cdd/harness/chat/chat';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
 
-import { ChangedSinceShown, StoryMapApi, isServerAway } from './story-map-api';
+import { StoryMapApi, isServerAway } from './story-map-api';
 import { StoryMapClient } from './story-map-client';
+import { useWaitShown, WaitShownView } from './story-map-progress';
+import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import {
-  STEP_KEYWORDS,
   type Answer,
   type EpicOnPage,
   type IncrementOnPage,
@@ -27,7 +28,7 @@ import {
 // page following the open session shows the ticket activated last.
 const READ_EVERY_MILLISECONDS = 2_000;
 
-type EditStatus = 'synced' | 'saving' | 'error';
+type EditStatus = 'synced' | 'saving' | 'waiting' | 'error';
 
 // An edit a view makes: a call on a node, or on the map, that answers the map as its file now holds it.
 type Change = () => Answer;
@@ -92,29 +93,33 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
   return { client, failedRead, readAgain: () => readAgain.current() };
 }
 
-// The change saved on the map as its file now holds it: shown again first when showFirst, as a Retry asks, else once
-// the change is refused only because another edit changed the file since the page showed it. A change names its nodes
-// by path, so repeating it on the map shown again saves it.
+// The change saved on the map, shown again first when showFirst, as a Retry asks: a change names its nodes by path, so
+// repeating it on the map shown again saves it.
 async function savedOnTheMapShownAgain(client: StoryMapClient, change: Change, showFirst: boolean): Answer {
-  if (!showFirst) {
-    try {
-      return await change();
-    } catch (thrown) {
-      if (!(thrown instanceof ChangedSinceShown)) throw thrown;
-    }
+  if (showFirst) {
+    const read = await client.show();
+    if (read && read !== client) client.takeOn(read);
   }
-  const read = await client.show();
-  if (read && read !== client) client.takeOn(read);
   return change();
 }
 
-// An edit answers the map as its file now holds it; one that fails leaves the map as it was and says why. One refused
-// only because the file changed since the page showed it is repeated on the map shown again, once by itself. Every
-// refused edit is kept with its failure, whose Retry shows the map again and repeats it.
+// What the status says once an edit is answered: not saved when it was refused, saving while later edits still save,
+// waiting in the change log while a format active for the map failed to write, as its red badge shows, else saved.
+function statusAnswered(client: StoryMapClient, answered: StoryMapClient | null): EditStatus {
+  if (!answered) return 'error';
+  if (client.isSavingAny) return 'saving';
+  return answered.formatStates.some(state => state.active && state.failure) ? 'waiting' : 'synced';
+}
+
+// An edit answers the map as the session's knowledge graph holds it once the edit is made; one that fails leaves the map
+// as it was and says why. An edit a format active for the map could not write, as on a file changed by hand, waits in
+// the change log: Python tells the chat and answers the map with that format's badge red, so the status says the edit
+// waits there, never that it is saved, and nothing is asked here. Every other refused edit is kept with its failure,
+// whose Retry shows the map again and repeats it.
 function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls) {
   const [status, setStatus] = useState<EditStatus>('synced');
   const [refused, setRefused] = useState<{ change: Change; failure: string } | null>(null);
-  // A save refused for any other reason has shown its failure already; the edit is kept with it for its Retry.
+  // A refused save has shown its failure already; the edit is kept with it for its Retry.
   const keptWithItsFailure = useCallback((change: Change) => {
     const failure = calls.failures.shown;
     if (failure) setRefused({ change, failure });
@@ -126,21 +131,16 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
     setStatus('saving');
     try {
       const answered = await savedOnTheMapShownAgain(client, change, showFirst);
-      setStatus(answered ? 'synced' : 'error');
+      setStatus(statusAnswered(client, answered));
       if (!answered) keptWithItsFailure(change);
       return !!answered;
     } catch (thrown) {
       setStatus('error');
-      if (thrown instanceof ChangedSinceShown) {
-        setRefused({ change, failure: thrown.message });
-        failures.fail(thrown.message, thrown.context);
-      } else {
-        failures.failWith(thrown, 'An edit in the Story UI');
-        keptWithItsFailure(change);
-      }
+      failures.failWith(thrown, 'An edit in the Story UI');
+      keptWithItsFailure(change);
       return false;
     } finally {
-      editing.current = false;
+      editing.current = client.isSavingAny;
     }
   }, [client, calls, keptWithItsFailure]);
   const edit = useCallback((change: Change) => save(change, false), [save]);
@@ -771,7 +771,12 @@ function colTemplate(layout: ColumnLayout, widths: ReadonlyMap<string, number>):
   for (const [id, at] of layout.epicCols) shareOut(at, widths.get(id));
   for (const [id, at] of layout.subEpicCols) shareOut(at, widths.get(id));
   for (const [id, col] of layout.storyCol) shareOut({ start: col, span: 1 }, widths.get(id));
-  return sized.map((width) => (width === undefined ? 'minmax(max-content, auto)' : `${Math.round(width)}px`)).join(' ');
+  const columns = sized.map((width) => (width === undefined ? 'minmax(max-content, auto)' : `${Math.round(width)}px`));
+  // The first column holds the buttons at the left of each row, and is exactly as wide as they are: a text-fit column
+  // grew with the increment names spanning every column, and the buttons, kept at the canvas's left edge, grew with it
+  // over the lanes beside them. A map with no epics yet shows its + Epic button there instead.
+  if (layout.totalCols >= FIRST_NODE_COLUMN) columns[0] = 'var(--row-buttons-width)';
+  return columns.join(' ');
 }
 
 // The epic and sub-epic rows stay at the top of the canvas while it scrolls down, the sub-epic row just under the epic
@@ -781,9 +786,13 @@ function useStickySubEpicRow() {
   useEffect(() => {
     const grid = gridRef.current;
     if (!grid || typeof ResizeObserver === 'undefined') return;
+    // Unassigned, unfolded in Increment View, stays under the sub-epic row and its name bar over its cards, so the
+    // sub-epic row's height and the bar's are kept too.
+    const tallestOf = (selector: string) => Math.max(0, ...[...grid.querySelectorAll<HTMLElement>(selector)].map((lane) => lane.offsetHeight));
     const measure = () => {
-      const tallest = Math.max(0, ...[...grid.querySelectorAll<HTMLElement>('.epic-lane')].map((lane) => lane.offsetHeight));
-      grid.style.setProperty('--epic-row-height', `${tallest}px`);
+      grid.style.setProperty('--epic-row-height', `${tallestOf('.epic-lane')}px`);
+      grid.style.setProperty('--sub-epic-row-height', `${tallestOf('.sub-epic-lane:not(.nested-sub-epic-lane)')}px`);
+      grid.style.setProperty('--unassigned-bar-height', `${tallestOf('.increment-row.unassigned-lane')}px`);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(grid);
@@ -1074,17 +1083,23 @@ export function StoryHierarchyView({
   const gridCols = colTemplate(layout, widths);
   // A story's cell, in the spine or an increment: at its column, cut off when titles are hugged or its column was
   // sized, with the handle that sizes it.
-  const storyCell = (story: StoryOnPage, rowType: string, gridRow: number, card: React.ReactNode) => (
+  const storyCell = (story: StoryOnPage, rowType: string, gridRow: number, card: React.ReactNode, lane = '') => (
     <div
       key={story.id}
       data-row-type={rowType}
-      className={`story-cell${hugTitles || widths.has(story.id) ? ' clipped' : ''}`}
+      className={`story-cell${hugTitles || widths.has(story.id) ? ' clipped' : ''}${lane}`}
       style={{ gridRow, gridColumn: storyCol.get(story.id) }}
     >
       {card}
       <ResizeHandle name={story.name} onResize={(width) => setWidth(story.id, width)} />
     </div>
   );
+  // An increment folds up, not sideways: each story it hides keeps its column a card wide, so the map keeps its width
+  // and stays where it was scrolled to. A column the person dragged to a width, or sized to the titles above it, keeps
+  // its width without one.
+  const keptColumnWidths = (stories: StoryOnPage[], gridRow: number) => (hugTitles ? [] : stories
+    .filter((story) => storyCol.has(story.id) && !widths.has(story.id))
+    .map((story) => <div key={`kept-width-${story.id}`} className="folded-story-width" aria-hidden="true" style={{ gridRow, gridColumn: storyCol.get(story.id) }} />));
 
   // Grid row constants — keep in sync with test assertions
   const ROW_EPICS = 1;
@@ -1097,6 +1112,9 @@ export function StoryHierarchyView({
   // cards on row 4 under it, as every increment's cards stand under its name bar.
   const ROW_UNASSIGNED_LABEL = 3 + nestedRows;
   const ROW_SPINE = (showIncrements ? 4 : 3) + nestedRows;
+  // Unassigned unfolded in Increment View stays in view under the epic and sub-epic rows as the map scrolls down, so a
+  // story can be dropped on it from any increment below: its name bar, cards, drop band and row buttons are placed so.
+  const unassignedLane = showIncrements && !folded.has(UNASSIGNED) ? ' unassigned-lane' : '';
   const incLabelRow = (i: number) => 5 + nestedRows + 2 * i;
   const incCardsRow = (i: number) => 5 + nestedRows + 2 * i + 1;
   const incAddRow   = (n: number) => 5 + nestedRows + 2 * n;
@@ -1187,7 +1205,7 @@ export function StoryHierarchyView({
     },
   };
 
-  const renderStoryCard = (story: StoryOnPage, row: EpicOnPage, isFirst = false) => {
+  const renderStoryCard = (story: StoryOnPage, row: EpicOnPage, isFirst = false, increment?: IncrementOnPage) => {
     const baseDrag = makeStoryDragHandlers(
       dragRef,
       dragKindRef,
@@ -1216,6 +1234,7 @@ export function StoryHierarchyView({
       <StoryCard
         story={story}
         row={row}
+        increment={increment}
         isFirst={isFirst}
         isExpanded={expandedNodeIds.has(story.id)}
         onNodeClick={onNodeClick}
@@ -1296,16 +1315,18 @@ export function StoryHierarchyView({
 
       {/* ── Row 1: Epic lanes ─────────────────────────────────────────── */}
       {epics.length === 0
-        ? <AddNodePopoverButton
+        ? <AddNodeButton
             className="add-root-btn"
             title="Add Epic"
             buttonLabel="+ Epic"
-            placeholder="Epic title (optional)"
             style={{ gridRow: ROW_EPICS, gridColumn: 1 }}
-            onAdd={(name) => edit(() => map.addEpic(named(name, NEW_NAMES.epic)))}
+            from={map}
+            adds={(name) => map.addEpic(named(name, NEW_NAMES.epic))}
           />
         : epics.map((epic, epicIdx) => {
-            const at = epicCols.get(epic.id)!;
+            // An epic the layout does not place, as one moving under another epic until its save answers, draws nothing.
+            const at = epicCols.get(epic.id);
+            if (!at) return null;
             return (
               <EpicLane
                 key={epic.id}
@@ -1325,7 +1346,8 @@ export function StoryHierarchyView({
 
       {/* ── Row 2: SubEpic lanes ──────────────────────────────────────── */}
       {epics.flatMap((epic) => {
-        const epicAt = epicCols.get(epic.id)!;
+        const epicAt = epicCols.get(epic.id);
+        if (!epicAt) return [];
         const displaySubEpicIds = computeDisplayIds(getSubEpicIdsOf(epic.id), { listKey: epic.id, kind: 'sub-epic' }, dragVisuals);
         if (folded.has(epic.id)) return [];
         // An epic left with no lanes, as while its last sub-epic is dragged away, shows where to add or drop one.
@@ -1340,12 +1362,11 @@ export function StoryHierarchyView({
               style={{ gridRow: ROW_SUB_EPICS, gridColumn: `${epicAt.start} / span ${epicAt.span}`, alignSelf: 'stretch' }}
               {...makeDropLastZone(() => acceptsInside(epic), epic.id, dragVisuals)}
             >
-              <AddNodePopoverButton
+              <AddNodeButton
                 className="node-btn plus-btn row-lead-plus"
                 title="Add SubEpic"
-                buttonLabel="+"
-                placeholder="SubEpic title (optional)"
-                onAdd={(name) => edit(() => epic.newSubEpic(named(name, NEW_NAMES.subEpic), epic.epics[0]))}
+                from={epic}
+                adds={(name) => epic.newSubEpic(named(name, NEW_NAMES.subEpic), epic.epics[0])}
               />
             </div>,
           ] : [];
@@ -1388,7 +1409,7 @@ export function StoryHierarchyView({
         });
         const over = dragOverIncrementId === UNASSIGNED ? ' drag-over' : '';
         return (<>
-          <div className={`increment-row${over}`} style={{ gridRow: ROW_UNASSIGNED_LABEL, gridColumn: `1 / span ${totalCols}` }} {...unassignedDrop}>
+          <div className={`increment-row${over}${unassignedLane}`} style={{ gridRow: ROW_UNASSIGNED_LABEL, gridColumn: `1 / span ${totalCols}` }} {...unassignedDrop}>
             <div className="increment-label unassigned-label">
               <FoldButton kind="increment" name="Unassigned" isFolded={folded.has(UNASSIGNED)} onToggle={() => toggleIncrement(UNASSIGNED, (story) => !story.increment)} glyphs={UPWARDS} />
               <FocusButton name="Unassigned" onFocus={() => focusIncrement(UNASSIGNED, (story) => !story.increment)} />
@@ -1396,8 +1417,9 @@ export function StoryHierarchyView({
               <span className="unassigned-hint">drop a story here to take it out of its increment</span>
             </div>
           </div>
+          {folded.has(UNASSIGNED) && keptColumnWidths(storiesShown.filter((story) => !story.increment), ROW_UNASSIGNED_LABEL)}
           {!folded.has(UNASSIGNED) && (
-            <div className={`increment-cards-dropzone${over}`} style={{ gridRow: ROW_SPINE, gridColumn: `1 / span ${totalCols}`, alignSelf: 'stretch' }} {...unassignedDrop} />
+            <div className={`increment-cards-dropzone${over}${unassignedLane}`} style={{ gridRow: ROW_SPINE, gridColumn: `1 / span ${totalCols}`, alignSelf: 'stretch' }} {...unassignedDrop} />
           )}
         </>);
       })()}
@@ -1416,17 +1438,16 @@ export function StoryHierarchyView({
               // small, but the drop target spans the whole reserved (now 2-column) cell.
               <div
                 key={`story-empty-${sub.id}`}
-                className={`empty-parent-dropzone${isDropScopeActive(dropEdge, sub.id) ? ' drop-target-active' : ''}`}
+                className={`empty-parent-dropzone${isDropScopeActive(dropEdge, sub.id) ? ' drop-target-active' : ''}${unassignedLane}`}
                 data-sub-epic-id={sub.id}
                 style={{ gridRow: ROW_SPINE, gridColumn: `${subAt.start} / span ${subAt.span}`, alignSelf: 'stretch' }}
                 {...makeDropLastZone(() => dragKindRef.current === 'story', sub.id, dragVisuals)}
               >
-                <AddNodePopoverButton
+                <AddNodeButton
                   className="node-btn plus-btn row-lead-plus"
                   title="Add Story"
-                  buttonLabel="+"
-                  placeholder="Story title (optional)"
-                  onAdd={(name) => edit(() => sub.newStory(named(name, NEW_NAMES.story)))}
+                  from={sub}
+                  adds={(name) => sub.newStory(named(name, NEW_NAMES.story))}
                 />
               </div>,
             ];
@@ -1438,12 +1459,12 @@ export function StoryHierarchyView({
             // vanish entirely, leaving a phantom reserved column in this SubEpic.
             .filter((s) => !showIncrements || !s.increment)
             .filter((s) => storyCol.has(s.id))
-            .map((story, storyIdx) => storyCell(story, 'spine', ROW_SPINE, renderStoryCard(story, sub, storyIdx === 0)));
+            .map((story, storyIdx) => storyCell(story, 'spine', ROW_SPINE, renderStoryCard(story, sub, storyIdx === 0), unassignedLane));
         }),
       )}
 
       {epics.length > 0 && !(showIncrements && folded.has(UNASSIGNED)) && (
-        <RowButtons row={storyRowOf(showIncrements ? 'story in Unassigned' : 'story', storiesShown.filter((story) => !showIncrements || !story.increment))} gridRow={ROW_SPINE} />
+        <RowButtons row={{ ...storyRowOf(showIncrements ? 'story in Unassigned' : 'story', storiesShown.filter((story) => !showIncrements || !story.increment)), placement: `story-row-buttons${unassignedLane}` }} gridRow={ROW_SPINE} />
       )}
 
       {/* ── Rows 5+: Increment rows (label + cards) ──────────────────── */}
@@ -1471,6 +1492,7 @@ export function StoryHierarchyView({
               />
             </div>
             {/* A folded increment keeps only its name bar, which still takes a dropped story. */}
+            {folded.has(inc.id) && keptColumnWidths(storiesShown.filter((story) => inc.delivers(story)), labelRow)}
             {!folded.has(inc.id) && (<>
             {/* Full-width drop band behind the cards row — lets a Story be dropped
                 anywhere in the Increment, not just on its thin label bar above.
@@ -1486,7 +1508,7 @@ export function StoryHierarchyView({
             {epics.flatMap((epic) =>
               epic.lanes.flatMap((sub) => {
                 const filtered = sub.stories.filter((s) => inc.delivers(s) && storyCol.has(s.id));
-                return filtered.map((story, storyIdx) => storyCell(story, `increment-${inc.id}`, cardsRow, renderStoryCard(story, sub, storyIdx === 0)));
+                return filtered.map((story, storyIdx) => storyCell(story, `increment-${inc.id}`, cardsRow, renderStoryCard(story, sub, storyIdx === 0, inc)));
               }),
             )}
             <RowButtons row={storyRowOf(`story in ${inc.name}`, storiesShown.filter((story) => inc.delivers(story)))} gridRow={cardsRow} />
@@ -1560,13 +1582,12 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
     >
       <div className="type-label-row">
         <div className="type-label-left">
-          {onAddAtHead && (
-            <AddNodePopoverButton
+          {onAddAtHead && !lane.isBeingNamed && (
+            <AddNodeButton
               className="node-btn plus-btn row-lead-plus"
               title={`${names.add} at beginning`}
-              buttonLabel="+"
-              placeholder={names.placeholder}
-              onAdd={(name) => edit(() => onAddAtHead(named(name, newName)))}
+              from={lane}
+              adds={(name) => onAddAtHead(named(name, newName))}
             />
           )}
           <span
@@ -1579,21 +1600,22 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
             ⠿
           </span>
           <span className="type-label type-label-epic-subepic">{names.label}</span>
-          <span className="node-actions">
+          {!lane.isBeingNamed && <span className="node-actions">
             <FoldButton kind={kind} name={lane.name} isFolded={folded.has(lane.id)} onToggle={() => toggleFold(lane.id)} glyphs={SIDEWAYS} />
             <button className="node-btn" title="Expand descendants" onClick={(e) => { e.stopPropagation(); onExpand(lane.id, opened.map((story) => story.id)); }}>↕</button>
-            <AddNodePopoverButton
+            <AddNodeButton
               className="node-btn plus-btn"
               title={names.add}
-              buttonLabel="+"
-              placeholder={names.placeholder}
-              onAdd={(name) => edit(() => onAddAfter(named(name, newName)))}
+              from={lane}
+              adds={(name) => onAddAfter(named(name, newName))}
             />
             <RemoveNodeButton title={names.remove} node={lane} edit={edit} />
-          </span>
+          </span>}
         </div>
       </div>
-      <NodeNameInput node={lane} edit={edit} className="node-label" />
+      {lane.isBeingNamed
+        ? <NewNodeNameField node={lane} kind={kind} placeholder={names.placeholder} edit={edit} className="node-label" />
+        : <NodeNameInput node={lane} edit={edit} className="node-label" />}
       {folded.has(lane.id) && <span className="folded-holds">{lane.holds}</span>}
       {!isEpicsOwnStories && expandedNodeIds.has(lane.id) && (
         <DescriptionEditor key={lane.description} node={lane} edit={edit} />
@@ -1604,6 +1626,15 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
       <ResizeHandle name={lane.name} onResize={(width) => setWidth(lane.id, width)} />
     </div>
   );
+}
+
+// A name typed into a node's field, saved through the node's own rename when it changed. Every node on the map has a
+// name, so a name cleared to nothing saves nothing and the field shows the name the map holds again, rather than a
+// nameless node the map file does not have.
+function saveTypedName(typed: string, node: { name: string; rename(name: string): Answer }, showName: (name: string) => void, edit: Edit): void {
+  const name = typed.trim();
+  if (!name) { showName(node.name); return; }
+  if (name !== node.name) edit(() => node.rename(name));
 }
 
 // ---------------------------------------------------------------------------
@@ -1622,7 +1653,7 @@ function NodeNameInput({
   className: string;
 }) {
   const [editName, setEditName] = useState(node.name);
-  const save = () => { if (editName && editName !== node.name) edit(() => node.rename(editName)); };
+  const save = () => saveTypedName(editName, node, setEditName, edit);
   return (
     <>
       <textarea
@@ -1663,7 +1694,7 @@ function IncrementLabel({
   onFocus: () => void;
 }) {
   const [editName, setEditName] = useState(increment.name);
-  const save = () => { if (editName && editName !== increment.name) edit(() => increment.rename(editName)); };
+  const save = () => saveTypedName(editName, increment, setEditName, edit);
   return (
     <div className="increment-label" onDoubleClick={focusNameFieldOnDoubleClick} {...dragHandlers}>
       <span className="drag-handle" aria-hidden="true">⠿</span>
@@ -1678,7 +1709,7 @@ function IncrementLabel({
         onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
         onChange={(e) => setEditName(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(); }
+          if (e.key === 'Enter') { e.preventDefault(); save(); }
           if (e.key === 'Escape') setEditName(increment.name);
         }}
         onBlur={save}
@@ -1696,6 +1727,8 @@ interface StoryCardProps {
   story: StoryOnPage;
   // The row the card sits in, whose epic adds a story beside it.
   row: EpicOnPage;
+  // The increment whose lane the card sits in, in the Increments view, which delivers a story added beside it.
+  increment?: IncrementOnPage;
   // The first card of its row shows the button that adds a story at the row's start.
   isFirst: boolean;
   isExpanded: boolean;
@@ -1710,6 +1743,7 @@ interface StoryCardProps {
 
 function StoryCard(props: StoryCardProps) {
   const { story, isExpanded, dragHandlers, dropIndicatorClass = '' } = props;
+  if (story.isBeingNamed) return <NewStoryCard story={story} edit={props.edit} />;
   return (
     <div className={`story-card${isExpanded ? ' expanded' : ''}${story.isSaving ? ' saving-delivery' : ''}${dropIndicatorClass}`} title={story.isSaving ? 'Saving the move between increments…' : undefined} {...dragHandlers}>
       <StoryCardHeader {...props} />
@@ -1719,9 +1753,25 @@ function StoryCard(props: StoryCardProps) {
   );
 }
 
+// A new story's card, where its add put it, holding only the field its name is typed into until it is named.
+function NewStoryCard({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
+  return (
+    <div className="story-card being-named">
+      <div className="story-card-header">
+        <div className="type-label-row">
+          <div className="type-label-center">
+            <span className="type-label">STORY</span>
+          </div>
+        </div>
+        <NewNodeNameField node={story} kind="story" placeholder="Story title (optional)" edit={edit} className="story-name-input" />
+      </div>
+    </div>
+  );
+}
+
 // The card's header: its drag handle, the buttons that add, expand and remove stories, and its name, edited in place.
 // A story added after this one goes before the story that follows it in its row.
-function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpand, edit, dragHandlers }: StoryCardProps) {
+function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeClick, onExpand, edit, dragHandlers }: StoryCardProps) {
   const { draggable: storyDraggable, onDragStart: storyOnDragStart, onDragEnd: storyOnDragEnd } = dragHandlers;
   const following = row.stories[row.stories.findIndex((each) => each.id === story.id) + 1];
   return (
@@ -1729,7 +1779,7 @@ function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpan
       <div className="type-label-row">
         <div className="type-label-left">
           {isFirst && (
-            <AddNodePopoverButton className="node-btn plus-btn row-lead-plus" title="Add Story at beginning" buttonLabel="+" placeholder="Story title (optional)" onAdd={(name) => edit(() => row.newStory(named(name, NEW_NAMES.story), row.stories[0]))} />
+            <AddNodeButton className="node-btn plus-btn row-lead-plus" title="Add Story at beginning" from={row} adds={(name) => row.newStory(named(name, NEW_NAMES.story), row.stories[0], increment)} />
           )}
           <span className="drag-handle" aria-hidden="true" draggable={storyDraggable} onDragStart={(e) => { e.stopPropagation(); storyOnDragStart(e); }} onDragEnd={() => { storyOnDragEnd(); }}>
             ⠿
@@ -1743,13 +1793,41 @@ function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpan
             <button className="expand-btn" title="Expand story" onClick={(e) => { e.stopPropagation(); onExpand(story.id, []); }}>
               {isExpanded ? '▲' : '▼'}
             </button>
-            <AddNodePopoverButton className="node-btn plus-btn" title="Add Story" buttonLabel="+" placeholder="Story title (optional)" onAdd={(name) => edit(() => row.newStory(named(name, NEW_NAMES.story), following))} />
+            <AddNodeButton className="node-btn plus-btn" title="Add Story" from={row} adds={(name) => row.newStory(named(name, NEW_NAMES.story), following, increment)} />
             <RemoveNodeButton title="Delete Story" node={story} edit={edit} />
           </span>
         </div>
       </div>
+      <StoryActorEditor story={story} edit={edit} />
       <StoryNameEditor story={story} edit={edit} />
     </div>
+  );
+}
+
+// Who the story serves, its heading's actor or actors (`Customer, Clerk`), changed in place and saved on Enter or when the person leaves the
+// field; an empty field names no one.
+function StoryActorEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
+  const [actor, setActor] = useState(story.actor);
+  useEffect(() => setActor(story.actor), [story.actor]);
+  const save = () => {
+    const typed = actor.trim();
+    if (typed !== story.actor) edit(() => story.changeActor(typed));
+  };
+  return (
+    <input
+      className="story-actor-input"
+      aria-label={`Actor of ${story.name}`}
+      placeholder="actor"
+      value={actor}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
+      onChange={(e) => setActor(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); save(); }
+        if (e.key === 'Escape') setActor(story.actor);
+      }}
+      onBlur={save}
+    />
   );
 }
 
@@ -1762,7 +1840,8 @@ const plainName = (typed: string) => typed.replace(/\u00a0/g, ' ').trim();
 
 function StoryNameEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
   const [editName, setEditName] = useState(story.name);
-  const saveName = () => { if (editName && editName !== story.name) edit(() => story.rename(editName)); };
+  // A content-editable field draws its text only when the story's name changes, so a cleared name is put back by hand.
+  const saveName = (field: HTMLElement) => saveTypedName(editName, story, (name) => { field.textContent = name; setEditName(name); }, edit);
   return (
     <div
       key={story.name}
@@ -1772,102 +1851,133 @@ function StoryNameEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>
       onInput={(e) => setEditName(plainName(e.currentTarget.textContent || ''))}
       onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectWholeName(e.currentTarget); }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); saveName(); }
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); saveName(e.currentTarget); }
         if (e.key === 'Escape') { e.currentTarget.textContent = story.name; setEditName(story.name); e.currentTarget.blur(); }
       }}
-      onBlur={saveName}
+      onBlur={(e) => saveName(e.currentTarget)}
       onClick={(e) => e.stopPropagation()}
     >{story.name}</div>
   );
 }
 
 // An expanded story: its description, its acceptance tests and its scenarios, each scenario dragged to reorder.
+// The scenarios files the page has opened, shared by every story card on the canvas.
+const ScenariosFilesContext = createContext<ScenariosFilesOpened | null>(null);
+// The story's scenarios files joined into one value, so a card reads them again only when the list changes.
+const FILES_APART = '\n';
+
+// The story as each of its scenarios files holds it, read when the story is opened, each edited through its file's own
+// map and drawn again when that map answers an edit. A file that holds no story at the story's path shows nothing.
+function useStoryInScenariosFiles(story: StoryOnPage): StoryOnPage[] {
+  const opened = useContext(ScenariosFilesContext);
+  const [maps, setMaps] = useState<StoryMapClient[]>([]);
+  const [, drawAgain] = useState(0);
+  const files = story.scenariosFiles.join(FILES_APART);
+  useEffect(() => {
+    if (!opened || !files) return;
+    let stopped = false;
+    // Each file's scenarios show as soon as that file answers, so a slow file never holds back the others.
+    const read = files.split(FILES_APART);
+    setMaps([]);
+    read.forEach((file) => void opened.read(file).then((map) => {
+      if (!stopped && map) setMaps((held) => [...held.filter((each) => each.file !== map.file), map].sort((one, other) => read.indexOf(one.file) - read.indexOf(other.file)));
+    }));
+    return () => { stopped = true; };
+  }, [opened, files]);
+  useEffect(() => {
+    const stopListening = maps.map((map) => map.onChanged(() => drawAgain((count) => count + 1)));
+    return () => stopListening.forEach((stop) => stop());
+  }, [maps]);
+  return maps.flatMap((map) => map.storyAt(story.id) ?? []);
+}
+
+// An opened story: its description, its acceptance tests and its scenarios, those the story map writes and those each
+// of its scenarios files holds, each edited through the map of the file that holds it and dragged to reorder among the
+// scenarios of that file. A new scenario goes into its first scenarios file, else through the story map's own story,
+// which writes the story its first scenarios file.
 function StoryExpansionPanel({ story, edit, onOpenFile }: StoryCardProps) {
   const scenarioDragRef = useRef<string | null>(null);
+  const inFiles = useStoryInScenariosFiles(story);
+  const holders = [story, ...inFiles];
   return (
     <div className="story-expansion-panel">
       <DescriptionEditor key={story.description} node={story} edit={edit} />
       <AcceptanceTestsView files={story.acceptanceTests} onOpen={onOpenFile} />
       <div className="section-heading">
         <span>Scenarios</span>
-        <button className="node-btn plus-btn" title="Add Scenario" onClick={() => edit(() => story.newScenario(NEW_NAMES.scenario))}>+</button>
+        <button className="node-btn plus-btn" title="Add Scenario" onClick={() => edit(() => (inFiles[0] ?? story).newScenario(NEW_NAMES.scenario))}>+</button>
       </div>
-      {story.scenarios.map((sc) => (
-        <div key={sc.id} className="scenario-row-drag" {...makeDragHandlers(scenarioDragRef, sc.id, () => story.scenarios.map((s) => s.id), (ids) => edit(() => story.reorderScenarios(ids)))}>
+      {holders.flatMap((holder) => holder.scenarios.map((sc) => (
+        <div key={`${holder.reference.file}:${sc.id}`} className="scenario-row-drag" {...makeDragHandlers(scenarioDragRef, sc.id, () => holder.scenarios.map((s) => s.id), (ids) => edit(() => holder.reorderScenarios(ids)))}>
           <ScenarioPanel scenario={sc} edit={edit} />
         </div>
-      ))}
+      )))}
     </div>
   );
 }
 
-function AddNodePopoverButton({
+// An add: the new node's card shows at once where the add puts it, its name field focused to type into
+// (NewNodeNameField), and nothing is sent until the person names it. adds is the node's own add, given the name typed.
+function AddNodeButton({
   className,
   title,
-  buttonLabel,
-  placeholder,
+  buttonLabel = '+',
   style,
-  onAdd,
+  from,
+  adds,
 }: {
   className: string;
   title: string;
-  buttonLabel: string;
-  placeholder: string;
+  buttonLabel?: string;
   style?: React.CSSProperties;
-  onAdd: (name?: string) => void;
+  from: { beginAdd(add: (name: string) => Answer): void };
+  adds: (name: string) => Answer;
 }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-
-  const submit = () => {
-    const trimmed = name.trim();
-    onAdd(trimmed.length > 0 ? trimmed : undefined);
-    setName('');
-    setOpen(false);
-  };
-
   return (
-    <span
-      className="add-node-popover"
+    <button
+      className={className}
+      title={title}
       style={style}
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); from.beginAdd(adds); }}
       onDoubleClick={(e) => e.stopPropagation()}
     >
-      <button
-        className={className}
-        title={title}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((v) => !v);
-        }}
-      >
-        {buttonLabel}
-      </button>
-      {open && (
-        <span className="add-node-popover-card" role="dialog" aria-label={`${title} dialog`}>
-          <input
-            className="add-node-popover-input"
-            autoFocus
-            placeholder={placeholder}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                submit();
-              }
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                setName('');
-                setOpen(false);
-              }
-            }}
-          />
-          <button className="save-inline-btn" type="button" onClick={submit}>Add</button>
-          <button className="cancel-inline-btn" type="button" onClick={() => { setName(''); setOpen(false); }}>Cancel</button>
-        </span>
-      )}
-    </span>
+      {buttonLabel}
+    </button>
+  );
+}
+
+// The name field of a new node, on its card where the add put it, focused as it shows. Enter adds the node with the
+// name typed, or the name a new node of its kind takes when nothing is typed; Escape drops it. Leaving the field adds it
+// when a name was typed and drops it when none was, so a stray click away never leaves a card nobody named.
+function NewNodeNameField({ node, kind, placeholder, edit, className }: { node: StoryNodeOnPage; kind: string; placeholder: string; edit: Edit; className: string }) {
+  const [typed, setTyped] = useState('');
+  const settled = useRef(false);
+  const finish = (name: string) => {
+    if (settled.current) return;
+    settled.current = true;
+    edit(() => node.finishAdd(name.trim()));
+  };
+  const cancel = () => {
+    if (settled.current) return;
+    settled.current = true;
+    node.cancelAdd();
+  };
+  return (
+    <input
+      className={`${className} new-node-name`}
+      aria-label={`Name of the new ${kind}`}
+      autoFocus
+      placeholder={placeholder}
+      value={typed}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onChange={(e) => setTyped(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finish(typed); }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+      }}
+      onBlur={() => (typed.trim() ? finish(typed) : cancel())}
+    />
   );
 }
 
@@ -1875,11 +1985,19 @@ function AddNodePopoverButton({
 // on yes, so one stray press never takes a sub-epic and its stories off the map.
 function RemoveNodeButton({ title, node, edit }: { title: string; node: { removalQuestion: string; remove(): Answer }; edit: Edit }) {
   const [asking, setAsking] = useState(false);
+  const [rightwards, setRightwards] = useState(false);
+  const question = useRef<HTMLSpanElement>(null);
+  // The question opens leftwards from the button; beside a button near the window's left edge, such as an increment's,
+  // that runs off the window and hides Delete and Cancel, so there it opens rightwards instead.
+  useLayoutEffect(() => {
+    if (!asking) { setRightwards(false); return; }
+    if (question.current && question.current.getBoundingClientRect().left < 0) setRightwards(true);
+  }, [asking]);
   return (
     <span className="add-node-popover" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <button className="node-btn minus-btn" title={title} onClick={(e) => { e.stopPropagation(); setAsking((shown) => !shown); }}>−</button>
       {asking && (
-        <span className="add-node-popover-card remove-node-question" role="dialog" aria-label={`${title} dialog`}>
+        <span ref={question} className={`add-node-popover-card remove-node-question${rightwards ? ' opens-rightwards' : ''}`} role="dialog" aria-label={`${title} dialog`}>
           <span>{node.removalQuestion}</span>
           <button className="save-inline-btn" type="button" autoFocus onClick={() => { setAsking(false); edit(() => node.remove()); }}>Delete</button>
           <button className="cancel-inline-btn" type="button" onClick={() => setAsking(false)}>Cancel</button>
@@ -1894,7 +2012,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
   // An And or But step is dragged among the steps chained onto its own step only, so it keeps a ref of its own.
   const andDragRef = useRef<string | null>(null);
   const [scenarioName, setScenarioName] = useState(scenario.name);
-  const saveScenarioName = () => { if (scenarioName && scenarioName !== scenario.name) edit(() => scenario.rename(scenarioName)); };
+  const saveScenarioName = () => saveTypedName(scenarioName, scenario, setScenarioName, edit);
 
   return (
     <div className="scenario-panel">
@@ -1957,27 +2075,27 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
 }
 
 // ---------------------------------------------------------------------------
-// StepEditor — inline-editable step (keyword selector + text); the text is saved through the step's edit_text
+// StepEditor — inline-editable step (keyword selector + text). A keyword is saved through the step's edit_keyword as
+// soon as it is picked, the text through its edit_text when the field is left or Enter pressed.
 // ---------------------------------------------------------------------------
 function StepEditor({ step, edit }: { step: StepOnPage; edit: Edit }) {
   const [text, setText] = useState(step.text);
-  const [keyword, setKeyword] = useState<StepKeyword>(step.keyword);
-  const save = () => { if (text !== step.text) edit(() => step.editText(text)); };
+  const save = () => { if (text !== step.text) edit(() => step.rename(text)); };
   return (
     <span className="step-editor">
       <select
         className="step-type-select"
-        value={keyword}
-        onChange={(e) => { setKeyword(e.target.value as StepKeyword); }}
-        onBlur={save}
+        aria-label="Step keyword"
+        value={step.keyword}
+        onChange={(e) => { const keyword = e.target.value as StepKeyword; if (keyword !== step.keyword) edit(() => step.editKeyword(keyword)); }}
       >
-        {STEP_KEYWORDS.map((each) => <option key={each} value={each}>{each}</option>)}
+        {step.keywordsTaken.map((each) => <option key={each} value={each}>{each}</option>)}
       </select>
       <input
         className="step-text-input"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(); } if (e.key === 'Escape') { setText(step.text); setKeyword(step.keyword); } }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(); } if (e.key === 'Escape') { setText(step.text); } }}
         onBlur={save}
       />
     </span>
@@ -2002,9 +2120,9 @@ function ExampleTableView({ scenario, edit }: { scenario: ScenarioOnPage; edit: 
             <tr key={example.id}>
               {columns.map((column) => (
                 <td key={column}>
-                  {column in example.row
-                    ? <ExampleCellEditor key={`${example.id}-${example.row[column]}`} label={`${column} of ${example.name}`} value={example.row[column]!} onSave={(value) => edit(() => example.editField(column, value))} />
-                    : null}
+                  {!(column in example.row) ? null : !example.isEditable(column)
+                    ? <span className="example-cell-read-only" aria-label={`${column} of ${example.name}`}>{example.row[column]}</span>
+                    : <ExampleCellEditor key={`${example.id}-${example.row[column]}`} label={`${column} of ${example.name}`} value={example.row[column]!} onSave={(value) => edit(() => example.editField(column, value))} />}
                 </td>
               ))}
               <td><RemoveNodeButton title="Delete Example" node={example} edit={edit} /></td>
@@ -2149,19 +2267,40 @@ type ColorMode = 'executive' | 'engineering';
 const THEME_STORAGE_KEY = 'story-map-theme';
 const NEW_NAMES = { epic: 'New Epic', subEpic: 'New SubEpic', story: 'New Story', scenario: 'New Scenario', step: 'New step', increment: 'New Increment' } as const;
 
-// The formats chosen for the fidelity of the open file in the session: the chat bar's chips show the same choice, and
-// the next edit renders to the formats on.
-function FormatTogglesView({ map, onToggle }: { map: StoryMapClient; onToggle: (format: string, isChosen: boolean) => void }) {
-  const { offered_formats: offered, chosen_formats: chosen } = map.formats;
+// One badge for each format the fidelity of the open file offers, coloured by where it stands against the session
+// graph's change log: green when it is active and has written every change, yellow when it is active and some wait,
+// red when its last write failed, grey when it is off, with the changes it has not written. Clicking a format that is
+// off, behind or failed activates it, which writes every change it is missing; clicking one caught up turns it off.
+// The chat bar's chips show the same choice.
+function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: (change: Change) => void }) {
   return (
-    <div className="mode-switch" role="group" aria-label="Formats saved">
-      {offered.map((format) => (
-        <button key={format} type="button" className={chosen.includes(format) ? 'active' : ''} aria-pressed={chosen.includes(format)} onClick={() => onToggle(format, !chosen.includes(format))}>
-          {format}
-        </button>
-      ))}
+    <div className="mode-switch format-badges" role="group" aria-label="Formats saved">
+      {map.formatStates.map((state) => {
+        const caughtUp = state.active && !state.behind && !state.failure;
+        return (
+          <button key={state.format} type="button" className={`format-badge ${formatStanding(state)}`} aria-pressed={state.active}
+            title={formatSaid(state)} onClick={() => void edit(() => (caughtUp ? map.chooseFormat(state.format, false) : map.activateFormat(state.format)))}>
+            {state.format}{state.behind > 0 && <span className="format-behind">{state.behind}</span>}
+          </button>
+        );
+      })}
     </div>
   );
+}
+
+type FormatState = StoryMapClient['formatStates'][number];
+
+function formatStanding(state: FormatState): 'failed' | 'behind' | 'off' | 'caught-up' {
+  if (state.failure) return 'failed';
+  if (!state.active) return 'off';
+  return state.behind ? 'behind' : 'caught-up';
+}
+
+function formatSaid(state: FormatState): string {
+  if (state.failure) return `${state.failure.replace(/\.?$/, '.')} Click to write it again.`;
+  if (!state.active) return `${state.format} is off${state.behind ? ` and ${state.behind} changes behind` : ''}. Click to turn it on and write every change.`;
+  if (state.behind) return `${state.format} is ${state.behind} changes behind. Click to write them.`;
+  return `${state.format} holds every change. Click to turn it off.`;
 }
 
 function themeOnOpen(): ColorMode {
@@ -2211,6 +2350,8 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const [theme, setTheme] = useState<ColorMode>(themeOnOpen);
   const panning = useCanvasPanning();
+  // A first load that runs long shows what the server is doing, as a long save does on the canvas.
+  const loadShown = useWaitShown(!client && !failure);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -2220,7 +2361,10 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
   if (!client) {
     return failure
       ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />
-      : <div className="loading"><span className="status-dot pending" />Loading story map…</div>;
+      : <>
+          {loadShown && <WaitShownView shown={loadShown} waitingFor="Loading the story map" />}
+          <div className="loading"><span className="status-dot pending" />Loading story map…</div>
+        </>;
   }
   return <StoryMapCanvasView client={client} chat={chat} failure={failure} fix={fix} status={status} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
 }
@@ -2275,7 +2419,7 @@ function StoryMapToolbar({ map, epics, edit, viewMode, toggleViewMode, scoped, t
           onChange={(typed) => { const width = Number(typed.target.value); if (width >= NARROWEST_STORY_WIDTH) setStoryWidth(width); }} />
       </label>
       <span className="toolbar-sep" />
-      <FormatTogglesView map={map} onToggle={(format, isChosen) => void edit(() => map.chooseFormat(format, isChosen))} />
+      <FormatBadgesView map={map} edit={edit} />
       <div className="mode-switch" role="group" aria-label="Color mode">
         <button type="button" className={theme === 'executive' ? 'active' : ''} aria-pressed={theme === 'executive'} onClick={() => setTheme('executive')}>Executive</button>
         <button type="button" className={theme === 'engineering' ? 'active' : ''} aria-pressed={theme === 'engineering'} onClick={() => setTheme('engineering')}>Engineering</button>
@@ -2284,11 +2428,12 @@ function StoryMapToolbar({ map, epics, edit, viewMode, toggleViewMode, scoped, t
   );
 }
 
-function SaveStatusView({ status, map }: { status: EditStatus; map: StoryMapClient }) {
+function SaveStatusView({ status }: { status: EditStatus }) {
   return (
     <div className="status-rail">
-      {status === 'synced' && <span><span className="status-dot" />saved in {map.formats.chosen_formats.join(' and ')}</span>}
+      {status === 'synced' && <span><span className="status-dot" />saved</span>}
       {status === 'saving' && <span><span className="status-dot pending" />saving…</span>}
+      {status === 'waiting' && <span><span className="status-dot pending" />waits in the change log: click its format's badge to write it</span>}
       {status === 'error' && <span><span className="status-dot error" />not saved</span>}
     </div>
   );
@@ -2303,16 +2448,22 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   const folds = useFoldsAndWidths(map.file);
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
   useUnfoldWhereNodesLand(map.epicsShown(false), folds);
+  // A save that runs long shows what the server is doing in the message area.
+  const saveShown = useWaitShown(status === 'saving');
+  const scenariosFiles = useMemo(() => new ScenariosFilesOpened(map.api), [map.api]);
 
   return (
     <main className="story-map-workspace">
       <StoryMapToolbar {...props} map={map} epics={epics} folds={folds} />
       {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />}
       {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
+      {saveShown && <WaitShownView shown={saveShown} waitingFor="Saving" />}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
-        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} />
+        <ScenariosFilesContext.Provider value={scenariosFiles}>
+          <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} />
+        </ScenariosFilesContext.Provider>
       </div>
-      <SaveStatusView status={status} map={map} />
+      <SaveStatusView status={status} />
     </main>
   );
 }

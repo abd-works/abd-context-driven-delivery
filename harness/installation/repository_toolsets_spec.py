@@ -1,6 +1,5 @@
 """The toolsets one repository defines, found by reading its source."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -9,6 +8,7 @@ from mamba import after, before, context, description, it
 from harness.annotations.annotation import Destination
 from harness.installation.repository_toolsets import RepositoryToolsets, ToolsetUnloadable
 from harness.mcp.mcp_annotations import Mcp  # noqa: F401 - defining Mcp makes `mcp` a name install reads, as the installer's process does
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class Ledger(Destination):
@@ -25,7 +25,7 @@ def _texts(references: list) -> list[str]:
 
 with description("a repository's toolsets") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="repository-toolsets-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="repository-toolsets-"))
         (self.root / "shop").mkdir()
 
     with after.each:
@@ -126,3 +126,51 @@ with description("a repository's toolsets") as self:
 
         with it("should collect nothing"):
             expect(_texts(RepositoryToolsets(self.root).references())).to(equal([]))
+
+
+# Card b5f1327aa861, fix-plan step 11: a cdd server imported a practice's module for the first time after a commit
+# changed a class it calls, so the new caller met the old class ("'DesignCanvas' object has no attribute
+# 'launch_in_play'"). The server now imports every guidance module when it starts.
+with description("a repository's guidance modules, which a cdd server imports when it starts") as self:
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made(prefix="repository-guidance-"))
+        files = {
+            "cdd_guidance/practices/shop/shop.py": "",
+            "cdd_guidance/practices/shop/__init__.py": "",
+            "cdd_guidance/practices/shop/model/canvas.py": "",
+            "cdd_guidance/practices/shop/shop_spec.py": "",
+            "cdd_guidance/practices/shop/templates/py/story_test.py": "",
+            "cdd_guidance/practices/shop/_examples/sample.py": "",
+            "cdd_guidance/practices/shop/model/cart.feature.py": "",
+            "cdd_guidance/actions/render/render.py": "",
+            "harness/graph/graph.py": "",
+        }
+        for name, text in files.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        self.modules = RepositoryToolsets(self.root).guidance_modules
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should name each module of the practices and actions by its import name"):
+        expect(self.modules).to(equal([
+            "cdd_guidance.actions.render.render",
+            "cdd_guidance.practices.shop",
+            "cdd_guidance.practices.shop.shop",
+            "cdd_guidance.practices.shop.model.canvas",
+        ]))
+
+
+# Card 28cdd357a536: the robots the prompt queue starts are defined beside the queue, in tools/prompt_queue/robots, and
+# still install as agents with the delivery roles kept in cdd_guidance/agents.
+with description("the folders of agent definitions a repository ships") as self:
+    with before.all:
+        self.folders = RepositoryToolsets(Path("checkout")).agents_folders
+        self.root = Path("checkout").resolve()
+
+    with it("should hold the delivery roles in cdd_guidance/agents first"):
+        expect(self.folders[0]).to(equal(self.root / "cdd_guidance" / "agents"))
+
+    with it("should hold the robots the prompt queue starts, beside the queue in tools/prompt_queue/robots"):
+        expect(self.folders[1:]).to(equal([self.root / "tools" / "prompt_queue" / "robots"]))

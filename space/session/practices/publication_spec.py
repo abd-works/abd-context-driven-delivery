@@ -4,7 +4,6 @@ it was published as "ux-mockup"; the session now sends the title the canvas is p
 
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -16,6 +15,7 @@ from mamba import after, before, context, description, it
 
 from space.session.files.file_manager import FileEntry
 from space.session.practices.practice_session_output import publication_of
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CANVAS_LINK = "https://claude.ai/artifact/canvas"
 
@@ -31,7 +31,7 @@ def _canvas_at(root: Path, version: str, record: dict) -> Path:
 
 with description("a published file a session lists") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
 
     with after.each:

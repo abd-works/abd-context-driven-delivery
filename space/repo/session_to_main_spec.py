@@ -2,7 +2,6 @@
 and Push to main do. Git is the in-memory *MockGit*, so no example starts git; session_to_main_heavy_spec.py proves
 the same examples against real git."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect, have_key, raise_error
@@ -10,6 +9,7 @@ from mamba import after, before, context, description, it
 
 from space.repo.mock_repo import MockGit
 from space.repo.repo import CommitMessageRequiredError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 SESSION_BRANCH = "session/demo"
 
@@ -18,7 +18,7 @@ SESSION_BRANCH = "session/demo"
 # (S) Person --> Push Session To Main From Chat Bar
 with description("a session's work taken to main") as self:
     with before.each:
-        self.tmp = Path(tempfile.mkdtemp(prefix="session-to-main-"))
+        self.tmp = Path(SPEC_FOLDERS.made(prefix="session-to-main-"))
         self.clone = self.tmp / "clone"
         self.clone.mkdir()
         (self.clone / "seed.txt").write_text("seed\n", encoding="utf-8")
@@ -120,7 +120,7 @@ with description("a session's work taken to main") as self:
 # (S) Person --> Push Work From Chat Bar
 with description("a session's work pushed on its own branch") as self:
     with before.each:
-        self.tmp = Path(tempfile.mkdtemp(prefix="session-push-"))
+        self.tmp = Path(SPEC_FOLDERS.made(prefix="session-push-"))
         self.clone = self.tmp / "clone"
         self.clone.mkdir()
         (self.clone / "seed.txt").write_text("seed\n", encoding="utf-8")
@@ -144,7 +144,7 @@ with description("a session's work pushed on its own branch") as self:
 
 with description("a session's work committed with a message that says nothing") as self:
     with before.each:
-        self.tmp = Path(tempfile.mkdtemp(prefix="session-commit-"))
+        self.tmp = Path(SPEC_FOLDERS.made(prefix="session-commit-"))
         self.clone = self.tmp / "clone"
         self.clone.mkdir()
         (self.clone / "seed.txt").write_text("seed\n", encoding="utf-8")

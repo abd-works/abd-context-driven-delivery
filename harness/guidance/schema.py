@@ -32,6 +32,8 @@ _DESCRIBING = frozenset({"is", "fidelity", "path", "name", "named_by"})
 _BACK_EDGE = "belongsTo"
 # Field values that name a value type rather than another schema type.
 VALUE_TYPES = frozenset({"string", "number", "boolean", "dotPath"})
+# One of the words a fact is a choice of, as the schema quotes it.
+_QUOTED = re.compile(r'^"[^"]*"$')
 # A word of a field's value, which names a type unless it is a value type.
 _WORD = re.compile(r"[A-Za-z]\w*")
 
@@ -39,8 +41,8 @@ _WORD = re.compile(r"[A-Za-z]\w*")
 @dataclass(frozen=True)
 class SchemaRelationship:
     """One field of a schema type that relates a node of the type to others: its name, its value as written, and
-    whether it is written optional (``name?:``). The graph's edges, its required relationships, and a pattern's added
-    edge kinds all read the fields of a type through these."""
+    whether it is written optional (``name?:``). The graph's edges, its required relationships, how
+    many nodes each may lead to, and a pattern's added edge kinds all read the fields of a type through these."""
 
     name: str
     written: str
@@ -62,6 +64,19 @@ class SchemaRelationship:
         if not self.written.strip() or any(part in VALUE_TYPES or not _REFERENCE.match(part) for part in parts):
             return ()
         return parts
+
+    @property
+    def choices(self) -> tuple[str, ...]:
+        """The values a fact written as a choice of quoted words can have: ``"user" | "system"``; none for any other."""
+        written = [each.strip() for each in self.written.split("|")]
+        return tuple(each[1:-1] for each in written) if len(written) > 1 and all(_QUOTED.match(each) for each in written) else ()
+
+    @property
+    def leads_to_one(self) -> bool:
+        """Whether a node of the type has at most one node of it: written alone (``root: entityRoot``), or as the types
+        one node may have (``judges: entity | valueObject``). One written as a list (``consumers: [aggregate]``) leads to
+        any number; so does one that names no type, which leads to no node."""
+        return bool(self.targets) and not self.written.strip().startswith("[")
 
     @property
     def is_required(self) -> bool:

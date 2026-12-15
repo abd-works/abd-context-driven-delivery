@@ -1,12 +1,11 @@
 """A session's file as the Files app's viewer opens it with its folds, once the Graph app has read the session's practice
 roots, with the graph built in a worker process as the cdd server builds it for a chat's page (ryder-04): the folds come
 from that one file, and the whole working copy is never read again for them. The Graph app's load narrows the graph to
-the files under the practice roots, so making the whole graph current for one file's folds read the whole working copy
+the files under the practices' folders, so making the whole graph current for one file's folds read the whole working copy
 again, fifteen minutes and more on this repository, and held the Graph app's next open behind it."""
 import json
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -21,16 +20,19 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import BuildStep
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.installation.context_config import ContextConfig
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 PRACTICE_CATALOGUE.create_all()
 
 # Seed: the Bookshop project, whose Stories, DDD and Clean Engineering work in three folders of their own.
 _BOOKSHOP = _REPO_ROOT / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
-_SESSION_ROOTS = {"stories": "story_tests", "ddd": "ordering", "clean_engineering": "src"}
+_PRACTICE_FOLDERS = {"stories": "story_tests", "ddd": "ordering", "clean_engineering": "src"}
 _TURNED_OFF = ("ux", "bdd")
-# The code file the viewer opens, under Clean Engineering's root.
+# The code file the viewer opens, under Clean Engineering's folder.
 ORDER_FILE = "src/bookshop/order.py"
 # A call the cdd server answers for a chat's page, which builds the graph in a worker process.
 FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
@@ -38,13 +40,13 @@ FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
 
 def _bookshop_session():
     """The main session of a copy of the Bookshop project, its practices working in their own folders."""
-    project = Path(tempfile.mkdtemp(prefix="cdd-folds-")) / "bookshop"
-    shutil.copytree(_BOOKSHOP, project)
+    project = Path(SPEC_FOLDERS.made(prefix="folds-")) / "bookshop"
+    copy_tree(_BOOKSHOP, project)
     (project / ".git").mkdir()
+    ContextConfig(project).update(practice_folders=_PRACTICE_FOLDERS)
     record = project / ".sessions" / "main"
     record.mkdir(parents=True)
-    outputs = {key: {"root": root} for key, root in _SESSION_ROOTS.items()}
-    fields = {"name": "main", "outputs": outputs, "practices": {key: {"enabled": False} for key in _TURNED_OFF}}
+    fields = {"name": "main", "practices": {key: {"enabled": False} for key in _TURNED_OFF}}
     (record / "session.json").write_text(json.dumps(fields), encoding="utf-8")
     return Sessions(project).current()
 
@@ -67,7 +69,7 @@ with description("a session's file opened in the viewer with its folds") as self
         shutil.rmtree(Path(self.session.checkout.root).parent, ignore_errors=True)
         self.home.close()
 
-    with context("once the Graph app has read the session's practice roots"):
+    with context("once the Graph app has read the folders of the session's practices"):
         with before.all:
             self.session.graph.load_practice_roots(call=FROM_A_CHAT)
             self.steps = _counting_builds(self.session)
@@ -96,7 +98,7 @@ def _code_of(number: int) -> str:
 
 def _session_of_many_files():
     """A session working in work/, whose code folder holds many code files, with only Clean Engineering on."""
-    repo = Path(tempfile.mkdtemp(prefix="cdd-many-folds-"))
+    repo = Path(SPEC_FOLDERS.made(prefix="many-folds-"))
     (repo / ".git").mkdir()
     code = repo / "work" / "code"
     code.mkdir(parents=True)

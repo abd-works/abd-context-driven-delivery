@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stories</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
+<div style="position: relative; width: 560px; height: 900px; background: #0B0B0B">
+<div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; background: #111113; border-left: 1px solid #2A2A2A">
+<div class="cx-epic">Build Guideline</div>
+<div class="cx-sub" style="padding-left: 12px">Generate UI Components</div>
+<div class="cx-story">Generate Base UI Components For Stories Practice</div>
+<div class="cx-story">Generate Base UI Components For Knowledge Graph Nodes</div>
+<div class="cx-epic">Move Work Forward From Chat Bar</div>
+<div class="cx-sub" style="padding-left: 12px">Check CDD Server Health In Chat Bar</div>
+<div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
+<div class="cx-story">Show Failure Icon In Status Row</div>
+<div class="cx-story">Open Failure From Its Icon</div>
+<div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
+<div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
+<div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
+<div class="cx-story">Select Session Branch And Worktree</div>
+<div class="cx-story">Switch Session</div>
+<div class="cx-story">Hand Off Session</div>
+<div class="cx-story">Restrict Actions To Active Session</div>
+<div class="cx-sub" style="padding-left: 12px">Track And Sync Changes In Git</div>
+<div class="cx-story">Push Work</div>
+<div class="cx-story">Push Session To Main</div>
+<div class="cx-story">Pull Latest</div>
+<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
+<div class="cx-story">Record Action Changes In Its Commit</div>
+<div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
+<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
+<div class="cx-story">Toggle Stages</div>
+<div class="cx-story">Toggle Fidelities</div>
+<div class="cx-story">Show Only Chosen Stages And Fidelities In Every Open UI</div>
+<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Practice And Pattern</div>
+<div class="cx-story cx-on">Toggle Practices And Patterns</div>
+<div class="cx-scenario">The Knowledge Graph app shows the overlays the session chose</div>
+<div class="cx-steps">Given checkout-flow&#x27;s session has the LERN overlay chosen on the chat bar
+When the Person opens the Knowledge Graph app
+Then Ticket in ticket.ts carries LERN&#x27;s Domain tier rules among its rules
+    But Ticket in ticket.py carries none, since LERN applies only to TypeScript</div>
+<div class="cx-scenario">An overlay taken off leaves the Knowledge Graph app</div>
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with LERN applied
+When the Person takes LERN off the session
+Then the LERN rules on Ticket in ticket.ts leave the Knowledge Graph app
+    And the chat bar&#x27;s LERN chip shows off</div>
+<div class="cx-story cx-on">Show Only Chosen Practices And Patterns In Every Open UI</div>
+<div class="cx-scenario">The graph shows only the practices of what it was opened from</div>
+<div class="cx-steps">Given billing-report has Stories and DDD enabled
+    And checkout-flow has Stories, UX and Clean Engineering enabled
+When the Person opens the knowledge graph from ${opened from}
+Then the graph shows the ${practice trees} trees
+    And it shows no tree of a practice not listed</div>
+<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Format</div>
+<div class="cx-story">Toggle Formats</div>
+<div class="cx-story">Keep Chosen Formats Across Actions</div>
+<div class="cx-story">Show Only Chosen Formats In Every Open UI</div>
+<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Rules And Violations</div>
+<div class="cx-story">Toggle Rules And Violations</div>
+<div class="cx-story">Count Violations</div>
+<div class="cx-story">Open Violations Window</div>
+<div class="cx-sub" style="padding-left: 12px">Comment On Any Window</div>
+<div class="cx-story">Add Comment To Node Or Edge In Any Window</div>
+<div class="cx-story">Edit And Delete Comment On Node Or Edge</div>
+<div class="cx-story">Send Comments To Chat As Draft</div>
+<div class="cx-story">Keep A Node Comment When Its Lines Move</div>
+<div class="cx-story">Comment On Lines Of A Plain File</div>
+<div class="cx-sub" style="padding-left: 12px">Drive Child Windows From A Parent</div>
+<div class="cx-story cx-on">Enable Or Disable Synchronization Across UIs</div>
+<div class="cx-scenario">Stop a pane following the parent</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the Knowledge Graph app pane is on, showing the story Toggle Stages
+    And the Story Explorer is on, showing the story Toggle Stages
+    And the Knowledge Graph app is the parent
+    And the Story Explorer is synchronized with it, as the pane layout ‘graph leads the explorer’ holds
+When the Person stops syncing the Story Explorer pane with the parent, with the Story Explorer&#x27;s sync button in the sync row of the guidance panel
+Then the sync row of the guidance panel marks the Story Explorer as keeping what it shows, no longer following the Knowledge Graph app
+When the Person selects the story Toggle Formats in the Knowledge Graph app, the parent pane
+Then the session&#x27;s selection holds Toggle Formats, and the Knowledge Graph app shows it
+    But the Story Explorer still shows Toggle Stages, since it no longer follows the parent</div>
+<div class="cx-scenario">Start a pane following the parent</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the Knowledge Graph app pane is on, showing the story Toggle Formats
+    And the Story Explorer is on, showing the story Toggle Stages
+    And the Knowledge Graph app is the parent
+    And the Story Explorer is not synchronized, as the pane layout ‘explorer not following’ holds
+When the Person syncs the Story Explorer pane with the parent, with the Story Explorer&#x27;s sync button in the sync row of the guidance panel
+Then the sync row of the guidance panel marks the Story Explorer as following the Knowledge Graph app
+    And the Story Explorer shows Toggle Formats, the story the parent has selected</div>
+<div class="cx-story">Select Parent UI To Drive Synchronization</div>
+<div class="cx-story">Sync All Panes With Parent</div>
+<div class="cx-story cx-on">Filter Node Children To Edges From Selected Node In Explorer UI</div>
+<div class="cx-scenario">Narrow a following pane to the parent&#x27;s node and its edges</div>
+<div class="cx-steps">Given the Story Explorer pane is the parent, with the story Add Book To Cart selected
+    And the story Add Book To Cart holds the scenario Add One Book and is realized by the class Cart
+    And the Knowledge Graph app follows the parent, showing every practice&#x27;s tree with Add Book To Cart selected
+When the Person narrows the Knowledge Graph app to the parent&#x27;s node
+Then the Knowledge Graph app shows only Add Book To Cart, opened with its scenario Add One Book and the class Cart it is realized by
+    But no other story, and no class the story does not reach</div>
+<div class="cx-scenario">Widen a narrowed pane back to every node</div>
+<div class="cx-steps">Given the Story Explorer pane is the parent, with the story Add Book To Cart selected
+    And the Knowledge Graph app follows the parent, narrowed to Add Book To Cart and its children
+When the Person stops narrowing the Knowledge Graph app to the parent&#x27;s node
+Then the Knowledge Graph app shows every practice&#x27;s tree again
+    And Add Book To Cart is still selected and open in it</div>
+<div class="cx-story">Filter Other Practice Node Children To Items Linked To Parent UI Selected Node</div>
+<div class="cx-story cx-on">Sync And Filter Across Stories UX And Clean Engineering Practice Views</div>
+<div class="cx-scenario">One step selected in the Story Explorer moves the canvas and the Class Explorer</div>
+<div class="cx-steps">Given the Story Explorer pane is the parent
+    And the UX Mockup pane follows it
+    And the Class Explorer follows it
+    And the When of the scenario Add One Book names the class Cart, and the Cart screen shows that step
+When the Person selects the When of Add One Book in the Story Explorer
+Then the design canvas in the UX Mockup pane shows the Cart screen, playing Add One Book to its When
+    And the Class Explorer shows the class Cart selected and opened with all its children</div>
+<div class="cx-scenario">A practice turned off in the panel takes its view out while the others still follow</div>
+<div class="cx-steps">Given the Story Explorer pane is the parent, showing the scenario Add One Book selected
+    And the UX Mockup pane follows it, showing the Cart screen
+    And the Class Explorer follows it, turned on with Clean Engineering rather than by hand
+When the Person turns Clean Engineering off in the guidance panel
+Then the Class Explorer leaves the row, and its switch in the guidance panel shows it off
+    And the Story Explorer still shows Add One Book selected, and the UX Mockup pane the Cart screen</div>
+<div class="cx-scenario">A view turned on by hand stays when its practice is turned off</div>
+<div class="cx-steps">Given the Story Explorer pane is the parent, showing the scenario Add One Book selected
+    And the Class Explorer follows it, turned on by hand, showing the class Cart
+When the Person turns Clean Engineering off in the guidance panel
+Then the Class Explorer stays in the row, its switch in the guidance panel still on</div>
+<div class="cx-story">Drive The Design Canvas From Another Pane</div>
+<div class="cx-story">Select A Node From A Design Canvas Screen</div>
+<div class="cx-sub" style="padding-left: 12px">Send Work To Chat</div>
+<div class="cx-story">Choose Chat For Messages</div>
+<div class="cx-story">Send To Chat Directly Or To Prompt First</div>
+<div class="cx-story">Add File Or Selection To Chat Context</div>
+<div class="cx-sub" style="padding-left: 12px">Show And Fix Errors</div>
+<div class="cx-story">Display Error In Every UI</div>
+<div class="cx-story">List Every Error From Error Icon</div>
+<div class="cx-story">Send Error To Chat To Fix</div>
+<div class="cx-story">Fix Error Automatically In Chat</div>
+<div class="cx-story">Define Common Healing Instructions</div>
+<div class="cx-story">Define Error Specific Healing Instructions</div>
+<div class="cx-story">Heal Errors With Healing Instructions</div>
+<div class="cx-sub" style="padding-left: 12px">Open UIs And Keep CDD Running</div>
+<div class="cx-story">Open Any UI</div>
+<div class="cx-story">Reconnect And Restart CDD</div>
+<div class="cx-story">Update CDD</div>
+<div class="cx-sub" style="padding-left: 12px">Arrange Panes</div>
+<div class="cx-sub" style="padding-left: 24px">Show Every UI As A Pane</div>
+<div class="cx-story">Put Guidance Panel On Chat Bar</div>
+<div class="cx-story">Show Board As Pane</div>
+<div class="cx-story">Show Story UI As Pane</div>
+<div class="cx-story">Show File Explorer And Content Viewer As Panes</div>
+<div class="cx-story">Show Story Explorer As Pane</div>
+<div class="cx-story">Show KG App As Pane</div>
+<div class="cx-story">Show Design Canvas As A Pane</div>
+<div class="cx-story">Refactor Every Window Head Onto The Guidance Panel</div>
+<div class="cx-story">Refactor Error Display And Fixes Into One Errors Package</div>
+<div class="cx-sub" style="padding-left: 24px">Lay Out Panes Under Guidance Panel</div>
+<div class="cx-story">Show Guidance Panel Across The Top</div>
+<div class="cx-story">Show Panes Left To Right</div>
+<div class="cx-story">Resize Pane</div>
+<div class="cx-story">Reorder Panes</div>
+<div class="cx-story">Stack Panes</div>
+<div class="cx-sub" style="padding-left: 24px">Choose Panes To Show</div>
+<div class="cx-story">Toggle Pane On Or Off</div>
+<div class="cx-story">Turn On Practice With Its Pane</div>
+<div class="cx-story">Notify Panes Of Change</div>
+<div class="cx-epic">Interact With Knowledge Graph Using UI Components</div>
+<div class="cx-sub" style="padding-left: 12px">Explore Content With Practice Explorer</div>
+<div class="cx-story cx-on">Render Practice Graph In Practice Explorer</div>
+<div class="cx-scenario">Each practice tree starts collapsed</div>
+<div class="cx-steps">Given checkout-flow&#x27;s session reads its Stories and Clean Engineering files
+When the Person opens the Knowledge Graph app
+Then the Stories and Clean Engineering practice trees show collapsed</div>
+<div class="cx-scenario">Opening a node shows one level of its children</div>
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with the Clean Engineering tree collapsed
+When the Person opens Ticket
+Then Ticket shows its operations, such as Ticket.activate and Ticket.close, and its dependsOn group, for the Board it depends on
+    But their own children stay hidden until they are opened</div>
+<div class="cx-scenario">Each node shows the mark of its kind</div>
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Ticket opened
+When the Knowledge Graph app draws the Clean Engineering tree
+Then Ticket shows the Graph app&#x27;s class icon, a box with a line under its top, before its name
+    And Ticket.activate and Ticket.close show its operation icon, a pair of angle brackets, before their names
+    But no word naming a node&#x27;s kind, such as class or operation, beside any of them</div>
+<div class="cx-scenario">An operation lists the operations it invokes</div>
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Ticket opened
+When the Person opens Ticket.delete
+Then Ticket.delete shows an invokes group holding Board.reread</div>
+<div class="cx-scenario">An operation lists its metrics, each with its value and its limit</div>
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Ticket opened, in a project whose config has a code_measures section
+When the Person opens Ticket.delete and its metrics group
+Then the metrics group holds the lines of Ticket.delete, 5, with the limit 50
+    And the parameters Ticket.delete takes, 1, with the limit 3</div>
+<div class="cx-scenario">Selecting a related node opens the related node alone, in its own file</div>
+<div class="cx-steps">Given Ticket.delete is selected and ticket.py is open
+When the Person selects Board.reread under Ticket.delete&#x27;s invokes
+Then board.py opens at Board.reread
+    But ticket.py, which holds Ticket.delete, is no longer open</div>
+<div class="cx-scenario">The Knowledge Graph app shows the practice trees the session reads</div>
+<div class="cx-steps">Given the guidance page is open on {project}, whose checkout-flow session reads its Stories and Clean Engineering files
+When the Person opens the Knowledge Graph app
+Then the Knowledge Graph app shows the Stories and Clean Engineering practice trees
+    And they are the graph of {project}, whose class Ticket holds {ticket operations}</div>
+<div class="cx-scenario">The Stories tree holds the project&#x27;s story map</div>
+<div class="cx-steps">Given the project&#x27;s .context holds checkout-flow&#x27;s story map
+    And an old story map is left in harness/.context/stories, from before maps moved to the project&#x27;s .context
+When the Person opens the Knowledge Graph app
+Then the Stories tree holds Delete Ticket, read from .context/story-map.md
+    And holds none of the old story map&#x27;s epics</div>
+<div class="cx-scenario">The Stories tree holds a story listed only by its story test in code</div>
+<div class="cx-steps">Given the session&#x27;s format filter chooses only the code formats, so of checkout-flow&#x27;s Stories files the session reads only Delete Ticket&#x27;s and Restore Ticket&#x27;s story tests
+When the Person opens the Knowledge Graph app
+Then the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket, read from the folders the story test sits in under story_tests
+    And Delete Ticket holds the scenario its story test holds
+    And Restore Ticket, which has a story test but is not on the markdown map yet</div>
+<div class="cx-scenario">A story map listed with a code story test keeps every epic of the map</div>
+<div class="cx-steps">Given checkout-flow&#x27;s story map holds Manage Tickets and Plan Releases, with Plan Releases&#x27; story Cut Release
+    And the session reads the story map with Delete Ticket&#x27;s and Restore Ticket&#x27;s story tests
+When the Person opens the Knowledge Graph app
+Then the Stories tree holds Manage Tickets and Plan Releases, with Cut Release, read from the story map
+    And Delete Ticket is the story map&#x27;s story, holding the scenario its story test holds
+    And Restore Ticket, which only its story test holds, sits under Manage Tickets and Remove Tickets, the folders its story test sits in</div>
+<div class="cx-scenario">A story map listed in markdown and drawio is read once, from its markdown</div>
+<div class="cx-steps">Given the session reads checkout-flow&#x27;s story map in markdown and in drawio
+When the Person opens the Knowledge Graph app
+Then the Stories tree holds each story once, read from the markdown: when one thing is written in several formats, code is read before markdown and markdown before a diagram</div>
+<div class="cx-scenario">The Stories tree holds a story&#x27;s scenarios listed in markdown</div>
+<div class="cx-steps">Given the session&#x27;s format filter chooses only the markdown formats, and the session reads checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
+When the Person opens the Knowledge Graph app
+Then Delete Ticket holds its scenario and its steps from the scenarios file</div>
+<div class="cx-scenario">A story listed only by its story map holds its scenarios</div>
+<div class="cx-steps">Given the session reads only checkout-flow&#x27;s story map, .context/story-map.md
+    But not Delete Ticket&#x27;s scenarios file under story_tests
+When the Person opens the Knowledge Graph app
+Then Delete Ticket holds its scenario and its steps, read from its scenarios file</div>
+<div class="cx-scenario">A story map listed with only markdown chosen holds no scenario only code holds</div>
+<div class="cx-steps">Given the session&#x27;s format filter chooses only the markdown formats, and the session reads checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
+When the Person opens the Knowledge Graph app
+Then Delete Ticket holds the scenario its markdown holds
+    And none of the scenarios only its story tests in code hold</div>
+<div class="cx-scenario">A story map listed with only the diagram chosen holds the map alone</div>
+<div class="cx-steps">Given checkout-flow&#x27;s story map is drawn in drawio beside its markdown
+    And the session&#x27;s format filter chooses only the diagram formats, and the session reads the story map&#x27;s drawio
+When the Person opens the Knowledge Graph app
+Then the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket
+    And holds no scenario</div>
+<div class="cx-scenario">A story map listed with code chosen holds its scenarios and its story tests</div>
+<div class="cx-steps">Given the session&#x27;s format filter chooses the markdown and code formats, and the session reads checkout-flow&#x27;s story map, Delete Ticket&#x27;s scenarios and its story tests in code
+When the Person opens the Knowledge Graph app
+Then Delete Ticket holds the scenario its markdown holds and the scenarios only its story tests in code hold</div>
+<div class="cx-story cx-on">Link To Other Nodes In Open Practice Explorer</div>
+<div class="cx-scenario">Selecting a step opens its scenarios file at the step&#x27;s line</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
+When the Person selects the Given step a ticket on the board
+Then the scenarios file opens at the Given&#x27;s own line</div>
+<div class="cx-scenario">Selecting a scenario in a Python story test spans its whole function</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of Remove Tickets&#x27; shared story test
+When the Person selects the scenario a ticket is deleted
+Then the shared story test opens at lines 7 to 15, its decorator through the last line of its function</div>
+<div class="cx-scenario">Selecting a step in a Python story test spans its whole function</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of Remove Tickets&#x27; shared story test
+When the Person selects the Given step a ticket on the board
+Then the shared story test opens at lines 9 to 11, the Given&#x27;s decorator through its function</div>
+<div class="cx-scenario">Selecting a scenario opens only its own lines, not the examples module its example comes from</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s story test, whose Then observes CHECKOUT_TICKET from the examples module
+When the Person selects the scenario a ticket on the board is deleted
+Then only the story test opens, at lines 7 to 19, its decorator through its Then</div>
+<div class="cx-scenario">Selecting a step whose words its scenario&#x27;s name holds opens only the step&#x27;s function</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s story test, whose scenario a ticket on the board is deleted holds the words of its Given a ticket on the board
+When the Person selects the Given step a ticket on the board
+Then only the story test opens, at lines 9 to 11, the Given&#x27;s decorator through its function</div>
+<div class="cx-scenario">Selecting a story in a Python story test spans its scenarios</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of Remove Tickets&#x27; shared story test
+When the Person selects the story Delete Ticket
+Then the shared story test opens at lines 7 to 22, its first scenario through its last</div>
+<div class="cx-scenario">A step in a Python story test invokes only the code it tests, never the test&#x27;s own functions</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s Python shared story test, whose Given calls its seed ticket_on_board, whose When calls Ticket.delete, and whose Then calls the file&#x27;s own helper ticket_left
+When the Person opens the Given, the When and the Then
+Then the When shows an invokes group holding delete, Ticket&#x27;s operation in Clean Engineering
+    But the Given and the Then show no invokes group, since the seed and the helper are the story test&#x27;s own code</div>
+<div class="cx-scenario">Selecting an operation a step invokes opens just that operation</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s Python shared story test, its When opened to the invokes group holding delete
+When the Person selects delete
+Then ticket.py opens at lines 8 to 9, delete&#x27;s own lines
+    But the shared story test, whose When invokes delete, does not open</div>
+<div class="cx-scenario">Selecting an example a step observes opens its definition</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of Delete Ticket&#x27;s Python shared story test, whose Then observes CHECKOUT_TICKET, imported from ticket_story_examples.py
+When the Person selects CHECKOUT_TICKET in the Then&#x27;s observes group
+Then ticket_story_examples.py opens at line 5, where CHECKOUT_TICKET is defined
+    But the shared story test, whose Then observes it, does not open</div>
+<div class="cx-scenario">A story test&#x27;s callouts sit on the step that invokes them</div>
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph of Delete Ticket&#x27;s Python shared story test, whose docstring names the class Ticket
+When the Person views the shared story test
+Then the line of the When that calls Ticket.delete carries a callout titled Ticket.delete, the operation it invokes
+    But the Given&#x27;s line, calling only its seed, and the docstring&#x27;s line carry none</div>
+<div class="cx-scenario">A step in a with-block Python story test invokes the operation its block calls</div>
+<div class="cx-steps">Given the Files app shows the Stories tree of Archive Ticket&#x27;s Python story test, whose with when block calls Ticket.delete on an object it holds
+When the Person opens the When
+Then the When shows an invokes group holding delete</div>
+<div class="cx-scenario">A step&#x27;s invokes are not judged while the session reads no Clean Engineering</div>
+<div class="cx-steps">Given checkout-flow works with Clean Engineering off, and Archive Ticket&#x27;s Python story test&#x27;s with when block calls Ticket.delete
+When the Person views the story test with the rules the whole working copy breaks
+Then the When carries no conforms-to-schema finding, since no operation is read for it to invoke</div>
+<div class="cx-story cx-on">Display Node In Practice Explorer From Explorer Selection</div>
+<div class="cx-scenario">A scenario selected in the Knowledge Graph Explorer is displayed in the Story Explorer</div>
+<div class="cx-steps">Given the Knowledge Graph Explorer is the parent and the Story Explorer is synced
+When the Person selects the scenario Add One Book of Add Book To Cart in the Knowledge Graph Explorer
+Then the Story Explorer shows Add One Book selected, open with its steps</div>
+<div class="cx-scenario">A story card selected in the Story Editor is displayed in the Story Explorer and the Content Viewer</div>
+<div class="cx-steps">Given the Story Editor is the parent, and the Story Explorer and the Content Viewer are synced
+When the Person selects the story card Add Book To Cart
+Then the Story Explorer shows Add Book To Cart selected, open with its scenarios
+    And the Content Viewer shows the story map at the line of Add Book To Cart
+    But no open file request is sent to the chat</div>
+<div class="cx-scenario">A class a step names is displayed in the Class Explorer, not drawn as a box in the Story Explorer</div>
+<div class="cx-steps">Given the Story Explorer is the parent and the Class Explorer is synced
+    And the step the cart holds one book names the class Cart
+When the Person selects Cart in that step in the Story Explorer
+Then the Class Explorer shows the class Cart selected, open with its operations and properties
+    But the Story Explorer draws no class box for Cart</div>
+<div class="cx-story">Keep Open Nodes On The Pane</div>
+<div class="cx-story">Walk The Increment Tree</div>
+<div class="cx-sub" style="padding-left: 12px">Edit Nodes In Practice Windows</div>
+<div class="cx-story cx-on">Edit Node In Practice Explorer</div>
+<div class="cx-scenario">A node renamed in place is renamed in every pane and format</div>
+<div class="cx-steps">Given the Knowledge Graph Explorer and the Story Editor show the epic Sell Books of a story map the size of this repository&#x27;s
+When the Person renames Sell Books to Sell Books Online on its entry in the Knowledge Graph Explorer
+Then the Knowledge Graph Explorer shows the epic Sell Books Online within one second of the rename
+    And the Story Editor shows Sell Books Online
+    And the story map and its drawing hold Sell Books Online in place of Sell Books once they are written after the answer</div>
+<div class="cx-scenario">A node dragged before a sibling moves there</div>
+<div class="cx-steps">Given the epic Sell Books holds the stories Add Book To Cart then Gift Wrap A Book
+When the Person drags Gift Wrap A Book before Add Book To Cart in the Knowledge Graph Explorer
+Then every pane lists Gift Wrap A Book first under Sell Books
+    And the story map holds Gift Wrap A Book before Add Book To Cart</div>
+<div class="cx-scenario">A node dropped on another parent moves under it</div>
+<div class="cx-steps">Given the epics Sell Books and Ship Books, with Gift Wrap A Book under Sell Books
+When the Person drops Gift Wrap A Book on Ship Books in the Knowledge Graph Explorer
+Then every pane shows Gift Wrap A Book under Ship Books
+    But not under Sell Books</div>
+<div class="cx-scenario">A node removed goes with every node under it</div>
+<div class="cx-steps">Given the story Add Book To Cart holds the scenario Add One Book with its steps
+When the Person removes Add One Book from its entry in the Knowledge Graph Explorer
+Then no pane shows Add One Book or its steps
+    And the scenarios file of Add Book To Cart no longer holds them</div>
+<div class="cx-scenario">An edit to a file changed by hand since it was read goes to the chat as a hand edit</div>
+<div class="cx-steps">Given the story map was changed by hand since the graph kept its text
+When the Person renames the epic Sell Books to Sell Books Online in the Knowledge Graph Explorer
+Then the chat that opened the session is told of the hand edit to the story map, with its difference from the kept text
+    But the story map keeps the hand edit, not overwritten by the rename</div>
+<div class="cx-scenario">A write that fails in one format is told to the chat</div>
+<div class="cx-steps">Given the session keeps the story map active in markdown and drawio
+    But the story map&#x27;s drawio file cannot be written
+When the Person renames the epic Sell Books to Sell Books Online in the Knowledge Graph Explorer
+Then the chat is told the rename, the drawio format, the file and the error
+    And the panes and the story map&#x27;s markdown show Sell Books Online</div>
+<div class="cx-story cx-on">Edit Stories Graph In Practice Explorer</div>
+<div class="cx-scenario">A scenario renamed in the Story Explorer is renamed in its scenarios file</div>
+<div class="cx-steps">Given the Story Explorer shows the story Add Book To Cart with the scenario Add One Book
+When the Person renames Add One Book to Add A Single Book
+Then the Story Explorer shows Add A Single Book under Add Book To Cart
+    And the scenarios file of Add Book To Cart heads the scenario Add A Single Book</div>
+<div class="cx-scenario">A step added to a scenario is written after its last step</div>
+<div class="cx-steps">Given the scenario Add One Book ends with the Then the cart holds one book
+When the Person adds the step And the cart total is the book&#x27;s price to Add One Book
+Then the Story Explorer shows the new step after the cart holds one book
+    And the scenarios file holds it as the scenario&#x27;s last step</div>
+<div class="cx-scenario">A step&#x27;s keyword changed in the Story Explorer is changed in its file</div>
+<div class="cx-steps">Given the scenario Add One Book holds the step And the cart total is the book&#x27;s price
+When the Person changes that step&#x27;s keyword to But
+Then the Story Explorer and the scenarios file show the step as But the cart total is the book&#x27;s price</div>
+<div class="cx-scenario">An example&#x27;s field edited in the Story Explorer is changed in its table</div>
+<div class="cx-steps">Given the story Add Book To Cart has the example one paperback with the price 12.99
+When the Person changes the price of one paperback to 14.99
+Then the Story Explorer shows one paperback at 14.99
+    And the examples table of Add Book To Cart holds 14.99 for it</div>
+<div class="cx-scenario">A keyword of the other kind is refused</div>
+<div class="cx-steps">Given the scenario Add One Book holds the chained line And the cart total is the book&#x27;s price
+When the Person changes that line&#x27;s keyword to When
+Then the Story Explorer says the edit is refused because that line takes And or But, not When
+    But the scenarios file still holds And the cart total is the book&#x27;s price</div>
+<div class="cx-scenario">An edit of a scenario gone since the Story Explorer read it is refused</div>
+<div class="cx-steps">Given the Story Explorer shows the scenario Add One Book
+    But Add One Book was removed from the scenarios file since the Story Explorer read it
+When the Person renames Add One Book to Add A Single Book
+Then the Story Explorer says no scenario is at the path of Add One Book
+    But no scenario Add A Single Book is written</div>
+<div class="cx-story cx-on">Edit Story Map In Practice Explorer</div>
+<div class="cx-scenario">A story card renamed is renamed in the story map and its scenarios file</div>
+<div class="cx-steps">Given the Story Editor shows the story card Add Book To Cart under the epic Sell Books
+When the Person renames the card Add A Book To The Cart
+Then the card shows Add A Book To The Cart as the rename answers
+    And the story map and the story&#x27;s scenarios file hold the new name</div>
+<div class="cx-scenario">A story card&#x27;s actor changed is changed on the map</div>
+<div class="cx-steps">Given the story card Add Book To Cart has the actor Person
+When the Person changes the card&#x27;s actor to Customer
+Then the card shows the actor Customer
+    And the story map writes Add Book To Cart with the actor Customer</div>
+<div class="cx-scenario">A story added to an epic&#x27;s lane is added to the map</div>
+<div class="cx-steps">Given the Story Editor shows the epic Sell Books with the story Add Book To Cart
+When the Person adds the story Gift Wrap A Book with the actor Customer to the lane of Sell Books
+Then the lane of Sell Books shows the card Gift Wrap A Book after Add Book To Cart
+    And the story map holds Gift Wrap A Book under Sell Books</div>
+<div class="cx-scenario">An epic moved under another epic is moved on the map</div>
+<div class="cx-steps">Given the Story Editor shows the epics Sell Books and Wrap Gifts
+When the Person moves Wrap Gifts under Sell Books
+Then the Story Editor shows Wrap Gifts as a sub-epic of Sell Books, with its stories
+    And the story map holds Wrap Gifts under Sell Books</div>
+<div class="cx-scenario">A story renamed to the name of another story on the map is refused</div>
+<div class="cx-steps">Given the story map holds the stories Add Book To Cart and Gift Wrap A Book
+When the Person renames the card Gift Wrap A Book to Add Book To Cart
+Then the Story Editor says the rename is refused because another story on the map is called Add Book To Cart
+    But the card and the story map keep Gift Wrap A Book</div>
+<div class="cx-scenario">An epic moved under its own sub-epic is refused</div>
+<div class="cx-steps">Given the epic Sell Books holds the sub-epic Wrap Gifts
+When the Person moves Sell Books under Wrap Gifts
+Then the Story Editor says the move is refused because Wrap Gifts is under Sell Books
+    But the story map keeps Wrap Gifts under Sell Books</div>
+<div class="cx-story cx-on">Edit DDD Node In Practice Explorer</div>
+<div class="cx-scenario">An aggregate added to a bounded context is written in the domain model</div>
+<div class="cx-steps">Given the Knowledge Graph Explorer shows the bounded context Sales with the aggregate Order
+When the Person adds the aggregate Cart to Sales
+Then the Knowledge Graph Explorer shows Cart under Sales
+    And the domain model holds Cart in Sales</div>
+<div class="cx-scenario">An aggregate&#x27;s description edited is written in the domain model</div>
+<div class="cx-steps">Given the aggregate Cart in Sales has no description
+When the Person describes Cart as the books a customer means to buy
+Then the Knowledge Graph Explorer and the domain model show Cart described as the books a customer means to buy</div>
+<div class="cx-scenario">A member added to a domain class is written in its class</div>
+<div class="cx-steps">Given the aggregate Cart has the root entity Cart with no operation
+When the Person adds the member add book(book: Book): Cart to the entity Cart
+Then the Knowledge Graph Explorer shows add book under the entity Cart
+    And the domain model lists add book(book: Book): Cart among the entity&#x27;s members</div>
+<div class="cx-story cx-on">Edit UX Node In Practice Explorer</div>
+<div class="cx-scenario">A region added to a screen is written in the UX map</div>
+<div class="cx-steps">Given the Knowledge Graph Explorer shows the screen Cart with no region
+When the Person adds the region Cart Lines to Cart
+Then the Knowledge Graph Explorer shows Cart Lines under Cart
+    And the UX map holds Cart Lines in the screen Cart</div>
+<div class="cx-scenario">A control added to a region is written in the UX map</div>
+<div class="cx-steps">Given the screen Cart holds the region Cart Lines with no control
+When the Person adds the button Remove Line to Cart Lines
+Then the Knowledge Graph Explorer shows the button Remove Line under Cart Lines
+    And the UX map holds Remove Line as a button of Cart Lines</div>
+<div class="cx-scenario">A screen renamed is renamed in the UX map</div>
+<div class="cx-steps">Given the UX map holds the screen Cart
+When the Person renames Cart to Shopping Cart
+Then the Knowledge Graph Explorer and the UX map show the screen Shopping Cart with its regions</div>
+<div class="cx-story cx-on">Edit Clean Engineering Graph In Practice Explorer</div>
+<div class="cx-scenario">An operation added to a class box is written in the class model</div>
+<div class="cx-steps">Given the Class Explorer shows the class Cart with the operation total(): Money
+When the Person adds the operation add book(book: Book): Cart to Cart
+Then the box of Cart lists add book(book: Book): Cart after total(): Money
+    And the class model lists it among the members of Cart</div>
+<div class="cx-scenario">A member renamed in a class box is renamed in the class model</div>
+<div class="cx-steps">Given the class Cart holds the operation total(): Money
+When the Person renames total to sum
+Then the box of Cart and the class model show sum(): Money
+    But no total</div>
+<div class="cx-scenario">A class added after another is written after it in its module</div>
+<div class="cx-steps">Given the module checkout holds the class Cart
+When the Person adds the class Till after Cart
+Then the Class Explorer shows the box of Till after Cart in checkout
+    And the class model holds Till after Cart</div>
+<div class="cx-scenario">A module&#x27;s dependencies set are written in the class model</div>
+<div class="cx-steps">Given the module checkout depends on no module
+When the Person sets checkout to depend on catalogue
+Then the Class Explorer and the class model show checkout depending on catalogue</div>
+<div class="cx-scenario">A member renamed after it left its class is refused</div>
+<div class="cx-steps">Given the Class Explorer shows the operation total(): Money in the box of Cart
+    But total was removed from Cart since the Class Explorer read it
+When the Person renames total to sum
+Then the Class Explorer says the rename is refused because Cart holds no member total
+    But the class model holds no sum</div>
+<div class="cx-story cx-on">Edit BDD Node In Practice Explorer</div>
+<div class="cx-scenario">A context added to a describe is written in the spec</div>
+<div class="cx-steps">Given the Knowledge Graph Explorer shows the describe Cart of the spec cart_spec.py, with no context
+When the Person adds the context with one book to Cart
+Then the Knowledge Graph Explorer shows with one book under Cart
+    And cart_spec.py holds the context with one book inside the describe Cart</div>
+<div class="cx-scenario">An observation added to a context is written in the spec</div>
+<div class="cx-steps">Given the describe Cart holds the context with one book with no observation
+When the Person adds the observation should total the book&#x27;s price to with one book
+Then the Knowledge Graph Explorer shows should total the book&#x27;s price under with one book
+    And cart_spec.py holds that it inside the context</div>
+<div class="cx-scenario">An observation renamed keeps its body</div>
+<div class="cx-steps">Given the context with one book holds the observation should total the book&#x27;s price, whose body checks the total
+When the Person renames it should total the price of the book
+Then cart_spec.py names the it should total the price of the book
+    And its body is as it was</div>
+<div class="cx-story">Add An Allowed Child To A Node</div>
+<div class="cx-story">Edit A Node&#x27;s Allowed Properties</div>
+<div class="cx-sub" style="padding-left: 12px">Decouple UIs</div>
+<div class="cx-story">Refactor File Explorer To Be Independent And Synchronized</div>
+<div class="cx-story">Refactor Content Viewer To Be Independent And Synchronized</div>
+<div class="cx-story">Refactor KG App To Be Independent And Synchronized</div>
+<div class="cx-story">Refactor File Explorer To Use Practice Model Shaped UI Components</div>
+<div class="cx-story">Refactor Content Viewer To Use Practice Model Shaped UI Components</div>
+<div class="cx-story">Refactor KG App To Use Practice Model Shaped UI Components</div>
+<div class="cx-story">Refactor Kanban Board To Web Domain Access</div>
+<div class="cx-epic">Connect Sessions Across Channels And Apps</div>
+<div class="cx-sub" style="padding-left: 12px">Check Work In Generate</div>
+<div class="cx-story">Load Graph And Show Violations When A Session Opens</div>
+<div class="cx-epic">Read Files In Content Viewer</div>
+<div class="cx-sub" style="padding-left: 12px">Open Links In Place In Content Viewer</div>
+<div class="cx-story">Open Any Edge In Place</div>
+<div class="cx-story">Follow A Callout Across Practices</div>
+<div class="cx-sub" style="padding-left: 12px">Show Callouts Beside Content</div>
+<div class="cx-story">See Edge Callouts Beside Node Content</div>
+<div class="cx-story">See Stories And Classes Beside Content</div>
+<div class="cx-epic">Author Story Maps</div>
+<div class="cx-sub" style="padding-left: 12px">Save And Share Changes</div>
+<div class="cx-story">Read Saved Story Map From Current Graph</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

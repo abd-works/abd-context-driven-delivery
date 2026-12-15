@@ -125,7 +125,7 @@ function SourceEditor({ source, violation, rules, activeRule, onSelectRule, fixe
             domReadOnly: true,
             folding: true,
             foldingStrategy: 'auto',
-            showFoldingControls: 'mouseover',
+            showFoldingControls: 'always',
             minimap: { enabled: false },
             scrollBeyondLastLine: false,
             wordWrap: wordWrap ? 'on' : 'off',

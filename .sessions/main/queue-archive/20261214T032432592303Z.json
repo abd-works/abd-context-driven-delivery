@@ -1,0 +1,31 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:24:32.592303+00:00",
+  "prompts": [
+    {
+      "id": "03d90a7052e9",
+      "text": "The person's order, 2026-12-13, speed 2. A story renamed, added, removed or given another actor or kind takes 0.13-0.25 s (performance-plan-20261211.md, robot 20), against 100 ms: each still redraws its top epic in the story map's four drawings. Profile on a clone, cut what the drawings redraw beyond the cells the edit changed, and give the before and after table.",
+      "steps": [
+        {
+          "text": "Profile each node edit on a clone",
+          "state": "pending"
+        },
+        {
+          "text": "Red budget examples",
+          "state": "pending"
+        },
+        {
+          "text": "Redraw only the changed cells",
+          "state": "pending"
+        },
+        {
+          "text": "Before and after table; run the touched unit specs; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Speed",
+      "title": "A node edit that redraws drawings answers in under 100 ms",
+      "is_open": true
+    }
+  ]
+}

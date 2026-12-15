@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:42.494258+00:00",
+  "prompts": [
+    {
+      "id": "8efda41352cd",
+      "text": "Review notes for card 6bdae159d925 (c91b3074e). 1) _written_over in cdd_guidance/practices/ddd/reading/graph_reading.py repeats NodeLines.rendered_over: expose one no-write check and call it from both. 2) Once Domain design's ContextFileLinks change in document_edited is committed, switch document_edited to the _document_edit helper. 3) SectionNode.rename filters 'others' by comparing path strings by hand: compare through one path form. 4) both_documents_spec_support.py: declare held_before in the constructor. Run section_in_both_documents_spec once. Low priority.",
+      "robot": "Class tools",
+      "title": "One check for both documents' edits, and one helper for document_edited"
+    }
+  ]
+}

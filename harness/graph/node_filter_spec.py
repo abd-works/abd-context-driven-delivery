@@ -48,3 +48,89 @@ with description("a filter of a practice's explorer tree"):
 
             with it("should name the class above the first operation as the way to it"):
                 expect(self.found[0].ancestors[-1]).to(equal(self.cart.node_id))
+
+
+with description("a filter narrowed to a session's areas"):
+    with before.all:
+        self.graph = Graph()
+        part = self.graph.practices.named("clean_engineering").reading.in_graph
+        shop = part.add_file("Module", "shop", "shop")
+        cart = part.add_file("OoadClass", "shop/cart.py", "Cart")
+        total = part.add_file("Operation", "shop/cart_total.py", "total")
+        till = part.add_file("OoadClass", "shop/till.py", "Till")
+        charge = part.add_file("Operation", "shop/till_charge.py", "charge")
+        for parent, child in ((part.root, shop), (shop, cart), (cart, total), (shop, till), (till, charge)):
+            self.graph.edges.link("owns", parent, child)
+        part.root.tree.rebuild()
+        self.root = part.root
+        self.cart = cart
+
+    with description("whose area names the cart class"):
+        with before.all:
+            kept = Filter(self.graph, {"areas": {"clean_engineering": [self.cart.path]}})
+            self.found = [found.node.name for found in kept.collect([self.root])]
+
+        with it("should keep the cart and the total it holds"):
+            expect(self.found).to(equal(["Cart", "total"]))
+
+    with description("whose areas name only another practice"):
+        with before.all:
+            kept = Filter(self.graph, {"areas": {"stories": ["sell-books"]}})
+            self.found = kept.collect([self.root])
+
+        with it("should keep no node of the practice no area names"):
+            expect(self.found).to(equal([]))
+
+    with description("whose areas name no path"):
+        with before.all:
+            kept = Filter(self.graph, {"areas": {"clean_engineering": []}})
+            self.found = [found.node.name for found in kept.collect([self.root])]
+
+        with it("should keep every node, as a session holding no area shows the whole graph"):
+            expect(self.found).to(equal(["shop", "Cart", "total", "Till", "charge"]))
+
+
+# A chat names a practice as the guidance writes it and a node type as a tool's name does, so graph.return_nodes found
+# nothing for practice "BDD" and type "description" while the graph held the describe (card 43239d6315c9).
+_DESCRIBE = "a file written whole by staging its text beside it"
+_SPEC_FILE = "harness/process/file_swap_spec.py"
+
+
+with description("a filter naming its practice and node type as a person writes them"):
+    with before.all:
+        self.graph = Graph()
+        bdd = self.graph.practices.named("bdd").reading.in_graph
+        spec = bdd.add_file("Spec", _SPEC_FILE, "file_swap_spec")
+        described = bdd.add_file("Description", f"{_SPEC_FILE}#describe", _DESCRIBE)
+        self.graph.edges.link("owns", bdd.root, spec)
+        self.graph.edges.link("descriptions", spec, described)
+        bdd.root.tree.rebuild()
+        clean = self.graph.practices.named("clean_engineering").reading.in_graph
+        cart = clean.add_file("OoadClass", "shop/cart.py", "Cart")
+        self.graph.edges.link("owns", clean.root, cart)
+        clean.root.tree.rebuild()
+        self.roots = [bdd.root, clean.root]
+
+    with description("that finds a describe by its name"):
+        with before.all:
+            kept = Filter(self.graph, {"practice": "BDD", "type": "description", "name": _DESCRIBE})
+            self.found = [found.node.name for found in kept.collect(self.roots)]
+
+        with it("should find the describe"):
+            expect(self.found).to(equal([_DESCRIBE]))
+
+    with description("that finds a describe by the file it is written in"):
+        with before.all:
+            kept = Filter(self.graph, {"practices": ["BDD"], "types": ["Description"], "paths": [_SPEC_FILE]})
+            self.found = [found.node.name for found in kept.collect(self.roots)]
+
+        with it("should find the describe"):
+            expect(self.found).to(equal([_DESCRIBE]))
+
+    with description("that names its practice by its title and its node type as a tool's name writes it"):
+        with before.all:
+            kept = Filter(self.graph, {"practice": "Clean Engineering", "type": "ooad-class"})
+            self.found = [found.node.name for found in kept.collect(self.roots)]
+
+        with it("should find the class, and no node of another practice"):
+            expect(self.found).to(equal(["Cart"]))

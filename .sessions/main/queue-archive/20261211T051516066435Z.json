@@ -1,0 +1,27 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:15:16.066435+00:00",
+  "prompts": [
+    {
+      "id": "a9bb288dec97",
+      "text": "Comment 4d62228c, after Scribe's scenario card for it: draw the failure icon's tooltip and the failure list that opens to the right when it is pressed, one column like the validation report, newest failure on top, a row per failure with its status (unsent, sent, fixing, fixed), and a Send button on a row not yet sent; remove the message beside the panes.",
+      "steps": [
+        {
+          "text": "Overlays: none (prototype). Read the real chat bar failure icon and fix report, Scribe's failure steps, the canvas's format.md and SKILL.md, and the UX rules; plan approved by the lead",
+          "state": "done"
+        },
+        {
+          "text": "Waits for the guidance page rebuild [af298cf5d02d], which draws the failure icon, its tooltip and the failure dashboard from the session (done there in fee24338a)",
+          "state": "pending"
+        },
+        {
+          "text": "Render, walk in a real browser, publish, reply in threads 51fdd3f1, 82a7fca7, 7456184e, 4d62228c, 034b31c6, and report the version to the lead",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Mockup",
+      "title": "Draw the failure icon, its tooltip and its list"
+    }
+  ]
+}

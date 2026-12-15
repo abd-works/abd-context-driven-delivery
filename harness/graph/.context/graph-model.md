@@ -3,7 +3,7 @@
 A *Graph* holds the practices it is given and, for each, a *PracticeNodes*: that practice's part of the graph, a tree of *Node* objects read from source, with its edges and the run of its graph rules; *PracticeGraphRule* checks report *Violation* records, and *SavedGraph* is the graph as `.context/graph.json` keeps it. What a practice gives the graph is its *PracticeReading* (harness/guidance), not a class of this module, and the graph's own jobs sit in parts of their own files: `graph_practices.py` (*GraphPractices*), `load_scope.py` (*LoadScope*), `graph_build.py` (*GraphBuild*, the worker build), `explorer.py` (the explorer's answers), `saved_graph.py`, `model_node.py`, `pattern_overlays.py`. The whole model of this module, internals included, is `harness/graph/.context/graph-populate-model.md`; that document is canonical, and this section shows only the classes other modules use.
 
 - **Purpose:** Turn a working copy into a graph of its practices that rules can check and a person can explore.
-- **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)` and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
+- **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, FormatSettings, CurrentFormat (CDR 0006, `format_settings.py`), Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)`, listed from one walk of each folder kept in the process (`WALKS`, a *KeptWalks*, whose `walked_once` has a call that lists every practice's candidate files walk each folder once), and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/mcp, harness/guidance
 
 ## Graph
@@ -22,6 +22,8 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 + folder: str
 + overlays: list[str]
 + saved_file: SavedGraphFile
++ << composition >> format_settings: FormatSettings
+	// proposed, CDR 0006
 ----
 + for_call(call: ToolCall): Graph
 + node(node_id: str): Node | None
@@ -31,6 +33,14 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 + save_json(): GraphSaved
 + set_overlays(overlays: list[str], call: ToolCall | None = None): AppliedOverlays
 	// its message names the patterns applied, and any refused with the patterns the project can use
++ filter: Filter
+	// the node types, relationships and overlays every pane shows, one for the session (Increment 3); the practices stay on the GuidanceSelection
++ set_filter(node_types: list[str], relationships: list[str], overlays: list[str]): Graph
+	// an MCP tool, graph.set_filter; moves the Session's version, so every pane reads again
++ show_rules: bool
+	// whether panes draw violations on their nodes at all; the RulesCollection still chooses which rules count
++ toggle_show_rules(): Graph
+	// an MCP tool, graph.toggle_show_rules; moves the Session's version
 ---<<extends>>--> GraphExplorer
 ---<<makes its practices with>>--> PracticeCatalogue
 ---<<gives each practice its part through>>--> PracticeReading
@@ -46,7 +56,7 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 ## GraphExplorer
 
 `@hosted_only`, extended by *Graph*: the explorer's queries, published as the graph's own tools under the toolset name `graph`. Each query makes a *Filter* for the *FilterRequest* its call sends, so no filter stays chosen on the server between calls.
-
+------
 ----
 + overlay_of(folder: str): Overlay
 + practice_names(): list[str]
@@ -57,6 +67,7 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 + return_nodes(filter: FilterRequest | None = None): list[FilteredNode]
 + explorer_trees(filter: FilterRequest | None = None): list[ExplorerEntry]
 + explorer_branch(node_id: str, filter: FilterRequest | None = None): ExplorerEntry | None
+
 ---<<creates>>--> Filter
 ---<<creates>>--> FilterChoices
 
@@ -90,7 +101,7 @@ A practice whose class subclasses another practice the graph holds, and reads wi
 
 ## GraphReads
 
-What a graph reads, and when (`graph.reads`): open it on a folder, with or without its saved graph; load a working copy, its practices' session roots, or some files; refresh the files an action wrote; make sure it holds the whole working copy; apply pattern overlays. Each read runs alone. The graph's load tools choose what to read while they hold its lock (`changing`) and say whether the build runs apart, in a worker process, so no read takes the call.
+What a graph reads, and when (`graph.reads`): open it on a folder, with or without its saved graph; load a working copy, its practices' session roots, or some files; refresh the files an action wrote; make sure it holds the whole working copy; apply pattern overlays. Each read runs alone, in the process that holds the graph (CDR 0008). The graph's load tools choose what to read while they hold its lock (`changing`), and say with `apart` whether a chat's call reads the views' practices first (*ViewsFirst*).
 
 + GraphReads(graph: Graph)
 ------
@@ -107,8 +118,15 @@ What a graph reads, and when (`graph.reads`): open it on a folder, with or witho
 + hold_whole(apart: bool = False): None
 + refreshed(paths: list[str], checked: Path, apart: bool = False): None
 + apply_overlays(overlays: list[str], apart: bool): Graph
++ made_current_waiting(apart: bool, practices: list[str], files: list[Path]): None
++ holds_checked(practices: list[str]): bool
+- _manifest_before_read(sources: GraphSources): GraphManifest
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope
+
+## GraphSynch
+
+One `graph.synch`: it writes every change the change log keeps that an active format has not written, in turns of half a second. Before each turn it has the graph's reads make current, in one read of each practice, the files the waiting changes were made in, and it holds the turn edits take only while it writes, so an edit that waits is made between two of its turns. It keeps what it has written and the formats whose write failed, and answers what still waits.
 
 ## PracticeNodes
 
@@ -137,6 +155,8 @@ One practice's part of the graph that holds it: the root node its explorer tree 
 + hold(node: Node): None
 + release(node: Node): None
 + drop(dropped: set[int]): set[int]
++ let_go_of_group(group: Node): None
++ cut_ties(): None
 + put_in_source_order(): None
 + unused_node_id(type: str, name: str): str
 ---<<keeps>>--> Node
@@ -148,7 +168,7 @@ One practice's part of the graph that holds it: the root node its explorer tree 
 
 ## PracticeLoading
 
-What a load, a refresh, or a restore does to the nodes one practice holds (`practice.reading.in_graph.loading`): open the practice on a root with its root node alone, close it, and drop the nodes read from files read again.
+What a load, a refresh, or a restore does to the nodes one practice holds (`practice.reading.in_graph.loading`): open the practice on a root with its root node alone, close it, let go of its nodes for good with each node's ties to the others cut, as the graph is let go of or holds a saved graph's nodes in their place, so reference counting frees them though the graph is frozen out of the collector's reach (card 31d5f328a751), and drop the nodes read from files read again.
 
 + PracticeLoading(part: PracticeNodes)
 ------
@@ -156,6 +176,7 @@ What a load, a refresh, or a restore does to the nodes one practice holds (`prac
 ----
 + open(root: Path | None): None
 + close(): None
++ let_go(): None
 + forget_files(files: Iterable[Path]): set[int]
 + from_root(files: Iterable[Path]): set[str]
 
@@ -208,6 +229,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 + merge_fact(key: str, values: list): None
 + has_fact(key: str): bool
 + forget_rules(): None
++ cut_ties(): None
 + place(file: str, start_line: int, end_line: int): None
 + written_at(location: Location): None
 ---<<creates>>--> NodeTree
@@ -219,7 +241,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 
 ## NodeTree
 
-One node's place in its practice's explorer tree (`node.tree`): it puts the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes the node's entry with the entries below it.
+One node's place in its practice's explorer tree (`node.tree`): it puts the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, letting go of the groups it made under the node, which the next placing makes again, takes it out for good as the graph lets go of the node (`cut_ties`), and writes the node's entry with the entries below it.
 
 + NodeTree(node: Node)
 ------
@@ -227,6 +249,7 @@ One node's place in its practice's explorer tree (`node.tree`): it puts the node
 ----
 + populate(parent: Node | None = None): None
 + leave(): None
++ cut_ties(): None
 + rebuild(): None
 + serialize(seen: set[str] | None = None, via: Node | None = None, stack: set[str] | None = None, label: str = ""): ExplorerEntry
 ---<<calls from_parent on>>--> GraphEdges
@@ -252,6 +275,14 @@ Base model object for one practice. An object made without a graph is detached: 
 + join(practice): None
 + subtree(): list[ModelNode]
 + batch_schema_sync(): Iterator[None]
++ schema: NodeSchema
+	// what its node type allows, read from its practice's model/schema.yaml (Increment 3, the generic node editor)
++ add_child(node_type: str, name: str): ModelNode
+	// an MCP tool, model-node.add_child: allowed only for a type in schema.child_types, and carried out by the practice's own type-safe operation for that type, such as Epic.new_story, so a story under a step is refused
+	---<<raises>>--> NodeTypeNotAllowed
++ set_property(name: str, value: str): ModelNode
+	// an MCP tool, model-node.set_property: allowed only for a property in schema.properties, carried out by the practice's own edit for it, such as Story.change_actor, else by changing the field
+	---<<raises>>--> PropertyNotAllowed
 ---<<joins a practice through>>--> GraphPractices
 ---<<calls add on>>--> PracticeNodes
 ---<<calls record on>>--> GraphEdges
@@ -260,6 +291,46 @@ Base model object for one practice. An object made without a graph is detached: 
 ---<<keeps>>--> ModelReferences
 ---<<creates>>--> Source
 ---<<raises>>--> ModelDetached
+
+## NodeSchema
+
+The *NodeSchema* is what one node type allows, read from its practice's `model/schema.yaml`: the child types it may hold, the properties it carries, and the node tools its practice publishes for it. It is the one list the generic node editor offers from, so a pane offers only what the practice allows, and a ModelNode refuses anything else.
+
++ NodeSchema(practice: PracticeSchema, node_type: str)
+------
++ node_type: str
++ child_types: list[str]
+	// such as an epic's sub-epic and story
++ properties: list[str]
+	// each property the schema gives the type, such as a story's actor
++ edits: list[str]
+	// the node tools its practice class publishes for the type, such as epic.new_story and story.change_actor
+---<<reads>>--> PracticeSchema
+
+## JudgedRelationship
+
+One relationship a schema type gives its nodes, as the conforms-to-schema rule judges it: the owner type, the field that names it, the node types it may lead to, and the schema that writes it. *RequiredRelationship* is one every node of the type must have, and *SingleRelationship* one that leads a node to one node at most; each says what a node breaks of it. Whether a required one is due at the fidelity worked and asked of one node, which its practice's reader may exempt (`exempt_relationships`), is answered in one place, `PracticeSchema.requires`: the rule and an edit of links (*LinkEdit*) both read it there, so no edit writes what the rule then reports.
+
+------
+----
++ findings(context: RuleCheckContext): list[Finding]
++ fault_of(node: Node, context: RuleCheckContext): str
+
+## SingleRelationship : JudgedRelationship
+
+One relationship a schema lets lead a node to one node at most, written alone in `model/schema.yaml` (`root: entityRoot`) instead of as a list (`PracticeSchema.limits`). A node that leads to two or more by it breaks it, at every fidelity.
+
+## NodeTypeNotAllowed : ValueError
+
+An add of a child type the parent's schema does not allow, such as a story under a step. It names the node, the type asked for and the types the node allows.
+
++ NodeTypeNotAllowed(node: str, node_type: str, allowed: list[str])
+
+## PropertyNotAllowed : ValueError
+
+A change of a property the node's schema does not give it. It names the node, the property and the properties the node allows.
+
++ PropertyNotAllowed(node: str, name: str, allowed: list[str])
 
 ## ModelChildren : list
 
@@ -319,6 +390,32 @@ Source text Monaco displays: file, start and end line, and text with each call m
 + align_to_example_export(root: str, name: str, files: Iterable[Path]): None
 ---<<keeps>>--> Call
 
+## FormatSettings
+
+**Proposed (card b9bffb4035aa, CDR 0006).** For each fidelity of each practice, the one current format group the graph reads its nodes from and writes their edits to, and the formats each group is written in, settled from CDD's own defaults, the fidelity's guidance and the project's `.context/config.json` `formats` section (every practice, one practice, one practice at one fidelity). Code is written in the languages the config names, or the ones the repository's files are in when it names none; a diagram in the tools the config names, `drawio`, `miro` or `claude_artifact` (a Claude Whiteboard board or the Claude Design canvas). The session's format choices and the Render action ask it which formats a group writes; every format outside the current group is rendered from the graph and never read into it. The whole design is in `graph-populate-model.md`, section *Formats: one current format read, every other format rendered*.
+
++ FormatSettings(config: ContextConfig, root: Path)
+------
+----
++ current_of(fidelity: FidelityGuidance): CurrentFormat
++ formats_of(fidelity: FidelityGuidance, group: str): list[Format]
++ render_formats_of(fidelity: FidelityGuidance, switched_on: list[Format]): list[RenderFormat]
+---<<reads>>--> ContextConfig
+---<<asks>>--> LoadScope
+---<<creates>>--> CurrentFormat
+---<<creates>>--> RenderFormat
+
+## CurrentFormat
+
+**Proposed (CDR 0006).** The one format group a fidelity's nodes are read from and written to, with the formats of it the project writes; only the code group names several, one for each language, since each is its own files.
+
++ CurrentFormat(fidelity: FidelityGuidance, group: str, formats: tuple[Format, ...])
+------
++ group: str
++ formats: tuple[Format, ...]
+----
++ reads(file: Path): bool
+
 ## GraphOverlay
 
 What one pattern gives the graph on top of the practices: the nodes it reads and the rules it adds to each practice, which live in `<pattern>/practices/<practice>/rules`. A pattern makes its overlay once and keeps it as `graph_overlay`.
@@ -366,9 +463,16 @@ One graph rule: the node types it checks and what it reports on a node or on the
 ------
 + slug: str
 + node_types: tuple[str, ...]
++ reads: EarlierReads | None
+	// what check_practice reads of its practice; a refresh runs it again only when its change there (ChangeSoFar)
+	// reaches that, and a node read again keeps what it found on the node it replaces, at the lines it moved to;
+	// none runs it on every refresh. ConformsToSchema and IncreaseReusePerStory also run when what they last checked
+	// against changed: the fidelity's stage and the practices held, or the count of stories
++ checks_each_node: bool
 ----
 + check(node, context: RuleCheckContext): list[Finding]
 + check_practice(context: RuleCheckContext): list[Finding]
++ changed_by(change: ChangeSoFar, practice): bool
 + applies_to(node_type: str): bool
 ---<<checks a node within>>--> RuleCheckContext
 

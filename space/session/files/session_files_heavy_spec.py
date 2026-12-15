@@ -20,6 +20,7 @@ from expects import be_false, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
+from harness.installation.context_config import ContextConfig
 from space.repo.built_once import BuiltOnce
 from space.session import Session, Sessions
 from space.session.session import SessionNotFoundError
@@ -154,10 +155,10 @@ with description("session.all_files") as self:
         with it("should list the files git tracks there, leaving out every file under node_modules"):
             expect(self.listed()).to(equal([NOTES]))
 
-    with context("with a folder outside it added to two practices"):
+    with context("with a folder outside it that the project's config names for two practices"):
         with before.each:
-            self.session.practice("stories").add_root(ADDED_ROOT)
-            self.session.practice("ddd").add_root(ADDED_ROOT)
+            added = str(self.main / ADDED_ROOT)
+            ContextConfig(self.main).update(practice_folders={"stories": added, "ddd": added})
 
         with it("should list each file in that folder once"):
             expect([path for path in self.listed() if path == ADDED_SCENARIOS]).to(equal([ADDED_SCENARIOS]))
@@ -178,12 +179,6 @@ with description("session.all_files") as self:
 
         with it("should list nothing reached through the link to the folder outside"):
             expect([path for path in self.listed() if path.endswith("keep.md")]).to(equal([]))
-
-    # Defect gizmo-4: a .git folder kept as a root made git's listing fail, and All files with it.
-    with context("with git's own .git folder kept as a root of a practice, as an older version let a person add it"):
-        with it("should still list the files of its other roots"):
-            self.session.practice("stories").fidelity_outputs[0].keep_roots([self.main / ".git"])
-            expect(self.listed()).to(contain(NOTES))
 
 
 # Defect gizmo-1: a delete of a link followed it and deleted the folder it points to, with every file in it.

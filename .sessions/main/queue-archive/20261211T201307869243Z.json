@@ -1,0 +1,28 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T20:13:07.869243+00:00",
+  "prompts": [
+    {
+      "id": "b6f066df6687",
+      "text": "[sent back] The person sent back step 2 of card [591d8fd70c82]: \"stay withparnm t\". It asked: DUMMY: a comment on a deleted node is kept with the deleted node's path and text as its context. Should it also move to the node's parent, or stay apart as an orphaned comment?",
+      "steps": [
+        {
+          "text": "Record the choice on DUMMY card 0c0368a4e554: a comment whose node was deleted moves onto the deleted node's parent, and keeps the deleted node's path and text with it as context. Dummy card, so no code changes",
+          "state": "done"
+        },
+        {
+          "text": "[human review] DUMMY, card 0c0368a4e554 \"Board save again keeps comment anchors\". You decided: a comment whose node was deleted is kept, not dropped (\"can have context\"), and moves onto the deleted node's parent (\"stay with parent\"), carrying the deleted node's path and text. Now: should the comment show the deleted node's text on the parent, e.g. \"was on: <deleted step text>\", so you can tell it came from the deleted node? Yes, or show it as an ordinary comment on the parent?",
+          "state": "done",
+          "title": "Show \"was on: <deleted node>\" on a comment moved to the parent?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sprocket",
+      "title": "stay withparnm t",
+      "refers_to": {
+        "item": "591d8fd70c82",
+        "step": 2
+      }
+    }
+  ]
+}

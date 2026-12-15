@@ -3,7 +3,6 @@
 Git and gh are stubbed at the boundary *CddRelease* runs them through, and the test runs are seeded in a record, so
 nothing here runs a tier, git or gh. release_heavy_spec.py releases a throwaway repository with real git and gh."""
 import shutil
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,6 +13,7 @@ from harness.release.cdd_version import CddVersion
 from harness.release.release import CddRelease, ReleaseAlreadyTagged, ReleaseBehindLatest, ReleaseOnRed
 from harness.release.test_runs import RunOutcome, TestRun, TestRunRecord, TestTier
 from harness.git.git import RepoConnectError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 HEAD = "f00dfeed1234"
 STARTED = datetime(2026, 11, 15, 9, 0, tzinfo=timezone.utc)
@@ -78,7 +78,7 @@ class GhStub:
 
 with description("a release") as self:
     with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="release-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="release-"))
         (self.project / "pyproject.toml").write_text('[project]\nname = "cdd"\nversion = "1.5.0"\n', encoding="utf-8")
         self.record = TestRunRecord(self.project / "home")
         self.git = GitStub(self.project)

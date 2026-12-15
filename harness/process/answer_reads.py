@@ -51,17 +51,28 @@ class ServedAnswers:
 
     def __init__(self) -> None:
         self._is_serving = False
+        # The answer each thread began last, so a call reads against its own answer while other calls begin theirs.
+        self._begun = threading.local()
 
     @property
     def current(self) -> int | None:
         """The answer being given; none while the process serves no calls from these sessions."""
         return ANSWER_READS.current if self._is_serving else None
 
+    @property
+    def begun_here(self) -> int | None:
+        """The answer this thread began last, such as the call it serves, so what is held for that call stays one
+        while other calls begin answers of their own; the answer being given on a thread that began none; none while
+        the process serves no calls from these sessions."""
+        if not self._is_serving:
+            return None
+        return getattr(self._begun, "answer", None) or ANSWER_READS.current
+
     def begin(self) -> None:
         """Begin an answer from these sessions: what their sessions read from their files is read again, so a change
         another process wrote since the last answer is seen."""
         self._is_serving = True
-        ANSWER_READS.begin()
+        self._begun.answer = ANSWER_READS.begin()
 
 
 class HeldForAnswer(Generic[_Value]):

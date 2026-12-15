@@ -125,7 +125,10 @@ with description("A Stories render called through a cdd server") as self:
             expect(self.failed).to(equal(False))
 
     # The person's answer of 2026-11-21: a render reshapes an existing file and loses nothing. The scenarios gained a
-    # step and renamed one; the story test a person wrote keeps its code, and the new steps come in empty.
+    # step and reworded one; the story test a person wrote keeps its code, and the new steps come in empty. A step is the
+    # step at its place in its scenario, never the step of the same words, so the reworded step keeps its line and its
+    # code, and a step the scenarios link the example of, which the story test names in words and reads in its body, is
+    # the same step.
     with context("of scenarios that changed, onto the Python story test a person already wrote"):
         with before.all:
             self.project = _project_written_as("python")
@@ -148,11 +151,18 @@ with description("A Stories render called through a cdd server") as self:
             held = self.after.splitlines()
             expect([line for line in self.before.splitlines() if line.strip() and not any(line.strip() in kept for kept in held)]).to(equal([]))
 
-        with it("should write the step the scenarios gained into the story test, with no code yet"):
-            expect(self.after).to(contain('with and_("the Shop Clerk sees the Order in the packed list"):\n            pass'))
+        with it("should write the step the scenarios gained into the story test, failing until its code is written"):
+            expect(self.after).to(contain('with and_("the Shop Clerk sees the Order in the packed list"):\n            raise NotImplementedError'))
 
-        with it("should keep the step the scenarios renamed, with its code, marked as no longer in the model"):
-            expect(self.after).to(contain('no longer in the model: step the Shop Clerk packs the Order of scenario Refuse to pack an unpaid order'))
+        with it("should write no step twice, though the scenarios link the examples the story test names in words"):
+            steps = [line.strip() for line in self.after.splitlines() if line.strip().startswith(("with given(", "with when(", "with then(", "with and_("))]
+            expect(len(steps)).to(equal(8))
 
-        with it("should tell the chat which step to migrate"):
+        with it("should mark no step as no longer in the model"):
+            expect(self.after).not_to(contain("no longer in the model"))
+
+        with it("should keep the step the scenarios reworded under its old words, with its code"):
+            expect(self.after).to(contain('with when("the Shop Clerk packs the Order"):\n            packing = lambda: orders.load("1002").pack()'))
+
+        with it("should tell the chat which step the scenarios now write otherwise, with the words they write"):
             expect(self.answer).to(contain("the Shop Clerk packs the unpaid Order"))

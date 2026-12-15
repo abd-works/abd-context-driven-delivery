@@ -2,57 +2,27 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Iterator, List, overload
+from typing import Iterable, List
 
 
-class ReferencePaths:
-    """Paths pointing at story or object-model JS (references only - not the modules)."""
+class ReferencePaths(List[str]):
+    """Paths pointing at story or object-model JS (references only - not the modules): a list, so the map's node saves
+    them on the knowledge graph as it saves any other list of text, each path added once."""
 
-    def __init__(self, paths: Iterable[str] | None = None) -> None:
-        self._paths: List[str] = []
-        if paths:
-            self.replace(paths)
+    def __init__(self, paths: Iterable[str] = ()) -> None:
+        super().__init__()
+        self.replace(paths)
 
     def add(self, path: str) -> None:
         normalized = (path or "").strip()
-        if normalized and normalized not in self._paths:
-            self._paths.append(normalized)
+        if normalized and normalized not in self:
+            self.append(normalized)
 
     def replace(self, paths: Iterable[str]) -> None:
-        self._paths = []
-        for path in paths:
+        given = list(paths)
+        self.clear()
+        for path in given:
             self.add(path)
 
     def as_list(self) -> List[str]:
-        return list(self._paths)
-
-    def __iter__(self) -> Iterator[str]:
-        return iter(self._paths)
-
-    def __len__(self) -> int:
-        return len(self._paths)
-
-    def __bool__(self) -> bool:
-        return bool(self._paths)
-
-    def __contains__(self, path: object) -> bool:
-        return path in self._paths
-
-    @overload
-    def __getitem__(self, index: int) -> str: ...
-
-    @overload
-    def __getitem__(self, index: slice) -> List[str]: ...
-
-    def __getitem__(self, index: int | slice) -> str | List[str]:
-        return self._paths[index]
-
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, ReferencePaths):
-            return self._paths == other._paths
-        if isinstance(other, list):
-            return self._paths == other
-        return NotImplemented
-
-    def __repr__(self) -> str:
-        return f"ReferencePaths({self._paths!r})"
+        return list(self)

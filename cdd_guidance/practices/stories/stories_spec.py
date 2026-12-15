@@ -20,6 +20,7 @@ from harness.markdown.format import Format
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.installation.ide_layout import IdeLayout
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SAMPLE_MARKDOWN = """\
 (E) Manage Customer Orders
@@ -27,6 +28,25 @@ _SAMPLE_MARKDOWN = """\
         (S) Customer --> Browse Product Catalog
         (S) Customer --> Add Item To Cart
 """
+
+
+def _paths_worked_out(read) -> int:
+    """How many times a story node's path is worked out while read runs."""
+    from cdd_guidance.practices.stories.model.story_map import StoryNode
+
+    worked_out = StoryNode.path_by
+    calls = [0]
+
+    def counting(node, *args, **kwargs):
+        calls[0] += 1
+        return worked_out(node, *args, **kwargs)
+
+    StoryNode.path_by = counting
+    try:
+        read()
+    finally:
+        StoryNode.path_by = worked_out
+    return calls[0]
 
 
 def _expanded(stories, action_name):
@@ -60,8 +80,8 @@ with description("Stories"):
         with before.each:
             self.stories = Stories(fidelity="scenarios")
 
-        with it("should default format to python"):
-            expect(self.stories.format).to(equal("python"))
+        with it("should work in markdown, its current group"):
+            expect(self.stories.format).to(equal("markdown"))
 
         with it("should retain fidelity scenarios"):
             expect(self.stories.fidelities.current.name).to(equal("scenarios"))
@@ -70,9 +90,8 @@ with description("Stories"):
         # must be one validate reads back onto its Story, or every generated test goes unchecked.
         with context("with a story test saved at its declared Python path below the story map"):
             with before.each:
-                import tempfile
 
-                self.root = Path(tempfile.mkdtemp(prefix="cdd-story-layout-"))
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-layout-"))
                 (self.root / "story-map.md").write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
                 names = {"{epic}": "move-work-on-board", "{sub-epic}": "display-board", "{story}": "open-board", "{story_snake}": "open_board"}
                 self.filled = self.stories.fidelities.current.outputs["python"][0]
@@ -98,9 +117,8 @@ with description("Stories"):
         # in .context, beside the folders that hold the story tests rather than above them.
         with context("with a story test at its declared Python path and the story map at its declared path"):
             with before.each:
-                import tempfile
 
-                self.root = Path(tempfile.mkdtemp(prefix="cdd-story-layout-"))
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-layout-"))
                 story_map = self.root / Stories(fidelity="story_map").fidelities.current.outputs["markdown"]
                 story_map.parent.mkdir(parents=True)
                 story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
@@ -121,9 +139,8 @@ with description("Stories"):
         # it, so a rule that counts a sub-epic's stories counts the map's, not the one story whose test was named.
         with context("with a story test under story_tests read without the story map it names, whose sub-epic holds two stories"):
             with before.each:
-                import tempfile
 
-                self.root = Path(tempfile.mkdtemp(prefix="cdd-story-layout-"))
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-layout-"))
                 story_map = self.root / ".context" / "story-map.md"
                 story_map.parent.mkdir(parents=True)
                 story_map.write_text(
@@ -162,11 +179,10 @@ with description("Stories"):
         with context("that reads a story map named from its session's project, which the host does not run in"):
             # The map is read once; the examples only look at what was read.
             with before.all:
-                import tempfile
 
                 from space.session import Session, Sessions
 
-                self.root = Path(tempfile.mkdtemp(prefix="cdd-story-project-"))
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-project-"))
                 story_map = self.root / "tests" / "story-map.md"
                 story_map.parent.mkdir(parents=True)
                 story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
@@ -184,6 +200,32 @@ with description("Stories"):
 
             with it("should link each story to its entry in that project's map"):
                 expect([story.node_links.entry.path.resolve() for story in self.model.descendants.stories()]).to(equal([(self.root / "tests" / "story-map.md").resolve()]))
+
+        # Card f872a04f3ef5: each story test's stories were looked for by comparing every story of the map with them, the
+        # map's paths worked out again for each story test, 6 s and more of a whole read of this repository's story tests.
+        with context("with several story tests under story_tests read with the story map their stories are on"):
+            with before.all:
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-paths-"))
+                names = ["Open Board", "Close Board", "Move Card", "Drop Card", "Pin Card", "Find Card"]
+                story_map = self.root / ".context" / "story-map.md"
+                story_map.parent.mkdir(parents=True)
+                story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n" + "".join(f"### (S) Person --> {name}\n" for name in names), encoding="utf-8")
+                tests = []
+                for name in names:
+                    slug = name.lower().replace(" ", "-")
+                    test = self.root / "story_tests" / "move-work-on-board" / "display-board" / slug / f"{slug.replace('-', '_')}_story.test.py"
+                    test.parent.mkdir(parents=True)
+                    test.write_text(f'with story("{name}"):\n    with scenario("Do it"):\n        with given("a board"):\n            pass\n', encoding="utf-8")
+                    tests.append(test)
+                self.paths_worked_out = [_paths_worked_out(lambda: Stories().story_files(self.root).story_map_of(tests[:count])) for count in (1, len(tests))]
+
+            with after.all:
+                import shutil
+
+                shutil.rmtree(self.root, ignore_errors=True)
+
+            with it("should work out the paths of the map's stories no more often for six story tests than for one"):
+                expect(self.paths_worked_out[1]).to(equal(self.paths_worked_out[0]))
 
     # A module imported under two names loads twice, and an object made by one copy fails isinstance against the other.
     with context("that renders through a format adapter"):
@@ -230,7 +272,7 @@ with description("Stories"):
         with it("should fall back to CE's own default for a non-code format"):
             stories = PRACTICE_CATALOGUE.create("stories", fidelity="acceptance_tests", format="markdown")
             companion = stories.fidelities.current.clean_engineering
-            expect(companion.default_format).to(equal("python"))
+            expect(companion.own_format).to(equal("python"))
 
         with it("should have no companion when made apart from any set"):
             expect(Stories(fidelity="acceptance_tests").fidelities.current.clean_engineering).to(equal(None))
@@ -279,7 +321,6 @@ with description("Stories"):
             expect(stories.instructions).to(contain("conforms to this schema"))
 
         with it("should include the stories schema in the practice skill"):
-            import tempfile
 
             from harness.installation.files import SkillInstallation
             from harness.installation.repository_toolsets import RepositoryToolsets
@@ -287,7 +328,7 @@ with description("Stories"):
 
             stories = Stories()
             tool = stories.tools["instructions"]
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 SkillInstallation.into(InstallTarget(IdeLayout("Cursor"), tmp), RepositoryToolsets(_REPO_ROOT)).write(tool)
                 text = next(Path(tmp).rglob("SKILL.md")).read_text(encoding="utf-8")
             expect(text).to(contain("storyNode:"))
@@ -317,9 +358,8 @@ with description("Stories"):
 
     with context("whose transform tool converts markdown to typescript"):
         with before.each:
-            import tempfile
 
-            self.tempdir = tempfile.TemporaryDirectory()
+            self.tempdir = SPEC_FOLDERS.temporary()
             from space.session import Session, Sessions
 
             self.stories = Stories(fidelity="scenarios")
@@ -495,7 +535,7 @@ with description("Stories"):
             expect("with when(" in self.templates).to(be_true)
             expect("with then(" in self.templates).to(be_true)
             expect("with and_(" in self.templates).to(be_true)
-            expect("pass  # test code goes here" in self.templates).to(be_true)
+            expect("raise NotImplementedError  # test code goes here" in self.templates).to(be_true)
             expect("from expects import" in self.templates).to(equal(False))
             expect("self.{app_camel}" in self.templates).to(equal(False))
             expect("{primary_when_operation}" in self.templates).to(equal(False))

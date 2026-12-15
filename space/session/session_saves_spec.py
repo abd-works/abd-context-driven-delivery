@@ -2,11 +2,10 @@
 
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
-from expects import contain, equal, expect, raise_error
+from expects import contain, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -15,11 +14,14 @@ if str(_REPO_ROOT) not in sys.path:
 
 from harness.git.git import RepoConnectError
 from space.repo.mock_repo import MockGit, MockOrigin, MockRepo
-from space.session.session_saves import DefaultBranchNotCheckedOut, SessionSaves
+from space.session.session_saves import DefaultBranchNotCheckedOut, SessionFileTooLarge, SessionSaves
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _WAIT_SECONDS = 20
 # No settle: every example queues its one change before it waits, so nothing is left to gather into the commit.
 _SETTLE_SECONDS = 0
+# A limit every file a session folder holds of itself, such as its .gitignore, is well under.
+_LARGEST_FILE_BYTES = 4096
 
 
 def _until(condition, poll: float = 0.01) -> bool:
@@ -58,7 +60,7 @@ class _RefusingOrigin(MockOrigin):
 # What the saves do with a change, on a repository held in memory: no example here depends on what git itself does.
 with description("the saves of a repository's session folders on main"):
     with before.each:
-        self.clone = Path(tempfile.mkdtemp(prefix="cdd-session-saves-")).resolve()
+        self.clone = Path(SPEC_FOLDERS.made(prefix="session-saves-")).resolve()
         (self.clone / "README.md").write_text("project\n", encoding="utf-8")
         self.held = MockGit(self.clone)
         self.held.make_clone()
@@ -104,6 +106,12 @@ with description("the saves of a repository's session folders on main"):
             self.saves.later("sessions: checkout-flow move Specification")
             _until(lambda: self.saves.failure is not None)
 
+        # The saving thread looks again after each settle, which is none here, until main is checked out: left waiting,
+        # it ran for the rest of the spec process and held the interpreter from every spec file after this one.
+        with after.each:
+            self.held.check_out(self.clone, "main")
+            _until(lambda: self.saves.failure is None)
+
         with it("should say the change waits for main, naming the branch checked out"):
             expect(self.saves.failure.error).to(contain("spike"))
 
@@ -140,4 +148,33 @@ with description("the saves of a repository's session folders on main"):
         with it("should commit neither the staged text nor the lock file"):
             committed = [path for path in self.held.branches.trees["main"] if path.startswith(".sessions/checkout-flow/")]
             expect(committed).to(equal([".sessions/checkout-flow/session.json"]))
+
+    # Card 2661a62a720f: a save committed main's 111 MB violation history, which GitHub refused, holding back every push
+    # of main. Validate writes the history again on every run and only that machine's next validate reads it.
+    with context("that a validate has written the session's violation history"):
+        with before.each:
+            (self.folder / "checkout-flow" / "violation-history.jsonl").write_text('{"event": "run"}\n', encoding="utf-8")
+            self.saves.now("sessions: open checkout-flow")
+
+        with it("should leave the history out of the commit"):
+            expect(self.held.branches.trees["main"]).not_to(have_key(".sessions/checkout-flow/violation-history.jsonl"))
+
+    with context("that a session folder holds a file larger than a save commits"):
+        with before.each:
+            self.saves = SessionSaves(self.repository, self.folder, settle_seconds=_SETTLE_SECONDS, largest_file_bytes=_LARGEST_FILE_BYTES)
+            (self.folder / "checkout-flow" / "notes.md").write_text("n" * (_LARGEST_FILE_BYTES + 1), encoding="utf-8")
+
+        with it("should refuse work that needs main saved, naming the file"):
+            expect(lambda: self.saves.now("sessions: open checkout-flow")).to(raise_error(SessionFileTooLarge, contain(".sessions/checkout-flow/notes.md")))
+
+        with context("that a ticket's change is queued"):
+            with before.each:
+                self.saves.later("sessions: checkout-flow move Specification")
+                _until(lambda: self.saves.failure is not None)
+
+            with it("should keep the failure, naming the file"):
+                expect(self.saves.failure.error).to(contain(".sessions/checkout-flow/notes.md"))
+
+            with it("should commit nothing on main"):
+                expect(self.held.branches.logs["main"]).not_to(contain("sessions: checkout-flow move Specification"))
 

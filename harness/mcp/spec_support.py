@@ -8,17 +8,18 @@ import json
 import os
 import shutil
 import socket
-import tempfile
 import threading
 import uuid
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
 
+from harness.git.folder_deletion import FolderDeletion
 from harness.mcp.cdd_home import CDD_HOME_ENV, CddHome
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, SERVER_PORT_ENV, McpAddress
 from harness.mcp.mcp_daemon import CONNECT_SCRIPT, SERVER_OWNER_ENV, McpDaemon
 from harness.process.server_daemon import RunningServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _TOOLSET_REFS_ENV = "MCP_TOOLSET_REFS"
@@ -37,7 +38,7 @@ class UserHome:
     _KEYS = ("HOME", "USERPROFILE", "APPDATA", CDD_HOME_ENV)
 
     def __init__(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-user-home-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="user-home-"))
         self._prior = {key: os.environ.get(key) for key in self._KEYS}
 
     def enter(self) -> Path:
@@ -61,7 +62,7 @@ class SpecServer:
     with a throwaway ``~/.cdd`` that serves this checkout and only the toolsets a spec names."""
 
     def __init__(self, toolsets: tuple[str, ...] = (), home: Path | str | None = None, port: int | None = None) -> None:
-        self.home = CddHome(home or tempfile.mkdtemp(prefix="cdd-home-"))
+        self.home = CddHome(home or SPEC_FOLDERS.made(prefix="home-"))
         self.daemon = McpDaemon(self.home, McpAddress(port or self._free_port()))
         self._toolsets = toolsets
         self._prior = {key: os.environ.get(key) for key in (CDD_HOME_ENV, SERVER_PORT_ENV, SERVER_OWNER_ENV, _TOOLSET_REFS_ENV, CHATS_FOLDER_ENV)}
@@ -106,7 +107,9 @@ class SpecServer:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
-        shutil.rmtree(self.home.folder, ignore_errors=True)
+        # The mods the home published carry the checkout's read-only folder flags, which a plain removal cannot delete
+        # on Windows, so every stopped server left an empty home in the temp folder.
+        FolderDeletion(self.home.folder).delete()
 
     @contextlib.asynccontextmanager
     async def chat(self, project: Path | str | None, seconds: float | None = None) -> AsyncIterator[object]:
@@ -247,11 +250,12 @@ def main(arguments: list[str]) -> None:
 
     ``install`` sets up a throwaway ``~/.cdd`` serving this checkout and prints its folder, port and chats folder as
     JSON; the spec then names them in ``CDD_HOME``, ``CDD_SERVER_PORT`` and ``CDD_CHATS_FOLDER``, and its first call starts the server. ``stop FOLDER PORT``
-    stops that server and removes the folder."""
+    stops that server and removes the folder, which nothing else removes: the spec runs it once it is done."""
     import json
 
     if arguments[:1] == ["install"]:
-        server = SpecServer()
+        # The home outlives this command, whose process ends at once: the spec's stop command removes it.
+        server = SpecServer(home=SPEC_FOLDERS.made_to_outlive(prefix="home-"))
         server.install()
         print(json.dumps({"home": str(server.home.folder), "port": server.daemon.port, "chats": os.environ[CHATS_FOLDER_ENV]}))
     elif arguments[:1] == ["stop"] and len(arguments) == 3:

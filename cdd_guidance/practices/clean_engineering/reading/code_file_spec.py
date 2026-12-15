@@ -4,11 +4,10 @@ BDD's observations ask, so an invokes edge means the same member whichever pract
 import gc
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
-from expects import be_below, equal, expect
+from expects import be, be_below, be_none, contain, equal, expect
 from mamba import after, before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -21,8 +20,9 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.typescript.typescript_class_model import TypeScriptCleanEngineeringModel  # noqa: E402
-from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan  # noqa: E402
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, MemberAnswers  # noqa: E402
 from cdd_guidance.practices.source_code import ClassReference  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _CART = """\
 from typing import Any
@@ -166,6 +166,37 @@ def filled_cart():
     return Cart()
 """
 
+# A constructor that assigns a field what a chain answers, then a second field each item the first one holds, and walks
+# the second: what the second field is needs the first, and the walk over it, read with the first, needs the second.
+_LIBRARY = """\
+class Book:
+    def open(self) -> None:
+        pass
+
+
+class Shelf:
+    @property
+    def books(self) -> list[Book]:
+        return []
+
+
+class Catalogue:
+    def read(self, text: str) -> "Catalogue":
+        return self
+
+    @property
+    def shelves(self) -> list[Shelf]:
+        return []
+
+
+class Library:
+    def __init__(self, text: str) -> None:
+        self.catalogue = Catalogue().read(text)
+        self.books = [book for shelf in self.catalogue.shelves for book in shelf.books]
+        for book in self.books:
+            book.open()
+"""
+
 _FILES = {
     "shop/cart.py": _CART,
     "checkout/cart_examples.py": _CART_EXAMPLES,
@@ -212,7 +243,7 @@ def _named(members) -> list[str]:
 
 with description("a file of the code read"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         for path, text in _FILES.items():
             (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
             (self.folder / path).write_text(text, encoding="utf-8")
@@ -281,6 +312,31 @@ with description("a file of the code read"):
     with context("whose span calls an inherited operation that answers its own object"):
         with it("should read the answer as the receiver's own class"):
             expect(self.called("GiftCart().emptied().wrap()")).to(equal(["Cart.emptied", "GiftCart.wrap"]))
+
+    # Card 2f5349326f11: linking the calls of the files that import a well-used file asked a class's bases 1.5 million
+    # times, each time naming every base again in the file the class is written in.
+    with context("whose spans call an inherited operation again and again"):
+        with before.all:
+            cart_file = self.index.file("shop/cart.py")
+            asked = self.bases_asked = []
+            named = type(cart_file).class_named
+
+            def counted(file, name):
+                if file is cart_file and name == "Cart":
+                    asked.append(name)
+                return named(file, name)
+
+            type(cart_file).class_named = counted
+            try:
+                self.called("GiftCart().emptied()")
+                self.first = len(asked)
+                for _ in range(3):
+                    self.called("GiftCart().emptied()")
+            finally:
+                type(cart_file).class_named = named
+
+        with it("should name the classes a class extends in its own file once"):
+            expect(len(self.bases_asked)).to(equal(self.first))
 
     with context("whose span calls an operation whose return type says Any"):
         with it("should reach nothing through its answer"):
@@ -395,7 +451,7 @@ with description("a file of the code read"):
     with context("whose code holds many classes, each declaring a member of the same name"):
         with before.all:
             def classes_read(count: int):
-                folder = Path(tempfile.mkdtemp())
+                folder = Path(SPEC_FOLDERS.made())
                 (folder / "tills").mkdir()
                 text = "".join(f"class Till{each}:\n    def total(self) -> int:\n        return {each}\n\n\n" for each in range(count))
                 (folder / "tills" / "tills.py").write_text(text, encoding="utf-8")
@@ -471,3 +527,96 @@ with description("a file of the code read"):
             answered = lambda file, count: [self.index.answers.declared_function(file.relative, f"helper{each}") for each in range(count)]
             took = lambda count, files: _fastest(lambda: answered(next(files), count))
             expect(took(_GROWN, iter(self.helpers[_GROWN])) / took(_QUARTER, iter(self.helpers[_QUARTER]))).to(be_below(_ABOUT_FOUR_TIMES))
+
+    # Card 2f5349326f11: two fields whose answers each need the other's are a recursion. The answer worked out while
+    # the other was still being read was kept, so a refresh that asked the first field first typed the second as
+    # nothing, where a whole read, asking the second first, typed it: the refresh dropped the second's aggregation.
+    with context("whose constructor assigns two fields, each read with what the other is"):
+        with before.all:
+            folder = Path(SPEC_FOLDERS.made())
+            (folder / "library").mkdir()
+            (folder / "library" / "library.py").write_text(_LIBRARY, encoding="utf-8")
+            graph = Graph()
+            graph.load_files(str(folder), ["clean_engineering"], ["library"])
+            index = graph.practices.named("clean_engineering").reading.code_index
+            shutil.rmtree(folder, ignore_errors=True)
+            library = index.classes_named("Library")[0]
+
+            def named(typed):
+                if typed is None:
+                    return None
+                return typed.of.name if typed.of is not None else f"each {named(typed.each)}"
+
+            def asked(first: str, then: str) -> dict:
+                # Every answer the read asks goes through the index's own answers, so a new one is put there.
+                answers = index.answers = MemberAnswers(index)
+                found = {first: named(answers.field_of(library, first))}
+                found[then] = named(answers.field_of(library, then))
+                return found
+
+            self.catalogue_first = asked("catalogue", "books")
+            self.books_first = asked("books", "catalogue")
+
+        with it("should type each field the same, whichever is asked first"):
+            expect(self.catalogue_first).to(equal(self.books_first))
+
+        with it("should type the second field as the items of the first"):
+            expect(self.catalogue_first).to(equal({"catalogue": "Catalogue", "books": "each Book"}))
+
+
+# Card e18e6bae477d: an after-edit check walked test files with a code index forgotten after every read, so what each
+# file declares at its top and the names it imports from outside the code were worked out again from texts that had
+# not changed, asking the file system about every module each file imports, on every check.
+_KEPT_CART = "import json\nimport widgets\nfrom shop.till import Till\n\nTILL = Till()\n\n\nclass Cart:\n    def total(self) -> int:\n        return json.loads('1')\n"
+_KEPT_TILL = "class Till:\n    def open(self) -> None:\n        pass\n"
+_KEPT_CART_CHANGED = "import os\n" + _KEPT_CART + "\nSHELF = Till()\n"
+
+
+with description("a code index read again") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made())
+        (self.folder / "shop").mkdir()
+        (self.folder / "shop" / "cart.py").write_text(_KEPT_CART, encoding="utf-8")
+        (self.folder / "shop" / "till.py").write_text(_KEPT_TILL, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.folder), ["clean_engineering"], ["shop"])
+        self.index = self.graph.practices.named("clean_engineering").reading.code_index
+        self.declared = lambda: self.index.answers.declarations_of("shop/cart.py")
+        self.outside = lambda: self.index.file("shop/cart.py").receiver_causes.outside_names
+        self.declared_before, self.outside_before = self.declared(), self.outside()
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("whose files are as they were"):
+        with before.all:
+            self.index.forget()
+
+        with it("should keep what a file declares at its top"):
+            expect(self.declared()).to(be(self.declared_before))
+
+        with it("should keep the names a file imports from outside the code"):
+            expect(self.outside()).to(be(self.outside_before))
+
+    with context("after a refresh of a file whose text changed"):
+        with before.all:
+            (self.folder / "shop" / "cart.py").write_text(_KEPT_CART_CHANGED, encoding="utf-8")
+            self.graph.refresh([str(self.folder / "shop" / "cart.py")])
+
+        with it("should read again what the file declares at its top"):
+            expect(self.declared().assigned("SHELF")).not_to(be_none)
+
+        with it("should read again the names the file imports from outside the code"):
+            expect(self.outside()).to(contain("os"))
+
+    with context("after a refresh adding a module a file imported from outside the code"):
+        with before.all:
+            self.outside()
+            (self.folder / "widgets.py").write_text("class Widget:\n    pass\n", encoding="utf-8")
+            self.graph.refresh([str(self.folder / "widgets.py")])
+
+        with it("should read the module as part of the code"):
+            expect(self.outside()).not_to(contain("widgets"))
+
+        with it("should keep the other names the file imports from outside the code"):
+            expect(self.outside()).to(contain("json"))

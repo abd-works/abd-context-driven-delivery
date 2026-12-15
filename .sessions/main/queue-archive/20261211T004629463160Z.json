@@ -1,0 +1,29 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-11T00:46:29.463160+00:00",
+  "prompts": [
+    {
+      "id": "b37eebfe7d7d",
+      "text": "From the person via chat 95015c6b (\"should be done with code: you answer, click save, and MCP \u2192 python sends the message; remove from active decisions; maybe a 'sent back for further work' status so we don't see it; don't wait for AI\"). When the person saves an answer to a decision in the queue band, the server does it in code, with no AI turn: (1) record the answer on the card's step with the date and the person's words; (2) send it straight to the robot that owns the card as an interruption or message, or to the lead chat when the card is the lead's; (3) take it off the active decisions at once: an approval ticks the [human review] step (item-step.review_done), any other answer gives the card a status such as \"sent back for further work\", which keeps it off the decision list until the robot puts up a new review step. Also fix the message the lead gets today, which ends \"Act on their answer. A [human review] step stays the person's to tick in the band.\" Example cards on chat 95015c6b's queue: 730fb0ab200c, 828a84dc0555, 07d7be0ffb42. Answer chat 95015c6b when shipped.",
+      "steps": [
+        {
+          "text": "Read how the band saves a decision answer today (harness/chat-ui band, tools/prompt_queue): the tool it calls, what reaches the lead (the 'Act on their answer...' message), how a robot's card and a [human review] step are stored",
+          "state": "in_progress"
+        },
+        {
+          "text": "Flow A: design the server-side answer in Python (record on the step with date and words; send to the owning robot or the lead; approval ticks [human review], other answers set 'sent back for further work' off the decision list); save an answer in the real band to see it work end to end",
+          "state": "pending"
+        },
+        {
+          "text": "Write the unit specs beside the queue code (and a heavy/e2e test of the real path if the band's path needs one); run only those specs",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push; report what needs a plugin reload or cdd restart to go live",
+          "state": "pending"
+        }
+      ],
+      "robot": "Scout"
+    }
+  ]
+}

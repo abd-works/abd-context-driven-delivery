@@ -3,7 +3,6 @@ line ending it was written with, LF or CRLF, so a diff shows only what the rende
 machine's own."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -14,6 +13,7 @@ from cdd_guidance.actions.render.rendered_file import RenderedFile
 from harness.design_canvas.versions import CanvasVersions
 from harness.guidance.practice_formats import FormatAdapter, Rendered
 from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 MARKDOWN = "# Bookshop\n\nA shop that sells books.\n"
 DRAWING = '<mxfile>\n  <diagram name="Bookshop">\n  </diagram>\n</mxfile>\n'
@@ -34,7 +34,7 @@ def _crlf_only(data: bytes) -> bool:
 
 with description("a render saved onto a file already there") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-kept-line-ending-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="kept-line-ending-"))
 
     with after.each:
         shutil.rmtree(self.root, ignore_errors=True)
@@ -70,14 +70,14 @@ with description("a render saved onto a file already there") as self:
     with context("that is a file of the canvas version being prepared"):
         with before.each:
             self.canvas = RenderedCanvas(CanvasVersions.in_practice_root(self.root), _CanvasAdapter())
-            self.file = Path(self.canvas.save(Rendered("canvas", {"project/canvas.json": CANVAS})).paths[0])
+            self.file = Path(self.canvas.save(Rendered("claude_artifact", {"project/canvas.json": CANVAS})).paths[0])
 
         with it("should keep a file written with LF endings in LF"):
             self.file.write_bytes(b'{\n  "screens": [1]\n}\n')
-            self.canvas.save(Rendered("canvas", {"project/canvas.json": CANVAS}))
+            self.canvas.save(Rendered("claude_artifact", {"project/canvas.json": CANVAS}))
             expect(self.file.read_bytes()).not_to(contain(b"\r\n"))
 
         with it("should keep a file written with CRLF endings in CRLF"):
             self.file.write_bytes(b'{\r\n  "screens": [1]\r\n}\r\n')
-            self.canvas.save(Rendered("canvas", {"project/canvas.json": CANVAS}))
+            self.canvas.save(Rendered("claude_artifact", {"project/canvas.json": CANVAS}))
             expect(_crlf_only(self.file.read_bytes())).to(equal(True))

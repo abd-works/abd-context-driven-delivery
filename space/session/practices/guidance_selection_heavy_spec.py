@@ -2,7 +2,6 @@
 only real threads waiting on the real lock of one session.json answer (GuidanceSelection.toggle, guidance_selection.py)."""
 
 import shutil
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -14,6 +13,7 @@ from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # How long both presses are given to start, and to read what they read, while session.json is held.
 _START_SECONDS = 0.5
@@ -44,7 +44,7 @@ def _pressed_while_held(session, repo: Path, names: list[str]) -> None:
 with description("a session's guidance selection pressed by two callers at once") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-guidance-twice-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="session-guidance-twice-")).resolve()
         (self.repo / ".git").mkdir()
         (self.repo / "work").mkdir()
         Sessions(self.repo).switch("alpha", self.repo / "work", create=True)

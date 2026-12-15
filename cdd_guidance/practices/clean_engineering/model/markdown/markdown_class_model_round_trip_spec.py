@@ -135,3 +135,58 @@ with description("a class card whose class lists invariants no single member gov
         self.cart.invariants.append("A cart holds one line per plan.")
         written = MarkdownCleanEngineeringModel().render(self.read)
         expect(written).to(contain("**Invariants**\n\n- A cart belongs to one customer.\n- A cart holds one line per plan."))
+
+
+_UNDIVIDED_CARDS = """# Change Log Persistence Model
+
+## ChangeLog
+
+The session's record of every edit.
+
++ append(change: NodeChange): NodeChange
+- _write(change: NodeChange): None
+
+## NodeChange <<Value Object>>
+
+One edit to the model.
+
++ position: int
+
+## Comments
+
++ Comments(session: Session)
+	// made for one session
++ load(session: str): Comments
+	// the comments of that session
+------
++ session_file: str
+"""
+
+
+with description("a class card whose members stand above a missing `------`") as self:
+    with before.all:
+        classes = MarkdownCleanEngineeringModel().parse(_UNDIVIDED_CARDS).modules[0].classes
+        self.change_log, self.node_change, self.comments = classes
+
+    with it("should read no constructor out of an operation not named after the class"):
+        expect([operation.name for operation in self.change_log.operations]).to(equal([]))
+
+    with it("should keep the operations written above the card's divider, to report them"):
+        expect(self.change_log.members_above_divider).to(equal([
+            "+ append(change: NodeChange): NodeChange", "- _write(change: NodeChange): None"]))
+
+    with it("should keep the class's intent free of the member lines"):
+        expect(self.change_log.intent).to(equal("The session's record of every edit."))
+
+    with it("should read no property out of a property written above the card's divider"):
+        expect(self.node_change.properties).to(equal([]))
+
+    with it("should keep the property written above the card's divider, to report it"):
+        expect(self.node_change.members_above_divider).to(equal(["+ position: int"]))
+
+    with it("should read the constructor named after the class, with the notes under it"):
+        expect([(operation.name, operation.invariant_lines()) for operation in self.comments.operations]).to(
+            equal([("Comments", ["made for one session"])]))
+
+    with it("should keep a factory written beside the constructor, to report it"):
+        expect(self.comments.members_above_divider).to(equal(["+ load(session: str): Comments"]))

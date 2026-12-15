@@ -125,7 +125,7 @@ Not yet known: whether a mod's tool-call hook sees the desktop app's `update_pla
 *And* ++Write the scenarios++ was the goal last worked
 *When* the person sends ++also run the heavy tier++
 *Then* the agent reads each robot's queue beside it, such as "Bolt: [b] Run the unit tier"
-*And* it is told it decides where the message goes: do it itself, make it a task of an item in a robot's queue, or give it to a robot with prompt-queue.assign
+*And* it is told it decides where the message goes: do it itself, make it a task of an item in a robot's queue, or give it to a robot with item.assign
 
 Evidence: plugin test "in sub-agent mode the note on a new message shows the robots' queues and lets the agent decide where it goes" (commit 140dba085).
 
@@ -170,8 +170,8 @@ Evidence: plugin test "a message sent while a prompt is worked adds no step to i
 *Given* a turn runs on ++Write the scenarios++ (a), the working prompt, and ++Run the unit tier++ (b) is still to do
 *When* the person sends ++cut the text++
 *Then* the agent is told the message is on no card of the queue, with the goals still to do and the one being worked, [a]
-*And* it is told to answer talk only, to file work for a goal with prompt-queue.add_interruption, and to queue new work with prompt-queue.add, titled as a short statement of the goal with the typing mistakes and venting left out
-*And* it is told to call prompt-queue.show and check that what it placed stands once, where it meant it
+*And* it is told to answer talk only, to file work for a goal with item.add_interruption, and to queue new work with queue.new_item, titled as a short statement of the goal with the typing mistakes and venting left out
+*And* it is told to call queue.show and check that what it placed stands once, where it meant it
 
 Evidence: plugin tests "the agent is told the message is on no card and to queue it only when it is work, titled cleanly", "the agent is told the goal being worked when a message is sent mid-work", "the agent is told how to file work under the goal being worked, by its id" and "the agent is told to check the queue after placing the message".
 
@@ -222,7 +222,7 @@ Evidence: `prompt_queue_spec.py` "files nothing under a goal for a message that 
 #### Scenario: Keep the split cards in the goal's robot's queue
 
 *Given* sub-agent mode is on and ++Bolt++ holds ++Write the scenarios++ (a) with ++gathered steps++
-*When* the agent splits ++Write the scenarios++ with prompt-queue.split
+*When* the agent splits ++Write the scenarios++ with item.split
 *Then* "[interruption] Fix the Files app" and "[interruption] Run the heavy tier" are each given to ++Bolt++
 
 #### Scenario: Offer no split for a goal with no interruption still to do
@@ -239,3 +239,40 @@ Evidence: `prompt_queue_spec.py` "files nothing under a goal for a message that 
 *When* the agent splits z
 *Then* it is told no prompt z is on the queue
 
+
+## Story: Give Queue Rules Once Per Chat
+
+Built 2026-12-09 (card e3de4b2f7a97): the queue's standing rules ride on the first message the mod notes in a chat, again when `queue-instructions.md` changes, and again after the chat's session starts again; every other message carries only what changes from message to message. Evidence: `tools/prompt_queue/hooks/register.test.tsx`, "the first message of a chat carries the whole rules for placing it", "a later message carries the goals and a one-line reminder, not the rules again", "a later message carries the queue in order without its rules again", "a later message in sub-agent mode carries the robots without the robot rules again" and "a message after queue-instructions.md changed carries the whole rules again".
+
+#### Scenario: Give the whole rules with the first message of a chat
+
+*Given* the prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*And* the mod has noted no message in this chat yet
+*When* the person sends ++cut the text++
+*Then* the agent is told the message is on no card, with the goals still to do
+*And* it is told how to place it: answer talk only, file work for a goal with item.add_interruption, queue new work with queue.new_item, then check with queue.show
+
+#### Scenario: Give only the goals and a one-line reminder with each later message
+
+*Given* the prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*And* the mod gave the whole rules with an earlier message in this chat
+*When* the person sends ++also run the heavy tier++
+*Then* the agent is told the message is on no card, with the goals still to do, [a] and [b]
+*And* it is reminded in one line to place it by the queue rules it was given at the chat's start
+*But* the rules themselves are not repeated
+
+#### Scenario: Give the whole rules again once the queue's instructions change
+
+*Given* the mod gave the whole rules with an earlier message in this chat
+*And* `queue-instructions.md` has changed since
+*When* the person sends ++also run the heavy tier++
+*Then* the agent is told the whole rules again, as the changed file words them
+
+#### Scenario: Give the robot rules once and only the robots' queues after
+
+*Given* sub-agent mode is on and ++Bolt++ holds ++Write the scenarios++ (a)
+*And* the mod gave the whole rules, the robot rules among them, with an earlier message in this chat
+*When* the person sends ++also run the heavy tier++
+*Then* the agent is told the robots' queues, Bolt holding [a]
+*And* it is reminded in one line to place the work by the robot rules it was given
+*But* the robot rules themselves are not repeated

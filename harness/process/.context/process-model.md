@@ -3,7 +3,7 @@
 *LaunchedProcess* is one process CDD keeps under a name, started through the per-user launcher (*OutsideJobLauncher*) outside every chat's Windows job and stopped only as the process it started, *BackgroundStart* and *PythonInterpreter* say how to start one without a console window, *RunningProcess* asks about and ends one by its id, *ExclusivePort* is the one port a server may hold, *CappedLogFile* keeps a log a server or the session writes under a size, so it cannot fill the disk, *LockFile* is a file the operating system locks for one holder at a time, and *ServerDaemon* is the one model of a long-running server that the hook daemon and the cdd server both are.
 
 - **Purpose:** Start, name, and stop the processes the framework keeps, the same way on Windows and elsewhere.
-- **Seam (terms):** LaunchedProcess, OutsideJobLauncher, OutsideJobStartFailed, PidFileUnreadable, BackgroundStart, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart, ServerPortHeldByAnother
+- **Seam (terms):** LaunchedProcess, OutsideJobLauncher, ProcessPriority, OutsideJobStartFailed, PidFileUnreadable, BackgroundStart, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart, ServerPortHeldByAnother
 - **Dependencies (one-way):** *(none)*
 
 ## LaunchedProcess
@@ -15,27 +15,77 @@ One process CDD keeps under a name, such as a lane's cdd server, its front door,
 + name: str
 + running: RunningProcess | None
 	// the process it started, while that still runs; raises PidFileUnreadable when its pid file holds something else
++ started_with: ProcessStart | None
+	// what it last started its process with, as its pid file keeps it; raises PidFileUnreadable when the file holds something else
 ----
 + start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess
 	// raises OutsideJobStartFailed, saying what failed and how to fix it
++ start_again(previous: ProcessStart): RunningProcess
+	// starts it as previous started it, with this process's own environment and the changes previous made to its starter's
 + stop(wait_seconds: float): None
 ---<<starts through>>--> OutsideJobLauncher
+---<<keeps in its pid file>>--> ProcessStart
+
+## ProcessStart
+
+What a launched process was started with, kept in its pid file so a restart whose new code does not start can start the process it replaced again (`launcher.py`): the command, the folder it ran in, the log its output went to, and its environment as the changes the start made to the starter's own (*EnvironmentChanges*), never the whole environment.
+
+------
++ command: list[str]
++ folder: Path
++ << composition >> environment_changes: EnvironmentChanges
++ log_path: Path
+
+## EnvironmentChanges
+
+What a start's environment set or changed on top of the environment of the process that started it, and the names it left out of it: all of a start's environment a pid file keeps (`launcher.py`). The starter's own variables, such as a chat's messaging token and its account and organisation ids, stay out of the file, since it is plain text and outlives the process; a start again takes them from its own environment.
+
+------
++ variables: dict[str, str]
++ left_out: tuple[str, ...]
+----
++ {static} from_environment(environment: Mapping[str, str], inherited: Mapping[str, str]): EnvironmentChanges
++ {static} from_fields(fields: dict): EnvironmentChanges
++ fields(): dict
++ applied_to(inherited: Mapping[str, str]): dict[str, str]
+
+## ChatEnvironment
+
+The variables Claude Code gives the one chat it runs, such as its messaging token, its session's id and the ids of the account and organisation it works for, as every name that starts with CLAUDE or ANTHROPIC_ but CLAUDE_CONFIG_DIR, the person's own settings folder (`claude_chat_process.py`). A process CDD starts for every chat, such as the cdd server and its front door, runs without them (`left_out_of`), so it never holds one chat's token or ids, and a Claude Code it starts in turn is not taken for that chat's own.
+
+------
+----
++ is_the_chats(name: str): bool
++ left_out_of(environment: Mapping[str, str]): dict[str, str]
 
 ## OutsideJobLauncher
 
-The per-user CDD launcher (`launcher.py`). A starter no Windows job holds starts the process itself; a starter inside a job, as every chat is, has a scheduled task Task Scheduler runs outside every job start it from a request file in `~/.cdd-launcher`, and waits up to 10 seconds for the answer. The task and its copy of `outside_job_launcher.py` are made by the installer or the first start.
+The per-user CDD launcher (`launcher.py`). A starter no Windows job holds starts the process itself; a starter inside a job, as every chat is, has a scheduled task Task Scheduler runs outside every job start it from a request file in `~/.cdd-launcher`, and waits up to 10 seconds for the answer. The task and its copy of `outside_job_launcher.py` are made by the installer or the first start, and made again where they differ from this code's. The task asks for priority 4, that of a program a person starts: without one Windows gives what it starts 7, behind every other program for the processor, the disk and memory, and on 2026-12-15 the cdd server stood still for 81 seconds that way.
 
 + OutsideJobLauncher(folder: Path, task_name: str, python: str | None = None)
-+ for_this_user(): OutsideJobLauncher
 ------
 + folder: Path
 + task_name: str
 ----
++ for_this_user(): OutsideJobLauncher
 + ensure(): None
 + start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess
 	// raises OutsideJobStartFailed, saying what failed and how to fix it
 + remove(): None
 ---<<starts with>>--> BackgroundStart
+
+## ProcessPriority
+
+How Windows ranks a running process beside the other programs (`process_priority.py`): its processor class, disk priority and memory priority. The cdd server logs what it waits behind other programs for as it starts, and a restart starts a front door below normal priority again.
+
++ processor: int
++ disk: int
++ memory: int
+------
++ below_normal: list[str]
+----
++ normal(): ProcessPriority
++ of(pid: int): ProcessPriority | None
 
 ## BackgroundStart
 
@@ -200,9 +250,9 @@ A long-running server that answered when asked: its process, the folder it serve
 
 ## ServerDidNotStart : Exception
 
-A server was started but did not answer within its wait.
+A server was started but did not answer within its wait: why says which server, and what it did meanwhile.
 
-+ ServerDidNotStart(daemon: ServerDaemon, seconds: float, log_tail: str)
++ ServerDidNotStart(daemon: ServerDaemon, why: str, log_tail: str)
 ------
 + daemon: ServerDaemon
 ----

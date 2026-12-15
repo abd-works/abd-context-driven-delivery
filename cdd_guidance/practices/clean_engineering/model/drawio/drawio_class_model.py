@@ -31,7 +31,10 @@ import copy
 import html
 import re
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
+
+from harness.graph.drawn_ids import DrawnPaths
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass, UnreadableSource
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import marks_in
@@ -47,7 +50,7 @@ from cdd_guidance.practices.clean_engineering.model.diagram.class_view import (
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import DiagramCleanEngineeringModel, ModulesView
 from harness.whiteboard import Box
 from cdd_guidance.practices.clean_engineering.model.diagram.module_layout import MODULE_START_X, MODULE_START_Y, ModuleLayout
-from cdd_guidance.practices.clean_engineering.model.drawio.page.drawio_page import ClassDiagramPage, class_name_in
+from cdd_guidance.practices.clean_engineering.model.drawio.page.drawio_page import ClassDiagramPage, class_name_in, edge_kind
 from cdd_guidance.practices.clean_engineering.model.drawio.diagram_node import (
     DrawIOClass,
     DrawIOModule,
@@ -57,11 +60,15 @@ from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.clean_engineering.model.concepts import gather_concepts, with_concepts
 from harness.drawio import CellStyle, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
+from harness.guidance.kept_drawing import is_drawn_by_a_person
 from harness.guidance.practice_formats import Written
+from harness.guidance.rewritten_lines import RewrittenLines
 
 _EDGE_BASE_STYLE = 'edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;'
 EDGE_STYLES = {'inheritance': f'{_EDGE_BASE_STYLE}endArrow=block;endSize=16;endFill=0;', 'composition': f'{_EDGE_BASE_STYLE}startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;', 'aggregation': f'{_EDGE_BASE_STYLE}startArrow=diamondThin;startFill=0;startSize=14;endArrow=open;endSize=12;', 'association': f'{_EDGE_BASE_STYLE}endArrow=open;endSize=12;', 'dependency': f'{_EDGE_BASE_STYLE}dashed=1;endArrow=open;endSize=12;'}
 DEFAULT_EDGE_STYLE = EDGE_STYLES['association']
+# What an arrow's style says of its two ends and its dash, which draw the kind of relationship it is.
+_LINE_END_KEYS = ('startArrow', 'startFill', 'startSize', 'endArrow', 'endFill', 'endSize', 'dashed')
 UNMARKED_STYLE_KEY = 'unmarked'
 """An arrow's style lists, under this key, the properties it stands for that nobody wrote a relationship on, so reading
 the drawing back writes no `<< association >>` on them."""
@@ -332,6 +339,10 @@ class _ClassDiagramReader:
                 prop.arrow.derive()
 
 
+# The name and id of the one page a modules view is drawn on.
+MODULES_PAGE = ('Modules Context', 'modules-context')
+
+
 class _ModulesDiagramWriter(ModulesView):
     """Writes one modules-view diagram: top-level modules layered by dependency depth, path children nested inside."""
 
@@ -347,13 +358,14 @@ class _ModulesDiagramWriter(ModulesView):
         }
 
     def write(self) -> str:
-        previous_positions = _whole_page(self._kept).positions() if self._kept else {}
+        over = _page_drawn_over(self._kept, [MODULES_PAGE])
+        previous_positions = over[2].positions() if over else {}
         self._lay_out()
         mxfile = ET.Element('mxfile')
         mxfile.set('host', 'CleanEngineering.diagram.drawio')
         diagram = ET.SubElement(mxfile, 'diagram')
-        diagram.set('name', 'Modules Context')
-        diagram.set('id', 'modules-context')
+        diagram.set('name', MODULES_PAGE[0])
+        diagram.set('id', MODULES_PAGE[1])
         model_el = ET.SubElement(diagram, 'mxGraphModel')
         page_width = int(max(MODULES_PAGE_WIDTH, max((b.x + b.w for b in self._bounds.values()), default=MODULE_START_X) + MODULES_PAGE_MARGIN))
         page_height = int(max(MODULES_PAGE_HEIGHT, max((b.y + b.h for b in self._bounds.values()), default=MODULE_START_Y) + MODULES_PAGE_MARGIN))
@@ -404,6 +416,7 @@ class _ModulesDiagramWriter(ModulesView):
                 if dependency == module.path_parent or not source_id or not target_id:
                     continue
                 edge_number += 1
+                _drawn_between(f'dep-{edge_number}', self._cells.get(module.name), self._cells.get(dependency), 'dependency')
                 cell = ET.SubElement(root_el, 'mxCell', attrib={
                     'id': f'dep-{edge_number}', 'value': self._cells[module.name].dependency_labels.get(dependency, ''),
                     'style': MODULE_DEP_EDGE_STYLE, 'edge': '1',
@@ -418,6 +431,17 @@ class _ModulesDiagramWriter(ModulesView):
         self._parent_ids = {
             name: self._cell_ids[parent] if parent is not None else '1' for name, parent in layout.parent_of.items()
         }
+
+
+@dataclass(frozen=True)
+class HeldPage:
+    """What the page drawn over holds, each card under the id it has now: where each stands, the class each shows, each
+    arrow by its ends, and the highest number an arrow is called by. Empty when no page is drawn over."""
+
+    positions: Dict[str, Tuple[float, float]] = field(default_factory=dict)
+    edges: Dict[Tuple[str, str], ET.Element] = field(default_factory=dict)
+    names: Dict[str, str] = field(default_factory=dict)
+    last_number: int = 0
 
 
 class ClassDiagramWriter(ClassView):
@@ -447,21 +471,46 @@ class ClassDiagramWriter(ClassView):
         ET.indent(ET.ElementTree(mxfile), space='  ')
         return ET.tostring(mxfile, encoding='unicode', xml_declaration=False)
 
+    @property
+    def own_pages(self) -> List[Tuple[str, str]]:
+        """The name and id of each page a diagram on one page may be drawn on, as a drawing names it: the page named for
+        the one module it draws, as tools-model.drawio's "tools" page, then the page a render names for no module."""
+        named = [(module.name.strip(), f'page-{_cell_slug(module.name.strip())}') for module in self.named_modules]
+        return [*named[:len(named) == 1], self.single_page]
+
     def _write_single_page(self, mxfile: ET.Element) -> None:
-        graph = self._add_diagram_page(mxfile, *self.single_page)
-        page = self.page_type(self)
-        drawn = ClassDiagramPage(_whole_page(self.kept)) if self.kept else None
-        positions = drawn.page.positions() if drawn is not None else {}
-        previous_edges = drawn.edges_by_ends() if drawn is not None else {}
-        page.write(graph, positions, previous_edges)
+        over = _page_drawn_over(self.kept, self.own_pages)
+        graph = self._add_diagram_page(mxfile, *(over[:2] if over else self.single_page))
+        self.page_type(self).write(graph, self._held_by_ids_now(ClassDiagramPage(over[2]) if over else None))
 
     def _write_module_page(self, mxfile: ET.Element, module: Module) -> None:
         page_name = module.name.strip()
         graph = self._add_diagram_page(mxfile, page_name, f'page-{_cell_slug(page_name)}')
-        drawn = self.previous_pages.get(page_name)
-        positions = drawn.page.positions() if drawn is not None else {}
-        previous_edges = drawn.edges_by_ends() if drawn is not None else {}
-        self.page_type(self, module).write(graph, positions, previous_edges)
+        self.page_type(self, module).write(graph, self._held_by_ids_now(self.previous_pages.get(page_name)))
+
+    def _held_by_ids_now(self, drawn: Optional[ClassDiagramPage]) -> HeldPage:
+        """What drawn, the page drawn over, holds, each card under the id it has now: a card the drawing holds under another id, as a renamed class's card holds the id its old name
+        gave it, is found by the class's node (*DrawnPaths* ``held_id``), so it stays where it was and keeps its arrows'
+        routes; drawn again in its place, renaming the class with the most arrows on tools-model.drawio laid out its card
+        anew and routed its 23 arrows again, about 50 s (card 4dbe24d09be7). Empty for no page."""
+        if drawn is None:
+            return HeldPage()
+        now = self._ids_now_of_held()
+        positions = {now.get(cell, cell): place for cell, place in drawn.page.positions().items()}
+        edges = {(now.get(source, source), now.get(target, target)): edge for (source, target), edge in drawn.edges_by_ends().items()}
+        names = {now.get(cell, cell): name for cell, name in drawn.class_names.items()}
+        numbers = [int(cell.get('id')) for cell in drawn.cells if (cell.get('id') or '').isdigit()]
+        return HeldPage(positions, edges, names, max(numbers, default=0))
+
+    def _ids_now_of_held(self) -> Dict[str, str]:
+        """The id each card has now, by the id the drawing drawn over gives the same class's card when that differs; a
+        class read for no node, as one a person drew, keeps the id it has."""
+        now: Dict[str, str] = {}
+        for cell_id, oclass in self.classes_by_cell.items():
+            held = DrawnPaths.held_id(oclass.node_path) if oclass.node_path else None
+            if held and held != cell_id:
+                now[held] = cell_id
+        return now
 
     def _previous_pages(self) -> Dict[str, ClassDiagramPage]:
         """The pages of the diagram this render replaces, by name; none when it keeps no positions or the previous
@@ -487,11 +536,13 @@ class ClassDiagramWriter(ClassView):
 class ClassDiagramPageWriter(ClassViewPage):
     """One Draw.io page of a class diagram."""
 
-    def write(self, graph: ET.Element, positions: Dict[str, Tuple[float, float]], previous_edges: Dict[Tuple[str, str], ET.Element]) -> None:
+    def write(self, graph: ET.Element, held: HeldPage) -> None:
         """Place the cards, keeping any a person already placed (closing up the space between them when the render asks
         to), then draw arrows, keeping the routes already drawn."""
         root_el = _add_graph_root(graph)
-        cards, arrows = self.laid_out(positions)
+        cards, arrows = self.laid_out(held.positions)
+        arrows = [*arrows, *self._arrows_held_only(cards, arrows, held)]
+        previous_edges = held.edges
         if self._writer.kept and self._writer.channel.close_gaps and CardSpacing(list(cards.values()), arrows).close_gaps():
             # A card moved, so an arrow kept from the last drawing no longer meets it: every arrow is drawn again.
             previous_edges = {}
@@ -499,46 +550,105 @@ class ClassDiagramPageWriter(ClassViewPage):
         self.enclose(root_el, cards)
         for card in cards.values():
             card.append_to(root_el)
-        kept_pairs = self._copy_kept_edges(root_el, previous_edges)
+        kept_pairs = self._copy_kept_edges(root_el, cards, arrows, previous_edges)
+        self._note_arrows_gone(cards, arrows, held)
         new_arrows = [arrow for arrow in arrows if (arrow.source, arrow.target) not in kept_pairs]
-        kept_paths = [self._edge_waypoints(previous_edges[pair]) for pair in kept_pairs]
-        self._append_edges(root_el, cards, ArrowRouter(list(cards.values()), new_arrows, kept_paths=kept_paths).route())
+        if DrawnPaths.is_saying_ids_only():
+            # Made only for the ids of its cells and written nowhere: an arrow the drawing lacks gets its id unrouted,
+            # since routing the 44 arrows tools-model.drawio lacked took 65 s before an edit was answered (card 31d9b81ec20e).
+            self._append_edges(root_el, cards, new_arrows, held.last_number, anchored=False)
+        else:
+            kept_paths = [self._edge_waypoints(previous_edges[pair]) for pair in kept_pairs]
+            self._append_edges(root_el, cards, ArrowRouter(list(cards.values()), new_arrows, kept_paths=kept_paths).route(), held.last_number)
         graph.set('pageWidth', str(int(max((card.geometry.x + card.geometry.w for card in cards.values()), default=0) + PAGE_EDGE_ALLOWANCE)))
         graph.set('pageHeight', str(int(max((card.geometry.y + card.geometry.h for card in cards.values()), default=0) + PAGE_EDGE_ALLOWANCE)))
+
+    def _arrows_held_only(self, cards: Dict[str, DrawIOClass], arrows: List[DiagramArrow], held: HeldPage) -> List[DiagramArrow]:
+        """Each arrow an earlier render drew on held that its class still says though a render draws it no more: taken
+        off, the drawing would lose what the class still names. Another arrow tells a reader as much as it does, such as
+        a solid arrow the other way beside a dependency; or it names the operation that uses the other class, which a
+        render drew until 2026-12-06."""
+        drawn, said = {(arrow.source, arrow.target) for arrow in arrows}, self._arrows_said()
+        kept: List[DiagramArrow] = []
+        for pair, edge in held.edges.items():
+            if pair in drawn or is_drawn_by_a_person(edge.get('id', '')) or not all(end in cards for end in pair):
+                continue
+            words = edge.get('value', '')
+            if pair in said:
+                kept.append(said[pair])
+            elif _uses_in_operation(cards[pair[0]], words, held.names.get(pair[1], '')):
+                kept.append(DiagramArrow(*pair, edge_kind(edge.get('style', '')), words))
+        return kept
 
     def enclose(self, root_el: ET.Element, cards: Dict[str, DrawIOClass]) -> None:
         """Draw a cell round each group of the placed cards, such as a container round each module's cards; a page
         draws none by default."""
 
-    def _copy_kept_edges(self, root_el: ET.Element, previous_edges: Dict[Tuple[str, str], ET.Element]) -> set:
+    def _copy_kept_edges(self, root_el: ET.Element, cards: Dict[str, DrawIOClass], arrows: List[DiagramArrow], previous_edges: Dict[Tuple[str, str], ET.Element]) -> set:
+        """Copy each of arrows, the page's, that the drawing drawn over holds, its route as it was, joining the two cards
+        by the ids they have now, which a renamed class's card does not have on the drawing, and drawn as the model now
+        says it (``_drawn_as_now``), and saying the nodes it joins as an arrow routed anew does (``_drawn_between``): the
+        cells of a drawing before an edit are found by drawing the model over it, and a rename pairs each arrow by those
+        nodes (card 6c328cb97f39)."""
         kept_pairs: set[Tuple[str, str]] = set()
-        for source, target, _kind in self._writer.relationships:
-            existing = previous_edges.get((source, target))
+        for arrow in arrows:
+            existing = previous_edges.get((arrow.source, arrow.target))
             if existing is None:
                 continue
-            root_el.append(copy.deepcopy(existing))
-            kept_pairs.add((source, target))
+            kept = copy.deepcopy(existing)
+            kept.set('source', arrow.source)
+            kept.set('target', arrow.target)
+            if not is_drawn_by_a_person(kept.get('id', '')):
+                self._drawn_as_now(kept, arrow)
+            root_el.append(kept)
+            _drawn_between(existing.get('id', ''), cards.get(arrow.source), cards.get(arrow.target), arrow.kind)
+            kept_pairs.add((arrow.source, arrow.target))
         return kept_pairs
+
+    def _drawn_as_now(self, edge: ET.Element, arrow: DiagramArrow) -> None:
+        """Give edge, an arrow kept from the drawing, the words and the line ends of arrow, and the properties it stands
+        for that nobody wrote a relationship on, the rest of its style as it was: kept whole, 24 arrows of this
+        repository's class drawings said words or a relationship their classes no longer had (card 1d425694db9c)."""
+        edge.set('value', arrow.label)
+        style, now = edge.get('style', ''), EDGE_STYLES.get(arrow.kind, DEFAULT_EDGE_STYLE)
+        if edge_kind(style) != edge_kind(now):
+            style = _without_keys(style, _LINE_END_KEYS) + now.removeprefix(_EDGE_BASE_STYLE)
+        edge.set('style', f'{_without_keys(style, (UNMARKED_STYLE_KEY,))}{self._unmarked_style(arrow)}')
+
+    def _note_arrows_gone(self, cards: Dict[str, DrawIOClass], arrows: List[DiagramArrow], held: HeldPage) -> None:
+        """Note (*RewrittenLines*) each arrow an earlier render drew from one of the page's own cards to a class the card
+        relates to no more, so the save takes it off the drawing; an arrow a person drew stays. The class an arrow leads
+        to may be one the page draws no card for, such as a base in another module whose card an earlier render drew: it
+        is then found by the name its card shows, for an arrow numbered as a render numbers them alone."""
+        related = {(arrow.source, arrow.target) for arrow in arrows}
+        for (source, target), edge in held.edges.items():
+            if (source, target) in related or source not in cards or is_drawn_by_a_person(edge.get('id', '')):
+                continue
+            is_gone = edge.get('id', '').isdigit() and not (self.is_imported(source) or _names_class(cards[source], held.names.get(target, '')))
+            if target in cards or is_gone:
+                RewrittenLines.note(edge.get('id', ''))
 
     def _edge_waypoints(self, edge: ET.Element) -> List[Tuple[int, int]]:
         return [(int(float(point.get('x', 0))), int(float(point.get('y', 0)))) for point in edge.iter('mxPoint')]
 
-    def _append_edges(self, root_el: ET.Element, cards: Dict[str, DrawIOClass], routed: List[DiagramArrow]) -> None:
-        """Each routed arrow as an edge cell, numbered after the highest numeric id already on the page."""
+    def _append_edges(self, root_el: ET.Element, cards: Dict[str, DrawIOClass], routed: List[DiagramArrow], last_number: int, anchored: bool = True) -> None:
+        """Each routed arrow as an edge cell, numbered after the highest number on the page and after last_number, the
+        highest on the page drawn over: given the number of an arrow only that page holds, a new one was written in its
+        place, and the drawing lost the other (card 1d425694db9c). With anchored false, each arrow as an edge cell with
+        no route, its ends anchored at no side of either card."""
         used_ids = [int(cell.get('id')) for cell in root_el.iter('mxCell') if (cell.get('id') or '').isdigit()]
-        first_id = max(used_ids, default=len(cards) + 10) + 1
+        first_id = max(*used_ids, last_number) + 1
         for offset, arrow in enumerate(routed):
-            root_el.append(self._edge_cell(arrow, cards, str(first_id + offset)))
+            root_el.append(self._edge_cell(arrow, cards, str(first_id + offset), anchored))
 
-    def _edge_cell(self, arrow: DiagramArrow, cards: Dict[str, DrawIOClass], edge_id: str) -> ET.Element:
+    def _edge_cell(self, arrow: DiagramArrow, cards: Dict[str, DrawIOClass], edge_id: str, anchored: bool = True) -> ET.Element:
         style = EDGE_STYLES.get(arrow.kind, DEFAULT_EDGE_STYLE)
         if arrow.straight:
             style = style.replace('edgeStyle=orthogonalEdgeStyle;', 'edgeStyle=none;')
-        unmarked = self._writer.unmarked_properties.get((arrow.source, arrow.target))
-        if unmarked:
-            style = f"{style}{UNMARKED_STYLE_KEY}={','.join(unmarked)};"
+        _drawn_between(edge_id, cards.get(arrow.source), cards.get(arrow.target), arrow.kind)
+        style += self._unmarked_style(arrow)
         cell = ET.Element('mxCell', attrib={
-            'id': edge_id, 'value': arrow.label, 'style': self._anchored_style(style, arrow, cards), 'edge': '1',
+            'id': edge_id, 'value': arrow.label, 'style': self._anchored_style(style, arrow, cards) if anchored else style, 'edge': '1',
             'source': arrow.source, 'target': arrow.target, 'parent': '1',
         })
         geo = ET.SubElement(cell, 'mxGeometry', attrib={'relative': '1', 'as': 'geometry'})
@@ -548,6 +658,11 @@ class ClassDiagramPageWriter(ClassViewPage):
                 ET.SubElement(points, 'mxPoint', attrib={'x': str(x), 'y': str(y)})
         return cell
 
+    def _unmarked_style(self, arrow: DiagramArrow) -> str:
+        """What an arrow's style says of the properties it stands for that nobody wrote a relationship on; empty for none."""
+        unmarked = self._writer.unmarked_properties.get((arrow.source, arrow.target))
+        return f"{UNMARKED_STYLE_KEY}={','.join(unmarked)};" if unmarked else ''
+
     def _anchored_style(self, base_style: str, arrow: DiagramArrow, cards: Dict[str, DrawIOClass]) -> str:
         """The arrow's style plus its exit and entry points, as fractions of each card, so Draw.io keeps both ends put."""
         exit_x, exit_y, entry_x, entry_y = arrow.anchors_on(cards[arrow.source].geometry, cards[arrow.target].geometry)
@@ -555,6 +670,35 @@ class ClassDiagramPageWriter(ClassViewPage):
             f'{base_style}exitX={exit_x};exitY={exit_y};exitDx=0;exitDy=0;exitPerimeter=0;'
             f'entryX={entry_x};entryY={entry_y};entryDx=0;entryDy=0;entryPerimeter=0;'
         )
+
+
+def _drawn_between(edge_id: str, source: object, target: object, kind: str) -> None:
+    """Say that the edge edge_id draws an arrow of kind between the nodes source and target are drawn for, by their
+    paths (*DrawnPaths*); nothing when either is drawn for no node."""
+    ends = (getattr(source, 'node_path', ''), getattr(target, 'node_path', ''))
+    if all(ends):
+        DrawnPaths.drawn(edge_id, *ends, part=kind)
+
+
+def _names_class(oclass: OoadClass, name: str) -> bool:
+    """Whether oclass says it extends, holds or acts on the class called name."""
+    return _is_named(name, *oclass.bases, *(each.target for each in oclass.dependencies), *(prop.type_hint or '' for prop in oclass.properties))
+
+
+def _uses_in_operation(oclass: OoadClass, operation: str, name: str) -> bool:
+    """Whether the operation of oclass called operation takes, gives or calls the class called name."""
+    return any(_is_named(name, each.card_line, *each.callees) for each in oclass.operations if each.name == operation)
+
+
+def _is_named(name: str, *texts: str) -> bool:
+    """Whether one of texts holds the class name name as a word of its own."""
+    word = re.compile(rf'(?<!\w){re.escape(_plain_class_name(name))}(?!\w)')
+    return bool(name) and any(word.search(text) for text in texts)
+
+
+def _without_keys(style: str, keys: Tuple[str, ...]) -> str:
+    """style without the value it sets for each of keys."""
+    return ''.join(f'{part};' for part in style.split(';') if part and part.split('=', 1)[0] not in keys)
 
 
 def _set_graph_attrs(graph: ET.Element, page_width: int, page_height: int) -> None:
@@ -630,9 +774,25 @@ def _card_lines(section: str) -> List[str]:
     ]
 
 
-def _whole_page(text: str) -> DrawioPage:
-    """Every cell of the drawing text holds, read as one page; no cell for text that is not a drawing."""
+def _page_drawn_over(text: Optional[str], own: List[Tuple[str, str]]) -> Optional[Tuple[str, str, DrawioPage]]:
+    """The name, id and cells of the page of the drawing text that a diagram on one page is drawn on again: the first of
+    own, the names and ids of the pages it may be drawn on, that a page of text has by its name or its id, else the one
+    page text holds, whatever a person named it (under the last of own, the page a render names for no module, when
+    they named it nothing); none when text holds no drawing, or several pages none of which is named for it. Found by its name or id, never by its place among the pages: tools-model.drawio, holding a page an
+    earlier render left in front of its "tools" page, had every render drawn over that first page (card 738d3fbb5159)."""
+    if not text:
+        return None
     try:
-        return DrawioFile.from_text(text).whole
-    except UnreadableDrawio:
-        return DrawioFile().whole
+        document = ET.fromstring(text.strip())
+    except ET.ParseError:
+        return None
+    if document.tag == "mxGraphModel" and document.find("root") is not None:
+        return (*own[-1], DrawioPage("", document.find("root")))
+    pages = [page for page in document.findall("diagram") if page.find("mxGraphModel/root") is not None] if document.tag == "mxfile" else []
+    named = next((page for name, page_id in own for page in pages if page.get("name") == name or page.get("id") == page_id), None)
+    held = named if named is not None else (pages[0] if len(pages) == 1 else None)
+    if held is None:
+        return None
+    name = held.get("name") or ""
+    name_and_id = (name, held.get("id") or f"page-{_cell_slug(name)}") if name else own[-1]
+    return (*name_and_id, DrawioPage(name, held.find("mxGraphModel/root")))

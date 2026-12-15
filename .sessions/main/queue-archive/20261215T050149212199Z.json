@@ -1,0 +1,82 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:01:49.212199+00:00",
+  "prompts": [
+    {
+      "id": "1b8ed9bbf488",
+      "text": "[decision required] Part (b) of card fd5a40a82018; the Graph robot builds part (a), GraphReads.read_landed in harness/graph. Build LandedCommits in space/session (landed_commits.py): it sees HEAD move and calls read_landed in the background; start it through a SESSION_OPENING.follow_commits_in hook from HttpEndpoints.serve. Failing heavy spec first, landed_commits_heavy_spec.py, on a small throwaway repository: three commits, then the saved graph's manifest matches HEAD with no whole read. Write the heavy spec and see it fail once; do not run heavy specs after; list them for the end. Start after the Graph robot pushes part (a).",
+      "steps": [
+        {
+          "text": "Read how sessions open and warm and GraphReads.read_landed: STOPPED, card's premise is gone. Since 1935bd539 (19:01, card baf9af6cecfc) every session graph opens by names (SessionGraph._graph_made calls reads.open_names), saves no graph file and builds in no worker; read_landed returns at once on such a graph (`if self.opened_by_names`), and nothing in space/ uses open_saved or SeedGraph any more. A follower calling read_landed would do nothing, and the heavy spec would fail for the wrong reason (no graph.json is written). Handed back to the lead to decide: drop the card, or re-aim it (e.g. on HEAD move, read the names-opened graph's already-read files the commit changed).",
+          "state": "done"
+        },
+        {
+          "text": "Write landed_commits_heavy_spec.py on a throwaway repository with three commits, and see it fail once",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build LandedCommits in space/session/landed_commits.py: see HEAD move, call read_landed in the background",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Start it through SESSION_OPENING.follow_commits_in from HttpEndpoints.serve, with a unit spec of the follower",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Update module context, run touched unit specs once, commit own paths and report",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Should this card be dropped? Since commit 1935bd539 every session graph opens by names and saves no graph file, so the commit follower it asks for would have nothing to do.\n- read_landed (part a) returns at once on a graph opened by names, so the follower would be a background thread in every server that does no work.\n- The heavy spec waits for .sessions/main/graph.json to move to the new commit, but that file is no longer written, so it would fail whether the follower worked or not.\n- The problem it fixed (a saved graph 664 files behind, a new worktree reading 689 files) is gone: a new worktree's graph opens by names in about a second.\nChoices:\n1. Drop it, with part (a)'s follow-up cards f281bf2804de and cfb564413f07, since the saved-graph code they work on is due to be removed (recommended).\n2. Re-aim it: when HEAD moves, read again in the background the files the graph already read that the commit changed. Needs a Graph card first.\n3. Build it as written (not recommended).\nReferences: space/session/session_graph.py:226 (reads.open_names); harness/graph/graph_reads.py:1822 (opened_by_names early return); commits 1935bd539, a1ae6a30a.",
+          "state": "pending",
+          "title": "Drop this card now that session graphs open by names?"
+        }
+      ],
+      "is_done": false,
+      "robot": "Session",
+      "title": "Follow commits on main and catch the saved graph up"
+    }
+  ]
+}

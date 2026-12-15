@@ -202,7 +202,8 @@ export class CddConnection {
 
   private async start(): Promise<Session> {
     const { url, headers } = JSON.parse(await this.connectScriptOutput()) as Session
-    const opening: Session = { url, headers: { ...headers, 'mcp-protocol-version': PROTOCOL_VERSION } }
+    // Every call it sends is a view's, such as the Story editor's: the server keeps an edit it makes as a person's on a view.
+    const opening: Session = { url, headers: { ...headers, 'mcp-protocol-version': PROTOCOL_VERSION, 'X-CDD-View': 'true' } }
     const opened = await this.post(opening, { jsonrpc: '2.0', id: this.nextId++, method: 'initialize', params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'cdd-language-adapter', version: '1' } } })
     const sessionId = opened.headers.get(SESSION_HEADER)
     await opened.text()

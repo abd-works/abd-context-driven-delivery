@@ -142,7 +142,7 @@ The toolset a caller types. Create writes a path. Scan judges layout. Repair fix
 ## ClassDiagramWriter : ClassView
 
 Writes one class-view diagram as Draw.io pages: one page, or one page per module, each drawn by its `page_type`.
-
+------
 ----
 + write(): str
 + page_type: type[ClassDiagramPageWriter]
@@ -152,11 +152,26 @@ Writes one class-view diagram as Draw.io pages: one page, or one page per module
 
 One Draw.io page of a class diagram: its cards placed (keeping those a person placed), then the cells drawn round groups
 of them, then the cards, then the arrows routed around the cards.
-
+------
 ----
-+ write(graph: Element, positions: dict, previous_edges: dict): None
++ write(graph: Element, held: HeldPage): None
+	// held is the page drawn over: its cards keep their places and its arrows their routes; an arrow it holds that a class still says stays, though a new drawing would leave it out
+	// takes off each arrow a render drew from a card that says it no more; numbers each new arrow after the ones held
 + enclose(root_el: Element, cards: dict[str, DrawIOClass]): None
 	// a cell round each group of the placed cards, behind them; none by default
+
+## HeldPage
+
+What the page drawn over holds, each card under the id it has now. Empty when no page is drawn over.
+------
++ positions: dict[str, tuple]
++ edges: dict[tuple, Element]
+	// each arrow, by the cards it joins
++ names: dict[str, str]
+	// the class each card shows
++ last_number: int
+	// the highest number an arrow is called by
+----
 
 ## DrawioScanner
 

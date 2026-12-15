@@ -3,6 +3,8 @@
 // Fix and ✕ hide that failure through a value the board owns, the id of the queue failure it last handled.
 import { expect, test } from 'claude-code/testing'
 
+import { FIX_READ_MILLISECONDS } from './failure-client'
+
 const BAND = {
   plugin: 'cdd-board',
   component: 'AbovePrompt',
@@ -24,7 +26,7 @@ type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) 
 const QUEUE_FAILURE = {
   id: 3,
   failure: 'The queue did not change: no MCP server plugin:cdd:cdd',
-  context: 'Calling prompt-queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd',
+  context: 'Calling queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd',
 }
 
 /** A chat whose prompt queue holds a failure: every stored value in memory, kept under its plugin's name; the cdd
@@ -32,6 +34,8 @@ const QUEUE_FAILURE = {
 function chatWithQueueFailure(on: TestOn) {
   const stored: Record<string, { value: unknown; version: number }> = {
     'prompt-queue:failure': { value: QUEUE_FAILURE, version: 1 },
+    // The person opened the failure's message from its icon, so the line shows it.
+    'cdd-board:openedFailure': { value: QUEUE_FAILURE.failure, version: 1 },
   }
   const keyOf = (e: unknown) => {
     const { plugin, key } = e as { plugin: string; key: string }
@@ -107,6 +111,7 @@ test("a newer failure from the queue shows again after an older one was hidden",
   await pressed.press({ key: 'dismiss-failure' })
   await pressed.unmount()
   stored['prompt-queue:failure'] = { value: { ...QUEUE_FAILURE, id: 4, failure: 'Not sent: the chat is closed' }, version: 2 }
+  stored['cdd-board:openedFailure'] = { value: 'Not sent: the chat is closed', version: 2 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
   expect(await textOf(ui)).toContain('Not sent: the chat is closed')
@@ -120,10 +125,12 @@ const BOARD_FAILURE = {
 }
 
 /** A chat whose board shows its own failure; failure-fix.of answers each stage of stages in turn, the last for every
- * read after, and the clock runs each read at once. */
-function chatWithBoardFailure(on: TestOn, stages: object[]) {
+ * read after. The clock runs each read at once; with isClockHeld it ends no wait, and waits keeps each wait's length. */
+function chatWithBoardFailure(on: TestOn, stages: object[], isClockHeld = false) {
   const stored: Record<string, { value: unknown; version: number }> = {
     'cdd-board:failure': { value: BOARD_FAILURE, version: 1 },
+    // The person opened the failure's message from its icon, so the line shows it.
+    'cdd-board:openedFailure': { value: BOARD_FAILURE.failure, version: 1 },
   }
   const keyOf = (e: unknown) => {
     const { plugin, key } = e as { plugin: string; key: string }
@@ -139,7 +146,13 @@ function chatWithBoardFailure(on: TestOn, stages: object[]) {
     return { value: { content: [{ type: 'text', text: JSON.stringify({ failure: BOARD_FAILURE.failure, ...stage }) }], isError: false } }
   })
   on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' } }))
-  on('clock.after', () => new Promise(resolve => setTimeout(() => resolve({ value: undefined }), 1)))
+  const waits: number[] = []
+  on('clock.after', (_, e) => {
+    waits.push((e as { ms: number }).ms)
+    return new Promise(resolve => {
+      if (!isClockHeld) setTimeout(() => resolve({ value: undefined }), 1)
+    })
+  })
   on('clock.every', () => new Promise(() => undefined))
   on('state.get', (_, e) => ({ value: stored[keyOf(e)] ?? { value: undefined, version: 0 } }))
   on('state.set', (_, e) => {
@@ -148,8 +161,12 @@ function chatWithBoardFailure(on: TestOn, stages: object[]) {
     stored[key] = { value: (e as { value: unknown }).value, version }
     return { value: { isSet: true, version } }
   })
-  on('command.run', () => ({}))
-  return { stored, readCount: () => reads }
+  const ran: string[] = []
+  on('command.run', (_, e) => {
+    ran.push((e as { command: string }).command)
+    return {}
+  })
+  return { stored, ran, waits, readCount: () => reads }
 }
 
 async function readsMade(count: () => number, atLeast: number): Promise<void> {
@@ -196,8 +213,115 @@ test('the line stops reading the fix once the chat reports it fixed', async ($, 
   const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await pressed.press({ key: 'fix-failure' })
   await pressed.unmount()
-  await readsMade(readCount, 1)
+  await readsMade(readCount, 2)
   await new Promise(resolve => setTimeout(resolve, 100))
 
+  // One read as Fix is pressed, whether a chat fixes it already, and one after the fix is sent, then no more.
+  expect(readCount()).toBe(2)
+})
+
+// Card 43badf4aa4c8: the bar offered Fix on failures failure-fix.of reported fixing, with their cause, and each press
+// started a whole debug turn on a failure already being fixed.
+test("Fix on a failure a chat already reports fixing sends nothing to the chat, and shows it being fixed, with its cause", async ($, on) => {
+  const { ran, readCount } = chatWithBoardFailure(on, [FIXING])
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  await readsMade(readCount, 1)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(ran).toEqual([])
+  expect(await textOf(ui)).toContain(`Root cause: ${FIXING.root_cause}`)
+  expect(await ui.find({ type: 'Button', key: 'fix-failure' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('Fix on a failure whose fix a chat reported done sends it to the chat again, since it failed since', async ($, on) => {
+  const { ran, readCount } = chatWithBoardFailure(on, [RELOAD])
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  await readsMade(readCount, 1)
+
+  expect(ran).toEqual(['space-session-debug-session'])
+})
+
+test('a failure from the queue a chat reports fixing shows being fixed, with its cause and no Fix', async ($, on) => {
+  const { stored, readCount } = chatWithBoardFailure(on, [FIXING])
+  stored['cdd-board:failure'] = { value: null, version: 2 }
+  stored['prompt-queue:failure'] = { value: { ...QUEUE_FAILURE, failure: BOARD_FAILURE.failure }, version: 1 }
+
+  const first = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await first.unmount()
+  await readsMade(readCount, 1)
+  // Keeping the stage read draws the bar again, which the stored values held in memory here do not raise.
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(await textOf(ui)).toContain(`Root cause: ${FIXING.root_cause}`)
+  expect(await ui.find({ type: 'Button', key: 'fix-failure' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test("a failure from the queue the chat already reported fixed shows green, with no Fix to send it again", async ($, on) => {
+  const { stored, readCount } = chatWithBoardFailure(on, [RELOAD])
+  stored['cdd-board:failure'] = { value: null, version: 2 }
+  stored['prompt-queue:failure'] = { value: { ...QUEUE_FAILURE, failure: BOARD_FAILURE.failure }, version: 1 }
+
+  const first = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await first.unmount()
+  await readsMade(readCount, 1)
+  // Keeping the stage read draws the bar again, which the stored values held in memory here do not raise.
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(await textOf(ui)).toContain('Fixed by the chat: reload the page to get the fix.')
+  expect(await ui.find({ type: 'Button', key: 'fix-failure' })).toBeUndefined()
+  await ui.unmount()
+})
+
+// Reported 2026-12-14: the bar asked failure-fix.of on every draw while the queue's failure showed, about 530 times a
+// minute in a chat whose robots kept the bar drawing.
+test("drawing the bar again and again asks the server for a queue failure's fix once, not once a draw", async ($, on) => {
+  const { stored, readCount } = chatWithBoardFailure(on, [{ state: '', root_cause: '', note: '' }], true)
+  stored['cdd-board:failure'] = { value: null, version: 2 }
+  stored['prompt-queue:failure'] = { value: { ...QUEUE_FAILURE, failure: 'a failure drawn again and again' }, version: 1 }
+
+  for (let draw = 0; draw < 10; draw += 1) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await ui.unmount()
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+
   expect(readCount()).toBe(1)
+})
+
+test('a queue failure the chat reported fixed is asked about no more, however often the bar is drawn', async ($, on) => {
+  const { stored, readCount } = chatWithBoardFailure(on, [RELOAD])
+  stored['cdd-board:failure'] = { value: null, version: 2 }
+  stored['prompt-queue:failure'] = { value: { ...QUEUE_FAILURE, failure: 'a failure fixed and drawn again' }, version: 1 }
+
+  for (let draw = 0; draw < 10; draw += 1) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await ui.unmount()
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+
+  expect(readCount()).toBe(1)
+})
+
+test('a failure shown again while its fix is followed starts no second round of reads', async ($, on) => {
+  const { stored, waits } = chatWithBoardFailure(on, [FIXING], true)
+  const shownAgain = { value: { ...BOARD_FAILURE, failure: 'a failure shown again' }, version: 5 }
+
+  for (let shown = 0; shown < 3; shown += 1) {
+    stored['cdd-board:failure'] = shownAgain
+    stored['cdd-board:openedFailure'] = { value: 'a failure shown again', version: 5 }
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await ui.press({ key: 'fix-failure' })
+    await ui.unmount()
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+
+  expect(waits.filter(ms => ms === FIX_READ_MILLISECONDS)).toEqual([FIX_READ_MILLISECONDS])
 })

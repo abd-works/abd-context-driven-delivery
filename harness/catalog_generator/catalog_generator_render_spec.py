@@ -1,10 +1,9 @@
 """BDD specs for the catalog's pages: each practice, fidelity, action, and utility page, the hub, and the grids."""
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
 from expects import be_true, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.catalog_generator.catalog_generator import (
     ActionPage,
@@ -21,6 +20,7 @@ from harness.catalog_generator.git_citation import GitCitation
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.actions.diagnose.diagnose import Diagnose
 from tools.echo.echo import Echo
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO_URL = "https://github.com/org/repo"
 _REF = "abc123"
@@ -98,9 +98,15 @@ with description("a generated catalog"):
 
     with context("that has been rendered"):
         with before.all:
-            self.tmp = Path(tempfile.mkdtemp())
+            self.made_all = SPEC_FOLDERS.since()
+            self.tmp = Path(SPEC_FOLDERS.made())
             Catalog(CatalogProject(Path.cwd(), self.tmp), GitCitation(_REPO_URL, _REF))._render_catalog()
             self.index_html = (self.tmp / "index.html").read_text(encoding="utf-8")
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should put the CDD header above the practices on the hub board"):
             expect(self.index_html.find("context-driven-delivery") < self.index_html.find("stories")).to(be_true)

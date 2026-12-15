@@ -1,0 +1,740 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T18:14:01.598595+00:00",
+  "prompts": [
+    {
+      "id": "8821c7a75dd6",
+      "text": "Parts (b), (c), (d) and (e) of the design for waiting edits, after part (a), which card 9e638dacde0f ends with. (b) A file changed outside the session and by a tool is joined by lines, and where both changed the same words the chat is told once, with nothing written. (c) An old copy saved from an open editor takes out the tools' edits since it was opened: the chat is told once, naming every edit the save took out. (d) A drawing that cannot be written is drawn again from the model once it can be (DrawingMerge is left out, a change of its own). (e) A refresh runs beside edits without reading a file older than the graph. The design is harness/graph/.context/change-log-persistence-model.md. The order is what each prevents: (c) is the one that loses a tool's work with nobody told today, and (b) comes before it because (c) goes by the same texts.",
+      "steps": [
+        {
+          "text": "(b) Pushed, 72ae2cfbd: a file changed outside the session is joined with a tool's edit, line by line, so a description saved by hand just before a tool describes or removes the story is no longer written over. Where both changed one line the file keeps the person's words and waits, the screens show the edit, and the chat is told once. Also fixed: a failed write keeps its file's whole path, so graph.synch finds that it changed since. The person's server has it after its next restart. Model cards of the new classes come next, with (c).",
+          "state": "done"
+        },
+        {
+          "text": "(c) and the half-written rename, pushed, 4ae3fe97a. One edit's code files are written together or wait together: each is looked at for a conflict before the first is written, the chat is told once, naming the file in conflict and those that wait with it, and once it is settled all are written. An edit that also makes, moves or takes away code files is refused whole while one is in conflict. An edit that fails lets go of the files it had waiting. For a day the log keeps the lines each edit changed; when a saved old copy takes edits out of a file, the chat is told once for all files, with each call to make again, and the file stays as saved. Examples: code_written_together_spec.py, lines_of_edits_spec.py, edits_taken_out_spec.py, changed_outside_heavy_spec.py. The model cards of the new classes come after the next restart of the cdd server, with (d).",
+          "state": "done"
+        },
+        {
+          "text": "(d) Drawings, pushed, 4deb6d6d1 (model cards 6a3efc596): an edit drawn over a drawing a person changed keeps their words, colours, links, arrow ends and boxes taken off, in draw.io and whiteboard files. Words are joined line by line. Where both changed the same thing, the person's stays and the chat is told once, with both. The text each drawing was last drawn with is kept packed in the session's folder last-drawn, out of git; where it is not kept yet, a drawing changed by hand is refused as before. A full render still draws over a person's changes. Examples: drawing_merge_spec.py, drawing_changed_by_hand_spec.py, render_stamps_file_spec.py. A save made in the real draw.io editor was read right. The person's server has it after its next restart.",
+          "state": "done"
+        },
+        {
+          "text": "(e) Refresh beside edits, pushed, 49b2f4e3f: a graph.refresh while an edit's file waits never shows or writes old words. Two faults fixed, failing examples first: a read looked up the waiting text while the change log was changing it, and took the old file; and Windows gives a file a wrong name while a save replaces it, so a read missed the waiting text. A file both changed outside and held open is told once. Examples: hand_edit_kept_spec.py, whole_path_spec.py, files_waiting_spec.py, refresh_beside_edits_heavy_spec.py. The model cards of held_still and tried are still to be written.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Drawings and refreshes take part in waiting edits"
+    },
+    {
+      "id": "ff425e327432",
+      "text": "Split from 2463e4ae1aea. Turn an outline back into a plain scenario, in the scenarios file and the story test code. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "After card 934afc5ccc2b's check before a write. Find what already works: scenario.make_plain in the scenarios file, the Python, TypeScript and JavaScript story tests and a fresh read of the graph, each also as the first call of a fresh server. Only read so far, no file changed: Scenario.make_plain (stories/model/story_map.py, near line 2347) refuses an outline with examples left and a scenario that is no outline; the code side is examples_written_in_code, then parent.runs_lacking_put_in_code. One example covers it (every_fact_edits_spec.py, near line 105). An outline written in all three languages to try it on: \"Add some copies\" in fixtures/edited_bookshop.py. A session's graph opens by names only, so an edit that works after a whole read can fail as a first call.",
+          "state": "done"
+        },
+        {
+          "text": "Each fault found shown by a failing example, then fixed; pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Scenario back from outline"
+    },
+    {
+      "id": "874de10e2837",
+      "text": "Split from 3612f27dce87. An example table's columns: new, rename, move, remove, in the scenarios file and story test code. Failing spec first; each edit under its time target (5 s, batch 10 s). After the install.",
+      "steps": [
+        {
+          "text": "Find what the column tools write today (new, rename, move, remove), on an outline's table, a story's shared table and a table under a group: in the scenarios file, the Python, TypeScript and JavaScript story tests, and a fresh read of the graph",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "stories-acceptance-tests"
+            ]
+          }
+        },
+        {
+          "text": "Each missing or wrong column edit shown by a failing example, then written: a step's own table left alone, the cells and the steps that name the column kept in step, and what a story test still uses told; pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Example table column tools"
+    },
+    {
+      "id": "2ddc36cd2d89",
+      "text": "Split from 3612f27dce87. An example's links (demonstrates, retrievedUsing, refersTo) through link/unlink, and a step's domain term linked without retyping the step. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Find how a scenarios file, the story tests and the graph write an example's links (demonstrates, retrievedUsing, refersTo) and a step's linked terms today, and what link, unlink and relink do with each",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ]
+          }
+        },
+        {
+          "text": "Link, unlink and relink an example's class and the example a cell names, and a step's term without retyping the step: each shown by a failing example, then written; pushed (39dbb6720, 2192c0024, 982b6eece). Their spec (43 s) moved to the heavy tier as shared_example_edits_heavy_spec.py, pushed d5d3c6a05; step_terms_spec.py stays in the unit tier.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Example and step links"
+    },
+    {
+      "id": "d8a4494eed73",
+      "text": "Split from 3612f27dce87. Make a story test file for a story with none, and remove one; write an outline, a step keyword and an example value to the story test code. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "An edit of an outline's steps is written in all the scenarios a story test has for its examples, or in none, so graph.synch never takes a person's next steps out; a call wrapped over lines is read as one step, in Python and TypeScript. Failing example first, on a fresh server and on a read graph.",
+          "state": "done",
+          "title": "Outline steps are written in every scenario or none",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "step.remove names each line of a person's code it takes out of those scenarios, in Python, TypeScript and JavaScript, also for a chained And and for a comment above a step.",
+          "state": "done",
+          "title": "step.remove names the code it takes",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "An And or But step that is removed leaves the TypeScript and JavaScript story test, and the Python one at the first call; nothing is called written that is not.",
+          "state": "done",
+          "title": "A removed And or But step leaves the story test",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Pushed, 8164edddc: a story, scenario, outline, example or step renamed is written in its browser story test (*.story.ui.spec.ts), in a loop over the examples too. What puts a step or an example in there stays the person's, and waits and is told. A Background edit of the story is told in the answer (givens_not_run), with the line the test is set up on. Examples: typescript/browser_story_test_edits_spec.py.",
+          "state": "done",
+          "title": "Renames reach browser story tests",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Pushed, 8164edddc: a step nobody has written in a TypeScript or JavaScript story test is throw new Error(\"not implemented\"), also from scenario.new_step, step.new_continuation and scenario.new_example. The import is the project's own story-test library, written as the nearest story test writes it, else by the path to it. make_story_test where a person's file stands that writes no story is refused by name. Examples: typescript/story_test_made_spec.py.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "Story test file tools",
+      "is_open": true
+    },
+    {
+      "id": "92a30153e17a",
+      "text": "Split from 7313ca2356fd. module.new_module, module.remove, module.move_under, writing the module card, the modules drawing and the folders. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Design, settled by the lead 2026-12-15 (no wait for the judge, who reviews the finished card). The graph reads a module from its folder, so a move of the card alone is no move; ooad-class.move_to already works this way. (a) module.move_under moves the folder with everything in it and rewrites the imports. Every change is worked out before the first write. Refused, naming the file, with everything as it was: an import that cannot be rewritten, a target folder that exists, a file in the folder changed on disk since it was read. A file merely uncommitted moves as it stands, its text untouched. A write that fails half way puts back what was moved. (b) Links the graph holds are rewritten with the move: the dependencies other module cards write, the modules drawing, markdown links into the folder. Plain mentions of the old path in text or JSON are only listed in the answer, each with file and line. (c) Imports written as text are looked for too: importlib calls, module paths in strings and in pyproject; rewrite what is certain, list the rest, never pass one over without a word. (d) new_module: in a folder without a card write only the card; where a card exists refuse. (e) remove: refuse a folder that holds code, naming its files, and a module others depend on, naming them. (f) Use move_to's import rewriting (ClassMove, ClassReferences), no second one; build the folder move so module.rename can use it, but do that rename in 456322f0d755, not here. (g) Prove it on a small made-up project in the specs; never move a real module of this repository.",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first: a module added under another, removed, and moved under another, each in its card, its drawing, its folder and the graph, and each refusal of step 1, a write that fails half way among them",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "module.new_module, module.remove and module.move_under",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs once, commit only my paths, push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Module add, remove and move",
+      "is_open": true
+    },
+    {
+      "id": "456322f0d755",
+      "text": "Split from 7313ca2356fd. Package new, rename, move, remove, writing the module card, the modules drawing and the folders in code. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Settle the design in plain words. module.rename moves the folder to its new name beside where it is, with the same checks, rewriting and taking back as module.move_under; where the folder already has that name it writes the card alone. A package is a folder of code with no module card: it is added under a module or a package, renamed, moved and removed through the same folder move, and removed only when no code but an empty package file is in it.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "actions": [
+              "sketch"
+            ]
+          }
+        },
+        {
+          "text": "Failing examples first on the small made-up shop: module.rename, then each package tool, its refusals, the drawings, and a write that fails part way.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "module.rename and the package tools, built on the module move with no second folder move; aggregates and bounded contexts keep their own rename.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs once, commit only my paths, push.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Package tools"
+    },
+    {
+      "id": "1d425694db9c",
+      "text": "Split from d0fcc70b5ec0. Relationships (composition, aggregation, association, cardinality) and dependency arrows through link/unlink, on the card, drawio and whiteboard. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Find what each tool does today: the card and the code are written right, but for an arrow given other words to the same class; the draw.io drawing and the whiteboard kept an arrow's old kind and words, and kept an arrow whose relationship is gone",
+          "state": "done"
+        },
+        {
+          "text": "Count: 218 compositions, 171 associations, 12 aggregations, 699 dependency arrows on 59 cards; of the 624 arrows of this repository's 42 class drawings 24 join classes no longer related, 15 say old words, 9 are of the wrong kind",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples in class_parts_drawn_spec and class_facts_spec, then the fix in the two drawing writers and class_parts.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Touched specs and DDD's pass (24 files), one edit of each kind answers in 0.3 to 0.9 s, pushed",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Judge's verdict 2026-12-15, all three faults settled. 1) A relationship on a property the code shows by a getter is kept on its card alone, or refused before anything is written with no card (0ca934a9c). 2) Arrows drawn again: an arrow between two cards a render leaves as they are stays (ff5302922); one its class still names stays, one to another module's card goes only once the class names it no more (591d1379e, 0d7502a3f, 193115d1a). Checked at HEAD by drawing every class drawing of this repository again in memory: 2 arrows taken off, both rightly (AgentBdd extends Bdd now, not PracticeGuidance; CddArchitectureOverlay finds no practice with Ddd now); actions, ux, chat and session edits through the tools lose none. 3) The graph holds every operation of Session's card, and every edit draws them; the drawing on disk was from an older render, drawn again with render.render (77098e9f4).",
+          "state": "done",
+          "title": "Judge: arrows lost when drawn again, and silent blocked code"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class drawings",
+      "title": "Class relationship links"
+    },
+    {
+      "id": "41df9d427edb",
+      "text": "Split from d0fcc70b5ec0. Invariants on an operation or property: new, change, remove, on the card, drawio and whiteboard. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Find what each invariant tool does today on the card, the code, the draw.io drawing and the whiteboard, and count how many operations with invariants on their card are declared by code",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples for what is missing and used, then the fix",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs and DDD's of the same edits, time one edit of each kind, commit and push",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Judge's verdict 2026-12-15: passes on class cards, fails on the DDD domain model. domain-class.new_invariant, edit_invariant, remove_invariant and link on Credentials fail with \"AttributeError: 'NoneType' object has no attribute 'formats'\" and change no file. Cause: span_is_card in cdd_guidance/practices/ddd/model/building_blocks.py asks a class that has no practice yet. By the code, all 50 classes of that model.",
+          "state": "done",
+          "title": "Judge: invariants and links fail on every DDD class"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class drawings",
+      "title": "Invariant tools"
+    },
+    {
+      "id": "300fb6bcbc31",
+      "text": "Left from card baf9af6cecfc (one graph in the cdd server, names first, files read when a node is opened), which is closed at 8b01cf0a1.\n1) Two BDD failures in story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.py, which names-first broke:\n- \"A block edit of a realization ... | removes | context that an edit is withdrawn\": the graph does not place each node of both files as a fresh read of both does.\n- \"A practice that cannot write code yet fails loudly and keeps the change\": its context.move_before call on the realization fails. Its two examples fail; read the error text first.\n2) Delete the worker code nothing calls any more, with a decision record (harness/graph/.context/cdr/0008). Since 4759b6a34, GraphBuild.run always reads in the server. Still in the code: GraphBuild._run_apart, WorkerBuild, HeldAnswer, KeptWorkerProcess, harness/graph/graph_worker.py, IdleWorkers, warm_worker, catch_up, SessionGraph._worker_warmed, open_saved, SeedGraph, ViewsFirst, put-off reads, and their specs. Tell Story tests first: its memory watch and graph_worker_heavy_spec use them.\n3) Views that answer from names alone until they open what they show: ux.render_story_canvas, render.answer_board_comment, the e2e review story tree, a code format's model (practice_formats.py:853). Story tests takes session.area_nodes and a file's cross-file violations.\n4) Validate runs rules only on the files or nodes it names, and says \"checked at hardening\" for the rest. Renaming a common name (an epic, a class) searches the files' text first, then opens only the files that hold it: today an edit opens only its own node's files.\n5) Let go of files not used for a while; the 54 stories only story tests hold; graph.synch says which files it wrote; \"slow-call watch\" becomes \"server watch\" in the comments of graph_practices.py, graph_reads.py and put_off_reads.py.\n6) Openings over 0.5 s, at the bottom: Link Story To Its Acceptance Tests 0.9 s, space/kanban/board.py 0.6 to 0.8 s, load_scope.py up to 0.7 s.",
+      "steps": [
+        {
+          "text": "The first click on a story, scenario or epic answers at once. Pushed, 6411e07b9: graph.source took 4.0 s and 3.5 s on the two stories named, and takes under 0.05 s now; opening a story's branch takes 0.6 to 0.7 s, the read of its scenarios file. The source reads the node's own file alone, and no longer follows every link of the story map. It shows after a restart.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "A small folder costs nearly the same whatever is open already. Pushed, 3f60a8528 and 6835d5ce0: a folder's classes are listed from the text of its files when it is opened; opening space/repo beside harness/graph links 20 files where it linked 272, and takes 3.9 s where it took 16 to 18 s (2.4 s with nothing else open). The graph read folder by folder holds the same links as one read at once: compared on harness/graph, space/repo, harness/process and space/session, 64,000 code links and 30,000 spec links, none different. Examples: call_links_refresh_spec.py, observation_links_refresh_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "A yes-or-no field on ExplorerEntry, beside is_unread, in the answers of graph.explorer_branch and graph.explorer_trees: has_unread_links. True while an unread file could hold the other end of one of the node's links; false on a graph read whole, and for stories, scenarios and steps. Pushed by itself; examples in page_opened_by_names_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "No answer looks complete when it is not. Pushed, 20555c357 and 81caf2f6a: a class's own links are complete without opening the other file; a node says how many unread files name it; a measurement that waits for unread files says it is not measured yet; a module's count of importers follows the files read later; graph.return_nodes opens the files its paths or name ask for and names the rest; session.graph_trees names the files that still wait. With it, 0f8946145: a filter of formats alone keeps only nodes written in one of them, for the graph page. Examples: files_waiting_said_spec.py, formats_chosen_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "BDD's specs are listed from their description lines, the same way as the classes: 1,367 specs and 2,620 descriptions on this repository, after the opening, in the background read, or as BDD is opened; the opening itself reads none. Against a full read of the 1,366 code specs, 1,361 files give the same descriptions; in the other 5 (4 shared script files, 1 spec) a description shows once the file is read. Time and memory, before and after: the trees of a page opened once the specs are listed take 0.5 s and then 0.85 s to make and send, 0.4 MB and then 2.2 MB; about 12 MB more memory; each later call costs the same. Examples: specs_named_in_text_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Pushed, 9daeba10b. After a code file nobody had opened changed on disk, the next opening of the Graph app failed ('Location' object has no attribute 'start_line') and then kept the old names and lines. A file now passes for listed only once the graph holds its names. If one file cannot be listed, the others are, and the chat is told once which file and why; it is tried again at the next call. Also fixed: a graph opened by its names again had lost its class list. Examples for added, changed, moved, renamed and deleted files: page_opened_by_names_spec.py. It shows after a restart.",
+          "state": "done",
+          "title": "Judge: unread code files that changed were listed wrong"
+        },
+        {
+          "text": "Pushed, 0b67b901f: on a graph opened by names, opening an epic or sub-epic shows the stories only story tests hold under it (54 on this repository), reading those story tests alone, where they showed nowhere until something read their files (StoryTestsOffTheMap, StoryFolders.files_of_epic, StoriesReading.files_viewed). Its spec passes 7 of 7.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Graph by names: what is left after card baf9af6cecfc"
+    },
+    {
+      "id": "1e5640d04bbb",
+      "text": "Split from 5f6847ca70a3, whose new_class_after in code is done (4a7b2bf9e). module.new_class(name, description), and a new class in a code file that declares no class yet (new_class_after needs a class to stand beside). Failing spec first; each edit under its time target (5 s).",
+      "steps": [
+        {
+          "text": "Failing examples first: module.new_class adds a class in the module's code and on its model card; a class added to an empty code file",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build it on the code add of 4a7b2bf9e (CodeClass.declared_beside, ClassDeclarationLines)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs once; commit --only, push; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Add a class to a module or an empty code file"
+    },
+    {
+      "id": "e8ba6f4fecb3",
+      "text": "Left from cards 41d08e1e8288 and f0c75b025be9 (e1a02857a). ooad-class.rename_member leaves broken code in two cases. 1) A spec file that calls the renamed member is not changed, because an observation's link keeps no lines. 2) Line(price=3) keeps price when that dataclass field is renamed. Done looks like: both are rewritten with the member, or the rename is refused naming each place it cannot change, with every file as it was. Failing examples first in class_renamed_spec. For the Class tools robot, after 5a231ed08250.",
+      "steps": [
+        {
+          "text": "rename_member writes the new name in spec files (setups, observations, cleanups) and in arguments giving a dataclass's field by name, or refuses naming the line; failing examples first in class_renamed_spec; pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A member's types are imported with it, in new_member, edit_member and new_parameter, so the file still loads (26ea1e78eabe)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A class move rewrites every import of the class, TYPE_CHECKING and in functions too, and refuses or names what it cannot rewrite (d05cc860a82e, c8dec8aca500)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The stale data-bag fact, the wrong path in a refusal, and class headings that name their file; names unique among a class's members on rename (8cb825eafaa2, ad7bbd50c1de, 3d9b1ed796bd)",
+          "state": "done"
+        },
+        {
+          "text": "ooad-class.rename_member of PracticeGuidance.session_roots to session_folders (change 3643, commit f6996db23) took over 30 seconds, missed the caller at harness/graph/practice_reading.py:336 and the card at harness/guidance/.context/practice-guidance-model.md:131, and named neither. Replaces cards 9ea8faf8f592 and 6de79d12648d. Time went in _Expressions.typed_at (clean_engineering/reading/code_file.py:1122, from MemberAnswers._assigned_in_operations) and _Teardown._opens (bdd/model/graph_reading.py:666, from BddGraphReading.read_working_copy). Done: both places are written or named in the answer, and the same rename on a copy of this repository answers in a few seconds. Failing examples first. Looked into and left, as the lead agreed 2026-12-15: renaming PracticeGuidance.render takes about 46 s, because 196 files name a `render`. Ruling out from their text the 105 that cannot hold the class takes 1 s but made the rename no faster (56 to 64 s): about 160 files are still read (20 s), then 31 that declare the types (22 s), each linking again every file that names it. Only a read in harness/graph that takes a file's classes and types without linking its calls would cut it. No card and no change: so common a name is rare.",
+          "state": "done",
+          "title": "A member rename that takes over 30 seconds and misses a caller and a card",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "ooad-class.new_member of space/session/session-filter took over 30 s on the server of 01:11 (card c24a65e219df, folded in here). Timed at 8acc5e8a9 on a checkout of this repository: 3.9 s as the first call of a fresh server, 0.5 s the second time. Nothing more to change.",
+          "state": "done",
+          "title": "Adding a member answers well under 30 seconds",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Member rename reaches spec files and dataclass arguments"
+    },
+    {
+      "id": "1a9077e4d971",
+      "text": "Split from card 300fb6bcbc31. All fail on main without anybody's uncommitted work. For the five of part 2, see in git when each began to fail before changing anything there; if another robot's change did it, tell the lead, who passes it on.\n1) Two failures in story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.py, which the graph opened by names broke: \"A block edit of a realization ... | removes | context that an edit is withdrawn\" (the graph does not place each node of both files as a fresh read of both does), and \"A practice that cannot write code yet fails loudly and keeps the change\" (its context.move_before call on the realization fails; read the error text first).\n2) Five under story_tests/interact-with-generated-content-using-guidance-panel/: three in filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns (the rules of LERN's Domain tier are missing on Ticket in ticket.ts), and two in filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui (the connectors offered for operations lack invokedBy, and returns).\nThe Graph robot is changing cdd_guidance/practices/clean_engineering/reading/graph_reading.py, harness/graph/graph.py, graph_reads.py, practice_reading.py and BDD's graph_reading.py at the same time: keep changes there small, and push them.",
+      "steps": [
+        {
+          "text": "Run the seven failing examples and read why each fails. Found: the two of write-node-edit-to-code pass again since other pushes; two others failed there since 51c7a4834 (a renamed story moves its folder). Toggle overlays fails since 3d4f9391b, the connectors since 1935bd539.",
+          "state": "done"
+        },
+        {
+          "text": "Fix write-node-edit-to-code at its cause; a screen renamed on a graph opened by names left its view under LERN with the old name, fixed too; pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Fix the five of the guidance panel: after an overlay was chosen a page listed no class of any file; the connectors offered are those of the files read; pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "Seven story examples that fail on main pass again"
+    },
+    {
+      "id": "d016e32f384c",
+      "text": "Reported by the graph-ui chat on 2026-12-15, checked by the lead. The dev lane's server (port 47801, process 45232) still runs 659072877 from 2026-12-14 14:53, while ~/.cdd/dev/runtime.json has named a2de3baad of branch guided-guidance-builder since 08:40 on 2026-12-15. The Files app then fails in a worktree session: \"ToolNotEnrolled: ticket.files_under_workpath is not a tool the cdd server publishes\". ServedCheckout.pin (harness/mcp/mcp_daemon.py) writes the pin before it restarts the server, and ServersBehind.ensure (harness/mcp/servers_behind.py) asks only whether a server is alive, never whether it runs the code the lane names. So a restart that does not finish leaves the old server answering and nobody is told.\n\nFind why the restart at 08:40 did not finish, as far as the logs tell. Done looks like: a lane whose server runs other code than its runtime.json names is noticed at the next start or install, says so in plain words, and moves to the named code by the ordinary restart, which lets calls in hand finish; a restart that does not finish says so to whoever asked for it and in the server's log; a server on the named code, or one serving the checkout from disk, is left alone. Never restart a busy server over and over: one try for each pin, then tell. Failing example first.\n\nDo not touch either running lane. Their owners restart them.",
+      "steps": [
+        {
+          "text": "Find why the dev lane's restart at 08:40 did not finish: found, no restart was ever asked for. The worktree the lane last served was gone, so the stable server withdrew the dev lane's runtime.json at a routed call (server.log line 4181) and left its server running. The plain install of guided-guidance-builder (08:37:53 to 08:40:29) then took the lane as not installed, pinned a2de3baad (CddHome.install), and called ServedCheckout.ensure, which leaves any live server alone; it reported success.",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples, red on the old code: a lane whose server runs other code than its runtime.json names is restarted once; a failed restart is told and logged; a server on the named code or on a checkout from disk is left alone (servers_behind_spec, mcp_daemon_spec, connect_spec, server_lanes_spec)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Code and the module's context: NamedCode, ServersBehind.ensure and restart, ServedCheckout.ensure, LaneCallFailed, connect.py --start; touched unit specs pass",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Tried for real on a CDD home and port of its own: the call in hand finished, the lane moved once, a commit that does not start was tried once and told. Committed and pushed to main. Still to run: server_on_other_code_heavy_spec.py.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "CDD server",
+      "title": "A server that still runs old code is noticed and replaced"
+    },
+    {
+      "id": "fa6d7e4925af",
+      "text": "chat.check_in took 10 s and is still running; its limit is 10 s. What slowed it: it waited in ChatMailbox._sent_in. It passed this limit once since the cdd server started. It ran Python for 0.0 s of 10.0 s. Running beside it: chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), board.overview (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), server-health.report (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), server-health.report (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s). Its thread stood in: ChatMailbox._sent_in (harness/chat/chat.py:624) < ChatMailbox._forget_old_messages (harness/chat/chat.py:634) < ChatMailbox.take_ready (harness/chat/chat.py:597) < Chat._check_in (harness/chat/chat.py:419) < Chat.check_in (harness/chat/chat.py:411) < _OperationOnSubject._body.<locals>.on_subject (harness/agent_tools/agent_tools.py:908) < AgentTool.answer (harness/agent_tools/agent_tools.py:1079) < ProjectToolsets.answer (harness/mcp/mcp_server.py:570). Server process 49984. The limit is written in harness/mcp/server_watch.py, at harness/mcp/server-watch/answered, for dataset one-chat-call. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry. When the queue has an open card about slow calls, add this to it; make a card only when there is none, with about slow-calls, so the next cause finds it.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it, then fix it with a failing example first, naming the profile in the commit: chat.check_in took 10 s and is still running; its limit is 10 s. What slowed it: it waited in ChatMailbox._sent_in. It passed this limit once since the cdd server started. It ran Python for 0.0 s of 10.0 s. Running beside it: chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), board.overview (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), server-health.report (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), server-health.report (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s). Its thread stood in: ChatMailbox._sent_in (harness/chat/chat.py:624) < ChatMailbox._forget_old_messages (harness/chat/chat.py:634) < ChatMailbox.take_ready (harness/chat/chat.py:597) < Chat._check_in (harness/chat/chat.py:419) < Chat.check_in (harness/chat/chat.py:411) < _OperationOnSubject._body.<locals>.on_subject (harness/agent_tools/agent_tools.py:908) < AgentTool.answer (harness/agent_tools/agent_tools.py:1079) < ProjectToolsets.answer (harness/mcp/mcp_server.py:570). Server process 49984. The limit is written in harness/mcp/server_watch.py, at harness/mcp/server-watch/answered, for dataset one-chat-call. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry. When the queue has an open card about slow calls, add this to it; make a card only when there is none, with about slow-calls, so the next cause finds it.",
+          "state": "pending",
+          "title": "Over the limit: it waited in ChatMailbox._sent_in"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "Calls that take 10 seconds or more",
+      "about": "slow-calls"
+    }
+  ]
+}

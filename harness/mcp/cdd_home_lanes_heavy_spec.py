@@ -2,7 +2,6 @@
 publishes their mods as real files, which takes longer than a unit example may."""
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,9 +17,12 @@ from harness.mcp.cdd_home_checkout_examples import QUEUE_MOD, checkout_with_boar
 from harness.mcp.mcp_address import McpAddress
 from harness.mcp.mcp_server import McpChannelServer, McpHost
 from harness.mcp.server_lanes import ServerLanes
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STABLE_QUEUE = "export default { queue: true }\n"
 FEATURE_QUEUE = "export default { feature: true }\n"
+OLDER_FRONT_DOOR = "# the front door as an install copied it\n"
+CHECKOUT_FRONT_DOOR = "# the front door as the checkout holds it now\n"
 
 
 def restartable_toolsets(project: Path) -> SimpleNamespace:
@@ -35,10 +37,13 @@ class ServersSwapped:
     def swap_in_for_this_server(self) -> SimpleNamespace:
         return SimpleNamespace(ping=lambda: {"tools": 0, "exceptions": []})
 
+    def restart_answered(self) -> None:
+        pass
+
 
 with description("a cdd home's Claude Code plugins") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="home-"))
         self.home = CddHome(self.root / ".cdd")
 
     with after.each:
@@ -104,8 +109,17 @@ with description("a cdd home's Claude Code plugins") as self:
         with context("that the stable server restarts"):
             with before.each:
                 (self.home.marketplace.folder / "prompt-queue" / "hooks" / "register.tsx").write_text(FEATURE_QUEUE, encoding="utf-8")
+                self.home.front_door_script.write_text(OLDER_FRONT_DOOR, encoding="utf-8")
+                checkout_front_door = self.home.source / "harness" / "mcp" / self.home.front_door_script.name
+                checkout_front_door.parent.mkdir(parents=True, exist_ok=True)
+                checkout_front_door.write_text(CHECKOUT_FRONT_DOOR, encoding="utf-8")
                 self.lanes.stable.daemon.servers = ServersSwapped()
                 McpHost(restartable_toolsets(self.home.source), self.lanes, self.home).restart()
 
             with it("should publish the stable lane's own mods"):
                 expect(self.queue_of(self.home)).to(equal(STABLE_QUEUE))
+
+            # The front door is started again on the copy in the lane's home when it runs another one, so the restart
+            # takes the checkout's copy first and a change to the front door needs no install (card a917aab10e66).
+            with it("should take the checkout's front door code into the lane's home"):
+                expect(self.home.front_door_script.read_text(encoding="utf-8")).to(equal(CHECKOUT_FRONT_DOOR))

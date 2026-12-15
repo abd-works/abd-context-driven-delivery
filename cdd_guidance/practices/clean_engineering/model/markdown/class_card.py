@@ -7,10 +7,11 @@ members under its heading, read onto a class and written from one.
     	// a note on the property
     ----                                operations below
     + addLine(book: Book): Line
-    	-> Line.create                  a call the operation makes
     	// an invariant the operation keeps
+    	-> Line.create                  a call the operation makes
     - recalculate()                     a private operation, read as `_recalculate`
-    ---<<runs>>--> Git                  a dependency on another class
+    	---<<raises>>--> NoStock        a dependency on another class, written under the member that has it
+    ---<<runs>>--> Git                  a dependency of the whole class, below its members
 
 A card may instead gather its members into one section for each concept they serve: a `// Lines` comment at the start
 of a line, then that concept's properties and its operations, with no ``----`` between them.
@@ -22,7 +23,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import is_interface_name
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import marks_in, without_marks
@@ -31,6 +32,7 @@ from cdd_guidance.practices.clean_engineering.model.field_types import Relations
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.source_code import parse_arrow_line
+from harness.graph.heading_node_lines import HeadingNodeLines, without_blank_end
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
@@ -75,6 +77,73 @@ def _operation_in(line: str) -> Optional[Operation]:
     return operation
 
 
+def _operation_listed(line: str) -> Optional[Operation]:
+    """The operation a line of a card writes, as ``_operation_in`` reads it, which is written again without an
+    underscore when the card marks it private by its `- ` alone."""
+    operation = _operation_in(line)
+    if operation is not None:
+        operation.is_private_by_mark = operation.name.startswith("_") and re.search(rf"(?<!\w){re.escape(operation.name)}\s*\(", line) is None
+    return operation
+
+
+# The kinds of member a declaration names in braces, such as `{static} create(): Cart` or `count: int {property}`:
+# answered by the class, handed the class, shown as a property, setting one, or none of them.
+MEMBER_KINDS = ("static", "classmethod", "property", "setter", "instance")
+_KIND = re.compile(rf"\{{({'|'.join(MEMBER_KINDS)})\}}\s*")
+
+
+def kind_apart(declaration: str) -> tuple[str, str]:
+    """The kind declaration names in braces, wherever it writes it, and the declaration without it; no kind when it
+    names none."""
+    kinds = _KIND.findall(declaration)
+    return (kinds[0] if kinds else ""), _KIND.sub("", declaration).strip()
+
+
+def member_declared(declaration: str) -> "Property | Operation":
+    """The member declaration writes as a member line of a class card, such as `position: int` or `- _write(change:
+    NodeChange): None`, `+ ` before it unless it marks its access: an operation when its name is followed by its
+    parameters, else a property. A kind it names in braces (``MEMBER_KINDS``) is the member's: `{property}` makes it a
+    property, whether or not it writes brackets, and `{static}` or `{classmethod}` an operation the class answers. A
+    declaration that writes no member, or one of a kind it cannot be, is refused (*NoMemberWritten*)."""
+    kind, written = kind_apart(declaration)
+    private = written.startswith("private ")
+    if private:
+        written = written[len("private "):].strip()
+    line = written if written[:1] in ("+", "-", "#", "~") else f"{'-' if private else '+'} {written}"
+    member = _operation_in(line) if _OPERATION_LINE.match(line) else _property_in(line)
+    if member is None:
+        raise NoMemberWritten(declaration)
+    why = _not_of_kind(member, kind)
+    if why:
+        raise NoMemberWritten(declaration, why)
+    if kind == "property" and isinstance(member, Operation):
+        member = Property(member.name, type_hint=member.return_type)
+    member.is_static = kind in ("static", "classmethod")
+    member.is_private = private or line.startswith("- ")
+    return member
+
+
+def _not_of_kind(member: "Property | Operation", kind: str) -> str:
+    """Why member cannot be of kind; nothing when it can."""
+    if kind == "setter":
+        return "a setter is written by hand, beside the property it sets: add the property first, with {property}"
+    if kind == "classmethod" and isinstance(member, Property):
+        return "a class method is an operation, so write its parameters in brackets, as in `{classmethod} empty(): Cart`"
+    if kind == "property" and isinstance(member, Operation) and member.parameters:
+        return "a property takes no parameters, so write it as `name: type {property}`"
+    return ""
+
+
+class NoMemberWritten(ValueError):
+    """A declaration handed to a class's new member writes no member line a card reads, or a member of a kind it cannot
+    be (why), so nothing is put in."""
+
+    def __init__(self, declaration: str, why: str = "") -> None:
+        said = why or "such as `position: int` or `append(change: NodeChange): NodeChange`"
+        super().__init__(f"{declaration!r} declares no property or operation a class card reads{':' if why else ','} {said}")
+        self.declaration = declaration
+
+
 # The mark a card writes before an operation its class answers rather than its instances: `+ {static} create(...)`.
 _STATIC_MARK = re.compile(r"^\{static\}\s*")
 
@@ -91,25 +160,56 @@ class ClassCard:
     properties between ``------`` and ``----``, its operations below, each with the calls and notes written under it,
     the dependencies it names, and, under **Invariants**, the invariants no single member governs. A card that writes no constructor line (``writes_constructor``), as a DDD building
     block's, starts at ``------``. A card that divides only operations it has (``divides_no_operations`` false), as a
-    DDD building block's, writes no ``----`` under the properties of a class with none, as a value object is written."""
+    DDD building block's, writes no ``----`` under the properties of a class with none, as a value object is written. One
+    written for an edit of the card (``keeps_order``) writes the notes and calls under a member in the order they stand."""
 
-    def __init__(self, body_lines: List[str], writes_constructor: bool = True, divides_no_operations: bool = True) -> None:
+    def __init__(self, body_lines: List[str], writes_constructor: bool = True, divides_no_operations: bool = True, keeps_order: bool = False) -> None:
         self._lines = list(body_lines)
         self._writes_constructor = writes_constructor
         self._divides_no_operations = divides_no_operations
+        self._keeps_order = keeps_order
+        # The arrows of the class it writes that stand under a member, each as its line.
+        self._arrows_under: set[str] = set()
 
     ## reading
+
+    @property
+    def description_length(self) -> int:
+        """How many of the card's first lines its description is written on, as ``read_into`` reads its intent: every
+        line, paragraphs and `- ` bullets with the lines under them, up to the first that writes anything else, a
+        member's signature, a note, a ``------`` or ``----``, the **Invariants** list or a dependency; the blank lines
+        before that line counted, so what follows starts on it."""
+        for index, line in enumerate(self._lines):
+            if self._ends_description(line.strip()):
+                return index
+        return len(self._lines)
+
+    def _ends_description(self, stripped: str) -> bool:
+        """Whether a card's line, stripped, writes something other than its description."""
+        return bool(_SIGNATURE.match(stripped) or stripped.startswith(NOTE) or re.fullmatch(r"-{4,}", stripped)
+                    or stripped.lower().startswith(INVARIANTS_LIST.lower()) or Relationship.read_line(stripped))
 
     def read_into(self, oclass: OoadClass) -> None:
         """Read the card onto oclass: its intent, its constructor, its properties and operations, the dependencies it
         names, and the invariants its **Invariants** list names."""
         at = next((index for index, line in enumerate(self._lines) if line.strip().lower().startswith(INVARIANTS_LIST.lower())), len(self._lines))
-        oclass.invariants = [line.strip()[2:].strip() for line in self._lines[at + 1:] if line.strip().startswith("- ")]
-        text_lines, dependencies = Relationship.split_off(self._lines[:at])
+        # A card that writes the list above its members ends it where they begin; one that writes it below ends with it.
+        is_above = not any(line.strip() == PROPERTIES for line in self._lines[:at])
+        ends = next((index for index in range(at, len(self._lines)) if is_above and _opens_members(self._lines[index])), len(self._lines))
+        oclass.invariants = [line.strip()[2:].strip() for line in self._lines[at + 1:ends] if line.strip().startswith("- ")]
+        written = [*self._lines[:at], *self._lines[ends:]]
+        # An arrow with members below it keeps its place under the member above it, set in or not; the first one at the
+        # start of a line with none below it opens the dependencies that end the card.
+        members_end = max((index for index, line in enumerate(written) if line.startswith(("+ ", "- "))), default=-1)
+        last = next((index for index, line in enumerate(written) if index > members_end and Relationship.read_line(line) and not line[:1].isspace()), len(written))
+        text_lines = written[:last]
+        dependencies = Relationship.read_lines([*filter(Relationship.read_line, text_lines), *written[last:]])
         head, members = _split_once(r"(?m)^-{6}\s*$", "\n".join(text_lines))
-        intent, constructor_line, constructor_notes = self._read_head(head)
+        intent, constructor_line, constructor_notes, above_divider = self._read_head(head, oclass.name)
         oclass.intent = intent
-        if _concept_lines(members.splitlines()):
+        oclass.members_above_divider = above_divider
+        # A card that writes no `----` may list its operations among its properties: each line says which it is.
+        if _concept_lines(members.splitlines()) or not re.search(r"(?m)^\s*-{4}\s*$", members):
             properties, operations = self._read_sections(oclass, members)
         else:
             props_text, ops_text = _split_once(r"(?m)^-{4}\s*$", members)
@@ -121,17 +221,21 @@ class ClassCard:
         for relationship in dependencies:
             oclass.arrows.place(relationship)
 
-    def _read_head(self, head: str) -> Tuple[str, str, List[str]]:
-        """The card's intent, its constructor line, and the notes under the constructor, from the part above
-        ``------``. The intent is the class's language: its definition and the bullets of the terms it owns, which a
-        model card writes above the constructor, so a ``-`` bullet there is language, not a private member."""
+    def _read_head(self, head: str, class_name: str) -> Tuple[str, str, List[str], List[str]]:
+        """The card's intent, its constructor line, the notes under the constructor, and every other member line,
+        from the part above ``------``. The intent is the class's language: its definition and the bullets of the terms
+        it owns, which a model card writes above the constructor, so a ``-`` bullet there is language, not a private
+        member. Only a signature named after the class is its constructor; any other member line there, such as an
+        operation or a property of a card that writes no ``------``, or a factory beside the constructor, is no member,
+        and is kept to be reported, with the notes under it, since the card's members stand below ``------``."""
         intent_lines: List[str] = []
         notes: List[str] = []
+        above_divider: List[str] = []
         constructor_line = ""
-        seen_signature = False
+        under_constructor = seen_signature = False
         for line in head.splitlines():
             stripped = line.strip()
-            if stripped.startswith(NOTE) and seen_signature:
+            if stripped.startswith(NOTE) and under_constructor:
                 notes.append(stripped[2:].strip())
             if not stripped and not seen_signature:
                 intent_lines.append("")
@@ -139,10 +243,14 @@ class ClassCard:
                 continue
             if _SIGNATURE.match(stripped):
                 seen_signature = True
-                constructor_line = stripped
+                under_constructor = not constructor_line and _signature_name(stripped) == _class_word(class_name)
+                if under_constructor:
+                    constructor_line = stripped
+                else:
+                    above_divider.append(stripped)
             elif not seen_signature:
                 intent_lines.append(stripped)
-        return _paragraphs(intent_lines), constructor_line, notes
+        return _paragraphs(intent_lines), constructor_line, notes, above_divider
 
     def _constructors(self, constructor_line: str, notes: List[str]) -> List[Operation]:
         constructors = self._read_operations(constructor_line) if constructor_line else []
@@ -177,10 +285,12 @@ class ClassCard:
                 continue
             if not stripped or stripped.startswith("#"):
                 continue
+            if _takes_arrow(last, line):
+                continue
             if stripped.startswith((NOTE, CALL, "→")):
                 (_note_on_operation if isinstance(last, Operation) else _note_on_property)(last, stripped)
                 continue
-            last = _operation_in(stripped) if _OPERATION_LINE.match(stripped) else _property_in(stripped)
+            last = _operation_listed(stripped) if _OPERATION_LINE.match(stripped) else _property_in(stripped)
             if last is None:
                 continue
             if concept is not None:
@@ -194,6 +304,8 @@ class ClassCard:
         for line in text.splitlines():
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
+                continue
+            if _takes_arrow(props[-1] if props else None, line):
                 continue
             if stripped.startswith((NOTE, CALL)):
                 _note_on_property(props[-1] if props else None, stripped)
@@ -209,24 +321,27 @@ class ClassCard:
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
+            if _takes_arrow(ops[-1] if ops else None, line):
+                continue
             if stripped.startswith((NOTE, CALL, "→")):
                 _note_on_operation(ops[-1] if ops else None, stripped)
                 continue
-            operation = _operation_in(stripped)
+            operation = _operation_listed(stripped)
             if operation is not None:
                 ops.append(operation)
         return ops
 
-    ## writing
-
     def lines_of(self, oclass: OoadClass, properties: Optional[List[Property]] = None) -> List[str]:
         """oclass's members as the card writes them: properties, every one of oclass's when none are given."""
         constructors = [operation for operation in oclass.operations if _builds(oclass, operation)]
+        members = [*oclass.properties, *oclass.operations] if self._keeps_order else []
+        held = {item.line() for item in oclass.dependencies}
+        self._arrows_under = {mark for member in members for mark in member.marks_under if mark in held}
         lines: List[str] = []
         if self._writes_constructor:
             lines.append(public_line(_constructor_line(oclass, constructors)))
             for operation in constructors:
-                lines.extend(lines_under(operation.callees, operation.invariant_lines()))
+                lines.extend(self._lines_under(operation))
         lines.append(PROPERTIES)
         properties = oclass.properties if properties is None else properties
         if serves_several_concepts([*properties, *self._operations_of(oclass)]):
@@ -237,7 +352,7 @@ class ClassCard:
             if operations or self._divides_no_operations:
                 lines.append(OPERATIONS)
             lines.extend(operations)
-        lines.extend(line for item in oclass.dependencies for line in item.lines())
+        lines.extend(line for item in oclass.dependencies if item.line() not in self._arrows_under for line in item.lines())
         if oclass.invariants:
             lines.extend(["", INVARIANTS_LIST, ""])
             lines.extend(f"- {item}" for item in oclass.invariants)
@@ -245,12 +360,17 @@ class ClassCard:
 
     def property_lines(self, properties: List[Property]) -> List[str]:
         """Each property's line, with the calls and notes under it."""
-        return [line for prop in properties for line in (property_line(prop), *lines_under(prop.callees, prop.notes()))]
+        return [line for prop in properties for line in (property_line(prop), *self._lines_under(prop))]
 
     def operation_lines(self, oclass: OoadClass) -> List[str]:
         """Each of oclass's operations but its constructor, with the calls and invariants under it; an interface's
         private operations are no part of it."""
-        return [line for operation in self._operations_of(oclass) for line in _operation_lines(operation)]
+        return [line for operation in self._operations_of(oclass) for line in (operation_line(operation), *self._lines_under(operation))]
+
+    def _lines_under(self, member: "Property | Operation") -> List[str]:
+        if not self._keeps_order:
+            return member.card_notes
+        return [line for line in member_lines_under(member) if line.strip() in self._arrows_under or Relationship.read_line(line) is None]
 
     def section_lines(self, oclass: OoadClass, properties: List[Property]) -> List[str]:
         """The members gathered into one section for each concept, in the order the concepts first come: a `// concept`
@@ -262,7 +382,7 @@ class ClassCard:
             if concept is not None or index:
                 lines.extend(["", NOTE if concept is None else f"{NOTE} {concept.name}"])
             lines.extend(self.property_lines([member for member in members if isinstance(member, Property)]))
-            lines.extend(line for member in members if isinstance(member, Operation) for line in _operation_lines(member))
+            lines.extend(line for member in members if isinstance(member, Operation) for line in (operation_line(member), *self._lines_under(member)))
         return lines
 
     def _operations_of(self, oclass: OoadClass) -> List[Operation]:
@@ -272,9 +392,27 @@ class ClassCard:
                 if not (_builds(oclass, operation) or (is_interface_name(oclass.name) and operation.name.startswith("_")))]
 
 
-def _operation_lines(operation: Operation) -> List[str]:
-    """An operation's line, with the calls and invariants under it."""
-    return [public_line(operation.save()), *lines_under(operation.callees, operation.invariant_lines())]
+class ClassCardLines(HeadingNodeLines):
+    """The lines a class card is written on in a model document: its heading and the lines under it, as
+    *HeadingNodeLines* takes them, whose description is the whole part of the card its read takes as the class's
+    description (``ClassCard.description_length``), paragraphs and `- ` bullets with the lines under them, so an edit
+    of the description writes over every line a read gives it from, never only the paragraphs before the first bullet."""
+
+    def described(self, description: str) -> None:
+        """Write description in place of the card's description, every line after it as it was, such as the card's
+        members; no paragraph for an empty description."""
+        heading, *under = self.text
+        rest = under[ClassCard(under).description_length:]
+        paragraph = ["", *description.strip().splitlines()] if description.strip() else []
+        ending = [""] * (len(under) - len(without_blank_end(under)))
+        self._written_over([heading, *paragraph, *(["", *rest] if rest else ending)])
+
+    def _written_over(self, lines: List[str]) -> None:
+        """Write lines in place of the card's own, moving each member of the card by the lines put in or taken out above
+        it: its lines written over as one block would leave every member where it was (card e8ba6f4fecb3)."""
+        start, end = self._span
+        held, ending = self._file_lines, self._texts.new_line(self._path)
+        self.rewrite_file("".join([*held[: start - 1], *(f"{line}{ending}" for line in lines), *held[end:]]))
 
 
 def _paragraphs(lines: List[str]) -> str:
@@ -289,6 +427,17 @@ def property_line(prop: Property) -> str:
     kind = (prop.stereotype or "").lower()
     mark = f"<< {kind} >> " if kind in _RELATIONSHIP_KINDS else ""
     return public_line(f"{mark}{prop.save()}")
+
+
+def operation_line(operation: Operation) -> str:
+    """An operation as a card writes it, with `{static}` before the name of one its class answers rather than its
+    instances; one read from a card that marks it private by its `-` alone is written so again (`- words(): int`)."""
+    written = operation.save()
+    if operation.is_private_by_mark:
+        written = written.replace("- _", "- ", 1)
+    if not operation.is_static:
+        return public_line(written)
+    return f"- {{static}} {written[2:]}" if written.startswith("- ") else f"+ {{static}} {written}"
 
 
 def _builds(oclass: OoadClass, operation: Operation) -> bool:
@@ -308,9 +457,19 @@ def _constructor_line(oclass: OoadClass, constructors: List[Operation]) -> str:
     return f"{oclass.name}({params})"
 
 
-def lines_under(callees: List[str], notes: List[str]) -> List[str]:
-    """The calls and notes written under a member, indented."""
-    return [f"\t{CALL} {callee}" for callee in callees] + [f"\t{NOTE} {note}" for note in notes]
+def lines_under(callees: List[str], notes: List[str], order: Sequence[str] = ()) -> List[str]:
+    """The notes and calls written under a member, indented, notes first as the model files hold them; or in order, the
+    mark of each line a person wrote there, an arrow's being its whole line, with any more after them."""
+    left = {NOTE: list(notes), CALL: list(callees)}
+    written = [f"\t{mark} {left[mark].pop(0)}" if mark in left else f"\t{mark}" for mark in order if left.get(mark, True)]
+    return [*written, *(f"\t{mark} {each}" for mark, rest in left.items() for each in rest)]
+
+
+def member_lines_under(member: "Property | Operation") -> List[str]:
+    """The notes and calls under member, in the order its card writes them (``marks_under``), as an edit of the card
+    keeps them."""
+    notes = member.invariant_lines() if isinstance(member, Operation) else member.notes()
+    return lines_under(member.callees, notes, member.marks_under)
 
 
 def public_line(body: str) -> str:
@@ -343,14 +502,30 @@ def _concept_lines(lines: List[str]) -> set:
     }
 
 
+def _opens_members(line: str) -> bool:
+    """Whether line opens the part of a card that lists its members: its constructor's line, or the ``------``."""
+    return line.startswith("+ ") or line.strip() == PROPERTIES
+
+
+def _takes_arrow(member: "Property | Operation | None", line: str) -> bool:
+    """Whether line is an arrow to another class, which member, the one above it, keeps the place of among its notes and
+    calls; the class holds what it says (``ClassCard.read_into``)."""
+    arrow = Relationship.read_line(line)
+    if arrow is not None and member is not None:
+        member.marks_under.append(arrow.line())
+    return arrow is not None
+
+
 def _note_on_property(prop: Optional[Property], stripped: str) -> None:
     """A `//` note or `->` call written under the property above it."""
     if prop is None:
         return
     if stripped.startswith(NOTE):
         prop.take_note(stripped[2:])
+        prop.marks_under.append(NOTE)
     else:
         prop.callees.append(stripped[2:].strip())
+        prop.marks_under.append(CALL)
 
 
 def _note_on_operation(operation: Optional[Operation], stripped: str) -> None:
@@ -359,11 +534,13 @@ def _note_on_operation(operation: Optional[Operation], stripped: str) -> None:
         return
     if stripped.startswith(NOTE):
         operation.add_invariant(stripped[2:])
+        operation.marks_under.append(NOTE)
         return
     arrow = parse_arrow_line(stripped)
     callee = arrow[1] if arrow else stripped[2:].strip()
     if callee and callee not in operation.callees:
         operation.callees.append(callee)
+        operation.marks_under.append(CALL)
 
 
 def _split_once(separator: str, text: str) -> Tuple[str, str]:
@@ -376,6 +553,24 @@ def _split_once(separator: str, text: str) -> Tuple[str, str]:
 # parentheses (``- _build(…)``), or a bare call ``Name(…)`` / ``new Name(…)``. A ``- `` bullet of prose, such as a
 # term's language, is none of these.
 _SIGNATURE = re.compile(r"^(?:\+|-\s*_?\w+\(|(?:new\s+)?\w+\()")
+# The name a signature above ``------`` declares, after its access mark, ``new``, a ``{static}`` mark and any
+# ``<< >>`` mark: ``Cart`` in ``+ Cart(customer: Customer)`` and ``new Cart(…)``, ``load`` in ``+ load(id: str)``.
+_SIGNATURE_NAME = re.compile(r"^[+\-]?\s*(?:new\s+)?(?:\{static\}\s*)?(?:<<[^>]*>>\s*)?(_?\w+)")
+
+
+# A class named in a heading with the file it is written in, in brackets after it: `AdoptedCode (code_story_map.py)`.
+_BRACKETED_FILE = re.compile(r"\s+\([^)]*\)\s*$")
+
+
+def _class_word(heading_name: str) -> str:
+    """The class a heading names, without a trailing bracketed file, which the constructor is named after."""
+    return _BRACKETED_FILE.sub("", heading_name)
+
+
+def _signature_name(signature: str) -> str:
+    """The name the signature declares; empty when it names none."""
+    named = _SIGNATURE_NAME.match(signature)
+    return named.group(1) if named else ""
 _REFERENCE = re.compile(r"^-?\s*(?:→|->)?\s*([A-Za-z][\w ·]*?)\s*\(by\s+([A-Za-z_]\w*)\s*\)")
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")
 _REPOSITORY_OPERATIONS = re.compile(r"[/,]")

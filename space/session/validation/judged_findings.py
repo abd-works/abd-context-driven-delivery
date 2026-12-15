@@ -9,6 +9,7 @@ from pathlib import Path
 from harness.graph.location import Location
 from harness.graph.saved_graph import SavedGraph, SavedGraphOutdated, SavedJudgment, SavedNode
 from harness.graph.violation import UNKNOWN_LOCATION, FoundBy, FoundOn, Violation
+from harness.process.file_swap import FileSwap
 from space.session.validation.validation_judgment import JUDGMENT_SECTION, Judgment
 from space.session.validation.validation_report import ValidationReport
 
@@ -30,21 +31,26 @@ class JudgedFindings:
 
     @property
     def violations(self) -> list[Violation]:
-        """Each finding of the judgment, on its node when a node holds its line; none while the report has no judgment."""
+        """Each finding of the judgment, on its node when a node holds its line; none while the report has no judgment.
+        What was found is kept for the graph beside the report as it stands and the judgment it was found for
+        (*KeptJudgments*), so a board that asks every report on every call parses no saved graph again."""
         made_from = self._made_from
         if not made_from:
             return []
+        kept = KEPT_JUDGMENTS.of(self._report.saved_graph, made_from)
+        if kept is not None:
+            return kept
         beside = self._beside()
         if beside is None:
-            return [self._on(finding, None) for finding in self._findings]
+            return KEPT_JUDGMENTS.keep(self._report.saved_graph, made_from, [self._on(finding, None) for finding in self._findings])
         if beside.judgment.made_from == made_from:
-            return list(beside.judgment.violations)
+            return KEPT_JUDGMENTS.keep(self._report.saved_graph, made_from, list(beside.judgment.violations))
         nodes = self._nodes(beside)
         located = [(finding, self._holding(finding, nodes)) for finding in self._findings]
         violations = [self._on(finding, held) for finding, held in located]
         judged = [held[1] for _finding, held in located if held is not None]
         self._report.saved_graph.write_text(beside.with_judgment(SavedJudgment(made_from, violations), judged).text, encoding="utf-8")
-        return violations
+        return KEPT_JUDGMENTS.keep(self._report.saved_graph, made_from, violations)
 
     @property
     def _made_from(self) -> str:
@@ -108,3 +114,34 @@ class JudgedFindings:
             return finding
         node = held[1]
         return Violation(FoundBy(finding.rule, node.practice, FoundOn(node.node_id, f"{node.type} `{node.name}`")), finding.message, Location(finding.location, finding.line))
+
+
+class KeptJudgments:
+    """The judged violations of each report, kept for the version of the graph saved beside it (*FileSwap.version*:
+    its identity, last-written time and size) and the digest of the judgment they were found for. Every board call
+    asks each ticket's latest report whether its judgment fails, and parsing the saved graph for each held the
+    interpreter while every edit and check of the cdd server waited (card d81405192281); now the graph is parsed once
+    for each change of it or of the judgment."""
+
+    def __init__(self) -> None:
+        # Each saved graph's violations by its path: the graph's version and the judgment's digest they were found for.
+        self._kept: dict[Path, tuple[tuple[int, ...], str, list[Violation]]] = {}
+
+    def of(self, saved_graph: Path, made_from: str) -> list[Violation] | None:
+        """The violations kept for saved_graph as it stands and the judgment made_from; none when nothing is kept for
+        them."""
+        kept = self._kept.get(saved_graph)
+        if kept is None or kept[1] != made_from or kept[0] != FileSwap(saved_graph).version:
+            return None
+        return list(kept[2])
+
+    def keep(self, saved_graph: Path, made_from: str, violations: list[Violation]) -> list[Violation]:
+        """Keep violations for saved_graph as it stands now and the judgment made_from, and answer them."""
+        version = FileSwap(saved_graph).version
+        if version is not None:
+            self._kept[saved_graph] = (version, made_from, list(violations))
+        return violations
+
+
+# The one keeper of judged violations in this process.
+KEPT_JUDGMENTS = KeptJudgments()

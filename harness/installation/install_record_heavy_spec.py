@@ -4,7 +4,6 @@ import json
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -25,6 +24,7 @@ import harness.mcp.mcp_server  # noqa: F401 - registers the MCP server's install
 from harness.guidance.fixtures.agentic_ops.agentic_ops import SampleAgenticOps
 from harness.installation.install_record import InstallRecord
 from harness.mcp.spec_support import ThrowawayMachine
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # One whole install in a process of its own, as scripts/install.py runs it: the server channels registered, then every
 # toolset of the checkout installed into the folder named.
@@ -52,7 +52,7 @@ def _recorded(folder: Path) -> list[str]:
 
 def _new_project(spec) -> None:
     """A project folder of the spec's own, with an installer for its Claude Code and its Cursor folder."""
-    spec.project = Path(tempfile.mkdtemp(prefix="install-record-"))
+    spec.project = Path(SPEC_FOLDERS.made(prefix="install-record-"))
     spec.claude = Installer.create(ide="Claude", path=spec.project / ".claude", repo=_REPO_ROOT)
     spec.cursor = Installer.create(ide="Cursor", path=spec.project / ".cursor", repo=_REPO_ROOT)
 

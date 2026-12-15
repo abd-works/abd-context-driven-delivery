@@ -1,0 +1,25 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T20:13:12.060143+00:00",
+  "prompts": [
+    {
+      "id": "edc5aa3a515e",
+      "text": "DUMMY: Rename the Save again button",
+      "steps": [
+        {
+          "text": "Find every place the label shows",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Rename it to: (a) Redraw, (b) Save and redraw, (c) Refresh from files, or keep Save again?",
+          "state": "done"
+        },
+        {
+          "text": "Rename in the band and the board",
+          "state": "in_progress"
+        }
+      ],
+      "robot": "Sprocket"
+    }
+  ]
+}

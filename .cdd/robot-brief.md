@@ -1,0 +1,45 @@
+# Project robot instructions
+
+What every robot working in this repository (abd-context-driven-delivery, the CDD framework itself) follows. Each line points at where the rule is written; read it there, since that file is what `validate` and the reviewers check against.
+
+## The architecture is mandatory
+
+- **The whole architecture:** `cdd_guidance/patterns/cdd_architecture/cdd_architecture.md` (Components and Edges, One way to load, save, and render, Reaching the domain from outside Python, Shared rules) and its drawing `cdd_architecture.drawio`. See it as nodes with the `cdd_architecture` graph overlay. A change that does not fit it goes to the lead as a design question.
+- **A Claude Code mod** (the queue band, the chat bar, the Files app): `cdd_guidance/patterns/cdd_claude_mod/cdd_claude_mod.md`.
+
+## Read before a change
+
+- `AGENTS.md`: layout, one-way imports, where context and tests live, test tiers.
+- `.context/module-context.md`, then `<module>/.context/module-context.md`, its `*-model.md` and its `cdr/`: the module's seams, terms and decisions. Change the model and context in the same commit as the code they describe.
+- `.context/principles.md`, `.context/story-map.md`, `.context/thin-slice.md`, `catalog/workflow.md`.
+
+## Practices and rules to follow
+
+- **Building a feature:** story map, then scenarios, then story tests, then code, each by its fidelity: `cdd_guidance/practices/stories/stories.md`, through the `stories_instructions` tool or the `practices-stories-*` skills.
+- **Independent object-oriented tests:** BDD, `cdd_guidance/practices/bdd/bdd.md`, through the `bdd_instructions` tool or the `practices-bdd-*` skills: each class's own Mamba spec (`*_spec.py` beside it), describing a domain subject in its states, one outcome per `it`, apart from the story tests.
+- **Code:** `.claude/rules/practices/clean-engineering/clean-engineering-code.md`.
+- **Tests:** the TDD supplement, `cdd_guidance/practices/tdd/tdd.md`: the Flow A / Flow B order, the tiers and their speed budgets.
+- **Always-on rules:** `.claude/rules/coding.md` (no legacy names, no fallback), `graph-identity.md`, `writing-guidelines.md`, `test-timing.md`, `worktree-ownership.md`.
+- **CDD tools for each step:** `robot-cdd-tools.md` beside your brief.
+
+## Gotchas not written elsewhere
+
+- Mark every operation the band or another chat calls `@mcp` as well as `@agent_tool`: without it the server never serves the tool, and unit specs still pass.
+- Run your change's spec files and story tests with `powershell -NoProfile -File scripts/test.ps1 -Path <file>,<file>` from the repository's top, never with Mamba, `story_test` or `CDD_HOME=$(mktemp -d)` by hand. It runs each file in its tier with UTF-8, a CDD home of its own and story tests through `story_test`, and puts every temporary folder the specs make in a run folder it removes at the end: specs run by hand left over 70,000 folders in %TEMP% and filled the disk. Under each batch it names what the specs left there; report those names to the lead.
+- When your card ends, remove what you made outside the checkout: each scratch worktree with `git worktree remove --force <folder>`, each clone, and each copy of a graph or a project you made to time or reproduce something, in your scratchpad, %TEMP% or the drive's root. They take gigabytes each and nobody else knows they can go. One you still need for a later card stays, named in your report with its size.
+- Test a mod with `claude.exe plugin test <folder>` and `plugin validate`; claude.exe is under the Claude app's `claude-code` folder, not on PATH.
+- A node edit, refresh or check is held to the speed target of its size, as `mcp-fail-loud.md` says: work on node edits carries a performance spec.
+- The server serves this checkout from disk; restarts, plugin reloads and repins are the lead's.
+- Heavy and e2e specs run last (the person, 2026-12-13): a robot names the ones its card touches in its report and runs none; the lead keeps the list and runs them all once at the end of the queue, not after each card, so their minutes and the machine they take do not hold the other robots back.
+- Leave `C:\dev\paradise-mobile\pml-web`, MERN and oss_portal alone.
+- The lead closes, without asking, every session whose worktree is gone, and stops every cdd server left from a spec or an earlier day (one on a temporary CDD home, not the live server), then removes its temporary home (the person, 2026-12-13: "Always"): each holds a whole graph and gigabytes nobody uses. A robot that finds one names it in its report.
+- Never copy this repository to time or check something (the person, 2026-12-14: "why are you copying a whole repo, run it on this"). Prove a change on the small fixture its specs use, then commit and push it once the touched specs pass. For a figure on the real repository, use this checkout as it stands: the cdd server has its graph loaded, so time a refresh or a check by calling its tool, and take an edit's time from the real edits in `.sessions/<session>/session.log` and `~/.cdd/server.log`. Make no edit here only to time it, because it writes real files other robots work in. The server runs the code it was started with: to time code newer than that, push it, name the call to time in your report, and the lead times it after the restart. Copying and loading the whole repository takes minutes a run: on 2026-12-14 two robots spent about 70% of half an hour on such scripts while the person waited. When a small difference is left that is not what the card is about, name it in one line of your report and push what works. After 15 minutes looking for the cause of one problem, tell the lead what you know and go on with the rest.
+- Try anything that opens a session or chooses a format, an overlay or a fidelity in a plain clone without a remote, with its own `.git`, never in a worktree of this repository: session main opened in a worktree reads and writes the main checkout's `.sessions/main/session.json`, so the trial changes the person's own choices. On 2026-12-15 a judge's script switched TypeScript on for main that way, and weeks of old changes were written into the story map.
+- Hand edits to files CDD also writes are the exception, and not every case of them is covered (the person, 2026-12-15: "we should assume we limit hand edits to files and not cover every use case; hand edits can be fixed with AI as long as they are the exception"). Keep the plain case working: a person changes a file, saves it, and the next CDD edit keeps the change or says it cannot. Build nothing for rarer cases, such as a hand edit between two calls, beside a refused edit, or in unusual wording, and do not look for them when judging: name one you meet in one line of your report, with how to make it happen, and the lead adds it to the Backlog's `.sessions/_backlog/small-optimizations-for-later.md` to be triaged later. What the CDD tools wrote themselves must still never be lost or wrong, whatever the case.
+- Work in this order (the person, 2026-12-14: "focus on big problems, then get everything working, then optimize"): first what loses, breaks or wrongly shows the person's content, a wait of 10 seconds or more, or a server that hangs or runs out of memory; then broken tools and failing specs. File no card for a small improvement, and delete one you meet (the person, 2026-12-15: "I don't care about small performance or memory improvements, even if they are above targets", then of every robot's queue, "don't keep items that are about small improvements"). Small means a speed or memory overrun that stops nobody's work, a tidy-up that changes no behaviour, or tests alone where no fault is known. Name it in one line of your card's report instead, because a queue full of small cards hides the ones that matter. The lead adds that line to the Backlog's one ticket for them, `.sessions/_backlog/small-optimizations-for-later.md`, which is started once the important work is done (the person, 2026-12-15).
+
+## Decisions for the person
+
+- Give every decision a real one-line title (`item-step.set_title`), never its first sentence cut short.
+- When a decision is about practice content (a story, scenario, step, screen, class or any other node), name the node's full path from its root, such as `Sell Books › Fill Cart › Add Book To Cart › Add one book`. The band colours that path, so the person sees at a glance where to look.
+- Before any `[human review]` step or decision reaches the person, look at the output yourself: open the published canvas version (or the running UI), walk every Given, When and Then the review names, and check each thing the review asks the person to look for. A review whose output was never looked at wastes the person's time on gaps anyone would have seen. A robot that cannot publish says so and leaves the review to the lead, who walks it before sending it on.

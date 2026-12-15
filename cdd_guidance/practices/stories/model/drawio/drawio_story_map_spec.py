@@ -26,10 +26,16 @@ from cdd_guidance.practices.stories.model.drawio.nodes import (
     DrawIOEpic,
 )
 from harness.drawio import UnreadableDrawio
+from harness.graph.drawn_ids import DrawnPaths
 from harness.guidance.practice_formats import Written
 LEFT_MARGIN_X = DiagramEpic.left_margin
 SUBEPIC_DEPTH_GAP = DiagramEpic.depth_gap
 SUBEPIC_HEIGHT = DiagramEpic.bar_height
+
+
+def first_slug(story_map: StoryMap) -> str:
+    """The id the first top epic's header cell is drawn under: its slug."""
+    return story_map.epics[0].slug
 
 
 class DrawIOStoryMapFixture:
@@ -189,6 +195,25 @@ with description("a DrawIO Story Map") as self:
 
         with it("should place the story in its epic's column"):
             expect(self.stories).to(have_len(1))
+
+    # Card de297ab137fd: a thin slice's epic headers were drawn for no node, so a rename of an epic replayed into the
+    # thin slice's drawing could not tell which header it became (CellDrawnWithoutPath), and every synch failed.
+    with context("rendering the thin-slice view of epics read at their paths"):
+        with before.each:
+            self.source = DrawIOStoryMapFixture().with_4_epics_and_3_epics_and_1_story()
+            first = self.source.epics[0]
+            first.read_path = "epic-1"
+            first.epics[0].read_path = "epic-1/epic-1-1"
+            stories = {story.name: story for story in self.source.descendants.stories()}
+            self.source.increments.append(Increment("Increment A", 1, [stories["Story 1.1.1"]]))
+            with DrawnPaths.gathering() as self.keys:
+                self.source.save_thin_slice()
+
+        with it("should say each epic's header draws the epic at its path"):
+            expect(self.keys[first_slug(self.source)]).to(equal(("epic-1", "header")))
+
+        with it("should say each sub-epic's header draws the sub-epic at its path"):
+            expect(self.keys[self.source.epics[0].epics[0].cell_id]).to(equal(("epic-1/epic-1-1", "header")))
 
     with context("rendering the thin-slice view with a later increment that retires a story the first one delivers"):
         with before.each:
@@ -709,9 +734,16 @@ with description("a DrawIO Story Map drawn from the knowledge graph in a workspa
             from cdd_guidance.practices.stories.model.fixtures.shown_story_map import ShownStoryMap
 
             shown = ShownStoryMap()
+            self.shown_map = shown
             self.text = DrawIOStoryMap().render(shown.story_map, Written(folder=shown.root))
             self.links = _links_by_label(self.text)
             self.boxes = _boxes_by_label(self.text)
+
+        with after.all:
+            # Closed only when before.all made it, so a failing before.all shows its own error.
+            shown_map = getattr(self, "shown_map", None)
+            if shown_map is not None:
+                shown_map.close()
 
         # A story cell holds one link already, so each screen that shows the story is a cell of its own.
         with it("should draw a cell under a story for a screen that shows it, linked to the screen's prototype"):

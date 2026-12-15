@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T20:58:45.892676+00:00",
+  "prompts": [
+    {
+      "id": "e4d6d77f7965",
+      "text": "Let the lead keep a small card in sub-agent mode instead of every card needing a robot",
+      "steps": [
+        {
+          "text": "[human review] Decide: this changes the rule that every card has a robot before hand-out",
+          "state": "pending"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); Queue.hand_out",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from abc import ABC, abstractmethod
 from functools import cached_property
 from pathlib import Path
@@ -34,6 +33,7 @@ from space.kanban.board import (
 )
 from harness.graph.location import Location
 from harness.graph.violation import FoundBy, FoundOn, Violation
+from space.kanban.folder_stamps import FOLDER_STAMPS
 from space.kanban.report import Report, ReportFile
 from space.kanban.ticket_choices import TicketChoices
 from space.kanban.ticket_checkout import LeaveChoices, Leaving, TicketCheckout
@@ -41,7 +41,7 @@ from space.kanban.ticket_tree import NotAChildError, ParentLoopError, TicketTree
 from space.repo.repo import Branch
 from space.session import Session
 from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
-from space.session.session_log import LogLine
+from space.session.session_log import LogLine, LogReading
 from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields
 from space.session.files.file_comments import CommentSubject
@@ -129,9 +129,10 @@ class TicketPrompts:
 
     @property
     @data_field
-    def set_up_roots(self) -> str:
-        """Propose roots for the pieces the ticket works on, in every practice, and set them once the person confirms."""
-        return self._in_session(f"Set up the roots of ticket {self._ticket}'s session with session.set_up_roots")
+    def set_up_areas(self) -> str:
+        """Work out, from the repository's graph, the three areas of the ticket's session (the primary area of change,
+        the areas impacted and the areas depended on), and confirm them with the person."""
+        return self._in_session(f"Set up the areas of ticket {self._ticket}'s session with session.set_up_areas")
 
     @property
     @data_field
@@ -148,8 +149,9 @@ class TicketPrompts:
         return (
             f'Title this session "{name}". You are the chat of the session board\'s ticket {name}; work on that '
             f"ticket. First call sessions.switch with name {name}, so every tool works on its session, then read the "
-            "session's latest handoff. When the switch says the session's roots are unchecked, set them up with "
-            "session.set_up_roots before generating anything, so they cover exactly the pieces the ticket works on."
+            "session's latest handoff. When the switch says the session has no primary area of change, set up its "
+            "areas with session.set_up_areas before generating anything, from the repository's graph, and confirm "
+            "them with the person."
         )
 
     @property
@@ -229,7 +231,8 @@ class TicketCheckoutTools:
     @agent_tool
     @noSessionLog
     def activate(self) -> Ticket:
-        """Open ticket in its own worktree, where its own chat works on it: the worktree it has, else a new one on its own branch, made when missing, after the session folders not yet committed are committed on main and pushed. A closed ticket reopens first, as moving it out of Complete does: its folder back among the open sessions, on the stage it was closed from. Sessions open only from main: the chat that asks keeps its own session, the repository's own folder stays on main, and nothing is left or moved."""
+        """Open ticket in its own worktree, where its own chat works on it: the worktree it has, else a new one on its own branch, made when missing, after the session folders not yet committed are committed on main and pushed. A closed ticket reopens first, as moving it out of Complete does: its folder back among the open sessions, on the stage it was closed from. Sessions open only from main: the chat that asks keeps its own session, the repository's own folder stays on main, and nothing is left or moved; its record is written with its own branch and worktree. A ticket whose branch is not its own, such as the branch named as it that another ticket's record names, is refused with TicketBranchNotOwnedError before anything changes, naming the record to set right and the value to set there."""
+        self.checkout.refuse_unowned_branch()
         opened = self.moves.reopened()
         opened.checkout.open()
         opened.forget_reads()
@@ -350,11 +353,13 @@ class TicketEnding:
     @agent_tool
     @noSessionLog
     def close(self, leaving: list[str] | None = None) -> Ticket:
-        """Close ticket: leaving names what to do with its work first, and the close does only that (handoff, commit, push, merge, delete_branch, delete_worktree; any other is refused with UnknownLeavingStepError, before anything changes), its work committed where it is and its branch merged before anything is removed or moved, so a merge git refuses, or a worktree a running program holds open, stops the close with ticket still open, and a ticket with an open child is refused with ParentMovesWithChildrenError before anything changes, since a parent moves only with its children; then its session ends, its record folder moves to _complete/ with the work the merge brought beside it, that move is committed on main and pushed, and it shows in Complete; a worktree deleted without a commit goes as it is, and the closed ticket's dropped_work names the files whose uncommitted work went with it. The repository's own folder stays on main, and what is uncommitted there is never committed for a ticket that has its own worktree: a merge that would run over it is refused with EditsInTheWayOfMergeError before anything changes."""
+        """Close ticket: leaving names what to do with its work first, and the close does only that (handoff, commit, push, merge, delete_branch, delete_worktree; any other is refused with UnknownLeavingStepError, before anything changes), its work committed where it is and its branch merged before anything is removed or moved, so a merge git refuses, or a worktree a running program holds open, stops the close with ticket still open, and a ticket with an open child is refused with ParentMovesWithChildrenError before anything changes, since a parent moves only with its children; then its session ends, its record folder moves to _complete/ with the work the merge brought beside it, that move is committed on main and pushed, and it shows in Complete; a worktree deleted without a commit goes as it is, and the closed ticket's dropped_work names the files whose uncommitted work went with it. The repository's own folder stays on main, and what is uncommitted there is never committed for a ticket that has its own worktree: a merge that would run over it is refused with EditsInTheWayOfMergeError before anything changes. A ticket whose branch is not its own, such as one another ticket's record names or two records name, is refused with TicketBranchNotOwnedError before anything changes, naming why, so it never commits, pushes, merges or deletes another ticket's work; so is one whose own worktree has another branch out, or none, as while a rebase runs, with TicketWorktreeAstrayError, naming what is there."""
         self._refuse_main("close")
         self.tree.refuse_closing_before_children()
         chosen = Leaving(leaving or [])
         checkout = self.checkout
+        checkout.refuse_unowned_branch()
+        checkout.refuse_worktree_astray()
         checkout.refuse_edits_merge_would_overwrite(chosen)
         checkout.write_handoff(chosen)
         # The work is saved and the branch merged while the ticket still has its worktree and its open session, so a
@@ -370,6 +375,7 @@ class TicketEnding:
         self.board.sessions.saves.now(f"sessions: close {self.name}")
         return closed.in_answer()
 
+    @long_call
     @mcp
     @agent_tool
     @noSessionLog
@@ -382,6 +388,7 @@ class TicketEnding:
         self.board.sessions.saves.now(f"sessions: archive {self.name}")
         return archived.in_answer()
 
+    @long_call
     @mcp
     @agent_tool
     @noSessionLog
@@ -682,14 +689,22 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
 
     @property
     def last_activity(self) -> str:
-        entries = self._session.log.entries
-        return entries[-1].time if entries else ""
+        """The time of the last line of its session's log, as the board's reading of it keeps it."""
+        return self._session.log.reading.last_time
 
     @property
     @data_field
     def worktree(self) -> str:
         """The folder of the ticket's own worktree, where its chat works; empty while it has none."""
         return self.checkout.worktree
+
+    @property
+    @data_field
+    def branch_refused(self) -> str:
+        """Why the ticket may not act on the branch it would work on, shown on its card: another ticket's record names
+        that branch, or two records do, so it has no worktree, and opening or closing it is refused until the records
+        are set right; empty while its branch is its own."""
+        return self.checkout.branch_refused
 
     @property
     @data_field
@@ -717,7 +732,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @data_field
     def prompts(self) -> TicketPrompts:
         """What the ticket asks its chat to do for it, worded here beside the tools they name: split it, write its
-        handoff, set up its roots, close its session, and start as its new chat."""
+        handoff, set up its areas, close its session, and start as its new chat."""
         return TicketPrompts(self)
 
     @property
@@ -1048,41 +1063,33 @@ class TicketWork:
         self._read: list[FidelityProgress] | None = None
         # The enabled part of that reading, with the reading it was picked from.
         self._enabled: tuple[list[FidelityProgress], list[FidelityProgress]] | None = None
-        # Its session's log entries as last read; none until asked for, and none again once a line is written.
+        # Its session's log as last read, its lines and where each verb and word stands among them; none until asked
+        # for, and none again once a line is written.
+        self._reading: LogReading | None = None
+        # Those lines, taken from the reading once.
         self._entries: list[LogLine] | None = None
-        # The entries naming each fidelity name its stages require, by that name, with the entries they were taken from.
-        self._by_fidelity_name: tuple[list[LogLine], dict[str, list[tuple[int, LogLine]]]] | None = None
+
+    @property
+    def reading(self) -> LogReading:
+        """Its session's log, read once with its progress, so its stage and its progress read the same lines."""
+        if self._reading is None:
+            self._reading = self._ticket.session.log.reading
+        return self._reading
 
     @property
     def entries(self) -> list[LogLine]:
-        """Its session's log entries, read once with its progress, so its stage and its progress read the same lines."""
+        """Its session's log entries, as ``reading`` found them."""
         if self._entries is None:
-            self._entries = self._ticket.session.log.entries
+            self._entries = self.reading.lines
         return self._entries
 
     def naming(self, fidelity: FidelityGuidance) -> list[tuple[int, LogLine]]:
-        """Each entry naming fidelity and its practice, with its place among the entries, in log order: the entries are
-        sorted by the fidelity names they hold in one pass over the log, so each fidelity's progress reads only its own
-        lines, never the whole log (#159)."""
+        """Each entry naming fidelity and its practice, with its place among the entries, in log order: the log keeps
+        where each fidelity's name stands among its lines, so each fidelity's progress reads only its own lines, never
+        the whole log (#159, #208)."""
         entries = self.entries
-        if self._by_fidelity_name is None or self._by_fidelity_name[0] is not entries:
-            self._by_fidelity_name = (entries, self._sorted_by_fidelity_name(entries))
-        return [(index, entry) for index, entry in self._by_fidelity_name[1].get(fidelity.name, []) if entry.names(fidelity)]
-
-    def _sorted_by_fidelity_name(self, entries: list[LogLine]) -> dict[str, list[tuple[int, LogLine]]]:
-        names = {required.fidelity.name for required in self._required}
-        by_name: dict[str, list[tuple[int, LogLine]]] = {}
-        if not names:
-            return by_name
-        # A line that holds none of the names anywhere in its text cannot hold one as a word, so it is passed over
-        # without splitting its words: most of a long log is other work (#159).
-        holds_a_name = re.compile("|".join(re.escape(name) for name in names)).search
-        for index, entry in enumerate(entries):
-            if not holds_a_name(entry.written):
-                continue
-            for name in entry.word_set & names:
-                by_name.setdefault(name, []).append((index, entry))
-        return by_name
+        named = ((place, entries[place]) for place in self.reading.places_holding(fidelity.name))
+        return [(place, entry) for place, entry in named if entry.names(fidelity)]
 
     @cached_property
     def _required(self) -> list[RequiredFidelity]:
@@ -1111,13 +1118,13 @@ class TicketWork:
         """The stage of the fidelity the latest generate or validate line names, when that line came after the ticket's
         latest move; none when no such work followed it. Read from the log and the fidelities the session works on
         alone, never their progress, so placing a card in its column reads no validation report."""
-        entries = self.entries
-        moves = [index for index, entry in enumerate(entries) if entry.verb == MOVED_INTO]
-        since = entries[moves[-1] + 1:] if moves else entries
+        reading, entries = self.reading, self.entries
+        moves = reading.places_of_verb(MOVED_INTO)
+        since = moves[-1] + 1 if moves else 0
+        work = sorted(place for verb in (_generate(), _validate()) for place in reading.places_of_verb(verb) if place >= since)
         worked = [required for required in self._required if required.is_enabled]
-        for entry in reversed(since):
-            if entry.verb not in (_generate(), _validate()):
-                continue
+        for place in reversed(work):
+            entry = entries[place]
             stage = next((required.stage for required in worked if entry.names(required.fidelity)), None)
             if stage is not None:
                 return stage
@@ -1163,6 +1170,7 @@ class TicketWork:
         """Write line to the ticket's session log; its progress is read from the log again next time it is asked for."""
         self._ticket.session.log.record(line)
         self._read = None
+        self._reading = None
         self._entries = None
         self._ticket.forget_reads()
 
@@ -1489,10 +1497,10 @@ class FidelityProgress(Work):
 
     def _gone_named_files(self, answers: FidelityAnswers, latest: ReportFile) -> str:
         """The files latest's violations name that are no longer there, joined: the names are kept with the report's
-        version, since reading them opens the saved graph, and only whether each is still there is asked on each read."""
+        version, since reading them opens the saved graph, and whether each is still there is asked of its folder on
+        each read, looking for the file only once the folder changed (*FolderStamps*)."""
         named = answers.answer(NAMED_FILES, latest.version, latest.named_files)
-        root = self._ticket.session.repo.root
-        return "|".join(path for path in named if not (root / path).exists())
+        return "|".join(FOLDER_STAMPS.gone(self._ticket.session.repo.root, named))
 
     @cached_property
     def _latest_read(self) -> Report:

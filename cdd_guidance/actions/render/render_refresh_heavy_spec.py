@@ -135,7 +135,7 @@ with description("a render and a validate called through a cdd server, on a sess
         expect(self.saved_after_calls).to(equal(True))
 
     with it("should log no rebuild of the whole graph"):
-        expect([line for line in self.logged_after_calls.splitlines() if "rebuilt the whole graph" in line]).to(be_empty)
+        expect([line for line in self.logged_after_calls.splitlines() if "opened the graph again" in line]).to(be_empty)
 
     with it("should read again only the files the calls name, leaving a code file changed on disk as the graph read it"):
         expect(self.held_after_calls).to(be_empty)

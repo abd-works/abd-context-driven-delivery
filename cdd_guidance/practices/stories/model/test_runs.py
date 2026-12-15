@@ -61,9 +61,9 @@ class TestRuns:
 
     def _forget(self) -> None:
         """Drop the runs and results read before, with their edges."""
-        held = {id(node) for kind in TEST_RUN_TYPES for node in self._part.nodes(kind)}
+        held = [node for kind in TEST_RUN_TYPES for node in self._part.nodes(kind)]
         if held:
-            self._part.edge_index.drop(lambda edge: id(edge.parent) in held or id(edge.child) in held)
+            self._part.edge_index.drop_touching(held)
             self._part.drop(held)
 
     def _steps_by_place(self) -> dict[str, Node]:

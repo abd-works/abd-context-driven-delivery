@@ -11,7 +11,6 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
         sys.path.insert(0, _p)
 
 import shutil
-import tempfile
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
@@ -20,6 +19,7 @@ from cdd_guidance.actions.generate.generate import Generate
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.agent_tools.tool_call import ToolCall
+from harness.installation.context_config import ContextConfig
 from harness.guidance.fixtures.sample_tool.sample_tool_host import (
     SamplePracticeGuidance,
 )
@@ -27,6 +27,7 @@ from harness.mcp.mcp_server import ProjectToolsets
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ThrowawayProject
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session can overlay
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _made_for(project):
@@ -45,6 +46,12 @@ def _logged_verbs(project):
     return [line.split(" ")[1] for line in log.read_text(encoding="utf-8").splitlines() if len(line.split(" ")) > 1]
 
 
+def _write_story_map(project):
+    story_map = project / ".context" / "story-map.md"
+    story_map.parent.mkdir(exist_ok=True)
+    story_map.write_text("# (E) Sell Books\n\n## (E) Take Orders\n\n### (S) Customer --> Place Order\n", encoding="utf-8")
+
+
 def _generate_line(project):
     log = project / ".sessions" / "alpha" / "session.log"
     lines = log.read_text(encoding="utf-8").splitlines()
@@ -53,11 +60,15 @@ def _generate_line(project):
 
 with description("a generate action on practice guidance") as self:
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.throwaway = ThrowawayProject()
         self.action = Generate()
 
     with after.each:
         self.throwaway.close()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     # Satisfy names this step after asking for validate; a step that expands to nothing leaves the agent no fixes to apply.
     with context("whose fixes step is expanded"):
@@ -85,7 +96,7 @@ with description("a generate action on practice guidance") as self:
 
     with context("with no named session on the project"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="generate-"))
             (self.project / ".git").mkdir()
             self.action = _made_for(self.project)
 
@@ -98,7 +109,7 @@ with description("a generate action on practice guidance") as self:
 
     with context("with a session open"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="generate-"))
             (self.project / ".git").mkdir()
             sessions = Sessions(self.project)
             sessions.opened.open(sessions.create("alpha", self.project), "")
@@ -125,11 +136,11 @@ with description("a generate action on practice guidance") as self:
 
         # A Claude Design canvas is made by the rules of story_canvas.md and claude_design.md: an agent handed only their
         # path in a step misses every one of them, and the greybox shell's template teaches the wrong artifact.
-        with context("that generates the UX mockup in the claude_design format"):
+        with context("that generates the UX mockup in the claude_artifact format, drawn as the design canvas"):
             with before.each:
                 ux = Sessions(self.project).current().practice("ux")
                 mockup = ux.of_fidelity(ux.fidelities.called("mockup"))
-                mockup.choose_formats(["claude_design"], True)
+                mockup.choose_formats(["claude_artifact"], True)
                 mockup.choose_formats(["html"], False)
                 self.prose = _expanded_generate(_made_for(self.project), {"guidance": ["ux-mockup"]}).instructions
 
@@ -144,7 +155,7 @@ with description("a generate action on practice guidance") as self:
                 expect(self.prose).not_to(contain("AI mockup template (Story Demo shell)"))
 
             with it("should save the canvas in the UX practice's root"):
-                expect(self.prose).to(contain(f"claude_design: {self.project.resolve().as_posix()}/ux/design-canvas/{{version}}/project/canvas.json"))
+                expect(self.prose).to(contain(f"claude_artifact: {self.project.resolve().as_posix()}/ux/design-canvas/{{version}}/project/canvas.json"))
 
         with context("that generates the UX mockup in the html format"):
             with it("should give the greybox shell's template"):
@@ -156,7 +167,7 @@ with description("a generate action on practice guidance") as self:
         with context("that generates two fidelities TDD supplements"):
             # One project for every example: the generate takes most of an example's time budget.
             with before.all:
-                self.supplements_project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+                self.supplements_project = Path(SPEC_FOLDERS.made(prefix="generate-"))
                 (self.supplements_project / ".git").mkdir()
                 sessions = Sessions(self.supplements_project)
                 sessions.opened.open(sessions.create("alpha", self.supplements_project), "")
@@ -203,7 +214,7 @@ with description("a generate action on practice guidance") as self:
         with context("that generates acceptance tests in each code language"):
             # One project for every example: each generate takes most of an example's time budget.
             with before.all:
-                self.languages_project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+                self.languages_project = Path(SPEC_FOLDERS.made(prefix="generate-"))
                 (self.languages_project / ".git").mkdir()
                 sessions = Sessions(self.languages_project)
                 sessions.opened.open(sessions.create("alpha", self.languages_project), "")
@@ -233,13 +244,13 @@ with description("a generate action on practice guidance") as self:
                 prose = _expanded_generate(self.action, {"guidance": "stories-scenarios"}).instructions
                 expect(prose).not_to(contain("on its board in Claude"))
 
-        # Seen 2026-11-17: a session overlaying a pattern, whose roots name harness/**/.context, failed Generate while
-        # recording the pattern in that path taken as a folder.
+        # Seen 2026-11-17: a session overlaying a pattern, whose practice folder names harness/**/.context, failed
+        # Generate while recording the pattern in that path taken as a folder.
         with context("that overlays a pattern, its fidelity writing under a folder pattern with a wildcard"):
             with before.each:
+                ContextConfig(self.project).update(practice_folders={"stories": "harness/**/.context"})
                 session = Sessions(self.project).current()
                 session.choose_overlays(["lern_domain_driven"])
-                session.practice("stories").choose_root("harness/**/.context")
 
             with it("should still answer, leaving the patterns of that folder to the agent"):
                 prose = _expanded_generate(_made_for(self.project), {"guidance": ["stories-story-map"]}).instructions
@@ -288,6 +299,39 @@ with description("a generate action on practice guidance") as self:
             with it("should say where the listed practice writes"):
                 expect(self.reply).to(contain(f"- stories: {self.project.resolve().as_posix()}/tests"))
 
+            with it("should name no area, since the session has none"):
+                expect(self.reply).not_to(contain("The session's areas"))
+
+        # A session narrowed to its areas lists, checks and validates those files alone, so an agent not told of them
+        # writes a file the session then leaves out.
+        with context("that an agent runs in a session with a story and the code it uses in its areas"):
+            with before.all:
+                self.areas_project = ThrowawayProject()
+                _write_story_map(self.areas_project.root)
+                (self.areas_project.root / "shop").mkdir()
+                (self.areas_project.root / "shop" / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
+                session = Sessions(self.areas_project.root).current()
+                session.add_to_area("primary_area_of_change", "stories", ["sell-books/take-orders"])
+                session.add_to_area("areas_depended_on", "clean_engineering", ["shop/cart"])
+                server = ProjectToolsets(project=self.areas_project.root)
+                server.start((ToolsetReference.parsed("cdd_guidance.actions.generate.generate:Generate"),))
+                self.areas_reply = server.invoke("generate.generate", {"guidance": "stories-story-map"})
+
+            with after.all:
+                self.areas_project.close()
+
+            with it("should name the primary area of change as where the work is written"):
+                expect(self.areas_reply).to(contain("- Primary area of change, where the work is written: stories `sell-books/take-orders`"))
+
+            with it("should name the area depended on as what the primary area uses"):
+                expect(self.areas_reply).to(contain("- Areas depended on, which the primary area uses: clean_engineering `shop/cart`"))
+
+            with it("should leave out the area that holds nothing"):
+                expect(self.areas_reply).not_to(contain("- Areas impacted"))
+
+            with it("should say to put a node written outside the areas in one"):
+                expect(self.areas_reply).to(contain("put it in one with `session.add_to_area`"))
+
         with context("that a command names the session it is for"):
             with before.each:
                 other = self.project / ".sessions" / "beta"
@@ -330,14 +374,14 @@ with description("a generate action on practice guidance") as self:
         with context("that generates BDD development for a module the session writes its specs under"):
             # One project for both examples: the generate takes most of an example's time budget.
             with before.all:
-                self.tiers_project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+                self.tiers_project = Path(SPEC_FOLDERS.made(prefix="generate-"))
                 (self.tiers_project / ".git").mkdir()
                 sessions = Sessions(self.tiers_project)
                 sessions.opened.open(sessions.create("alpha", self.tiers_project), "")
                 (self.tiers_project / "shop" / ".context").mkdir(parents=True)
                 (self.tiers_project / "shop" / ".context" / "module-context.md").write_text("# shop\n", encoding="utf-8")
+                ContextConfig(self.tiers_project).update(practice_folders={"bdd": "shop"})
                 self.session = Sessions(self.tiers_project).current()
-                self.session.practice("bdd").guidance.fidelities.called("development").session_output.choose_root("shop")
                 self.prose = _expanded_generate(_made_for(self.tiers_project), {"guidance": ["bdd-development"]}).instructions
 
             with after.all:

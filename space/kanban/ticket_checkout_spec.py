@@ -18,6 +18,7 @@ with description("the worktrees and branches a checkout's sessions list") as sel
         self.listed = self.world.sessions.worktrees
         # Listed before the ticket changes git, as a board read does just before a person activates or closes it.
         self.listed.branch_names()
+        self.listed.of_branch_named(CHECKOUT_FLOW.name)
 
     with after.each:
         _TIER.close(self.world)
@@ -27,7 +28,7 @@ with description("the worktrees and branches a checkout's sessions list") as sel
             self.world.Ticket.load(CHECKOUT_FLOW.name).activate()
 
         with it("should list the ticket's new worktree"):
-            expect(self.listed.of_branch(CHECKOUT_FLOW.name)).not_to(be_none)
+            expect(self.listed.of_branch_named(CHECKOUT_FLOW.name)).not_to(be_none)
 
         with it("should list the ticket's new branch"):
             expect(self.listed.branch_names()).to(contain(CHECKOUT_FLOW.name))
@@ -39,7 +40,7 @@ with description("the worktrees and branches a checkout's sessions list") as sel
             self.world.Ticket.load(CHECKOUT_FLOW.name).archive()
 
         with it("should list no worktree for the ticket's branch"):
-            expect(self.listed.of_branch(CHECKOUT_FLOW.name)).to(be_none)
+            expect(self.listed.of_branch_named(CHECKOUT_FLOW.name)).to(be_none)
 
     with context("right after an activated ticket is closed with its branch deleted"):
         with before.each:

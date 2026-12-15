@@ -2,7 +2,6 @@
 the scenario's Whens and what its steps bound, and its repositories file the in-memory repositories, or the fixtures
 build stops and names what is missing."""
 
-import tempfile
 from pathlib import Path
 
 from mamba import description, context, it, before, after
@@ -13,6 +12,7 @@ from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_des
     StoryRuntimeContract,
     StoryRuntimeMissing,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def write(root: Path, path: str, text: str) -> None:
@@ -25,7 +25,7 @@ REPOSITORIES = "export function domainRepositories() { return {}; }\n"
 
 with description("the story runtime contract of the LERN canvas fixtures") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
         self.contract = StoryRuntimeContract(self.root)
 

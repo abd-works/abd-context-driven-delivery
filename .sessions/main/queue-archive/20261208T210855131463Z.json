@@ -1,0 +1,29 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:08:55.131463+00:00",
+  "prompts": [
+    {
+      "id": "59c729cfa5b6",
+      "text": "[decision required] Graph: an example cell that links another table's example (example-cells-link-the-examples-they-name) becomes an edge the explorer follows; an epic's shared examples file (pml-web choose_lines.examples.md) is read into the graph so its examples have paths; and Examples rows ending in an id comment still read as example nodes (from Quill's report on 61ad1a496db4)",
+      "steps": [
+        {
+          "text": "Id comments: fixed by migrating, not by reading marks again: scripts/drop_identity_marks.py (6b3ccd94c). pml-web's chat runs the script on its own tests folder",
+          "state": "done"
+        },
+        {
+          "text": "[decision required] An epic's shared examples file (story_tests/{epic}/examples/{epic}.examples.md) is not read. Decide: (a) let an epic hold examples and read that file, a schema and reader change; or (b) move the shared tables into the stories that own them",
+          "state": "pending"
+        },
+        {
+          "text": "Cell links to another table's example become refersTo edges (example -> example), saved as example_links on each markdown example (6b3ccd94c). The explorer following refersTo is Sparky's canvas work",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of the changes pass; committed --only and pushed; cdd.restart run (graph reading changed)",
+          "state": "done"
+        }
+      ],
+      "robot": "Quill"
+    }
+  ]
+}

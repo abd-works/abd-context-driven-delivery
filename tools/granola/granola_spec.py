@@ -17,6 +17,7 @@ from mamba import context, description, it
 
 from tools.granola.granola import Granola
 from harness.agent_tools.agent_tools import AgentInstructions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _expanded(action: str) -> str:
@@ -39,7 +40,7 @@ with description("a Granola toolset"):
 
     with context("whose write_note_context writes a note into a folder"):
         with it("should write a Granola-marked file that list_note_context then finds"):
-            with tempfile.TemporaryDirectory() as root:
+            with SPEC_FOLDERS.temporary() as root:
                 granola = Granola(root)
                 note = {"note_id": "abc-123", "title": "Inventory and payment systems", "date": "2026-08-31", "url": "https://notes.granola.ai/d/abc-123"}
                 written = granola.write_note_context("src/inventory", note, "## Summary\nStock moves.")
@@ -53,7 +54,7 @@ with description("a Granola toolset"):
         with it("should write a relative folder's notes into that project, not the server's folder"):
             from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 
-            with tempfile.TemporaryDirectory() as project:
+            with SPEC_FOLDERS.temporary() as project:
                 tool = ToolsetReference.of(Granola).made().tools["write_note_context"]
                 arguments = {"folder": "src", "note": {"note_id": "n1", "title": "Pricing", "date": "2026-09-01", "url": "u"}, "content": "c"}
                 written = tool.invoke(arguments, project=project)

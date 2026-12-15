@@ -4,7 +4,7 @@ Render copies the UxMap into a DrawioUxMap, whose screens and regions spell thei
 command line's state, and invokes `drawio_ux.mjs write`.
 Parse prefers the Site Map page for screens/transitions; each screen's layout, regions, controls, stories, and
 domain terms come from the Detailed IA page when present. The diagram shows screens, their regions, the labels of the
-controls a region holds, transitions, and, in the callout under each screen, the stories, scenarios, and steps the
+controls a region holds, transitions, and, in the callout under each screen, the stories and scenarios the
 screen and each of its controls serve, each a link to where it is written when it has one, with the screen's domain
 terms, and, on the Site Map beside the screens, a note for each content type (its hierarchy and key actions) and each
 nav component (its kind and the screens it reaches), read back by the heading of each line; beside what it shows it
@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from harness.graph.drawn_ids import DrawnPaths
 from harness.installation.json_file import JsonFile
 from cdd_guidance.practices.ux.model.nodes import (
     ContentType, Control, NavComponent, Region, Screen, ServesStories, StoryDemoControl, Transition,
@@ -59,7 +60,7 @@ _TERMS = "domain terms:"
 _CONTENT_TYPE, _HIERARCHY, _KEY_ACTIONS = "content type:", "hierarchy:", "key actions:"
 _NAV_COMPONENT, _NAV_KIND = "nav component:", "kind:"
 # A callout line that lists what one control serves: `Add To Cart › Quantity serves steps: ...`.
-_CONTROL_LINE = re.compile(r"^(?P<by>.+?) serves (?P<kind>stories|scenarios|steps):\s*(?P<items>.*)$", re.IGNORECASE)
+_CONTROL_LINE = re.compile(r"^(?P<by>.+?) serves (?P<kind>stories|scenarios|steps|step_keys|step_states|story_steps|item_story_steps):\s*(?P<items>.*)$", re.IGNORECASE)
 # A link as a cell's label draws it, which reads back as the markdown link the other formats write.
 _ANCHOR = re.compile(r"<a\s+href=\"(?P<target>[^\"]*)\"[^>]*>(?P<text>.*?)</a>", re.IGNORECASE)
 # What a draw.io file holds when it is a UX map: the command line's own mark, or one of the two pages it draws.
@@ -139,8 +140,8 @@ class DrawnServed(ServesStories):
     """What a screen or a control serves as the callout draws it: each story, scenario, and step a link to its path."""
 
     def drawn(self, kind: str) -> list[str]:
-        """The label markup of each thing of kind this node serves."""
-        return [self._markup(link) for link in self.links_of(kind)]
+        """The label markup of each thing of kind this node serves, then of each link of kind it holds that names no path."""
+        return [*(self._markup(link) for link in self.links_of(kind)), *(html.escape(written, quote=False) for written in self.links_without_path.get(kind, []))]
 
     def _markup(self, link: StoryLink) -> str:
         text = html.escape(link.key, quote=False)
@@ -278,9 +279,16 @@ class DrawioScreen(Screen, DrawnServed):
                 self.append_region(region)
 
     def cli_record(self, column: int) -> Dict[str, Any]:
-        """This screen in the drawio-ux command line's state, in column."""
+        """This screen in the drawio-ux command line's state, in column. Its card on each page, and the stories callout
+        under it, are said to draw it (*DrawnPaths*); the command line numbers each cell drawn inside its card under the
+        card's id, which a drawing keys by the card's."""
+        cell, flow = self.cell_id_of(self.drawn_path, self.name), self.redrawn_cell_ids_of(self.drawn_path, self.name)[0]
+        for drawn, part in ((cell, "screen"), (flow, "flow"), (f"{cell}/callout", "callout")):
+            DrawnPaths.drawn(drawn, self.node_path, part=part)
         return {
             "name": self.name,
+            "id": cell,
+            "flowId": flow,
             "layout": _CLI_LAYOUTS.get((self.layout or "").strip().lower(), "stack"),
             "uxLayout": self.layout,
             "tabOf": self.chrome_of.name if self.chrome_of else None,
@@ -289,20 +297,21 @@ class DrawioScreen(Screen, DrawnServed):
             "regions": [region.cli_record() for region in self.regions],
             "stories": self.drawn("Story"),
             "scenarios": self.drawn("Scenario"),
-            "steps": self.drawn("Step"),
             "terms": list(self.domain_terms or self.domain_concepts),
+            "alone": [{"heading": field, "text": html.escape(text, quote=False)} for field, text in self.served.alone_lines()],
             "served": self._served_by_controls(),
         }
 
     def _served_by_controls(self) -> list[Dict[str, Any]]:
-        """One callout line for each kind of thing each control serves, under the control's region and name."""
-        return [
-            {"by": f"{region.name}{KEY_SEPARATOR}{control.name}", "kind": heading.lower(), "items": control.drawn(kind)}
-            for region in self.regions
-            for control in region.controls
-            for heading, kind in Served.KINDS
-            if control.links_of(kind)
-        ]
+        """One callout line for each kind of thing each control serves, under the control's region and name, then one
+        for each field of steps it still serves alone, its value as JSON."""
+        lines: list[Dict[str, Any]] = []
+        for region in self.regions:
+            for control in region.controls:
+                by = f"{region.name}{KEY_SEPARATOR}{control.name}"
+                lines += [{"by": by, "kind": heading.lower(), "items": control.drawn(kind)} for heading, kind in Served.KINDS if control.links_of(kind)]
+                lines += [{"by": by, "kind": field, "items": [html.escape(text, quote=False)]} for field, text in control.served.alone_lines()]
+        return lines
 
     def control_at(self, place: str) -> Optional[Control]:
         """The control a callout line names by its region and its own name, `Add To Cart › Quantity`."""
@@ -348,8 +357,8 @@ class Callout(DrawnNote):
         return cls(min(below, key=lambda found: found[:2])[2]) if below else None
 
     def annotate(self, screen: "DrawioScreen") -> None:
-        """Give screen each story, scenario, and step the callout lists for it, attach each domain term it lists, and
-        give each control of screen what its own lines list."""
+        """Give screen each story and scenario the callout lists for it, keep each field of steps it lists as served
+        alone, attach each domain term it lists, and give each control of screen what its own lines list."""
         for heading, kind in Served.KINDS:
             screen.served.serve(kind, self.listed(f"{heading.lower()}:"))
         for term in self.listed_each(_TERMS):
@@ -358,7 +367,12 @@ class Callout(DrawnNote):
             served = _CONTROL_LINE.match(line)
             control = screen.control_at(served.group("by").strip()) if served is not None else None
             if control is not None:
-                control.served.serve(control.served.kind_headed(served.group("kind")), served.group("items"))
+                kind = served.group("kind")
+                if not control.served.kept_alone(kind, served.group("items")):
+                    control.served.serve(control.served.kind_headed(kind), served.group("items"))
+            elif served is None:
+                heading, _, text = line.partition(":")
+                screen.served.kept_alone(heading, text)
 
 
 
@@ -422,8 +436,14 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
     content_type_type = DrawioContentType
     nav_component_type = DrawioNavComponent
     cli_timeout_seconds: float = _CLI_TIMEOUT_SECONDS
-    map_file_suffixes = (".drawio",)
+    document_suffixes = (".drawio",)
     holds_whole_map = False
+    # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
+    # a screen's description, image and prototype, and a control's states, interactions and bound field, what a Story Demo
+    # control fills and shows, a screen's inactive tabs, and the map's settings and references, as the fidelity's
+    # ``leaves_out`` says.
+    facts_left_out = ("interactions", "showsSteps", "description", "image", "prototype", "view", "theme", "theme_tokens", "prototype_screen", "production_views", "bound_field", "bound_property",
+                      "states", *Control.STORY_DEMO_FIELDS, "inactive_tabs", "position_settings", "story_references", "object_references")
     not_a_map_failures = (UnreadableDrawio,)
 
     def reads_file(self, file: Path, text: str) -> bool:
@@ -526,6 +546,7 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
                     "label": transition.trigger or transition.name,
                     "dashed": transition.nav_type.is_tab,
                     "navType": transition.nav_type,
+                    **_said_drawn(transition),
                 }
                 for transition in self.transitions
             ],
@@ -569,3 +590,11 @@ def _is_annotation(name: str) -> bool:
 def _plain_text(markup: str) -> str:
     plain = re.sub(r"<[^>]+>", " ", markup or "")
     return html.unescape(re.sub(r"\s+", " ", plain)).strip()
+
+
+def _said_drawn(transition: Transition) -> dict[str, str]:
+    """The ids the drawing gives transition's arrow on each page, each said to draw it (*DrawnPaths*)."""
+    ids = transition.drawn_ids
+    for part, drawn in ids.items():
+        DrawnPaths.drawn(drawn, transition.node_path, part=part)
+    return ids

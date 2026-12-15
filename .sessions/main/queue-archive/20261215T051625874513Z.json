@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:25.874513+00:00",
+  "prompts": [
+    {
+      "id": "c5e35f1880d1",
+      "text": "graph.batch of 3 edits took 1.01 s and is still running; its limit is 1 s. What slowed it: it waited in CodeFolders._found. It passed this limit once since the cdd server started. It ran Python for 0.5 s of 1.0 s. Running beside it: queue.show_segment (ran Python for 0.0 s). Its thread stood in: CodeFolders._found (cdd_guidance/practices/clean_engineering/reading/code_read.py:931) < CodeFolders.__init__ (cdd_guidance/practices/clean_engineering/reading/code_read.py:770) < GraphReading.read_names (cdd_guidance/practices/clean_engineering/reading/graph_reading.py:399) < GraphBuild._read_names (harness/graph/graph_build.py:1584) < GraphBuild._carry_out (harness/graph/graph_build.py:1560) < GraphBuild._build (harness/graph/graph_build.py:1457) < GraphBuild._run_in_process (harness/graph/graph_build.py:1408) < GraphBuild.run (harness/graph/graph_build.py:1273). Server process 20808. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-5-node-edits-is-answered-with-its-files-written/step-3, for dataset cdd-stories-250-node-scenarios-file. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited in CodeFolders._found"
+    }
+  ]
+}

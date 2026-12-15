@@ -1,6 +1,6 @@
 # Generate
 
-1. Read the **Session** section at the end of these instructions, which names the session's root and where each listed practice writes. Name every path from the project's root, or absolute.
+1. Read the **Session** section at the end of these instructions, which names the session's root, where each listed practice writes, and the session's areas when it has any: the part of the repository this session works in. Name every path from the project's root, or absolute.
 2. **MUST — read before asking.** Before any grill/iterate question (and before inventing options or story/module names):
    - Identify **every relevant context file referenced or implied** by the decision — not one favorite type. Typical set: `{workspace}/.context/context-index.md`, owning `*-segment.md`, `module-context.md`, grill-answers, sketches, peer story-context, build-order, and any path the plan or prior answers cite. Do not treat a consumed handoff (or `handoffs/` archive) as current state. Include index/overlay only for structure hints; **never** treat mid-epic stub columns as inventory.
    - **Read each of those files with the Read tool** (chunk through large ones). Grep, title lists, memory, or primer-only skims **do not count**.

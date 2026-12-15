@@ -101,6 +101,30 @@ _THIN_SLICE = """# Thin Slice
 
 - *Browse Product Catalog*
 """
+_TWO_EPIC_STORY_MAP = """\
+# (E) Fill Cart
+
+## (E) Add Books
+
+### (S) Customer --> Add Book To Cart
+
+# (E) Check Out
+
+## (E) Place Order
+
+### (S) Customer --> Submit Order
+"""
+_TWO_EPIC_THIN_SLICE = """# Thin Slice
+
+## Increments
+
+### Increment 1: Walking skeleton
+
+**Stories in this increment:**
+
+- *Add Book To Cart*
+- *Submit Order*
+"""
 _MODULE_CARD = """# src/{module}
 
 - **Purpose:** let a customer work with the {module}
@@ -163,6 +187,11 @@ async def _answer_comment(server: SpecServer, project: Path, board: str) -> tupl
         return bool(result.isError), result.content[0].text
 
 
+def _places_on(board: str) -> dict:
+    """Where each element of a board stands, and how wide it is, by its id."""
+    return {name: (element["x"], element["y"], element["w"]) for name, element in json.loads(board)["elements"].items()}
+
+
 def _open_story_map(spec) -> None:
     """Give spec, a context's state, a throwaway project of its own whose .context holds the story map, made once
     before the context's examples: every render a context makes is made once, and its examples only read what it left."""
@@ -205,14 +234,14 @@ with description("Render saving what it makes beside its source, called through 
 
     # Exploratory testing, r3-gizmo-03: a mockup rendered to claude_design answered {} and saved nothing, and its canvas
     # could not be read back. The person's answer (2026-11-23): a mockup render to claude_design works and renders back.
-    with context("a mockup in html rendered to claude_design, then its canvas rendered back to html"):
+    with context("a mockup in html rendered to claude_artifact, the design canvas, then its canvas rendered back to html"):
         with before.all:
             _open_story_map(self)
             self.mockup = HtmlUxMap.create().render(OrderingMap().build(UxMap.create()))
             (self.project.root / "bookshop").mkdir()
             (self.project.root / "bookshop" / "buy-a-book.html").write_text(self.mockup, encoding="utf-8")
-            self.to_canvas = asyncio.run(_render(self.server, self.project.root, "claude_design", "bookshop/buy-a-book.html", "html", "ux-mockup"))
-            self.back = asyncio.run(_render(self.server, self.project.root, "html", "design-canvas/version-1/project/canvas.json", "claude_design", "ux-mockup"))
+            self.to_canvas = asyncio.run(_render(self.server, self.project.root, "claude_artifact", "bookshop/buy-a-book.html", "html", "ux-mockup"))
+            self.back = asyncio.run(_render(self.server, self.project.root, "html", "design-canvas/version-1/project/canvas.json", "claude_artifact", "ux-mockup"))
 
         with it("should save a prototype page for each screen beside the canvas's canvas.json"):
             project = self.project.root / "design-canvas" / "version-1" / "project"
@@ -437,7 +466,7 @@ with description("Render saving what it makes beside its source, called through 
     with context("a story map's whiteboard file rendered to drawio with no source named"):
         with before.all:
             _open_story_map(self)
-            asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+            asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
             self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "drawio", ".context/story-map.whiteboard", source=None))
 
         with it("should draw the story map the whiteboard holds"):
@@ -487,10 +516,10 @@ with description("Render saving what it makes beside its source, called through 
     with context("a story map whose board is kept, rendered to whiteboard again"):
         with before.all:
             _open_story_map(self)
-            asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+            asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
             board_file = self.folder / "story-map.whiteboard"
             board_file.write_text(Whiteboard.published_to(board_file.read_text(encoding="utf-8"), _BOARD), encoding="utf-8")
-            self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+            self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
 
         with it("should answer the chat with the board kept for the file"):
             expect((self.failed, _BOARD in self.answer)).to(equal((False, True)))
@@ -500,6 +529,31 @@ with description("Render saving what it makes beside its source, called through 
             batches = batches[0]["batches"] if isinstance(batches, list) else batches["batches"]
             expect([entry["path"] for batch in batches for entry in batch]).to(equal(["board/meta"]))
 
+    with context("a thin slice rendered onto a board whose bars stand over one another, its stamp unsure"):
+        with before.all:
+            _open_story_map(self)
+            (self.folder / "story-map.md").write_text(_TWO_EPIC_STORY_MAP, encoding="utf-8")
+            (self.folder / "thin-slice.md").write_text(_TWO_EPIC_THIN_SLICE, encoding="utf-8")
+            asyncio.run(_render(self.server, self.project.root, "claude_artifact", ".context/thin-slice.md"))
+            board = self.folder / "thin-slice.whiteboard"
+            self.first = _places_on(board.read_text(encoding="utf-8"))
+            crowded = json.loads(board.read_text(encoding="utf-8"))
+            for element in crowded["elements"].values():
+                if any(bar in (element.get("text") or "") for bar in ("Check Out", "Submit Order")):
+                    element["x"] -= 120
+            board.write_text(json.dumps(crowded), encoding="utf-8")
+            self.crowded = _places_on(board.read_text(encoding="utf-8"))
+            # The stamp of a file saved within a clock tick of its own time, as the graph keeps it.
+            stamp = {"size": board.stat().st_size, "modified": board.stat().st_mtime_ns, "written": "00", "unsure": True, "by": ["stories", "story_map"]}
+            stamps = self.project.root / ".sessions" / "main" / "render-stamps.jsonl"
+            stamps.parent.mkdir(parents=True, exist_ok=True)
+            stamps.write_text(json.dumps({"drawing": "../../.context/thin-slice.whiteboard", "stamp": stamp}) + "\n", encoding="utf-8")
+            self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "claude_artifact", ".context/thin-slice.md"))
+            self.saved = _places_on(board.read_text(encoding="utf-8"))
+
+        with it("should save the board with each bar where the render puts it"):
+            expect((self.failed, self.crowded == self.first, self.saved)).to(equal((False, False, self.first)))
+
 
 with description("A comment a person left on a board in Claude, answered through a cdd server") as self:
     with before.all:
@@ -507,7 +561,7 @@ with description("A comment a person left on a board in Claude, answered through
         self.server.start()
 
         _open_story_map(self)
-        asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+        asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
         board_file = self.folder / "story-map.whiteboard"
         board_file.write_text(Whiteboard.published_to(board_file.read_text(encoding="utf-8"), _BOARD), encoding="utf-8")
 

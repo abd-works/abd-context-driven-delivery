@@ -1,0 +1,34 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T21:33:59.660614+00:00",
+  "prompts": [
+    {
+      "id": "e89709b4e8b0",
+      "text": "The person, after #203 (an ooad-class member write rebuilt the whole Clean Engineering tree once per added node, starving the server): \"audit ALL write operations for this issue. NO write method should rebuild the entire tree, it makes no sense, nor should it read the entire tree. All tools need to be scanned for operations that kill the server like this \u2014 node tools, that is.\" Every node tool's write path is audited for whole-tree rebuilds (NodeTree.rebuild, place_trees), whole-file-set or whole-practice re-reads, and walks over every node, where the node, its own lines and its direct neighbours would do; each one found is fixed with a failing spec first, ideally one shared spec running every node tool on a large practice and counting rebuilds and whole reads, with a time budget. First fix shipped: 161d6834c (PracticeNodes.add no longer places trees).",
+      "steps": [
+        {
+          "text": "Audit every node tool's write path: measured with an instrumented run of ooad-class and story/scenario/step tools on a copy of harness/graph (CE 4,103 nodes) and the story map + story_tests (Stories 10,136 nodes). Found: Node.get_fact walks up through Node.parent, rebuilding the tree mid-write (graph.py:564); MovedInGraph._tree_placed_again queues a whole-tree rebuild after every move/add/remove/rename (moved_in_graph.py:335); EdgeIndex.drop/move_before walk and reindex every edge of every practice and forget the direct-edge map (edge.py:209,225), 90 drops for one ooad-class.new_member; parts_read_again/added_from walk every practice node per member line (moved_in_graph.py:159,198,201); _by_path regathers every node's path after any change (graph.py:1335), 7x11.8k paths in one story.move_before; NodeLines._moved walks every node of every practice (node_lines.py:241); _holders_ending_on (heading_node_lines.py:81); code_references_in walks every edge of every practice (persistent_node.py:938); Stories writes build the whole StoryMap model 3x per write (GraphStoryMap.story_map, story_map_files.thin_slicing walks folders). (no CDD tool: reading code)",
+          "state": "done"
+        },
+        {
+          "text": "Fix the shared graph walks one by one, each with a failing spec first (TDD Flow B, Mamba specs beside the graph code), committing and pushing each, commenting each on #203: get_fact without trees; tree placed for the edited node's parents alone; EdgeIndex drops and moves by node; read-back without practice walks; paths kept by node; lines moved by file (clean-engineering-code in python)",
+          "state": "in_progress"
+        },
+        {
+          "text": "Write the shared counting spec: node tools on a practice of many nodes, counting NodeTree.rebuild, whole-practice walks and whole reads during the write, with a time budget (heavy tier, Mamba)",
+          "state": "pending"
+        },
+        {
+          "text": "Table of each node tool and the whole-tree/whole-read operations found into the #203 report; per-practice whole-model loads (Stories map built whole per write) proposed to the lead as their own cards (no CDD tool: writing the report)",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs, note the heavy specs touched, report the table and commits to the lead (no CDD tool: running specs)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sweep",
+      "title": "Audit every node tool's write for whole-tree rebuilds and reads"
+    }
+  ]
+}

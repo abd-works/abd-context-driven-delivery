@@ -22,6 +22,8 @@ export const counted = (count: number, one: string, many: string): string => `${
 
 export type StepKeyword = 'given' | 'when' | 'then' | 'and' | 'but'
 export const STEP_KEYWORDS: readonly StepKeyword[] = ['given', 'when', 'then', 'and', 'but']
+const SCENARIO_KEYWORDS: readonly StepKeyword[] = ['given', 'when', 'then']
+const CHAINED_KEYWORDS: readonly StepKeyword[] = ['and', 'but']
 
 // What a tool names a node of the map by: the file its map was read from and the node's path.
 export type NodeReference = { file: string; read_path: string }
@@ -39,14 +41,17 @@ interface NodeTools {
 }
 
 // An epic, sub-epic, story, scenario or increment whose add is still saving: where the page shows it, under the epic or
-// story carrying parent (the map's top for null) and ahead of the node carrying before, else last, and the path the page shows it with.
-export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment'; name: string; before?: string; read_path: string }
+// story carrying parent (the map's top for null) and ahead of the node carrying before, else last, the increment carrying increment that delivers a story added in its lane, and the path the page shows it with.
+export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment'; name: string; before?: string; increment?: string; read_path: string }
+
+// The path the page shows a new node with while the person types its name, before its add is sent.
+export const BEING_NAMED = 'being-named'
 
 // The node an add shows while its save runs, as the data a saved node of its kind is sent with, carrying the path
 // the page shows it with.
 export function shownAdding(added: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData {
   const node = { node_id: added.read_path, name: added.name, type: '', read_path: added.read_path, source: null, type_label: '', practice: 'stories', file, description_text: '' }
-  if (added.kind === 'story') return { ...node, type: 'Story', scenarios: [], story_type: 'user', acceptance_tests: [] }
+  if (added.kind === 'story') return { ...node, type: 'Story', scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
   if (added.kind === 'scenario') return { ...node, type: 'Scenario', steps: [], examples: [] }
   if (added.kind === 'increment') return { ...node, type: 'Increment', stories: [] }
   return { ...node, type: added.parent ? 'SubEpic' : 'Epic', epics: [], stories: [] }
@@ -67,12 +72,14 @@ export function addedIn(answered: StoryMapData, added: Adding, shownBefore: Stor
   return (made.find(each => each.name === added.name) ?? made[0])?.read_path ?? null
 }
 
-// A node is added last under its parent; one asked for before another is then moved before it. created reads the
-// node added from the map the addition answered, and moved is that node's own tools.
-export async function addedBefore(map: StoryMapClient, addition: Edit, created: (answered: StoryMapData) => NodeReference | undefined, before: StoryNodeOnPage | undefined, moved: (added: NodeReference) => NodeTools): Answer {
+// A node is added last under its parent; one asked for before another is then moved before it, and one added in an
+// increment's lane is then given to that increment (delivered). created reads the node added from the map the addition
+// answered, and moved is that node's own tools.
+export async function addedBefore(map: StoryMapClient, addition: Edit, created: (answered: StoryMapData) => NodeReference | undefined, before: StoryNodeOnPage | undefined, moved: (added: NodeReference) => NodeTools, delivered?: (added: NodeReference) => Edit): Answer {
   const answered = await map.answerTo(addition)
-  const added = answered && before ? created(answered.toJSON()) : undefined
-  return before && added && added.read_path !== before.id ? map.answerTo(moved(added).moveBefore(before.reference)) : answered
+  const added = answered && (before || delivered) ? created(answered.toJSON()) : undefined
+  const placed = before && added && added.read_path !== before.id ? await map.answerTo(moved(added).moveBefore(before.reference)) : answered
+  return delivered && added && placed ? map.answerTo(delivered(added)) : placed
 }
 
 // The story an answered map holds at path, under an epic at any depth; none once it is gone.
@@ -105,6 +112,26 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
   // The node's path, which a view keys the node by.
   get id(): string {
     return this.sentNode.read_path
+  }
+
+  // Whether this is the new node the person is still naming, which nothing has been sent for yet.
+  get isBeingNamed(): boolean {
+    return this.id === BEING_NAMED
+  }
+
+  // An add pressed on this node's card: the new node is shown in place to be named (StoryMapClient.beginAdd).
+  beginAdd(add: (name: string) => Answer): void {
+    this.map.beginAdd(add)
+  }
+
+  // The new node this is, named and sent.
+  finishAdd(name: string): Answer {
+    return this.map.finishAdd(name)
+  }
+
+  // The new node this is, dropped unnamed.
+  cancelAdd(): void {
+    this.map.cancelAdd()
   }
 
   // What the node's tools name it by.
@@ -160,7 +187,7 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
 
   // Moving a node under another parent drops it before the node that follows it there.
   moveBefore(other: StoryNodeOnPage): Answer {
-    return this.edited(movedBefore(this.id, other.id), tools => tools.moveBefore(other.reference))
+    return this.edited(movedBefore(this.id, other.id), tools => other.savedReference().then(reference => reference && tools.moveBefore(reference)))
   }
 
   // Dropped in a list of siblings, the node goes before the node before names, else last: after the last of them,
@@ -177,7 +204,13 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
 
   // The node's move before other saved, with nothing more shown than what the edit it is part of shows.
   savedBefore(other: StoryNodeOnPage): Answer {
-    return this.map.answerTo(this.map.afterAdded(this.id, saved => this.tools(saved).moveBefore(other.reference)))
+    return this.map.answerTo(this.map.afterAdded(this.id, saved => other.savedReference().then(reference => reference && this.tools(saved).moveBefore(reference))))
+  }
+
+  // The node as its file names it: for a node the page shows as being added, once its add answered, since the page's
+  // own path names nothing on the map; null when that add was refused.
+  savedReference(): Promise<NodeReference | null> {
+    return this.map.afterAdded(this.id, async saved => ({ ...this.reference, read_path: saved }))
   }
 
   // The node's own tools, naming it by its path: the one it is shown with, else the one its file gave it once its add
@@ -247,9 +280,10 @@ export class EpicOnPage extends StoryNodeOnPage<EpicClientGenerated> {
     return this.map.added({ parent: this.id, kind: 'epic', name, before: before?.id }, () => addedBefore(this.map, this.map.afterAdded(this.id, saved => this.tools(saved).newEpic(name)), answered => epicIn(answered.epics, this.id)?.epics.at(-1), before, added => EpicClientGenerated.named(this.map.api, added.file, added.read_path)))
   }
 
-  // A new story of this epic's own, placed before the story before names, else last.
-  newStory(name: string, before?: StoryOnPage): Answer {
-    return this.map.added({ parent: this.id, kind: 'story', name, before: before?.id }, () => addedBefore(this.map, this.map.afterAdded(this.id, saved => this.tools(saved).newStory(name)), answered => epicIn(answered.epics, this.id)?.stories.at(-1), before, added => StoryClientGenerated.named(this.map.api, added.file, added.read_path)))
+  // A new story of this epic's own, placed before the story before names, else last, and delivered by deliveredBy when
+  // it is added in that increment's lane, so it stays in the lane it was added in.
+  newStory(name: string, before?: StoryOnPage, deliveredBy?: IncrementOnPage): Answer {
+    return this.map.added({ parent: this.id, kind: 'story', name, before: before?.id, increment: deliveredBy?.id }, () => addedBefore(this.map, this.map.afterAdded(this.id, saved => this.tools(saved).newStory(name)), answered => epicIn(answered.epics, this.id)?.stories.at(-1), before, added => StoryClientGenerated.named(this.map.api, added.file, added.read_path), deliveredBy && (added => deliveredBy.added(added))))
   }
 
   // A new sub-epic after one of this epic's lanes, in the epic holding that lane: after the epic's own lane, before
@@ -294,7 +328,7 @@ export class EpicOnPage extends StoryNodeOnPage<EpicClientGenerated> {
   }
 }
 
-export class StoryOnPage extends StoryNodeOnPage {
+export class StoryOnPage extends StoryNodeOnPage<StoryClientGenerated> {
   constructor(
     map: StoryMapClient,
     private readonly story: StoryData,
@@ -319,9 +353,26 @@ export class StoryOnPage extends StoryNodeOnPage {
     return this.story.story_type
   }
 
+  // Who the story's heading points from, such as Customer, or every one of several, `Customer, Clerk`; empty when no one
+  // is named.
+  get actor(): string {
+    return this.story.actor
+  }
+
+  // Name actor as the one the story serves, or each of several, in place of every one it had, shown at once and saved through the story's own tool.
+  changeActor(actor: string): Answer {
+    return this.edited(changed(this.id, story => ({ ...story, actor })), tools => tools.changeActor(actor))
+  }
+
   // The story's acceptance-test files, which open in the chat bar's file viewer.
   get acceptanceTests(): string[] {
     return this.story.acceptance_tests
+  }
+
+  // The markdown scenarios files that hold the story's scenarios, which the story map does not write: an opened story
+  // reads each and shows its scenarios from there (ScenariosFilesOpened).
+  get scenariosFiles(): string[] {
+    return this.story.scenarios_files
   }
 
   // The increment that delivers the story, if one does: a story is delivered by one increment at most.
@@ -394,12 +445,14 @@ export class StepOnPage extends StoryNodeOnPage {
     map: StoryMapClient,
     private readonly step: StepData,
     readonly ands: StepOnPage[],
+    // Whether it is an And or But line chained onto a step, rather than a step of its scenario.
+    readonly chained = false,
   ) {
     super(map, step)
   }
 
-  static of(map: StoryMapClient, step: StepData): StepOnPage {
-    return new StepOnPage(map, step, step.ands.map(chained => StepOnPage.of(map, chained)))
+  static of(map: StoryMapClient, step: StepData, chained = false): StepOnPage {
+    return new StepOnPage(map, step, step.ands.map(each => StepOnPage.of(map, each, true)), chained)
   }
 
   protected get kind(): string {
@@ -430,8 +483,19 @@ export class StepOnPage extends StoryNodeOnPage {
     return this.step.text
   }
 
-  editText(text: string): Answer {
-    return this.map.edited(this.id, changed(this.id, step => ({ ...step, text, name: text })), () => this.map.answerTo(this.tools().editText(text)))
+  rename(text: string): Answer {
+    return this.map.edited(this.id, changed(this.id, step => ({ ...step, text, name: text })), () => this.map.answerTo(this.tools().rename(text)))
+  }
+
+  // The keywords this step's line may open with: Given, When or Then for a step of its scenario, And or But for one
+  // chained onto a step, since another would take it into or out of the chain it stands in.
+  get keywordsTaken(): readonly StepKeyword[] {
+    return this.chained ? CHAINED_KEYWORDS : SCENARIO_KEYWORDS
+  }
+
+  editKeyword(keyword: StepKeyword): Answer {
+    const written = keyword[0].toUpperCase() + keyword.slice(1)
+    return this.map.edited(this.id, changed(this.id, step => ({ ...step, keyword: written })), () => this.map.answerTo(this.tools().editKeyword(written)))
   }
 
   protected tools(path = this.sentNode.read_path): StepClientGenerated {
@@ -457,6 +521,12 @@ export class ExampleOnPage {
   // The example's row by column, as its table writes it: its name under the column that names it.
   get row(): Record<string, string> {
     return this.example.row
+  }
+
+  // Whether a cell of the example's row may be changed: every cell its table writes, but not the name of a row its table
+  // names by its place, such as example-1, which has no cell to write a new name in.
+  isEditable(column: string): boolean {
+    return !(column === 'example' && this.example.named_by_its_place)
   }
 
   // A cell of the example's row; the column that names it renames it.
@@ -503,6 +573,12 @@ export class IncrementOnPage extends StoryNodeOnPage {
   // A story given to an increment leaves the increment that delivered it, as the story model keeps it in one at most.
   deliver(story: StoryOnPage): Answer {
     return this.map.edited(story.id, delivered(story.reference, this.id), () => this.map.answerTo(this.tools().addStory(story.reference)))
+  }
+
+  // A story just added in this increment's lane, given to it once the add answered with the story's path; saved as
+  // part of that add, which already shows the story here.
+  added(story: NodeReference): Edit {
+    return this.map.afterAdded(this.id, saved => this.tools(saved).addStory({ file: story.file, read_path: story.read_path }))
   }
 
   stopDelivering(story: StoryOnPage): Answer {

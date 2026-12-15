@@ -1,0 +1,29 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:07:06.680441+00:00",
+  "prompts": [
+    {
+      "id": "39f13bd5c40e",
+      "text": "[decision required] Graph: an example cell that links another table's example (example-cells-link-the-examples-they-name) becomes an edge the explorer follows; an epic's shared examples file (pml-web choose_lines.examples.md) is read into the graph so its examples have paths; and Examples rows ending in an id comment still read as example nodes (from Quill's report on 61ad1a496db4)",
+      "steps": [
+        {
+          "text": "Id comments: since fab7d9588 (2026-12-07, 'No identity anywhere') no read drops <!-- id:\u2026 --> marks, so the live read has the fault: a marked heading keeps the mark in its name and a marked table line is no table line. Fixed by migrating, not by reading marks again: scripts/drop_identity_marks.py (6b3ccd94c). pml-web's tests hold 45 marked files; its chat runs the script on its own tests folder",
+          "state": "done"
+        },
+        {
+          "text": "[decision required] An epic's shared examples file (story_tests/{epic}/examples/{epic}.examples.md) is not read: no fidelity declares it, and the Stories schema places examples on a story or a scenario only (subEpic: 'examples belong on this sub-epic, not on the epic'). Decide: (a) let an epic hold examples and read that file, a schema and reader change; or (b) move the shared tables into the stories that own them (the guidance already says: hold a named example in a story's or an outline's table). Example tables at story level already get paths (choose-lines/apply-family-discount/from-three-subscriptions)",
+          "state": "pending"
+        },
+        {
+          "text": "Cell links to another table's example become refersTo edges (example -> example), saved as example_links on each markdown example; schema and node types declare them (6b3ccd94c). The explorer following refersTo is Sparky's canvas work",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of the changes pass; committed --only and pushed; cdd.restart run (graph reading changed)",
+          "state": "done"
+        }
+      ],
+      "robot": "Quill"
+    }
+  ]
+}

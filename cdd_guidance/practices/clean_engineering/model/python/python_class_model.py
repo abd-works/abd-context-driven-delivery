@@ -7,6 +7,7 @@ reads its own function from the tree.
 from __future__ import annotations
 
 import ast
+import warnings
 import io
 import re
 import tokenize
@@ -34,9 +35,13 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
     CodeOperation,
     CodeProperty,
 )
-from cdd_guidance.practices.clean_engineering.model.operation import Operation
+from cdd_guidance.practices.clean_engineering.model.member_head import PythonMemberHead
+from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, module_of
+from cdd_guidance.practices.clean_engineering.model.python.python_loads import PythonLoads
+from cdd_guidance.practices.clean_engineering.model.python.python_types import PythonTypes
+from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.operation_metrics import OwnClass, PythonFunctionBody
-from cdd_guidance.practices.clean_engineering.model.type_refs import name_with_type
+from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart, name_with_type
 
 _FUTURE_IMPORT = "from __future__ import annotations"
 _ABC_IMPORT = "from abc import ABC, abstractmethod"
@@ -99,6 +104,8 @@ class PythonProperty(CodeProperty):
 
 class PythonOperation(CodeOperation):
     language = PYTHON
+    # The line its first decorator is written on; none for one with no decorator, or read from no file.
+    decorated_from: int | None = None
 
     @classmethod
     def from_function(cls, node: Function, lines: list[str], owner: OwnClass | None) -> "PythonOperation":
@@ -108,6 +115,8 @@ class PythonOperation(CodeOperation):
         function = PythonFunctionBody(node, owner)
         operation = cls(node.name, return_type=ast.unparse(node.returns) if node.returns is not None else "")
         operation.take_parameters(function.parameters())
+        operation.place_parameters(function.parameter_lines())
+        operation.return_line = node.returns.lineno if node.returns is not None else None
         operation.callees = function.callees()
         operation.take_place(node)
         operation.source_facts.take_body_fingerprint("\n".join(ast.unparse(stmt) for stmt in node.body))
@@ -137,6 +146,7 @@ class PythonOperation(CodeOperation):
     def take_place(self, node: Function) -> None:
         """Keep where its function sits in its file: its first and last line, and how many lines it spans."""
         self.line = node.lineno
+        self.decorated_from = min((decorator.lineno for decorator in node.decorator_list), default=None)
         self.end_line = getattr(node, "end_lineno", None) or node.lineno
         self.line_count = self.end_line - node.lineno + 1
 
@@ -153,7 +163,7 @@ class PythonOperation(CodeOperation):
 
     def signature(self, contract: bool) -> List[str]:
         lines = [f"    @{decorator}" for decorator in self._decorators(contract)]
-        parameters = ", ".join(python_type(parameter.save()) for parameter in self.parameters)
+        parameters = ", ".join(self._parameter(parameter) for parameter in self.parameters)
         head = ", ".join(part for part in (self._receiver(), parameters) if part)
         definition = f"    def {self.name}({head}) -> {python_type(self.return_type) or 'None'}:"
         if contract:
@@ -163,6 +173,15 @@ class PythonOperation(CodeOperation):
         if doc:
             lines.append(f'        """{doc}"""')
         return lines
+
+    def _parameter(self, parameter: Parameter) -> str:
+        """A parameter as Python writes it, `note: str = ""`: its default in place of the `None` Python gives a parameter
+        a caller may leave out, and with no spaces round the `=` when it has no type."""
+        written = python_type(name_with_type(parameter.name, parameter.type_hint))
+        if not parameter.default:
+            return written
+        signature, _left_out = default_apart(written)
+        return f"{signature} = {parameter.default}" if ":" in signature else f"{signature}={parameter.default}"
 
     def _decorators(self, contract: bool) -> List[str]:
         marks = (
@@ -183,6 +202,13 @@ class PythonClass(CodeClass):
     language = PYTHON
     property_type = PythonProperty
     operation_type = PythonOperation
+    member_head_type = PythonMemberHead
+
+    def writes_properties_as_getters(self) -> bool:
+        """Whether the class writes its properties with ``@property``: it has a getter, and no field it annotates in its
+        body, as a dataclass or a TypedDict does, nor a public one its constructor assigns."""
+        has_getter = any(operation.is_property for operation in self.operations)
+        return has_getter and not self.properties and not self.source_facts.assigned_fields()
 
     def opening(self, known_names: List[str]) -> List[str]:
         bases = ", ".join(self.language.type_name(base) for base in self.declared_bases(known_names) or (["ABC"] if self.is_contract else []))
@@ -192,7 +218,8 @@ class PythonClass(CodeClass):
         if doc:
             first, *rest = doc.splitlines()
             set_in = "".join(f"\n    {line}" if line.strip() else "\n" for line in rest)
-            lines.extend([f'    """{first}{set_in}"""', ""])
+            # One line for each line of the doc comment, so a line's place among the lines is its line in the file.
+            lines.extend([*f'    """{first}{set_in}"""'.split("\n"), ""])
         return lines
 
     def _doc_intent(self) -> str:
@@ -209,6 +236,67 @@ class PythonClass(CodeClass):
         parameters = ", ".join(python_type(name_with_type(name, hint)) for name, hint in self.constructor_parameters(constructor))
         receiver = f"self, {parameters}" if parameters else "self"
         return [f"    def __init__({receiver}) -> None:"] + (body or ["        pass"])
+
+    def refused_if_unreadable(self, file: str, before: list[str], after: list[str]) -> None:
+        """Refuse after, the lines an edit would leave file with, when Python would not load them (*UnreadableSource*):
+        compiled, not only parsed, since a parse takes what no module loads with, such as an operation with two
+        parameters of one name. Nothing of it is run."""
+        try:
+            with warnings.catch_warnings(action="ignore"):
+                compile("\n".join(after), file, "exec", dont_inherit=True)
+        except SyntaxError as error:
+            raise UnreadableSource(f"{file} is left as it was: Python would not load the edit at line {error.lineno}: {error.msg}") from error
+
+    def needs_import(self, lines: list[str], name: str, file: str) -> bool:
+        """Whether file, of lines, reads name only once it imports it: no builtin, and nothing the file imports, declares
+        or assigns at its top level (*PythonImports*)."""
+        return not PythonImports(lines, file).has(name)
+
+    def imports_put_in(self, lines: list[str], modules: dict[str, str], file: str) -> list[str]:
+        """lines, those of file, with `from module import name` for each name of modules, after the file's imports
+        (*PythonImports*)."""
+        for name, module in modules.items():
+            lines = PythonImports(lines, file).with_import(module, name)
+        return list(lines)
+
+    def types_of(self, before: list[str], after: list[str], held: list[str], file: str) -> PythonTypes:
+        """The type annotations of the class's members an edit wrote."""
+        return PythonTypes(before, after, held, file)
+
+    def loads(self, root: Path, written: dict[str, list[str]] | None = None) -> PythonLoads:
+        """The files of the project at root a Python file loads as it is imported, those of written as their lines say."""
+        return PythonLoads(root, written)
+
+    def import_module_of(self, file: str, read_from: str = "") -> str:
+        """The dotted module a Python file of the project is imported as (*PythonImports* ``module_of``), `shop.ledger` for
+        `src/shop/ledger.py` read from `src/`."""
+        return module_of(file.removeprefix(read_from))
+
+    def file_imports(self, lines: list[str], file: str, read_from: str = "") -> PythonImports | None:
+        """The imports of file, a Python file of lines, by its path from the project, its package read from read_from."""
+        return PythonImports(lines, file, read_from)
+
+
+def _documentation_of(tree: ast.Module, text: str) -> str:
+    """The doc strings of the file tree was parsed from, of its classes and of its functions, then the comments of its
+    text."""
+    documented = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    docstrings = [ast.get_docstring(node, clean=False) or "" for node in ast.walk(tree) if isinstance(node, documented)]
+    if "#" not in text:
+        return "\n".join(docstrings)
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    except (tokenize.TokenError, SyntaxError):
+        tokens = []
+    return "\n".join(docstrings + [token.string for token in tokens if token.type == tokenize.COMMENT])
+
+
+def _tree_of(text: str) -> ast.Module:
+    """The syntax tree of text; text that is not valid Python raises UnreadableSource."""
+    try:
+        return ast.parse(text)
+    except SyntaxError as error:
+        raise UnreadableSource(f"Python does not parse at line {error.lineno}: {error.msg}") from error
 
 
 class PythonModule(CodeModule):
@@ -233,15 +321,7 @@ class PythonModule(CodeModule):
     def documentation(self) -> str:
         """The doc strings of the file, its classes, and its functions, read from the syntax tree it keeps, then its
         comments."""
-        if self.tree is None:
-            return ""
-        documented = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-        docstrings = [ast.get_docstring(node, clean=False) or "" for node in ast.walk(self.tree) if isinstance(node, documented)]
-        try:
-            tokens = list(tokenize.generate_tokens(io.StringIO(self.source_text).readline))
-        except (tokenize.TokenError, SyntaxError):
-            tokens = []
-        return "\n".join(docstrings + [token.string for token in tokens if token.type == tokenize.COMMENT])
+        return "" if self.tree is None else _documentation_of(self.tree, self.source_text)
 
     def import_targets(self, file: Path, root: Path) -> list[str]:
         """Root-relative paths each `import` / `from … import` names, absolute or relative, wherever it sits in the
@@ -364,10 +444,7 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         """The model the Python text declares. Text that is not valid Python raises UnreadableSource."""
         # The file's lines, split once: each class and function of a big file reads its own lines from them.
         self._lines = text.split("\n")
-        try:
-            tree = ast.parse(text)
-        except SyntaxError as error:
-            raise UnreadableSource(f"Python does not parse at line {error.lineno}: {error.msg}") from error
+        tree = _tree_of(text)
         self.modules = []
         module = PythonModule(name="", sequential_order=1)
         for order, node in enumerate((item for item in tree.body if isinstance(item, ast.ClassDef)), start=1):
@@ -380,6 +457,12 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         if module.classes:
             self.modules.append(module)
         return self
+
+    def documentation_in(self, text: str) -> str:
+        """The doc strings and comments of the file holding text, without reading its classes: a refresh after a start
+        asks every public file of the folder it reads, and measuring each of their classes took over a second of the
+        first check (card 2f5349326f11)."""
+        return _documentation_of(_tree_of(text), text)
 
     def _class_from_ast(self, node: ast.ClassDef, class_order: int) -> PythonClass:
         documented = DocComment(ast.get_docstring(node) or "")

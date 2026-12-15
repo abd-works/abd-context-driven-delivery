@@ -1,0 +1,45 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:13.374078+00:00",
+  "prompts": [
+    {
+      "id": "16194fb887cc",
+      "text": "[sent back] The person sent back step 6 of card [f7de029bd871]: \"not a single one of these looks done - am i looking at th rigght canvas\". It asked: (1) Does each step of a pane's app starting, running and failing to start now change the screen, and does stopping a pane following the parent show the explorer stop following? (2) Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (the version Mockup publishes after this card). (3) Then in the Story explorer: 1. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app starting, then running (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running); 2. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app that fails to start (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start). (4) Click Given, then each When and Then in turn. (5) Look for the Knowledge Graph app's dot in the pane bar going yellow when it is turned on, then green with the graph in its pane when it finishes starting; in the second scenario yellow, then red, with the failure icon red in the status row. Nothing must stay as the Given left it after a When.",
+      "steps": [
+        {
+          "text": "Why nothing showed: the Toggle Pane interactions (ux.json L447-512) and the Drive Child Windows Givens are written but uncommitted and not yet rendered; the canvas changes only when Mockup renders and publishes. Listed to the lead every change of f7de029bd871 with file, node path and interaction",
+          "state": "done"
+        },
+        {
+          "text": "Mockup (asked through the lead): render the canvas from ux.json, walk the two Toggle Pane On Or Off scenarios and the two Drive Child Windows following scenarios so no When leaves the screen as it was, publish, and give the version",
+          "state": "pending"
+        },
+        {
+          "text": "[sent back] (1) Does each step of a pane's app starting, running and failing to start now change the screen, and does stopping a pane following the parent show the explorer stop following? (2) Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version <the version Mockup publishes>). (3) Then in the Story explorer: 1. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app starting, then running (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running); 2. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app that fails to start (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start); 3. Interact With Generated Content Using Guidance Panel \u203a Drive Child Windows From A Parent \u203a Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent (id:interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent). (4) Click Given, then each When and Then in turn. (5) Look for the Knowledge Graph app's dot in the pane bar going yellow when it is turned on, then green with the graph in its pane; in the second scenario yellow, then red, with the failure icon red in the top right; in the third, the Story Explorer following the graph, then no longer changing when the graph selects. Nothing must stay as the Given left it after a When. \u2014 answered 2026-12-10: \"n teostois eontso  nyihn gn cliock\" \u2192 card [ada186700854]",
+          "state": "done",
+          "title": "Do the pane app colours and Stop following now show on the canvas?"
+        },
+        {
+          "text": "[interruption] Lead found: the published canvas was rendered at 20:31, before Scribe's ux.json pairs (23:28), so none of the Toggle Pane or Stop following changes are on it. Mockup renders and publishes now and walks the four scenarios; the lead walks the new version before the [human review] goes to the person.",
+          "state": "in_progress",
+          "title": "Render, publish and walk the Arrange Panes scenes before the review"
+        },
+        {
+          "text": "[interruption] The person, after the review reached them unpublished: nothing changed on click. Once Mockup publishes the new render, the lead walks: (1) Toggle Pane On Or Off \u203a Show a pane's app starting, then running: the KG app dot yellow when turned on, then green with the graph in its pane; (2) Show a pane's app that fails to start: yellow, then red, with the failure icon red in the top right; (3) Drive Child Windows From A Parent \u203a Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent: the Story Explorer follows the graph, then stops changing when the graph selects. No When may leave the screen as the Given left it. Only then does the lead send the person the review with the version.",
+          "state": "pending",
+          "title": "Show the three Arrange Panes scenarios changing on click, once published and walked"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "not a single one of these looks done - am i looking at th rigght canvas",
+      "open_decisions": [
+        3
+      ],
+      "refers_to": {
+        "item": "f7de029bd871",
+        "step": 6
+      }
+    }
+  ]
+}

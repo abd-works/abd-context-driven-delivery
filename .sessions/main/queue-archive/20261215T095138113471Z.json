@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T09:51:38.113471+00:00",
+  "prompts": [
+    {
+      "id": "3677c329e5ab",
+      "text": "validate.validate running Python on a cdd server thread took 30.75 s and is still running; its limit is 10 s. What slowed it: the work of validate.validate itself. It passed this limit 4 times, at worst 30.75 s since the cdd server started. It ran Python for 30.8 s of 30.8 s. Running beside it: board.show (ran Python for 0.9 s), server-health.report (ran Python for 0.1 s), board.overview (ran Python for 0.2 s). Its thread stood in: _ClassMembers._member_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:945) < _ClassMembers._member_of.<locals>.<genexpr> (cdd_guidance/practices/clean_engineering/reading/code_file.py:944) < _ClassMembers._member_of.<locals>.<genexpr> (cdd_guidance/practices/clean_engineering/reading/code_file.py:945) < _ClassMembers._member_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:945) < _ClassMembers._member_of.<locals>.<genexpr> (cdd_guidance/practices/clean_engineering/reading/code_file.py:944) < _ClassMembers._member_of.<locals>.<genexpr> (cdd_guidance/practices/clean_engineering/reading/code_file.py:945) < _ClassMembers._member_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:945) < _ClassMembers._member_of.<locals>.<genexpr> (cdd_guidance/practices/clean_engineering/reading/code_file.py:944). Server process 32344. The limit is written in harness/mcp/server_watch.py, at harness/mcp/server-watch/thread-held, for dataset one-chat-call. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in the cdd server's threads: the work of validate.validate itself"
+    }
+  ]
+}

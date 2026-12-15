@@ -45,7 +45,7 @@ class PlainFolderServer implements CddApi {
     const work = (named: string) => ({ ...entry(named), is_session_work: true })
     const missing = { ...entry(CART), exists: false }
     if (path.endsWith('/fidelity-files')) return byFidelity(body, { markdown: [work(STORY_MAP)], python: [work(ORDER), missing] }) as Result
-    if (path.endsWith('/root-files')) return [{ ...work(STORY_MAP), fidelities: ['stories-story-map'] }, { ...work(SKETCH), fidelities: ['stories-story-map'] }, entry('notes/plain.txt')] as Result
+    if (path.endsWith('/files-under-workpath')) return [{ ...work(STORY_MAP), fidelities: ['stories-story-map'] }, { ...work(SKETCH), fidelities: ['stories-story-map'] }, entry('notes/plain.txt')] as Result
     return null
   }
 }
@@ -224,6 +224,19 @@ describe('List This Session Or All Session Files', () => {
     const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=stories-story-map'))
     page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP), { ...entry('package.json'), is_listed: false }] }))
     expect(page.fileBar.entries.map(each => each.path)).toEqual([STORY_MAP])
+  })
+
+  // Mockup saw All files say the branch changed none of the files while the session's 8,203 files were on their way (2026-12-11).
+  it('should be reading every file in All files until the session answers', () => {
+    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?workpath-folder=main'))
+    page.store.change(() => ({ scope: 'everything', everyFile: null }))
+    expect(page.fileBar.isReadingEveryFile).toBe(true)
+  })
+
+  it('should stop reading every file in All files once the session answers', () => {
+    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?workpath-folder=main'))
+    page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP)] }))
+    expect(page.fileBar.isReadingEveryFile).toBe(false)
   })
 
   it('should keep a published design canvas in This session, which opens at its link', () => {

@@ -78,6 +78,8 @@ export class FilesGraph {
   private selections = 0
   private lastAlone = 0
   private readonly selectedAt = new Map<string, number>()
+  // How many times the page changed the session's areas, which the session narrows its graph's trees to.
+  private areaChanges = 0
 
   constructor(
     private readonly store: FilesStore,
@@ -99,9 +101,16 @@ export class FilesGraph {
     return nodeFilter(this.store.state.graph.filter)
   }
 
-  // What the graph is read for: the files listed and the node filter, so a change of either reads it again.
+  // What the graph is read for: the files listed, the node filter and the session's areas, so a change of any reads it
+  // again.
   private get readKey(): string {
-    return `${this.paths.join('\n')}\n${JSON.stringify(this.nodeFilter)}`
+    return `${this.paths.join('\n')}\n${JSON.stringify(this.nodeFilter)}\n${this.areaChanges}`
+  }
+
+  // The page changed the session's areas: the trees are read again at once while the bar shows them, else when it next does.
+  areasChanged(): void {
+    this.areaChanges += 1
+    this.store.change(({ graph }) => ({ graph: { ...graph } }))
   }
 
   // Reads the graph whenever the bar shows it for files or a node filter it was not read for, such as a practice turned

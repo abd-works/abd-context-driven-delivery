@@ -30,16 +30,12 @@
       "description": "Browse products",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Browse Product Catalog](#place-new-order/browse-product-catalog)"
       ],
-      "scenario_keys": [
+      "shows_scenarios": [
         "[Browse Product Catalog \u203a Products are listed](#place-new-order/browse-product-catalog/products-are-listed)"
       ],
-      "step_keys": [
-        "[Browse Product Catalog \u203a Products are listed \u203a the Customer opens the catalog](#place-new-order/browse-product-catalog/products-are-listed/step-1)"
-      ],
-      "step_states": [],
       "domain_terms": [
         "Product"
       ],
@@ -65,10 +61,8 @@
               "states": [
                 "primary"
               ],
-              "story_keys": [],
-              "scenario_keys": [],
-              "step_keys": [],
-              "step_states": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": [
                 {
                   "type": "Interaction",
@@ -88,28 +82,46 @@
               "label": "Products",
               "bound_field": "catalog.products",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
-              "step_keys": [],
-              "step_states": [],
-              "interactions": [],
-              "story_steps": [
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": [
                 {
-                  "kind": "given",
-                  "label": "the catalog lists Products"
+                  "type": "Interaction",
+                  "name": "select product",
+                  "trigger": "each item",
+                  "effect": "chooses it",
+                  "destination": null,
+                  "pair": {
+                    "when": "[Browse Product Catalog \u203a Products are listed \u203a the Customer selects a Product](#place-new-order/browse-product-catalog/products-are-listed/step-5)",
+                    "thens": [
+                      "[Browse Product Catalog \u203a Products are listed \u203a the Product is chosen](#place-new-order/browse-product-catalog/products-are-listed/step-6)"
+                    ]
+                  }
                 }
               ],
               "set_input": "product",
-              "item_story_steps": [
-                {
-                  "kind": "when",
-                  "label": "the Customer selects a Product"
-                }
-              ],
               "item_value": "name",
               "item_label": "{name}"
             }
           ]
+        }
+      ],
+      "interactions": [
+        {
+          "type": "Interaction",
+          "name": "open catalog",
+          "trigger": "opens",
+          "effect": "lists the products",
+          "destination": null,
+          "pair": {
+            "when": "[Browse Product Catalog \u203a Products are listed \u203a the Customer opens the catalog](#place-new-order/browse-product-catalog/products-are-listed/step-1)",
+            "thens": [
+              "[Browse Product Catalog \u203a Products are listed \u203a the products are listed](#place-new-order/browse-product-catalog/products-are-listed/step-4)"
+            ]
+          },
+          "state": {
+            "page": "catalog"
+          }
         }
       ]
     },
@@ -121,10 +133,8 @@
       "description": "",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [],
-      "scenario_keys": [],
-      "step_keys": [],
-      "step_states": [],
+      "shows": [],
+      "shows_scenarios": [],
       "domain_terms": [],
       "domain_concepts": [],
       "image": "",
@@ -145,10 +155,8 @@
       "inactive_tabs": [
         "Current"
       ],
-      "story_keys": [],
-      "scenario_keys": [],
-      "step_keys": [],
-      "step_states": [],
+      "shows": [],
+      "shows_scenarios": [],
       "domain_terms": [],
       "domain_concepts": [],
       "image": "",

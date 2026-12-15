@@ -12,7 +12,7 @@ The agent works through the queue in order and marks each prompt done; the perso
 ### Domain terms
 
 - ++prompt queue++ — the prompts one chat has queued, in order, kept by the cdd server in that chat's own folder (`tools/prompt_queue/prompt_queue.py`).
-- ++done++ — the agent has finished a prompt's work and marked it with prompt-queue.done; it stays in its place, drawn dim, until the queue is cleared, and play skips it.
+- ++done++ — the agent has finished a prompt's work and marked it with item.done; it stays in its place, drawn dim, until the queue is cleared, and play skips it.
 - ++play++ — while the queue plays, every prompt carries the queue beside it and every finished turn asks the agent to take the next prompt; paused, the queue waits.
 - ++working prompt++ — the queued prompt the agent was last asked to take, or last gave steps to.
 - ++pointer++ — the mark at the left of the next card to do, the first card neither done nor marked [decision required].
@@ -45,7 +45,7 @@ The agent works through the queue in order and marks each prompt done; the perso
 | request | text |
 | --- | --- |
 | ++ask for the next prompt++ | Take the next prompt on the queue. |
-| ++decision timed out++ | No answer came within a minute. Put prompt [a] back on the queue as unfinished: give it with prompt-queue.edit a text that starts with "[decision required]", then the question and your recommendation. Then take the next prompt on the queue. |
+| ++decision timed out++ | No answer came within a minute. Put prompt [a] back on the queue as unfinished: give it with item.edit a text that starts with "[decision required]", then the question and your recommendation. Then take the next prompt on the queue. |
 
 ## Story: Queue Prompts Through The Cdd Server
 

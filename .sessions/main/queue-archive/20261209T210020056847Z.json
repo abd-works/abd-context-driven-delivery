@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:00:20.056847+00:00",
+  "prompts": [
+    {
+      "id": "de864049c829",
+      "text": "Impacted heavy and e2e after each robot: the lead runs the heavy and e2e specs of the areas a robot changed as soon as it finishes, and the full run waits for every robot to be done or for the person's request from a band button",
+      "steps": [
+        {
+          "text": "Decided by the person (2026-12-08): after each robot finishes, the lead runs the heavy and e2e specs of only the areas it changed; the full unit, heavy and e2e run is kept for when every robot is done, or when the person asks",
+          "state": "done"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it); impacted run after each robot; full run when all are done; full run on request",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); what the queue and the band gain",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); queue-instructions.md and the test-timing rule source; a band button that asks the lead for a full run, with a short form for what to include",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

@@ -20,11 +20,12 @@ import re
 from pathlib import Path
 from typing import List, Optional
 
-from harness.whiteboard import Arrow, BoardElement, Box, ElementId, KeepsDocumentOnBoard, Section, Shape, Whiteboard, WhiteboardNode
+from harness.graph.drawn_ids import DrawnPaths
+from harness.whiteboard import Arrow, BoardElement, Box, ElementId, KeepsDocumentOnBoard, Label, Section, Shape, Whiteboard, WhiteboardNode
 
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen, StoryDemoControl, Transition
 from cdd_guidance.practices.ux.model.served import NavType, Served
-from cdd_guidance.practices.ux.model.ux_map import UxMap
+from cdd_guidance.practices.ux.model.ux_map import UNNAMED, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 from harness.guidance.practice_formats import Written
 
@@ -67,7 +68,9 @@ class DrawnNode(UxNode, WhiteboardNode):
         while node is not None and not isinstance(node, UxMap):
             names.append(f"{node.semantic_type()}:{node.name}")
             node = node.parent
-        return ElementId.of(role, *reversed(names), length=self.KEY_LENGTH, parts=parts)
+        element = ElementId.of(role, *reversed(names), length=self.KEY_LENGTH, parts=parts)
+        DrawnPaths.drawn(str(element), self.node_path, part=role)
+        return element
 
     def board_box(self) -> Box:
         return self.box
@@ -188,8 +191,10 @@ class WhiteboardTransition(Transition, DrawnNode):
         if not isinstance(self.from_screen, WhiteboardScreen) or not isinstance(self.to_screen, WhiteboardScreen):
             return []
         label = f"[{self.nav_type}] {self.trigger}" if self.nav_type.is_named_on_label else self.trigger
+        element = ElementId.of("transition", self.from_screen.name, self.to_screen.name, self.trigger, length=self.KEY_LENGTH)
+        DrawnPaths.drawn(str(element), self.node_path, part="transition")
         return [Arrow(
-            ElementId.of("transition", self.from_screen.name, self.to_screen.name, self.trigger, length=self.KEY_LENGTH),
+            element,
             from_id=self.from_screen.element_id("screen"), to_id=self.to_screen.element_id("screen"),
             label=label, dash=self.nav_type.is_tab, head="arrow",
         )]
@@ -209,10 +214,22 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     control_type = WhiteboardControl
     story_demo_control_type = WhiteboardStoryDemoControl
     transition_type = WhiteboardTransition
-    map_file_suffixes = (Whiteboard.SUFFIX,)
+    document_suffixes = (Whiteboard.SUFFIX,)
     holds_whole_map = False
+    # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
+    # a screen's layout, description, image and prototype, and a control's label, states, bound field and interactions, what
+    # a Story Demo control fills and shows, the tab a screen is of and its inactive tabs, and the map's settings and
+    # references, as the fidelity's ``leaves_out`` says, the order of screens, regions and controls, since the board keeps each element where it
+    # was placed, and what a screen or a control serves, its stories and scenarios and any field of steps it still
+    # serves alone: the board writes them on its cards when it is drawn again, at the next render.
+    facts_left_out = ("interactions", "showsSteps", "description", "image", "prototype", "view", "theme", "theme_tokens", "prototype_screen", "production_views", "steps_served_alone", "layout", "label", "order", "shows", "shows_scenarios",
+                      "chromeOf", "bound_field", "bound_property", "states", *Control.STORY_DEMO_FIELDS, "inactive_tabs", "position_settings", "story_references", "object_references")
     first_left = 80
     first_top = 120
+    # The label above the screens that names the map, so a board read back is the same map, at the same paths, as the
+    # ux.json it was drawn from: one id whatever the map is called, so a rename keeps the label where it was put.
+    map_label_id = ElementId("map")
+    map_label_top = 40
 
     def reads_file(self, file: Path, text: str) -> bool:
         """A board that draws a UX screen; any other board is another practice's, such as a story map."""
@@ -242,8 +259,10 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
         return self.board().save()
 
     def board(self) -> Whiteboard:
-        """This map as a board: its screens side by side, then its transitions."""
+        """This map as a board: its name above, then its screens side by side, then its transitions."""
         board = Whiteboard()
+        if self.name != UNNAMED:
+            board.add(Label(self.map_label_id, x=self.first_left, y=self.map_label_top, text=self.name, size="large"))
         left = self.first_left
         for screen in self.screens:
             screen.lay_out(left, self.first_top)
@@ -255,8 +274,10 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
 
     def parse(self, text: str, file: str = "") -> UxMap:
         """A new map of this format, read from a board's text by where its elements sit."""
-        ux_map = type(self).create()
-        ux_map._take_board(Whiteboard.from_text(text).holding({"screen"}, "UX screen"))
+        board = Whiteboard.from_text(text).holding({"screen"}, "UX screen")
+        named = board.element(self.map_label_id)
+        ux_map = type(self).create(named.text.strip() if isinstance(named, Label) and named.text.strip() else UNNAMED)
+        ux_map._take_board(board)
         return ux_map
 
     def _take_board(self, board: Whiteboard) -> None:

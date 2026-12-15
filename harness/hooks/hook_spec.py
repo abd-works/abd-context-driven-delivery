@@ -41,11 +41,13 @@ from space.work_state import WorkState
 from cdd_guidance.actions.sketch.sketch import Sketch
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 
 # The project a dispatch runs in: a folder of its own, holding no session, so a spec reads none of the sessions, saved
 # graphs or work state of the checkout it runs in, which a ticket's worktree fills as it is worked on.
-_PROJECT = Path(tempfile.mkdtemp(prefix="cdd-hook-spec-"))
+_PROJECT = Path(SPEC_FOLDERS.made(prefix="hook-spec-"))
 
 
 def _dispatch(payload: dict, toolsets: list | None = None) -> dict:
@@ -240,7 +242,7 @@ with description("hook dispatch"):
 
         with it("should skip a pattern the workspace does not list"):
             _PatternInject.calls = []
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 out = _guidelines_dispatch(
                     Path(tmp),
                     [_PatternInject],
@@ -251,20 +253,20 @@ with description("hook dispatch"):
 
         with it("should run a pattern CDD's own list names when the workspace lists none"):
             _PatternInject.calls = []
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 _guidelines_dispatch(Path(tmp), [_PatternInject])
             expect(_PatternInject.calls).to(equal(["lern"]))
 
         with it("should skip a pattern CDD's own list leaves out when the workspace lists none"):
             _MernInject.calls = []
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 out = _guidelines_dispatch(Path(tmp), [_MernInject])
             expect(_MernInject.calls).to(equal([]))
             expect(out).to(equal({"permission": "allow"}))
 
         with it("should run the workspace's own copy of a shipped pattern in place of the shipped one"):
             _PatternInject.calls = []
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 root = Path(tmp)
                 own = root / "guidelines" / "lern_domain_driven"
                 own.mkdir(parents=True)
@@ -277,7 +279,7 @@ with description("hook dispatch"):
 
         with it("should skip a pattern when the workspace's config.json does not parse"):
             _PatternInject.calls = []
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 (Path(tmp) / ".context").mkdir()
                 (Path(tmp) / ".context" / "config.json").write_text('{"guidelines": [', encoding="utf-8")
                 out = _guidelines_dispatch(Path(tmp), [_PatternInject])
@@ -285,7 +287,7 @@ with description("hook dispatch"):
 
         with it("should run a pattern the workspace lists"):
             _PatternInject.calls = []
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 out = _guidelines_dispatch(
                     Path(tmp),
                     [_PatternInject],
@@ -297,7 +299,7 @@ with description("hook dispatch"):
         with it("should run a core practice when the workspace lists no pattern"):
             _PatternInject.calls = []
             _CoreInject.calls = []
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 out = _guidelines_dispatch(
                     Path(tmp),
                     [_PatternInject, _CoreInject],
@@ -401,7 +403,7 @@ with description("hook dispatch"):
             expect(text.count("keep-operations-small-focused")).to(equal(1))
 
         with it("should inject saved rules only into the chat that edited"):
-            tmp = tempfile.TemporaryDirectory()
+            tmp = SPEC_FOLDERS.temporary()
             try:
                 root = Path(tmp.name)
 
@@ -446,7 +448,7 @@ with description("hook dispatch"):
                 tmp.cleanup()
 
         with it("should not replay a read injection on the next prompt"):
-            tmp = tempfile.TemporaryDirectory()
+            tmp = SPEC_FOLDERS.temporary()
             try:
                 root = Path(tmp.name)
                 server = HookServer(root, HandlerCatalog([], root))
@@ -469,7 +471,7 @@ with description("hook dispatch"):
                 tmp.cleanup()
 
         with it("should drop a saved edit-rules dump instead of replaying it"):
-            tmp = tempfile.TemporaryDirectory()
+            tmp = SPEC_FOLDERS.temporary()
             try:
                 root = Path(tmp.name)
                 server = HookServer(root, HandlerCatalog([], root))
@@ -495,7 +497,7 @@ with description("hook dispatch"):
                 tmp.cleanup()
 
         with it("should not submit the rules notice as the next user message"):
-            tmp = tempfile.TemporaryDirectory()
+            tmp = SPEC_FOLDERS.temporary()
             try:
                 root = Path(tmp.name)
 
@@ -552,7 +554,7 @@ with description("hook dispatch"):
                 tmp.cleanup()
 
         with it("should write last-chat-injected-rules after sending additional context"):
-            tmp = tempfile.TemporaryDirectory()
+            tmp = SPEC_FOLDERS.temporary()
             try:
                 root, result = _dispatch_work_session_inject(tmp)
                 dumped = (
@@ -621,7 +623,7 @@ def _dispatch_log_folder(root: Path) -> Path:
 with description("a project's hook logs") as self:
 
     with before.each:
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = SPEC_FOLDERS.temporary()
         self.root = Path(self._tmp.name)
         self.main_logs = (self.root / ".sessions" / "main" / "logs").as_posix()
 
@@ -660,7 +662,7 @@ with description("a project's hook logs") as self:
 with description("a hook server") as self:
     with context("that has stood up without a handlers file"):
         with before.each:
-            self._tmp = tempfile.mkdtemp()
+            self._tmp = SPEC_FOLDERS.made()
             self.server = HookServer.from_handlers(
                 Path(self._tmp) / "missing.json", repo=self._tmp
             )
@@ -673,7 +675,7 @@ with description("a hook server") as self:
 
     with context("that has stood up from written hook handlers"):
         with before.each:
-            self._tmp = tempfile.mkdtemp()
+            self._tmp = SPEC_FOLDERS.made()
             dest = Path(self._tmp) / "hook-handlers.json"
             dest.write_text(
                 json.dumps(
@@ -700,7 +702,7 @@ with description("a hook server") as self:
 
     with context("that has stood up from handlers listing a toolset that cannot be loaded"):
         with before.each:
-            self._tmp = tempfile.mkdtemp()
+            self._tmp = SPEC_FOLDERS.made()
             dest = Path(self._tmp) / "hook-handlers.json"
             dest.write_text(
                 json.dumps(
@@ -834,7 +836,7 @@ with description("inject_rules hook dispatch"):
 with description("a hook handler"):
     with before.each:
         _PayloadReader.seen = []
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         HookServer(self.root, HandlerCatalog([ToolsetReference.of(_PayloadReader)], self.root)).dispatch(
             HookPayload(
                 {
@@ -886,7 +888,7 @@ class _ToastingInject:
 with description("a hook that gives a toast"):
     with before.each:
         self.shown: list[tuple[str, list[Path]]] = []
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.payload = HookPayload({"hook_event_name": "postToolUse", "tool_name": "Write", "workspace_roots": [str(self.root)]})
 
     with after.each:
@@ -939,7 +941,7 @@ with description("hook process helpers"):
     with it("should give one checkout the same daemon port every start"):
         from harness.hooks.hook_daemon import HookDaemon
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with SPEC_FOLDERS.temporary() as tmp:
             repo = Path(tmp)
             expect(HookDaemon(repo).port).to(equal(HookDaemon(repo).port))
 
@@ -956,7 +958,7 @@ with description("a hook server whose project registers no sessions"):
         class _Sessionless(HookServer):
             session = property(lambda self: None)
 
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.server = _Sessionless(self.root, HandlerCatalog([ToolsetReference.of(_ContextInject)], self.root))
 
     with after.each:
@@ -986,7 +988,7 @@ with description("a hook install"):
             def on_stop(self, payload: HookPayload) -> dict:
                 return {}
 
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.install = HookInstallation.into(InstallTarget(IdeLayout("Cursor"), self.folder), RepositoryToolsets(_REPO_ROOT))
         self.tool = _StopHook().tools["on_stop"]
 
@@ -1029,7 +1031,7 @@ with description("a hook install"):
 with description("a checkout's hook server"):
 
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
 
     with after.each:
         shutil.rmtree(self.root, ignore_errors=True)
@@ -1130,9 +1132,9 @@ def _edit_in(project: Path) -> HookPayload:
 with description("a hook server answering a project that keeps its own pattern") as self:
 
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-own-pattern-hook-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="own-pattern-hook-"))
         self.project = self.folder / "hooked"
-        shutil.copytree(_HOOKED_PROJECT, self.project)
+        copy_tree(_HOOKED_PROJECT, self.project)
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)

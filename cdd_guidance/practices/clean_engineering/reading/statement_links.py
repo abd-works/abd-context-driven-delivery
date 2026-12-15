@@ -20,11 +20,13 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
 )
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached, keep_module_looked_up_unreached
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
+    from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 
 # What the members a module's own statements reach are reached through, and a class's own statements.
 MODULE_STATEMENTS = "module statements"
@@ -50,9 +52,15 @@ class StatementLinks:
         self._test_code = reading.test_code
 
     def link(self) -> None:
+        # Only the classes and members of the files the read links are linked, so only theirs are gathered: gathering
+        # every member's class took a tenth of a second of a refresh of one file (card 2f5349326f11).
         relinked = self._reading.relinked_files
-        members = [*self._in_graph.nodes("Operation"), *self._in_graph.nodes("Property")]
-        classes = [node for node in self._in_graph.nodes("OoadClass") if node.name != MODULE_FUNCTION_HOLDER and not node.has_fact(DESCRIBED_FACT)]
+        linked = relinked.links
+        members = [member for member in (*self._in_graph.nodes("Operation"), *self._in_graph.nodes("Property")) if linked(member.source.file)]
+        classes = [
+            node for node in self._in_graph.nodes("OoadClass")
+            if linked(node.source.file) and node.name != MODULE_FUNCTION_HOLDER and not node.has_fact(DESCRIBED_FACT)
+        ]
         held: dict[str, list[tuple[int, int]]] = {}
         for node in [*classes, *(member for member in members if member.get_fact("owner") == MODULE_FUNCTION_HOLDER)]:
             held.setdefault(node.source.file, []).append((node.source.start_line, node.source.end_line))
@@ -61,24 +69,27 @@ class StatementLinks:
         # its folder keeps is read too.
         imported = {file for folder in folders for file in (folder.get_fact("imported_classes_by_file") or {})}
         for file in sorted(set(held) | imported):
-            if self._is_production(file) and relinked.links(file):
-                self._link_module(file, held.get(file, []), folders)
+            if self._is_production(file):
+                self._link_module(file, held.get(file, []), folders, relinked)
         declared_members: dict[int, list] = {}
         for member in members:
             declared_members.setdefault(id(self._index.class_declaring(member)), []).append(member)
         for declared in classes:
-            if self._is_production(declared.source.file) and relinked.links(declared.source.file):
+            if self._is_production(declared.source.file) and relinked.links_calls_of(declared):
                 self._link_class(declared, declared_members.get(id(declared), []))
 
-    def _link_module(self, file: str, spans: list[tuple[int, int]], folders: "list[Node]") -> None:
-        """Join what the file's own statements reach, as made by the nearest folder that holds the file."""
+    def _link_module(self, file: str, spans: list[tuple[int, int]], folders: "list[Node]", relinked: "RelinkedFiles") -> None:
+        """Join what the file's own statements reach, as made by the nearest folder that holds the file, when the read
+        links them again (``RelinkedFiles.links_statements_of``)."""
         folder = next((node for node in folders if not node.source.file or file.startswith(f"{node.source.file}/")), None)
-        if folder is None:
+        if folder is None or not relinked.links_statements_of(file, folder):
             return
         code_file = self._index.file(file)
         lines = self._index.answers.text_of(file).split("\n")
         statements = _outside(lines, spans, _SCRIPT_IMPORT if code_file.is_script else _PYTHON_IMPORT)
-        self._relate(folder, code_file.reach_of(CodeSpan(CodeSpan.code_of(statements))), MODULE_STATEMENTS)
+        reach = code_file.reach_of(CodeSpan(CodeSpan.code_of(statements)))
+        self._relate(folder, reach, MODULE_STATEMENTS)
+        keep_module_looked_up_unreached(folder, file, reach.looked_up_unreached(reach.members))
 
     def _link_class(self, declared: "Node", members: "list[Node]") -> None:
         """Join what the class's own statements reach, its attributes' initializers built with the class, and its
@@ -97,7 +108,9 @@ class StatementLinks:
         spans = [(member.source.start_line - first + 1, member.source.end_line - first + 1) for member in members]
         statements = _outside(unheaded.split("\n"), spans, None)
         span = CodeSpan(CodeSpan.code_of(statements), declared, creates=CREATED_WITH_THE_CLASS)
-        self._relate(declared, code_file.reach_of(span), CLASS_STATEMENTS)
+        reach = code_file.reach_of(span)
+        self._relate(declared, reach, CLASS_STATEMENTS)
+        keep_looked_up_unreached(declared, reach.looked_up_unreached(reach.members))
 
     def _relate(self, user: "Node", reach: SpanReach, through: str) -> None:
         """Record that user invokes each member reach found, and depends on each other class it reaches."""

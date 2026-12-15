@@ -101,13 +101,14 @@ The folder a run's tier works in: a detached git worktree of the checkout, holdi
 
 ## TestRunner
 
-The boundary to `scripts/test.ps1` for one record's checkout: start a run in a background process that records its own result, or run one here and answer its exit code and output.
+The boundary to `scripts/test.ps1` for one record's checkout: start a run in a background process that records its own result, or run one here and answer its exit code and output. A run it starts runs without the variables Claude Code gives the chat that asked for it (*ChatEnvironment*), so neither the run nor a Claude Code its specs start holds that chat's token or ids.
 
-+ TestRunner(record: TestRunRecord)
++ TestRunner(record: TestRunRecord, launcher: OutsideJobLauncher | None = None)
 ------
 ----
 + start(run: TestRun): RunningProcess
-	-> BackgroundStart.run
+	-> ChatEnvironment.left_out_of
+	-> LaunchedProcess.start
 + run(run: TestRun, env: dict[str, str] | None = None): tuple[int, str]
 	-> RunWorktree.made
 	-> StarterBoundJob.take_in

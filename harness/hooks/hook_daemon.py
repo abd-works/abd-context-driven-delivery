@@ -32,6 +32,7 @@ from harness.hooks.hooks import InstalledHookHandlers
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.installation.repository_toolsets import RUNNING_CHECKOUT, RepositoryToolsets
 from harness.process.capped_log_file import CappedLogFile
+from harness.process.claude_chat_process import ChatEnvironment
 from harness.process.process import ExclusivePort, ProcessNotStopped, PythonInterpreter, RunningProcess
 from harness.process.server_daemon import RunningServer, ServerDaemon
 
@@ -328,10 +329,11 @@ class HookDaemon(ServerDaemon):
         return self.repo
 
     def _environment(self) -> dict[str, str]:
-        """This process's environment, importing from the checkout."""
+        """This process's environment, importing from the checkout, without the variables Claude Code gives the one chat
+        whose hook command may have started it: the daemon answers every chat of the checkout."""
         existing = os.environ.get("PYTHONPATH", "")
         return {
-            **os.environ,
+            **ChatEnvironment().left_out_of(os.environ),
             "PYTHONPYCACHEPREFIX": self.toolsets.pycache_prefix(),
             "PYTHONPATH": os.pathsep.join(part for part in (self.toolsets.pythonpath(), existing) if part),
         }

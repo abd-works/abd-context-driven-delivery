@@ -2,7 +2,7 @@
 
 *UxMap* is one information architecture: screens, then each screen's regions, controls, and interactions, then the transitions between screens, the content types and nav components the screens share, and one context of notes and invariants. Every node is a graph node (*ModelNode*), so a map is also the UX practice's part of the knowledge graph.
 
-Each format is a *UxMap* subclass, listed by `Ux` under `formats`: drawio, html, markdown, json, claude_design. A format names the node types that write it its own way, and reads with `parse(content)` into a new map of its class and writes with `render(canonical)`. The UX practice registers itself on *UxNode*, so the model never imports its practice. JSON and HTML carry the whole map. Draw.io carries screens, their regions, and transitions. Markdown carries the scope and the context. Claude Design writes a prototype page per screen and the canvas.json that places them, and reads the whole map back from them.
+Each format is a *UxMap* subclass, listed by `Ux` under `formats`: drawio, html, markdown, json, claude_artifact. The Claude artifact is the one format whose adapter each fidelity names (CDR 0006, `PracticeFormats.at`): the information architecture draws it as a Claude Whiteboard board (*WhiteboardUxMap*), the mockup as the Claude Design canvas (*ClaudeDesignUxMap*, `draws_design_canvas`), so a caller asks the formats at its fidelity (`FidelityGuidance.formats`), or at the fidelity that declares a file (`PracticeFormats.writing`). A format names the node types that write it its own way, and reads with `parse(content)` into a new map of its class and writes with `render(canonical)`. The UX practice registers itself on *UxNode*, so the model never imports its practice. JSON and HTML carry the whole map. Draw.io carries screens, their regions, and transitions. Markdown carries the scope and the context. Claude Design writes a prototype page per screen and the canvas.json that places them, and reads the whole map back from them.
 
 ```
 ux_map = JsonUxMap.create().parse(text)         # the text of ux-map.json or ux.json
@@ -12,10 +12,10 @@ drawio = DrawioUxMap.create().render(ux_map)
 # practices/ux/model
 
 - **Purpose:** Keep the information architecture as one UX map — screens, regions, controls, and the transitions between screens — so a diagram, a JSON file, and an HTML mockup stay the same hierarchy every later fidelity reads.
-- **Seam (terms):** UxMap, Screen, Region, Control, StoryDemoControl, StoryStep, Interaction, UxComponent, Transition, ContentType, NavComponent, UxContext, ReferencePaths, and one UxMap subclass per format
+- **Seam (terms):** UxMap, Screen, Region, Control, StoryDemoControl, StoryStep, Interaction, StepPair, UxComponent, Transition, ContentType, NavComponent, UxContext, ReferencePaths, and one UxMap subclass per format
 - **Dependencies (one-way):** harness/graph (*ModelNode*, *ModelChildren*, *Graph*), harness/annotations (*Name*); the Claude Design story canvas also uses practices/stories/model (*DiagramStoryMap*, *StoryMap*) and harness/design_canvas (*DesignCanvas*)
 
-These dependencies are owned by the modules named; this model only uses them. A screen names the stories, scenarios, and steps it shows as text keyed the way Stories keys them; the graph turns each name into a `shownOn` edge from the Stories node to the screen (`harness/graph/schema_edges.py`). A link from one screen to another — a transition, a tab's chrome, an interaction's destination, a nav destination — holds the *Screen* itself, so renaming a screen keeps it.
+These dependencies are owned by the modules named; this model only uses them. A screen names the stories, scenarios, and steps it shows as text keyed the way Stories keys them; the graph turns each name into a `shownOn` edge from the Stories node to the screen (`harness/graph/schema_edges.py`). An interaction names the scenario's When→Then pair it carries out, its When and the Thens that answer it together, as links to the steps' paths; the UX reading turns the pair into `whenStep` and `thenSteps` edges from the interaction and a `pairedOn` edge from each step back to it. A link from one screen to another — a transition, a tab's chrome, an interaction's destination, a nav destination — holds the *Screen* itself, so renaming a screen keeps it.
 
 ## UxNode : ModelNode
 
@@ -62,7 +62,7 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 	// raises ScreenNotOnMap when the map has no screen of that name
 
 ## ScreenNotOnMap : KeyError
-
+------
 + name: str
 
 ## Screen : UxNode
@@ -79,18 +79,12 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + chrome_of_name: str
 	// that screen's name; blank while it is the chrome of none
 + inactive_tabs: list[str]
-+ shows: list[Story]
-	// the stories on the screen's graph it shows; each records shownOn this screen
-+ shows_scenarios: list[Scenario]
-+ shows_steps: list[Step]
-+ story_keys: list[str]
++ shows: list[str]
 	// the stories it shows as the formats write them, each a link carrying its target: [Story](file#heading) or [Story](#identity)
 + story_links: list[StoryLink]
 	// the stories it shows, in order: each link holds its Story once the screen's graph has it, else only its name
-+ scenario_keys: list[str]
++ shows_scenarios: list[str]
 	// as [Story › Scenario](file#heading) or [Story › Scenario](#identity)
-+ step_keys: list[str]
-	// as [Story › Scenario › Step] to the step's own (#identity), or its scenario's (file#heading) or (#identity) with its place, /step-2
 + domain_terms: list[str]
 + domain_concepts: list[str]
 + image: str
@@ -99,20 +93,38 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 	// the screen's Claude Design artboard; it wins over image wherever both exist
 + regions: list[Region]
 	// composition — a region has no screen outside this screen
++ interactions: list[Interaction]
+	// the When→Then pairs carried out on the screen that no control sets off; a scenario's steps reach the screen only through interactions' pairs
++ steps_served_alone: dict[str, Any]
+	// an old map's fields that link steps on their own (step_keys, step_states, story_steps, item_story_steps), as read; a control holds them too. Every format reads, keeps and writes them (a draw.io callout or a whiteboard card as a line headed by the field, its value as JSON; an older Steps: line reads as step_keys), every copy and the graph's slice carry them, and steps-reach-a-screen-through-pairs reports each until remove_steps_served_alone takes it out
 ----
 + apply_layout(layout_id: str): None
 	// sets layout. The caller appends the regions. This does not create regions
 + append_region(region: Region): None
 + show_story(story: Story | str): None
 + show_scenario(scenario: Scenario | str): None
-+ show_step(step: Step | str): None
-	// the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it
+	// each the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it. A step is never shown alone (StepServedAlone); a map kept as the knowledge graph's slice also holds which steps of its interactions' pairs a screen or a control shows itself (*ShownSteps*, its showsSteps edges), which link, unlink and relink add, take out and change as they do a story's and a scenario's link (*ServedLinks*, *ShownStepLinks*); an old map's fields of steps served alone are kept as read instead (steps_served_alone)
++ append_interaction(interaction: Interaction): None
 + attach_domain_term(term: str): None
+
+## ShownSteps
+
+The steps a screen or a control of a map kept as the knowledge graph's slice shows itself, beside its stories and scenarios (`shown_steps.py`): its `showsSteps` edges, each keeping its step's path, so a reworded step is found again at its place, and what else the edge held, such as where the screen is. A step no interaction of the screen or control carries out is refused (*LinkNotWritable*, by *ShownStepLinks*), and so is any step in a nested map, which holds a step only in an interaction's pair.
+------
++ links: list[str]
+	// each step by a markdown link to its path; a stale link by the old id the slice names it by
++ unpaired: list[str]
+	// the steps no interaction of the node carries out, which a map drawn in another format loses and names in unwritten_links
+----
++ named(written: str): str | None
++ step_at(written: str): Step | None
++ pairs(written: str): bool
++ set_to(links: list[str]): None
 
 ## StoryLink
 
-A story, scenario, or step a screen shows: the Stories node once it is on the screen's graph, so a renamed story keeps its screens; until then the link the formats store, which always carries its target: a file and heading, or an identity.
-
+A story or scenario a screen shows, or a step of an interaction's pair: the Stories node once it is on the screen's graph, so a renamed story keeps its screens; until then the link the formats store, which always carries its target: a file and heading, or an identity.
+------
 + kind: str
 	// Story, Scenario, or Step
 + node: Story | Scenario | Step | None
@@ -172,18 +184,18 @@ A control that runs story steps in the Story Demo's Play and Interactive modes.
 	// its story fields are set once it is made, or taken from another (`take_story_fields(source)`)
 ------
 + story_steps: list[StoryStep]
-	// Play emphasizes that step. Interactive runs the When
+	// read only: the steps of the pairs its interactions carry out, the When then its Thens; Play emphasizes them, Interactive runs the When
 + set_input: str
 	// the scenario input this control's value fills
 + item_story_steps: list[StoryStep]
-	// the When each item of a bound list runs
+	// read only: the pair of its interaction whose trigger is "each item", which each item of a bound list runs
 + item_value: str
 + item_label: str
 
 ## StoryStep
 
 A story step a control runs: its kind (given, when, then) and the step text Stories wrote. Frozen.
-
+------
 + kind: str
 + label: str
 ----
@@ -196,7 +208,7 @@ A story step a control runs: its kind (given, when, then) and the step text Stor
 ## Interaction : UxNode
 
 + Interaction(name: str, sequential_order: int, graph: Graph | None = None)
-	// its trigger (its name while it names none), effect and destination are set once it is made
+	// its trigger (its name while it names none), effect, destination and pair are set once it is made
 ------
 + trigger: str
 	// the name when none is given
@@ -205,6 +217,41 @@ A story step a control runs: its kind (given, when, then) and the step text Stor
 	// association to a screen on the same map
 + destination_name: str
 	// that screen's name; blank while it goes to none
++ pair: StepPair | None
+	// the scenario's When→Then pair it carries out: the When is what sets it off, the Thens are what it shows; none while it carries out none
++ step_pair: dict
+	// the pair as every format writes it, {when, thens}, each a link to the step's path; empty while it carries out none. Set, it reads the pair back
++ state: dict | None
+	// where the screen is while the pair runs; none keeps the state it was in
++ example_states: dict
+	// each outline row's own state, by the row's node id
++ run_steps: list[StoryStep]
+	// the pair as the Story Demo runs it: the When, then each Then
+----
++ pair_with(when: Step | str, thens: list[Step | str]): None
+	// each step the Stories node or a link to its path; half a pair is refused (HalfStepPair)
+
+## StepPair
+
+One When of a scenario with the Then steps that answer it, an And or But continuing a Then among them (`story_link.py`). An interaction links to a pair, never to a When or a Then alone. Each step is a *StoryLink* to its path. Every read checks a pair with *PairFit*: a When that is no When, a Then that answers another When, a Then of its When left out, or a link that reaches no step stops the read (*NoStepPair*).
+
++ StepPair(when: StoryLink, thens: list[StoryLink])
+------
++ when: StoryLink
++ thens: tuple[StoryLink]
++ links: list[StoryLink]
+	// the When's, then each Then's
+----
++ of(when: Step | str, thens: list[Step | str]): StepPair
+	// class operation; refuses a pair with no When or no Thens (HalfStepPair)
++ from_record(record: {when, thens}): StepPair
+	// class operation: the pair a format writes
++ as_record(): dict
+	// {when: link, thens: [link, ...]}
+
+## HalfStepPair : ValueError
+
+A pair that names a When and no Then, or Thens and no When: refused, naming it, so a When or a Then is never linked to an interaction alone.
 
 ## UxComponent : UxNode
 
@@ -223,16 +270,19 @@ A structural peer of the screens on the map: a transition, a content type, or a 
 + trigger: str
 + nav_type: NavType
 	// an action, a tab (drawn dashed on the site map), or a kind a sketch names; saved as the string it is written as
+----
++ kind_written_by(adapter: Any): type
 
 ## NavType : str
 
 + NavType.ACTION, NavType.TAB
-+ NavType.from_drawn(kept: str, dashed: bool): NavType
-	// the kind a drawn transition keeps by name, else a tab for a dashed line, else an action
 ------
 + is_tab: bool
 + is_named_on_label: bool
 	// every kind but an action and a tab, which a drawing writes before the trigger: `[top nav] Check out`
+----
++ NavType.from_drawn(kept: str, dashed: bool): NavType
+	// the kind a drawn transition keeps by name, else a tab for a dashed line, else an action
 
 ## Served
 
@@ -254,6 +304,8 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ------
 + hierarchy: str
 + key_actions: list[str]
+----
++ kind_written_by(adapter: Any): type
 
 ## NavComponent : UxComponent
 
@@ -261,6 +313,8 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ------
 + ux_type: str
 + destinations: list[Screen]
+----
++ kind_written_by(adapter: Any): type
 
 ## UxContext : UxNode
 
@@ -268,12 +322,16 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ------
 + notes: list[str]
 + invariants: list[str]
+----
++ remove(): UxContext
++ emptied(): UxContext
 
 ## UxComponentCollection
 
 One kind of *UxComponent* on the map. Appending records the map's edge to the component and renumbers the collection. *Transitions*, *ContentTypes*, and *NavComponents* each accept only their own type.
 
 + UxComponentCollection(owner: UxNode)
+------
 ----
 + append(component: UxComponent): None
 	// raises TypeError for a component of another kind
@@ -283,6 +341,7 @@ One kind of *UxComponent* on the map. Appending records the map's edge to the co
 Ordered paths to story or object-model JavaScript, each stored once.
 
 + ReferencePaths(paths: Iterable[str] | None = None)
+------
 ----
 + add(path: str): None
 + replace(paths: Iterable[str]): None
@@ -297,7 +356,7 @@ Each format class below is a *UxMap* subclass. It overrides `parse` and `save`, 
 ## JsonUxMap : UxMap
 
 The `json` format: the whole map as one JSON document; every other format can round-trip through it. Files: `ux-map.json`, `ux.json`.
-
+------
 ----
 + parse(content: str | dict): UxMap
 	-> from_document(document)
@@ -312,7 +371,7 @@ The `json` format: the whole map as one JSON document; every other format can ro
 + render(canonical: UxMap): str
 	-> copy_of(canonical).save
 + document(): dict
-	// this map: each screen, transition, content type, and navigation component writes its own record; a link to a screen is written as that screen's name
+	// this map: each screen, transition, content type, and navigation component writes its own record; a link to a screen is written as that screen's name; an interaction writes its When→Then pair under `pair`, {when, thens}, only when it carries one out
 
 Its nodes are JsonScreen, JsonRegion, JsonControl, JsonStoryDemoControl, JsonTransition, JsonContentType, and
 JsonNavComponent, each writing its own record (`as_record()`) and reading one back (`from_record`). The HTML format's
@@ -321,7 +380,7 @@ controls subclass the JSON controls, since the page carries the JSON document.
 ## HtmlUxMap : JsonUxMap
 
 The `html` format: the mockup review page, product screens on the left and the story explorer on the right, with the JSON map embedded in a `ux-map-json` comment. It is the JSON format inside a page: parse and render ask the JSON format for the document the page carries. Files: any `.html` page that carries the comment.
-
+------
 ----
 + parse(content: str): UxMap
 	-> carried_document(content), from_document
@@ -386,17 +445,31 @@ The `drawio` format: a Site Map page and a Detailed IA page, written through the
 ## MarkdownUxMap : UxMap
 
 The `markdown` format: the scope, then the invariants and notes as bullet lists under their own headings. It carries no screens. Files: `ux-context.md`.
-
+------
 ----
 + parse(content: str): UxMap
-	-> _read_context
-- _read_context(content: str): None
-	// any line outside the scope, or a bullet under any other heading, is a note
+	-> ContextFile
 + render(canonical: UxMap): str
++ context_written(text: str, invariants: list[str], notes: list[str]): str
++ context_rewritten(lines: list[str], invariants: list[str], notes: list[str]): list[str]
+
+## MarkdownUxContext : UxContext
+
+The context of a map kept in its context file alone, as a project whose information architecture is kept in markdown keeps it. An edit of it writes the file once, only the lines of the notes and invariants it changes; a rename is refused, since the file writes no name for it.
+
+## ContextFile
+
+A UX context file's lines as a person writes them: each list item is an invariant under the Invariants heading and a note under any other, with the indented lines it goes on to; a paragraph, a sub heading and a block of code are text, no note. A file of plain lines alone has a note on each line. Writing it changes only the lines of the items that differ, each in its own form, and is refused, naming the lines, when other text would change.
+
+------
+----
++ with_context(invariants: list[str], notes: list[str]): list[str]
++ with_context_under_headings(invariants: list[str], notes: list[str]): list[str]
++ with_bullets(heading: str, items: list[str]): list[str]
 
 ## ClaudeDesignUxMap : UxMap
 
-The `claude_design` format: one prototype page per screen (`screens/<slug>.dc.html`, the HTML mockup of that screen, opening on it, with every other screen by name so its links read back), and `canvas.json` placing one board per page, each on its own canvas page. Read back, it joins each page's screen into one map, so a mockup goes to the canvas and back whole.
+The `claude_artifact` format at the mockup, the design canvas: one prototype page per screen (`screens/<slug>.dc.html`, the HTML mockup of that screen, opening on it, with every other screen by name so its links read back), and `canvas.json` placing one board per page, each on its own canvas page. Read back, it joins each page's screen into one map, so a mockup goes to the canvas and back whole.
 
 ------
 + folder: str

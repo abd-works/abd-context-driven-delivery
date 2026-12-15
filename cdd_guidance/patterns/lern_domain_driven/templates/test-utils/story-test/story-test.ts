@@ -30,9 +30,12 @@ export interface StepChain {
   but: StepFn;
 }
 
-export type BackgroundScope = 'all' | 'each';
+/** When a background's givens run: once for its scenarios, or before each of them, as under any name it is called by. */
+export type BackgroundScope = 'all' | 'each' | (string & {});
 
-let activeEachBackgrounds: Array<Array<() => void | Promise<void>>> | null = null;
+/** The givens of the scenario whose steps are being written, which a background written among them adds to; null
+ * outside one. */
+let scenarioGivens: Array<() => void | Promise<void>> | null = null;
 
 /** Where a scenario's describe comes from: its path, and an outline row's place (-1 for none). */
 export type ScenarioPlace = { path: string; row: number };
@@ -81,8 +84,15 @@ export function stopRegistering(): void {
   registering = false;
 }
 
-function currentEachBackgrounds(): Array<Array<() => void | Promise<void>>> {
-  return activeEachBackgrounds ?? [];
+/** Write a scenario's steps with givens as the list a background written among them adds to. */
+function writtenInto(givens: Array<() => void | Promise<void>>, write: () => void): void {
+  const previous = scenarioGivens;
+  scenarioGivens = givens;
+  try {
+    write();
+  } finally {
+    scenarioGivens = previous;
+  }
 }
 
 function makeStep(push: (label: string, fn: () => void | Promise<void>, enters?: Entered) => void): StepFn {
@@ -211,7 +221,6 @@ function executeScenario(
   leadingGivens: Array<() => void | Promise<void>> = [],
   place?: ScenarioPlace,
 ): void {
-  const backgroundLayers = currentEachBackgrounds();
   host.describe(name, () => {
     const givens: Array<() => void | Promise<void>> = [];
     const whens: Array<() => void | Promise<void>> = [];
@@ -226,7 +235,7 @@ function executeScenario(
     // Each step's place among the scenario's own steps, counted from 1, as its scenarios file writes them.
     let steps = 0;
 
-    build({
+    writtenInto(givens, () => build({
       given: makeStep((_label, fn) => { steps++; givens.push(fn); }),
       when: makeStep((_label, fn, enters) => {
         steps++;
@@ -238,12 +247,9 @@ function executeScenario(
       }),
       then: makeThenStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries], place: ++steps })),
       and: makeAndStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries], place: ++steps })),
-    });
+    }));
 
     host.beforeEach(async () => {
-      for (const layer of backgroundLayers) {
-        for (const g of layer) await g();
-      }
       for (const g of leadingGivens) await g();
       for (const g of givens) await g();
     });
@@ -350,12 +356,12 @@ function sharedScenarioGivens(name: string): Array<() => void | Promise<void>> {
   }
   const givens: Array<() => void | Promise<void>> = [];
   const skip = makeStep(() => {});
-  shared({
+  writtenInto(givens, () => shared({
     given: makeStep((_label, fn) => givens.push(fn)),
     when: skip,
     then: skip,
     and: skip,
-  });
+  }));
   return givens;
 }
 
@@ -480,12 +486,9 @@ function withStoryContext(name: string, bindings: Record<string, unknown>, run: 
     storyContext = { ...bindings };
     registering = false;
     activeStory = name;
-    const previousBackgrounds = activeEachBackgrounds;
-    activeEachBackgrounds = [];
     try {
       run();
     } finally {
-      activeEachBackgrounds = previousBackgrounds;
       activeStory = previousActive;
       storyContext = previousContext;
     }
@@ -579,36 +582,57 @@ export function withBackground(extend?: BackgroundBuild): void {
   }
 }
 
+/** Run a background's givens for the scenarios written inside its callback, or, when it writes none, for every scenario
+ * of the story it is in: a describe around no test fails, and its hooks would reach no scenario beside it. */
 function executeBackground(scope: BackgroundScope, build: BackgroundBuild): void {
-  if (scope === 'each') {
-    const givens: Array<() => void | Promise<void>> = [];
-    activeEachBackgrounds?.push(givens);
-    host.describe('Background (each scenario)', () => {
-      build({ given: makeStep((_label, fn) => givens.push(fn)) });
-      // Vitest rejects describe blocks with no tests; givens run from scenario beforeEach.
-      host.it('registers per-scenario background givens', () => {});
-    });
+  const givens: Array<() => void | Promise<void>> = [];
+  const declared: Array<() => void> = [];
+  const outer = host;
+  host = { ...outer, describe: (name, fn, place) => { declared.push(() => outer.describe(name, fn, place)); } };
+  try {
+    build({ given: makeStep((_label, fn) => givens.push(fn)) });
+  } finally {
+    host = outer;
+  }
+  if (declared.length === 0) {
+    runsBefore(scope, givens);
     return;
   }
-
   host.describe('Background', () => {
-    const givens: Array<() => void | Promise<void>> = [];
-    build({ given: makeStep((_label, fn) => givens.push(fn)) });
-    host.beforeAll(async () => {
-      for (const g of givens) await g();
-    });
+    runsBefore(scope, givens);
+    for (const declare of declared) declare();
   });
 }
 
+/** Run givens for the scenarios of the block being written: once for them all, or each time one starts. */
+function runsBefore(scope: BackgroundScope, givens: Array<() => void | Promise<void>>): void {
+  const run = async () => {
+    for (const g of givens) await g();
+  };
+  if (scope === 'all') host.beforeAll(run);
+  else host.beforeEach(run);
+}
+
+/**
+ * Background: Given steps shared by scenarios, written beside them, for every scenario of the story, or around them,
+ * for the scenarios inside its callback. Its givens run before each scenario's own, also with no scope or a name of its
+ * own; `background('all', …)` runs them once for all its scenarios, for read-only setup alone. One written among a
+ * scenario's own steps adds its givens to that scenario's.
+ */
 export function background(build: BackgroundBuild): void;
 export function background(scope: BackgroundScope, build: BackgroundBuild): void;
 export function background(
   scopeOrBuild: BackgroundScope | BackgroundBuild,
   maybeBuild?: BackgroundBuild,
 ): void {
+  const scope = typeof scopeOrBuild === 'string' ? scopeOrBuild : 'each';
+  const build = typeof scopeOrBuild === 'string' ? maybeBuild! : scopeOrBuild;
+  const ofScenario = scenarioGivens;
+  if (ofScenario) {
+    build({ given: makeStep((_label, fn) => ofScenario.push(fn)) });
+    return;
+  }
   if (registering) {
-    const scope = typeof scopeOrBuild === 'string' ? scopeOrBuild : 'all';
-    const build = typeof scopeOrBuild === 'string' ? maybeBuild! : scopeOrBuild;
     if (!composing) {
       throw new Error('background during story registration must sit inside shareStory()');
     }
@@ -616,11 +640,7 @@ export function background(
     return;
   }
 
-  if (typeof scopeOrBuild === 'function') {
-    executeBackground('all', scopeOrBuild);
-    return;
-  }
-  executeBackground(scopeOrBuild as BackgroundScope, maybeBuild!);
+  executeBackground(scope, build);
 }
 
 export function runScenario(

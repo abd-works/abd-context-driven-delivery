@@ -1,0 +1,33 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:44.111846+00:00",
+  "prompts": [
+    {
+      "id": "e9ab8df66105",
+      "text": "graph.batch of 14 edits took 3.02 s and is still running; its limit is 3 s. What slowed it: it waited in GraphReads._taken_beside_views. It passed this limit once since the cdd server started. It ran Python for 0.0 s of 3.0 s. Running beside it: chat.check_in (ran Python for 0.0 s), failure-fix.of (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), failure-fix.of (ran Python for 0.0 s), queue.show_segment (ran Python for 0.2 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), board.show (ran Python for 0.2 s), queue.show_segment (ran Python for 0.2 s), chats.list (ran Python for 0.0 s). Its thread stood in: WaitedLock._waited_for_holder (harness/agent_tools/thread_waits.py:414) < WaitedLock.take (harness/agent_tools/thread_waits.py:404) < WaitedLock.__enter__ (harness/agent_tools/thread_waits.py:396) < GraphReads._taken_beside_views (harness/graph/graph_reads.py:234) < GraphReads.unchanging (harness/graph/graph_reads.py:1078) < NodeBatch.answered (harness/graph/node_batch.py:162) < Graph.batch (harness/graph/graph.py:2656) < ToolSubjectLoader.given_the_call.<locals>.on_the_call (harness/agent_tools/agent_tools.py:833). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-20-node-edits-is-answered-with-its-files-written/step-3, for dataset cdd-stories-250-node-scenarios-file. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] From the Domain design robot, card e1b09532310d: a graph.batch of 14 context.new_observation edits on cdd_guidance/practices/ddd/model/specification_edits_spec.py, a spec that spec.new_spec had just written, answered still_running at 10 s. Calling it again answered at once with all 14 written (change log positions 2700-2713). Its read_paths were specification-edits-spec/the-specifications-of-an-aggregate/{with-a-specification-removed, with-what-a-specification-judges-set-to-another, that-would-judge-nothing-more-than-one-or-what-it-may-not-reach, that-code-declares}. The batch of 15 like it just before (2685-2699) and the batch of 8 description.new_context edits (2675-2682) answered within the limit. Session main, branch main, HEAD 003d555dc, server process 19336, which runs code older than 003d555dc and 4653cd81e. Nothing was edited by hand.",
+          "state": "pending",
+          "title": "Batch of 14 new observations went over its 10 s limit"
+        },
+        {
+          "text": "[interruption] Reported by robots, 2026-12-14, session main, branch main, server 19336 (old code). 1) Graph robot, card 628b5964ad27: graph.batch of 1 spec.new_description on harness/graph/graph_reads_spec.py (1,480 lines), read_path graph-reads-spec, name \"a graph's after-edit check, which reads its file and then runs its rules a step at a time\": still_running at 10 s, written on the second call (position 2739); limit 1 s. 2) Graph robot: graph.batch of 8 context.new_observation on the same file: still_running twice at 10 s, written on the third call (positions 2746-2753), over 20 s against 10 s. 3) Class tools robot: graph.batch of 3 description.new_context on the new cdd_guidance/practices/clean_engineering/model/class_moved_spec.py: still_running at 10 s (positions 2731-2733, HEAD 003d555dc). Likely the board/queue convoy of d81405192281; profile after the server restart to confirm.",
+          "state": "pending",
+          "title": "Three more edits over target on server 19336"
+        }
+      ],
+      "is_done": false,
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited in GraphReads._taken_beside_views"
+    }
+  ]
+}

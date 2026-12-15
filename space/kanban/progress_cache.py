@@ -9,14 +9,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, TypeVar
 
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
-from space.session.session_saves import SessionSaves
+from space.repo.cdd_written import PROGRESS_CACHE_FILE
 
 if TYPE_CHECKING:
     from space.session.session import Session
 
 logger = logging.getLogger(__name__)
 
-PROGRESS_CACHE_FILE = "progress-cache.json"
 # The questions it keeps answers to for each fidelity.
 HAS_OUTPUT = "has_output"
 VIOLATION_COUNT = "violation_count"
@@ -177,5 +176,3 @@ class HeldProgressCaches:
 
 # The board's progress caches in this process, one for each session it reads.
 PROGRESS_CACHES = HeldProgressCaches()
-# No save of the session folders commits a progress cache: it is worked out again wherever it is missing.
-SessionSaves.leave_out(f"**/{PROGRESS_CACHE_FILE}")

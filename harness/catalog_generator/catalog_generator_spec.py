@@ -133,11 +133,11 @@ with description("Read Fidelity Names, Default Formats, And Sections From The Li
         with before.all:
             self.fidelities = list(Ddd().fidelities.entries.values())
 
-        with it("names each fidelity with its default format"):
+        with it("names each fidelity with its own format"):
             expect([fidelity.name for fidelity in self.fidelities]).to(
                 equal(["bounded_context", "model", "tactics"])
             )
-            formats = {fidelity.name: fidelity.default_format for fidelity in self.fidelities}
+            formats = {fidelity.name: fidelity.own_format for fidelity in self.fidelities}
             expect(formats["bounded_context"]).to(equal("markdown"))
             expect(formats["tactics"]).to(equal("python"))
 

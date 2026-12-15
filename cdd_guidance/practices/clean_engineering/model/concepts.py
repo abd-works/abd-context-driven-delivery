@@ -32,26 +32,22 @@ def place_of(member: object) -> Tuple[Optional[Concept], bool]:
 def concept_sections(*parts: Sequence[Member]) -> List[Tuple[Optional[Concept], List[Member]]]:
     """The members of parts (a class's properties, then its operations) gathered into the sections a card writes, each
     with the concept its members serve: first the class's identity, under none; then one section for each concept in
-    the order each first comes, each followed by the members written outside every group after that concept's members
+    the order the class holds them, as its file first names each, so a concept of operations alone written above one
+    that has a property stays above it; each followed by the members written outside every group after that concept's members
     in their part, under none, so they keep their place and never join the group above them. A member outside every
-    group with no concept above it in its part follows the last concept."""
+    group with no concept above it in its part stands before the concept below it there, as the members of a concept
+    taken off do: after the concept the class holds before that one, or with the identity when it holds none before; one
+    with no concept below it either follows the last."""
     sections: dict = {}
-    late = []
+    concepts = sorted({id(member.concept): member.concept for part in parts for member in part if member.concept is not None}.values(), key=lambda concept: concept.sequential_order)
     for part in parts:
-        above = None
+        below = next((member.concept for member in part if member.concept is not None), None)
+        before = concepts[:concepts.index(below)] if below is not None else concepts
+        above = before[-1] if before else None
         for member in part:
             above = member.concept or above
-            if not member.outside_groups:
-                sections.setdefault((member.concept, False), []).append(member)
-            elif above is not None:
-                sections.setdefault((above, True), []).append(member)
-            else:
-                late.append(member)
-    concepts = list(dict.fromkeys(concept for concept, _after in sections if concept is not None))
-    if late and concepts:
-        sections.setdefault((concepts[-1], True), []).extend(late)
-    elif late:
-        sections.setdefault((None, False), []).extend(late)
+            after = member.outside_groups and above is not None
+            sections.setdefault((above if after else member.concept, after), []).append(member)
     order = [(None, False), *((key, after) for key in concepts for after in (False, True))]
     return [(None if after else key, sections[(key, after)]) for key, after in order if (key, after) in sections]
 

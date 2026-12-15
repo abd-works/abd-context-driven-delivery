@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { basename, dirname, join, parse } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // A throwaway git repository with no remote, so nothing a spec presses can reach real work.
-export const fixtureRoot = process.env.BOARD_FIXTURE_ROOT ?? join(tmpdir(), 'cdd-board-surface-fixture')
+// On Windows it is `cbs` at the drive's root: the deepest story file under the temp folder's long name is 291 characters,
+// past the 259 Windows lets the cdd server's Python open, and under `cdd-board-surface-fixture` at the drive's root it is 260.
+export const fixtureRoot = process.env.BOARD_FIXTURE_ROOT ?? (process.platform === 'win32' ? join(parse(tmpdir()).root, 'cbs') : join(tmpdir(), 'cdd-board-surface-fixture'))
 
 // The server can still be reading a file when a spec resets, and Windows will not remove one that is open.
 const REMOVE_RETRIES = 20
@@ -17,14 +19,27 @@ const STORY_MAP_FILE = '.context/story-map.md'
 const SOURCE_FILE = 'app/checkout/order.py'
 const STORY_MAP_TEXT = ['# Check Out Order', '', '## Payment', '', '- Enter Card Details', '- Handle Payment', '- Confirm Order', ''].join('\n')
 
-// The graph validate saved beside the story map's report, in the shape harness/graph/saved_graph.py writes (version 8).
+// The module that writes and reads every saved graph, in the checkout these specs belong to.
+const SAVED_GRAPH_MODULE = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..', 'harness', 'graph', 'saved_graph.py')
+
+// The shape harness/graph/saved_graph.py writes a graph in, read from its SAVED_SHAPE_VERSION each run: the server
+// reads a saved graph of any other shape as out of date and lists no rule from it, so a literal here goes stale with
+// the next shape, as version 8 did when the graph moved to shape 9.
+function savedShapeVersion(): number {
+  const found = /^SAVED_SHAPE_VERSION = (\d+)$/m.exec(readFileSync(SAVED_GRAPH_MODULE, 'utf-8'))
+  if (!found) throw new Error(`${SAVED_GRAPH_MODULE} names no SAVED_SHAPE_VERSION, so the fixture cannot write a saved graph the server reads`)
+  return Number(found[1])
+}
+
+// A graph validate saved beside a report, with these practices, in the shape the server reads.
+export function savedGraph(practices: Record<string, unknown>): { version: number; overlays: string[]; practices: Record<string, unknown> } {
+  return { version: savedShapeVersion(), overlays: [], practices }
+}
+
+// The graph validate saved beside the story map's report.
 const STORY_MAP_NODE = { node_id: 'node-1', name: '', type: 'Story', practice: 'stories', file: STORY_MAP_FILE, line: 6, end_line: 6, stage: '', facts: {} }
 const STORY_MAP_HIT = { rule: 'verb-noun-format', message: 'Name the story with a verb', practice: 'stories', node_id: 'node-1', location: STORY_MAP_FILE, line: 6, end_line: 6 }
-const STORY_MAP_GRAPH = {
-  version: 8,
-  overlays: [],
-  practices: { stories: { source_root: '', root_facts: {}, nodes: [STORY_MAP_NODE], edges: [], violations: [STORY_MAP_HIT] } },
-}
+const STORY_MAP_GRAPH = savedGraph({ stories: { source_root: '', root_facts: {}, nodes: [STORY_MAP_NODE], edges: [], violations: [STORY_MAP_HIT] } })
 
 const generated = (practice: string, fidelity: string) => `${STAMP} generate /work ${practice} ${fidelity} markdown ${practice} no-chat`
 const validated = (practiceClass: string, fidelity: string) => `${STAMP} validate ${practiceClass} ${fidelity} no-chat`
@@ -155,6 +170,19 @@ function removeTicketBranches(root: string): void {
   for (const branch of branches.filter(name => name && name !== 'main')) execFileSync('git', ['branch', '-D', branch], { cwd: root, stdio: 'ignore' })
 }
 
+// What a repository CDD makes ignores: CDD_WRITTEN_PATTERNS in space/repo/new_repository.py, whose files CDD writes as it
+// works are the list (CddWrittenFiles in space/repo/cdd_written.py) closing a ticket never warns it loses.
+export const CDD_REPOSITORY_IGNORES = [
+  '.claude/', '.cursor/', '.kilo/', '.mcp.json', '**/.install-state.json', '**/.install-lock', '.hook-server/',
+  '.context/prompt-log.txt', '.sessions/session.json', '.sessions/main/session.json', '.sessions/main/session.log',
+  '.sessions/main/validation-reports/', '**/.context/graph.json', '**/.context/graph.json*.tmp', '**/.context/graph.json*.lock',
+  '.sessions/**/*.tmp', '.sessions/**/*.lock', '.sessions/**/graph.json', '.sessions/**/edited-graph.json',
+  '.sessions/**/change-log.jsonl', '.sessions/**/progress-cache.json', '.sessions/**/session.err',
+  '.sessions/**/last-chat-injected-rules.md', '.sessions/**/injected-rules.txt', '.sessions/**/checked-graphs/',
+  '.sessions/**/chat-injections/', '.sessions/**/logs/', '.sessions/**/e2e-test-results/', '.sessions/**/_removing-*/',
+  '.sessions/**/validation-reports/*.json', '.sessions/**/violation-history.jsonl',
+]
+
 export function createFixtureRepo(root: string): void {
   removeWorktrees(root)
   rmSync(root, { recursive: true, force: true })
@@ -162,11 +190,19 @@ export function createFixtureRepo(root: string): void {
   writeInto(join(root, STORY_MAP_FILE), STORY_MAP_TEXT)
   // A folder of code, so a person choosing a root has a folder to pick: the story map's .context is hidden from that list.
   writeInto(join(root, SOURCE_FILE), '')
-  // Session folders are the board's record, committed on main; their logs, chat injections, and the board's progress
-  // cache stay out of git, as space/repo/new_repository.py ignores them in a CDD repository.
-  writeInto(join(root, '.gitignore'), '.sessions/**/logs/\n.sessions/**/chat-injections/\n.sessions/**/progress-cache.json\n')
+  // Session folders are the board's record, committed on main; the files CDD writes as it works stay out of git, as in
+  // a repository CDD makes.
+  writeInto(join(root, '.gitignore'), CDD_REPOSITORY_IGNORES.map(pattern => `${pattern}\n`).join(''))
   writeSessions(root)
   commitAll(root)
+}
+
+// A run's end: the fixture repository goes, with the worktrees opened beside it. Only a folder that is a git repository is
+// removed, so a BOARD_FIXTURE_ROOT set to some other folder is never emptied.
+export function removeFixtureRepo(root: string): void {
+  if (!existsSync(join(root, '.git'))) return
+  removeWorktrees(root)
+  rmSync(root, { recursive: true, force: true, maxRetries: REMOVE_RETRIES, retryDelay: REMOVE_RETRY_MILLISECONDS })
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) createFixtureRepo(fixtureRoot)

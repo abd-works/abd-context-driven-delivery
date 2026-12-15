@@ -1,5 +1,4 @@
 """Approach page copy lives in markdown so it can be hand-edited."""
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -10,6 +9,7 @@ from harness.catalog_generator.approach_page import ApproachGrids
 from harness.catalog_generator.catalog_examples import CatalogExamples
 from harness.catalog_generator.stage_columns import STAGE_COLUMNS
 from harness.guidance.stages import STAGES
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MINIMAL_MD = """# Approach
 
@@ -73,7 +73,7 @@ Engineer paragraph
 
 
 def _copy(markdown: str) -> ApproachCopy:
-    path = Path(tempfile.mkdtemp()) / "cdd-approach.md"
+    path = Path(SPEC_FOLDERS.made()) / "cdd-approach.md"
     path.write_text(markdown, encoding="utf-8")
     return ApproachCopy.load(path)
 

@@ -2,12 +2,15 @@
 
 import threading
 import time
+from unittest.mock import patch
 
 from expects import be_above, be_below, be_empty, be_true, equal, expect, raise_error
 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import BuildTask
+from space.session.area_files import AreaFiles
 from space.session.files.session_files import EmptyPathNamedError
+from space.session.session_filter import SessionFilter
 from space.kanban.changed_artifact_examples import ONE_SUB_EPIC_MAP, README, STORY_MAP, checkout_flow_of, edit, reports_written, seed_checkout_flow
 
 # Seed: the folder the story map sits in, as the Files app's file menu names it.
@@ -18,7 +21,7 @@ DOCS_FOLDER = "docs"
 
 class BuildsAsked:
     """The graph builds a session's graph is asked for, each run in this process whatever it asks, so the spec reads
-    where each would run without starting a worker process."""
+    what each asks without building a graph."""
 
     def __init__(self, session) -> None:
         self.apart: list[bool] = []
@@ -29,25 +32,27 @@ class BuildsAsked:
         def run(task: BuildTask, state=None) -> None:
             self.apart.append(task.apart)
             self.steps.append(task.step.value)
-            in_process(BuildTask(task.step, task.saves, task.checked, apart=False), state)
+            in_process(task, state)
 
         build.run = run
 
 
 class WholeHeld:
-    """Each time a session's graph is asked to hold the whole working copy (``GraphReads.hold_whole``), counted, and
-    then held as asked."""
+    """Each time a session's graph, opened by names, has its check asked (``WholeCheck.checked_at``), counted, and then
+    answered as asked."""
 
     def __init__(self, session) -> None:
         self.times = 0
-        reads = session.graph.reads
-        holds = reads.hold_whole
+        self._count(session.graph.reads.whole_check, "checked_at")
 
-        def hold_whole(apart: bool = False) -> None:
+    def _count(self, asked, name: str) -> None:
+        answers = getattr(asked, name)
+
+        def counted(*given, **named):
             self.times += 1
-            holds(apart)
+            return answers(*given, **named)
 
-        reads.hold_whole = hold_whole
+        setattr(asked, name, counted)
 
 
 class RefreshesJoining:
@@ -59,15 +64,15 @@ class RefreshesJoining:
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, apart=False, joins=False) -> None:
+        def refreshed(paths, checked, apart=False, joins=False, practices=None) -> int:
             self.joins.append(joins)
-            refreshes(paths, checked, apart, joins)
+            return refreshes(paths, checked, apart, joins, practices)
 
         reads.refreshed = refreshed
 
 
 class GraphChanging:
-    """Another call changing the session's graph, as a refresh in its worker does: it holds the graph's changing lock
+    """Another call changing the session's graph, as a refresh on another thread does: it holds the graph's changing lock
     from another thread until it is let go."""
 
     def __init__(self, session) -> None:
@@ -88,7 +93,7 @@ class GraphChanging:
 
 
 class BuildHeldOpen:
-    """A session's graph build that runs as long as a worker reading a large working copy does: each build, carried out
+    """A session's graph build that runs as long as a read of a large working copy does: each build, carried out
     in this process, starts and then waits until it is let go."""
 
     def __init__(self, session) -> None:
@@ -100,7 +105,7 @@ class BuildHeldOpen:
         def run(task: BuildTask, state=None) -> None:
             self.started.set()
             self._let_go.wait(30.0)
-            in_process(BuildTask(task.step, task.saves, task.checked, apart=False), state)
+            in_process(task, state)
 
         build.run = run
 
@@ -116,13 +121,16 @@ class ChangingAfterFirstRefresh:
     def __init__(self, session, seconds: float) -> None:
         self._seconds = seconds
         self._started: threading.Thread | None = None
+        # When the other call took the lock; never, until it does.
+        self.took_at = float("inf")
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, apart=False, joins=False) -> None:
-            refreshes(paths, checked, apart, joins)
+        def refreshed(paths, checked, apart=False, joins=False, practices=None) -> int:
+            left = refreshes(paths, checked, apart, joins, practices)
             if self._started is None:
                 self._start(reads.changing)
+            return left
 
         reads.refreshed = refreshed
 
@@ -135,6 +143,7 @@ class ChangingAfterFirstRefresh:
 
     def _hold(self, changing, held) -> None:
         with changing:
+            self.took_at = time.monotonic()
             held.set()
             time.sleep(self._seconds)
 
@@ -144,14 +153,14 @@ class ChangingAfterFirstRefresh:
 
 
 class StaleGraph:
-    """A session's graph left stale by a refresh whose build failed, as a worker that exited did (defect #135)."""
+    """A session's graph left stale by a refresh whose build failed, as a build that failed did (defect #135)."""
 
     def __init__(self, session, path: str) -> None:
         build = session.graph.build
         runs = build.run
 
         def fails(task: BuildTask, state=None) -> None:
-            raise RuntimeError("the graph's worker exited with code 1")
+            raise RuntimeError("the graph's build failed")
 
         build.run = fails
         try:
@@ -210,6 +219,30 @@ with description("ChangedArtifact") as self:
         with it("should check it with none"):
             expect(self.checked.checked).to(equal([]))
 
+    # The person (2026-12-14): once a session has areas, the check after an edit follows them; the file menu's Validate
+    # runs on what the person names.
+    with context("that none of the session's areas holds"):
+        with before.all:
+            self.project = seed_checkout_flow()
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.session = checkout_flow_of(self.project)
+            with patch.object(SessionFilter, "area_files", AreaFiles(["shop/cart.py"], [])):
+                self.after_edit = self.session.check_changed_artifact(STORY_MAP)
+                self.reports_after_edit = len(reports_written(self.project))
+                self.by_person = self.session.check_changed_artifact(STORY_MAP, named_by_person=True)
+
+        with after.all:
+            self.project.close()
+
+        with it("should check it with none after an edit, writing no report"):
+            expect((self.after_edit.checked, self.reports_after_edit)).to(equal(([], 0)))
+
+        with it("should still read the edit into the session's graph"):
+            expect(nodes_read_from(self.session, STORY_MAP)).not_to(be_empty)
+
+        with it("should check it when the person names it"):
+            expect(self.by_person.checked).to(equal(["stories-story-map"]))
+
     # Defect #113: the check the chat bar runs after each edit built the whole working copy on the cdd server's own
     # thread, holding the interpreter for minutes, so every other chat's call timed out.
     with context("that a chat's call asks for"):
@@ -227,7 +260,7 @@ with description("ChangedArtifact") as self:
         with it("should run that fidelity's graph rules on the folder"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))
 
-        with it("should build the graph in a worker process, never on the server's thread"):
+        with it("should ask for a build beside the views, as a chat's call does"):
             expect(bool(self.builds.apart) and all(self.builds.apart)).to(be_true)
 
         with context("that is followed by the next edit's check"):
@@ -237,8 +270,9 @@ with description("ChangedArtifact") as self:
                 checkout_flow_of(self.project).check_changed_artifact(STORY_MAP, call=ToolCall({"path": STORY_MAP}, self.project.root, ToolRequest(answers_a_chat=True)))
 
             # One refresh reads the edit before its fidelities are decided; the validate checks what it left (Ripple-3).
+            # The read runs no rule; its rules run after it, a step at a time (card 9eb5fa46b8a1).
             with it("should take the whole working copy the first check read, refreshing only the edited file"):
-                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh"]))
+                expect(self.builds.steps[self.steps_before:]).to(equal(["refresh", "rules"]))
 
     # Defect #117: the check after each edit held the session's graph over the whole working copy before refreshing the
     # edited file, so on a session rooted at a large checkout every later edit's check queued for minutes behind that load.
@@ -264,7 +298,7 @@ with description("ChangedArtifact") as self:
         # Ripple-3 (card 4879c4ec5400): the validate refreshed the file the check had just read again, a second build
         # that costs as much as the first and grows with the graph.
         with it("should read the edited file into the graph once, its validate checking what that read left"):
-            expect(self.builds.steps).to(equal(["refresh"]))
+            expect(self.builds.steps).to(equal(["refresh", "rules"]))
 
         # Defect #129: a burst of edits queued one refresh for each behind the graph's lock.
         # The refresh that reads the edit before its fidelities are decided joins as well as the validate's.
@@ -275,7 +309,7 @@ with description("ChangedArtifact") as self:
             with before.all:
                 story_map_of(self.session).actions.validate(paths=[STORY_MAP])
 
-            with it("should hold the whole working copy, as a validate compares the file with every other"):
+            with it("should ask the whole working copy's graph, as a validate compares the file with every other"):
                 expect(self.whole.times).to(equal(1))
 
             with it("should refresh the file alone, joining no after-edit check's refresh"):
@@ -286,7 +320,7 @@ with description("ChangedArtifact") as self:
                 self.times_before = self.whole.times
                 story_map_of(self.session).actions.validate(paths=[STORY_MAP], judge_all=True)
 
-            with it("should hold the whole working copy"):
+            with it("should ask the whole working copy's graph"):
                 expect(self.whole.times - self.times_before).to(equal(1))
 
     # Defect #121: with four robots editing at once, every after-edit check waited on the graph's changing lock behind
@@ -322,7 +356,7 @@ with description("ChangedArtifact") as self:
         with it("should check the file once the graph is changed, saving its report"):
             expect(self.reports_after).to(equal(1))
 
-    # Issue #138: on the stable lane one after-edit check held the graph while its build ran in the worker, and three
+    # Issue #138: on the stable lane one after-edit check held the graph while its build ran, and three
     # more checks waited on the graph's lock (GraphReads.hold_whole), each holding a server thread; board.overview
     # stalled 60 s beside them.
     with context("that arrives while another after-edit check's build is running"):
@@ -354,28 +388,29 @@ with description("ChangedArtifact") as self:
             expect(self.reports_after).to(equal(2))
 
     # Defect #135: an after-edit check passed the put-off gate, then waited over ten minutes on the graph's lock, which
-    # the put-off checks' thread took between the check's first refresh and its validate's refresh.
+    # the put-off checks' thread took between the check's first refresh and its validate's refresh. Card 9eb5fa46b8a1
+    # decided the other way for a call that waits for the graph: an edit goes ahead of after-edit checks, which every
+    # edit otherwise waited out, about 24 s each on the cdd server; the check then waits out one call, not ten minutes.
     with context("whose session's graph another call starts changing after the check's first refresh"):
         with before.all:
             self.project = seed_checkout_flow()
             edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
             session = checkout_flow_of(self.project)
-            other_call = ChangingAfterFirstRefresh(session, seconds=3.0)
-            started = time.monotonic()
+            self.other_call = other_call = ChangingAfterFirstRefresh(session, seconds=0.05)
             self.checked = session.check_changed_artifact(STORY_MAP)
-            self.seconds = time.monotonic() - started
+            self.ended_at = time.monotonic()
             other_call.let_go()
 
         with after.all:
             self.project.close()
 
-        with it("should never wait for the other call, holding the graph for the whole check"):
-            expect(self.seconds).to(be_below(1.0))
+        with it("should let the other call take the graph before the check ends, as edits go ahead of after-edit checks"):
+            expect(self.other_call.took_at).to(be_below(self.ended_at))
 
         with it("should run that fidelity's graph rules on the file"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))
 
-    # Defect #135: once a refresh failed, every after-edit check read the whole working copy again in the worker, for
+    # Defect #135: once a refresh failed, every after-edit check read the whole working copy again, for
     # many minutes, and a whole read that failed was started again by the next edit.
     with context("whose session's graph a failed refresh left stale"):
         with before.all:
@@ -390,7 +425,7 @@ with description("ChangedArtifact") as self:
             self.project.close()
 
         with it("should refresh only the edited file, never reading the whole working copy"):
-            expect(self.builds.steps).to(equal(["refresh"]))
+            expect(self.builds.steps).to(equal(["refresh", "rules"]))
 
         with it("should run that fidelity's graph rules on the file"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))

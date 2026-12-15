@@ -16,6 +16,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
     Module,
     OoadClass,
+    _after_its_kind,
     base_type_name_for,
     companion_interface_name,
     example_extension_kind,
@@ -490,3 +491,12 @@ with description("a model of each format translating another model"):
     with it("should fill each class it loads from the class it translates"):
         described = {key: model.modules[0].classes[0].intent for key, model in self.translated.items()}
         expect(described).to(equal({key: "Holds the lines." for key in self.translated}))
+
+
+with description("a member put after the last member of its own kind"):
+    with description("that is public, among a class's properties of which one its language declares private"):
+        with it("should be put before the property the language declares private, though its name has no underscore"):
+            hidden = Property("hidden")
+            hidden.is_private = True
+            placed = _after_its_kind([Property("shown"), hidden], Property("added"))
+            expect([each.name for each in placed]).to(equal(["shown", "added", "hidden"]))

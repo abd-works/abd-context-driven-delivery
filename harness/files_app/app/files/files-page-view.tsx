@@ -15,6 +15,7 @@ import { SCROLLING_PANE } from './file-source-view'
 import { drawioPageOf, isDrawio, isWhiteboard, missingNoteOf, revealLabelOf } from './files-paths'
 import { formatGlyphOf } from './format-chips'
 import { applyTheme, storedTheme, type FilesTheme } from './files-theme'
+import { AREAS } from './session-areas'
 
 const fileNameOf = (path: string): string => path.split('/').at(-1) ?? path
 
@@ -122,6 +123,7 @@ function FileListView({ page }: { page: FilesPage }) {
   // All files lists the session's folders whatever the selection lists, so a selection of no file hides none of them.
   if (state.scope !== 'everything' && !state.entries.length) return <p className="files-note">{page.emptyReason}</p>
   if (state.fileBar.view === 'graph') return <FilesGraphView page={page} />
+  if (page.fileBar.isReadingEveryFile) return <p className="files-note" role="status">Reading every file in the session's folders…</p>
   if (!page.fileBar.entries.length) return <p className="files-note">The branch changed none of these files.</p>
   if (state.fileBar.view === 'folders') return <FileFoldersView page={page} />
   return (
@@ -167,8 +169,8 @@ const menuOn = (page: FilesPage, path: string) => (event: React.MouseEvent) => {
 }
 
 // The menu a right-click shows, where the person clicked: add the file to the chat's context, show it in the system's
-// file browser, named for this system, delete it once confirmed, validate it, display the rules broken in it, or add it to
-// a practice as a root. A press anywhere else closes it.
+// file browser, named for this system, add it to one of the session's areas, delete it once confirmed, validate it, or
+// display the rules broken in it. A press anywhere else closes it.
 function FileMenuView({ page }: { page: FilesPage }) {
   const { menu } = useFilesState(page)
   if (!menu) return null
@@ -190,13 +192,13 @@ function FileMenuChoicesView({ page, path }: { page: FilesPage; path: string }) 
       <button role="menuitem" title={path} onClick={() => void page.menu.reveal()}>
         {revealLabelOf(navigator.platform)}
       </button>
+      <AreaSubmenuView page={page} path={path} />
       <button role="menuitem" title={`${path}: run the graph rules of each fidelity the session shows that declares it`} onClick={() => void page.menu.validate()}>
         Validate
       </button>
       <button role="menuitem" title={`${path}: the rules the latest reports find broken in it`} onClick={() => void page.menu.showViolations()}>
         Display violations
       </button>
-      <PracticeSubmenuView page={page} path={path} />
       <button role="menuitem" className="file-menu-delete" title={`${path}: asks first, since it cannot be undone`} onClick={() => page.menu.askToDelete()}>
         Delete…
       </button>
@@ -204,19 +206,17 @@ function FileMenuChoicesView({ page, path }: { page: FilesPage; path: string }) 
   )
 }
 
-// Add to practice ▸: the session's practices, opening beside the menu while the pointer is on it.
-function PracticeSubmenuView({ page, path }: { page: FilesPage; path: string }) {
-  const { practices } = useFilesState(page)
-  if (!practices.length) return null
+// Add to area ▸: the session's three areas, opening beside the menu while the pointer or the focus is on it.
+function AreaSubmenuView({ page, path }: { page: FilesPage; path: string }) {
   return (
     <div className="file-submenu-holder" role="none">
-      <button role="menuitem" aria-haspopup="menu" title={`${path}: a root of every fidelity of the practice chosen`}>
-        Add to practice <span className="file-submenu-mark">▸</span>
+      <button role="menuitem" aria-haspopup="menu" title={`${path}: what it holds, such as a package or each class of a file, goes in the area of the session chosen`}>
+        Add to area <span className="file-submenu-mark" aria-hidden="true">▸</span>
       </button>
-      <div className="file-menu file-submenu" role="menu" aria-label="Add to practice">
-        {practices.map(practice => (
-          <button key={practice.name} role="menuitem" style={{ borderLeftColor: practice.colour }} onClick={() => void page.menu.addToPractice(practice)}>
-            {practice.short_name}
+      <div className="file-menu file-submenu" role="menu" aria-label="Add to area">
+        {AREAS.map(area => (
+          <button key={area.key} role="menuitem" onClick={() => void page.menu.addToArea(area.key)}>
+            {area.name}
           </button>
         ))}
       </div>
@@ -550,7 +550,7 @@ const STAGE_ICONS: Record<string, string> = { Discovery: '⌕', Specification: '
 // A button for each stage, before the practices, as the chat bar's stage buttons: filled orange while selected. A press
 // selects the stage beside those selected, or no longer, here and on the chat bar.
 // Which files the page lists, first of the filters along the top and orange while selected, as the stages are: every
-// file under the session's root, or the ones this session's branch changed, with how many.
+// file under the session's workpath, or the ones this session's branch changed, with how many.
 function ScopeTogglesView({ page }: { page: FilesPage }) {
   const { scope } = useFilesState(page)
   return (

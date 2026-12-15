@@ -11,7 +11,8 @@ from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.graph_reading import CALLS_REACH_NONE, CALLS_REACH_TEST
 from cdd_guidance.practices.stories.model.realization_links import REALIZATION_REACH_FACT, REALIZATION_REACHES_NONE
-from cdd_guidance.practices.stories.model.story_recording import example_source_file
+from cdd_guidance.practices.stories.model.said_otherwise import OTHER_STEPS_FACT
+from cdd_guidance.practices.stories.model.story_recording import example_source_file, imported_modules_of
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -27,6 +28,8 @@ _EXAMPLES_FILE_ENDINGS = {
 }
 # The fidelity a story is read at once one of its steps has a body, which code-steps-invoke-code alone judges.
 ACCEPTANCE_TESTS_FIDELITY = "acceptance_tests"
+# How many steps without a line of their own a finding of one scenario names.
+_STEPS_TOLD = 3
 
 
 class DomainFixtureExampleFiles(PracticeGraphRule):
@@ -55,7 +58,7 @@ class DomainFixtureExampleFiles(PracticeGraphRule):
     def _fixture_path(self, node: Node) -> str:
         """The file the example comes from: the module the story test imports it from, in the story test's language,
         else the story test itself."""
-        return example_source_file(node.source.file or "", node.get_fact("imported_modules") or {}, node.name)
+        return example_source_file(node.source.file or "", imported_modules_of(node), node.name)
 
     def _ending_for(self, name: str) -> str:
         """The examples-file ending of the file's own language; every ending when the file is in none of them."""
@@ -125,3 +128,26 @@ class CodeStepsInvokeCode(PracticeGraphRule):
             "link the step's domain terms to the classes the realization calls, and name in the realization an operation "
             "the model declares."
         ))]
+
+
+class StoryTestWritesItsScenariosSteps(PracticeGraphRule):
+    """A story test writes the steps of its scenario: the read notes each story test that writes more or fewer of them, and
+    the steps whose line there says another step, which show no code (``Scenario.take_code_of``). One finding for each
+    scenario, whatever steps and story tests it names."""
+
+    slug = "story-test-writes-its-scenarios-steps"
+    node_types = ("Scenario",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        # Its own fact only: a scenario asked for a fact it does not hold is answered with its story's.
+        others = node.data.get(OTHER_STEPS_FACT)
+        if not others:
+            return []
+        told = "; ".join(f"{PurePosixPath(file).name} has no line for {self._some_of(steps)}" for file, steps in others.items())
+        return [Finding(node, f"The story test of {node.name!r} writes other steps than its scenario, so some steps show no code: {told}. Write the same steps in both.")]
+
+    @staticmethod
+    def _some_of(steps: list[str]) -> str:
+        """The first of steps, and how many more there are, so a scenario with many is still read at a glance."""
+        shown = ", ".join(repr(step) for step in steps[:_STEPS_TOLD])
+        return f"{shown} and {len(steps) - _STEPS_TOLD} more" if len(steps) > _STEPS_TOLD else shown

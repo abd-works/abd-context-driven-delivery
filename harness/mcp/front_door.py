@@ -4,7 +4,9 @@ Every chat, the connect script, the board and the apps talk to the lane's port (
 the dev lane). The front door holds that port and forwards each request, unchanged, to the cdd server behind it, which
 listens on a private port of its own. A restart, for a repin or ``cdd.restart``, starts a new server, waits until it
 answers, and asks the front door to swap to it; requests that come during the swap wait for it, and the old server is
-then left to finish its calls and stop. No chat meets a moment when nothing answers.
+then left to finish its calls and stop. No chat meets a moment when nothing answers. A server the front door judged dead
+whose process still runs, a hung one, is ended once the door has taken its place, since it would never hear that stop
+and would go on holding the files it had open.
 
 The front door keeps what a chat would otherwise lose with the server: its MCP session. It records each session's first
 initialize request and the headers it came with, among them the project and the chat, and on a swap replays them to the
@@ -18,7 +20,7 @@ that ends and starts again loses nothing.
 It tells a busy server from a dead one by the heartbeat file the server writes every few seconds from a thread of its
 own, never by one slow ping: a server is dead only when its process ended, or when its heartbeat is stale and it does
 not answer a ping either. A dead server is replaced by running the lane's connect script, which starts a new one and
-swaps to it.
+swaps to it; only the server the door forwards to is replaced, never one it swapped away from.
 
 The installer copies this file into each lane's folder and the front door runs from that copy, so it uses the standard
 library only and imports nothing of the CDD code it forwards to, which a repin replaces under it. The cdd server and
@@ -30,11 +32,13 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import faulthandler
 import hashlib
 import http.client
 import json
 import os
 import queue
+import signal
 import socket
 import subprocess
 import sys
@@ -70,6 +74,8 @@ SESSION_HEADER = "mcp-session-id"
 CHAT_SESSION_HEADER = "X-CDD-Chat-Session"
 # The file the front door keeps its state in, in the lane's folder.
 STATE_FILE = "front-door.json"
+# The file in the lane's folder each cdd server writes its Python fault to as it dies (*FaultFile*).
+FAULT_FILE = "server-faults.log"
 # How often a server writes its heartbeat, and how old a heartbeat may be before the server is asked whether it still
 # answers. A busy server's heartbeat thread needs the interpreter for a moment every two seconds, which even a long
 # graph build leaves it; thirty seconds without one means the process is stuck or gone.
@@ -114,7 +120,15 @@ _KEPT_CONNECTIONS = 32
 _CLOSED_WHILE_KEPT = (http.client.RemoteDisconnected, ConnectionResetError, ConnectionAbortedError, BrokenPipeError)
 # Windows: ask whether a process runs without signalling it, and start the connect script with no console window.
 _SYNCHRONIZE = 0x00100000
+_QUERY_LIMITED_INFORMATION = 0x1000
+_TERMINATE = 0x0001
+# The exit code a hung server the front door ends is given.
+_ENDED_EXIT_CODE = 1
 _WAIT_TIMEOUT = 0x102
+# What Windows answers for the exit code of a process still running.
+_STILL_ACTIVE = 259
+# The fault file is started again, empty, by a server that finds it past this size.
+_FAULT_FILE_MOST_BYTES = 1_000_000
 _CREATE_NO_WINDOW = 0x08000000
 
 
@@ -169,6 +183,50 @@ class Heartbeat:
                 continue
 
 
+class FaultFile:
+    """The file in the lane's folder (``FAULT_FILE``) each cdd server writes its Python fault to as it dies, through
+    ``faulthandler``: an access violation in a C extension, a fatal Python error or an abort ends the process before
+    Python can log a line, so the front door that finds the server dead reads the cause here. Each server writes a line
+    naming its pid when it starts, and its fault, if it has one, below it."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        # The file this process writes its faults to, kept open as long as faulthandler writes to it.
+        self._open: Any = None
+
+    @classmethod
+    def opening(cls, pid: int) -> str:
+        """The line a server with pid writes when it starts, above any fault it writes."""
+        return f"the cdd server, pid {pid}, writes its Python faults below"
+
+    def record_faults_of_this_process(self) -> None:
+        """Have this process write its Python fault here, with the stack of every thread, as it dies; the file started
+        again, empty, when it has grown past ``_FAULT_FILE_MOST_BYTES``."""
+        grown = self.path.exists() and self.path.stat().st_size > _FAULT_FILE_MOST_BYTES
+        self._open = open(self.path, "w" if grown else "a", encoding="utf-8")
+        self._open.write(f"{self.opening(os.getpid())}\n")
+        self._open.flush()
+        faulthandler.enable(self._open, all_threads=True)
+
+    def fault_of(self, pid: int) -> str:
+        """The fault the server with pid wrote, the lines below its opening line up to the next server's, the last
+        ``_LOG_LINES_SHOWN`` of them; empty when it wrote none, or the file was never written."""
+        try:
+            lines = self.path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            return ""
+        opening = self.opening(pid)
+        starts = [number for number, line in enumerate(lines) if line == opening]
+        if not starts:
+            return ""
+        below = []
+        for line in lines[starts[-1] + 1:]:
+            if line.startswith("the cdd server, pid ") and line.endswith("writes its Python faults below"):
+                break
+            below.append(line)
+        return "\n".join(below[-_LOG_LINES_SHOWN:]).strip()
+
+
 class BackServer:
     """One cdd server behind the front door: its private port, its process, and its heartbeat file."""
 
@@ -176,6 +234,8 @@ class BackServer:
         self.port = port
         self.pid = pid
         self.heartbeat = Heartbeat(heartbeat)
+        # The server's process, held from now on, so its exit code can still be read once it has ended.
+        self._process = _Process(pid)
         self._local = _LocalPort(port)
         self.kept = KeptConnections(port)
 
@@ -203,13 +263,35 @@ class BackServer:
     def is_dead(self) -> bool:
         """Whether the server is gone: its process ended, or its heartbeat is stale and it does not answer a ping. A
         server whose heartbeat is fresh is busy at worst, and is never taken for dead."""
-        return not _Process(self.pid).runs or (not self.heartbeat.is_fresh and self.ping() is None)
+        return not self._process.runs or (not self.heartbeat.is_fresh and self.ping() is None)
+
+    @property
+    def is_hung(self) -> bool:
+        """Whether the server is dead while its process still runs: its heartbeat is stale and it answers no ping."""
+        return self._process.runs and not self.heartbeat.is_fresh and self.ping() is None
+
+    def end(self) -> bool:
+        """End the server's process; answers whether it ended it."""
+        return self._process.end()
+
+    def death(self, faults: FaultFile) -> str:
+        """What the front door can say of why the server died: its process's exit code, which only a front door that
+        held the process before it ended can read, and the Python fault it wrote to faults."""
+        code = self._process.exit_code
+        if code is not None:
+            ended = f"its process ended with exit code {code} ({code:#x})"
+        elif self._process.runs:
+            ended = "its process still runs, but its heartbeat is stale and it answers no ping"
+        else:
+            ended = "its exit code is unknown"
+        fault = faults.fault_of(self.pid)
+        return f"{ended}; its Python fault:\n{fault}" if fault else f"{ended}; it wrote no Python fault"
 
     def _opened(self, record: _SessionRecord) -> str:
         """Open record's session on this server, as the chat opened it on the first one, and answer the id this server
         gave it; raises *_SessionNotReplayed* when it does not open it."""
         headers = {**record.headers, "Accept": _MCP_ACCEPT, "Content-Type": "application/json"}
-        status, answered, text = self._local.exchange("POST", MCP_PATH, record.initialize.encode("utf-8"), headers, WAIT_FOR_SERVER_SECONDS)
+        status, answered, text = self._local.exchange("POST", MCP_PATH, record.initialize_sent.encode("utf-8"), headers, WAIT_FOR_SERVER_SECONDS)
         session = answered.get(SESSION_HEADER, "")
         if status != 200 or not session:
             raise _SessionNotReplayed(f"{self} did not open the session again: status {status}: {text[:200]}")
@@ -246,6 +328,7 @@ class FrontDoor:
         self.version = FrontDoorScript(Path(__file__)).version
         self._state = _State(home / STATE_FILE)
         self._log = _Log(home / "server.log", port)
+        self._faults = FaultFile(home / FAULT_FILE)
         self._streams = _Streams()
         # Requests wait while a swap runs, and hear through the condition when a server is there.
         self._switched = threading.Condition()
@@ -255,6 +338,10 @@ class FrontDoor:
         # Sessions opened before this front door knew them, such as those a chat opened with a server from before there
         # was a front door: the chat may hold no tools, so it is told they changed once it opens its stream.
         self._resumed: set[str] = set()
+        # One lock for each session being opened on a server, so a chat's call and its stream that both name it first
+        # after a swap open it once.
+        self._opening: dict[str, threading.Lock] = {}
+        self._opening_guard = threading.Lock()
 
     def serve(self) -> None:
         """Own the port and answer every request until this process is stopped; a second front door exits at once."""
@@ -267,8 +354,11 @@ class FrontDoor:
         _Server(listener, self).serve_forever()
 
     def swap(self, back: BackServer) -> BackServer | None:
-        """Forward to back from now on, once it answers: every session is opened on it first, while requests wait. The
-        chats are told their tools changed only when back lists other tools. Answers the server swapped away from."""
+        """Forward to back from now on, once it answers. Each session is opened on back the first time its chat names it
+        after the swap (``_back_session``), never all of them while requests wait: the front door keeps every session a
+        chat ever opened, hundreds after a few days, and opening each on the new server held every call for most of a
+        minute, past the time a call waits, so calls made during a swap failed (card cc4c9a772047). The chats are told
+        their tools changed only when back lists other tools. Answers the server swapped away from."""
         with self._swap_lock:
             answer = back.ping()
             if answer is None:
@@ -277,12 +367,13 @@ class FrontDoor:
             try:
                 previous = self._state.back
                 tools_changed = previous is None or (previous.ping() or {}).get("tools_version") != answer.get("tools_version")
-                self._state.swapped_to(back, self._sessions_opened_on(back))
+                self._state.swapped_to(back, {})
             finally:
                 self._set_swapping(False)
         self._log.write(f"forwarding to {back}" + (f" in place of {previous}" if previous else ""))
         if previous is not None:
             previous.kept.close()
+            self._end_when_hung(previous)
         self._streams.reattach()
         if tools_changed:
             self._streams.announce(TOOLS_CHANGED)
@@ -307,8 +398,10 @@ class FrontDoor:
 
     def _current(self, unreachable: BackServer | None = None) -> BackServer:
         """The server to forward to, other than unreachable, which refused a connection and is replaced when dead;
-        waiting while a swap runs or while none is there, up to ``WAIT_FOR_SERVER_SECONDS``."""
-        if unreachable is not None:
+        waiting while a swap runs or while none is there, up to ``WAIT_FOR_SERVER_SECONDS``. A server the door swapped
+        away from, which a request begun before the swap still named, is replaced by nothing: the door already forwards
+        to another."""
+        if unreachable is not None and unreachable is self._state.back:
             self._replace_when_dead(unreachable)
         deadline = time.monotonic() + WAIT_FOR_SERVER_SECONDS
         with self._switched:
@@ -326,22 +419,23 @@ class FrontDoor:
         named = self._state.back_sessions.get(session)
         if named and back is self._state.back:
             return named
-        record = self._state.sessions.get(session)
-        if record is None:
-            record = _SessionRecord(json.dumps(_RESUMED_INITIALIZE), _SessionRecord.replayed_headers(headers))
-            self._resumed.add(session)
-        return self._state.opened(session, record, back, back._opened(record))
-
-    def _sessions_opened_on(self, back: BackServer) -> dict[str, str]:
-        """Every session opened on back, by the id the chat names it with; a session back does not open is left out and
-        opened when the chat next names it."""
-        opened: dict[str, str] = {}
-        for session, record in list(self._state.sessions.items()):
+        with self._opening_lock(session):
+            named = self._state.back_sessions.get(session)
+            if named and back is self._state.back:
+                return named
+            record = self._state.sessions.get(session)
+            if record is None:
+                record = _SessionRecord(json.dumps(_RESUMED_INITIALIZE), _SessionRecord.replayed_headers(headers))
+                self._resumed.add(session)
             try:
-                opened[session] = back._opened(record)
-            except (OSError, http.client.HTTPException, _SessionNotReplayed) as failure:
-                self._log.write(f"the session {session[:12]} was not opened on {back} at the swap: {failure}")
-        return opened
+                return self._state.opened(session, record, back, back._opened(record))
+            except _SessionNotReplayed as failure:
+                self._log.write(f"the session {session[:12]} was not opened on {back}: {failure}")
+                raise
+
+    def _opening_lock(self, session: str) -> threading.Lock:
+        with self._opening_guard:
+            return self._opening.setdefault(session, threading.Lock())
 
     def _replace_when_dead(self, back: BackServer | None) -> None:
         """Have the lane's connect script start a server and swap to it, when back is dead or none is there; at most
@@ -351,7 +445,7 @@ class FrontDoor:
         if time.monotonic() - self._last_replacement < _REPLACE_GAP_SECONDS:
             return
         self._last_replacement = time.monotonic()
-        gone = f"{back} is dead" if back else "no server is behind the door"
+        gone = f"{back} is dead: {back.death(self._faults)}" if back else "no server is behind the door"
         self._log.write(f"{gone}; running the connect script to start one")
         with open(self._log.path, "a", encoding="utf-8") as output:
             subprocess.Popen(
@@ -359,6 +453,19 @@ class FrontDoor:
                 cwd=self.home, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                 creationflags=_CREATE_NO_WINDOW if sys.platform == "win32" else 0,
             )
+
+    def _end_when_hung(self, previous: BackServer) -> None:
+        """End previous, the server the door just swapped away from, when it is hung, and say so in the lane's log. A
+        server that answers is left to finish its calls and stop; a hung one never hears that, and went on holding a
+        chat's state file open for 11 minutes, so every check-in of that chat waited on the new server (card
+        b11a00a8e062)."""
+        if not previous.is_hung:
+            return
+        why = previous.death(self._faults)
+        if previous.end():
+            self._log.write(f"ended the process of {previous}, which it took the place of as dead: {why}")
+        else:
+            self._log.write(f"could not end the process of {previous}, which it took the place of as dead: {why}")
 
     def _set_swapping(self, swapping: bool) -> None:
         with self._switched:
@@ -393,6 +500,20 @@ class _SessionRecord:
         self.headers = headers
 
     @classmethod
+    def of_opening(cls, body: bytes, headers: dict[str, str]) -> _SessionRecord | None:
+        """The record of a session a chat's request opened, when the request is an ``initialize``; none for any other,
+        such as the ``server/discover`` probe Claude Code sends first, which the server refuses with a session id of its
+        own that no chat uses: kept, it was replayed at each swap and refused again (card cc4c9a772047)."""
+        text = body.decode("utf-8", errors="replace")
+        return cls(text, cls.replayed_headers(headers)) if _is_initialize(text) else None
+
+    @property
+    def initialize_sent(self) -> str:
+        """The request that opens the session on a server: the chat's own initialize, or, for a record kept from a
+        request that was none, the front door's own, with the chat's headers."""
+        return self.initialize if _is_initialize(self.initialize) else json.dumps(_RESUMED_INITIALIZE)
+
+    @classmethod
     def replayed_headers(cls, headers: dict[str, str]) -> dict[str, str]:
         """The headers of a chat's request worth sending again when its session is replayed."""
         return {name: value for name, value in headers.items() if name.lower() not in _NOT_REPLAYED_HEADERS and name.lower() not in _CONNECTION_HEADERS}
@@ -400,6 +521,15 @@ class _SessionRecord:
     @property
     def as_data(self) -> dict[str, Any]:
         return {"initialize": self.initialize, "headers": self.headers}
+
+
+def _is_initialize(text: str) -> bool:
+    """Whether text is a JSON-RPC ``initialize`` request."""
+    try:
+        sent = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(sent, dict) and sent.get("method") == "initialize"
 
 
 class _SessionNotReplayed(Exception):
@@ -669,8 +799,9 @@ class _Request(BaseHTTPRequestHandler):
             headers[SESSION_HEADER] = door._back_session(session, back, headers)
             connection, answer = back.kept.asked(self.command, self.path, body, headers)
         opened = answer.getheader(SESSION_HEADER)
-        if not session and opened and self.command == "POST":
-            door._state.opened(opened, _SessionRecord(body.decode("utf-8"), _SessionRecord.replayed_headers(headers)), back, opened)
+        record = _SessionRecord.of_opening(body, headers) if not session and opened and self.command == "POST" and answer.status == 200 else None
+        if record is not None:
+            door._state.opened(opened, record, back, opened)
         return answer, connection
 
     def _forwarded_headers(self) -> dict[str, str]:
@@ -848,6 +979,13 @@ class _Process:
 
     def __init__(self, pid: int) -> None:
         self.pid = pid
+        # On Windows, the process held open from now on, so it is still the same process when asked about later, and
+        # its exit code can be read once it has ended; none when it had already ended.
+        self._handle = self._held() if sys.platform == "win32" and pid > 0 else None
+
+    def __del__(self) -> None:
+        if self._handle:
+            ctypes.windll.kernel32.CloseHandle(self._handle)
 
     @property
     def runs(self) -> bool:
@@ -863,15 +1001,44 @@ class _Process:
             return False
         return True
 
-    def _runs_on_windows(self) -> bool:
+    def end(self) -> bool:
+        """End the process, when it still runs; answers whether it ended it. On Windows it is opened again to end it
+        while the handle held keeps its id from being given to another process."""
+        if not self.runs:
+            return False
+        if sys.platform != "win32":
+            try:
+                os.kill(self.pid, signal.SIGKILL)
+            except OSError:
+                return False
+            return True
         kernel = ctypes.windll.kernel32
-        handle = kernel.OpenProcess(_SYNCHRONIZE, False, self.pid)
+        handle = kernel.OpenProcess(_TERMINATE, False, self.pid)
         if not handle:
             return False
         try:
-            return kernel.WaitForSingleObject(handle, 0) == _WAIT_TIMEOUT
+            return bool(kernel.TerminateProcess(handle, _ENDED_EXIT_CODE))
         finally:
             kernel.CloseHandle(handle)
+
+    @property
+    def exit_code(self) -> int | None:
+        """The code the process ended with; none while it runs, and where it cannot be read: on Windows when the
+        process had ended before it was held, and elsewhere, where only the process that started it can read it."""
+        if not self._handle:
+            return None
+        code = ctypes.c_ulong()
+        if not ctypes.windll.kernel32.GetExitCodeProcess(self._handle, ctypes.byref(code)) or code.value == _STILL_ACTIVE:
+            return None
+        return code.value
+
+    def _held(self) -> int | None:
+        return ctypes.windll.kernel32.OpenProcess(_SYNCHRONIZE | _QUERY_LIMITED_INFORMATION, False, self.pid) or None
+
+    def _runs_on_windows(self) -> bool:
+        if not self._handle:
+            return False
+        return ctypes.windll.kernel32.WaitForSingleObject(self._handle, 0) == _WAIT_TIMEOUT
 
 
 def main() -> None:

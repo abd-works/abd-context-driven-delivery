@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import functools
 import importlib.util
 import inspect
@@ -118,7 +119,16 @@ class AgentToolSetOrigin:
 
     @property
     def description(self) -> str:
+        """What the toolset is for: its class's docstring, unless an object of a domain class made a toolset, such as a
+        model's module, keeps a description of its own."""
+        stored = self.__dict__.get("_description")
+        if isinstance(stored, str):
+            return stored
         return (self.__class__.__doc__ or "").strip()
+
+    @description.setter
+    def description(self, value: str) -> None:
+        self._description = value
 
     @property
     def overview(self) -> str:
@@ -528,7 +538,7 @@ class _RecipeLinesValidator(ast.NodeVisitor):
 
     def __init__(self, recipe: Callable[..., Any], allowed_names: set[str]) -> None:
         self._recipe = recipe
-        self._source = RecipeSource(recipe)
+        self._source = RecipeSource.of(recipe)
         self._allowed_names = allowed_names
         self._loop_vars: list[str] = []
 
@@ -662,7 +672,9 @@ class AgentToolSet(AgentToolSetOrigin):
     def _published_tools(self) -> dict[str, AgentTool]:
         merged: dict[str, AgentTool] = {}
         merged.update(self._instruction_members)
-        merged.update(self.operations)  # @agent_tool wins same name — MCP must invoke, not only expand
+        # Read apart from ``operations``, which a domain class made a toolset, such as a model class holding its own
+        # operations, names for itself. An @agent_tool wins the same name: MCP must invoke it, not only expand it.
+        merged.update(self._operation_members)
         for name, tool in self._discover_enlisted_members().items():
             merged.setdefault(name, tool)
         merged.update(self._discover_collection_tools())
@@ -717,14 +729,14 @@ class AgentToolSet(AgentToolSetOrigin):
         return ToolsetMembers.of(type(self))
 
     @property
-    def operation_type(self) -> type[AgentOperation]:
+    def agent_operation_type(self) -> type[AgentOperation]:
         """The kind of tool each ``@agent_tool`` of this toolset is published as; a toolset whose tools log their calls
         another way, such as a guidance action, names its own."""
         return AgentOperation
 
     def _discover_operations(self) -> dict[str, AgentOperation]:
         return {
-            name: self.operation_type(name=name, callable=self._operation_callable(name, member), toolset=self)
+            name: self.agent_operation_type(name=name, callable=self._operation_callable(name, member), toolset=self)
             for name, member in self._members.annotated if AgentToolAnnotation.annotates(member)
         }
 
@@ -850,14 +862,21 @@ class _OperationOnSubject:
     @functools.cached_property
     def _named_objects(self) -> dict[str, Callable[..., Any]]:
         """The operation's arguments that are themselves objects a tool can load, such as another ``Ticket``, each with
-        its class's loader: a tool call names such an object, as it names the tool's own subject, and the tool loads it."""
+        its class's loader: a tool call names such an object, as it names the tool's own subject, and the tool loads it.
+        An argument of a class the subject's class stands in for (``stands_in_for``), as an operation a base class
+        declares names its own class, is loaded by the subject's loader, so it is found where the subject is; any other
+        argument, one of a base class's included, is loaded by its own class's, so an object of a sibling kind is found
+        and the operation decides what to do with it."""
         try:
             hints = get_type_hints(self._operation)
         except (NameError, TypeError):  # a hint naming a class this module cannot see loads nothing
             return {}
+        subject = getattr(self._load, "__self__", None)
         found = {}
         for param in self._own:
             owner = self._object_class_in(hints.get(param.name))
+            if owner is not None and owner in getattr(subject, "stands_in_for", ()):
+                owner = subject
             loader = ToolsetMembers.of(owner).subject_loader.loader if owner is not None else None
             if loader is not None:
                 found[param.name] = loader
@@ -873,15 +892,17 @@ class _OperationOnSubject:
         ]))
 
     def _body(self) -> ClassMember:
-        """The tool's body: load each object the call names, then the subject, then run the operation on it."""
+        """The tool's body: load each object the call names, then the subject, sharing what their loaders make for the
+        call (``ToolCall.loading_objects``), then run the operation on it."""
 
         @functools.wraps(self._operation)
         def on_subject(**arguments: Any) -> Any:
             call = arguments.get(SERVED_CALL)
             # What each object argument's loader takes from the call, the call itself included, as the subject's loader is handed it.
             from_call = {name: arguments[name] for name in self._taken if name in arguments}
-            self._load_named_objects(arguments, from_call)
-            found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            with call.loading_objects() if isinstance(call, ToolCall) else contextlib.nullcontext():
+                self._load_named_objects(arguments, from_call)
+                found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
             for name in self._taken:
                 arguments.pop(name, None)
             return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
@@ -1212,8 +1233,8 @@ class AgentInstructions(AgentTool):
 
     @functools.cached_property
     def recipe_source(self) -> RecipeSource:
-        """What this operation's recipe says, read once from the callable it holds."""
-        return RecipeSource(self.callable)
+        """What this operation's recipe says, as its module was loaded."""
+        return RecipeSource.of(self.callable)
 
     def expand(self, arguments: dict[str, Any]) -> ExpansionResult:
         """The recipe expanded for one call's arguments: its instructions, the tools it names, and its result line, what
@@ -1323,6 +1344,11 @@ class AgentInstructionsAnnotation(Annotation):
     typed_name = "agent_instructions"
     makes_installable = True
 
+    def annotate(self, target: Annotatable) -> Annotatable:
+        """Annotate target and keep its source as its module loads, which every later call expands."""
+        RecipeSource.hold(target)
+        return super().annotate(target)
+
 
 class _ClassJoiningAnnotation(Annotation):
     """A class annotation that gives the class it annotates a framework base by making, in its place, a class of the same name
@@ -1366,6 +1392,11 @@ class AgentToolSetAnnotation(_ClassJoiningAnnotation):
 
     def annotate(self, toolset_class: type) -> type:
         if self.flag in toolset_class.__dict__:
+            return toolset_class
+        if type(self).annotates(toolset_class):
+            # A subclass of a toolset annotated again, as DDD's DomainClass is of OoadClass, is a toolset of its own:
+            # it carries the flag itself, so a reader can tell it from a format's subclass that only inherits it.
+            setattr(toolset_class, self.flag, self)
             return toolset_class
         joined = self._joined(toolset_class, AgentToolSet)
         ToolsetValidator(joined).validate()

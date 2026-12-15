@@ -68,13 +68,13 @@ Use these rules when defining domain logic in code, a model, or language.
 ### bounded_context
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: discovery
 clean_engineering: modules
 outputs:
   markdown: [".context/bounded-context-map.md", "{bounded_context}/.context/bounded-context.md"]
   drawio: ".context/bounded-context-map.drawio"
-  whiteboard: ".context/bounded-context-map.whiteboard"
+  claude_artifact: ".context/bounded-context-map.whiteboard"
 example: "model/_examples/trip/bounded-context-map.md"
 ```
 
@@ -82,7 +82,7 @@ example: "model/_examples/trip/bounded-context-map.md"
 
 Draw where language changes — at the level of **business areas, organizational departments, and systems** (or collections of systems that share one model) — then the aggregates that protect invariants inside each context, and the dependency arcs between contexts. A bounded context sits **above** aggregates; it is not one box per aggregate. Names and boundaries are cheap to change here; they are expensive once the model, stories, and code hang off them.
 
-**Produce:** `bounded-context-map.md` from `templates/bounded-context.md`; render it to `drawio` or `whiteboard` for the drawn map. Call clean_engineering at **modules**.
+**Produce:** `bounded-context-map.md` from `templates/bounded-context.md`; render it to `drawio` or `claude_artifact` (a whiteboard) for the drawn map. Call clean_engineering at **modules**.
 
 #### Scope
 
@@ -175,7 +175,7 @@ Whenever you create, alter, or delete bounded contexts, aggregates, or the langu
 ### model
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: specification
 judged_on: graph
 clean_engineering: model
@@ -185,7 +185,7 @@ outputs:
   javascript: "{bounded_context}/{aggregate}/{aggregate}.js"
   markdown: ".context/domain-model.md"
   drawio: ".context/domain-model.drawio"
-  whiteboard: ".context/domain-model.whiteboard"
+  claude_artifact: ".context/domain-model.whiteboard"
 example: "model/_examples/trip/domain-model.md"
 leaves_out:
   python: "the document's front matter, title and Sources line, each class's description and invariants, and the model's spelling of a type Python spells its own way. They stay in domain-model.md"
@@ -263,10 +263,12 @@ If this change will not stay here, follow `practices/ddd/ddd-bounded-context.mdc
 - **`repository-is-crud`** — Repository operations create, load, update, and — only when the business does it — search and retire the root. Every rule and state change is a domain operation on the root or a member. A rule on the repository cannot be found where the aggregate lives and runs only when the aggregate is saved.
 - **`domain-operations-call-no-repository`** — A domain operation never calls a repository, its own aggregate's or another's. The flow a scenario realizes loads each aggregate from its repository, calls the domain operation, and stores the aggregate back; an operation that needs another aggregate takes that root as a parameter. An operation that loads or stores aggregates hides the storage its behaviour depends on and cannot run or be tested without it. {{decided.domain_operations_call_no_repository}}
 - **`repository-is-collection-lifecycle`** — Add a Repository only when the business finds, stores, and retires an Aggregate Root independently. Reach an owned aggregate through its owner when it has no independent lookup, because a Repository without an independent collection invents a lifecycle the business does not have. {{decided.repository_is_collection_lifecycle}}
+- **`one-repository-per-root`** — A repository keeps exactly one aggregate root, its own aggregate's, and a root is kept by one repository, called `{Root}Repository`. An entity or value object inside the aggregate is reached through its root, never kept by a repository of its own, and a second repository on one root gives two ways to load and store it that soon disagree. A root with no repository is allowed: `repository-is-collection-lifecycle` says when it needs one. The node tools refuse a second repository and a repository that would keep anything but its aggregate's root; this rule reports documents and code that already do. {{decided.one_repository_per_root}}
 - **`core-operations-on-the-model`** — Each verb the stories and scenarios perform on an aggregate appears as a public operation on the class that owns the state, named with the scenario's verb. A missing operation becomes logic in a route, a view, or a manager.
-- **`members-composed-by-root`** — Owned entities and values are composed by the root (or by the member that owns them) and reached through it. A member drawn loose or reached directly lets callers change part of the aggregate without the root's rules.
+- **`members-composed-by-root`** — Owned entities and values are composed by the root (or by the member that owns them) and reached through it. A class outside the aggregate refers only to its root, and holds an entity inside by its identity, never by a member's type, a return, a call or an association naming the entity. A member drawn loose or reached directly lets callers change part of the aggregate without the root's rules. A value object is copied, not reached, so a class of another aggregate may name its type. `domain-class.link` refuses an association with an entity inside another aggregate; this rule reports documents and code that already refer to one, naming the root to refer to instead. {{decided.members_composed_by_root}}
 - **`identity-test-entity-vs-vo`** — Entity when identity transcends attributes; otherwise prefer Value Object. A type that is the access boundary for a cluster is **Aggregate Root + Entity**.
 - **`aggregate-root-identity-and-entry`** — Every aggregate states the root's identity and uses that root as its only entry point. If identity or entry is ambiguous, the root cannot protect changes across the aggregate.
+- **`exactly-one-root`** — An aggregate has exactly one root, marked `<<Aggregate Root>>`, and every other building block in it is reached through that root. Two roots give two ways in, each able to change the parts without the other's rules, and an aggregate holding parts and no root has no way in that keeps its rules. A domain event the aggregate publishes does not count as a part: it records what the root did and is no way in, so an aggregate holding only events is not reported. An aggregate a bounded-context map names before its classes are drawn holds nothing yet and waits for the model. The node tools refuse a second root and removing the only root while other parts remain; this rule reports documents and code that already break it, and `aggregate.change_root` settles two roots by keeping the one it names and making the other an entity. {{decided.exactly_one_root}}
 - **`cross-aggregate-dependency-drawn`** — Every operation that needs another aggregate draws an arrow from the dependent class to the target root, holds the target by identity, and names the call. An undrawn dependency is decided by whoever writes the code first.
 - **`cross-boundary-synchronization-decided`** — Every cross-aggregate or cross-context dependency names the source owner, receiving view, translation, trigger or cadence, and acceptable staleness. Without those decisions, each side can be correct alone while their shared fact silently diverges.
 - **`simplest-model-that-holds-the-rules`** — Merge operations, members, and aggregates until removing one more would lose a business rule. Each class or operation kept here becomes code, tests, and screens.
@@ -283,7 +285,7 @@ If this change will not stay here, follow `practices/ddd/ddd-bounded-context.mdc
 ### tactics
 
 ```yaml
-default_format: python
+current: code
 stage: implementation
 clean_engineering: code
 outputs:
@@ -356,6 +358,7 @@ Whenever you add factories, specifications, domain services, or domain events; p
 
 If this change will not stay here, follow `practices/ddd/ddd-model.mdc`.
 
+- **`node-tools-first`** — Make every change to the domain classes, aggregates and bounded contexts the code declares through DDD's node tools, listed under this fidelity's Node tools, before writing a line by hand: a domain class added, renamed, moved or removed and its members, bases and stereotypes (`domain-class.new_class_after`, `domain-class.rename`, `domain-class.new_member`, `domain-class.rename_member`, `domain-class.remove_member`, `domain-class.set_bases`, `domain-class.set_stereotypes`, `domain-class.remove`), its identity, its links to the blocks it keeps, creates, judges or works on and the aggregate it is in (`domain-class.set_identity`, `domain-class.link`, `domain-class.move_under`), an aggregate with its root and each kind of block it holds (`bounded-context.new_aggregate`, `aggregate.new_entity_root`, `aggregate.change_root`, `aggregate.new_value_object`, `aggregate.rename`, `aggregate.move_under`, `aggregate.remove`), a domain event (`domain-event.set_payload`, `domain-event.link`), and a bounded context, nested or beside another, what it depends on and how it maps to another (`bounded-context.new_bounded_context`, `bounded-context.new_context_after`, `bounded-context.rename`, `bounded-context.edit_description`, `bounded-context.set_dependencies`, `aggregate.link`); send several together in one `graph.batch`. Write by hand only what no node tool writes, such as a factory's or a repository's body. When no tool makes a change, or a tool fails or refuses, report the call as `mcp-fail-loud` says, then make that one change by hand. A node tool writes the domain model, its drawing and the code at once; a hand edit leaves the model behind the code and hides the tool that is missing.
 - **`every-class-carries-ddd-stereotype`** — Every domain class carries its stereotype (`<<Factory>>`, `<<Specification>>`, `<<Domain Service>>`, `<<Domain Event>>`, plus the model's). In code a decorator carries it, or, in a folder a bounded context covers, a naming convention. A bare class leaves the reader guessing which pattern applies. {{decided.every_class_carries_ddd_stereotype}}
 - **`factory-is-complex-creation`** — Factory only when valid creation needs subtype choice, several rules, or outside collaborators. Ordinary creation stays on the repository's `create` so callers have one obvious way to create it.
 - **`service-is-homeless`** — Domain Service is a rare doer only when the operation cannot sit on one domain object. Not SOA: do not invent `FooService` to park verbs. {{decided.service_is_homeless}}

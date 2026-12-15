@@ -36,8 +36,8 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     CodeMeasure,
 )
 from cdd_guidance.practices.clean_engineering.measures.copied_blocks import CopiedBlocks
-from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.clean_engineering.measures.read_facts import IMPORTED_MODULES_FACT, IMPORTING_MODULES_FACT, is_under
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -48,6 +48,8 @@ if TYPE_CHECKING:
 _INSTALL = '   (or, from a CDD checkout: pip install -e .)'
 # What marks a class as abstract in the code of either language family.
 _ABSTRACT = re.compile(r"\bABC\b|\bProtocol\b|@abstractmethod|\babstract\s+class\b|^\s*(?:export\s+)?interface\s", re.MULTILINE)
+# Whether each class's text declares an abstract one, kept by the text: every measure of a module asks all its classes.
+_KEPT_ABSTRACT: KeptReads[bool] = KeptReads(lambda text: _ABSTRACT.search(text) is not None)
 _DECIMALS = 2
 
 
@@ -212,14 +214,17 @@ class RadonTool(MeasuringTool):
 class ReaderTool(MeasuringTool):
     """The practice's own reading of the code: the measures counted from the graph's nodes and edges that no fact
     keeps yet, the groups of a Python class's methods that share no data, read from the class's own text, and the
-    blocks of code a module repeats from another file, read from the text of every production file the graph holds."""
+    blocks of code a module repeats from another file, read from the text of every production file."""
 
     name = READER
 
     def __init__(self) -> None:
         super().__init__()
-        # Every production file's lines, read when a module's copied blocks are first asked for, once for this taking.
+        # Each run of five lines of every production file, by one hash, indexed when a module's copied blocks are first
+        # asked for, once for this taking, and dropped with it.
         self._copied: CopiedBlocks | None = None
+        # Each module's production classes, by the module's ``id``, found once for this taking.
+        self._module_classes: dict[int, list[Node]] = {}
         self._takes = {
             CLASSES_DEPENDED_ON.name: self._classes_depended_on,
             METHODS_SET_OFF.name: self._methods_set_off,
@@ -273,38 +278,32 @@ class ReaderTool(MeasuringTool):
     def _classes_of_module(self, measured: MeasuredNode) -> list["Node"]:
         """The module's production classes: those of its own files and of the packages inside it, not those of a
         module nested in it, which is measured on its own."""
-        folder = measured.node.source.file
-        nested = [module.source.file for module in measured.reading.in_graph.nodes("Module") if module is not measured.node and is_under(module.source.file, folder)]
-        return [
-            node for node in measured.reading.in_graph.nodes("OoadClass")
-            if is_under(node.source.file, folder) and not any(is_under(node.source.file, inner) for inner in nested) and not measured.reading.test_code.is_test_code(node.source.file)
-        ]
+        found = self._module_classes.get(id(measured.node))
+        if found is None:
+            in_graph, folder = measured.reading.in_graph, measured.node.source.file
+            nested = [module.source.file for module in in_graph.nodes("Module") if module is not measured.node and is_under(module.source.file, folder)]
+            # Whether each file is the module's, asked once for each file rather than for each class it holds.
+            own = {file for file in in_graph.files_read("OoadClass") if is_under(file, folder) and not any(is_under(file, inner) for inner in nested) and not measured.reading.test_code.is_test_code(file)}
+            found = self._module_classes[id(measured.node)] = [node for node in in_graph.nodes("OoadClass") if node.source.file in own]
+        return found
 
     def _copied_code_blocks(self, measured: MeasuredNode) -> int:
-        """The blocks of code the module's files repeat from another file, compared with every production file the
-        graph holds, since a copy shows only when files are compared; the module keeps where the first is."""
+        """The blocks of code the module's files repeat from another file, compared with every production file on
+        disk, whether or not the graph read it, since a copy shows only when files are compared; the module keeps where
+        the first is. It is asked only of a check that names the whole working copy (``CodeMeasure.over_every_file``)."""
         root = Path(measured.reading.in_graph.source_root).resolve()
         if self._copied is None:
-            self._copied = CopiedBlocks(self._production_files(measured.reading, root))
-        named = [file.resolve().relative_to(root).as_posix() for file in measured.files if root in file.resolve().parents]
+            self._copied = CopiedBlocks(measured.reading.production_files_under(""))
+        named = [file.relative_to(root).as_posix() for file in (file.resolve() for file in measured.files) if root in file.parents]
         blocks = [block for name in named for block in self._copied.of(name)]
         if blocks:
             measured.node.set_fact(COPIED_CODE_BLOCKS.file_fact, blocks[0].said)
         return len(blocks)
 
-    def _production_files(self, reading: "MeasuredReading", root: Path) -> dict[str, Path]:
-        """Each production code file the graph read a function or a class from, by its path from the source root, that
-        is still on disk: a graph read before a file was moved or deleted names it until its folder is read again, and a
-        file that is gone copies nothing."""
-        suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
-        named = {node.source.file for kind in ("OoadClass", "Operation") for node in reading.in_graph.nodes(kind) if node.source.file}
-        files = {name: root / name for name in sorted(named) if Path(name).suffix in suffixes and not reading.test_code.is_test_code(name)}
-        return {name: path for name, path in files.items() if path.is_file()}
-
     def _abstractness(self, measured: MeasuredNode) -> float | None:
         """The share of the module's classes that are abstract."""
         classes = self._classes_of_module(measured)
-        abstract = [node for node in classes if _ABSTRACT.search(node.source.text or "")]
+        abstract = [node for node in classes if _KEPT_ABSTRACT(node.source.text or "")]
         return round(len(abstract) / len(classes), _DECIMALS) if classes else None
 
     def _average_class_complexity(self, measured: MeasuredNode) -> float | None:

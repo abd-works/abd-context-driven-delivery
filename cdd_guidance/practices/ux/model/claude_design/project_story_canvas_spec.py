@@ -3,10 +3,10 @@ read from the project's roots, the fixtures bundle built, each story's prototype
 map, the canvas rendered into the working version with each story's and scenario's place in its scenario file, and the
 walk written beside it; and a stop, with nothing rendered, when the fixtures cannot be built."""
 
+import dataclasses
 import io
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_key, raise_error, be_false, be_true
@@ -18,6 +18,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     FixturesNotBuilt,
     ProjectRootNotAbsolute,
     ProjectStoryCanvas,
+    ScreenLeftOut,
     ScreenNotOnUxMap,
     UxMapDrawsNoScreen,
     UxMapScopesNothing,
@@ -31,6 +32,7 @@ from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
 from harness.annotations.name import Name
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_MAP = """# (E) Place Order
 ## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan)
@@ -74,7 +76,7 @@ ORDER_PLAN = "[Order Plan](#place-order/order-plan)"
 _SCENARIOS_FILE = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
 
 UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "image": "", "prototype": "",
+    {"name": "order-plan", "slug": "order-plan", "shows": [ORDER_PLAN], "image": "", "prototype": "",
      "domain_terms": ["Order.plan"]}]}
 
 
@@ -170,9 +172,38 @@ def graph_of(root: Path) -> Graph:
     return graph
 
 
+# A step of the scenario names the class its term links, whose card the canvas opens.
+_LINKED_SCENARIOS = SCENARIOS.replace('the order holds the "Ace" plan', 'the ++[order](../../../orders/.context/orders-model.md#order)++ holds the "Ace" plan')
+_ORDERS_MODEL = "# orders\n\n## Order\n\nThe order of one customer.\n\n------\n----\n+ hold(plan: str)\n"
+
+
+# Card 300fb6bcbc31: the session's graph holds the story map alone until a story is opened, and this repository's canvas,
+# 113 stories, would have been drawn with none of its 398 scenarios and no class.
+with description("a project's story canvas rendered from a graph opened by names, which has read no scenarios file") as self:
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-canvas-")).resolve()
+        write(self.root, ".context/story-map.md", STORY_MAP)
+        write(self.root, "story_tests/place-order/order-plan/order_plan_story.test.md", _LINKED_SCENARIOS)
+        write(self.root, "orders/.context/orders-model.md", _ORDERS_MODEL)
+        write(self.root, "ux/ux.json", json.dumps(UX_MAP, indent=2))
+        self.graph = Graph()
+        self.graph.reads.open_names(self.root)
+        rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+        self.project = rendered.version.folder / "project"
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should draw each story in scope with its scenarios"):
+        expect([len(scenario.groups) for scenario in CanvasExplorer(self.project).scenarios()]).to(equal([2]))
+
+    with it("should open the class a step's term links"):
+        expect((self.project / "graph.js").read_text(encoding="utf-8")).to(contain("The order of one customer."))
+
+
 with description("a project's story canvas rendered in one call") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-canvas-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(UX_MAP, indent=2))
@@ -212,8 +243,11 @@ with description("a project's story canvas rendered in one call") as self:
                                graph=self.graph, fixtures=RecordedFixtures(), walk_type=BesideWalk).render({"order-plan": production})
             expect((list(handed), "<main>prototype</main>" in handed["order-plan"])).to(equal((["order-plan"], True)))
 
-        with it("should say to publish it titled exactly as the canvas and its version are named, ux-mockup.version-1"):
-            expect(self.rendered.summary()).to(contain("titled exactly 'ux-mockup.version-1'"))
+        with it("should say it is ready to publish titled exactly as the canvas and its version are named, ux-mockup.version-1"):
+            expect(self.rendered.summary()).to(contain("Ready to publish as a new canvas titled exactly 'ux-mockup.version-1'"))
+
+        with it("should say not to publish it until the person says so in chat"):
+            expect(self.rendered.summary()).to(contain("Do not publish it until the person says so in chat"))
 
         with it("should render into the working version of the UX root's design canvas"):
             expect(self.rendered.version.folder).to(equal(self.root / "ux" / "design-canvas" / "version-1"))
@@ -244,6 +278,29 @@ with description("a project's story canvas rendered in one call") as self:
             expect(self.rendered.walk_file).to(equal(self.rendered.version.folder / "walk.md"))
             expect(self.rendered.walk_file.is_file()).to(be_true)
 
+        with it("should say nothing of stale sources while the files it was drawn from are as it drew them"):
+            expect(self.rendered.summary()).not_to(contain("Stale"))
+
+        with context("whose scenarios file changed after the render"):
+            with before.each:
+                self.scenario_file = self.root / "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
+                write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", SCENARIOS + "\n")
+
+            with after.each:
+                write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", SCENARIOS)
+
+            with it("should say first that the version is stale, naming the scenarios file"):
+                expect(self.rendered.summary().splitlines()[:2]).to(equal([
+                    f"Stale: 1 file(s) this version was drawn from changed after it was rendered at {self.rendered.version.rendered_at}; "
+                    "render the canvas again before publishing or reviewing it:",
+                    f"  - {self.scenario_file.resolve().as_posix()}",
+                ]))
+
+        with context("whose UX map changed after the render"):
+            with it("should name the UX map as stale"):
+                write(self.root, "ux/ux.json", json.dumps(UX_MAP))
+                expect(self.rendered.version.stale_sources()).to(equal([(self.root / "ux" / "ux.json").resolve().as_posix()]))
+
     with context("when a screen is ported from another canvas that names the files it needs"):
         with before.each:
             write(self.root, "ux/prototype/Main.dc.html", '<head><script src="./vendor/react.js"></script>\n<script src="domain.js"></script></head>')
@@ -261,6 +318,84 @@ with description("a project's story canvas rendered in one call") as self:
 
         with it("should copy the files it loads into the version"):
             expect((self.project / "domain.js").is_file()).to(be_true)
+
+    with context("when a ported screen mounts views of its own through dc-import"):
+        with before.each:
+            write(self.root, "ux/prototype/Flow.dc.html", '<x-dc><dc-import name="PanelView"></dc-import></x-dc>')
+            write(self.root, "ux/prototype/flow/PanelView.dc.html", "<x-dc><span>panel</span></x-dc>")
+            files = ScreenFiles(component=self.root / "ux/prototype/Flow.dc.html")
+            ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("Flow", files=files),
+                                 positions={"sc-ordace": [{"page": "plans"}]})
+            self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported})
+            self.project = self.rendered.version.folder / "project"
+
+        with it("should copy each view beside the screens"):
+            expect((self.project / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")).to(equal("<x-dc><span>panel</span></x-dc>"))
+
+        with it("should record where each view's copy comes from in screen-sources.json"):
+            sources = json.loads((self.project / "screen-sources.json").read_text(encoding="utf-8"))
+            expect(sources["screens/PanelView.dc.html"]).to(equal({"from": "ux/prototype/flow/PanelView.dc.html", "kind": "copy"}))
+
+        with it("should place each view on the canvas in canvas.json"):
+            canvas = json.loads((self.project / "canvas.json").read_text(encoding="utf-8"))
+            expect(canvas["boards"]).to(have_key("screens/PanelView.dc.html"))
+
+    # Card 1c5dc90f214d: GuidancePage's act enum was a static list, and each new act had to be added to it by hand.
+    with context("when a ported screen declares an enum prop its positions give values"):
+        with before.each:
+            props = json.dumps({"scenario": {"editor": None}, "act": {"editor": "enum", "options": ["plans"]}})
+            write(self.root, "ux/prototype/Flow.dc.html", f"<x-dc></x-dc>\n<script type=\"text/x-dc\" data-dc-script data-props='{props}'></script>")
+            files = ScreenFiles(component=self.root / "ux/prototype/Flow.dc.html")
+            ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("Flow", files=files),
+                                 positions={"sc-ordace": [{"act": "plans"}, {"act": "order"}]})
+            self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported})
+            self.project = self.rendered.version.folder / "project"
+
+        with it("should write the enum's options in the component's copy from the values its screens hand it"):
+            copied = (self.project / "screens" / "Flow.dc.html").read_text(encoding="utf-8")
+            expect(copied).to(contain('"act": {"editor": "enum", "options": ["order", "plans"]}'))
+
+    # Card 57990e958372: each view kept its own copy of the brand's colours, so a change to the tokens file reached none.
+    with context("when the UX map names its theme's tokens file and a ported view's script holds a tokens line"):
+        with before.each:
+            write(self.root, "ux/brand.css", "html[data-theme=\"engineering\"] { --bg: #0B0B0B; --text: #E8E8ED; }")
+            write(self.root, "ux/ux.json", json.dumps({**UX_MAP, "theme": "engineering", "theme_tokens": "brand.css"}, indent=2))
+            write(self.root, "ux/prototype/Flow.dc.html", '<x-dc><dc-import name="PanelView"></dc-import></x-dc>')
+            write(self.root, "ux/prototype/flow/PanelView.dc.html", "<x-dc></x-dc>\n<script>\nconst BRAND = {};\n</script>")
+            files = ScreenFiles(component=self.root / "ux/prototype/Flow.dc.html")
+            ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("Flow", files=files),
+                                 positions={"sc-ordace": [{"page": "plans"}]})
+            self.project = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported}).version.folder / "project"
+
+        with it("should write the view's copy its tokens line from the theme's tokens file"):
+            copied = (self.project / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")
+            expect(copied).to(contain('const BRAND = {"bg": "#0B0B0B", "text": "#E8E8ED", "light": {}, "practices": {'))
+
+    # Card d87e3172edec: GuidancePage keyed its step actions by an act name kept by hand, so a story renamed on the map
+    # never reached the page.
+    with context("when a ported view's script keys step actions by the paths of the Whens the UX map's interactions carry out"):
+        with before.each:
+            ace = "place-order/order-plan/customer-orders-the-ace-plan"
+            pair = {"when": f"[Order Plan › Customer orders the Ace plan › the Customer orders the Ace plan](#{ace}/step-2)",
+                    "thens": [f"[Order Plan › Customer orders the Ace plan › the order holds it](#{ace}/step-3)"]}
+            screen = {**UX_MAP["screens"][0], "interactions": [{"name": "order Ace", "pair": pair, "state": {"act": "order-ace"}}]}
+            write(self.root, "ux/ux.json", json.dumps({**UX_MAP, "screens": [screen]}, indent=2))
+            write(self.root, "ux/prototype/Flow.dc.html", '<x-dc><dc-import name="PanelView"></dc-import></x-dc>')
+            actions = {f"{ace}/step-2": [["reset"]], "place-order/old-story/gone/step-2": [["reset"]]}
+            write(self.root, "ux/prototype/flow/PanelView.dc.html",
+                  f"<x-dc></x-dc>\n<script>\nconst STEP_ACTIONS = {json.dumps(actions)};\nconst STEP_PATHS = {{}};\n</script>")
+            files = ScreenFiles(component=self.root / "ux/prototype/Flow.dc.html")
+            ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("Flow", files=files),
+                                 positions={"sc-ordace": [{"act": "order-ace"}]})
+            self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported})
+
+        with it("should write the view's copy the path of the When each act carries out"):
+            copied = (self.rendered.version.folder / "project" / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")
+            expect(copied).to(contain('const STEP_PATHS = {"order-ace": "place-order/order-plan/customer-orders-the-ace-plan/step-2"};'))
+
+        with it("should warn of each step the view keys actions by that no interaction of the UX map carries out"):
+            expect(self.rendered.warnings).to(contain(
+                "PanelView.dc.html keys STEP_ACTIONS place-order/old-story/gone/step-2, which the UX map no longer links"))
 
     with context("when the canvas covers one scope"):
         with it("should say to publish it titled with the scope's name in front, ordering-ux-mockup.version-1"):
@@ -333,7 +468,7 @@ with description("a project's story canvas rendered in one call") as self:
 
     with context("with a UX map whose scope links one of the story map's two epics"):
         with before.all:
-            self.scoped_root = Path(tempfile.mkdtemp(prefix="cdd-scoped-canvas-")).resolve()
+            self.scoped_root = Path(SPEC_FOLDERS.made(prefix="scoped-canvas-")).resolve()
             write(self.scoped_root, "tests/.context/story-map.md", STORY_MAP + RETURN_EPIC)
             write(self.scoped_root, _SCENARIOS_FILE, SCENARIOS)
             write(self.scoped_root, "tests/story_tests/return-order/return-item/return_item_story.test.md", RETURN_SCENARIOS)
@@ -351,9 +486,15 @@ with description("a project's story canvas rendered in one call") as self:
             story_map = (self.scoped.version.folder / "project" / "Main.dc.html").read_text(encoding="utf-8")
             expect(("Order Plan" in story_map, "Return Item" in story_map)).to(equal((True, False)))
 
+        with it("should carry in the canvas's graph only that epic and what is under it"):
+            script = (self.scoped.version.folder / "project" / "graph.js").read_text(encoding="utf-8")
+            carried = json.loads(script[len("window.CanvasGraph = "):].rstrip().rstrip(";"))
+            paths = {node["facts"]["path"].split("/", 1)[0] for node in carried["practices"]["stories"]["nodes"]}
+            expect(paths).to(equal({"place-order"}))
+
     with context("with a UX map whose scope links an increment of the thin slice"):
         with before.all:
-            self.increment_root = Path(tempfile.mkdtemp(prefix="cdd-increment-canvas-")).resolve()
+            self.increment_root = Path(SPEC_FOLDERS.made(prefix="increment-canvas-")).resolve()
             write(self.increment_root, "tests/.context/story-map.md", STORY_MAP + RETURN_EPIC)
             write(self.increment_root, "tests/.context/thin-slice.md", THIN_SLICE)
             write(self.increment_root, _SCENARIOS_FILE, SCENARIOS)
@@ -408,8 +549,54 @@ with description("a project's story canvas rendered in one call") as self:
 
             with it("should name exactly the files that differ from the publish, to publish those"):
                 expect(self.again.changed).to(equal(["screens/order-plan.dc.html"]))
-                expect(self.again.summary()).to(contain("Publish the 1 file(s) that changed since the last publish"))
+                expect(self.again.summary()).to(contain("The 1 file(s) that changed since the last publish"))
+                expect(self.again.summary()).to(contain("are ready to publish"))
+
+            with it("should say not to publish those files until the person says so in chat"):
+                expect(self.again.summary()).to(contain("Do not publish them until the person says so in chat"))
                 expect(self.again.summary()).to(contain("  - project/screens/order-plan.dc.html"))
+
+        # Card 1c5dc90f214d: a screen taken off ux.json kept its page on the published canvas, and Mockup deleted
+        # guidance-page-following and guidance-page-story-explorer by hand.
+        with context("rendered again with the pages of a screen taken off the map still in the version"):
+            with before.each:
+                self.project = self.rendered.version.folder / "project"
+                write(self.project, "screens/check-out.dc.html", "<x-dc>a screen taken off the map</x-dc>")
+                write(self.project, "context/check-out.dc.html", "<x-dc>its context page</x-dc>")
+                self.again = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+
+            with it("should take out the screen's page"):
+                expect((self.project / "screens" / "check-out.dc.html").exists()).to(be_false)
+
+            with it("should take out its context page"):
+                expect((self.project / "context" / "check-out.dc.html").exists()).to(be_false)
+
+            with it("should keep the page of each screen on the map, and the story explorer"):
+                expect(sorted(path.name for path in (self.project / "screens").glob("*.dc.html"))).to(equal(["explorer.dc.html", "order-plan.dc.html"]))
+
+            with it("should name the pages it took out"):
+                expect(self.again.summary()).to(contain("context/check-out.dc.html"))
+                expect(self.again.summary()).to(contain("screens/check-out.dc.html"))
+
+            # Card 021408d03586: version-6 took out 37 pages of merged screens, and its canvas.json still placed a board
+            # and a canvas page for each of them.
+            with it("should place no board for a page it took out"):
+                boards = json.loads((self.project / "canvas.json").read_text(encoding="utf-8"))["boards"]
+                expect([name for name in boards if "check-out" in name]).to(equal([]))
+
+        with context("rendered again as a new version, beside the live one"):
+            with before.each:
+                self.rendered.version.publish_at("https://claude.ai/artifact/one", NoMisses())
+                self.beside = dataclasses.replace(project_canvas(self.root, self.graph, RecordedFixtures()), new_version=True).render({"order-plan": order_screen()})
+
+            with it("should render into the next version"):
+                expect(self.beside.version.folder).to(equal(self.root / "ux" / "design-canvas" / "version-2"))
+
+            with it("should keep the live version and its link as they were"):
+                expect(json.loads((self.root / "ux" / "design-canvas" / "versions.json").read_text(encoding="utf-8"))["version-1"]["link"]).to(equal("https://claude.ai/artifact/one"))
+
+            with it("should say to publish it as a new canvas, not at the live one's link"):
+                expect(self.beside.summary()).not_to(contain("https://claude.ai/artifact/one"))
 
     with context("whose scenarios file was written again, its story's heading moved down, after the graph read it"):
         with before.each:
@@ -529,24 +716,27 @@ def _step_link(key: str, place: int) -> str:
 
 # An outline row's own state is kept by the row's node id, never by its name.
 _UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_story.test.md:a plan no longer sold"
-# The screen opens on the plans; the first order is placed on the plans page, its outcome keeps no state of its own, and
-# the second order's outcome opens the order with its cart. The scenario that names no step keeps no positions.
+# The screen opens on the plans; the first order's pair runs on the plans page with Ace's sheet open, and the second's
+# opens the order with its cart; the outline's pair opens the order, and its unsold row stays on the plans with an error.
+# The scenario no interaction carries out keeps no positions.
 PLACED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "state": {"page": "plans"},
-     "step_keys": [_step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2), _step_link(_TWO_PLANS + 'the order holds the "Ace" plan', 3),
-                   _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5),
-                   _step_link(_A_PLAN + "the **Customer** orders {example}", 2),
-                   _step_link(_A_PLAN + "the cart shows {outcome}", 3)],
-     "step_states": [{"step": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2), "state": {"page": "plans", "sheet": "ace"}},
-                     {"step": _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5), "state": {"page": "order", "cartOpen": True}},
-                     {"step": _step_link(_A_PLAN + "the cart shows {outcome}", 3), "state": {"page": "order"},
-                      "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
-    {"name": "browse-plans", "slug": "browse-plans", "story_keys": []}]}
+    {"name": "order-plan", "slug": "order-plan", "shows": [ORDER_PLAN], "state": {"page": "plans"},
+     "interactions": [
+         {"name": "order Ace", "pair": {"when": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2),
+                                        "thens": [_step_link(_TWO_PLANS + 'the order holds the "Ace" plan', 3)]},
+          "state": {"page": "plans", "sheet": "ace"}},
+         {"name": "order Atlas", "pair": {"when": _step_link(_TWO_PLANS + 'the **Customer** orders the "Atlas" plan', 4),
+                                          "thens": [_step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5)]},
+          "state": {"page": "order", "cartOpen": True}},
+         {"name": "order a plan", "pair": {"when": _step_link(_A_PLAN + "the **Customer** orders {example}", 2),
+                                           "thens": [_step_link(_A_PLAN + "the cart shows {outcome}", 3)]},
+          "state": {"page": "order"}, "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
+    {"name": "browse-plans", "slug": "browse-plans", "shows": []}]}
 
 
 with description("a project's story screens, placed from the UX map on the knowledge graph") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-screens-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-screens-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
@@ -558,14 +748,24 @@ with description("a project's story screens, placed from the UX map on the knowl
     with it("should make a screen for each screen of the UX map that keeps a state, and none for one that keeps none"):
         expect(list(self.screens)).to(equal(["order-plan"]))
 
+    # Card a4bbd6153448: a project script asking for a screen left out met a bare KeyError, with no word of why.
+    with it("should name each screen it leaves out with the reason"):
+        expect(self.screens.left_out["browse-plans"]).to(contain("keeps no state of its own", "no interaction on it pairs a step of a scenario the canvas draws"))
+
+    with it("should stop with ScreenLeftOut when a screen it leaves out is asked for, naming the screen and why"):
+        expect(lambda: self.screens["browse-plans"]).to(raise_error(ScreenLeftOut, contain("browse-plans", "keeps no state of its own")))
+
+    with it("should stop with ScreenNotOnUxMap when a screen the UX map does not hold is asked for"):
+        expect(lambda: self.screens["check-out"]).to(raise_error(ScreenNotOnUxMap, contain("check-out")))
+
     with it("should open the screen at its own state for its story"):
         expect(self.screens["order-plan"].story_position).to(equal({"page": "plans"}))
 
-    with it("should place each step group at the state its step's edge keeps, a group with none at the group before it"):
+    with it("should place the Givens at the screen's own state and each step group after them, one When→Then pair, at the state its interaction keeps"):
         expect(self.screens["order-plan"].positions["place-order/order-plan/customer-orders-two-plans"]).to(equal([
-            {"page": "plans", "sheet": "ace"}, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
+            {"page": "plans"}, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
 
-    with it("should place an outline at the state its step keeps under its path, and a row that keeps its own under the outline's path and the row's place"):
+    with it("should place an outline at the state its interaction keeps under its path, and a row that keeps its own under the outline's path and the row's place"):
         positions = self.screens["order-plan"].positions
         expect((positions["place-order/order-plan/customer-orders-a-plan"], positions["place-order/order-plan/customer-orders-a-plan/1"])).to(equal((
             [{"page": "plans"}, {"page": "order"}], [{"page": "plans"}, {"page": "plans", "error": "unsold"}])))
@@ -577,12 +777,46 @@ with description("a project's story screens, placed from the UX map on the knowl
         screen = self.screens["order-plan"]
         expect((screen.title, screen.story, screen.artboard)).to(equal(("Order Plan", "Order Plan", "/screens/order-plan.dc.html")))
 
+    with it("should keep each step group's own state, in order, none for the Givens, for the states the screen hands its markup"):
+        expect(self.screens["order-plan"].step_group_states["place-order/order-plan/customer-orders-two-plans"]).to(equal([
+            None, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
+
+    with it("should keep an outline row's own states under the outline's path and the row's place, as its positions are kept"):
+        states = self.screens["order-plan"].step_group_states
+        expect((states["place-order/order-plan/customer-orders-a-plan/1"], "place-order/order-plan/customer-orders-a-plan/0" in states)).to(equal((
+            [None, {"page": "plans", "error": "unsold"}], False)))
+
+
+# The first order's pair keeps no state, so its step group, like the scenario's Givens before it, keeps none of its own.
+_STATELESS_FIRST_PAIR = {**PLACED_UX_MAP, "screens": [
+    {**PLACED_UX_MAP["screens"][0], "interactions": [{k: v for k, v in PLACED_UX_MAP["screens"][0]["interactions"][0].items() if k != "state"},
+                                                     *PLACED_UX_MAP["screens"][0]["interactions"][1:]]},
+    PLACED_UX_MAP["screens"][1]]}
+
+
+with description("a project's story screen whose first step group keeps no state of its own") as self:
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-screens-givens-")).resolve()
+        write(self.root, "tests/.context/story-map.md", STORY_MAP)
+        write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
+        write(self.root, "ux/ux.json", json.dumps(_STATELESS_FIRST_PAIR, indent=2))
+        self.screen = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).story_screens(order_screen())["order-plan"]
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should place that group, as the Givens before it, at the screen's own state"):
+        expect(self.screen.positions["place-order/order-plan/customer-orders-two-plans"][:2]).to(equal([{"page": "plans"}, {"page": "plans"}]))
+
+    with it("should keep no state for that group or the Givens among the step group states, so they reach no state and the screen builds them"):
+        expect(self.screen.step_group_states["place-order/order-plan/customer-orders-two-plans"]).to(equal([None, None, {"page": "order", "cartOpen": True}]))
+
 
 with description("a project's story canvas whose ux.json is the UX map's slice of the knowledge graph") as self:
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-slice-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-slice-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
@@ -607,10 +841,11 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
     with it("should carry the graph in the canvas's own folder, holding the UX map and the story map"):
         expect(sorted(self.carried["practices"])).to(equal(["stories", "ux"]))
 
-    with it("should carry each step group's state on the edge from its screen to the step's node"):
-        states = [edge for edge in self.carried["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps" and "state" in edge.get("facts", {})]
+    with it("should carry each interaction's state on its node, and its pair as edges to the steps' nodes"):
+        states = [node for node in self.carried["practices"]["ux"]["nodes"] if node["type"] == "Interaction" and "state" in node.get("facts", {})]
+        whens = [edge for edge in self.carried["practices"]["ux"]["edges"] if edge["kind"] == "whenStep"]
         step_ids = {node["node_id"] for node in self.carried["practices"]["stories"]["nodes"]}
-        expect((len(states), all(edge["child"] in step_ids for edge in states))).to(equal((3, True)))
+        expect((len(states), len(whens), all(edge["child"] in step_ids for edge in whens))).to(equal((3, 3, True)))
 
     with it("should write ux.json back as the slice, naming the screen's prototype"):
         screen = next(node for node in self.written["practices"]["ux"]["nodes"] if node["name"] == "order-plan")
@@ -621,11 +856,11 @@ _ORDERS_ACE = 'the **Customer** orders the "Ace" plan'
 _PICKS_ACE = 'the **Customer** picks the "Ace" plan'
 
 
-with description("a project's story canvas whose ux.json links steps reworded, or of a story deleted, since it was written") as self:
+with description("a project's story canvas whose ux.json pairs steps reworded since it was written") as self:
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-reworded-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-reworded-")).resolve()
         scenarios = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, scenarios, PLACED_SCENARIOS)
@@ -633,11 +868,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         nested = graph_of(self.root)
         sliced = UxGraphSlice(nested).of_file("ux.json")
         edges = sliced["practices"]["ux"]["edges"]
-        self.old = next(edge["child"] for edge in edges if edge["kind"] == "showsSteps" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
-        old_edge = next(edge for edge in edges if edge["child"] == self.old)
-        self.gone = self.old.replace("place-order/order-plan/order_plan_story.test.md", "place-order/gone/gone_story.test.md")
-        # A link to a step of a story deleted since.
-        edges.append(dict(old_edge, child=self.gone, facts={key: fact for key, fact in old_edge.get("facts", {}).items() if key != "step_path"}))
+        self.old = next(edge["child"] for edge in edges if edge["kind"] == "whenStep" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
         write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
         write(self.root, scenarios, PLACED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
         graph = graph_of(self.root)
@@ -650,28 +881,60 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         shutil.rmtree(self.root, ignore_errors=True)
 
     with it("should write ux.json back with the reworded step's link under its new id, matched by its path"):
-        children = [edge["child"] for edge in self.written["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
-        expect((self.new in children, self.old in children, self.gone in children)).to(equal((True, False, False)))
+        children = [edge["child"] for edge in self.written["practices"]["ux"]["edges"] if edge["kind"] == "whenStep"]
+        expect((self.new in children, self.old in children)).to(equal((True, False)))
 
     with it("should carry in its result the warning that it re-linked the step, from its old id to its new one"):
         expect(" ".join(self.rendered.warnings)).to(contain(f"from {self.old}", f"to {self.new}"))
 
-    with it("should carry in its result the warning that it dropped the link to the deleted story"):
-        expect(" ".join(self.rendered.warnings)).to(contain(f"Dropped the link from ux:Screen:ux.json:order-plan to {self.gone}"))
-
     with it("should say each warning in its summary"):
         expect(self.rendered.summary()).to(contain(*(f"  - {warning}" for warning in self.rendered.warnings)))
 
-    with it("should say first in its summary that writing ux.json keeps fewer links than it held, naming the deleted story's file"):
-        gone_file = self.gone.split(":", 3)[2]
-        leading = self.rendered.summary().splitlines()[:2]
-        expect(leading).to(equal(["Writing the UX map back kept fewer links than it held:",
-                                  f"  - Writing ux.json keeps 12 of the 13 links it holds: 1 dropped, its story's file deleted: {gone_file}."]))
+
+# Card a4bbd6153448: a slice CDD wrote before 2026-12-07 names each step by its marked id and its marked path, which no
+# step the graph reads now has, so every link of the screen's interactions is stale; a screen that keeps no state of its
+# own then has nothing to draw, and is left out with the stale links named.
+_MARK = " <!-- id:sc-d45vjf -->"
 
 
-# A scenario only a story test in Python writes: its step has a path, the story's
-# path, the scenario's kebab name and the step's place, so the link to it is written by that path.
-_CODE_ONLY_STORY_TEST = '''from story_test import given, scenario, story, when
+def _marked_link(edge: dict) -> dict:
+    """edge as CDD wrote it before 2026-12-07: its step's id and path with the scenario's mark in them."""
+    file, rest = edge["child"].rsplit(".md:", 1)
+    scenario, checksum = rest.rsplit(":", 1)
+    paths = [path.replace("/customer-orders-two-plans/", "/customer-orders-two-plans-id-sc-d45vjf/") for path in edge["facts"]["step_path"]]
+    return {**edge, "child": f"{file}.md:{scenario}{_MARK}:{checksum}", "facts": {**edge["facts"], "step_path": paths}}
+
+
+with description("a project's story screen whose ux.json links its steps by ids and paths the graph no longer holds") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-stale-links-")).resolve()
+        write(self.root, "tests/.context/story-map.md", STORY_MAP)
+        write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
+        stateless = {**PLACED_UX_MAP, "screens": [{**PLACED_UX_MAP["screens"][0], "state": {},
+                                                   "interactions": PLACED_UX_MAP["screens"][0]["interactions"][:2]}]}
+        write(self.root, "ux/ux.json", json.dumps(stateless, indent=2))
+        sliced = UxGraphSlice(graph_of(self.root)).of_file("ux.json")
+        edges = sliced["practices"]["ux"]["edges"]
+        sliced["practices"]["ux"]["edges"] = [_marked_link(edge) if edge["kind"] in ("whenStep", "thenSteps") else edge for edge in edges]
+        self.stale = sum(1 for edge in edges if edge["kind"] in ("whenStep", "thenSteps"))
+        write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
+        self.screens = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).story_screens(order_screen())
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should leave the screen out"):
+        expect(list(self.screens)).to(equal([]))
+
+    with it("should give as the reason how many links of its interactions are stale, and what to do"):
+        expect(self.screens.left_out["order-plan"]).to(contain(f"{self.stale} links of its interactions to steps are stale", "drop_identity_marks.py"))
+
+
+# A scenario only a story test in Python writes: its steps have paths, the story's path, the scenario's kebab name and
+# each step's place, so the links of the pair an interaction carries out are written by those paths.
+_CODE_ONLY_STORY_TEST = '''from story_test import given, scenario, story, then, when
 
 with story("Order Plan"):
     with scenario("Customer orders by voice"):
@@ -679,32 +942,32 @@ with story("Order Plan"):
             cart = Cart()
         with when("the Customer says Ace"):
             cart.order("Ace")
+        with then("the cart holds Ace"):
+            assert cart.plans == ["Ace"]
 '''
 
 
-with description("a project's story canvas whose ux.json links a step only a story test in code writes") as self:
+with description("a project's story canvas whose ux.json pairs steps only a story test in code writes") as self:
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-unwritten-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-unwritten-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.py", _CODE_ONLY_STORY_TEST)
-        write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
-        nested = graph_of(self.root)
-        spoken = next(node for node in nested.practices.named("stories").reading.in_graph.nodes() if node.name == "when the Customer says Ace")
-        sliced = UxGraphSlice(nested).of_file("ux.json")
-        edges = sliced["practices"]["ux"]["edges"]
-        shown = next(edge for edge in edges if edge["kind"] == "showsSteps")
-        edges.append({"parent": shown["parent"], "child": spoken.node_id, "kind": "showsSteps", "order": shown["order"], "display": shown["display"]})
-        write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
+        voice = "Order Plan › Customer orders by voice › "
+        spoken = {"name": "say Ace", "pair": {"when": f"[{voice}the Customer says Ace](#place-order/order-plan/customer-orders-by-voice/step-2)",
+                                              "thens": [f"[{voice}the cart holds Ace](#place-order/order-plan/customer-orders-by-voice/step-3)"]}}
+        screen = {**PLACED_UX_MAP["screens"][0], "interactions": [*PLACED_UX_MAP["screens"][0]["interactions"], spoken]}
+        write(self.root, "ux/ux.json", json.dumps({**PLACED_UX_MAP, "screens": [screen, *PLACED_UX_MAP["screens"][1:]]}, indent=2))
+        write(self.root, "ux/ux.json", UxGraphSlice(graph_of(self.root)).text_of("ux.json"))
         canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
         self.rendered = canvas.render({"order-plan": canvas.story_screens(order_screen())["order-plan"]})
 
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
-    with it("should keep the link to the step in ux.json, written by the step's path"):
+    with it("should keep the link to the When in ux.json, written by the step's path"):
         expect((self.root / "ux" / "ux.json").read_text(encoding="utf-8")).to(contain("place-order/order-plan/customer-orders-by-voice/step-2"))
 
     with it("should render the canvas leaving no link out"):
@@ -720,12 +983,12 @@ CONFIGURED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-orde
                                           "root_class": "shop-screen", "size": "100%,844px"},
                      "production_views": {"entry": "src/canvas-views.tsx", "folder": "shop", "namespace": "Shop"},
                      "screens": [{**PLACED_UX_MAP["screens"][0]},
-                                 {"name": "check-out", "slug": "check-out", "story_keys": [ORDER_PLAN], "state": {"page": "pay"},
+                                 {"name": "check-out", "slug": "check-out", "shows": [ORDER_PLAN], "state": {"page": "pay"},
                                   "view": "CheckOutScreen"}]}
 
 
 def configured_root(prefix: str, ux_map: dict) -> Path:
-    root = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
+    root = Path(SPEC_FOLDERS.made(prefix=prefix)).resolve()
     write(root, "tests/.context/story-map.md", STORY_MAP)
     write(root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
     write(root, "proto/Main.dc.html", PROTOTYPE)

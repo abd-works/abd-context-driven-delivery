@@ -24,7 +24,7 @@ and it shows no other story of the map"), which the story model has no scope for
 
 from __future__ import annotations
 
-from expects import be, equal, expect
+from expects import be, contain, equal, expect
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from harness.installation.data_class import data_of
 from space.kanban.board_app import STORY_UI_APP
@@ -32,10 +32,10 @@ from space.kanban.editor_apps_examples import PRACTICE_ROWS, SEARCH_ORDERS, row_
 from space.kanban.knowledge_graph_examples import (
     BILLING_REPORT,
     CHECKOUT_FLOW,
+    PRACTICE_FOLDERS,
     STORIES,
     STORY_MAP,
-    files_read,
-    roots_loaded,
+    epics_shown,
 )
 from space.kanban.story_test import SharedStories
 
@@ -52,11 +52,14 @@ STORY_UI_ON_TICKET = "Open Story UI On Ticket Scope"
 STORY_MAP_ROW = PRACTICE_ROWS[0]
 
 
-@shared_stories.scenario(HOME_STORY, "The ticket's graph widget opens the graph on the ticket's practice roots")
+@shared_stories.scenario(HOME_STORY, "The ticket's graph widget shows the ticket's areas of the graph")
 def _(s):
-    @s.given("checkout-flow's practice roots are harness/.context/stories, harness/.context/ux and harness/.context")
+    @s.given("checkout-flow's primary area of change is the epic Move Work Forward From Chat Bar")
     def _(world):
         CHECKOUT_FLOW.seed_into(world.project)
+
+    @s.and_("billing-report, another ticket on the same board, works on the epic Report Billing of the same story map")
+    def _(world):
         BILLING_REPORT.seed_into(world.project)
 
     @s.when("the Person opens the knowledge graph from checkout-flow's graph widget")
@@ -64,18 +67,18 @@ def _(s):
         world.graph = world.board().placement.ticket(CHECKOUT_FLOW.name).session.graph
         world.graph.load_practice_roots(world.app_call())
 
-    @s.then("the Graph app opens on checkout-flow's practice roots: harness/.context/stories, harness/.context/ux and harness/.context")
+    @s.then("the Graph app's Stories tree shows the epic Move Work Forward From Chat Bar")
     def _(world):
-        expect(roots_loaded(world.graph, world.project.root)).to(equal(CHECKOUT_FLOW.roots))
+        expect(epics_shown(world.graph)).to(contain(CHECKOUT_FLOW.epic))
 
-    @s.and_("no folder of billing-report is loaded")
+    @s.and_("it shows no node of Report Billing, which is outside checkout-flow's areas")
     def _(world):
-        expect(files_read(world.graph, world.project.root)).to(equal([f"{CHECKOUT_FLOW.roots['stories']}/story-map.md"]))
+        expect(epics_shown(world.graph)).to(equal([CHECKOUT_FLOW.epic]))
 
 
-@shared_stories.scenario(HOME_STORY, "Another ticket's graph widget rescopes the open graph")
+@shared_stories.scenario(HOME_STORY, "Another ticket's graph widget shows that ticket's areas of the graph")
 def _(s):
-    @s.given("the knowledge graph is open on checkout-flow's practice roots")
+    @s.given("the knowledge graph is open on checkout-flow's areas")
     def _(world):
         CHECKOUT_FLOW.seed_into(world.project)
         BILLING_REPORT.seed_into(world.project)
@@ -86,13 +89,13 @@ def _(s):
         world.graph = world.board().placement.ticket(BILLING_REPORT.name).session.graph
         world.graph.load_practice_roots(world.app_call())
 
-    @s.then("the Graph app shows billing-report's practice roots: billing/.context/stories and billing/.context")
+    @s.then("the Graph app's Stories tree shows the epic Report Billing")
     def _(world):
-        expect(roots_loaded(world.graph, world.project.root)).to(equal(BILLING_REPORT.roots))
+        expect(epics_shown(world.graph)).to(contain(BILLING_REPORT.epic))
 
-    @s.and_("no folder of checkout-flow is loaded")
+    @s.and_("it shows no node of Move Work Forward From Chat Bar, which is outside billing-report's areas")
     def _(world):
-        expect(files_read(world.graph, world.project.root)).to(equal([f"{BILLING_REPORT.roots['stories']}/story-map.md"]))
+        expect(epics_shown(world.graph)).to(equal([BILLING_REPORT.epic]))
 
 
 @shared_stories.scenario(HOME_STORY, "The story-map row's editor widget opens the Story UI editor on the ticket's stories")
@@ -115,7 +118,7 @@ def _(s):
 
     @s.then("the Story UI editor opens on .context/story-map.md")
     def _(world):
-        expect((world.editor, world.opened.file)).to(equal((STORY_UI_APP, f"{CHECKOUT_FLOW.roots[STORIES]}/{STORY_MAP}")))
+        expect((world.editor, world.opened.file)).to(equal((STORY_UI_APP, f"{PRACTICE_FOLDERS[STORIES]}/{STORY_MAP}")))
 
 
 for row in PRACTICE_ROWS:

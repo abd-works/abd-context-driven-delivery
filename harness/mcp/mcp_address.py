@@ -21,6 +21,9 @@ CHAT_HEADER = "X-CDD-Chat"
 # The Claude Code process a request comes from. Its session file names the folder the session works in now, which stays
 # right after the desktop app moves a chat out of the spare folder it started in.
 CHAT_PROCESS_HEADER = "X-CDD-Chat-Process"
+# Sent by a view, such as the Story editor through the board server's language adapter, on every request: an edit it
+# makes is a person's edit on a view (``ChangeSource.UI``), answered with the node as the graph holds it, not a chat's.
+VIEW_HEADER = "X-CDD-View"
 # The wait for an operation annotated ``@long_call``.
 LONG_CALL_SECONDS = 600
 # How long a restart, or a stop of the server's process, waits for the calls the server is answering to end before it

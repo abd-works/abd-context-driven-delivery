@@ -4,7 +4,6 @@ one a plain install goes to, as the install script does for an install."""
 import importlib.util
 import io
 import shutil
-import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -19,6 +18,7 @@ from harness.installation.install_record import InstallRecord
 from harness.installation.install_target import InstallTarget
 from harness.installation.installer import Installer
 from harness.installation.repository_toolsets import RepositoryToolsets
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO = Path(__file__).resolve().parents[1]
 _SCRIPT = _REPO / "scripts" / "clean.py"
@@ -34,7 +34,7 @@ def _clean_script():
 
 with description("the /clean command") as self:
     with before.each:
-        self.sandbox = Path(tempfile.mkdtemp(prefix="clean-spec-"))
+        self.sandbox = Path(SPEC_FOLDERS.made(prefix="clean-spec-"))
         self.folder = self.sandbox / "project" / ".claude"
         self.folder.mkdir(parents=True)
 

@@ -55,7 +55,7 @@ def _seed_bookshop(root: Path) -> None:
         (root / path).write_text(text, encoding="utf-8")
     practices = {key: {"enabled": False} for key in ("ux", "ddd", "bdd", "clean_engineering")}
     practices["stories"] = {"enabled": True, "formats": {"story_map": ["markdown"]}}
-    session = {"name": BOOKSHOP, "title": "Bookshop", "guidance": {"stages": ["discovery"]}, "practices": practices, "outputs": {"stories": {"root": ".context"}}}
+    session = {"name": BOOKSHOP, "title": "Bookshop", "guidance": {"stages": ["discovery"]}, "practices": practices}
     (root / f".sessions/{BOOKSHOP}").mkdir(parents=True)
     (root / f".sessions/{BOOKSHOP}/session.json").write_text(json.dumps(session), encoding="utf-8")
     (root / f".sessions/{BOOKSHOP}/session.log").write_text("", encoding="utf-8")
@@ -196,8 +196,8 @@ with description("Story: Send Failure To Be Fixed") as self:
         with after.all:
             self.page.close()
 
-        with it("Then the failure band lists the most common causes of session roots that are wrong or missing"):
-            expect(self.causes).to(equal(list(FAILURE_KINDS.named("session_roots").causes)))
+        with it("Then the failure band lists the most common causes of a session's workpath that is wrong or missing"):
+            expect(self.causes).to(equal(list(FAILURE_KINDS.named("session_workpath").causes)))
 
         with it("And it shows the fix command"):
             expect(_details_of(self.command)).to(contain("did not list the files", *self.causes))

@@ -3,7 +3,6 @@ key every one of them by its content hash: the documents a practice keeps in a `
 scan of code never enters, and never a file in a folder no read enters, or the saved graph itself."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect
@@ -14,6 +13,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 from harness.graph.graph import Graph
 from harness.graph.pattern_overlays import PatternOverlays
 from harness.graph.practice_reading import PracticeReading
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FILES = {
     "src/cart.py": "class Cart:\n    pass\n",
@@ -26,6 +26,8 @@ _FILES = {
     ".context/config.json": "{}\n",
     ".context/graph.json": "{}\n",
     "story_tests/order/place_order_story.test.py": "# Story: Place order\n",
+    "ux/.context/ux.json": "{}\n",
+    "shop/ux.json": "{}\n",
     "ux/.context/ux-map.drawio": "<mxfile/>\n",
     "node_modules/lib/index.js": "module.exports = {};\n",
     ".sessions/work/graph.json": "{}\n",
@@ -33,7 +35,7 @@ _FILES = {
 
 
 def _project() -> Path:
-    root = Path(tempfile.mkdtemp())
+    root = Path(SPEC_FOLDERS.made())
     for name, text in _FILES.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -110,9 +112,16 @@ with description("a practice's candidate files"):
             with it("should name each story test in the story_tests beside it"):
                 expect(self.candidates("stories", self.root / ".context")).to(contain("story_tests/order/place_order_story.test.py"))
 
+    # UX's current format is the UX map, ux.json (CDR 0006): a drawing of it is a render format, never read.
     with context("of UX"):
+        with before.all:
+            self.listed = self.candidates("ux")
+
         with it("should name each UX map, in a .context or not"):
-            expect(self.candidates("ux")).to(contain("ux/.context/ux-map.drawio"))
+            expect(self.listed).to(contain("ux/.context/ux.json", "shop/ux.json"))
+
+        with it("should name no drawing, which is only rendered from the graph"):
+            expect(self.listed).not_to(contain("ux/.context/ux-map.drawio"))
 
     with context("of BDD"):
         with it("should name each spec"):
@@ -140,7 +149,7 @@ with description("a pattern overlay's candidate files"):
     with context("of a pattern that reads every file of the working copy"):
         with it("should name every file a scan of the working copy lists"):
             overlay = PatternOverlays(["lern_domain_driven"]).patterns[0].graph_overlay
-            expect(_listed(overlay.candidate_files(self.root), self.root)).to(equal(["src/cart.py", "src/cart_spec.py", "story_tests/order/place_order_story.test.py"]))
+            expect(_listed(overlay.candidate_files(self.root), self.root)).to(equal(["shop/ux.json", "src/cart.py", "src/cart_spec.py", "story_tests/order/place_order_story.test.py"]))
 
     with context("of the TDD supplement, which reads each file of test code"):
         with it("should name each file in a language test code is written in"):

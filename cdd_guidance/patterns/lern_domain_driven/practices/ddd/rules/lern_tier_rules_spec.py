@@ -1,10 +1,9 @@
 """LERN tier rules flag the faulty shape and pass the repaired one — reading the tier facts the recorder sets."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_len
-from mamba import before, description, it
+from mamba import after, before, description, it
 
 from cdd_guidance.patterns.lern_domain_driven.practices.ddd.rules import BY_SLUG
 from cdd_guidance.patterns.lern_domain_driven.practices.ddd.rules.lern_tier_rules import (
@@ -33,6 +32,7 @@ from cdd_guidance.practices.clean_engineering.rules.no_prototype_swapping import
 from harness.graph.graph import Graph, Node, Source
 from harness.graph.saved_graph import NodeIdentity
 from harness.graph.pattern_overlays import PatternOverlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def checks(practice, *patterns):
@@ -126,7 +126,8 @@ with description("the lern_domain_driven pattern rules"):
 
     with description("one-home-for-web-paths and reset-every-repository"):
         with before.each:
-            self.root = Path(tempfile.mkdtemp())
+            self.made = SPEC_FOLDERS.since()
+            self.root = Path(SPEC_FOLDERS.made())
             self.folder = "src/revenue/subscription"
             folder = self.root / self.folder
             folder.mkdir(parents=True)
@@ -141,6 +142,11 @@ with description("the lern_domain_driven pattern rules"):
             )
             (folder / "subscription-node.ts").write_text(self.node_text, encoding="utf-8")
             (self.root / "tests").mkdir()
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should flag a web path literal outside the paths module and ignore API paths"):
             facts = {"web_path_literals": AggregateFolder(self.root, self.folder).web_path_literals()}

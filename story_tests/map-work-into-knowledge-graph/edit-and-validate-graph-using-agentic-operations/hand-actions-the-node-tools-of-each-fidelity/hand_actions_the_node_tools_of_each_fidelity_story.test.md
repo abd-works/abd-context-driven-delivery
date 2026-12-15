@@ -14,7 +14,7 @@
 | fidelity | node tools |
 | --- | --- |
 | ++story map tools++ | story-map.new_epic, epic.new_epic, epic.new_story, epic.rename, story.rename, epic.move_before, story.move_before, epic.remove, story.remove |
-| ++scenarios tools++ | story.new_scenario, scenario.new_step, step.new_continuation, step.edit_text, scenario.rename, scenario.move_before, scenario.remove, example.edit_field, example.rename, example.remove |
+| ++scenarios tools++ | story.new_scenario, scenario.new_step, step.new_continuation, step.rename, scenario.rename, scenario.move_before, scenario.remove, example.edit_field, example.rename, example.remove |
 
 ### Behaviors
 

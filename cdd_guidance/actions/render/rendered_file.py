@@ -7,9 +7,10 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.actions.render.kept_line_ending import write_keeping_line_ending
 from harness.guidance.kept_document import KeptDocument
-from cdd_guidance.actions.render.render_result import DroppedCell, KeptMember, Migration, SavedBoard, SavedFile, SavedFiles, UnjoinedNode
+from cdd_guidance.actions.render.render_result import DroppedCell, KeptMember, Migration, PlaceNotKept, SavedBoard, SavedFile, SavedFiles, UnjoinedNode
 from harness.guidance.practice_formats import Rendered
 from cdd_guidance.actions.render.rendered_code import RenderHasNoDeclaredPlace
+from harness.graph.drawn_places import DrawnPlaces
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.declared_outputs import RenderPlacement
 from harness.guidance.worked_session import WrittenOutput
@@ -19,9 +20,9 @@ from harness.whiteboard import Whiteboard
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
 
-# The format a whiteboard file is written in, which goes on its board in Claude once written.
-WHITEBOARD = "whiteboard"
-# The groups of formats a render saves itself: a draw.io file or a whiteboard, and markdown. Code goes into the module it
+# The format a Claude Whiteboard board's file is written in, which goes on its board in Claude once written.
+CLAUDE_ARTIFACT = "claude_artifact"
+# The groups of formats a render saves itself: a diagram, such as a draw.io file or a whiteboard, and markdown. Code goes into the module it
 # belongs to, which only the agent knows, so a render to code answers with the code.
 SAVED_GROUPS = ("diagram", "markdown")
 # The group of formats whose documents are cut at their headings, one file for each section.
@@ -79,7 +80,7 @@ class RenderedSections:
             kept = KeptDocument(self._format).onto(self._before.get(file, ""), "\n".join(texts))
             file.parent.mkdir(parents=True, exist_ok=True)
             write_keeping_line_ending(file, kept.text)
-            migrate += [KeptMember(file, each, kept.added) for each in kept.kept]
+            migrate += [KeptMember.from_added(file, each, kept.added) for each in kept.kept]
         return SavedFiles(rendered, list(placed), migrate)
 
     def _is_declared(self, file: Path) -> bool:
@@ -174,7 +175,7 @@ class RenderedFile:
             raise RenderHasNoDeclaredPlace(piece, format, placement.scoped_paths(format), f"the graph holds no file of {fidelity.practice_guidance.key}, so nothing names what fills its named part")
         return cls(placement.place_for_scope(scope, format).under(root), format, Format("graph"))
 
-    def save(self, rendered: Rendered) -> SavedFile:
+    def save(self, rendered: Rendered, places: DrawnPlaces | None = None) -> SavedFile:
         """Write the render into the file, and answer with the file rather than its text, so the agent has nothing to
         place; a whiteboard is titled after the file (``Whiteboard.titled_for``), answers with its board and the writes
         that put it there, and keeps in the file the address of the board in Claude the file already there was published
@@ -182,17 +183,27 @@ class RenderedFile:
         such as a test sandbox's, keeps no address, so it is published as a board of its own (``Whiteboard.board_in``).
         What only the file already there held is put back first (*KeptDocument*), and named in the answer as
         ``migrate``, each with the file, for whoever decides where it belongs, with each node the render wrote that joined
-        no node of the file (``Rendered.unjoined``)."""
+        no node of the file (``Rendered.unjoined``), and each card or bar whose place a person gave the render did not
+        keep, as places, which keep where each was last drawn, tell it (*DrawnPlaces*); a render in no session has no
+        such record."""
         kept = KeptDocument(self.format, rendered.layout_kept, self.path, rewritten=rendered.rewritten).onto(self._before, str(rendered.content))
-        board = Whiteboard.board_in(self._before, self.path) if self.format.name == WHITEBOARD else ""
-        text = Whiteboard.titled_for(kept.text, self.path) if self.format.name == WHITEBOARD else kept.text
-        text = Whiteboard.published_to(text, board) if self.format.name == WHITEBOARD else text
+        on_a_board = self._is_board_file
+        board = Whiteboard.board_in(self._before, self.path) if on_a_board else ""
+        text = Whiteboard.titled_for(kept.text, self.path) if on_a_board else kept.text
+        text = Whiteboard.published_to(text, board) if on_a_board else text
         self.path.parent.mkdir(parents=True, exist_ok=True)
         write_keeping_line_ending(self.path, text)
-        migrate: list[Migration] = [*(KeptMember(self.path, each, kept.added) for each in kept.kept), *(DroppedCell(self.path, each) for each in kept.dropped), *(UnjoinedNode(self.path, name) for name in rendered.unjoined)]
-        if self.format.name != WHITEBOARD:
+        put_back = (places or DrawnPlaces()).redrawn(self.path, self._before, text, rendered.placed)
+        migrate: list[Migration] = [*(KeptMember.from_added(self.path, each, kept.added) for each in kept.kept), *(DroppedCell(self.path, each) for each in kept.dropped), *(UnjoinedNode(self.path, name) for name in rendered.unjoined), *(PlaceNotKept(self.path, each) for each in put_back)]
+        if not on_a_board:
             return SavedFile(rendered, self.path, migrate)
         return SavedBoard(rendered, self.path, migrate, board, self._board_writes(board, text), Whiteboard.title_of(self.path))
+
+    @property
+    def _is_board_file(self) -> bool:
+        """Whether the file is a Claude Whiteboard board's: a Claude artifact kept as a .whiteboard file, which goes on
+        its board in Claude once written."""
+        return self.format.name == CLAUDE_ARTIFACT and self.path.suffix == Whiteboard.SUFFIX
 
     def _board_writes(self, board: str, content: str) -> list:
         """The store writes that turn the board kept for the file into the board just saved: against the file as it was

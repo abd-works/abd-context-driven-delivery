@@ -1,0 +1,47 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:12.603850+00:00",
+  "prompts": [
+    {
+      "id": "d9042445a2e6",
+      "text": "Canvas comments \u2014 Check CDD Server And Apps In Chat Bar (sub-epic): failure icon in the top right, the app's dot in the failure's colour, the failure message beside the panes, a screen state per step",
+      "steps": [
+        {
+          "text": "Failure icon in the top right corner and the app's dot in the failure's colour",
+          "state": "done"
+        },
+        {
+          "text": "Steps reworded to 'beside the panes' (person said yes, thread 569d1383)",
+          "state": "done"
+        },
+        {
+          "text": "Each row of Open Failure From Its Icon shows its own step's state; the failure icon shows its failure's words",
+          "state": "done"
+        },
+        {
+          "text": "Republished 1796940175-978c and replied in 569d1383",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc \u2192 Story explorer \u203a Move Work Forward From Chat Bar \u203a Check CDD Server Health In Chat Bar \u203a Check CDD Server And Apps In Chat Bar \u203a Open Failure From Its Icon: click Given, When, Then of 'Open the failure's message from its icon' (no message, then the message beside the panes, then its context) and the other four scenarios; then \u203a Show Failure Icon In Status Row: the icon top right, the Story UI's dot red or yellow.",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Comment 51fdd3f1 (Show Failure Icon In Status Row): missing that when an error happens the icon pulses and changes colour.",
+          "state": "in_progress"
+        },
+        {
+          "text": "[human review] Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc \u2192 Story explorer \u203a Move Work Forward From Chat Bar \u203a Check CDD Server Health In Chat Bar \u203a Check CDD Server And Apps In Chat Bar \u203a Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens: Given (yellow \u25b2 1), When/Then (red \u25b2 2 pulsing, Board dot red), When/Then open (message beside the panes, no pulse).",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] The person's answer on step 7: 'I added new comments describing what I want; take those and add them to the tasks.' Those comments are 4d62228c (the failure's text is the icon's tooltip; pressing the icon opens a failure list to the right, one column like the validation report, newest on top, a row per failure with its status, an unsent failure sendable from its row) and 034b31c6 (root cause and context go in that right-hand fix panel, not beside the panes). They are on Scribe's [3ba17210fba2] (scenarios) and Mockup's [a9bb288dec97] (drawing). The 'message beside the panes' scene of this step goes away with them; re-check step 7 once both are published.",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "title": "Answer the chat bar's server and apps comments"
+    }
+  ]
+}

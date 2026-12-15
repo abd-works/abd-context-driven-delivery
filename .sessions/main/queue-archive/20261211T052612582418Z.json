@@ -1,0 +1,110 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:26:12.582418+00:00",
+  "prompts": [
+    {
+      "id": "464bc569a503",
+      "text": "Redesign the queue band's decisions and cards so the person can read them at a glance",
+      "steps": [
+        {
+          "text": "Overlays: cdd_claude_mod (the queue band is a Claude Code mod) and cdd_architecture. Read tools/prompt_queue (.context first) and the band (queue-view.tsx, prompt-queue.ts, item-client.ts); name Flow A/B per boundary. The person's rules: (1) a robot's name in the band turns yellow while any of its cards waits on a decision; (2) every card gets a one-sentence title when it is created (queue.new_item, bot.new, item.add_interruption take a title), its full text collapsed under the title, click the title to expand, the open or closed state remembered; (3) a card's decision shows right below its title as one short sentence, expandable to its full text; (4) answering a decision either closes it (approval) or creates a new card that refers to the decision needing more work; (5) every decision also sits in the Outstanding decisions section at the top of the band, collapsed and expandable like a robot's section, answered the same way",
+          "state": "done"
+        },
+        {
+          "text": "Write the tests first (Flow B: prompt_queue_spec covers Item/Queue; the band is Flow A, so the person checks it in the band). BDD specs in tools/prompt_queue/prompt_queue_spec.py for titles, open state, decision titles and a sent-back answer opening a new card that refers to the decision (practices-bdd-bdd-development). Story tests under story_tests/ are outside this robot's code area, so they go to the lead",
+          "state": "done"
+        },
+        {
+          "text": "Write the code: practices-clean-engineering-clean-engineering-code, in tools/prompt_queue and its band only; keep item.answer from card 520644b1e0a7, changing its 'sent back' into a new card that refers to the decision",
+          "state": "done"
+        },
+        {
+          "text": "Ran prompt_queue_spec (365 pass), bot_kind, bot_rename and queue_page specs, and bun build on every .ts/.tsx. Committed and pushed 19c7af1a2 (retry an answer while the server swaps), d00b58327 (server: titles, open state, sent-back opens a card) and 080bac252 (band). Still to run: the plugin tests (register.test.tsx, claude CLI not installed here) and prompt_queue_heavy_spec, prompt_queue_processes_heavy_spec, prompt_queue_plugin_e2e_spec. The lead runs cdd.restart and /reload-plugins",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] Can you read the band at a glance now? Reload the queue mod (type /reload-plugins), then look at the queue band above the prompt. Look for: each card one short title, its details closed until you click the title, and they stay as you left them; a robot's name yellow while it has a decision; each decision one short sentence under its card's title and in the Outstanding decisions section at the top, which opens and closes like a robot's section; answering yes closes it, any other answer makes a new card that names the decision. \u2014 answered 2026-12-10: \"nope - its not here\"",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] The person: the story tree path in a decision (the 'Epic \u203a Sub-epic \u203a Story \u203a Scenario' part) is really hard to see. Draw that path in its own distinct colour in the band, set apart from the question and the rest of the text, so it stands out at a glance.",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Can you read the queue band at a glance now? Once the lead has restarted the server and reloaded the plugins (/reload-plugins), look at the queue band above the prompt. (1) Each card is one line, \u25b8 and a short title; click it to open the whole text (click the text to edit it), and it stays open or closed as you left it. (2) Each decision is one yellow \u25c6 line right under its card's title; click it to see the whole question and the answer box. (3) At the top, a yellow line \"\u25b8 \u25c6 N outstanding decisions\" opens to every decision, as a robot's line opens its cards. (4) A robot's name is yellow while one of its cards has a decision. (5) Answer one decision \"yes\": it goes away. Answer another with anything else: it goes away too, and a new card appears right under that card, titled with your words and naming the decision.",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Every fix you gave is done and pushed (1af376230, 38e8e84bf, 544cc567f, 591ec82e8, 11a31f0e7, 477ee81da, fd54ea676). Do the band's lines read as you asked? Type /reload-plugins, then look at the queue band above the prompt. Look for: no corner toolbar and no \u2026 anywhere; every card and step line ending in \u2715 \u21b5 \u2191 \u2193, dim until the pointer is over them, in one narrow column that never moves or covers a title or text, and decisions ending in \u29c9 \u2713 inside the Outstanding box's border; a press on an opened card's text, a step's text, or a decision's question opening its editor; an opened card's last line holding \u2610 Select, \u25bc Done, next card (or \u21ba Work again on the card before it), \u2442 Split and \ud83d\udcce; a card's step count (2/4) before its title; the robot line as picture, 0/8, name, topic, only a running robot orange, others grey, a waiting decision yellow, its tip saying Not working, Working on <card> or Waiting for your decision.",
+          "state": "done",
+          "title": "Make every click in the band redraw at once"
+        },
+        {
+          "text": "[interruption] The person: \"two identical icons with identical chevrons and indents\". Make the Outstanding decisions header plainly a section and indent the decisions under it with their own marker; show an opened decision's title once, not again as the first sentence of its text; fix the left padding so the opened text is not cut off (\"an you read\", \"pen the whole\"); put \u29c9, \u2713 and the stray \"...\" tidily on the decision's own line instead of over the header. Tools: practices-ux-ux-front-end-code, practices-clean-engineering-clean-engineering-code.",
+          "state": "done",
+          "title": "Tell the decisions section apart from its decisions"
+        },
+        {
+          "text": "[interruption] The person: \"the item titles need real titles, not abbreviations of the item! add that to the instructions; make that a separate field and create them for these items!\" A card's title is a separate field holding a short statement of the goal, written by whoever creates the card, never cut from its text; drop the first-sentence fallback for cards and decisions and show a plain \"untitled\" marker instead. Add item.set_title(item, title). Make title required in queue-instructions.md and robot-brief.md for queue.new_item, bot.new, item.add_interruption and a [human review] step's decision. Tell the lead when item.set_title is live. Tools: practices-bdd-bdd-development, practices-clean-engineering-clean-engineering-code.",
+          "state": "done",
+          "title": "Give every card and decision a real title of its own"
+        },
+        {
+          "text": "[interruption] The person, on a robot's line (\"Mockup - theme - please review\"): remove \"please review\" and any asking or decision-count words from the robot's line; the robot's name and its robot image turn yellow while it has a review or decision waiting, nothing else added. Opening the robot shows its cards indented under it, each one line with its title that opens to the full card, and each card's decisions indented under the card, each one line with its title that opens to the full decision with the answer box inside it. Done in the look pass. Tools: practices-ux-ux-front-end-code, practices-clean-engineering-clean-engineering-code.",
+          "state": "done",
+          "title": "Show a robot's waiting decision by its yellow name and image, with cards and\u2026"
+        },
+        {
+          "text": "[answered] Redesign the queue band's decisions and cards so the person can read them at a glance \u2014 answered 2026-12-10: \"i gave u te fixes are tey done?\"",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Every fix you gave is done and pushed (1af376230, 38e8e84bf, 544cc567f, 591ec82e8, 11a31f0e7). Do the band's lines and robot line read as you asked? Type /reload-plugins, then look at the queue band above the prompt. Look for: every \u2026 lined up at one right-hand column, with \u29c9 \u2713 or \u2611 \ud83d\udcce after it and no shading on \u29c9 \u2713; a card's step count (2/4) before its title, a press on it opening the steps; the card's text and steps two cells in from its title, and its decisions at the title's own left edge; the robot line as picture, 0/8, name, topic, with no word 'working', orange while it works, yellow while a decision waits, grey while idle; one toolbar in the band's top-right corner for the line you last pressed; no jumping while you scroll.",
+          "state": "done",
+          "title": "Do the queue band's lines and robot line read as you asked?"
+        },
+        {
+          "text": "aab2b79ac: each controls glyph (\u2715 \u21b5 \u2191 \u2193, \u29c9 \u2713) stands in a 2-cell Box inside a chromeless plain Button, so the desktop no longer pads \u2715 \u21b5 until \u2191 \u2193 fall out of the 8-cell box; test-kit check that every glyph is a 2-cell Box and fits the box",
+          "state": "done",
+          "title": "Show \u2191 \u2193 on every line"
+        },
+        {
+          "text": "6581bfab5: a card keeps the keys it holds that the server does not keep itself; card 4249e9da5ee9 lost its title to a write by the dev lane's server, which runs graph-fixes code (fd5242285) from before titles. Specs: the title stays through back, on, reopen, done, answer, review tick, edit, set_steps, add_step, split, remove, move, assign, waiting",
+          "state": "done",
+          "title": "Keep a card's title through every change"
+        },
+        {
+          "text": "[answered] Redesign the queue band's decisions and cards so the person can read them at a glance \u2014 answered 2026-12-11: \"done\"",
+          "state": "done"
+        },
+        {
+          "text": "Opening a card or its task list must not scroll or re-anchor the band, and must take no focus; the hover tint covers the whole line, not a rounded part of the title. Found so far: the band calls no focus or scroll anywhere. The only autoFocus is the edit box, drawn only while editing. Opening a card or its steps is one change to the openCards atom, and the server's answer draws the same layout again. Hover changes colours only, and every tip is an absolute box above its control. The engine keeps a hover-follow (hoverFollowStreak, followHover) and draws a card Button's own rounded hover tint, which matches 'tries to get a title under the pointer' and the tint ending short of the line. Each title Button is only as wide as its words, and a mod's Button takes no width or flexGrow (its documented props are label, key, hotkey, action, plain, dimColor, variant, role, autoFocus, children). BLOCKED: needs a look on the desktop to confirm the cause before changing the title's pressable.",
+          "state": "pending",
+          "title": "Stop the band scrolling when a card or its tasks open, and tint the whole line on hover"
+        },
+        {
+          "text": "[interruption] The person, most important: opening or closing a robot takes 10 to 15 seconds and most presses are sluggish; the band must answer right away. Measure each press from start to redrawn (timing per press: state change, render, tree size, any server call on the path), find every slow path, and fix them so a press redraws within 100 ms. Keep performance tracking in the band (timings logged and a test-kit budget check per press), so a regression fails its test. Do this before the orange-robot and jitter fixes. Tools: practices-tdd (speed budget), practices-clean-engineering-clean-engineering-code.",
+          "state": "pending",
+          "title": "Make every press in the band answer at once"
+        },
+        {
+          "text": "Robots orange from launch (273499f77): a robot counts as working while its sub-agent is in a turn, or while $.agent.list() shows that sub-agent as pending, running or waiting. The sub-agent is found by its robotAgents id or by its '<robot>: ' description. Completed, idle, failed and killed sub-agents show grey. Jitter (9f9082d1b): on the desktop a click no longer leaves the focus ring on a title, a mark, a step count or a glyph; only the edit box takes it. Performance: every press and draw is now timed into ~/.cdd/queue-band-perf.log (b61b0f777). This needs the person's chat to load the new plugin code, then a few clicks, before the slow paths can be fixed.",
+          "state": "pending",
+          "title": "Orange from launch, focus-ring jitter fix, band timing log"
+        },
+        {
+          "text": "[sent back] The band no longer redraws in storms: drawing reads only stored values, and the robots at work are kept in their own list. The focus fix and the canvas node links are correct, and the old code is gone. Problems found, each queued as a fix card for Queue:\n(1) A failed check of the robot list stops all later checks, so a finished robot can stay orange forever.\n(2) A check can overwrite a launch or finish that lands while it waits, so robots show the wrong colour for up to 5 s.\n(3) The 5 s check is scheduled without a guard, so a clock error stops checks and skips recording launches.\n(4) The focus fix also blocks keyboard Tab through the band on the desktop.\n(5) The 100 ms press test measures nothing the person feels and can fail on a busy machine.\n(6) The killed-robot colour test was weakened to \"not orange\".\n(7) The timing log always runs and rewrites its file about once a second.\n(8) A canvas link with capitals or non-ASCII in its path quietly opens the wrong place. \u2014 answered 2026-12-11: \"ficx all u can\" \u2192 card [36afeab51f4f]",
+          "state": "done",
+          "title": "Band speed fix works; 8 smaller problems queued for Queue"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Make the queue band readable at a glance",
+      "is_open": true,
+      "open_decisions": [
+        7
+      ]
+    }
+  ]
+}

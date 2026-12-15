@@ -18,16 +18,17 @@ if TYPE_CHECKING:
 
 class UnitTierFakesEveryBoundary(SharedPracticeGraphRule):
     """A unit test that reaches a real process, socket, or browser is slow and flaky; fake the boundary there and cover
-    the real one in a heavy test."""
+    the real one in a heavy test. Each import is reported at its own test file and line (``real_resources``), as a story
+    on the story map stands on the map's line while its tests are code."""
 
     slug = "unit-tier-fakes-every-boundary"
     node_types_by_practice = {Bdd: ("Spec",), Stories: ("Story",)}
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
         return [
-            Finding(node, f"{node.source.file}:{line}: a unit test imports {module}; put a fake at that boundary and cover the real "
+            Finding(node, f"{file}:{line}: a unit test imports {module}; put a fake at that boundary and cover the real "
             f"one in a heavy test.")
-            for line, module in node.get_fact("real_resources", [])
+            for file, line, module in node.get_fact("real_resources", [])
         ]
 
 

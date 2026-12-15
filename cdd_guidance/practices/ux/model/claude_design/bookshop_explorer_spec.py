@@ -4,16 +4,16 @@ a request to open the file that writes it (``f``, ``path:line``): a scenario at 
 line that names it, so a scenario two files write is opened in each file's own."""
 
 import json
-import tempfile
 from pathlib import Path
 
 from expects import be_above, equal, expect
-from mamba import before, description, it
+from mamba import after, before, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import BookshopProject
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import EXPLORER_FILE, CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import NoCanvasFixtures, ProjectStoryCanvas
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CONFIRM_ORDER = "story_tests/check-out/confirm-order"
 
@@ -23,7 +23,7 @@ def _drawn_tree(project: BookshopProject) -> list:
     tests."""
     canvas = ProjectStoryCanvas(project.root, project.root / "ux", project.root, project.graph, NoCanvasFixtures([]))
     page = canvas.drawn(JsonUxMap().parse({"screens": []})).files()[f"project/{EXPLORER_FILE}"]
-    with tempfile.TemporaryDirectory() as folder:
+    with SPEC_FOLDERS.temporary() as folder:
         written = Path(folder) / EXPLORER_FILE
         written.parent.mkdir(parents=True)
         written.write_text(page, encoding="utf-8")
@@ -46,11 +46,17 @@ def _line_of(root: Path, file: str, line: int) -> str:
 
 with description("the story explorer drawn from the bookshop's story tests in code") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project = BookshopProject()
         self.root = self.project.root
         self.stories = {story["n"]: story for story in _stories(_drawn_tree(self.project))}
         self.code_scenarios = [(scenario, _place(scenario, self.root)) for story in self.stories.values() for scenario in story["c"]
                                if not scenario["b"] and not _place(scenario, self.root)[0].endswith(".md")]
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with it("should open every scenario a story test in code writes at a line of its file"):
         expect(min(line for _scenario, (_file, line) in self.code_scenarios)).to(be_above(0))

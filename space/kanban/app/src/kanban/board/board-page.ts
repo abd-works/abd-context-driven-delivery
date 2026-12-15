@@ -7,6 +7,7 @@ import type { ChatData } from '@cdd/harness/chat/chat'
 import { BacklogDraftClient, BacklogItemClient } from '../backlog-item/backlog-item-client'
 import { ChatClient } from '../chat/chat-client'
 import { ActivationClient } from '../ticket/activation-client'
+import { AreasClient } from '../ticket/areas-client'
 import { OpenCardClient } from '../ticket/open-card-client'
 import { RootChoiceClient } from '../ticket/root-choice-client'
 import { BoardComments } from '../ticket/ticket-comments'
@@ -50,6 +51,7 @@ export class BoardPage {
   readonly cards = new OpenCardClient(this)
   readonly activation = new ActivationClient(this)
   readonly roots = new RootChoiceClient(this)
+  readonly areas = new AreasClient(this)
   readonly draft = new BacklogDraftClient(this)
   readonly links = new PageLinks(this)
   // The comments of each ticket's session, which a Comment button on a ticket or a violation keeps and sends.

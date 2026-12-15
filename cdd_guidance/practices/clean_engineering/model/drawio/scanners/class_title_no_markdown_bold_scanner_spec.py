@@ -1,13 +1,13 @@
 """BDD: class-title-no-markdown-bold — `**` must not appear in class titles."""
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.drawio.scanners.class_title_no_markdown_bold_scanner import (
     ClassTitleNoMarkdownBoldScanner,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FAULTY = """\
 <mxfile host="test">
@@ -44,7 +44,7 @@ _CLEAN = """\
 
 class _ScannerExample(ClassTitleNoMarkdownBoldScanner):
     def scan_xml(self, xml: str):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = Path(SPEC_FOLDERS.made())
         path = tmp / "model.drawio"
         path.write_text(xml, encoding="utf-8")
         files = self.collect_drawio_files(tmp)
@@ -52,6 +52,9 @@ class _ScannerExample(ClassTitleNoMarkdownBoldScanner):
 
 
 with description("class-title-no-markdown-bold scanner"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("a class title that still contains markdown bold markers"):
         with it("should report a violation"):
             violations = _ScannerExample("class-title-no-markdown-bold").scan_xml(_FAULTY)
@@ -61,3 +64,8 @@ with description("class-title-no-markdown-bold scanner"):
         with it("should produce no violations"):
             violations = _ScannerExample("class-title-no-markdown-bold").scan_xml(_CLEAN)
             expect(violations).to(equal([]))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

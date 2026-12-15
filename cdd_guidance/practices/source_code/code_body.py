@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from cdd_guidance.practices.source_code.bracket_structure import BracketStructure, split_top_level
 
@@ -23,7 +23,9 @@ _PROSE_TOKENS = 3
 _GENERIC_TYPE = re.compile(r"^([A-Za-z_][\w.]*)\s*[\[<](.+)[\]>]$")
 _ARRAY_TYPE = re.compile(r"^(.*[\w\]>])\s*\[\]$")
 _LIST_NAMES = frozenset({"list", "List", "Array"})
-_PLACEHOLDERS = frozenset({"...", "pass", "{}"})
+# What a body nobody has written holds, the comment a story test's step in a brace language held before it failed among
+# them: that step ran no code and passed.
+_PLACEHOLDERS = frozenset({"...", "pass", "{}", "// TODO: implement step"})
 
 
 @dataclass(frozen=True)
@@ -248,9 +250,43 @@ class CodeBody:
         notes = {language.translation_note(other): other for other in CODE_LANGUAGES if other is not language}
         other = notes.get(lines[0]) if lines else None
         sign = language.line_comment
+        if other is not None and lines[-1] == language.unfinished:
+            lines.pop()
         if other is None or not all(line.startswith(sign) for line in lines):
             return cls(text, language)
         return cls("\n".join(line[len(sign):].removeprefix(" ") for line in lines[1:]), other)
+
+    def with_field_assigned(self, name: str, renamed: Optional[str]) -> "CodeBody":
+        """This body with the statement that assigns the parameter called name to the field of that name, as its
+        language writes one (``CodeLanguage.assignment``), assigning renamed instead, or taken out when renamed is none:
+        a constructor's body once the property it sets is renamed or taken off. Itself when it holds no such statement."""
+        if self.language is None:
+            return self
+        written = self.language.assignment(name)
+        return self._with_lines(lambda line: line == written, None if renamed is None else self.language.assignment(renamed))
+
+    def with_comment(self, old: str, new: Optional[str]) -> "CodeBody":
+        """This body with the comment line that says old, such as a rule its operation keeps, saying new instead, or
+        taken out when new is none. Itself when no line of it is that comment."""
+        if self.language is None:
+            return self
+        sign = self.language.line_comment
+        return self._with_lines(lambda line: line.startswith(sign) and line[len(sign):].strip() == old, None if new is None else self.language.comment(new))
+
+    def _with_lines(self, is_one: Callable[[str], bool], written: Optional[str]) -> "CodeBody":
+        """This body with each line that is_one, its indentation left out, written as written at the same indentation, or
+        taken out when written is none; itself when it holds no such line."""
+        kept = []
+        for moves, line in self._lines:
+            if not is_one(line.strip()):
+                kept.append((moves, line))
+            elif written is not None:
+                kept.append((moves, line[: len(line) - len(line.lstrip())] + written))
+        if kept == self._lines:
+            return self
+        body = CodeBody()
+        body._lines, body.text, body.language = kept, "\n".join(line for _moves, line in kept), self.language
+        return body
 
     def in_language_of(self, other: "CodeBody", language: CodeLanguage) -> "CodeBody":
         if self.language is language or other.language is not language:
@@ -271,7 +307,7 @@ class BraceCall:
     skipped, so a brace or an arrow inside the name is not taken for the callback's."""
 
     def __init__(self, text: str, start: int, name: str) -> None:
-        source = BracketStructure(text)
+        source = BracketStructure.of_script(text)
         # The text of the file the call was read from, which its body is part of.
         self.text = text
         self.start = start

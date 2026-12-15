@@ -1,5 +1,7 @@
 # A refresh order names the worker's last answer, and the worker answers what the refresh changed
 
+**Superseded** by CDR 0008 (2026-12-15): every build runs in the process that holds the graph, and the worker process this record describes is deleted.
+
 Validators refresh one shared session graph one after another. Under CDR 0001 each refresh had the server write its whole graph into the build order (`SavedGraph.from_graph` and `json.dumps`) and read the worker's whole graph back (`json.loads` and `Graph._hold`). For the graph of `cdd_guidance/practices` with every practice loaded (about 11 MB), that was about a second of the server's own Python per refresh, half of it inside single `json` calls that hold the interpreter lock throughout. With six validators on one graph the median `cdd.ping` was 4 s and the slowest 12 s (B10, R8-M1).
 
 ## Decision

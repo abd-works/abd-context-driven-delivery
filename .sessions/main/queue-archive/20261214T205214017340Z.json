@@ -1,0 +1,369 @@
+{
+  "chat": "3da305fd-8205-4a34-aa1a-c6ee4d4ac523",
+  "taken_off": "2026-12-14T20:52:14.017340+00:00",
+  "prompts": [
+    {
+      "id": "e36146ae87e4",
+      "text": "Part 2 (card 8844b586850b step 2). The person: \"add that to the repo\". Move where each practice writes from session roots to the repository's .context/config.json. Remove choose_root, add_root, use_default_root, propose_roots, proposed_roots.py and set_up_roots in the same pass, with no legacy name. Review for the person: config.json naming each practice's folder, and a generate writing there.",
+      "steps": [
+        {
+          "text": "Read the callers: 56 files name the root tools. Decided: a practice writes where .context/config.json practice_folders names (relative to the session's root), else its default folder; a fidelity writes under its practice's output_root; session.json keeps no practice root and no fidelity roots (an older file's are dropped on read). FidelitySessionOutput.roots/root and PracticeSessionOutput.output_root keep their names for now: the rename to folders is card ffdec16231a1's",
+          "state": "done"
+        },
+        {
+          "text": "Spec: practice_session_output_spec.py 'where a practice writes in a session' (config names the folder; no folder named; older session.json's roots ignored) and session_record_spec (older roots dropped) written and passing (written beside the code, not seen failing first)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Callers moved off session roots: practice_session_output.py, proposed_roots/set_up_roots removed, session_record/session_files hold no roots, the specs and story tests moved to config.json practice_folders, the roots dialog keeps only the workpath, the Files app's Add to practice removed. Committed with card 96705a014845 in d45b29d8d. Left: the markdown scenarios still naming roots (generate_fidelity_outputs_on_board 'Use the practice's root named in session.json' and 'Prefer the fidelity's own root'; open_ticket_sessions 'Choose one practice's root and go back to its default' and the root And of 'Choose a ticket's root'; story Add File Or Folder To Practice), for card ffdec16231a1",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran the touched specs: 18 Python files green; committed d45b29d8d with card 96705a014845, pushed, on origin/main. Still to run after the restart: vitest root-choice-client.spec.ts and ticket-client.spec.ts (failed on every example with 'The board shows no open ticket checkout-flow': they reach the live cdd server, which ran the code from before the commit); slice_links_spec's 5 examples left failing by the lead's word",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Is the repository's config.json the right place for where each practice writes, with sessions choosing nothing? \u2014 answered 2026-12-14: \"yes\"",
+          "state": "done",
+          "title": "Is config.json the one place a practice's folder is set?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "Where each practice writes is kept in the repository's config, not on the session"
+    },
+    {
+      "id": "96705a014845",
+      "text": "Part 3 (card 8844b586850b step 2). The session's listing, delete, after-edit check and graph reading, and the explorer, instructions, generate's context and validate's default reach, are narrowed by the three areas instead of roots; rules and links still run on the whole graph, validate reaches the whole repository with one switch. Touches harness/guidance (PracticeGuidance.session_roots) and harness/graph (practice_reading.folders_read, graph_reads.py). Review for the person: a session whose explorer shows only its areas, and a validate scoped to them.",
+      "steps": [
+        {
+          "text": "Scenarios. Done with node tools: Open Any UI's two graph scenarios ('The ticket's graph widget shows the ticket's areas of the graph', 'Another ticket's graph widget shows that ticket's areas of the graph'). Dropped by the lead: the three chat-bar scenarios of integrate-practice-content-editor-apps-in-chat-bar, whose stories the map retired on 2026-12-07; their failing domain examples are the retired stories' old roots behaviour, not this card's, and deleting that file waits on the person. LEFT: Deploy Knowledge Graph App With Board State's step 'the graph shows billing-report's practice roots on its next read' (its test checks the epics shown; the words still say roots), and the Examples tables' 'practice roots' columns and the 'practice root' domain term (Guidance cards 3612f27dce87, 2463e4ae1aea)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixture and story tests: knowledge_graph_examples.py TicketScope holds practices and its epic as the primary area of change (session.json filter), one config.json practice_folders and one story map with both epics; epics_shown reads the Stories tree's epics. Open Any UI, Deploy Knowledge Graph App, Show Only Chosen Practices and Refactor Kanban Board moved onto it; Open Any UI's graph examples fail without the narrowing, for the right reason",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Code and specs: node_filter areas (node_filter_spec: an area keeps the class and what it holds; a practice no area names shows nothing; an area with no path keeps all), session_filter shown_areas (session_filter_spec), GraphPractices.narrowed (graph_practices_spec: no session, a session's areas added, a request's own areas kept, a session with none leaves it), graph.py explorer_trees/explorer_branch and session_graph narrowed_by. Specs written after the code, all pass",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Committed with e36146ae87e4 in d45b29d8d, pushed, on origin/main. Queued the rest of this card's text as its own card. Heavy and e2e to run: graph_build_heavy_spec, session_filter_heavy_spec, explorer_trees_after_restore_heavy_spec, open-any-ui ui_e2e",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] Do the rewritten graph scenarios say what you meant: a ticket's graph shows only its areas of the one graph? \u2014 answered 2026-12-14: \"yes-> based on our new  filrers (*\" \u2192 card [dcec6adefd05]",
+          "state": "done",
+          "title": "Does a ticket's graph show only its areas?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "The session's file list, checks and graph reading follow its areas"
+    },
+    {
+      "id": "dcec6adefd05",
+      "text": "[sent back] The person sent back step 5 of card [96705a014845]: \"yes-> based on our new  filrers (*\". It asked: Do the rewritten graph scenarios say what you meant: a ticket's graph shows only its areas of the one graph?",
+      "steps": [
+        {
+          "text": "Read the person's answer (cut off after its first words) as: yes, a ticket's graph shows only its areas, and the rest of the session should follow the same new filters. Lead: take it with card 3c1ad5f80699, which narrows the session's file list, delete, after-edit check, instructions, generate's context and validate's reach by the areas; its [human review] step asks the person to look again",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "Act on \"yes-> based on our new filrers (*\": Does a ticket's graph show only its areas?",
+      "refers_to": {
+        "item": "96705a014845",
+        "step": 5,
+        "question": "Do the rewritten graph scenarios say what you meant: a ticket's graph shows only its areas of the one graph?",
+        "answer": "yes-> based on our new  filrers (*"
+      }
+    },
+    {
+      "id": "64f2e3cf61c3",
+      "text": "Generic operations on the base node (PersistentNode or ModelNode, as edits-live-on-the-base-node says), the way UX's edit_field and editable_fields already work: edit_field(field, text) for any fact the practice's schema names on the kind, move_under(parent, before=\"\") for every kind (into an empty parent or the last place, which move_before cannot do), and link(relation, target) / unlink(relation, target) for relations the source writes as links. Each writes through the format adapters (span_edited) and the graph takes it as a read of the span would. Failing specs first. Each practice card after this wires its kinds to these.",
+      "steps": [
+        {
+          "text": "Read the base node, MovedInGraph, HeadingNodeLines, UX's field_edited and the coverage check. Found: the base node already renames, describes, moves before, removes and puts a node in; only UxNode wrote a field. The whole set is well past an hour, so this card is the fact edit; moving under a parent (5db4edae90fe), the links (11111d3f4095), and one add for every kind with the coverage check asking for all four edits (beaf0683a530) are cards of their own right after it",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs first, harness/graph/field_edits_spec.py, on a Clean Engineering class card: a text and a list field written and held as a fresh read gives them; text of the wrong type, an undeclared field, one another tool edits and a derived one refused",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "PersistentNode.field_edited, with FieldText reading the text as the type the kind names in editable_fields; UX's own copy, MAPPING_FIELDS and FieldNotAMapping gone. A kind now gets edit_field by naming its fields and publishing the tool. Found on the way: a UX mapping field was written to each other format as its text, now as the mapping",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Model (change-log-persistence-model.md) and module context say it; 11 touched unit spec files pass; 118c6fc12 pushed to origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Guidance",
+      "title": "Every node kind edits any fact, moves under any parent, and links a relation"
+    },
+    {
+      "id": "8a8c449edcd5",
+      "text": "Found by the Session robot on card e36146ae87e4, already on main at 58d0efabe. In any project with a .context/config.json, the graph counts config.json among the files it reads, reads ux.json a second time, and the second read overwrites the UX map's re-link record with an empty one, so re-link warnings are lost; this repository has a config.json. Reproduce: add only a config.json to _domain_project in cdd_guidance/practices/ux/model/slice_links_spec.py; context \"read by the session's graph\" fails 'should record the link re-linked from the other graph's id' (expected ([('ddd:Property:domain-model.md:title:Book', 'ddd:Property:src/.context/domain-model.md:title:Book')], []), got ([], [])); the log says \"1 of the 3 files the graph reads changed\" with config.json, \"1 of the 2\" without. Fix: config.json is not a practice file the graph re-reads as content, and a second read of ux.json keeps the re-link record. That example failing first.",
+      "steps": [
+        {
+          "text": "Run slice_links_spec.py as main has it and find the cause: five examples fail, but no record is wiped. Counted on throwaway projects: ux.json is read once, and a real re-link record (a reworded step) survives a refresh of config.json alone, another JSON file, the story file and ux.json. config.json is only looked at to see whether it holds a map, as every JSON file is. Cause: d45b29d8d gave the spec's projects a config.json naming the practice's folder, so a link named from that folder is already in the form the map keeps (681625f33) and needs no re-link; the old expectations stayed",
+          "state": "done"
+        },
+        {
+          "text": "No production change: the five examples corrected to the form the map keeps, as the spec's last context already says it, and the re-link warning checked where a link is really re-linked",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "slice_links_spec.py passes, 22 examples; committed alone as acededa0b, on origin/main; scratch folder removed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A project's config.json does not wipe the UX map's re-link record"
+    },
+    {
+      "id": "e79cde695769",
+      "text": "From the node tool coverage table (.sessions/main/node-tool-coverage.md, card c3e6fcc7646b): a unit spec that reads every practice's model/schema.yaml and each node class's graph_facts, and fails naming each fact and relation that has no node tool and is not marked derived (computed from the source). The derived marks live on the node class, beside graph_facts, so the list is code, not a document. This is the rule node-tools-cover-the-schema (CDD architecture pattern) made executable; it starts red with the table's MISSING cells and each later card turns its rows green.",
+      "steps": [
+        {
+          "text": "Read and decided: NodeToolCoverage (harness/guidance/node_tools.py) checks each schema type's facts against the node classes that edit it, by convention (rename, edit_description, move_before, move_under, edit_field, set_/edit_/change_<fact>, new_<child>) or by marks on the node class beside graph_facts: schema_types, part_types, fact_tools, facts_not_edited (with why)",
+          "state": "done"
+        },
+        {
+          "text": "Coverage spec written: harness/guidance/node_tool_coverage_spec.py (9 examples on a fixture practice, green) and cdd_guidance/patterns/cdd_architecture/node_tools_cover_the_schema_spec.py (one example per practice, red, naming each missing fact as type.fact on Class)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Marked Stories (story_map.py, Stories and Graph robots told), Clean Engineering (OoadClass, Module), DDD (DomainClass) and BDD (Observation). UX left unmarked: its node classes are Mockup's files (cards 2f4fec2c8a7b, ca75d1acdb0a), so its map facts show as no node toolset until UxMap names schema_types ('map',). Red now: Stories 22, DDD 15, UX 64, Clean Engineering 28, BDD 8; scenario.is_outline kept red since nothing turns an outline back into a plain scenario",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Model fidelities name their class tools: _fidelity_of matches by edited_types; model_files_spec 'A model fidelity's instructions' (fails under the old matching, checked in process) passes",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Specs pass (except the coverage spec, red by design): node_tool_coverage_spec, model_files_spec, guidance_spec, guidance_instructions_spec, bdd_spec, nodes_spec, base_class_model_spec, building_blocks_spec, story_map_spec, story_map_edits_spec. Commit 849d966e4 pushed, on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Guidance",
+      "title": "A spec fails for every node fact no tool edits"
+    },
+    {
+      "id": "816e2b407085",
+      "text": "Found by the Session robot: every board vitest spec that reaches a cdd server fails (root-choice-client.spec.ts and ticket-client.spec.ts: 73 of 73, 'The board shows no open ticket checkout-flow'). Cause: `python -m harness.mcp.spec_support install` prints {\"home\": \"...\\\\Temp\\\\cdd-s-home-kcwv483r\", ...} but the folder is gone once the command returns, because SpecServer makes the home with SPEC_FOLDERS.made(prefix=\"home-\") and the folder reaper removes every SPEC_FOLDERS folder when the install process ends. The page then shows serverFailure \"The cdd server is not connected: ...\\\\Temp\\\\cdd-s-home-x86jiluf\\\\connect.py failed: ... can't open file ...connect.py: [Errno 2] No such file or directory\". Reproduce: from the repository top, `.venv\\Scripts\\python.exe -m harness.mcp.spec_support install`, then list the home it printed. References: harness/mcp/spec_support.py:65 (SpecServer home) and :256 (install), space/session/spec_support/spec_folders.py SpecFolders.made, space/kanban/app/test-utils/behavior-test/throwaway-cdd-home.ts:34; earlier spec folder cards ae91dbd23c4f / 968f322736bd and 849a38410. The install's home has to outlive the install process; its stop command removes it, so nothing is left behind.",
+      "steps": [
+        {
+          "text": "Reproduce: run the install command, list the home it printed: reproduced, cdd-s-home-qh5w0cmx was gone 3 s after the command returned (the reaper of the install process removed it)",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first: a spec folder made to outlive its process is not held for the reaper (unit, spec_folders_spec); the install command's home is there after it returns and gone after stop (heavy, spec_support_heavy_spec, written not run)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix: SpecFolders.made_to_outlive makes the install's home outside the reaper; the stop command removes it. Real run: home there 4 s after install returned, gone after stop. Commit e5a9b9cb8",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran spec_folders_spec (22 passed) and root-choice-client / ticket-client vitest (73 of 73 passed) with TEMP pointed at a scratch folder: nothing left but node's own compile cache; no new cdd-* folder in %TEMP%. e5a9b9cb8 on origin/main (2)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Spec support",
+      "title": "The throwaway CDD home the board's specs install outlives the install"
+    }
+  ]
+}

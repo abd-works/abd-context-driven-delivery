@@ -1,0 +1,58 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:32.615549+00:00",
+  "prompts": [
+    {
+      "id": "26ea1e78eabe",
+      "text": "Noticed by the Class tools robot on card 5a231ed08250, 2026-12-15; read in the code, not reproduced. ooad-class.new_member writes a type into a Python file without importing it, so a file without `from __future__ import annotations` may not load until someone adds the import. Done looks like: the type's import is added with the member, as set_bases adds a base's import (base_imports.py), or the answer names the type that is not imported; an import that would make a ring of files goes under TYPE_CHECKING or is refused. Check edit_member and new_parameter for the same gap. Failing example first; if it does not reproduce, say so and close the card.",
+      "steps": [
+        {
+          "text": "Failing example: a member typed with a class the file does not import, and the file loaded",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Add the import with the member, sharing the code that adds a base's import",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs once, commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "Independent judge",
+          "state": "pending"
+        }
+      ],
+      "robot": "Class tools",
+      "title": "A new member's types are imported, so the file still loads"
+    }
+  ]
+}

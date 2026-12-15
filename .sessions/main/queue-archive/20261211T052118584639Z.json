@@ -1,0 +1,35 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:18.584639+00:00",
+  "prompts": [
+    {
+      "id": "a64cdba5bf5b",
+      "text": "Comment 86272783 on 'Create Session' (Work In A Session): creating a session from the guidance panel opens the same create-session dialog the Kanban board opens today, where the person sets the session's roots (and overlays and formats, as that dialog has them). Read the board's dialog in space/kanban (its fields and steps) and write Create Session's scenarios to open it and set the roots, through node tools only.",
+      "steps": [
+        {
+          "text": "Overlays: none (scenarios). Read the board's start-ticket flow in space/kanban/app (backlog-item-view.tsx, root-choice-client.ts, root-choice-view.tsx).\n- Pressing Start on a backlog item opens a dialog headed 'Where <item> works' on the repository's folders. It has Up, each folder as a press that browses into it ('No folders inside.' when empty), Cancel, and 'Use <folder>' ('whole repository' at the top).\n- Use starts the item: its ticket opens in its own worktree with its chat started there, as Activate does.\n- The dialog then stays open as 'Roots of <ticket>'. It shows the Session line with its root and Change, then under PRACTICES one line per practice with its root, '\u00b7 default' or '\u00b7 chosen', Change, and 'Use default' once chosen. Below are 'Set up with the chat' and Done.\n- Cancel while starting closes the dialog, and nothing is started.\nCreate Session today (work_in_a_session_story.test.md L32-101) holds 7 scenarios, written as 'creates a session titled X in the guidance panel'. The roots dialog after the start is already Choose Session Root And Practice Roots.",
+          "state": "pending"
+        },
+        {
+          "text": "Plan, waiting for graph.synch to write story files again. Rewrite Create Session in the board's start-ticket words, with step.rename, scenario.new_step and story.new_scenario:\n- 'Create a session from the panel' becomes: When the Person starts the backlog item Pet visits from the guidance panel; Then a dialog 'Where Pet visits works' opens on the repository's folders, with Use whole repository.\n- 'Create a session that works on a chosen folder' becomes: When the Person browses into src/checkout and uses it; Then the ticket pet-visits opens in its own worktree with its chat started; And the dialog stays open as 'Roots of Pet visits', the Session line at src/checkout and every practice at its default.\n- New 'Cancel starting a session': nothing is started.\n- The refusal scenarios (folder outside the repository, taken title, title with no usable name, record not saved) keep their Thens. Their Whens become starting the backlog item.",
+          "state": "pending"
+        },
+        {
+          "text": "Validate stories-scenarios on the file; run its domain and server story specs",
+          "state": "pending"
+        },
+        {
+          "text": "Tell the lead which steps changed, so Mockup draws the dialog from the running board",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] DECIDED 2026-12-10, the person answered 'no' to the create-session review: \"please check Kanban Board for this under start ticket\". Creating a session is what the Kanban board does when a ticket is started, and the guidance panel must not get a create-session dialog of its own. Open the running Kanban board (app.open) and read what starting a ticket shows and asks: the dialog, its fields and the roots. Write Create Session's scenarios as that flow, word for word as the board has it, through node tools.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "Write the Create Session scenarios"
+    }
+  ]
+}

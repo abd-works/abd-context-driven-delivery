@@ -3,6 +3,8 @@ from __future__ import annotations
 from expects import equal, expect
 
 from space.kanban.changed_artifact_examples import (
+    CART,
+    CART_CLASS,
     ONE_SUB_EPIC_MAP,
     PLACE_ORDER_MAP,
     README,
@@ -65,4 +67,21 @@ with story("Check Graph Rules When An Artifact Changes"):
             expect(self.checked.checked).to(equal([]))
         with and_("no validation report is written"):
             expect(reports_written(self.project)).to(equal([]))
+            self.project.close()
+    with scenario("An edit outside the session's areas is not checked"):
+        with given("checkout-flow's areas hold the class Cart, in shop/cart.py, and nothing of its story map"):
+            self.project = seed_checkout_flow()
+            edit(self.project, CART, CART_CLASS)
+            self.session = checkout_flow_of(self.project)
+            self.session.add_to_area("primary_area_of_change", "clean_engineering", ["shop/cart"])
+        with when("the Agent edits .context/story-map.md into the ++one sub-epic map++"):
+            edit(self.project, STORY_MAP, ONE_SUB_EPIC_MAP)
+            self.after_edit = (self.session.check_changed_artifact(STORY_MAP).checked, reports_written(self.project))
+        with then("no graph rule runs on .context/story-map.md, and no validation report is written"):
+            expect(self.after_edit).to(equal(([], [])))
+        with when("the Person chooses Validate on .context/story-map.md in the Files app's file menu"):
+            # Files app -> FileMenu.validate -> Session.check_changed_artifact(named_by_person)
+            self.by_person = self.session.check_changed_artifact(STORY_MAP, named_by_person=True)
+        with then("the graph rules run on it, since the Person named it"):
+            expect(self.by_person.checked).to(equal(["stories-story-map"]))
             self.project.close()

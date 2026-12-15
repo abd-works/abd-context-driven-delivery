@@ -2,7 +2,6 @@
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -10,7 +9,7 @@ from mamba import after, description, context, it, before
 from expects import be, contain, equal, expect, match
 
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
-from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStory, ClaudeDesignStoryMap
+from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStory, ClaudeDesignStoryMap, NodeLink
 from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import (
     ADD_OPERATION,
     CART_CARD,
@@ -23,14 +22,17 @@ from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project
 )
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
-from cdd_guidance.practices.ux.model.nodes import Screen
+from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.graph.graph import Graph
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 # The path of the epics the spec's stories are under.
 _PLAN_EPICS = "onboard-a-customer/select-plan"
+# The path of the Choose Plan story the linked terms project's scenarios are written under.
+_CHOOSE_PLAN_PATH = f"{_PLAN_EPICS}/choose-plan"
 
 def _story_map() -> StoryMap:
     story_map = StoryMap()
@@ -53,7 +55,17 @@ def _catalog_screen() -> Screen:
     screen = Screen("Plan catalog", 1)
     screen.image = "shots/plan-catalog.png"
     screen.prototype = "plan-catalog.dc.html"
-    screen.show_step(linked(_PLAN_EPICS, "Choose Plan \u203a See the plan catalog \u203a the Customer opens My Paradise", 2))
+    screen.show_scenario(linked(_PLAN_EPICS, "Choose Plan \u203a See the plan catalog"))
+    return screen
+
+
+def _carrying_out(screen: Screen, name: str, key: str, when: tuple, thens: list) -> Screen:
+    """screen with an interaction called name that carries out the When→Then pair of the scenario of key, ``Story ›
+    Scenario``: the When when, then each of thens, each a step's words and its place."""
+    interaction = Interaction(name, len(screen.interactions))
+    interaction.pair_with(linked(_PLAN_EPICS, f"{key} \u203a {when[0]}", when[1]),
+                          [linked(_PLAN_EPICS, f"{key} \u203a {words}", place) for words, place in thens])
+    screen.append_interaction(interaction)
     return screen
 
 
@@ -117,13 +129,22 @@ def _scenario_shown(explorer: str, name: str) -> tuple:
     return found["b"], found["p"]
 
 
-with description("a Claude Design story map") as self:
-    # The first canvas a process draws reads the canvas's templates and imports its writers, which later draws use as
-    # they are; draw one here, so the first example does not pay for that.
-    with before.all:
-        GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files()
+with description("a link from outside a story canvas to one node of its explorer"):
+    with it("names the node by the 64-bit FNV-1a hash of its path, in base 36"):
+        expect(NodeLink("a").name).to(equal("node~2o0ongoiv4rrg"))
 
-    with before.each:
+    with it("names a node of any depth in at most 128 characters, the most Claude Design passes on to the canvas"):
+        deep = "/".join(["interact-with-generated-content-using-guidance-panel"] * 6) + "/step-2"
+        expect(len(NodeLink(deep).name) <= 128).to(equal(True))
+
+    with it("links to the node on the canvas by that name"):
+        expect(NodeLink("a").on("https://claude.ai/artifact/canvas")).to(equal("https://claude.ai/artifact/canvas#" + NodeLink("a").name))
+
+
+with description("a Claude Design story map") as self:
+    # The canvas of the story map whose step is shown on a screen, drawn once for every example that only reads it: each
+    # draw takes tens of milliseconds, and the contexts that draw a canvas of their own paid for this one too.
+    with before.all:
         self.files = GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files()
         self.canvas = json.loads(self.files["project/canvas.json"])
 
@@ -131,6 +152,9 @@ with description("a Claude Design story map") as self:
         with it("puts the story map, the story explorer and each screen on its own page"):
             expect([page["id"] for page in self.canvas["pages"]]).to(equal(["story-map", "screens", "screen-plan-catalog"]))
             expect(self.canvas["boards"]["screens/plan-catalog.dc.html"]["page"]).to(equal("screen-plan-catalog"))
+
+        with it("opens in play mode on the story explorer, where a link from outside the canvas finds its node"):
+            expect(self.canvas["launch"]).to(equal({"view": "focused", "page": "screens", "file": "screens/explorer.dc.html"}))
 
         with it("draws the whole story map on one artboard: epic, sub-epic and story cards"):
             story_map = self.files["project/Main.dc.html"]
@@ -153,7 +177,7 @@ with description("a Claude Design story map") as self:
             expect((story_map.count('src="shots/plan-catalog.png"'), "No screenshot" in story_map)).to(equal((0, True)))
 
         with it("draws the thumbnail from the screen's image once the canvas's project holds it"):
-            workspace = Path(tempfile.mkdtemp(prefix="cdd-story-shot-"))
+            workspace = Path(SPEC_FOLDERS.made(prefix="story-shot-"))
             try:
                 (workspace / "project" / "shots").mkdir(parents=True)
                 (workspace / "project" / "shots" / "plan-catalog.png").write_bytes(bytes(20000))
@@ -186,12 +210,42 @@ with description("a Claude Design story map") as self:
         with it("hands each screen the selected step, so the screen can play it"):
             expect(self.files["project/screens/explorer.dc.html"]).to(contain('step="{{stepText}}"'))
 
+        with it("hands each screen the values of the outline row the reader picked, so the screen starts from them"):
+            explorer = self.files["project/screens/explorer.dc.html"]
+            expect((explorer.count('example="{{example}}"'), explorer.count("example: valuesOf(st.g, played) || {},"))).to(equal((1, 1)))
+
+        with it("lists every example of a class in its box while the filter shows everything, not only the ones in scope"):
+            explorer = self.files["project/screens/explorer.dc.html"]
+            expect(explorer).to(contain("if (!scopedOnly) return { tables: this.exampleTables((examples[key] || []).filter(Boolean)), where: 'in every story'"))
+
+        # Card 786ec81ea814: what the explorer does with these is run in Node by story_explorer_heavy_spec.
+        with it("starts each class box filtered to what the reader picked, so a term clicked in a step shows its scenario's examples"):
+            expect(self.files["project/screens/explorer.dc.html"]).to(contain("const scopedOnly = st.scopedOnly !== false;"))
+
+        with it("gives each example cell the scenario its label opens and says which scenarios validate it"):
+            expect(self.files["project/screens/explorer.dc.html"]).to(contain('data-scenario="{{cell.scenario}}" title="{{cell.title}}"'))
+
         with it("hands each screen the position of the selected step group, so a scenario with several actions shows each outcome"):
             expect(self.files["project/screens/explorer.dc.html"]).to(contain('step-index="{{stepIndex}}"'))
 
         with it("hands each screen the kind of the selected step group, so it types what the Customer enters on a When"):
             explorer = self.files["project/screens/explorer.dc.html"]
             expect((explorer.count('step-kind="{{stepKind}}"'), explorer.count("stepKind: scen.b ? '' : (step.k || '')"))).to(equal((1, 1)))
+
+    with context("rendered from a story with no scenarios, on a screen that shows the story"):
+        with before.each:
+            screen = Screen("Credentials form", 2)
+            screen.prototype = "credentials-form.dc.html"
+            screen.show_story(linked(_PLAN_EPICS, "Create Credentials"))
+            explorer = GraphCanvas.of(_story_map(), _ux_map(_catalog_screen(), screen)).files()["project/screens/explorer.dc.html"]
+            self.story = _tree_of(explorer)[0]["e"][0]["s"][1]
+            self.explorer = explorer
+
+        with it("gives the story its screen, so the explorer opens the story on it"):
+            expect((self.story["n"], self.story["c"], self.story["sp"])).to(equal(("Create Credentials", [], "credentials-form")))
+
+        with it("shows the story's own screen when the story has no scenario to show"):
+            expect(self.explorer).to(contain("{ n: '', p: S[st.g].sp || '', t: [{ x: '', i: [] }] }"))
 
     with context("rendered from a scenario with two actions, on a screen that names its story but no steps"):
         with before.each:
@@ -206,15 +260,15 @@ with description("a Claude Design story map") as self:
             files = GraphCanvas.of(story_map, _ux_map(screen)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 
-        with it("derives one step group per action: what leads to each action, its outcome, and the last outcome"):
+        with it("groups the Givens alone first, then each When with the Thens that answer it, as on a screen that carries the pairs"):
             groups = [
-                "Given the Customer has no account\nWhen the Customer opens My Paradise",
-                "Then the catalog lists the plans\nWhen the Customer picks Atlas",
-                "Then the cart holds Atlas",
+                "Given the Customer has no account",
+                "When the Customer opens My Paradise\nThen the catalog lists the plans",
+                "When the Customer picks Atlas\nThen the cart holds Atlas",
             ]
-            expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": kind} for group, kind in zip(groups, ("when", "when", "then"))]))
+            expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": kind} for group, kind in zip(groups, ("given", "when", "when"))]))
 
-    with context("rendered from a scenario with two actions, on a screen that names the first action and the last outcome"):
+    with context("rendered from a scenario with two actions, on a screen whose interactions carry out both When→Then pairs"):
         with before.each:
             story_map = _story_map()
             scenario = story_map.epics[0].epics[0].stories[0].scenarios[0]
@@ -223,17 +277,20 @@ with description("a Claude Design story map") as self:
             scenario.steps.append(Step("the cart holds Atlas", StepType.THEN, 5))
             screen = _catalog_screen()
             screen.image = ""
-            screen.show_step(linked(_PLAN_EPICS, "Choose Plan \u203a See the plan catalog \u203a the cart holds Atlas", 5))
+            plans = "Choose Plan \u203a See the plan catalog"
+            _carrying_out(screen, "open", plans, ("the Customer opens My Paradise", 2), [("the catalog lists the plans", 3)])
+            _carrying_out(screen, "pick", plans, ("the Customer picks Atlas", 4), [("the cart holds Atlas", 5)])
             screen.show_story(linked(_PLAN_EPICS, "Choose Plan"))
             files = GraphCanvas.of(story_map, _ux_map(screen)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 
-        with it("groups the steps at the step the UX map names, not at each action"):
+        with it("groups the Givens alone first, then one When→Then pair to a group, each ending on the pair's last Then"):
             groups = [
-                "Given the Customer has no account\nWhen the Customer opens My Paradise",
-                "Then the catalog lists the plans\nWhen the Customer picks Atlas\nThen the cart holds Atlas",
+                "Given the Customer has no account",
+                "When the Customer opens My Paradise\nThen the catalog lists the plans",
+                "When the Customer picks Atlas\nThen the cart holds Atlas",
             ]
-            expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": "when"} for group in groups]))
+            expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": kind} for group, kind in zip(groups, ("given", "when", "when"))]))
 
     with context("rendered from an epic that holds its stories directly, with no sub-epic"):
         with before.each:
@@ -246,6 +303,19 @@ with description("a Claude Design story map") as self:
 
         with it("lists the stories under the epic itself, with no sub-epic named after it"):
             expect([(epic["n"], epic["e"], [story["n"] for story in epic["s"]]) for epic in self.tree]).to(equal([("Choose Lines", [], ["Add Line To Cart"])]))
+
+    with context("rendered from a story map with an epic that holds no story, and an epic whose only sub-epic holds none"):
+        with before.each:
+            story_map = StoryMap()
+            epic, empty, holding_empty = Epic("Choose Lines", 1), Epic("Pay For Lines", 2), Epic("Ship Lines", 3)
+            epic.stories.append(Story("Add Line To Cart", 1))
+            holding_empty.epics.append(Epic("Pick A Carrier", 1))
+            story_map.epics.extend([epic, empty, holding_empty])
+            explorer = GraphCanvas.of(story_map, _ux_map()).files()["project/screens/explorer.dc.html"]
+            self.tree = json.loads(explorer.split("tree() {\nreturn ", 1)[1].split(";\n}", 1)[0])
+
+        with it("lists only the epic that holds a story, so the explorer opens no epic with nothing under it"):
+            expect([epic["n"] for epic in self.tree]).to(equal(["Choose Lines"]))
 
     with context("rendered from epics nested three deep"):
         with before.each:
@@ -278,7 +348,7 @@ with description("a Claude Design story map") as self:
 
     with context("rendered from a story map and its scenarios file"):
         with before.all:
-            self.root = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-"))
+            self.root = Path(SPEC_FOLDERS.made(prefix="story-canvas-"))
             for file, text in _STORY_FILES.items():
                 (self.root / file).parent.mkdir(parents=True, exist_ok=True)
                 (self.root / file).write_text(text, encoding="utf-8")
@@ -362,16 +432,16 @@ with description("a Claude Design story map") as self:
             expect(self.drawn.story_graph.place_of(scenario)).to(equal(f"{(self.project.root / SCENARIOS_FILE).as_posix()}:14"))
 
         with it("gives each line of a step group the terms its own step links, each with the key of the card its link names"):
-            expect(self.groups[1]["l"]).to(equal([[["cart", CART_CARD], ["line", LINE_CARD]], [["cart", LINE_CARD]], [["cart", CART_CARD]]]))
+            expect(self.groups[1]["l"][1:]).to(equal([[["cart", CART_CARD], ["line", LINE_CARD]], [["cart", LINE_CARD]], [["cart", CART_CARD]]]))
 
         with it("finds a linked term in a Given as well as a When or Then"):
             expect(self.groups[0]["l"][0]).to(equal([["cart", CART_CARD]]))
 
         with it("opens from a step that links cart to Line the class Line, though other steps link the word to Cart"):
-            expect(self.groups[1]["l"][1]).to(equal([["cart", LINE_CARD]]))
+            expect(self.groups[1]["l"][2]).to(equal([["cart", LINE_CARD]]))
 
         with it("gives a step a term for each word it links and for each class whose operation its realization invokes, and none for a word it only says"):
-            expect((self.groups[0]["x"].split("\n")[1], self.groups[0]["l"][1])).to(equal((
+            expect((self.groups[1]["x"].split("\n")[0], self.groups[1]["l"][0])).to(equal((
                 "When the Customer opens My Paradise to fill the Cart with a line", [["line", LINE_CARD], ["Cart", CART_CARD]])))
 
         with it("gives epics, stories and scenarios no terms"):
@@ -395,10 +465,14 @@ with description("a Claude Design story map") as self:
         with it("links a class only from the member whose own type edge names it, never from what the card's text only says"):
             expect(("links" in self.cards[CART_CARD], [member.get("l") for member in self.cards[CART_CARD]["sections"][0]["m"]])).to(equal((False, [None, [["Line", LINE_CARD]]])))
 
-        with it("writes the examples that demonstrate each class, each row with its class, its columns as its table writes them, values and name"):
+        # Card 786ec81ea814: each row is labelled by its rationale, else its name, beside its other columns, and names the
+        # scenarios that validate it, those whose steps link it, in the story's order.
+        with it("writes the examples that demonstrate each class, each row titled by the story its table is in, its columns but the one naming it, values, name, label and the scenarios that validate it"):
             expect(self.examples[CART_CARD][:2]).to(equal([
-                {"t": "Cart", "c": ["cart", "example", "lines"], "v": ["cart", "empty cart", "none"], "n": "empty cart"},
-                {"t": "Cart", "c": ["cart", "example", "lines"], "v": ["cart", "one Atlas line", "Line 1 - Atlas"], "n": "one Atlas line"},
+                {"t": "Choose Plan", "c": ["cart", "lines"], "v": ["cart", "none"], "n": "empty cart", "r": "empty cart",
+                 "s": [f"{_CHOOSE_PLAN_PATH}/see-the-plan-catalog", f"{_CHOOSE_PLAN_PATH}/keep-the-carts"]},
+                {"t": "Choose Plan", "c": ["cart", "lines"], "v": ["cart", "Line 1 - Atlas"], "n": "one Atlas line", "r": "one Atlas line",
+                 "s": [f"{_CHOOSE_PLAN_PATH}/keep-the-carts"]},
             ]))
 
         with it("gives a step group the example rows its steps observe, by their class and their places among its rows"):
@@ -407,11 +481,12 @@ with description("a Claude Design story map") as self:
         with it("gives a step group that observes no example row none"):
             expect("e" in self.groups[0]).to(equal(False))
 
-        with it("adds an outline's rows to the examples of each class a step filling their placeholders links, titled by the outline"):
+        with it("adds an outline's rows to the examples of the class its table's first column links, titled by the outline"):
             expect([(row["t"], row["n"]) for row in self.examples[CART_CARD][2:]]).to(equal([(OUTLINE, "one line"), (OUTLINE, "two lines")]))
 
-        with it("writes an outline's row in the columns its table writes, its name once, under the column that names it"):
-            expect(self.examples[CART_CARD][2]).to(equal({"t": OUTLINE, "c": ["scenario", "lines"], "v": ["one line", "Line 1"], "n": "one line"}))
+        with it("writes an outline's row in the columns its table writes but the one naming it, labelled by its name, validated by the outline"):
+            expect(self.examples[CART_CARD][2]).to(equal({"t": OUTLINE, "c": ["cart", "lines"], "v": ["cart", "Line 1"], "n": "one line", "r": "one line",
+                                                          "s": [f"{_CHOOSE_PLAN_PATH}/pick-a-cart"], "h": [CART_CARD]}))
 
         with it("gives that outline's step group its rows for the class it links"):
             expect(self.outline[0]["e"]).to(equal({CART_CARD: [2, 3]}))
@@ -419,22 +494,22 @@ with description("a Claude Design story map") as self:
         with it("gives the outline each of its rows' place among the examples of each class it links, by the row's name"):
             expect(self.story["c"][1]["o"]).to(equal({"one line": {CART_CARD: 2}, "two lines": {CART_CARD: 3}}))
 
-        with it("gives a group whose steps are realized their realizations, each under its line"):
-            expect(self.groups[0]["z"]).to(equal(
-                "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise to fill the Cart with a line\nCatalog.open()\n  -> Plan.list()\n  -> Cart.add(line)"))
+        with it("gives a group whose steps are realized each step's realization, line for line, so each step's row shows its own"):
+            expect((self.groups[0]["z"], self.groups[1]["z"])).to(equal((
+                ["Cart.create()"], ["Catalog.open()\n  -> Plan.list()\n  -> Cart.add(line)", "", "", ""])))
 
         with it("gives a group whose steps have no realization none"):
-            expect("z" in self.groups[1]).to(equal(False))
+            expect("z" in self.outline[0]).to(equal(False))
 
         with context("with a step whose realization invokes an operation of a class it links no term to, Cart.add on the When that links line"):
             with it("names the class that holds the operation by its name on the step that invokes it, opening its card"):
-                expect(self.groups[0]["l"][1][-1]).to(equal(["Cart", CART_CARD]))
+                expect(self.groups[1]["l"][0][-1]).to(equal(["Cart", CART_CARD]))
 
             with it("gives the step's group the members its steps invoke, by their node ids"):
-                expect(self.groups[0]["u"]).to(equal([ADD_OPERATION]))
+                expect(self.groups[1]["u"]).to(equal([ADD_OPERATION]))
 
         with it("gives a group whose steps invoke and read no member none"):
-            expect("u" in self.groups[1]).to(equal(False))
+            expect("u" in self.groups[0]).to(equal(False))
 
     with context("drawn as the explorer's page"):
         with before.each:
@@ -538,7 +613,7 @@ with description("a Claude Design story map") as self:
 
     with context("rendered into a project whose prototype screen loads its design system's scripts"):
         with before.each:
-            workspace = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-"))
+            workspace = Path(SPEC_FOLDERS.made(prefix="story-canvas-"))
             screens = workspace / "project" / "screens"
             screens.mkdir(parents=True)
             (screens / "plan-catalog.dc.html").write_text(
@@ -560,7 +635,7 @@ with description("a Claude Design story map") as self:
 
     with context("rendered into a project whose story screen is a phone screen"):
         with before.all:
-            self.workspace = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-size-"))
+            self.workspace = Path(SPEC_FOLDERS.made(prefix="story-canvas-size-"))
             screens = self.workspace / "project" / "screens"
             screens.mkdir(parents=True)
             phone = StoryScreen(title="Plan catalog", story="Choose Plan", markup=WrittenMarkup(head="", body="<main></main>"),
@@ -604,10 +679,13 @@ with description("a Claude Design story map") as self:
             create.scenarios.append(display)
             refused = Scenario("Email already registered", 2)
             refused.steps.append(Step("an account exists", StepType.GIVEN, 1))
+            refused.steps.append(Step("the User signs up with that email", StepType.WHEN, 2))
+            refused.steps.append(Step("the sign-up is refused", StepType.THEN, 3))
             create.scenarios.append(refused)
             shot = Screen("an account exists", 4)
             shot.image = "shots/email-already-registered.png"
-            shot.show_step(linked(_PLAN_EPICS, "Create Credentials › Email already registered › an account exists", 1))
+            _carrying_out(shot, "sign up", "Create Credentials › Email already registered",
+                          ("the User signs up with that email", 2), [("the sign-up is refused", 3)])
             files = GraphCanvas.of(story_map, _ux_map(_catalog_screen(), select_plan, credentials, shot)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 
@@ -652,32 +730,31 @@ with description("a Claude Design story map") as self:
             expect(self.panel).to(contain('<div class="cx-story">Create Credentials</div>'))
 
     with context("rendered with a screen that serves only a scenario of a story"):
-        # Both examples only read the files this one canvas draws, so it is drawn once for them, under a name of its own
-        # that the describe's own canvas, drawn before each example, does not replace.
-        with before.all:
+        with before.each:
             screen = Screen("Select plan", 1)
             screen.image = "shots/select-plan.png"
             screen.prototype = "select-plan.dc.html"
             screen.show_scenario(linked(_PLAN_EPICS, "Choose Plan › See the plan catalog"))
-            self.scenario_files = GraphCanvas.of(_story_map(), _ux_map(screen)).files()
+            files = GraphCanvas.of(_story_map(), _ux_map(screen)).files()
+            self.files = files
 
         with it("puts the story panel beside the screen, opened to the scenario's story"):
-            expect(self.scenario_files.get("project/context/select-plan.dc.html", "")).to(contain('<div class="cx-story cx-on">Choose Plan</div>'))
+            expect(self.files.get("project/context/select-plan.dc.html", "")).to(contain('<div class="cx-story cx-on">Choose Plan</div>'))
 
         with it("gives the story a thumbnail of the screen, opening the explorer at the scenario's first step"):
-            expect(self.scenario_files["project/Main.dc.html"]).to(contain('aria-label="See the plan catalog › the Customer has no account"'))
+            expect(self.files["project/Main.dc.html"]).to(contain('aria-label="See the plan catalog › the Customer has no account"'))
 
     with context("rendered with a story whose name holds double braces"):
-        with before.each:
+        with before.all:
             story_map = _story_map()
             story_map.epics[0].epics[0].stories[0].name = "Show {{Product}}"
             screen = Screen("Plan catalog", 1)
             screen.prototype = "plan-catalog.dc.html"
             screen.show_story(linked(_PLAN_EPICS, "Show {{Product}}"))
-            self.files = GraphCanvas.of(story_map, _ux_map(screen)).files()
+            self.braced = GraphCanvas.of(story_map, _ux_map(screen)).files()
 
         with it("draws the story's card with the braces kept apart, so the template shows them as written"):
-            expect(self.files["project/Main.dc.html"]).to(contain("<span>Show {<template></template>{Product}}</span>"))
+            expect(self.braced["project/Main.dc.html"]).to(contain("<span>Show {<template></template>{Product}}</span>"))
 
         with it("draws the story in its screen's panel the same way"):
-            expect(self.files["project/context/plan-catalog.dc.html"]).to(contain('<div class="cx-story cx-on">Show {<template></template>{Product}}</div>'))
+            expect(self.braced["project/context/plan-catalog.dc.html"]).to(contain('<div class="cx-story cx-on">Show {<template></template>{Product}}</div>'))

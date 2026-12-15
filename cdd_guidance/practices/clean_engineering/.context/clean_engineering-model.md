@@ -302,6 +302,7 @@ The source lines around one block of code that no node holds, kept exactly as re
 The lines inside one block of a file, which its child blocks divide.
 
 + InsideLines(lines: list[str], inside: tuple[int, int])
+------
 ----
 + split(children: list[tuple[int, int]]): tuple[list[str], list[list[str]], list[str]]
 

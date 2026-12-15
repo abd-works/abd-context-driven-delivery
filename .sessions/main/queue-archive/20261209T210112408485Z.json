@@ -1,0 +1,29 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:01:12.408485+00:00",
+  "prompts": [
+    {
+      "id": "8269e320b20c",
+      "text": "Sub-agent mode stays as the person set it: kept in the queue's file beside \"is on\", so a plugin reload or switching the queue on never turns it back on, and switching it off leaves cards on their robots",
+      "steps": [
+        {
+          "text": "Story map and scenarios by hand",
+          "state": "done"
+        },
+        {
+          "text": "Queue file keeps sub-agent mode: spec, then tool",
+          "state": "done"
+        },
+        {
+          "text": "Mod reads the mode from the queue; off keeps robots",
+          "state": "in_progress"
+        },
+        {
+          "text": "Mod tests and queue specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

@@ -11,24 +11,31 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.design_canvas.versions import CanvasVersions
+from harness.graph.change_log import FidelityFormat
 from harness.guidance.declared_outputs import DeclaredFile, DeclaredOutputs
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
 from harness.whiteboard import Whiteboard
-from harness.installation.context_config import CONTEXT_FOLDER, DEFAULT_FORMAT
+from harness.installation.context_config import CONTEXT_FOLDER
 from harness.markdown.format import Format
 from harness.process.answer_reads import HeldForAnswer
-from space.session.files.file_manager import DESIGN_CANVAS_KIND, WHITEBOARD_KIND, FileEntry, Publication, inside_version_control
-from space.session.practices.proposed_roots import ProposedRoots, code_extensions
+from space.session.files.file_manager import DESIGN_CANVAS_KIND, WHITEBOARD_KIND, FileEntry, Publication
 from space.session.validation.validation_report import ValidationReports
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance, GuidanceCollection, PracticeGuidance
-    from space.session.graph_placement import GraphPlacement
+    from harness.graph.practice_files import PracticeFiles
     from space.session.session import Session
     from space.session.session_record import FidelityFields, PracticeFields
 
 _OUTPUT_PATTERN_MARKS = {"*", "{"}
+# The extensions of a code format that writes more than one kind of file; any other writes its format's own extension.
+_CODE_EXTENSIONS = {"typescript": (".ts", ".tsx"), "javascript": (".js", ".jsx")}
+
+
+def code_extensions(label: str) -> tuple[str, ...]:
+    """The extensions of the files a code format such as python writes."""
+    return _CODE_EXTENSIONS.get(Format(label).name, (Format(label).extension,))
 
 
 @identity("session_file", "name")
@@ -99,8 +106,8 @@ class PracticeSessionOutput:
 
     @property
     def fields(self) -> PracticeFields:
-        """What session.json keeps for this practice: whether it is on, the root a person chose, and what each of its
-        fidelities keeps, which each fidelity's FidelitySessionOutput reads and saves for itself."""
+        """What session.json keeps for this practice: whether it is on, and what each of its fidelities keeps, which
+        each fidelity's FidelitySessionOutput reads and saves for itself."""
         return self._session.record.fields.practice(self.name)
 
     def change(self, change: Callable[[PracticeFields], object], said: str) -> None:
@@ -142,27 +149,26 @@ class PracticeSessionOutput:
         return self
 
     @property
-    def _chosen_or_configured_root(self) -> str | None:
-        """Where this practice writes, relative to the session's root, when someone said: the root a person chose in
-        this session, else the folder the project's ``.context/config.json`` names for the practice."""
-        return self.fields.root or self._configured_folder.get(
-            self._session.answer, lambda: self._session.context_config.practice_folder(self.name)
-        )
+    def _configured_folder_name(self) -> str | None:
+        """Where this practice writes, relative to the session's root, as the project's ``.context/config.json`` names
+        it (``practice_folders``); none when it names none. A session chooses no folder of its own (the person,
+        2026-12-14: "session now has a filter property remove all roots; and add that to the repo")."""
+        return self._configured_folder.get(self._session.answer, lambda: self._session.context_config.practice_folder(self.name))
 
     @property
     def folder(self) -> Path:
-        """The folder this practice writes its code under: the root chosen or configured,
-        else the practice's own default folder under the session's root, such as src for BDD, or the folder holding the
-        project's UX map for UX."""
-        relative = self._chosen_or_configured_root or self._guidance.default_folder
+        """The folder this practice writes its code under: the folder the project's config names, else the practice's
+        own default folder under the session's root, such as src for BDD, or the folder holding the project's UX map
+        for UX."""
+        relative = self._configured_folder_name or self._guidance.default_folder
         return self._session.paths.folder_under_root(relative)
 
     @property
     def output_root(self) -> Path:
-        """The folder this practice's fidelities declare their outputs under: the root chosen or configured, else the
-        session's root itself. A declared output such as `.context/story-map.md` or `**/*_spec.py` is named from the
-        workpath, so the practice's own default folder is not added."""
-        return self._session.paths.folder_under_root(self._chosen_or_configured_root or ".")
+        """The folder this practice's fidelities declare their outputs under: the folder the project's config names,
+        else the session's root itself. A declared output such as `.context/story-map.md` or `**/*_spec.py` is named
+        from the workpath, so the practice's own default folder is not added."""
+        return self._session.paths.folder_under_root(self._configured_folder_name or ".")
 
     @property
     def output_folders(self) -> set[Path]:
@@ -182,100 +188,6 @@ class PracticeSessionOutput:
             return ""
         latest = CanvasVersions.in_practice_root(self.folder).latest
         return (latest.link or "") if latest is not None else ""
-
-    @property
-    @data_field
-    def root(self) -> str:
-        """The folder this practice writes under, as a path from the project: the one a person chose, or the
-        workpath plus the practice's default folder."""
-        return self._session.paths.from_project(self.folder)
-
-    @property
-    @data_field
-    def is_root_chosen(self) -> bool:
-        """Whether a person chose this practice's root, rather than it being the default."""
-        return bool(self.fields.root)
-
-    @property
-    def is_root_default(self) -> bool:
-        """Whether nobody said where this practice writes: no root chosen in the session, none configured for the
-        project, so it writes under its own default folder."""
-        return not self._chosen_or_configured_root
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def choose_root(self, path: str) -> PracticeSessionOutput:
-        """Write this practice's files under path, a folder in the repository. An empty path, a file, and a folder outside the project are refused: the practice writes its documents into this folder."""
-        root = self.root_named(path)
-        if root.is_file():
-            raise OutputRootRefused(path, f"{path} is a file, and a practice writes its documents into a folder")
-        self.keep_root(root)
-        return self
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def add_root(self, path: str) -> PracticeSessionOutput:
-        """Add path, a file or a folder in the repository, as a root of every fidelity of this practice, beside the roots each has, kept in session.json, as the Files app's file menu does with Add to practice. An empty path, one outside the project, one inside a .git folder, and one that is already a root of every fidelity of the practice are refused, and no fidelity takes it."""
-        root = self.root_named(path)
-        if all(root in output.roots for output in self.fidelity_outputs):
-            raise OutputRootRefused(path, f"{path} is already a root of {self.short_name}")
-        for output in self.fidelity_outputs:
-            output.add_root(path)
-        return self
-
-    def root_named(self, path: str) -> Path:
-        """The file or folder path names as a root, read from the repository; an empty path, which names nothing, a path
-        outside the project, and a path inside a .git folder, which holds git's own record and no one's work, raise
-        *OutputRootRefused*. A folder that is not there yet is a root the practice writes into."""
-        if not str(path or "").strip():
-            raise OutputRootRefused(path, "an empty path names no folder")
-        project = self._session.checkout.root.resolve()
-        root = (project / path).resolve()
-        # A ticket's session works in its own worktree, beside the repository's own folder; a root may be in either.
-        checkouts = {project, self._session.sessions.repo.root.resolve()}
-        checkout = next((checkout for checkout in checkouts if root.is_relative_to(checkout)), None)
-        if checkout is None:
-            raise OutputRootRefused(path, f"{path} is outside the project {project.as_posix()}")
-        if inside_version_control(root.relative_to(checkout).parts):
-            raise OutputRootRefused(path, f"{path} is inside a .git folder, which holds git's own record, not anyone's work")
-        return root
-
-    @property
-    def kept_roots(self) -> set[Path]:
-        """Every root session.json keeps for a fidelity of this practice, a file or a folder, besides its own root."""
-        return {root for output in self.fidelity_outputs for root in output.kept_roots} - {self.output_root}
-
-    @property
-    @data_field
-    def added_roots(self) -> list[str]:
-        """The files and folders a person added to this practice's fidelities as roots, each a path from the project,
-        in name order: the Files app's file bar shows each at its top, under its own name, the project's top folder as ``.``."""
-        return sorted(self._session.paths.from_project(root) or "." for root in self.kept_roots)
-
-    def keep_root(self, root: Path) -> None:
-        """Write this practice's files under root, kept in session.json relative to the workpath, so the root still
-        names the same folder after the workpath moves."""
-        relative = Path(os.path.relpath(Path(root).resolve(), self._session.work_root)).as_posix()
-        self.change(lambda fields: setattr(fields, "root", relative), f"root {relative}")
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def use_default_root(self) -> PracticeSessionOutput:
-        """Write this practice's files under its default root again: the workpath plus the practice's own folder."""
-        self.change(lambda fields: setattr(fields, "root", ""), "root default")
-        return self
-
-
-class OutputRootRefused(ValueError):
-    """A path was chosen as the root a practice or a fidelity writes under that names no folder of the project: an empty
-    path, a file, or a folder outside the project. Kept as a root, the agent would be told to write its files there."""
-
-    def __init__(self, path: str, reason: str) -> None:
-        super().__init__(f"{reason}; choose a folder in the repository as a root")
-        self.path = path
 
 
 class FormatNotOfferedError(ValueError):
@@ -328,8 +240,6 @@ class FidelitySessionOutput:
         self.validation_reports = ValidationReports(self)
         # The files it writes in the session: where each format goes, which are there, and which the branch changed.
         self.written = WrittenFiles(self)
-        # The folders it proposes for the pieces the session's ticket works on, before a person confirms them as roots.
-        self.proposed_roots = ProposedRoots(self)
         # The formats it offers, worked out from the outputs it declared: kept until it declares others.
         self._offered: tuple[DeclaredOutputs, list[str]] | None = None
 
@@ -378,40 +288,10 @@ class FidelitySessionOutput:
     @data_field
     def chosen_formats(self) -> list[str]:
         """The formats chosen for this fidelity in the session, in the order chosen: what a story map edit renders to
-        and what a chip shows picked. Until a person or an action chooses, the project's defaults for it, else its
-        default format."""
+        and what a chip shows picked. Until a person or an action chooses, the formats the project switches on for it,
+        else its own format."""
         chosen = self.fields.formats
-        return self.formats.default_formats if chosen is None else chosen
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def choose_root(self, path: str) -> FidelitySessionOutput:
-        """Write this fidelity's files under path, a folder in the repository, or read path, a file, as its root, apart from its practice's root; an empty path and one outside the project are refused: such as the stories scenarios and acceptance tests of one epic in story_tests/<epic>, while the story map stays in the practice's root, the project's .context."""
-        self.keep_roots([self._practice.root_named(path)])
-        return self
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def add_root(self, path: str) -> FidelitySessionOutput:
-        """Write this fidelity's files under path as well, a folder in the repository, or read path, a file, as one more root, beside the roots it has; an empty path and one outside the project are refused: such as one more sub-epic's folder in story_tests that the session's ticket works on, so the session holds that sub-epic's scenarios and story tests and no other's."""
-        added = self._relative(self._practice.root_named(path))
-        before = [self._relative(root) for root in self.roots]
-
-        def with_root(fields: FidelityFields) -> None:
-            # Added to the roots the file holds inside the change, so a root another chat adds at the same moment stays.
-            fields.roots = list(dict.fromkeys([*(fields.roots or before), added]))
-
-        self._change(with_root, f"root {added} added")
-        return self
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def propose_roots(self, names: list[str]) -> list[str]:
-        """Return the folders this fidelity proposes to write under, each a path from the project as choose_root and add_root take it: the narrowest folder holding each piece the session's branch changed, and each piece names name, such as the aggregate or the story a ticket's text names (an aggregate's folder, a package, a sub-epic's folder in story_tests). Show them to the person and set only those confirmed."""
-        return self.proposed_roots.proposed(names)
+        return self.formats.switched_on if chosen is None else chosen
 
     @mcp
     @agent_tool
@@ -428,10 +308,16 @@ class FidelitySessionOutput:
     def choose_formats(self, names: list[str], is_chosen: bool) -> FidelitySessionOutput:
         """Choose each of names, formats this fidelity writes, or leave out each one, in one change of session.json.
         Refused when leaving them out would leave the fidelity no format chosen (*LastFormatLeftOut*), so it always writes
-        in at least one."""
+        in at least one. One newly chosen whose files are there already starts where the change log stands
+        (``_started_in_log``), and one left out keeps its place there, so it is owed what is edited until it is chosen
+        again."""
         if not names:
             return self
-        defaults = self.formats.default_formats
+        changed = [name for name in names if (name in self.chosen_formats) != is_chosen]
+        if is_chosen and changed:
+            # Before the session says it is chosen, so no synch meanwhile writes it the changes it is not owed.
+            self._started_in_log(changed)
+        defaults = self.formats.switched_on
 
         def chosen(fields: FidelityFields) -> None:
             # Worked out from the formats the file holds inside the change, so a format another chat chooses at the
@@ -443,8 +329,25 @@ class FidelitySessionOutput:
             fields.formats = held + [name for name in names if name not in held] if is_chosen else others
 
         self._change(chosen, f"format {', '.join(names)} {'chosen' if is_chosen else 'left out'}")
+        if not is_chosen:
+            for name in changed:
+                self._session.session_graph.changes.keep_following(FidelityFormat.of(self._fidelity, name))
         self._session.guidance.changed()
         return self
+
+    def _started_in_log(self, names: list[str]) -> None:
+        """Have each format of names, newly chosen, start where the session's change log stands when its practice has a
+        file in it already, whichever fidelity declares it, since every fidelity writes a node in the files it is in: those are today's files, and an old change written over them would undo what was done since.
+        A format the log followed until it was left out goes on from its place, since its files lack each change made
+        meanwhile. One with no file yet goes on from its place too, and so does a drawing, which is drawn whole from
+        the graph as it is now, never change by change."""
+        log = self._session.session_graph.changes
+        for name in names:
+            written = FidelityFormat.of(self._fidelity, name)
+            if Format(name).is_written_with_its_group or not log.waiting_for(written) or log.follows_after(written) is not None:
+                continue
+            if any(self._practice.of_fidelity(each).written.has_any(name) for each in self._practice.fidelities if name in each.outputs):
+                log.follow_from_now(written)
 
     @property
     def _session(self) -> Session:
@@ -474,35 +377,12 @@ class FidelitySessionOutput:
 
     @property
     def fields(self) -> FidelityFields:
-        """What session.json keeps for this fidelity: the formats chosen, its own roots, and a file name per format for
-        a single-file output."""
+        """What session.json keeps for this fidelity: the formats chosen, and a file name per format for a single-file
+        output."""
         return self._practice.fields.fidelity(self._fidelity.name)
 
     def _change(self, change: Callable[[FidelityFields], object], said: str) -> None:
         self._practice.change(lambda fields: change(fields.fidelity(self._fidelity.name)), f"{self._fidelity.name} {said}")
-
-    def keep_roots(self, roots: list[Path]) -> None:
-        """Write this fidelity's files under each of roots, such as the folders of the sub-epics a ticket works on in
-        story_tests, apart from its practice's root; kept in session.json relative to the workpath, in place of every
-        root it had."""
-        relative = list(dict.fromkeys(self._relative(root) for root in roots))
-        self._change(lambda fields: setattr(fields, "roots", relative), f"roots {', '.join(relative)}")
-
-    def _relative(self, root: Path) -> str:
-        """root as session.json keeps it: its path from the folder the session works in."""
-        return Path(os.path.relpath(Path(root).resolve(), self._session.work_root)).as_posix()
-
-    @property
-    @data_field
-    def root_paths(self) -> list[str]:
-        """The folders this fidelity writes under (``roots``), each a path from the project, so the answer to a choice of
-        root shows the roots it now has."""
-        return [self._session.paths.from_project(root) for root in self.roots]
-
-    @property
-    def kept_roots(self) -> list[Path]:
-        """The roots session.json keeps for this fidelity, files and folders; none while it keeps its practice's."""
-        return [self._session.paths.folder_under_root(root) for root in self.fields.roots or []]
 
     @property
     def root(self) -> Path:
@@ -511,9 +391,8 @@ class FidelitySessionOutput:
 
     @property
     def roots(self) -> list[Path]:
-        """The folders this fidelity writes under: its own roots when session.json names them, as ``roots`` or one
-        ``root``, else its practice's output root."""
-        return self.kept_roots or [self._practice.output_root]
+        """The folders this fidelity writes under: its practice's output root."""
+        return [self._practice.output_root]
 
 
 class WrittenFiles:
@@ -586,25 +465,25 @@ class WrittenFiles:
         it writes as code and the real paths of its roots are found once for all of them, not again for each file. A
         file the session's graph placed at another fidelity of the practice that declares it is that fidelity's, not
         this one's, and one it placed here needs no claim of the practice's; the practice's claim decides only the
-        files the graph placed nowhere (*GraphPlacement*). A practice whose files are placed by what they hold, such as
+        files the graph placed nowhere (``practice.files``). A practice whose files are placed by what they hold, such as
         UX, has a file it placed here held whatever the fidelity's declared paths call it, and a file its reading says
         holds none of its model held by none of its fidelities."""
         paths = self._session.paths
         code_suffixes = frozenset(extension for label in self._fidelity.declared.code_folders() for extension in code_extensions(label))
         roots = [_PathText(paths.resolved(root)) for root in self._output.roots] if code_suffixes else []
         practice = self._fidelity.practice_guidance
-        placement = self._placement()
+        placed = self._graph_files()
         files = list(files)
         candidates = [
             file for file in files
             if not paths.is_sketch(file)
-            and not (placement is not None and self._listed_elsewhere(placement, file))
-            and (self._placed_here_by_content(placement, file) or self._names_or_writes_code_to(file, code_suffixes, roots))
+            and not (placed is not None and self._listed_elsewhere(placed, file))
+            and (self._placed_here_by_content(placed, file) or self._names_or_writes_code_to(file, code_suffixes, roots))
         ]
-        placed_here = {file for file in candidates if placement is not None and placement.fidelity_of(file) == self._fidelity.name}
+        placed_here = {file for file in candidates if placed is not None and placed.fidelity_of(file) == self._fidelity.name}
         # The practice is asked about every file it decides in one go, so one that reads them into the graph reads them together.
         claimed = set(practice.claims_among([file for file in candidates if file not in placed_here])) if practice is not None else set(candidates)
-        kept = {file for file in candidates if (file in placed_here or file in claimed) and not (placement is not None and placement.holds_none_of(file))}
+        kept = {file for file in candidates if (file in placed_here or file in claimed) and not (placed is not None and placed.holds_none_of(file))}
         return [file for file in files if paths.is_sketch(file) or file in kept]
 
     def _names_or_writes_code_to(self, file: Path, code_suffixes: frozenset[str], roots: list[_PathText]) -> bool:
@@ -623,18 +502,18 @@ class WrittenFiles:
         """Whether file, in the session's checkout, is this fidelity's to check after an edit: the fidelity the session's
         knowledge graph placed it at, as the graph reads the file now, or, for a file the graph placed at none, a
         fidelity one of whose declared outputs names it. The graph decides a file it placed, so a spec whose examples
-        gained bodies is checked at development alone, though the pattern every BDD fidelity declares names it."""
-        placement = self._placement()
-        placed = placement.fidelity_of(file) if placement is not None else ""
-        if placed:
-            return placed == self._fidelity.name
+        gained bodies is checked at development alone, though the pattern every BDD fidelity declares names it. The
+        graph's placing is read from the nodes that name the file's lines alone, never from every file of the practice."""
+        practice = self._held_practice()
+        written_at = practice.reading.fidelity_of(file) if practice is not None else ""
+        if written_at:
+            return written_at == self._fidelity.name
         return self._fidelity.declared.includes(self._session.repo.path_from_top(file))
 
     def placed(self) -> list[Path]:
         """The files the session's knowledge graph placed at this fidelity from the nodes of its practice it read there
-        (*GraphPlacement*), whatever format; none before the graph reads the practice."""
-        placement = self._placement()
-        return placement.placed_at(self._fidelity.name) if placement is not None else []
+        (``FidelityGuidance.files``), whatever format; none before the graph reads the practice."""
+        return self._fidelity.files if self._graph_files() is not None else []
 
     def every_file(self, format: str = "") -> list[Path]:
         """Every file this fidelity declares that is in the session's checkout, worked on by the session or not: what a
@@ -647,6 +526,17 @@ class WrittenFiles:
             named = [repo.root / declared.glob] if declared.names_one_path else self._found(label, declared, searched)
             found += [file for file in named if file.is_file()]
         return found
+
+    def has_any(self, format: str) -> bool:
+        """Whether a file of this fidelity's in format is in the session's checkout: one its outputs declare, or, for a
+        code format it writes as a folder for each module, any file of that code under its roots."""
+        if self.every_file(format):
+            return True
+        if format not in self._fidelity.declared.code_folders():
+            return False
+        roots = [self._session.repo.path_from_top(root.as_posix()) for root in self._output.roots]
+        patterns = ["/".join(part for part in (root.strip("/."), "**", f"*{extension}") if part) for root in roots for extension in code_extensions(format)]
+        return any(self._session.session_files.find_each(patterns).values())
 
     def saved_beside(self, source: Path, format: str) -> Path | None:
         """Where a render of the file at source into format is saved in the session: the file the fidelity's declared
@@ -745,46 +635,63 @@ class WrittenFiles:
 
     def _found(self, label: str, declared: DeclaredFile, searched: dict[str, list[Path]]) -> list[Path]:
         """The files a declared pattern names: each file the session's knowledge graph placed at this fidelity from the
-        nodes of its practice it read there (*GraphPlacement*), and each file the pattern's search found (searched, by
+        nodes of its practice it read there (``FidelityGuidance.files``), and each file the pattern's search found (searched, by
         glob) but the ones the graph placed at another fidelity of the practice that declares them. A file belongs to
         the fidelity its nodes say, whatever pattern it fits; for a practice whose files are placed by what they hold,
         such as UX, a file placed here in the format label is listed whatever the pattern calls it, and a file its
         reading says holds none of its model is left out. The search is kept for the files the practice's reading reads
         into no node, or has not read yet, and waits on that reading. A name used twice in one declared path must be the
         same text both times."""
-        placement = self._placement()
-        if placement is None:
+        placed = self._graph_files()
+        if placed is None:
             return [file for file in searched[declared.glob] if self._names(label, declared, file)]
-        kept = [file for file in searched[declared.glob] if not self._listed_elsewhere(placement, file) and not placement.holds_none_of(file)]
-        placed = placement.placed_at(self._fidelity.name)
-        named = {file for file in [*kept, *placed] if self._names(label, declared, file)}
-        by_content = {file for file in placed if placement.by_content and Format.from_extension(file.suffix) == Format(label)}
+        kept = [file for file in searched[declared.glob] if not self._listed_elsewhere(placed, file) and not placed.holds_none_of(file)]
+        here = self._fidelity.files
+        named = {file for file in [*kept, *here] if self._names(label, declared, file)}
+        by_content = {file for file in here if self._by_content and Format.from_extension(file.suffix) == Format(label)}
         return sorted(named | by_content, key=lambda file: file.as_posix())
 
-    def _listed_elsewhere(self, placement: GraphPlacement, file: Path) -> bool:
+    def _listed_elsewhere(self, placed: PracticeFiles, file: Path) -> bool:
         """Whether the graph placed file at another fidelity of this practice, one whose declared outputs list it, or,
         for a practice whose files are placed by what they hold, one that writes the file's format."""
-        fidelity = placement.fidelity_of(file)
+        fidelity = placed.fidelity_of(file)
         if not fidelity or fidelity == self._fidelity.name:
             return False
         other = self._output.practice.fidelities.entries.get(fidelity)
         if other is None:
             return False
-        written_there = placement.by_content and Format.from_extension(file.suffix) in {Format(label) for label in other.outputs}
+        written_there = self._by_content and Format.from_extension(file.suffix) in {Format(label) for label in other.outputs}
         return written_there or other.declared.includes(self._session.repo.path_from_top(file))
 
-    def _placed_here_by_content(self, placement: GraphPlacement | None, file: Path) -> bool:
+    def _placed_here_by_content(self, placed: PracticeFiles | None, file: Path) -> bool:
         """Whether the graph placed file at this fidelity, for a practice whose files are placed by what they hold."""
-        return placement is not None and placement.by_content and placement.fidelity_of(file) == self._fidelity.name
+        return placed is not None and self._by_content and placed.fidelity_of(file) == self._fidelity.name
+
+    @property
+    def _by_content(self) -> bool:
+        """Whether a file the graph placed at a fidelity of this fidelity's practice is that fidelity's whatever the paths
+        it declares call it (``PracticeReading.places_files_by_content``)."""
+        practice = self._fidelity.practice_guidance
+        return practice is not None and practice.reading.places_files_by_content
 
     def _names(self, label: str, declared: DeclaredFile, file: Path) -> bool:
         """Whether the declared pattern, of the format label, names file."""
         return self._fidelity.declared.includes(file.as_posix(), label) or bool(declared.pattern.search(file.as_posix()))
 
-    def _placement(self) -> GraphPlacement | None:
-        """Where the session's graph placed the files of this fidelity's practice; none for a fidelity of no practice."""
+    def _graph_files(self) -> PracticeFiles | None:
+        """The files the session's knowledge graph placed at each fidelity of this fidelity's practice
+        (``practice.files``), the graph made first when no call has made it yet; none for a fidelity of no practice, or
+        of one the graph does not hold."""
+        practice = self._held_practice()
+        return practice.files if practice is not None else None
+
+    def _held_practice(self) -> PracticeGuidance | None:
+        """This fidelity's practice, the session's graph made first when no call has made it yet; none for a fidelity of
+        no practice, or of one the graph does not hold."""
         practice = self._fidelity.practice_guidance
-        return self._session.session_graph.placement(practice.key) if practice is not None else None
+        if practice is None or practice.key not in self._session.session_graph.graph.practices.held:
+            return None
+        return practice
 
     def _exists(self, declared: DeclaredFile) -> bool:
         """Whether the file the declared path names outright is in the repository."""
@@ -897,12 +804,12 @@ class FidelityFormats:
 
     def wanted_from(self, group: list[str]) -> list[str]:
         """What choosing group chooses: every format of a diagram this fidelity writes; for any other group the
-        project's default formats for this fidelity in it, else its default format when group holds it, else group's
+        formats the project switches on for this fidelity in it, else its own format when group holds it, else group's
         first."""
         if group and Format(group[0]).is_written_with_its_group:
             return list(group)
-        defaults = [name for name in self.default_formats if name in group]
-        own = self._fidelity.default_format.name if self._fidelity.default_format else ""
+        defaults = [name for name in self.switched_on if name in group]
+        own = self._fidelity.own_format.name
         return defaults or [own if own in group else group[0]]
 
     def choose_from(self, group: list[str], is_chosen: bool) -> None:
@@ -911,15 +818,17 @@ class FidelityFormats:
         self._output.choose_formats(self.wanted_from(group) if is_chosen else self.chosen_from(group), is_chosen)
 
     @property
-    def default_formats(self) -> list[str]:
-        """The formats the project's ``.context/config.json`` chooses for this fidelity by default, ``default`` standing
-        for the fidelity's own default format, each the fidelity writes and each once; its own default format when the
-        project names none, or none it writes."""
-        own = [self._fidelity.default_format.name] if self._fidelity.default_format else []
-        configured = self._output.practice.session.context_config.default_formats(self._output.practice.name, self._fidelity.name)
+    def switched_on(self) -> list[str]:
+        """The formats the project switches on for this fidelity until its session chooses, as the ``formats`` section
+        of its ``.context/config.json`` says through the session's *FormatSettings*, each the fidelity writes and each
+        once; its own format when the project switches on none, or none it writes. A fidelity that writes nothing, such
+        as hardening, switches on nothing of its own."""
+        own = [self._fidelity.own_format.name] if self._fidelity.own_format else []
+        if not self._output.offered_formats:
+            return own
+        configured = self._output.practice.session.format_settings.switched_on_of(self._fidelity)
         if configured is None:
             return own
-        named = [name for each in configured for name in (own if each == DEFAULT_FORMAT else [Format(each).name])]
-        offered = [name for name in dict.fromkeys(named) if name in self._output.offered_formats]
+        offered = [name for name in dict.fromkeys(Format(each).name for each in configured) if name in self._output.offered_formats]
         return offered or own
 

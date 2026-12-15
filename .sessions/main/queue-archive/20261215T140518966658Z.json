@@ -1,0 +1,86 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T14:05:18.966658+00:00",
+  "prompts": [
+    {
+      "id": "9e638dacde0f",
+      "text": "The person, 2026-12-14: \"the oter formats dont matter as much as long as the event log is always read from\". Gap: when a node's own source file refuses an edit (changed by hand at a conflicting place, or behind on an earlier change), the edit waits in the change log and the graph does not hold it (PersistentNode._made_in_own_format, _waiting and _behind_in_own_format in harness/graph/persistent_node.py), so every tool and screen shows the old version until graph.synch. Done: the graph takes every edit the log holds, whatever its files do; a node whose source file is behind says so, and the conflict is still told to the person with its Fix button; a restart gives the same graph from the saved graph and the log; a hand edit is never written over. This changes the order harness/graph/.context/change-log-persistence-model.md gives an edit, so settle the conflict case there first and bring it to the person before the code.",
+      "steps": [
+        {
+          "text": "Design and part (a), on main: one log with each file's text before and after kept in it (c4bafe246, fbbbb0c3d); an edit of several files holds whole or not at all, also when the server is killed (7350ec410, 96b268808); a file another program holds open waits with its text (04c46971a); a removal whose declaration is already gone counts as written (ebfbc44fe); the scenarios say so (6e62d6427); graph.discard of a whole change (d009c9293), refused inside a batch (a9db39fdc); model documents (400e2d082). The judge's first look at 4104093ea: no hand edit written over; kills, locked files, restarts and discards hold; three faults, fixed in the next two steps.",
+          "state": "done"
+        },
+        {
+          "text": "Judge's faults 2 and 3. Fault 2, 550735660: the answer of every edit that changed a file not written yet says so in files_waiting, each time and to a second chat too; probes h2 c and f2 silent show it. Fault 3: answered by the joins of 72ae2cfbd, checked on 4ae3fe97a with probes h2 d, h1 a and f1 reads; where the person changed the very line the edit writes, the file waits. Left as it is: a batch's waiting file is named with the batch's last change.",
+          "state": "done"
+        },
+        {
+          "text": "Judge's fault 4, pushed, d176cbade: the log keeps the drawings a discard still has to undo (DrawingUndone), so graph.synch, the next edit and the next server draw them; one that cannot be drawn is told once. Probes d3, d4 and g2 end with the drawing as it was before the edit. Model cards written with the node tools (changes 4117 to 4123), pushed with the next step.",
+          "state": "done"
+        },
+        {
+          "text": "Pushed, e37d6cd77: an edit of a card refused with OwnLinesNotWritten (new_class_after on ChangeDiscarded, changes 4115 and 4116). Cause: a push moved the card from line 335 to 338 and changed the class's code. The graph then read the code alone, took the card's new line from the document on disk, but did not count the document as read, so the next edit looked for line 338 in the old text. DDD's tools had the same fault (domain-class.edit_description, aggregate.rename). Now a refresh of code also reads each model document above it, and each domain document, that changed since. Examples: document_cards_spec.py, document_written_by_hand_spec.py. Model cards of DrawingUndone: 6cf476fd9. The person's server has the fix after its next restart.",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: can part (a) lose a person's or a tool's change? Second look, at the commit that holds the fixes of steps 2 to 4, with the probes h1, h2, f1, f2, g2, d3 and d4 run again. The judge found one fault: a hand edit was lost when an edit was refused after it had begun to write, and the next edit wrote the old text over the person's. Fixed in a628d95b7, with a failing example first for each of the two refusals. The verdict is pending.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "The graph always shows every edit the change log holds",
+      "is_open": true
+    },
+    {
+      "id": "934afc5ccc2b",
+      "text": "Split from 2463e4ae1aea. Backgrounds on a story or scenario: new, change a given, remove, in the scenarios file and the story test code. Failing spec first; each edit under its time target (5 s, batch 10 s). After the install.",
+      "steps": [
+        {
+          "text": "Two backgrounds on one story each read back and stay in the graph, or the second is refused before any line is written; givens added, taken out and reworded one by one (pushed up to 112cda415, where an answer also names each line of code a removed given took, code_taken)",
+          "state": "done"
+        },
+        {
+          "text": "The judge's ten faults at f035ecaff, each shown by a failing example first, made from the three template files as they stand and run as the first call of a fresh server: backgrounds_in_templates_spec.py, section_in_code_spec.py and markdown/background_lines_spec.py. Pushed, 5a0a82a56",
+          "state": "done"
+        },
+        {
+          "text": "A Background's extent is its givens, read from the code's structure: never the scenarios inside its block, nor a scenario's own Background. A given is found by its old words, its place deciding only between two alike; with the words not there the file is left as it was and the chat is told the file and the given",
+          "state": "done"
+        },
+        {
+          "text": "One check before any story test is written by an edit: it still parses, and every scenario and every line of a person's is there except what the edit takes out; otherwise the file is left and the chat told. In one place, so cards ff425e327432 and 874de10e2837 have it too",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: on the shapes CDD's own templates teach and on a Background beside its scenarios, after a background is added, one of its givens changed, added or taken out, and the background removed, as the first edit of a fresh server too, do the scenarios file, each story test and a fresh read agree, with no other code lost and each file left out told?",
+          "state": "in_progress"
+        },
+        {
+          "text": "The judge's four points at c6c17fa68: a Background the tools write in Python runs before its scenarios, and one added to a scenario has steps that run; a nested Background whose givens chain on the closing line is removed in TypeScript and JavaScript, and a removal already made by hand counts as written; a story test with an \"all\" and an \"each\" Background is written right or left and told; the answer names set-up lines left behind, and says when a given's marks are not read.",
+          "state": "done",
+          "title": "The judge's four points",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python",
+              "typescript",
+              "javascript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Background tools"
+    }
+  ]
+}

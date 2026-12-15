@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import SCOPE_ALL, PracticeGraphRule
 from harness.graph.violation import Finding
 
@@ -32,7 +33,7 @@ class PutLogicOnTheOwningResource(PracticeGraphRule):
 
     slug = "put-logic-on-the-owning-resource"
     node_types = ("OoadClass",)
-    reads_facts = frozenset({DEPENDENCIES_TO_OWN})
+    reads = EarlierReads(frozenset({DEPENDENCIES_TO_OWN}))
     requires_judge = True
     scope = SCOPE_ALL
 
@@ -66,7 +67,7 @@ class HoldStateOnTheObject(PracticeGraphRule):
 
     slug = "hold-state-on-the-object-not-in-parameters"
     node_types = ("Operation", "OoadClass")
-    reads_facts = frozenset({HANDS_DOWN, TAKEN_BY_EVERY_OPERATION})
+    reads = EarlierReads(frozenset({HANDS_DOWN, TAKEN_BY_EVERY_OPERATION}))
     requires_judge = True
     scope = SCOPE_ALL
 
@@ -100,7 +101,7 @@ class SeamNamesCurrentCode(PracticeGraphRule):
 
     slug = "seam-names-current-code"
     node_types = ("Module",)
-    reads_facts = frozenset({CARD_DRIFT})
+    reads = EarlierReads(frozenset({CARD_DRIFT}))
     scope = SCOPE_ALL
 
     _SAID = {

@@ -327,13 +327,14 @@ describe('Write Ticket Handoff', () => {
   })
 })
 
-// Requested 2026-11-17: the roots dialog offers to have the chat set up the session's roots, as activation asks it to.
-describe('Set Up Session Roots With The Chat', () => {
-  it("should fill the prompt asking the ticket's chat to set up its session's roots", async () => {
+// Requested 2026-11-17, areas in place of roots 2026-12-14 (CDR 0007): the dialog offers to have the chat set up the
+// session's areas, as activation asks it to.
+describe('Set Up Session Areas With The Chat', () => {
+  it("should fill the prompt asking the ticket's chat to set up its session's areas", async () => {
     const { page } = await board.page()
     const chat = await board.connectChat(page)
-    await ticketOn(page, ACTIVE).chatPrompts.fillSetUpRoots()
-    expect(await chat.checkIn()).toEqual([{ kind: 'fill', text: "Set up the roots of ticket checkout-flow's session with session.set_up_roots session=.sessions/checkout-flow/session.json" }])
+    await ticketOn(page, ACTIVE).chatPrompts.fillSetUpAreas()
+    expect(await chat.checkIn()).toEqual([{ kind: 'fill', text: "Set up the areas of ticket checkout-flow's session with session.set_up_areas session=.sessions/checkout-flow/session.json" }])
   })
 })
 

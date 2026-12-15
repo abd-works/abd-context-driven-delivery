@@ -7,7 +7,7 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, equal, expect  # noqa: E402
+from expects import be_below, contain, equal, expect  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
 from cdd_guidance.practices.stories.model.story_map import Background, Epic, Scenario, Step, StepType, Story, StoryMap  # noqa: E402
@@ -17,7 +17,7 @@ from cdd_guidance.practices.stories.rules.scenarios import (  # noqa: E402
     ExamplesTraceDomainModel,
     FlaggedWritesIntendedGwt,
     GivenNamesComplexStateRootFirst,
-    OutlineRequiresManyPermutations,
+    OutlineHoldsExamplesOfTheSameSteps,
 )
 from harness.graph.edge import EdgeType  # noqa: E402
 from harness.graph.graph import Graph, Node, Source  # noqa: E402
@@ -94,6 +94,24 @@ def _given_hits(context: RuleCheckContext) -> list[str]:
     return SchemaRuleRun(GivenNamesComplexStateRootFirst(), context).hits()
 
 
+def _lookups_of_one_run(rule, context: RuleCheckContext) -> list[tuple[str, ...]]:
+    """Run rule on every node it runs on, in one run of the rules as the graph runs it, and answer each kind of edge it
+    looked up among the practice's edges and each node type it gathered from the DDD model, once for each time it did."""
+    looked_up: list[tuple[str, ...]] = []
+    edge_index = context.practice.reading.in_graph.edge_index
+    edges_of = edge_index.of
+    edge_index.of = lambda kind=None: looked_up.append((kind,)) or edges_of(kind)
+    in_ddd = context.practice.reading.domain_model.in_graph
+    nodes = in_ddd.nodes
+    in_ddd.nodes = lambda *kinds: looked_up.append(kinds) or nodes(*kinds)
+    run = RuleCheckContext(context.practice)
+    for node in context.nodes():
+        entry = node.rules.entries.get(rule.slug)
+        if entry is not None and entry.runs:
+            entry.check(run)
+    return looked_up
+
+
 def _term_hits(context: RuleCheckContext) -> list[str]:
     return SchemaRuleRun(DomainTermsLinkToModel(), context).hits()
 
@@ -144,21 +162,21 @@ with description("a scenario on a story graph"):
         with it("should pass and-chaining"):
             expect(_scenario_hits(AndChaining(), self.context)).to(equal([]))
 
-    with context("that is an outline with two examples"):
+    with context("that is an outline with one example"):
         with before.each:
-            self.context = _loaded(_scenario([("When", "the customer pays"), ("Then", "the order is placed")], examples=2, outline=True))
+            self.context = _loaded(_scenario([("When", "the customer pays"), ("Then", "the order is placed")], examples=1, outline=True))
 
-        with it("should need more than two examples"):
-            expect(len(_scenario_hits(OutlineRequiresManyPermutations(), self.context))).to(equal(1))
+        with it("should be reported as one run of its steps, a scenario"):
+            expect(len(_scenario_hits(OutlineHoldsExamplesOfTheSameSteps(), self.context))).to(equal(1))
 
         with context("that is read back from graph.json"):
-            with it("should still need more than two examples"):
-                expect(len(_scenario_hits(OutlineRequiresManyPermutations(), _read_back(self.context)))).to(equal(1))
+            with it("should still be reported"):
+                expect(len(_scenario_hits(OutlineHoldsExamplesOfTheSameSteps(), _read_back(self.context)))).to(equal(1))
 
-    with context("that is an outline with three examples"):
-        with it("should pass"):
-            context_ = _loaded(_scenario([("When", "the customer pays"), ("Then", "the order is placed")], examples=3, outline=True))
-            expect(_scenario_hits(OutlineRequiresManyPermutations(), context_)).to(equal([]))
+    with context("that is an outline with two examples"):
+        with it("should pass, as two runs of the same steps are an outline whatever their number"):
+            context_ = _loaded(_scenario([("When", "the customer pays"), ("Then", "the order is placed")], examples=2, outline=True))
+            expect(_scenario_hits(OutlineHoldsExamplesOfTheSameSteps(), context_)).to(equal([]))
 
     with context("that is marked intended with no steps"):
         with before.each:
@@ -252,6 +270,21 @@ with description("a scenario on a story graph"):
                 steps = [("Given", "a customer named Ann"), ("And", "a line item for two lamps")]
                 expect(len(_given_hits(_loaded(_scenario(steps), self.graph)))).to(equal(1))
 
+        # A run of the rules over this repository's stories checked 3,473 Givens with this rule in 0.9 s: for each, it
+        # looked for the step holding it among every step of the practice and gathered the model's owned parts again.
+        # Worked out once for the run, the same Givens took 0.11 s (card 36153fc81736).
+        with context("with several Givens checked in one run of the rules"):
+            with before.each:
+                steps = [("Given", "an Order for two lamps"), ("And", "its line item for the lamps is backordered"), ("And", "a ShippingAddress in Leeds")]
+                checked = _loaded(_scenario(steps), self.graph)
+                self.looked_up = _lookups_of_one_run(GivenNamesComplexStateRootFirst(), checked)
+
+            with it("should look through the practice's steps no more than once for the whole run"):
+                expect(self.looked_up.count(("steps",))).to(be_below(2))
+
+            with it("should gather the domain model's aggregates once for the whole run"):
+                expect(self.looked_up.count(("Aggregate",))).to(equal(1))
+
     with context("that names a domain concept"):
         with context("with no examples anywhere"):
             with it("should be told to give an examples table"):
@@ -303,6 +336,19 @@ with description("a scenario on a story graph"):
                 with it("should pass"):
                     given = "an ++[order](../domain-model.md#order-aggregate-root-entity)++ holding ++two lamps++"
                     expect(_term_hits(_loaded(_scenario([("Given", given)]), self.graph))).to(equal([]))
+
+            # A refresh's check runs the rule on every step the change reaches: gathering the model's classes for each
+            # step walked every class of a large model again, about 5 s of a validate of one scenarios file.
+            with context("with several steps checked in one run of the rules"):
+                with it("should gather the domain model's classes once for the whole run"):
+                    steps = [("Given", "an ++order++ with two lamps"), ("And", "a ++line item++ for the lamps"), ("When", "the customer pays"), ("Then", "the ++order++ is placed")]
+                    context = _loaded(_scenario(steps), self.graph)
+                    in_graph = context.practice.reading.domain_model.in_graph
+                    gathered: list[str] = []
+                    nodes = in_graph.nodes
+                    in_graph.nodes = lambda *kinds: gathered.append(kinds) or nodes(*kinds)
+                    _term_hits(context)
+                    expect(gathered.count(("EntityRoot",))).to(equal(1))
 
         # The markdown reader keeps a step's words without their links, so the rule reads which terms were linked from
         # what the reader recorded off the line.

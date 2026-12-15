@@ -38,6 +38,11 @@ export class CallingAgain {
 }
 
 export const CALLED_AGAIN_FOR_A_RESTART = new CallingAgain(RESTART_MS, false)
+// A read of the story map changes nothing, so one no server answered, as while app.open or cdd.restart starts the
+// board's server again, is called again for as long as a restart takes. An edit is not: it may have reached the server
+// before it stopped, and saving it twice could make it twice.
+const CALLED_AGAIN_WHILE_UNREACHABLE = new CallingAgain(RESTART_MS, true)
+const READS = ['/story-map/open-in-session', '/story-map/show']
 export const CALLED_AGAIN_UNTIL_DELIVERED = new CallingAgain(Number.POSITIVE_INFINITY, true)
 
 const waitToCallAgain = (): Promise<void> => new Promise(resolve => setTimeout(resolve, CALL_AGAIN_MS))
@@ -45,19 +50,6 @@ const waitToCallAgain = (): Promise<void> => new Promise(resolve => setTimeout(r
 // A call the server answered with a failure, said as the page shows it.
 class Refusal {
   constructor(readonly message: string) {}
-}
-
-// The failure Python names an edit refused only because another edit changed the story map's file since the page showed
-// it (StoryMapChangedSinceShown in opened_story_map.py).
-const CHANGED_SINCE_SHOWN = 'StoryMapChangedSinceShown'
-
-// An edit refused only because another edit changed the story map's file since the page showed it. An edit names its
-// nodes by path, so the page shows the map again and repeats it; the page shows this failure only when that is
-// refused too.
-export class ChangedSinceShown extends Error {
-  constructor(message: string, readonly context: string) {
-    super(message)
-  }
 }
 
 export type Send = (path: string, init: RequestInit) => Promise<Response>
@@ -80,8 +72,9 @@ export class StoryMapApi implements CddApi {
   // refusal is shown.
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     let waitedMs = 0
+    const callingAgain = READS.includes(path) && this.callingAgain === CALLED_AGAIN_FOR_A_RESTART ? CALLED_AGAIN_WHILE_UNREACHABLE : this.callingAgain
     let answer = await this.answerOnce<Result>(path, body)
-    while (answer instanceof Refusal && this.callingAgain.isCalledAgain(answer.message, waitedMs)) {
+    while (answer instanceof Refusal && callingAgain.isCalledAgain(answer.message, waitedMs)) {
       await waitToCallAgain()
       waitedMs += CALL_AGAIN_MS
       answer = await this.answerOnce<Result>(path, body)
@@ -114,11 +107,8 @@ export class StoryMapApi implements CddApi {
 
   // The chat told of a refused call is told the call itself, its path and what it sent, so it can fix the cause and
   // make the same call again, which saves the edit the person made.
-  // An edit refused only because the file changed since it was shown is thrown to the edit, which shows the map again
-  // and repeats it, instead of being shown.
   private refused(message: string, path: string, body: Record<string, unknown> = {}): null {
     const context = `Calling ${path} with ${JSON.stringify(body)} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.`
-    if (message.includes(CHANGED_SINCE_SHOWN)) throw new ChangedSinceShown(message, context)
     this.failed(message, context)
     return null
   }

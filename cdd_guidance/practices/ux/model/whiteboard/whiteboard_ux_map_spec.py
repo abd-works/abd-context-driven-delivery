@@ -1,5 +1,7 @@
 """Claude Whiteboard UX channel - a mockup drawn as a board shows each screen and each control with the stories,
-scenarios and steps it serves, and a board read back keeps them."""
+scenarios it serves, and a board read back keeps them. A step reaches a screen only in an interaction's When→Then
+pair; a board that still lists steps on their own reads, as ux.json does, keeping each such field for the UX rules to
+report and drawing it again as it was."""
 
 import sys
 from pathlib import Path
@@ -14,10 +16,15 @@ if str(_REPO) not in sys.path:
 from harness.whiteboard.whiteboard import Box, UnreadableBoard, Whiteboard  # noqa: E402
 
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen, Transition  # noqa: E402
+# Imported with the spec, not in the example, so the first load of the render action is not timed as the example.
+from cdd_guidance.actions.render.rendered_file import RenderedFile  # noqa: E402
+from harness.guidance.practice_formats import Rendered  # noqa: E402
+from harness.markdown.format import Format  # noqa: E402
 from cdd_guidance.practices.ux.model.ux_map import UxMap  # noqa: E402
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made  # noqa: E402
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap  # noqa: E402
 from harness.guidance.practice_formats import Written
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY_LINK = "[Add Book To Cart](#shop/add-book-to-cart)"
 _SCENARIO_LINK = "[Add Book To Cart › Add one book](#shop/add-book-to-cart/add-one-book)"
@@ -27,21 +34,20 @@ _SECOND_BOOK = "[Add Book To Cart › Add a second book](#shop/add-book-to-cart/
 
 
 def mockup() -> UxMap:
-    """Book Details, which serves a linked story, a named story, a scenario and a step, and whose Add To Cart region
-    holds Quantity, which serves a step, Add to cart, which serves a story and two scenarios, and Back to list, which
+    """Book Details, which serves a linked story, a named story and a scenario, and whose Add To Cart region
+    holds Quantity, which serves a story, Add to cart, which serves a story and two scenarios, and Back to list, which
     serves nothing; and Checkout, reached by the top nav Check out."""
     ux_map = UxMap.create("Bookshop")
     details = made(Screen, "Book Details", 0, layout="split-screen")
     details.show_story(_STORY_LINK)
     details.show_story(_VIEW_BOOK)
     details.show_scenario(_SCENARIO_LINK)
-    details.show_step(_STEP_LINK)
     details.attach_domain_term("Book")
     details.attach_domain_term("Cart Line")
     details.append_region(made(Region, "Book Summary", 0, area="panel"))
     add = made(Region, "Add To Cart", 1, area="body")
     quantity = made(Control, "Quantity", 0, control_type="number")
-    quantity.show_step(_STEP_LINK)
+    quantity.show_story(_VIEW_BOOK)
     add_to_cart = made(Control, "Add to cart", 1, control_type="button")
     add_to_cart.show_story(_STORY_LINK)
     add_to_cart.show_scenario(_SCENARIO_LINK)
@@ -58,8 +64,8 @@ def mockup() -> UxMap:
     return ux_map
 
 
-def served_by(node) -> tuple[list[str], list[str], list[str]]:
-    return (node.story_keys, node.scenario_keys, node.step_keys)
+def served_by(node) -> tuple[list[str], list[str]]:
+    return (node.shows, node.shows_scenarios)
 
 
 def text_of(board: Whiteboard, role: str, starting: str) -> str:
@@ -83,11 +89,18 @@ with description("a mockup drawn as a Claude Whiteboard board"):
     with it("should show under a screen the stories it serves, a linked one as a markdown link"):
         expect(text_of(self.board, "serves", "**Serves**")).to(contain(f"Stories: {_STORY_LINK} · {_VIEW_BOOK}"))
 
-    with it("should show under a screen the scenarios and the steps it serves"):
-        expect(text_of(self.board, "serves", "**Serves**")).to(contain(f"Scenarios: {_SCENARIO_LINK}\nSteps: {_STEP_LINK}"))
+    with it("should show under a screen the scenarios it serves, and no step on its own"):
+        served = text_of(self.board, "serves", "**Serves**")
+        expect((f"Scenarios: {_SCENARIO_LINK}" in served, "Steps:" in served)).to(equal((True, False)))
 
-    with it("should show a control with its type and the step it serves"):
-        expect(text_of(self.board, "control", "**Quantity**")).to(equal(f"**Quantity**\n*number*\nSteps: {_STEP_LINK}"))
+    with it("should show a control with its type and the story it serves"):
+        expect(text_of(self.board, "control", "**Quantity**")).to(equal(f"**Quantity**\n*number*\nStories: {_VIEW_BOOK}"))
+
+    # Card a9b751363a0e: an older board that lists steps on their own reads, as ux.json does, for the UX rules to report.
+    with it("should keep the steps an older board lists under Steps as the control's step_keys held alone"):
+        lone = self.text.replace(f"Stories: {_VIEW_BOOK}", f"Steps: {_STEP_LINK}", 1)
+        quantity = WhiteboardUxMap.create().parse(lone).find_screen("Book Details").regions[1].controls[0]
+        expect(quantity.steps_served_alone).to(equal({"step_keys": [_STEP_LINK]}))
 
     with it("should show a control that serves nothing with its name and type alone"):
         expect(text_of(self.board, "control", "**Back to list**")).to(equal("**Back to list**\n*button*"))
@@ -107,6 +120,14 @@ with description("a mockup drawn as a Claude Whiteboard board"):
             self.details = self.parsed.find_screen("Book Details")
             self.controls = {control.name: control for control in self.details.regions[1].controls}
 
+        # Card cb71fb2804bd: a board read back under the map path 'ux-map', not the map's name, so its nodes stood at
+        # other paths than the same nodes in ux.json.
+        with it("should read back the map's name"):
+            expect(self.parsed.name).to(equal("Bookshop"))
+
+        with it("should read back each screen at the path it has in the map drawn"):
+            expect(self.details.node_path).to(equal(mockup().find_screen("Book Details").node_path))
+
         with it("should read back the screens"):
             expect([screen.name for screen in self.parsed.screens]).to(equal(["Book Details", "Checkout"]))
 
@@ -119,24 +140,24 @@ with description("a mockup drawn as a Claude Whiteboard board"):
             )
 
         with it("should read back what the screen serves, each linked one with its target"):
-            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK], [_STEP_LINK])))
+            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK])))
 
         with it("should read back the domain terms the screen names"):
             expect(self.details.domain_terms).to(equal(["Book", "Cart Line"]))
 
-        with it("should read back the step a control serves"):
-            expect(served_by(self.controls["Quantity"])).to(equal(([], [], [_STEP_LINK])))
+        with it("should read back the story a control serves"):
+            expect(served_by(self.controls["Quantity"])).to(equal(([_VIEW_BOOK], [])))
 
         with it("should read back the story and the scenarios another control serves"):
             expect(served_by(self.controls["Add to cart"])).to(
-                equal(([_STORY_LINK], [_SCENARIO_LINK, _SECOND_BOOK], []))
+                equal(([_STORY_LINK], [_SCENARIO_LINK, _SECOND_BOOK]))
             )
 
-        with it("should give a control that serves nothing no story, scenario or step"):
-            expect(served_by(self.controls["Back to list"])).to(equal(([], [], [])))
+        with it("should give a control that serves nothing no story or scenario"):
+            expect(served_by(self.controls["Back to list"])).to(equal(([], [])))
 
         with it("should give a screen that serves nothing no story"):
-            expect(served_by(self.parsed.find_screen("Checkout"))).to(equal(([], [], [])))
+            expect(served_by(self.parsed.find_screen("Checkout"))).to(equal(([], [])))
 
         with it("should read back each transition with the screens it joins and its kind of navigation"):
             expect([(t.trigger, t.from_screen.name, t.to_screen.name, t.nav_type) for t in self.parsed.transitions]).to(
@@ -145,6 +166,19 @@ with description("a mockup drawn as a Claude Whiteboard board"):
 
         with it("should draw the same board again from what it read"):
             expect(WhiteboardUxMap.create().render(self.parsed)).to(equal(self.text))
+
+    with context("whose screen and control still serve steps alone, that is read back"):
+        with before.all:
+            source = mockup()
+            source.screens[0].steps_served_alone = {"step_keys": [_STEP_LINK]}
+            source.screens[0].regions[1].controls[1].steps_served_alone = {"step_states": {_STEP_LINK: {"copies": 2}}}
+            self.alone = WhiteboardUxMap.create().parse(WhiteboardUxMap.create().render(source))
+
+        with it("should keep the field the screen holds alone"):
+            expect(self.alone.screens[0].steps_served_alone).to(equal({"step_keys": [_STEP_LINK]}))
+
+        with it("should keep the field the control holds alone, a mapping as it was"):
+            expect(self.alone.screens[0].regions[1].controls[1].steps_served_alone).to(equal({"step_states": {_STEP_LINK: {"copies": 2}}}))
 
     with context("on which a person moved a control's card to another region and wrote a story on it"):
         with before.all:
@@ -160,7 +194,7 @@ with description("a mockup drawn as a Claude Whiteboard board"):
             expect([control.name for control in self.summary.controls]).to(equal(["Back to list"]))
 
         with it("should read the story the person wrote on the card"):
-            expect(self.summary.controls[0].story_keys).to(equal([_STORY_LINK]))
+            expect(self.summary.controls[0].shows).to(equal([_STORY_LINK]))
 
     with context("that is drawn again over a board on which a person moved a screen"):
         with before.all:
@@ -185,13 +219,8 @@ with description("a board that draws no UX screen"):
 
 def _saved_as(name: str, text: str) -> Whiteboard:
     """text saved by a render as the whiteboard file called name, read back."""
-    import tempfile
-    from cdd_guidance.actions.render.rendered_file import RenderedFile
-    from harness.guidance.practice_formats import Rendered
-    from harness.markdown.format import Format
-
-    file = Path(tempfile.mkdtemp(prefix="board-title-")) / name
-    RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
+    file = Path(SPEC_FOLDERS.made(prefix="board-title-")) / name
+    RenderedFile(file, Format("claude_artifact")).save(Rendered(Format("claude_artifact"), text))
     return Whiteboard.from_text(file.read_text(encoding="utf-8"))
 
 

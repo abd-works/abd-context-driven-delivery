@@ -1,0 +1,132 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T18:32:54.559208+00:00",
+  "prompts": [
+    {
+      "id": "c74e2b8bd3a3",
+      "text": "Split from 3612f27dce87. The story map drawio and whiteboard written for a story's kind and actor and an increment's stories (writes_edit_in answers not_yet today). Drawings hold epics, stories and increments only. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Reproduced on main d3add5016, Bookshop fixture: story.change_kind (0.16 s) and story.change_actor (0.1 s) alone ARE drawn in story-map.drawio and .whiteboard (both read back Clerk and system), and increment edits are drawn in the thin slice's drawings (increment_drawings_spec, 8cd398294). The fault left is only the answer: writes_edit_in says not_yet for them in drawio and claude_artifact, because StoryNode.lines_written_in draws through its own drawn_in and never reads writes_edit_in, so two decisions disagree and node-tool coverage reports drawings as not written",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: rows Stories | kind *system* | story *Add Book* and Stories | actor *Clerk* | story *Add Book* added through scenario.new_example to the fact outlines of Write Node Edit To Drawio and Write Node Edit To Whiteboard (each call under 1 s). validate stories-scenarios: nothing new from these rows; 63 older violations in the two files (one-row outlines, Givens naming Line before Cart, Thens observing no Example) left as they were. Increments stay proven by increment_drawings_spec, which draws the thin slice",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing first: drawn_edits_spec.py (writes_edit_in in drawio and whiteboard: NOT_YET for kind, actor and increment stories, DRAWN_AGAIN/RENAMED for scenario edits; 5 of 5 failed for that reason), plus Stories kind and actor scenarios in both story tests (they pass at once: drawn_in already drew them, as step 1 found)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Code: StoryNode.writes_edit_in answers drawings (REMOVAL, RENAMED, DRAWN_AGAIN, NOTHING for descriptions, moved story tests and kinds with is_drawn False); lines_written_in reads it before drawn_in; the four drawn_in overrides that returned True removed. 12 of 13 touched spec files pass, edits 0.1 to 0.2 s against 5 s; story_map_edits_spec fails one example on origin/main without this change too. Pushed 1aa48a5ac",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Unlinked boxes in .context/story-map.drawio: every cell of an epic, story or screen still on the map has its link (1b9979b54 put them back); the 58 boxes with no link, plus a bare Commit Work card, are all cells of epics and stories no longer on the map, which a redraw keeps as what only the drawing holds. Nothing to relink; taking those 59 cards off is left to the person (open question in the report)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Story map drawings for kind and actor"
+    },
+    {
+      "id": "29769e04383c",
+      "text": "Independent check of finished work on your own copy; change no product code. 1) Story tests' card 4cfa9b32546a, ff138b1eb: story.remove_story_test reads the file on disk, so code typed in an editor makes the removal refused and graph.synch never deletes the file; a removal asked from the story map is refused instead of crashing; scenario.new_step takes Then in any case and refuses other kinds. Try each in Python and TypeScript, including a helper typed by hand rather than step code, a file changed and then changed back, and with_code true. 2) Stories' card 8f4edbaff87d, a89da9ee4: a story rename waiting at server start, followed by its epic's rename, is written in the moved folder. Try also a sub-epic rename after the story's, and two story renames before one epic rename. Run the touched unit specs. Report accept or send back per card, faults grouped by cause, with what reproduces each.",
+      "steps": [
+        {
+          "text": "Read commits ff138b1eb and a89da9ee4 and their specs",
+          "state": "in_progress"
+        },
+        {
+          "text": "Try card 4cfa9b32546a cases in scratch worktree",
+          "state": "pending"
+        },
+        {
+          "text": "Try card 8f4edbaff87d cases and run touched unit specs",
+          "state": "pending"
+        },
+        {
+          "text": "Remove worktree and report",
+          "state": "pending"
+        },
+        {
+          "text": "[review summary] Safe: this card was Judge 1's check of two other cards, it changed no code and made no commit, so there is nothing to review. Judge 1 accepted both: removing a story test keeps code a person typed, and a story rename waiting at a server restart lands in its epic's moved folder. The one gap it found, no example for an epic renamed after a story while waiting at a restart, is on the Stories robot's card c5873405647e. References: no commits carry 29769e04383c; the checked commits are ff138b1eb and a89da9ee4. \u2014 answered 2026-12-15: \"Accepted\"",
+          "state": "done",
+          "title": "Nothing to review: a judge's check that changed no code"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 1",
+      "title": "Check story test removal keeps typed code, and the rename replay"
+    },
+    {
+      "id": "4972d05e6ae4",
+      "text": "Independent check of finished work on your own copy; change no product code. 1) e0b9f6342: after a class tool's edit the next view of the class reads its file again so its measures count what the edit added, and a rule of a node shows as not checked when it should. Try on a real class with new_member then a view, and with two edits before one view. 2) 953a911a4: a file the whole check read that the graph opened by names does not list counts as changed only when its content differs, and as gone only when it is gone; try a file touched with the same content, a file renamed, and a file deleted. Run the touched unit specs. Report accept or send back per commit, faults grouped by cause, with what reproduces each.",
+      "steps": [
+        {
+          "text": "Read both commits and make scratch worktree",
+          "state": "in_progress"
+        },
+        {
+          "text": "Check e0b9f6342 with specs",
+          "state": "pending"
+        },
+        {
+          "text": "Check 953a911a4 with specs",
+          "state": "pending"
+        },
+        {
+          "text": "Remove worktree and report",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 2",
+      "title": "Check class views read the edit, and changed-file counting"
+    }
+  ]
+}

@@ -2,21 +2,27 @@
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
-from expects import be_none, contain, equal, expect, raise_error
+from expects import be_a, be_none, contain, equal, expect, raise_error
+from unittest.mock import patch
+
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.spec_support import GraphsMade
 from harness.installation.data_class import data_of
+from harness.installation.json_file import JsonFileBusy
+from harness.process.lock_file import LockFile
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
-from harness.graph.edge import Edge, EdgeType
-from harness.graph.saved_graph import SAVED_SHAPE_VERSION, PracticeChanges, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable, SavedPractice
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable
+from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
+import harness.graph.saved_graph as saved_graph_module
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.graph.pattern_overlays import PatternOverlays
+from harness.graph.render_stamps import RenderedBy, RenderStamp, SavedStamps
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
 # A till handed the cart it charges: its dependency on the cart is an edge that keeps how the till reaches it.
@@ -47,15 +53,40 @@ def _dependency_facts(graph: Graph) -> dict:
     return next((edge.facts for edge in practice.reading.in_graph.edge_index.of("dependsOn") if edge.parent.name == "Till" and edge.child.name == "Cart"), {})
 
 
+def _cart_lines(graph: Graph) -> tuple:
+    """The first and last line the Cart class is held at in its file."""
+    cart = next(node for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass") if node.name == "Cart")
+    return cart.source.start_line, cart.source.end_line
+
+
 def _violations(graph: Graph) -> list[tuple]:
     practice = graph.practices.named("clean_engineering")
     found = [violation for node in practice.reading.in_graph.nodes() for violation in node.rules.violations]
     return sorted((violation.rule, violation.node_id, violation.subject, violation.location, violation.line, violation.message) for violation in found)
 
 
+
+class _TakesNothing:
+    """What takes a saved graph's records a record at a time, taking no practice, so each record is read past."""
+
+    def overlays(self, overlays):
+        pass
+
+    def practice(self, key, source_root, root_facts):
+        return False
+
+    def node(self, record):
+        pass
+
+    def edge(self, record):
+        pass
+
+    def violation(self, record):
+        pass
+
 with description("a saved graph"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         (self.root / "src" / "till.ts").write_text(_TILL, encoding="utf-8")
@@ -76,7 +107,7 @@ with description("a saved graph"):
             expect(_edges(self.restored)).to(equal(_edges(self.graph)))
 
         with it("should hold the same facts on each edge"):
-            expect(_dependency_facts(self.restored)).to(equal({"reached": ["handed in as a parameter"], "through": ["charge"], "named_on": ["4"]}))
+            expect(_dependency_facts(self.restored)).to(equal({"reached": ["handed in as a parameter"], "through": ["charge"], "named_on": ["1", "4"]}))
 
         with it("should hold the same violations at the same places"):
             expect(_violations(self.restored)).to(equal(_violations(self.graph)))
@@ -85,6 +116,21 @@ with description("a saved graph"):
             expect(self.restored.practices.named("clean_engineering").reading.in_graph.root.data).to(
                 equal(self.graph.practices.named("clean_engineering").reading.in_graph.root.facts)
             )
+
+    # Card e48b9d7f40ab: a node saved at line 0, a node no line of its file writes, was read back at line 1, so an edit
+    # of it was written over the first line of its file.
+    with context("that holds a node at no line of its file, read back"):
+        with before.all:
+            held = Graph()
+            held.practices.restore(SavedGraph.from_text(self.text))
+            cart = next(node for node in held.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass") if node.name == "Cart")
+            cart.source.start_line = cart.source.end_line = 0
+            saved = SavedGraph.from_graph(held)
+            self.from_text = Graph()
+            self.from_text.practices.restore(SavedGraph.from_text(saved.text))
+
+        with it("should hold the node at no line, read from the saved text"):
+            expect(_cart_lines(self.from_text)).to(equal((0, 0)))
 
     # A cdd server restarted holds its graph from the file before it answers the first show, which reads no explorer
     # tree: each practice's tree is placed the first time a node's place in it is read, not while the file is held.
@@ -110,6 +156,134 @@ with description("a saved graph"):
 
         with it("should place each node under the parent the graph it was saved from places it under, once asked"):
             expect(_parents(self.held)).to(equal(_parents(self.graph)))
+
+    # Card 6f44516a7acf: a read of one node's place placed every practice's tree, so a rule that walked a code node's
+    # ancestors paid for placing the Stories and BDD trees too, seconds of a one-file check.
+    with context("that holds two practices, read back, when one node's place is read"):
+        with before.all:
+            both = Graph()
+            both.load_files(str(self.root), ["clean_engineering", "ddd"], ["src"])
+            self.both = Graph()
+            self.both.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(both).text))
+            self.placed = []
+            populate = NodeTree.populate
+
+            def recorded(tree, parent=None):
+                self.placed.append(tree._node.practice.key)
+                populate(tree, parent)
+
+            NodeTree.populate = recorded
+            try:
+                code = next(node for node in self.both.practices.named("clean_engineering").reading.in_graph.nodes() if node.name == "Cart")
+                self.parent = code.parent
+            finally:
+                NodeTree.populate = populate
+
+        with it("should place only the tree of the node's own practice"):
+            expect(sorted(set(self.placed))).to(equal(["clean_engineering"]))
+
+        with it("should place the node under its parent there"):
+            expect(self.parent is not None).to(equal(True))
+
+    # Card 2f5349326f11: the nodes an after-edit check writes for its files asked every node of the graph whether a node
+    # above it is written in them, which placed each practice's tree first: seconds of a one-file check, though no node
+    # of a code file is written in any other file.
+    with context("read back, when the nodes read from one of its files are saved, no node being written in another file"):
+        with before.all:
+            self.held = Graph()
+            self.held.practices.restore(SavedGraph.from_text(self.text))
+            self.placed = []
+            populate = NodeTree.populate
+
+            def recorded(tree, parent=None):
+                self.placed.append(tree)
+                populate(tree, parent)
+
+            NodeTree.populate = recorded
+            try:
+                self.saved = SavedGraph.from_graph(self.held, ["src/cart.ts"])
+            finally:
+                NodeTree.populate = populate
+
+        with it("should place no node in its explorer tree"):
+            expect(self.placed).to(equal([]))
+
+        with it("should keep the folders of the files it leaves out"):
+            expect(self.saved.held_beside).to(equal([".", "src"]))
+
+    with context("read back, when a class is written in a document besides its own file, and the document's nodes are saved"):
+        with before.all:
+            from harness.graph.location import Location
+            self.held = Graph()
+            self.held.practices.restore(SavedGraph.from_text(self.text))
+            nodes = self.held.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass")
+            next(node for node in nodes if node.name == "Till").written_at(Location("docs/till.md", 1, 4))
+            self.saved = {node.name for practice in SavedGraph.from_graph(self.held, ["docs/till.md"]).practices.values() for node in practice.nodes}
+
+        with it("should keep the class written there"):
+            expect(self.saved).to(contain("Till"))
+
+        with it("should leave out a class written in no file saved"):
+            expect(self.saved).not_to(contain("Cart"))
+
+    # Card 2f5349326f11: a one-file check saves the nodes of that file, and asking every edge of the graph whether the
+    # save keeps it took half a second on this repository.
+    with context("read back, when the nodes read from one of its files are saved, its edges asked about"):
+        with before.all:
+            from harness.graph.saved_graph import SavedFiles
+
+            held = Graph()
+            held.practices.restore(SavedGraph.from_text(self.text))
+            asked = []
+            keeps = SavedFiles.keeps
+
+            def counted(files, edge):
+                asked.append(edge)
+                return keeps(files, edge)
+
+            SavedFiles.keeps = counted
+            try:
+                self.saved = SavedGraph.from_graph(held, ["src/cart.ts"])
+            finally:
+                SavedFiles.keeps = keeps
+            self.asked = {(edge.parent.source.file, edge.child.source.file) for edge in asked}
+            self.whole = SavedGraph.from_graph(held)
+
+        with it("should ask only about the edges of the nodes read from that file"):
+            expect([files for files in self.asked if "src/cart.ts" not in files]).to(equal([]))
+
+        with it("should keep each edge between two nodes of that file"):
+            kept = {(edge.parent, edge.child) for edge in self.saved.practices["clean_engineering"].edges}
+            whole = self.whole.practices["clean_engineering"]
+            cart = {node.node_id for node in whole.nodes if node.is_in(["src/cart.ts"])}
+            expect(kept).to(equal({(edge.parent, edge.child) for edge in whole.edges if edge.parent in cart and edge.child in cart}))
+
+    # Card 2f5349326f11: an operation read from code names its class, as its owner, by the class that declares it: the
+    # check of a refresh saved them with its practice's tree still to place, and placing it took seconds.
+    with context("read from its files again, its trees still to place, when the nodes read from one of them are saved"):
+        with before.all:
+            self.read = Graph()
+            self.read.load_files(str(self.root), ["clean_engineering"], ["src"])
+            self.read.practices.rebuild_trees()
+            self.placed = []
+            populate = NodeTree.populate
+
+            def recorded(tree, parent=None):
+                self.placed.append(tree)
+                populate(tree, parent)
+
+            NodeTree.populate = recorded
+            try:
+                self.saved = SavedGraph.from_graph(self.read, ["src/cart.ts"])
+            finally:
+                NodeTree.populate = populate
+
+        with it("should place no node in its explorer tree"):
+            expect(self.placed).to(equal([]))
+
+        with it("should name each operation's class as its owner"):
+            nodes = self.saved.practices["clean_engineering"].nodes
+            expect(sorted({node.facts.get("owner") for node in nodes if node.type == "Operation"})).to(equal(["Cart", "Till"]))
 
     with context("as its document"):
         with it("should name each node's fields"):
@@ -151,6 +325,168 @@ with description("a saved graph"):
             self.file.save(SavedGraph.from_graph(self.graph).with_manifest(newer))
             expect(self.file.read().manifest.graph_key.overlays).to(equal(["lern_domain_driven"]))
 
+    # Card 264a2f807953: a graph built in this process has stamped no drawing, so its save says nothing of the stamps and keeps
+    # the record the file holds, never writing an empty one over the cdd server's. Card 24d58cf0409a: the stamps are
+    # kept beside the manifest, so a save with no manifest keeps them too, and stamps taken before the saved ones were
+    # restored go over the file's.
+    with context("saved with the render stamps of a drawing"):
+        with before.all:
+            self.key = GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, [])
+            self.project = (self.root / "stamped").resolve()
+            self.drawing = self.project / "ux" / "book-details.drawio"
+            self.other = self.project / "ux" / "cart.drawio"
+            self.gone = self.project / "ux" / "deleted.drawio"
+            self.drawing.parent.mkdir(parents=True, exist_ok=True)
+            self.drawing.write_text("<mxfile/>", encoding="utf-8")
+            self.other.write_text("<mxfile/>", encoding="utf-8")
+            self.stamp = RenderStamp(42, 1_700_000_000_000_000_000, b"\x01" * 16, False, RenderedBy("ux", "mockup"))
+            self.newer = RenderStamp(43, 1_700_000_000_000_000_001, b"\x02" * 16, False, RenderedBy("ux", "mockup"))
+            self.stamps = SavedStamps(self.project, {self.drawing: self.stamp})
+
+        with before.each:
+            self.server = SavedGraphFile(self.project, lambda message: None)
+            self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])).with_rendered(self.stamps))
+
+        with it("should keep them beside its manifest in its document"):
+            expect(json.loads(self.server.path.read_text(encoding="utf-8"))["rendered"]).to(equal(self.stamps.record))
+
+        with it("should keep the stamps the file holds when a graph that never read it saves"):
+            SavedGraphFile(self.project, lambda message: None).save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
+            expect(self.server.read().rendered).to(equal(self.stamps))
+
+        with it("should keep the stamps the file holds when the file that last wrote it saves again"):
+            self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
+            expect(self.server.read().rendered).to(equal(self.stamps))
+
+        with it("should keep the stamps the file holds when a graph that keeps no manifest saves"):
+            self.server.save(SavedGraph.from_graph(self.graph))
+            expect(self.server.read().rendered).to(equal(self.stamps))
+
+        with it("should put the stamps a graph took before it restored any over those the file holds"):
+            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {self.other: self.newer}, whole=False)))
+            expect(self.server.read().rendered.stamps).to(equal({self.drawing: self.stamp, self.other: self.newer}))
+
+        with it("should put them over those the file holds when a file that never read it saves them"):
+            SavedGraphFile(self.project, lambda message: None).save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {self.other: self.newer}, whole=False)))
+            expect(self.server.read().rendered.stamps).to(equal({self.drawing: self.stamp, self.other: self.newer}))
+
+        # Card 8ccf373dd0e5: the stamp of a drawing deleted from disk was kept by every save, so the record only grew.
+        with it("should drop the stamp of a drawing gone from disk when it saves"):
+            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {self.drawing: self.stamp, self.gone: self.stamp})))
+            expect(self.server.read().rendered.stamps).to(equal({self.drawing: self.stamp}))
+
+        with it("should write no stamps once a graph that holds every stamp it keeps has none"):
+            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {})))
+            expect(self.server.read().rendered.stamps).to(equal({}))
+
+        # Card 8ccf373dd0e5: the stamps were read under the project the record names, so a graph.json copied to another
+        # checkout restored the old checkout's drawings, which match no file of the checkout reading it.
+        with context("copied to another checkout"):
+            with before.each:
+                self.copy = (self.root / "copied").resolve()
+                (self.copy / ".context").mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(self.server.path, self.copy / ".context" / "graph.json")
+
+            with it("should read its stamps back under the checkout reading it"):
+                expect(SavedGraphFile(self.copy, lambda message: None).read().rendered.stamps).to(equal({self.copy / "ux" / "book-details.drawio": self.stamp}))
+
+            with it("should carry its stamps under the checkout reading it when it refuses the copy as made under another key"):
+                try:
+                    SavedGraphFile(self.copy, lambda message: None).kept_for(GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.copy.as_posix()}, []))
+                except SavedGraphUnusable as unusable:
+                    self.refused = unusable
+                expect(self.refused.rendered.stamps).to(equal({self.copy / "ux" / "book-details.drawio": self.stamp}))
+
+    with context("saved again by the same file, holding every practice it saved before"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "again", lambda message: None)
+            self.file.save(SavedGraph.from_graph(self.graph))
+            with patch.object(SavedGraphFile, "read", autospec=True, side_effect=SavedGraphFile.read) as self.read:
+                self.file.save(SavedGraph.from_graph(self.graph))
+
+        with it("should not read the file it writes over"):
+            expect(self.read.call_count).to(equal(0))
+
+    with context("saved again after another save added a practice to its file"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "shared", lambda message: None)
+            saved = SavedGraph.from_graph(self.graph)
+            self.file.save(saved)
+            other = SavedGraphFile(self.root / "shared", lambda message: None)
+            other.save(SavedGraph(saved.overlays, {**saved.practices, "other_practice": saved.practices["clean_engineering"]}))
+            self.file.save(SavedGraph.from_graph(self.graph))
+
+        with it("should keep the practice the other save added"):
+            expect(sorted(self.file.read().practices)).to(equal(["clean_engineering", "other_practice"]))
+
+    # GitHub #194: two servers' builds, one ending and one starting, built and saved one session's graph.json at once,
+    # and the one reading the file held it open past the other's swap, so Windows refused the swap with WinError 5.
+    with context("saved while another writer holds its file"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "held", lambda message: None)
+            self.file.save(SavedGraph.from_graph(self.graph))
+            self.before = self.file.path.read_bytes()
+            self.other = LockFile(self.file.path.with_name(f"{self.file.path.name}.lock"), 0)
+            self.other.claim()
+            with patch("harness.installation.json_file._HOLD_SECONDS", 0.01):
+                self.save = lambda: self.file.save(SavedGraph(["lern_domain_driven"], SavedGraph.from_graph(self.graph).practices))
+                self.refused = _raised(self.save)
+                self.read_refused = _raised(self.file.read)
+            self.other.release()
+
+        with it("should wait its turn, and refuse once the wait is over"):
+            expect(self.refused).to(be_a(JsonFileBusy))
+
+        with it("should leave the file as the other writer left it"):
+            expect(self.file.path.read_bytes()).to(equal(self.before))
+
+        with it("should not read it either while the other writer holds it, refusing it as a saved graph the next load builds again"):
+            expect(self.read_refused).to(be_a(SavedGraphUnusable))
+
+        with it("should save once the other writer lets go"):
+            self.save()
+            expect(self.file.read().overlays).to(equal(["lern_domain_driven"]))
+
+    # Card 09397f680bfb: the save of the changes a graph held for the file, made before the read, ran outside the read's
+    # refusal of a busy file, so JsonFileBusy escaped the read in place of a saved graph the next load builds again.
+    with context("read while the graph saved in it waits to be written, and another writer holds its file"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "waiting", lambda message: None)
+            self.file.save(SavedGraph.from_graph(self.graph))
+            self.waiting = _SaveKeptBusy(self.file.path)
+            UNSAVED_GRAPHS.keep(self.file.path, self.waiting)
+            self.read_refused = _raised(self.file.read)
+            self.waiting = None
+
+        with it("should refuse it as a saved graph the next load builds again"):
+            expect(self.read_refused).to(be_a(SavedGraphUnusable))
+
+    # Card 09397f680bfb: a read held the file for the whole parse of up to a hundred megabytes, so every other reader
+    # queued behind it, and one that waited past its turn built the whole graph again.
+    with context("read while another holder may want its file"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "parsed", lambda message: None)
+            self.file.save(SavedGraph.from_graph(self.graph))
+            self.taken_while_parsing = []
+            parse = SavedGraph.from_document
+            other = LockFile(self.file.path.with_name(f"{self.file.path.name}.lock"), 0)
+
+            def parsed(document, source=""):
+                took = other.try_claim()
+                self.taken_while_parsing.append(took)
+                if took:
+                    other.release()
+                return parse(document, source)
+
+            with patch.object(SavedGraph, "from_document", side_effect=parsed):
+                self.read = self.file.read()
+
+        with it("should let the other holder take the file while it parses what it read"):
+            expect(self.taken_while_parsing).to(equal([True]))
+
+        with it("should read the graph saved"):
+            expect(sorted(self.read.practices)).to(equal(["clean_engineering"]))
+
     with context("saved with no manifest"):
         with it("should read back with none"):
             expect(SavedGraph.from_text(self.text).manifest).to(be_none)
@@ -167,6 +503,30 @@ with description("a saved graph"):
             saved.parent.mkdir(parents=True)
             saved.write_text(json.dumps(self.broken), encoding="utf-8")
             expect(SavedGraphFile(self.root / "broken", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("the saved graph's manifest cannot be read")))
+
+    # Review of card 24d58cf0409a (card 3eef3c04272b): the refusal of a render stamps record that is not one was proven only
+    # on SavedStamps, and a save over such a file wrote over it without a word.
+    with context("with a render stamps record that cannot be read"):
+        with before.each:
+            self.unreadable = self.root / "unreadable"
+            saved = self.unreadable / ".context" / "graph.json"
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_text(json.dumps({**json.loads(self.text), "rendered": {"project": self.unreadable.as_posix(), "drawings": {"ux/cart.drawio": {"by": "ab"}}}}), encoding="utf-8")
+
+        with after.each:
+            shutil.rmtree(self.unreadable, ignore_errors=True)
+
+        with it("should refuse its file with the reason when read whole"):
+            expect(SavedGraphFile(self.unreadable, lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("the saved graph's render stamps cannot be read")))
+
+        with it("should refuse its file with the reason when read a record at a time"):
+            expect(lambda: SavedGraphFile(self.unreadable, lambda message: None).restored_into(_TakesNothing())).to(raise_error(SavedGraphUnusable, contain("the saved graph's render stamps cannot be read")))
+
+        with it("should warn, naming the file and why, before a save writes over it"):
+            file = SavedGraphFile(self.unreadable, lambda message: None)
+            with patch.object(saved_graph_module._LOG, "warning") as warned:
+                file.save(SavedGraph.from_graph(self.graph))
+            expect(warned.call_args and " ".join(str(each) for each in warned.call_args.args)).to(contain(str(file.path), "the saved graph's render stamps cannot be read"))
 
     with context("in the shape saved before it kept its manifest"):
         with before.all:
@@ -208,6 +568,24 @@ with description("a saved graph"):
             saved.parent.mkdir(parents=True)
             saved.write_text(json.dumps(self.old), encoding="utf-8")
             expect(SavedGraphFile(self.root / "story-model", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 5, not {SAVED_SHAPE_VERSION}")))
+
+    # Card 3c459f46946b: shape 9 kept the relationships Clean Engineering reads from a class's fields with no mark of
+    # being read, so a refresh took them for written ones and never made them again after a rename.
+    with context("in the shape saved before a relationship read from a field kept that it was read"):
+        with before.all:
+            line = {"node_id": "clean_engineering:OoadClass:shop/line.py:Line", "name": "Line", "type": "OoadClass", "practice": "clean_engineering", "facts": {}}
+            till = {"node_id": "clean_engineering:OoadClass:shop/till.py:Till", "name": "Till", "type": "OoadClass", "practice": "clean_engineering", "facts": {}}
+            built = {"parent": till["node_id"], "child": line["node_id"], "kind": "composition", "order": 0, "display": "relationship"}
+            self.old = {"version": 9, "overlays": [], "practices": {"clean_engineering": {"source_root": ".", "nodes": [line, till], "edges": [built]}}}
+
+        with it("should be refused by name"):
+            expect(lambda: SavedGraph.from_document(self.old, "graph.json")).to(raise_error(SavedGraphOutdated))
+
+        with it("should refuse its file with the shape it is in, so the next load rebuilds the whole graph and says why"):
+            saved = self.root / "unmarked" / ".context" / "graph.json"
+            saved.parent.mkdir(parents=True)
+            saved.write_text(json.dumps(self.old), encoding="utf-8")
+            expect(SavedGraphFile(self.root / "unmarked", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 9, not {SAVED_SHAPE_VERSION}")))
 
     with context("in a folder where no graph is saved"):
         with it("should refuse to be read, saying no graph is saved there"):
@@ -281,7 +659,7 @@ with description("a saved graph"):
                 self.unkept.kept_for(self.key)
             except SavedGraphUnusable as unusable:
                 self.refused = unusable
-            expect(self.refused.rebuilt.progress).to(equal("Rebuilding the whole graph: the saved graph keeps no manifest of the files it was made from"))
+            expect(self.refused.rebuilt.progress).to(equal("Opening the graph again: the saved graph keeps no manifest of the files it was made from"))
 
 
 
@@ -354,45 +732,6 @@ with description("a saved graph scoping a practice to the work some story paths 
         expect(self.outside).not_to(contain("f"))
 
 
-def _practice_holding(stories: list[str]) -> object:
-    """The Stories practice saved holding an epic with stories in the order given, and an epic of its own beside it."""
-    from harness.graph.saved_graph import SAVED_SHAPE_VERSION
-    nodes = [_node("e", "Shop For Books", "Epic"), _node("other", "Buy Books", "Epic"), _node("cart", "Fill Cart", "Story"),
-             *[_node(story, story, "Story") for story in stories]]
-    edges = [*[_edge("e", story) for story in stories], _edge("other", "cart")]
-    document = {"version": SAVED_SHAPE_VERSION, "practices": {"stories": {"nodes": nodes, "edges": edges}}}
-    return SavedGraph.from_document(document).practices["stories"]
-
-
-with description("a practice's changes between two builds"):
-    with context("that put the stories under an epic in another order, with the same nodes and edges"):
-        with before.all:
-            from harness.graph.saved_graph import PracticeChanges
-            self.changes = PracticeChanges.between(_practice_holding(["search", "view", "filter"]), _practice_holding(["filter", "search", "view"]))
-
-        with it("should hold the epic's edges again in their new order, so a graph taking the changes lists its stories so"):
-            expect([edge.key for edge in self.changes.edges]).to(equal([("decomposedInto", "e", "filter"), ("decomposedInto", "e", "search"), ("decomposedInto", "e", "view")]))
-
-        with it("should drop the epic's edges it held in the old order first"):
-            expect(sorted(self.changes.dropped_edges)).to(equal([("decomposedInto", "e", "filter"), ("decomposedInto", "e", "search"), ("decomposedInto", "e", "view")]))
-
-    with context("that put a story under the epic before the stories it held, as a story moved from another epic"):
-        with before.all:
-            from harness.graph.saved_graph import PracticeChanges
-            self.changes = PracticeChanges.between(_practice_holding(["search", "view"]), _practice_holding(["share", "search", "view"]))
-
-        with it("should hold the epic's edges again with the new one first, where a graph appending it would put it last"):
-            expect([edge.key for edge in self.changes.edges]).to(equal([("decomposedInto", "e", "share"), ("decomposedInto", "e", "search"), ("decomposedInto", "e", "view")]))
-
-    with context("that put a story under the epic after the stories it held"):
-        with before.all:
-            from harness.graph.saved_graph import PracticeChanges
-            self.changes = PracticeChanges.between(_practice_holding(["search", "view"]), _practice_holding(["search", "view", "share"]))
-
-        with it("should hold only the new edge, which a graph appending it puts last"):
-            expect([edge.key for edge in self.changes.edges]).to(equal([("decomposedInto", "e", "share")]))
-
-
 def _saved_with(identity: str) -> SavedGraph:
     """The Stories practice saved holding one story, written with identity, or none when empty."""
     from harness.graph.saved_graph import SAVED_SHAPE_VERSION
@@ -401,7 +740,7 @@ def _saved_with(identity: str) -> SavedGraph:
     return SavedGraph.from_document(document)
 
 
-with description("a graph taking a practice's changes between two builds"):
+with description("a graph restored from saved nodes"):
     with context("saved when its nodes carried identities, as a graph.json written before nodes were named by their paths"):
         with before.all:
             self.graph = Graph()
@@ -415,29 +754,22 @@ with description("a graph taking a practice's changes between two builds"):
             expect(SavedGraph.from_graph(self.graph).text).not_to(contain('"identity"'))
 
 
-def _sub_epic_with(*stories: str) -> SavedPractice:
-    """A stories practice holding the sub-epic Place Orders with stories as its parts, in that order."""
-    decomposed = EdgeType("decomposedInto", 1, "direct")
-    return SavedPractice.from_fields("stories", ".", {}, [], [Edge(decomposed, "Place Orders", story) for story in stories], [])
+class _SaveKeptBusy:
+    """The changes a graph holds for the file at path, whose save waits past its turn, another holder keeping the file."""
+
+    is_waiting = False
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def wait_until_saved(self) -> None:
+        raise JsonFileBusy(self._path, 0, 30.0)
 
 
-# Exploratory testing, quill-01: a graph taking a worker's changes adds each new edge after those it kept, so a story
-# renamed between two others moved below its sibling, and the next story map save wrote it there.
-with description("the changes a build made to a practice, whose sub-epic's story between two others was renamed"):
-    with before.all:
-        before_rename = _sub_epic_with("Place Order", "Cancel Order", "Follow Order")
-        after_rename = _sub_epic_with("Place Order", "Cancel Order By Hand", "Follow Order")
-        self.changes = PracticeChanges.between(before_rename, after_rename)
-
-    with it("should drop every edge the sub-epic kept"):
-        expect(sorted(child for _kind, _parent, child in self.changes.dropped_edges)).to(equal(["Cancel Order", "Follow Order", "Place Order"]))
-
-    with it("should hold every edge of the sub-epic again, in the order the build holds them"):
-        expect([edge.child for edge in self.changes.edges]).to(equal(["Place Order", "Cancel Order By Hand", "Follow Order"]))
-
-    with context("whose other nodes' edges did not change"):
-        with it("should hold no edge of theirs, only the sub-epic's new edge, which a graph appending it puts last"):
-            unchanged = SavedPractice.from_fields("stories", ".", {}, [], [Edge(EdgeType("decomposedInto", 1, "direct"), "Pay For Orders", "Pay By Card")], [])
-            both = lambda practice: SavedPractice.from_fields("stories", ".", {}, [], [*practice.edges, *unchanged.edges], [])
-            changes = PracticeChanges.between(both(_sub_epic_with("Place Order")), both(_sub_epic_with("Place Order", "Cancel Order")))
-            expect([edge.parent for edge in changes.edges]).to(equal(["Place Orders"]))
+def _raised(call) -> Exception | None:
+    """What call raised; none when it raised nothing."""
+    try:
+        call()
+    except Exception as raised:
+        return raised
+    return None

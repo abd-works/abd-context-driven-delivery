@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:35.277255+00:00",
+  "prompts": [
+    {
+      "id": "d49a651fc63c",
+      "text": "Review fixes for card 00281d57d56b (3c24fffb6). Failing examples first in specification_edits_spec: a name clash; two specifications in one aggregate; a relink to another aggregate's class refused; a rename where the old name also appears elsewhere in the file. Say what the comparison with a fresh read covers. Run that spec once.",
+      "robot": "Domain design",
+      "title": "Specification edits: clashes, two in one aggregate, refused relink"
+    }
+  ]
+}

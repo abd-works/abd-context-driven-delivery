@@ -7,7 +7,6 @@ code_measures_spec.py."""
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -31,6 +30,7 @@ from cdd_guidance.practices.clean_engineering.rules.rule_examples import (  # no
     practice_from_files,
 )
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _PATHS = "limit-paths-through-a-function"
 # The same eleven branches as the Python example, written in each brace language.
@@ -53,7 +53,7 @@ def _validated(chosen: bool) -> str:
     """The report of a validate at the code fidelity of a file with a six-parameter function, in a project that chose
     the measuring tools, or one that chose none."""
     throwaway = ThrowawayProject()
-    folder = Path(tempfile.mkdtemp(prefix="cdd-code-measures-"))
+    folder = Path(SPEC_FOLDERS.made(prefix="code-measures-"))
     written = {"src/parcels/parcel.py": _SIX_PARAMETERS, **({".context/config.json": json.dumps({"code_measures": {}})} if chosen else {})}
     for relative, text in written.items():
         (folder / relative).parent.mkdir(parents=True, exist_ok=True)

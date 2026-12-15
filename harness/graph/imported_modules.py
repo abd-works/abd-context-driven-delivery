@@ -12,6 +12,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 from typing import Iterable
+from harness.graph.file_lines import bytes_at
+from harness.process.whole_path import whole_path
 
 _TYPE_CHECKING_NAMES = frozenset({"TYPE_CHECKING", "typing.TYPE_CHECKING"})
 
@@ -21,7 +23,7 @@ class ImportedModules:
     project's packages in."""
 
     def __init__(self, code_root: Path) -> None:
-        self._code_root = Path(code_root).resolve()
+        self._code_root = whole_path(code_root)
         # The names of the packages and modules at code_root: an import whose first part is none of them is not the
         # project's own, so no file is looked for.
         self._own = {entry.stem if entry.suffix == ".py" else entry.name for entry in self._code_root.iterdir()} if self._code_root.is_dir() else set()
@@ -32,7 +34,7 @@ class ImportedModules:
         """The files, with the source file of every module they import, followed through every module each of those
         imports in turn, and the package of each such module."""
         found: set[Path] = set()
-        waiting = [Path(path).resolve() for path in files]
+        waiting = [whole_path(path) for path in files]
         while waiting:
             path = waiting.pop()
             if path in found:
@@ -45,7 +47,7 @@ class ImportedModules:
         """The source files of the modules path imports where its code runs; none for a file that does not parse, which
         the fingerprint still holds itself."""
         try:
-            tree = ast.parse(path.read_bytes(), filename=str(path))
+            tree = ast.parse(bytes_at(path), filename=str(path))
         except (SyntaxError, ValueError):
             return []
         return [file for name in _RunImports(self._package_of(path)).names(tree) for file in self._files_of(name)]

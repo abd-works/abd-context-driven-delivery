@@ -1,0 +1,16 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:37:12.426115+00:00",
+  "prompts": [
+    {
+      "id": "95d06388655b",
+      "text": "[sent back] The person sent back step 1 of card [36afeab51f4f]: \"agreew wit all\". It asked: All eight review problems are fixed and pushed (02550c269, 5b6eae073, e9a69321f, 91b64551b, efab54f17, 0807ac432). Reload plugins, then check: (1) launch a robot and let it finish: it goes orange, then grey within about 5 s, even if the engine was busy once; (2) on the desktop a click on a card title leaves no scrolling, and Tab still walks the band; (3) a decision whose step names id:<path> with capitals or accents opens the design canvas at that node; (4) the timing log stays off unless the chat starts with CDD_QUEUE_BAND_PERF=1 in its environment. Accept, or say what is wrong.",
+      "robot": "Queue",
+      "title": "agreew wit all",
+      "refers_to": {
+        "item": "36afeab51f4f",
+        "step": 1
+      }
+    }
+  ]
+}

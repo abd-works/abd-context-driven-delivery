@@ -12,7 +12,7 @@ import { toggleGuidance } from './guidance-client'
 import { toggleOverlay, toggleOverlayList, type OverlayChips } from './overlay-choices-client'
 import { askChatToFixBoard, restartServer, runDebug, runHandoff, type ChatBarClient } from './chat-bar-client'
 import type { FailureClient } from '../error-display/failure-client'
-import { FailureView } from '../error-display/failure-view'
+import { FailureIconView, FailureView } from '../error-display/failure-view'
 import { openReport, openSessionFolder, openStageFiles } from './fidelity-files-client'
 import { openHelp } from './fidelity-help-client'
 import type { PracticeDotClient } from './fidelity-progress-client'
@@ -21,6 +21,7 @@ import { makeRepository, openClose, toggleRepoListWithRepos } from './session-cl
 import { toggleSessionList } from './session-dialogs-client'
 import { CloseView, RepoListView, repoListRowsOf, SessionListView, sessionListRowsOf } from './session-dialogs-view'
 import type { StageClient } from './stage-client'
+import type { RobotSessionAskClient } from './robot-session-client'
 
 type ElementTable = ReturnType<EngineInterface['ui']['resolve']>
 
@@ -32,6 +33,8 @@ export type ChatBarDraw = {
   chatBar: ChatBarClient
   failure: FailureClient | null
   view: ChatBarViewJson
+  // The queue band's ask for a robot's session, which opens the session list or the close choices for robots.
+  robotAsk: RobotSessionAskClient
   picker: ActionPickerJson
   formats: FormatChips
   overlays: OverlayChips
@@ -75,9 +78,11 @@ function PracticeTipView($: EngineInterface, { Box, Button, Text }: ElementTable
   )
 }
 
-// Every stage button is this many columns wide, its icon centred: the desktop draws a stage icon wider than the one column
-// a glyph is measured at, so a box sized to its icon came out a different width for each.
-const STAGE_BUTTON_COLUMNS = 4
+// Every stage button is this many columns wide, the width the desktop draws a stage icon at, so the orange behind a shown
+// stage covers its icon and no more: the icon is drawn wider than the one column a glyph is measured at, so a box sized
+// to its icon came out a different width for each. The icon starts at the box's first column: centring its one
+// measured column in two put it one column right, half outside the orange.
+const STAGE_BUTTON_COLUMNS = 2
 
 // A button for each stage, its icon filled orange while the stage is shown, its name above it on hover. A press shows
 // that stage's fidelities beside those already shown, or no longer, here and in a page the chat opened, such as the Files
@@ -89,7 +94,7 @@ function StageButtonsView($: EngineInterface, elements: ElementTable, { chatBar 
   return (
     <Box key="stage-buttons" flexDirection="row" gap={1} flexShrink={0}>
       {stages.map((stage: StageClient) => (
-        <Box key={`stage-${stage.stage}`} width={STAGE_BUTTON_COLUMNS} justifyContent="center" backgroundColor={stage.isShown ? BRAND.accent : undefined}>
+        <Box key={`stage-${stage.stage}`} width={STAGE_BUTTON_COLUMNS} backgroundColor={stage.isShown ? BRAND.accent : undefined}>
           {GlyphButtonView(elements, `stage-button-${stage.stage}`, stage.icon, stage.isShown ? BRAND.onAccent : stage.ink, () => toggleGuidance($, chatBar.sessionFile, 'stage', stage.stage.toLowerCase()))}
           {TipView(elements, stage.stage, stage.isCurrent ? 'the session is here' : '', BRAND.muted)}
         </Box>
@@ -112,9 +117,11 @@ function SessionNameView($: EngineInterface, elements: ElementTable, draw: ChatB
     </Button>
   )
   // The name is the one part of the line that gives way: it shrinks and is cut short, so the buttons beside it stay in view.
+  // The session list shows here only when the queue band opened it for a robot.
   return (
     <Box key="session-name" flexDirection="row" gap={1} flexShrink={1} minWidth={0}>
       <Box flexDirection="row" flexShrink={1} minWidth={0} hover={{ scope: CARD_SCOPE }}>{name}</Box>
+      {SessionListView($, elements, draw)}
     </Box>
   )
 }
@@ -197,7 +204,6 @@ function SessionButtonsView($: EngineInterface, elements: ElementTable, { chatBa
 // One chip per format group the fidelities offer, just before the action button, as on a board ticket's action bar:
 // orange while chosen in the session, green when every fidelity has a file in it already, grey otherwise; a press turns
 // it on or off in the session. The blank either side of the glyph is part of the button, so the whole chip takes the press.
-// While a press filters by a chip's group, that chip shows the busy wheel in place of its glyph.
 function FormatChipsView($: EngineInterface, elements: ElementTable, { chatBar, formats }: ChatBarDraw) {
   const { Box } = elements
   if (!formats.choices.length) return null
@@ -208,7 +214,7 @@ function FormatChipsView($: EngineInterface, elements: ElementTable, { chatBar, 
         const colour = isOn ? BRAND.onAccent : BRAND.muted
         return (
           <Box key={`format-${choice.label}`} backgroundColor={isOn ? BRAND.accent : undefined}>
-            {GlyphButtonView(elements, `format-chip-${choice.label}`, ` ${formats.filtering === choice.label ? formats.wheel : formatGlyphOf(choice.label)} `, colour, () => toggleGuidance($, chatBar.sessionFile, 'format', choice.label))}
+            {GlyphButtonView(elements, `format-chip-${choice.label}`, ` ${formatGlyphOf(choice.label)} `, colour, () => toggleGuidance($, chatBar.sessionFile, 'format', choice.label))}
             {TipView(elements, choice.label, `offered by ${choice.offered}`, BRAND.muted)}
           </Box>
         )
@@ -270,7 +276,7 @@ function RepositoryRequiredView($: EngineInterface, elements: ElementTable, draw
       </Box>
       <Button key="make-repository-button" label="Create the git repository" onPress={() => makeRepository($)} />
       <Box flexGrow={1} />
-      {draw.health.band}
+      {FailureIconView($, elements, draw.failure)}{draw.health.band}
       {draw.version.badge}
     </Box>
   )
@@ -279,7 +285,7 @@ function RepositoryRequiredView($: EngineInterface, elements: ElementTable, draw
 function LineView($: EngineInterface, elements: ElementTable, draw: ChatBarDraw) {
   const { Box, Text } = elements
   const { chatBar } = draw
-  if (!chatBar.hasSession) return <Box key="line" flexDirection="row" gap={1}><Box flexGrow={1} />{SessionNameView($, elements, draw)}{draw.health.band}{draw.version.badge}</Box>
+  if (!chatBar.hasSession) return <Box key="line" flexDirection="row" gap={1}><Box flexGrow={1} />{SessionNameView($, elements, draw)}{FailureIconView($, elements, draw.failure)}{draw.health.band}{draw.version.badge}</Box>
   if (chatBar.isPlainFolder) return RepositoryRequiredView($, elements, draw)
   return (
     <Box key="line" flexDirection="row" gap={1} alignItems="center">
@@ -289,7 +295,7 @@ function LineView($: EngineInterface, elements: ElementTable, draw: ChatBarDraw)
         <Box flexGrow={1} />
         {SessionNameView($, elements, draw)}
         {SessionButtonsView($, elements, draw)}
-        {draw.health.band}
+        {FailureIconView($, elements, draw.failure)}{draw.health.band}
         {draw.version.badge}
     </Box>
   )

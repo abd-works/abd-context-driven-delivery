@@ -9,7 +9,6 @@ Every example embeds with HashEmbeddings and keeps its vectors as ListedVectors,
 nor the FAISS library.
 """
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +36,7 @@ from harness.agent_tools.tool_call import ToolCall
 from space.session.files.session_files import NamedPathNotFoundError
 from cdd_guidance.context_setup.spec_support import HashEmbeddings, ListedVectors
 from space.session.spec_support.throwaway_project import ThrowawayProject
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 class SpecFixture:
     def __init__(self) -> None:
@@ -73,7 +73,7 @@ with description("a ContextIndex"):
 
     with context("whose embed tool is called with one segment file"):
         with before.each:
-            self._tmp = tempfile.TemporaryDirectory()
+            self._tmp = SPEC_FOLDERS.temporary()
             self._root = Path(self._tmp.name)
             fixture._root = self._root
             fixture._name = "intro-segment.md"
@@ -102,7 +102,7 @@ with description("a ContextIndex"):
 
     with context("whose embed tool is called with segments from multiple views"):
         with before.each:
-            self._tmp = tempfile.TemporaryDirectory()
+            self._tmp = SPEC_FOLDERS.temporary()
             self._root = Path(self._tmp.name)
             fixture._root = self._root
             fixture._name = "story-seg.md"
@@ -127,7 +127,7 @@ with description("a ContextIndex"):
 
     with context("whose embed tool is called with an empty segments list"):
         with before.each:
-            self._tmp = tempfile.TemporaryDirectory()
+            self._tmp = SPEC_FOLDERS.temporary()
             out = str(Path(self._tmp.name) / "rag")
             self._result = fixture._make_index().embed([], out_path=out)
 
@@ -142,7 +142,7 @@ with description("a ContextIndex"):
 
     with context("whose embed tool is called with a segment lacking front matter"):
         with before.each:
-            self._tmp = tempfile.TemporaryDirectory()
+            self._tmp = SPEC_FOLDERS.temporary()
             self._root = Path(self._tmp.name)
             fixture._root = self._root
             fixture._name = "plain.md"
@@ -186,7 +186,7 @@ with description("a ContextIndex"):
 
     with context("whose search tool is called on a populated index"):
         with before.each:
-            self._tmp = tempfile.TemporaryDirectory()
+            self._tmp = SPEC_FOLDERS.temporary()
             self._root = Path(self._tmp.name)
             fixture._root = self._root
             ci = fixture._make_index()
@@ -234,7 +234,7 @@ with description("a ContextIndex"):
 
     with context("whose search is called with top_k larger than the index"):
         with before.each:
-            self._tmp = tempfile.TemporaryDirectory()
+            self._tmp = SPEC_FOLDERS.temporary()
             self._root = Path(self._tmp.name)
             fixture._root = self._root
             fixture._name = "only.md"
@@ -257,7 +257,7 @@ with description("a ContextIndex"):
 
     with context("whose embed saved two segments into a folder that is opened again"):
         with before.each:
-            self._tmp = tempfile.TemporaryDirectory()
+            self._tmp = SPEC_FOLDERS.temporary()
             self._root = Path(self._tmp.name)
             fixture._root = self._root
             fixture._name = "story-segment.md"

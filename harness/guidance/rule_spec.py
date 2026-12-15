@@ -17,6 +17,7 @@ from harness.guidance.fixtures.sample_tool.sample_tool_host import (
     SamplePracticeGuidance,
 )
 from harness.hooks.hook_server import HookPayload
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a shared rules section containing rule bullets") as self:
@@ -91,12 +92,11 @@ with description("a shared rules section containing rule bullets") as self:
             expect(result).to(equal({}))
 
         with it("should toast the injected rules as a read-only notice"):
-            from tempfile import TemporaryDirectory
 
             notice = _REPO_ROOT / ".cursor" / "prompt-notify-toast.json"
             before = notice.read_text(encoding="utf-8") if notice.is_file() else ""
             try:
-                with TemporaryDirectory() as tmp:
+                with SPEC_FOLDERS.temporary() as tmp:
                     self.guidance.rules.inject_rules(
                         HookPayload({
                             "hook_event_name": "afterFileEdit",

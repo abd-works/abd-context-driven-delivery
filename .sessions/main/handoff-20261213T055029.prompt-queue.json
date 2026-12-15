@@ -1,0 +1,500 @@
+{
+  "is_on": false,
+  "prompts": [
+    {
+      "id": "2f5349326f11",
+      "text": "The person, word for word (2026-12-11), through /python-performance-optimization: \"create a reall performance opimiozatin plan and execute it - blazing fast is teh goal! add to graph bot  as higest prioritiy item ; all graph builder node tools patterns overlays etc tools need to be fast as F\"\n\nRead the skill first: C:\\Users\\jeffa\\.claude\\skills\\python-performance-optimization\\SKILL.md and its references/details.md. Profile before optimizing, and fix the hot paths.\n\nThis takes in card b9cd2b3b9702's remaining steps (3-5): the worker's whole-graph answer, the one-file check, the CddArchitectureOverlay re-parse, and the budget specs.\n\n**Scope.** Every CDD tool that goes through the graph:\n- graph build, load and save: graph.json is 128 MB and takes about 6 s to open;\n- graph.refresh, graph.synch and graph.batch;\n- every practice's node tools: stories, scenarios, DDD, clean engineering, UX map, thin slice;\n- the after-edit check and validate of each fidelity;\n- the overlays: CDD architecture, TDD and the others;\n- the patterns (LERN, cdd architecture; not MERN, not oss_portal);\n- ux.render_story_canvas and the canvas's graph.js;\n- board.overview, as measured alone.\n\n**Budgets, measured on this repository with the server warm:**\n- a node edit, every format written: under 100 ms;\n- the first edit after a start: under 2 s;\n- a one-file after-edit check: under 300 ms;\n- validate of one fidelity: under 2 s;\n- graph.refresh of one file: under 300 ms;\n- loading the graph at start: under 3 s;\n- an overlay's refresh after one file changes: under 100 ms;\n- board.overview: under 100 ms.\n\n**Plan.**\n1. Profile every path with cProfile and py-spy, using a scratch copy and its own throwaway CDD_HOME, never the live .sessions/main. Write a table to .sessions/main/performance-plan-20261211.md: path, its top functions by cumulative time, its time now, its budget, and the planned fix.\n2. Fix the structural causes first, test-first:\n   - the worker answers only changes;\n   - every reading and overlay keeps its parsed facts per file, by mtime and size, and re-reads only changed files;\n   - rules and checks run only over what a changed file reaches;\n   - graph.json loads and saves fast, through a faster format or a lazy, per-file load;\n   - nothing reads a whole large file (the 28 MB violation history, change-log.jsonl) on every call.\n3. Then fix the remaining hot functions by profile: data structures, repeated walks, copies, and regexes compiled in loops.\n4. Write a heavy spec holding each budget, then rerun the table, before and after, colour-coded better or worse.\n5. Commit --only and push each fix. Report when every budget holds, or with what still overruns and why.",
+      "steps": [
+        {
+          "text": "The story map edited by hand (20-23 s): read again only what the edit touched. ROBOT 16 FOUND (handed off at half context, nothing committed): clone C:/g2f5 pulled to main a41e8d7df; its graph built again from main's code in 167 s (build.py). Baseline at ceb0857e6: a description added by hand 22.9 s, a story renamed 21.3 s, put back 19.9 s; the put-back already differs from the whole build by 82 records (CE missing_links on stories.md, two stories' facts, CE delete-unused-classes), so 82 is the baseline to compare with. CAUSE: the map's refresh names only story-map.md and thin-slice.md (StoriesReadAgain._files_with_maps is right), but StoriesReading._with_the_maps_story_files then reads every held story file again (158 story tests and every scenarios markdown), and every scenario loses its edge from the dropped story, so its file is 'unlinked' and RelinkedSteps relinks all 8,016 steps (StoryLinks 11.8 s profiled). Profiled: _take_stories_only_code_holds 10 s (same_story O(n x m), 144k calls), _take_story_test 6.9 s, markdown _attach_markdown 5.2 s, record 5.5 s, link 11.8 s, check 4.2 s, TDD overlay 2.8 s. PROTOTYPE (scratchpad g16/proto.py, monkeypatch, run with PROTO=1 ./run.sh hand.py story_described back KEYS=1): (1) a hook before GraphBuild._forget asks the Stories reading whether the refresh is 'the map alone' (every named file a markdown map or thin slice, no story moved, no unplaced story added) and snapshots the held Epic/SubEpic/Story nodes' facts; (2) StoriesReading.carries_edges true only then, linked_from_child_kinds = scenarios, examples, background, invokes, shownOn, uses, decomposedInto, delivers, retires; (3) _with_the_maps_story_files returns the edited files alone; _story_maps reads each map with opened_from (map and thin slice, no scenarios); (4) after record, carry_edges() at once, then copy the parts' facts from the snapshot (headed_in, child_count, scenario_count, notes, front_matter, tier, real_resources, stubbed_boundaries, term_targets). Result 22.9 s -> 8.2-8.6 s, put back 5.3-5.7 s. STILL WRONG: 1,252 conforms-to-schema violations of the whole build vanish (Example 'has no retrievedUsing relationship', bdd Spec 'has no descriptions relationship'): the led edges put those Examples and Specs in the rule reach and the rule passes there; decide which is right (whole build or a fresh check) before shipping. Next: the hook as a PracticeReading method called in GraphBuild._carry_out before _forget (graph_build.py, Graph's), the rest in stories/model (graph_reading.py, project_story_files.py, stories_read_again.py), test-first in story_map_edits_spec / graph_incremental heavy; then the same_story index for the slow path.",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A story added, moved or given another actor or kind, then a story's and an epic's rename: draw and read back only the top epic the edit is in",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The one-file check and the warm refresh: the copied-block measures, compared facts and TDD overlay take the names of the files the refresh read",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The background warm after a start (34 s against 27-29 s): what made it slower; an overlay's refresh and validate timed through the worker",
+          "state": "pending"
+        },
+        {
+          "text": "Budget specs tightened to what is now true, the plan's section written with before and after, and the report",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person (2026-12-13) asked whether memory hogs and leaks are checked, and agreed to add it here. In the same profiling runs, record each path's peak memory (tracemalloc, and the process's working set) beside its time; give each path a memory budget; find graphs, nodes or parsed files kept after a refresh or an edit that should have been let go; add each to the plan's table and fix the large ones test-first, with a heavy spec holding the budget. ROBOT 16 STARTED: g16/mem.py measures working set, peak and private bytes (ctypes GetProcessMemoryInfo; psutil is not installed) and, with MEM=trace, tracemalloc's peak and kept; base.py prints them around each refresh. Numbers so far on C:/g2f5: graph opened from its saved file 2.5-2.8 s, working set 900 MB, peak 1,209 MB; a hand edit of the story map +230 to +300 MB (1,038 -> 1,338 MB), put back +85 MB, peak 1,446 MB; the prototype +230 MB, peak 1,383 MB. Caution: base.py calls gc.freeze() after each refresh as the server does, so garbage left then is never collected; measure retention with a run that does not freeze before calling it a leak.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "Make every graph, node, pattern and overlay tool blazing fast, by a measured plan carried out end to end",
+      "is_open": true
+    },
+    {
+      "id": "8cb4fcca706d",
+      "text": "Found by the lead (2026-12-13 00:40): while Reading ran story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/write_node_edit_to_markdown_story.test.py (started 00:33), 46 python processes ran 'python -m harness.graph.graph_worker --kept', about 2.6 GB of working set: 26 children of the story_test process and 22 of venv launchers started 00:33-00:34, so about 13 kept workers for one run. Each example appears to start a kept worker that is not stopped when the example ends. Reproduce: run the story test with a throwaway CDD_HOME and count the graph_worker --kept processes during and after it (Get-CimInstance Win32_Process). Find what starts each worker (harness/graph/graph_build.py stop_worker and its callers) and why it is not stopped, fix it test-first, and hold it in a heavy spec: after a run of examples and after a server stop, no kept worker is left, and at most one runs per graph at a time.",
+      "steps": [
+        {
+          "text": "Reproduce: count the kept workers during and after the story test run, and find what starts each",
+          "state": "pending"
+        },
+        {
+          "text": "Fix test-first so each example's or session's kept worker stops when it ends",
+          "state": "pending"
+        },
+        {
+          "text": "Heavy spec: no kept worker left after a run or a server stop; commit --only, push, report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "A story test run leaves no kept graph workers running"
+    },
+    {
+      "id": "11a3bfc23838",
+      "text": "Found by the Board robot (card 7986289f7ca4). The board app's validation report panel shows no rule from a saved graph. Server tier space/kanban/app tests/kanban/files-and-reports files_and_reports.behavior.server.spec.ts fails 2 of 5 at HEAD and also at dc4dd3168: 'should list each rule the report names with its violations': AssertionError: expected [] to deeply equal [ 'verb-noun-format' ]; 'should give a violation the line it failed on': AssertionError: expected +0 to deeply equal 6. The fixture's report is the saved graph STORY_MAP_GRAPH (version 8) in space/kanban/app/test-utils/fixture-repo.ts. The same cause fails 15 Playwright examples: [e2e-tier] the two 'with validation reports saved for a fidelity' examples; [story-actions] story-actions.spec.ts:299, :306, :316, :326, :387; [story-ui] read-violations-in-the-violations-window.story.ui.spec.ts:25 and all 8 of act-on-violations-in-the-violations-window.story.ui.spec.ts. Find where the report is read from the saved graph (the saved format and its reader in harness/graph, or the report tool the panel calls), say which commit broke it, and fix it test-first from the server tier; then run the three Playwright projects' report examples (npx playwright test --project=e2e-tier --project=story-actions --project=story-ui, on its own port and fixture) and say what passes.",
+      "steps": [
+        {
+          "text": "Reproduce the server tier failure and find where the report is read from the saved graph: reproduced 2 of 5. space/kanban/report.py report() reads the saved graph with SavedGraph (harness/graph/saved_graph.py); the fixture's graph is shape 8, the reader wants SAVED_SHAPE_VERSION 12, so SavedGraphOutdated gives no rules and the report says out of date. The board and the reader are right; the fixture is stale.",
+          "state": "done"
+        },
+        {
+          "text": "Find the commit that broke it: 0d98d420f (2026-12-11, shape 9) moved the three Python saved-graph fixtures but not the board's TS fixture, which hard-codes version 8; fff472ddd, 5bde807d9 and 2bba23fd6 moved it on to 12.",
+          "state": "done"
+        },
+        {
+          "text": "Fix it test-first from the server tier: done in 73ccccc00. fixture-repo.ts savedGraph() reads SAVED_SHAPE_VERSION from harness/graph/saved_graph.py; act-on-violations story UI spec and side-panel-client.spec use it. Server spec 5/5, side-panel-client 35/35, tsc clean.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the three Playwright projects' report examples on their own port (8891) and fixture (C:\\cbs11): 17 of 17 pass (e2e-tier 3, story-actions 5, story-ui 9).",
+          "state": "done"
+        },
+        {
+          "text": "Commit and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "A saved validation report lists its rules and their lines again (board app report panel empty)"
+    },
+    {
+      "id": "e813a4656eb7",
+      "text": "Found by the Board robot (card 7986289f7ca4), failing at HEAD and at dc4dd3168: story_tests/author-story-maps/build-expand-rearrange-and-plan-story-map/add-remove-and-rename-map-nodes.story.ui.spec.ts:135 'A delete the story map file refuses': Timed out 8000ms waiting for expect(locator).toBeVisible() ... waiting for locator('.story-card').filter({ has: locator('.story-name-input').filter({ hasText: /^View Book$/ }) }).first(). The story 'View Book' never shows in the Story UI. Find whether the graph or the Story UI drops it, fix it test-first, and run the spec.",
+      "steps": [
+        {
+          "text": "Reproduce add-remove-and-rename-map-nodes.story.ui.spec.ts:135 on its own port (8892) and a fixture under the scratchpad: fails as reported; passes when the test waits 3 s more.",
+          "state": "done"
+        },
+        {
+          "text": "Find whether the graph or the Story UI drops 'View Book': neither. The cdd server refuses story.remove correctly (502 EditNotSaved, graph and file keep View Book; checked in Python too) and the Story UI puts View Book back once the refusal arrives. The refusal is slow: harness/process/file_swap.py FileSwap.swap_in retries a PermissionError for SWAP_SECONDS=5 s, and a read-only story map refuses os.replace every time. Broken by 98250efaf (2026-12-10). Also: 'Then the Story UI shows the failed save' passed before the 502 arrived, so failureShown matched something else first (reported to the lead).",
+          "state": "done"
+        },
+        {
+          "text": "Fix it test-first in harness/process: cba86dd49, FileSwap.swap_in raises at once for a target marked read-only; file_swap_spec read-only example red at 5.0 s, then 14/14.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the spec, remove the temporary logging, commit and report: story UI spec 12/12, temporary logging removed, spec file as committed.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "The Story UI shows a story the story map holds (add-remove-and-rename-map-nodes :135)"
+    },
+    {
+      "id": "70cf48280cc1",
+      "text": "Found by the Graph robot (2026-12-12): cdd_guidance/practices/tdd/rules/coverage_rules_spec.py fails 2 of 26, both 'walk the spec's code again' examples: \"expected: [] to equal ['cart_spec.py']\". The same 2 fail at 2bba23fd6, before this card's latest work. Likely cause: the spec counts walks by patching CodeFile.members_called_in, which the test-file walk may no longer call; the sibling examples checking reached operations pass. Find which: if the walk is no longer done, the examples must observe the walk where it now happens (not a patched private); if the walk should happen and doesn't, fix the code. Test-first; run the spec.",
+      "steps": [
+        {
+          "text": "Run coverage_rules_spec.py and reproduce the 2 failing 'walk the spec's code again' examples: reproduced, expected [] to equal ['cart_spec.py']",
+          "state": "done"
+        },
+        {
+          "text": "Find where the test-file walk now happens on refresh: TestFileCalls.called (tdd/graph_overlay.py) walks with CodeFile.reach_of since 5bde807d9, no longer members_called_in, so the walk still happens and the spec's patch no longer sees it",
+          "state": "done"
+        },
+        {
+          "text": "Fix the spec: observe the walk at CodeFile.reach_of, the operation the walk calls; the 'walk no spec's code again' example still holds. No production change",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run coverage_rules_spec.py (26 of 26), commit 5bfa6fefc",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "coverage_rules_spec's two 'walk the spec's code again' examples fail (already at 2bba23fd6)"
+    },
+    {
+      "id": "7c08e35f88b9",
+      "text": "Found by Graph robot 11 at 31b44217b. The story test write_node_edit_to_markdown fails 8 of 160 at HEAD, with and without robot 11's changes: a held Parameter's description is None where the node read again from the file has ''. It looks like Clean Engineering's model reading. Reproduce: PYTHONUTF8=1 PYTHONPATH=cdd_guidance/practices/stories/templates/py .venv/Scripts/python -m story_test on the write_node_edit_to_markdown story test file (find it under story_tests/). Find which side is wrong, fix it test-first, and make all 160 pass.",
+      "steps": [
+        {
+          "text": "Run write_node_edit_to_markdown story test: reproduced 8 of 160 failing, all Clean Engineering class model scenarios; a held Parameter's get_fact('description') None, read again ''",
+          "state": "done"
+        },
+        {
+          "text": "Find which side is wrong: the held side. A Parameter has no direct edge (hasParameter is a relationship), so Node.get_fact fell back to _parent: the parser's parent on a fresh read, none once the explorer tree lets the node go or for a node held from a saved graph or worker answer. Broke at bf3ba0f39 (#203); bf3ba0f39~1 passes. Bug in harness/graph Node.get_fact, not Clean Engineering's reading",
+          "state": "done"
+        },
+        {
+          "text": "Fix test-first in harness/graph: graph_spec examples (red at HEAD), then EdgeIndex.belongs_to: direct parent, else the node of its own file an offered edge leads from; get_fact walks it before _parent. A get_fact without any _parent fallback broke operation_checks' long getter example, so _parent stays last",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Story test 160 of 160; graph_spec 233, edge_index 23, edge 19, operation_checks 15, ce_rules 98; commit 6666a3fdd",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A held Parameter's description matches the one read again"
+    },
+    {
+      "id": "02de9f06659d",
+      "text": "Found by the Panel robot at e482d3cb5. In the Story UI, double-click a story card's header and type a new name; rename that story in story-map.md by hand; press Enter before the page's next two-second read. The rename call answers 200, the markdown badge is red with 1, and the status text says 'saved', though the file does not hold the edit. Cause: PersistentNode._waiting (harness/graph/persistent_node.py:1265) raises EditWaitsInChangeLog only for a chat and answers the Story UI normally, so the page's 'waits in the change log: click its format's badge to write it' is never shown; story-map-client.spec.tsx about line 1481 passes on an answer the server no longer gives. 5bc27c4ac chose to show the wait by the badge, not to say 'saved'. Make the status say the edit waits, keeping the edit in the log and the badge as they are. Second fault, same path: clicking the red badge while the conflict is still there changes its tooltip to 'markdown could not write change 1 ... no StoryNode ...', which no longer says the file was changed by hand or that putting the old name back clears it. Make it say so. Hold both in switch-format-on-and-synch-it.story.ui_e2e_spec.py and make the stubbed page spec answer as the server does.",
+      "steps": [
+        {
+          "text": "The status says the edit waits, test-first",
+          "state": "pending"
+        },
+        {
+          "text": "The badge's tooltip keeps saying what clears the conflict",
+          "state": "pending"
+        },
+        {
+          "text": "Run the browser spec and the page spec, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "The Story UI says saved while an edit waits on a conflict"
+    },
+    {
+      "id": "109d678065c5",
+      "text": "Found by Graph robot 15 and confirmed by the lead at 9fd7bb7bd: harness/graph/kept_scans_spec.py fails on main, with or without 5a09b3886. Each failure: 'Failure/Error: harness/graph/kept_scans_spec.py self.scanned.leave()' then \"AttributeError: 'ExecutionContext' object has no attribute 'scanned'\". The spec came with 411076401 (2026-12-12, the TDD overlay and the project's ways of reaching code take a scan's files from the last scan). Reproduce: run the spec alone with PYTHONUTF8=1 and a throwaway CDD_HOME. Find whether a before hook that sets self.scanned fails or never runs, fix the spec or the code it shows to be wrong, and make every example pass.",
+      "steps": [
+        {
+          "text": "Find why self.scanned is never set",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it and run the spec",
+          "state": "pending"
+        },
+        {
+          "text": "Commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "The kept-scans spec fails every example on main"
+    },
+    {
+      "id": "26568a7db1db",
+      "text": "The person, word for word (2026-12-13): \"we should aslo valdiate we arent creating temp files foldoers and leaving them eithert intests ort produitrcion , and ta worm tree files etc get cleanred up we are currently killing drive space\" and \"YES we need to fix code /a gents / whatev to sopt leavinf al lrtias twnmp  shuit around\".\n\nMeasured by the lead at 00:45: C: has 18 GB free. The user temp folder (%TEMP%) holds about 60,000 folders: by name about 1,850 tmp.*, 1,490 tmp*, 1,260 session-board*, 1,090 render-beside*, 980 cdd-p*, 560 render-board*, 500 refund-order*, 380 tmp<n>, 330 board-title*, 120 json-file*, 100 claude-config*, plus about 52,000 with names of random letters. At the drive's root: robot clones C:\\g2f5 (2.2 GB) and C:\\g2c (460 MB), and Playwright fixture folders C:\\cbs11 and C:\\cbs12. Also check worktrees (git worktree list, .git/worktrees, C:\\w*), .sessions/*/.context/checked-graphs, and cdd-check-one-file-* folders.\n\nFor each kind: find the code that makes it (spec helper, story test harness, Playwright global setup, server code, robot habit), make it remove what it made (an after hook, a context manager, a finally, or the server's own cleanup on stop), and hold it in a spec that runs it and finds nothing left. Code in harness/graph goes to the lead for Graph, code in space/kanban/app to the lead for Board: write their failing case and send it, don't change it. Do not delete existing leftovers yourself: list them by kind, count and size for the person, with the one PowerShell command that removes each kind, since a folder in use by another chat would break its run.",
+      "steps": [
+        {
+          "text": "Inventory the leftovers by kind and find their makers. Found: %TEMP% 74,000 entries, nearly all from spec files run OUTSIDE scripts/test.ps1 (which since 7db3defa2 points TEMP/TMP at a cdd-run-* folder and removes it): 64,500 tmpXXXXXXXX (mkdtemp() with no prefix; 70% prompt-queue specs), 1,850 tmp.XXXXXXXXXX (the brief's own `CDD_HOME=$(mktemp -d)` habit), and the prefixed spec folders (cdd-p throwaway projects 590 MB, render-*, session-board, board-title, ...). Production makers (session probe, guidance probe, install set-aside, document graph) remove theirs; Graph's answers/build folders already sweep by owner pid (graph_temp_folders.py). Robot habits: scratchpad worktrees and clones (Temp/claude/s 7.6 GB), cdd-bc-*/cdd-rt-* graph copies (2.1 GB), C:\\g2f5, C:\\t, C:\\tmp. Board: Playwright fixture root at the drive's root (C:\\cbs, and C:\\cbs11, cbs12, zipfx from BOARD_FIXTURE_ROOT) is never removed by globalTeardown. .git/worktrees: 68 admin folders with no gitdir (5 KB each, git worktree prune clears them)",
+          "state": "done"
+        },
+        {
+          "text": "Give scripts/test.ps1 a -Path for named spec and story test files, run in the same throwaway run folder it removes, and list per batch what a spec left in its temporary folder; held by scripts/test_ps1_heavy_spec.py (a planted spec that leaves a folder: the run lists it and nothing is left)",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Robot habit: the project robot brief and AGENTS.md run one spec through test.ps1 -Path, never CDD_HOME=$(mktemp -d), and a robot removes the scratch worktrees, clones and graph copies it made when its card ends",
+          "state": "pending"
+        },
+        {
+          "text": "Write the failing case for the Board's Playwright fixture root (space/kanban/app) and send it to the lead; Graph needs none (already sweeps)",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Report: leftovers by kind, count and size, with one PowerShell command per kind for the person",
+          "state": "pending"
+        }
+      ],
+      "robot": "Cleanup",
+      "title": "Nothing CDD runs or tests leaves temp folders, clones or worktrees behind"
+    },
+    {
+      "id": "f2b2db7458cd",
+      "text": "The person, word for word (2026-12-13): \"also the botrs are suppoed to be creating ahndoffs when gettingpast 50 %handoff and the lead is siuppsoed to do te saame thing eg handoff- new chat- transger  and staet\".\n\nThe robots' rule is now in .cdd/global-robot-brief.md (section Handing off before your context fills). Add the lead's to the queue's standing instructions for the lead (the text the prompt queue's hook gives this chat, in tools/prompt_queue): once the lead's context is past half full, it writes a handoff (session.write_handoff) with the queue saved beside it, the person opens a new chat that takes it up, loads the queue and its robots from the handoff file (queue.load_from_file), and starts the robots on their cards from the step each stands at. Find whether the queue or the band can tell how full a chat's context is (the transcript's token counts) and say so to the lead at the half mark, so the lead does not have to guess. Test-first in tools/prompt_queue's specs.",
+      "steps": [
+        {
+          "text": "Read where the queue writes the lead's standing instructions and how a handoff saves and loads the queue",
+          "state": "pending"
+        },
+        {
+          "text": "Find whether the queue can read a chat's context use, and warn the lead at the half mark",
+          "state": "pending"
+        },
+        {
+          "text": "Add the lead's hand-off rule and the warning, test-first",
+          "state": "pending"
+        },
+        {
+          "text": "Commit --only, push, report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "The lead and its robots hand off once their context is past half full"
+    },
+    {
+      "id": "9ceed8d7cc49",
+      "text": "Found by Board on card e813a4656eb7 (commit cba86dd49): in story_tests/author-story-maps/build-expand-rearrange-and-plan-story-map/add-remove-and-rename-map-nodes.story.ui.spec.ts:135, the step \"Then the Story UI shows the failed save\" passed before the server's 502 arrived. Its locator failureShown ('.edit-failure, .format-badge.failed') matched something else first, probably a format badge already marked failed, so the step can pass when no failed save is shown. Reproduce by holding the 502 back (or answering 200) and checking that the step still passes; make the step look for the failed save of this edit alone, see it fail on a success, then pass on the refusal. Check the other Story UI specs that use failureShown the same way.",
+      "steps": [
+        {
+          "text": "Reproduce: make the remove answer 200 (or hold the 502) and see 'Then the Story UI shows the failed save' still pass. Known from e813a4656eb7: failureShown is page.locator('.edit-failure, .format-badge.failed') in space/kanban/app/tests/story-ui.ts:159; in :135 it matched before the 502 arrived (the page still said 'saving…'). To see what matched, log the matched element's outerHTML in the step. Run with BOARD_SURFACE_PORT of your own, BOARD_SURFACE_TMP and BOARD_FIXTURE_ROOT under the scratchpad (this spec's paths fit; 12/12 ran there), from space/kanban/app: npx playwright test --project=story-ui add-remove-and-rename-map-nodes.story.ui.spec.ts:135",
+          "state": "pending"
+        },
+        {
+          "text": "Make the step look for the failed save of this edit alone (the .edit-failure naming story.remove / View Book, not any failed format badge); see it fail on a success, then pass on the refusal",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Check the other Story UI specs that use failureShown the same way (grep failureShown in story_tests and space/kanban/app/tests) and fix each alike",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the changed specs, remove scratch folders, commit and report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Board",
+      "title": "The Story UI's failed-save step passes only on a failed save"
+    },
+    {
+      "id": "987711de48dd",
+      "text": "Found by Reading on card 7c08e35f88b9 (commit 6666a3fdd): in node_edit_examples' CLASS_MODEL_TEXT, the '+ append(change: NodeChange): NodeChange' and '+ position: int' lines of a class card with no '----' divider are not read as members; ChangeLog's only child is '_write'. Find in Clean Engineering's class model markdown reading whether a card without a divider is meant to hold members (check the template and clean-engineering-model rules), and if so read them, test-first, with an example in the reading's own spec.",
+      "steps": [
+        {
+          "text": "Find whether a class card with no '----' divider is meant to hold members. Found: NOT meant by the notation. The class-model template (templates/class-model.md) and ClassCard's doc (model/markdown/class_card.py#L109) put the language and the constructor line ('+ ClassName(...)') above '------', and every member below it; clean_engineering.md (lines 225-234) says members sit under the card's language and gather under '------'. CDD's own writer always writes '------'. But the reading misreads such a card without a word: ClassCard.read_into splits on '------' (L128), so the whole card is the head. _read_head (L143-164) treats every line matching _SIGNATURE (L395, which includes '+ anything' and '- _name(') as the constructor line and keeps only the LAST one. So in CLASS_MODEL_TEXT, '- _write(change: NodeChange): None' is read as ChangeLog's constructor, and '+ append(...)' and NodeChange's '+ position: int' are dropped (the latter is no operation, so _operation_in gives none).",
+          "state": "done"
+        },
+        {
+          "text": "Decide with the lead: (a) fix the fixture node_edit_examples.CLASS_MODEL_TEXT to the template (a '------' line above the members), which changes the written lines several write_node_edit_to_markdown scenarios expect; (b) make ClassCard read signature lines above a missing '------' that do not name the class as members; or (c) take as the constructor only a signature named after the class, and report a card whose members stand above '------' as a violation, never dropping them silently (errors-out-of-existence). Then write the failing example in model/markdown/markdown_class_model_round_trip_spec.py or class_headings_spec.py first",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the reading's spec and the write_node_edit_to_markdown story test, commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Reading",
+      "title": "A class card with no divider line still has its members read"
+    }
+  ],
+  "themes": {
+    "Analyst": "Root causes and themes of the design canvas issues, and the UX mockup tooling and guidance fixes that remove them: ux.md, the mockup fidelity, the UX rules and validate checks, the render and the UX map writers",
+    "Mockup": "The one robot rebuilding the design canvas: GuidancePage.dc.html and its views, the UX map ux.json through node tools, the render and publishing",
+    "lead": "Small fixes the lead does itself: test text out of step with the code, one-line repairs",
+    "Server": "The cdd server's lane: harness/mcp front door, servers behind it, restarts and their logs",
+    "Reading": "How fast a practice reads a refresh: each practice's own reading code re-reads only what a refreshed file reaches (TDD overlay, Stories StoryLinks, Clean Engineering CodeRead and code-use rules)",
+    "Graph": "The knowledge graph's reading and freshness: harness/graph and the graph-reading code the practices share, node ids and the links a write keeps",
+    "Panel": "The prompt queue panel's comment and review management: specified through the practices (story map, scenarios, model, UX) before any code. Paused: the person starts it.",
+    "UX": "The UX map's node tools and the formats they write: screens, controls, interactions and their links to stories, scenarios and steps.",
+    "Board": "The board app and Story UI pages (space/kanban/app): the validation report panel and the Story UI's story cards; changes in harness/graph go to the lead for Graph",
+    "Cleanup": "Leaving nothing behind: temp folders, clones, fixture copies and worktrees that specs, story tests, Playwright runs and the cdd server make, outside harness/graph and space/kanban/app (those go to Graph and Board through the lead)",
+    "Queue": "The prompt queue's own rules for the lead and robots (tools/prompt_queue): hand-out, hand-off and the instructions the queue gives each chat"
+  },
+  "kinds": {
+    "Mockup": "strategic",
+    "Server": "strategic",
+    "Reading": "strategic",
+    "Analyst": "strategic",
+    "Graph": "strategic",
+    "Panel": "strategic",
+    "Board": "strategic",
+    "UX": "strategic",
+    "Cleanup": "strategic",
+    "Queue": "strategic"
+  },
+  "handed_off": {
+    "handoff": "handoff-20261213T055029.md",
+    "cards": [
+      "2f5349326f11",
+      "8cb4fcca706d",
+      "11a3bfc23838",
+      "e813a4656eb7",
+      "70cf48280cc1",
+      "7c08e35f88b9",
+      "02de9f06659d",
+      "109d678065c5",
+      "26568a7db1db",
+      "f2b2db7458cd",
+      "9ceed8d7cc49",
+      "987711de48dd"
+    ]
+  },
+  "handoffs": [
+    "handoff-20261213T055029.md"
+  ]
+}

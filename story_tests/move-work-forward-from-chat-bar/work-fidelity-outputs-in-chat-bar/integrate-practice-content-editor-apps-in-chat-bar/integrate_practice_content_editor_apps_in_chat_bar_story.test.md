@@ -19,7 +19,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 - ++story map++ — a Stories file read as epics, sub-epics, stories and scenarios ([StoryMap](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).
 - ++chosen formats++ — the formats kept for a fidelity in the session, which the chat bar's chips and the Story UI's toggles both change ([FidelitySessionOutput.chosen_formats](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended)).
 - ++design view++ — the Claude Design link recorded for the latest version of the session's design canvas ([PracticeSessionOutput.design_view](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practicesessionoutput-extended)).
-- ++practice root++ — the folder a session names for one of its enabled practices ([PracticeGuidance.session_root](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
+- ++practice folder++ — the folder one of a session's enabled practices writes in, as the repository's `.context/config.json` names it or by the practice's default ([PracticeGuidance.session_folders](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
 - ++violation++ — a rule a node in the latest graph breaks, with its file and the lines it covers.
 
 > In steps: ++example++ names a row of a table below; ${field} is a column of the scenario's Examples.
@@ -42,9 +42,9 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 | ++not running++ | not running | launches it, opens it in the side panel |
 | ++running++ | running :{port} | opens it in the side panel |
 
-### sessions ([Session](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_root](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
+### sessions ([Session](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_folders](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
 
-| session | practices enabled | practice roots | stories it names |
+| session | practices enabled | practice folders | stories it names |
 | --- | --- | --- | --- |
 | ++checkout-flow++ | Stories, UX, Clean Engineering | harness/.context/stories, harness/.context/ux, harness/.context | Open Story UI Side Panel From Chat Bar, Open Kanban Side Panel From Chat Bar |
 | ++billing-report++ | Stories, DDD | billing/.context/stories, billing/.context | Report Billing By Month |

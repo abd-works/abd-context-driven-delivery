@@ -123,8 +123,11 @@ class PythonFunctionBody(MeasuredBody):
     def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: OwnClass | None) -> None:
         self._node = node
         self._owner = owner
+        # Every node of its tree, walked once for all that is measured: walking it again for each took two thirds of
+        # reading a file.
+        self._walked = list(ast.walk(node))
         # The objects it builds and reads, a part it makes once.
-        self.collaborators = FunctionCollaborators(node, owner)
+        self.collaborators = FunctionCollaborators(node, owner, self._walked)
 
     def control_flow_depth(self) -> int:
         return self._deepest_block(self._node.body, 0)
@@ -140,17 +143,32 @@ class PythonFunctionBody(MeasuredBody):
         return isinstance(decorator, ast.Name) and decorator.id == name
 
     def parameters(self) -> list[str]:
-        """Each parameter as `name: type`, without the receiver Python hands a method first: `self`, or the class as
-        `cls` in a classmethod, `__new__`, `__init_subclass__`, or a metaclass's operations. A static method and a
-        module function have none."""
+        """Each parameter as `name: type = default`, its type and its default when it writes them, without the receiver
+        Python hands a method first: `self`, or the class as `cls` in a classmethod, `__new__`, `__init_subclass__`, or a
+        metaclass's operations. A static method and a module function have none."""
+        defaults = self._defaults()
+        written = [f"{arg.arg}: {ast.unparse(arg.annotation)}" if arg.annotation is not None else arg.arg for arg in self._parameter_arguments()]
+        return [f"{each} = {ast.unparse(defaults[arg.arg])}" if arg.arg in defaults else each for each, arg in zip(written, self._parameter_arguments())]
+
+    def _defaults(self) -> dict[str, ast.expr]:
+        """The default of each parameter that has one, by its name: Python lines its positional defaults up with its
+        last positional parameters, and gives each keyword-only parameter its own, none where it has none."""
+        arguments = self._node.args
+        positional = [*arguments.posonlyargs, *arguments.args]
+        given = dict(zip((arg.arg for arg in positional[len(positional) - len(arguments.defaults):]), arguments.defaults))
+        given.update((arg.arg, default) for arg, default in zip(arguments.kwonlyargs, arguments.kw_defaults) if default is not None)
+        return given
+
+    def parameter_lines(self) -> list[int]:
+        """The line each parameter is written on, in the order ``parameters`` gives them: its type's line when it has
+        one, which a signature over several lines writes apart from the function's first."""
+        return [(arg.annotation or arg).lineno for arg in self._parameter_arguments()]
+
+    def _parameter_arguments(self) -> list[ast.arg]:
         arguments = [*self._node.args.posonlyargs, *self._node.args.args]
         if self._receives_itself() and arguments:
             arguments = arguments[1:]
-        return [
-            f"{arg.arg}: {ast.unparse(arg.annotation)}" if arg.annotation is not None else arg.arg
-            for arg in [*arguments, *self._node.args.kwonlyargs]
-            if arg.arg != "self"
-        ]
+        return [arg for arg in [*arguments, *self._node.args.kwonlyargs] if arg.arg != "self"]
 
     def _receives_itself(self) -> bool:
         """True for a method Python calls with its object or its class as the first argument."""
@@ -159,7 +177,7 @@ class PythonFunctionBody(MeasuredBody):
     def callees(self) -> list[str]:
         """The name of each function or member the function calls, in the order the tree holds them; a member called
         on a class it names is written with that class, `Book.is_in_stock`, as a brace language's is."""
-        called = [child.func for child in ast.walk(self._node) if isinstance(child, ast.Call)]
+        called = [child.func for child in self._walked if isinstance(child, ast.Call)]
         return [self._callee_name(func) for func in called if isinstance(func, (ast.Name, ast.Attribute))]
 
     def _callee_name(self, func: ast.Name | ast.Attribute) -> str:
@@ -194,17 +212,17 @@ class PythonFunctionBody(MeasuredBody):
 
     def unreadable_read_as_empty(self) -> str:
         """The failure to parse or decode that an ``except`` clause of the function answers with an empty value."""
-        tries = [child for child in ast.walk(self._node) if isinstance(child, ast.Try)]
+        tries = [child for child in self._walked if isinstance(child, ast.Try)]
         found = (CatchClause(handler).unreadable_read_as_empty(tried) for tried in tries for handler in tried.handlers)
         return next((caught for caught in found if caught), "")
 
     def _catch_clauses(self) -> list["CatchClause"]:
-        return [CatchClause(child) for child in ast.walk(self._node) if isinstance(child, ast.ExceptHandler)]
+        return [CatchClause(child) for child in self._walked if isinstance(child, ast.ExceptHandler)]
 
     def unnamed_numbers(self) -> list[str]:
         return [
             str(child.value)
-            for child in ast.walk(self._node)
+            for child in self._walked
             if isinstance(child, ast.Constant)
             and isinstance(child.value, (int, float))
             and not isinstance(child.value, bool)
@@ -219,7 +237,7 @@ class PythonFunctionBody(MeasuredBody):
         if self._node.args.vararg is not None:
             packed[self._node.args.vararg.arg] = 1
             names.add(self._node.args.vararg.arg)
-        for child in ast.walk(self._node):
+        for child in self._walked:
             if not isinstance(child, ast.Assign) or not isinstance(child.value, ast.Name) or child.value.id not in names:
                 continue
             for target in child.targets:
@@ -249,22 +267,23 @@ class FunctionCollaborators:
     builds that a caller cannot hand it, and whether it reads another object's private state. It holds the objects of
     its own class the function reads, since privacy in Python is per class."""
 
-    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: OwnClass | None) -> None:
+    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: OwnClass | None, walked: list[ast.AST]) -> None:
         self._node = node
-        self._own = OwnObjects(node, owner)
+        self._walked = walked
+        self._own = OwnObjects(node, owner, walked)
 
     def reaches_peer_private(self) -> bool:
         """True when the function reads a ``_`` member of another object, as ``SpanCollaborators.reaches_peer_private``
         reads a brace-language body: not of itself (``self``, or its class in a classmethod), not of another object of its own
         class (privacy in Python is per class), not a member its own class declares, not a dunder, not the repository a
         peer is wired to, and not a field it copies into the same field of this object."""
-        own = OWN_RECEIVERS | OWN_CLASS_RECEIVERS | self._own.names()
+        read = [child for child in self._walked if isinstance(child, ast.Attribute) and child.attr.startswith("_") and isinstance(child.value, ast.Name)]
+        if not read:
+            return False
+        own = OWN_RECEIVERS | OWN_CLASS_RECEIVERS | self._own.names() | self._standard_modules()
         members = self._own.members()
-        modules = self._standard_modules()
-        for child in ast.walk(self._node):
-            if not (isinstance(child, ast.Attribute) and isinstance(child.value, ast.Name)):
-                continue
-            if child.value.id in own | modules or not child.attr.startswith("_") or is_dunder(child.attr) or child.attr in members:
+        for child in read:
+            if child.value.id in own or is_dunder(child.attr) or child.attr in members:
                 continue
             if child.attr.lstrip("_") in WIRED_PEER_FIELDS or self._copies_same_field(child.value.id, child.attr):
                 continue
@@ -276,7 +295,7 @@ class FunctionCollaborators:
         function a standard module documents is a function of that module, not state another object keeps. A parameter
         or a local of the same name is an object, not the module."""
         bound = {arg.arg for arg in ast.walk(self._node.args) if isinstance(arg, ast.arg)}
-        bound |= {child.id for child in ast.walk(self._node) if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Store)}
+        bound |= {child.id for child in self._walked if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Store)}
         return frozenset(_STANDARD_MODULES - bound)
 
     def built(self) -> list[tuple[str, int]]:
@@ -285,7 +304,7 @@ class FunctionCollaborators:
 
     def _copies_same_field(self, param_name: str, attr: str) -> bool:
         field = attr.lstrip("_")
-        for child in ast.walk(self._node):
+        for child in self._walked:
             if not isinstance(child, ast.Assign) or len(child.targets) != 1:
                 continue
             target, value = child.targets[0], child.value
@@ -586,9 +605,10 @@ class OwnObjects:
     so a read of one of them off a local, a loop name, or a copy of itself (``node = self``, ``moved = copy.copy(self)``)
     is a read of another object of the class. A module function has no class, so none."""
 
-    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: OwnClass | None) -> None:
+    def __init__(self, node: ast.FunctionDef | ast.AsyncFunctionDef, owner: OwnClass | None, walked: list[ast.AST]) -> None:
         self._node = node
         self._owner = owner
+        self._walked = walked
 
     def names(self) -> frozenset[str]:
         if self._owner is None:
@@ -615,7 +635,7 @@ class OwnObjects:
     def _bound_in_body(self) -> set[str]:
         own_fields = self._owner.fields_holding_class
         names: set[str] = set()
-        for child in ast.walk(self._node):
+        for child in self._walked:
             if isinstance(child, ast.Assign) and self._builds_class(child.value):
                 names.update(target.id for target in child.targets if isinstance(target, ast.Name))
             elif isinstance(child, (ast.For, ast.comprehension)) and _self_field(child.iter) in own_fields:

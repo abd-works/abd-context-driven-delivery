@@ -5,15 +5,18 @@ from __future__ import annotations
 from cdd_guidance.actions.render.canvas_comment import STORY_MAP, CanvasComment, CanvasCommentNeedsAnchor, canvas_published_at
 from cdd_guidance.actions.render.rendered_canvas import RenderedCanvas
 from cdd_guidance.actions.render.rendered_code import RenderedCode, RenderHasNoDeclaredPlace
-from cdd_guidance.actions.render.rendered_file import SAVED_GROUPS, WHITEBOARD, RenderedFile, RenderedSections
+from cdd_guidance.actions.render.rendered_file import CLAUDE_ARTIFACT, SAVED_GROUPS, RenderedFile, RenderedSections
 from cdd_guidance.actions.render.render_order import WorkerRender
 from cdd_guidance.actions.render.render_result import AnsweredContent, RenderResult, SavedCode, SavedFile
 from cdd_guidance.actions.render.source_files import SourceFiles
+from cdd_guidance.actions.render.stamped_files import StampedFiles
+from cdd_guidance.practices.stories.model.row_anchor import RowAnchor
 from harness.guidance_actions import GuidanceArg, GuidanceAction, WorkedGuidance
 from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
-from harness.guidance.guidance import FidelityGuidance
+from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.guidance.action_catalogue import CONVERTS, TAKES_FORMATS, on_stage
+from harness.graph.drawn_places import DrawnPlaces
 from harness.installation.published_links import ArtifactAddress
 from itertools import chain
 from pathlib import Path
@@ -21,13 +24,11 @@ from pathlib import Path
 from harness.agent_tools.agent_tools import agent_instructions, agent_tool, agent_toolset, instructions, noSessionLog, tools
 from harness.installation.files import skill
 from harness.markdown.format import Format
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.design_canvas.versions import CanvasVersion
 from harness.whiteboard import Whiteboard
 
 
-# The group of formats a canvas is written in, which a render saves into the version of the canvas being prepared.
-CANVAS = "canvas"
 # The declarations of guidance that is no fidelity: none.
 _DECLARES_NOTHING = DeclaredOutputs({})
 
@@ -77,17 +78,18 @@ class Render(GuidanceAction):
     """Render already-generated output for the listed guidance."""
 
     @on_stage(5, TAKES_FORMATS, CONVERTS)
+    @long_call
     @mcp
     @skill
     @agent_tool
     def render(
         self, guidance: GuidanceArg, format: str, paths: list[str] | str, content: str = "", source: str | None = None,
     ) -> list[RenderResult | str]:
-        """Convert already-generated content into format. Returns one result per guidance. Every render of paths ends in saved files, which its result names. A drawio, whiteboard, or markdown render is saved beside the first path, under the name the fidelity writes that format to when the path is one of the fidelity's own files or a sketch, else under the path's own name, keeping the layout people gave a drawing already there and everything else only the file held: lines of a markdown document the render does not write stay below it under a heading saying so, and a cell or element only the drawing held stays in it; its result names the saved file as path, and what was kept that way as migrate, each line, cell, or element with what the render added that may have replaced it. A render to python, typescript, or javascript is saved as one file for each piece of the code, at the paths the fidelity declares for that format, such as one file for each aggregate; its result names the files that now hold the render as paths. A code file already there is never replaced: it takes the new shape, a member the source gained arriving empty, and keeps every line it held; a member the model no longer holds stays in the file, marked, and the result lists it as migrate, with its file and the added members that may have replaced it; a member both hold keeps the file's own opening line, and when the model writes that line otherwise the result lists it as migrate too, with the model's line. A render that would lose a line a file holds fails by name and leaves the file as it was. Code from one sketch or file that is not the fidelity's own is saved beside it, named for it. A document rendered from a saved graph is saved at the path the fidelity declares, its {name} filled from what the graph was read from: the one spec's name, else the folder holding every file. A document or drawing of a file that is not one of the fidelity's own is saved beside that file under the file's own name in format, and a render into the format the file is already in keeps the file and names it. A render to claude_design is saved into the version of the Claude Design canvas being prepared, design-canvas/version-N/project/ in the fidelity's root: canvas.json and one prototype page for each screen; its result names them as paths. It refuses a published version, which people edit, and a file there it did not write, such as a ported screen: ask the person, then start the next version. Only code that no declared path can place is refused by name, and saves nothing. Only a render into a data format a program reads, such as json, answers its content. A result that lists migrate also carries decide: the agent goes through each entry and decides, by reading it against what the source now holds, whether it moved, was merged, is no longer needed, or is still wanted with the source behind; who added or removed it plays no part, and an entry stays where it is until decided. After the conversion returns, follow place_rendered; for format whiteboard, then follow publish_board, since a whiteboard render is not finished until its file is on a board in Claude and a new board's address is recorded in the file with record_board.
+        """Convert already-generated content into format. Returns one result per guidance. Every render of paths ends in saved files, which its result names. A drawio, claude_artifact, or markdown render is saved beside the first path, under the name the fidelity writes that format to when the path is one of the fidelity's own files or a sketch, else under the path's own name, keeping the layout people gave a drawing already there and everything else only the file held: lines of a markdown document the render does not write stay below it under a heading saying so, and a cell or element only the drawing held stays in it; its result names the saved file as path, and what was kept that way as migrate, each line, cell, or element with what the render added that may have replaced it. A card or bar of a story map or thin slice a person put where the map does not have it, such as a story dragged under another sub-epic, or made wider than what it holds, is drawn where it belongs, and named there too as place_not_kept, with the place it had. A render to python, typescript, or javascript is saved as one file for each piece of the code, at the paths the fidelity declares for that format, such as one file for each aggregate; its result names the files that now hold the render as paths. A code file already there is never replaced: it takes the new shape, a member the source gained arriving empty, and keeps every line it held; a member the model no longer holds stays in the file, marked, and the result lists it as migrate, with its file and the added members that may have replaced it; a member both hold keeps the file's own opening line, and when the model writes that line otherwise the result lists it as migrate too, with the model's line. A render that would lose a line a file holds fails by name and leaves the file as it was. Code from one sketch or file that is not the fidelity's own is saved beside it, named for it. A document rendered from a saved graph is saved at the path the fidelity declares, its {name} filled from what the graph was read from: the one spec's name, else the folder holding every file. A document or drawing of a file that is not one of the fidelity's own is saved beside that file under the file's own name in format, and a render into the format the file is already in keeps the file and names it. A render to claude_artifact at a fidelity that draws it as the Claude Design canvas, as UX mockup does, is saved into the version of the canvas being prepared, design-canvas/version-N/project/ in the fidelity's root: canvas.json and one prototype page for each screen; its result names them as paths. It refuses a published version, which people edit, and a file there it did not write, such as a ported screen: ask the person, then start the next version. Only code that no declared path can place is refused by name, and saves nothing. Only a render into a data format a program reads, such as json, answers its content. A result that lists migrate also carries decide: the agent goes through each entry and decides, by reading it against what the source now holds, whether it moved, was merged, is no longer needed, or is still wanted with the source behind; who added or removed it plays no part, and an entry stays where it is until decided. After the conversion returns, follow place_rendered; for a render that saved a .whiteboard file, a claude_artifact drawn as a Claude Whiteboard board, then follow publish_board, since a whiteboard render is not finished until its file is on a board in Claude and a new board's address is recorded in the file with record_board.
         format: the target channel, such as python, markdown, or drawio.
         paths: a file, a list of files, or a folder, named from the project's root or absolute. Required on every call. Pass paths so this action reads locally. Do not pass the document body in content on MCP. A path that is not there, or not under the session's root, is refused, and so is an empty file.
         content: in-process text when paths is empty. Leave this empty on an MCP call.
-        source: the format content is already in. Use sketch for a sketch file. Otherwise markdown, python, typescript, javascript, json, drawio, or claude_design for a canvas's canvas.json. md is markdown. Omit source when content is already the current format, or for a file whose extension says its format, such as .drawio, .whiteboard, or .py."""
+        source: the format content is already in. Use sketch for a sketch file. Otherwise markdown, python, typescript, javascript, json, drawio, or claude_artifact for a canvas's canvas.json. md is markdown. Omit source when content is already the current format, or for a file whose extension says its format, such as .drawio, .whiteboard, or .py."""
         self._work_on(guidance)
 
         def on(worked: WorkedGuidance) -> RenderResult | str:
@@ -95,7 +97,7 @@ class Render(GuidanceAction):
                 return worked
             if not paths:
                 return AnsweredContent(worked.render(format, content, source))
-            return self._with_supplement_records(worked, self._render_files(worked, format, paths, source))
+            return self._with_supplement_records(worked, self._stamped(worked, self._render_files(worked, format, paths, source)))
 
         if paths:
             self.work.each(lambda worked: self._refuse_undeclared(worked, Format(format)))
@@ -103,7 +105,7 @@ class Render(GuidanceAction):
         self.files.wrote([str(path) for result in converted if isinstance(result, RenderResult) for path in result.saved])
         tools(self.act_quickly)
         tools(self.place_rendered)
-        if Format(format).name == WHITEBOARD:
+        if any(Path(path).suffix == Whiteboard.SUFFIX for result in converted if isinstance(result, RenderResult) for path in result.saved):
             tools(self.publish_board)
             tools(self.record_board)
         if self._session is not None:
@@ -119,6 +121,13 @@ class Render(GuidanceAction):
         if not worked.declared.placement.paths_in(format):
             raise FormatNotDeclared(worked.slug, format.name, sorted(label for label in worked.declared.outputs if Format(label).is_offered))
 
+    def _draws_design_canvas(self, worked: WorkedGuidance, format: Format) -> bool:
+        """Whether worked, a fidelity, draws format as a Claude Design canvas, as UX's mockup draws a Claude artifact: its
+        own adapter of format says so (``draws_design_canvas``)."""
+        if not isinstance(worked, FidelityGuidance) or format not in worked.formats:
+            return False
+        return bool(getattr(worked.formats.adapter_class(format), "draws_design_canvas", False))
+
     def _render_files(self, worked: WorkedGuidance, format: str, paths: list[str] | str, source: str | None) -> RenderResult:
         """The render of the files at paths, saved: a diagram or a document beside them, a canvas into the version of
         the canvas being prepared (*RenderedCanvas*), code at the paths the fidelity declares, and a document from a saved graph at the declared path its scope names. Only a render into a data
@@ -128,7 +137,9 @@ class Render(GuidanceAction):
         read = SourceFiles(sources, worked)
         source = read.format_read_in(source)
         written = worked.session_output.written if isinstance(worked, FidelityGuidance) else None
-        if Format(format).group == CANVAS and isinstance(worked, FidelityGuidance) and worked.session_output.roots:
+        if self._draws_design_canvas(worked, Format(format)) and not worked.session_output.roots:
+            raise RenderHasNoDeclaredPlace("the design canvas", Format(format), [], "name a fidelity in a session, which keeps its design canvas in a folder of its own, not beside the source as a whiteboard file")
+        if self._draws_design_canvas(worked, Format(format)):
             return RenderedCanvas.of(worked, format).save(self._drawn(RenderRequest.from_files(worked, format, paths, source)))
         saved = RenderedFile.from_sources(sources, Format(source), Format(format), self._placement_of(worked), written)
         if saved is None and (Format(format).is_code or Format(format).group in SAVED_GROUPS):
@@ -137,7 +148,23 @@ class Render(GuidanceAction):
             return AnsweredContent(worked.render_files(format, paths, source))
         if not isinstance(worked, FidelityGuidance):
             return saved.save(worked.render_files(format, paths, source, saved.previous))
-        return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous, saved.path)))
+        return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous, saved.path)), self._drawn_places(worked))
+
+    def _drawn_places(self, worked: WorkedGuidance) -> DrawnPlaces | None:
+        """Where CDD last drew the cells of each drawing of the session worked, a fidelity, works in; none in no session."""
+        session = worked.practice_guidance.session if isinstance(worked, FidelityGuidance) else None
+        return session.graph.render_stamps.places if session is not None else None
+
+    def _stamped(self, worked: WorkedGuidance, result: RenderResult) -> RenderResult:
+        """result, with each drawing, board or page it saved in a render format of worked, a fidelity in a session,
+        stamped in the session's knowledge graph as written by that fidelity's render (*RenderStamps*, *RenderedBy*): the
+        graph never reads a render format (CDR 0006), so the stamp is how a fidelity tells its own drawing or page from
+        another practice's that its declared paths name too, such as a story map's drawing in an epic's .context, or any
+        HTML page in an epic's folder under UX mockup's {epic}/{screen}.html. A file in the fidelity's current format is
+        read by the graph instead."""
+        if isinstance(worked, FidelityGuidance):
+            StampedFiles(worked).stamp(result.saved)
+        return result
 
     def _with_supplement_records(self, worked: WorkedGuidance, result: RenderResult) -> RenderResult:
         """result, a render of files at worked, naming what the supplements of the fidelity keep in the session about
@@ -160,7 +187,7 @@ class Render(GuidanceAction):
             return self._saved_code(worked, format, sources, Format(source)).save(worked.render_files(format.name, paths, source))
         if read.is_saved_graph(first) and isinstance(worked, FidelityGuidance):
             saved = RenderedFile.from_graph(first, worked, format)
-            return saved.save(worked.render_files(format.name, paths, source, saved.previous))
+            return saved.save(worked.render_files(format.name, paths, source, saved.previous), self._drawn_places(worked))
         if isinstance(worked, FidelityGuidance) and worked.session_output.roots and RenderedSections.cuts(format) and worked.declared.placement.writes_by_section(first, format):
             sections = RenderedSections(worked.session_output.root, worked.declared.placement, format, worked.session_output.written.every_file())
             return sections.save(worked.render_files(format.name, paths, source, sections.previous))
@@ -169,7 +196,7 @@ class Render(GuidanceAction):
         rendered = worked.render_files(format.name, paths, source, "" if is_itself else own.previous)
         if isinstance(rendered.content, dict):
             return self._saved_code(worked, format, sources, Format(source)).save(rendered)
-        return SavedFile(rendered, own.path) if is_itself else own.save(rendered)
+        return SavedFile(rendered, own.path) if is_itself else own.save(rendered, self._drawn_places(worked))
 
     def _saved_code(self, worked: WorkedGuidance, format: Format, sources: list[Path], written_in: Format) -> RenderedCode:
         """Where a render of sources into a code format is saved: under the first root of the fidelity worked at, by
@@ -179,7 +206,7 @@ class Render(GuidanceAction):
             raise RenderHasNoDeclaredPlace("code", format, [], "name a fidelity in a session, which declares where its code is written")
         source = sources[0] if len(sources) == 1 and sources[0].is_file() else None
         own_name = written_in.stem_of(source) if source is not None else ""
-        formats = worked.practice_guidance.formats
+        formats = worked.formats
         reshape = formats.adapter(format).reshape if format in formats else None
         return RenderedCode(worked.session_output.root, worked.declared.placement, format, source, own_name, reshape)
 
@@ -203,14 +230,14 @@ class Render(GuidanceAction):
 
     @agent_instructions
     def publish_board(self) -> str:
-        """A render to whiteboard is not finished until each .whiteboard file it saved is on its board in Claude: publishing is part of creating the whiteboard, not a step to leave for later. A file render saved answers with board, the address of the board kept in the file's own board field, batches, the writes that put the file on that board, and publish, what finishes the render. Every agent sends the batches the same way, a robot or sub-agent as much as the chat, since the claude-artifacts tools reach each: each batch is one db_write call, sent in order, one call at a time, and holds at most 50 ops already in db_write's shape, op, path and data. A render's batches are written against the board as the file last knew it; when the board holds documents the batches pin no version to, or people may have changed it since, read the board instead: db_list its board and elements collections, save what db_list answered as it came to a file in the session's folder, and call board_writes with the .whiteboard file and that file; it answers the batches again against the board as it is, each write to a document the board holds pinned with the ifVersion it was read at, a moved element updated with its x and y alone, and an element that did not change left out. Send those, never ops you build yourself. A call refused for a changed version writes nothing: read the board again, call board_writes again and resend. With a board, write each batch to that board's store. With no board, create a Whiteboard artifact with Claude's Artifact tool titled with the file's name, its title: the file name without its .whiteboard ending, such as story-map, story-map.version-2 or ordering-model, never a title of your own, so a person can tell boards apart and match each to its file; write the batches to its store, then call record_board with the file and the board's address, which writes the address into the file, so the next render updates the same board and the Files app opens it. A robot or sub-agent that cannot reach the Artifact tool reports that the board is unpublished, naming the file, and never skips it silently. A render's batches change only what the render changed, so what people moved or added on the board stays. For a .whiteboard file you wrote or moved elements in yourself, keep its board field: with one, call board_writes against a read of that board and send what it answers, never rebuilding the board; with none, create the artifact titled Whiteboard.title_of(file), write Whiteboard.batches(), and call record_board. To move or re-lay out elements, change the file in place: never clear its board field or delete the file and render it fresh, since a file with no board is published as a new board and every element is written whole. A small change a person asks for on a published board, such as renaming, recolouring or moving a few elements, is one merge of only the changed fields of each element, pinned with its ifVersion, sent with db_write, together with the same change in the file, which the next render reads. A comment a person later leaves on the board goes through answer_board_comment, which names the file to change and hands over the rules of the practice that draws it."""
+        """A render to claude_artifact is not finished until each .whiteboard file it saved is on its board in Claude: publishing is part of creating the whiteboard, not a step to leave for later. A file render saved answers with board, the address of the board kept in the file's own board field, batches, the writes that put the file on that board, and publish, what finishes the render. Every agent sends the batches the same way, a robot or sub-agent as much as the chat, since the claude-artifacts tools reach each: each batch is one db_write call, sent in order, one call at a time, and holds at most 50 ops already in db_write's shape, op, path and data. A render's batches are written against the board as the file last knew it; when the board holds documents the batches pin no version to, or people may have changed it since, read the board instead: db_list its board and elements collections, save what db_list answered as it came to a file in the session's folder, and call board_writes with the .whiteboard file and that file; it answers the batches again against the board as it is, each write to a document the board holds pinned with the ifVersion it was read at, a moved element updated with its x and y alone, and an element that did not change left out. Send those, never ops you build yourself. A call refused for a changed version writes nothing: read the board again, call board_writes again and resend. With a board, write each batch to that board's store. With no board, create a Whiteboard artifact with Claude's Artifact tool titled with the file's name, its title: the file name without its .whiteboard ending, such as story-map, story-map.version-2 or ordering-model, never a title of your own, so a person can tell boards apart and match each to its file; write the batches to its store, then call record_board with the file and the board's address, which writes the address into the file, so the next render updates the same board and the Files app opens it. A robot or sub-agent that cannot reach the Artifact tool reports that the board is unpublished, naming the file, and never skips it silently. A render's batches change only what the render changed, so what people moved or added on the board stays. For a .whiteboard file you wrote or moved elements in yourself, keep its board field: with one, call board_writes against a read of that board and send what it answers, never rebuilding the board; with none, create the artifact titled Whiteboard.title_of(file), write Whiteboard.batches(), and call record_board. To move or re-lay out elements, change the file in place: never clear its board field or delete the file and render it fresh, since a file with no board is published as a new board and every element is written whole. A small change a person asks for on a published board, such as renaming, recolouring or moving a few elements, is one merge of only the changed fields of each element, pinned with its ifVersion, sent with db_write, together with the same change in the file, which the next render reads. A comment a person later leaves on the board goes through answer_board_comment, which names the file to change and hands over the rules of the practice that draws it."""
         return "Finish each whiteboard render by putting its file on its board in Claude, creating the board and recording its address when it has none."
 
     @mcp
     @skill
     @agent_instructions
     def answer_board_comment(self, board: str, anchor: str = "") -> str:
-        """Answer a comment a person left on a board in Claude that CDD published: a whiteboard a render published, or a version of the UX practice's design canvas. board: the board's address, the claude.ai artifact link the comment came from. anchor: for a design canvas, where the comment sits, as the comment shows it: the text of the story explorer row, with the paths the row ends with (id:sell-books/fill-cart/add-book-to-cart/add-one-book), which name the epic, story, scenario, steps or outline example it shows, and its location; leave it empty for a whiteboard. Make the change the comment asks for in the file the board is drawn from, which the answer names, following the rules below, never on the board alone, which the next render would undo. For a whiteboard, then render that file to whiteboard with paths set to it and follow publish_board. For a design canvas, the knowledge graph finds the story, scenario, step or example at each path the anchor writes, never by its words, the file that holds it and the screens and interactions that show it, and says when a step was reworded since the canvas was published; for a story row, a change inside the story goes in its scenarios file and a rename in both its story map line and its scenarios heading, each under the rules the answer hands over for it; change that file, keep the story test that holds it in code in step, render the canvas again with the UX practice's render_story_canvas, the MCP tool the answer names, publish it as versions.json says, and tell the person when the change also needs a screen changed. Then reply on the comment's thread saying what changed."""
+        """Answer a comment a person left on a board in Claude that CDD published: a whiteboard a render published, or a version of the UX practice's design canvas. board: the board's address, the claude.ai artifact link the comment came from. anchor: for a design canvas, where the comment sits, as the comment shows it: the text of the story explorer row, with the paths the row ends with (id:sell-books/fill-cart/add-book-to-cart/add-one-book), which name the epic, story, scenario, steps or outline example it shows, and its location; leave it empty for a whiteboard. Make the change the comment asks for in the file the board is drawn from, which the answer names, following the rules below, never on the board alone, which the next render would undo. For a whiteboard, then render that file to claude_artifact with paths set to it and follow publish_board. For a design canvas, the knowledge graph finds the story, scenario, step or example at each path the anchor writes, never by its words, the file that holds it and the screens and interactions that show it, and says when a step was reworded since the canvas was published; for a story row, a change inside the story goes in its scenarios file and a rename in both its story map line and its scenarios heading, each under the rules the answer hands over for it; change that file, keep the story test that holds it in code in step, render the canvas again with the UX practice's render_story_canvas, the MCP tool the answer names, and tell the person the canvas is ready to publish, and when the change also needs a screen changed; publish it, as versions.json says, only when the person says so in chat. Then reply on the comment's thread saying what changed."""
         drawn_from = self._drawn_from(board, anchor)
         instructions(drawn_from)
         rules = self.rules_to_follow
@@ -240,9 +267,10 @@ class Render(GuidanceAction):
         return f"The board was published from {relative}, which {fidelity.slug} draws. Change {folder}{source or 'the file it is drawn from'}."
 
     def _canvas_drawn_from(self, board: str, canvas: CanvasVersion, anchor: str) -> str:
-        """The answer for a comment on a design canvas version: what its anchor names on the knowledge graph, read with
-        the whole working copy, the file of each, and the screens that show it; worked from now on at the Stories
-        fidelity that writes it. The graph is first made current, so a scenarios file changed on disk since it was read
+        """The answer for a comment on a design canvas version: what its anchor names on the knowledge graph, the file of
+        each, and the screens that show it; worked from now on at the Stories fidelity that writes it. The files that
+        hold what is at the paths the anchor writes are read first, since a graph opened by names holds a story's
+        scenarios and steps only once its files are read (``GraphReads.open_path``). The graph is first made current, so a scenarios file changed on disk since it was read
         is read again and the answer names its lines and words as they are now (wren-06); while another call is changing
         a graph that already holds the whole working copy, it is read as it is, so the answer never waits behind that
         call's validate (#137)."""
@@ -251,12 +279,15 @@ class Render(GuidanceAction):
         self.session.session_graph.current(self.call)
         work_root = self.session.work_root
         stories = self._stories_fidelities()
+        for path in RowAnchor(anchor).paths if stories else []:
+            self.graph.reads.open_path("stories", path)
         comment, answer = self.graph.reads.read_whole(lambda graph: self._answered(CanvasComment(canvas, anchor, graph, work_root, stories)))
         fidelity = self._stories_fidelity(comment.fidelity)
         if fidelity is not None:
             self._work_on(fidelity.slug)
         render_again = self._ux_practice().guidance.story_canvas_render.invoke_line.text
-        return "\n".join((answer, *self._story_map_rules(comment), "Once the file is changed, render the canvas again:", render_again))
+        return "\n".join((answer, *self._story_map_rules(comment), "Once the file is changed, render the canvas again:", render_again,
+                          "The canvas rendered again is ready to publish; do not publish it until the person says so in chat."))
 
     def _story_map_rules(self, comment: CanvasComment) -> list[str]:
         """The rules of the story map fidelity, which writes a story's line on the story map, when the comment names a
@@ -309,22 +340,25 @@ class Render(GuidanceAction):
 
     def _placed_whiteboards(self) -> list[Path]:
         """The whiteboard files the session's knowledge graph placed at a fidelity of one of its practices."""
-        placements = [(practice, self.session.session_graph.placement(practice.key)) for practice in self.work.practice_set()]
-        placed = (file for practice, placement in placements if placement is not None for fidelity in practice.fidelities for file in placement.placed_at(fidelity.name))
+        placed = (file for practice in self._practices_in_graph() for file in practice.files)
         return [file for file in placed if file.suffix == Whiteboard.SUFFIX]
+
+    def _practices_in_graph(self) -> list[PracticeGuidance]:
+        """The session's practices its knowledge graph holds, the graph made first when no call has made it yet."""
+        held = self.session.session_graph.graph.practices.held
+        return [practice for practice in self.work.practice_set() if practice.key in held]
 
     def _fidelity_drawing(self, relative: str):
         """The fidelity of the session's practices that writes the file at relative as its whiteboard: the one the
         session's knowledge graph placed it at, with what it draws, else one whose declared whiteboard path names it;
         none when neither does."""
         file = self.session.work_root / relative
-        for practice in self.work.practice_set():
-            placement = self.session.session_graph.placement(practice.key)
-            placed = placement.fidelity_of(file) if placement is not None else ""
+        for practice in self._practices_in_graph():
+            placed = practice.files.fidelity_of(file)
             if placed:
                 return next((fidelity for fidelity in practice.fidelities if fidelity.name == placed), None)
         fidelities = (fidelity for practice in self.work.practice_set() for fidelity in practice.fidelities)
-        return next((fidelity for fidelity in fidelities if fidelity.declared.includes(relative, WHITEBOARD)), None)
+        return next((fidelity for fidelity in fidelities if fidelity.declared.includes(relative, CLAUDE_ARTIFACT)), None)
 
     def _from_root(self, file: Path) -> str:
         """file named from the folder the session works in."""

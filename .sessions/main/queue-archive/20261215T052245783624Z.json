@@ -1,0 +1,19 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:45.783624+00:00",
+  "prompts": [
+    {
+      "id": "9ac2e1c48a04",
+      "text": "Review fix for card 1e84700583e6 (b3405ac7a). Add failing-first examples for ChangeSoFar.followed_by (None meaning all kinds, refresh taken from the earlier change, order of pairs), RulesLeft.changed and changed_in, and GraphBuild._reached_kept (a practice whose rules ran is skipped; one whose rules did not keeps its change and owed checks). Clear RulesLeft._changed when the stage ends. Add an example for an overlay read that raises mid-stage (graph left read, rules owed, _rules_stage cleared), and assert one builder at a time for _rules_stage or guard it. Run graph_reads_spec and names_first_spec only.",
+      "steps": [
+        {
+          "text": "Independent judge: do the direct tests cover each new part of the stepped check, and would each one fail if its part broke?",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "Direct tests for the stepped check's new parts"
+    }
+  ]
+}

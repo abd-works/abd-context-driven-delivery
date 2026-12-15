@@ -1,0 +1,29 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:09:33.358983+00:00",
+  "prompts": [
+    {
+      "id": "5c0b80f87b18",
+      "text": "[defect] Prompt queue band: a card's steps sit indented to the right of its number, so they take the whole band and can't be read; place them directly under the card's number, full width",
+      "steps": [
+        {
+          "text": "Find the band code that draws a card's number and its steps",
+          "state": "in_progress"
+        },
+        {
+          "text": "Failing mod test: steps sit under the number, full width",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the layout, run the chat-ui mod tests",
+          "state": "pending"
+        },
+        {
+          "text": "commit --only, push; reload only when no robot runs",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    }
+  ]
+}

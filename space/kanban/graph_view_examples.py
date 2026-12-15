@@ -9,14 +9,13 @@ from collections.abc import Iterator
 from space.kanban.session_board_examples import SessionSeed
 from harness.graph.spec_support import node_sent
 
-# Seed: checkout-flow working in the whole project with Stories and Clean Engineering on, its Stories root the project's
-# .context, where the story map is kept, its scenarios and story tests in story_tests beside it.
+# Seed: checkout-flow working in the whole project with Stories and Clean Engineering on, its story map in the project's
+# .context, its scenarios and story tests in story_tests beside it.
 CHECKOUT_FLOW = SessionSeed(
     "checkout-flow",
     "Checkout flow",
     fields={
         "practices": {key: {"enabled": False} for key in ("ux", "ddd", "bdd")},
-        "outputs": {"stories": {"root": ".context"}},
     },
 )
 # Seed: checkout-flow as above, working in the folder space, so its story tests under story_tests sit outside the
@@ -27,7 +26,6 @@ CHECKOUT_FLOW_IN_SPACE = SessionSeed(
     workpath="space",
     fields={
         "practices": {key: {"enabled": False} for key in ("ux", "ddd", "bdd")},
-        "outputs": {"stories": {"root": "../.context"}},
     },
 )
 # Seed: checkout-flow as above with Clean Engineering off as well, so its graph reads Stories alone and holds no

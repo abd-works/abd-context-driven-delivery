@@ -48,7 +48,8 @@ class SessionPaths:
         return found
 
     def folder_under_root(self, relative: str) -> Path:
-        """The folder relative names under the session's root, such as a practice's chosen root, resolved."""
+        """The folder relative names under the session's root, such as the folder the project's config names for a practice,
+        resolved."""
         return self.resolved(self._session.work_root / relative)
 
     def context_folder(self, module: str = "") -> Path:
@@ -101,6 +102,12 @@ class SessionPaths:
     def from_project(self, path: Path | str) -> str:
         """path as written from the project's top, the way the board names every file and folder."""
         return self._session.repo.path_from_top(path)
+
+    def named_by_tools(self, path: Path | str) -> str:
+        """path as a tool names it back, which path_named reads: from the top of the session's own checkout, its
+        worktree when it works in one; as it is when it lies outside that. ``from_project`` names it from the main
+        clone, where the board is, so a file of a worktree keeps its whole path there."""
+        return self._session.checkout.repo.path_from_top(path)
 
     def in_project(self, paths: list[str]) -> list[str]:
         """paths, named from the project, as the graph view's graph names its files, which it reads from the project's

@@ -1,7 +1,7 @@
 """A practice schema gives each node type its rules as a rules collection."""
 
 from expects import be, be_a, contain, equal, expect
-from mamba import before, description, it
+from mamba import before, context, description, it
 
 from harness.graph.graph import Graph, Node, Source
 from harness.graph.violation import Finding
@@ -89,6 +89,33 @@ with description("DDD schema extends clean engineering"):
     with it("should not list flaccid-data-object on value objects"):
         slugs = PracticeSchema(PRACTICE_CATALOGUE.create("ddd")).slugs_for("ValueObject")
         expect("flaccid-data-object-no-behavior" in slugs).to(equal(False))
+
+
+with description("a type that is another type, in a practice that extends no other"):
+    with before.all:
+        self.schema = PracticeSchema(PRACTICE_CATALOGUE.create("ux"))
+
+    with it("should carry the rules its supertype lists"):
+        expect(self.schema.slugs_for("StoryDemoControl")).to(contain("shown-links-name-a-node"))
+
+    with it("should keep the rules it lists itself"):
+        expect(self.schema.slugs_for("StoryDemoControl")).to(contain("story-demo-control-for-gwt"))
+
+    with it("should be each type its is: chain names, for the checks that name them"):
+        expect(self.schema.types_it_is("StoryDemoControl")).to(equal(("StoryDemoControl", "Control")))
+
+    with it("should take only the rules of the schema type it is, not those of types that share its node type"):
+        slugs = PracticeSchema(PRACTICE_CATALOGUE.create("stories")).slugs_for("Background")
+        expect(("given-only-what-the-system-checks" in slugs, "then-observes-an-example" in slugs)).to(equal((True, False)))
+
+    with context("on a node of that type in a graph"):
+        with before.all:
+            self.graph = Graph()
+            ux = self.graph.practices.named("ux")
+            self.control = Node(ux, NodeIdentity(type="StoryDemoControl", node_id="ux:StoryDemoControl:pick", name="pick"), Source(".", 1, 2))
+
+        with it("should run the checks its supertype's rules name"):
+            expect(self.control.rules["shown-links-name-a-node"].runs).to(equal(True))
 
 
 with description("LERN overlay rules"):

@@ -1,0 +1,33 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:34:43.914061+00:00",
+  "prompts": [
+    {
+      "id": "5459fc966c1f",
+      "text": "Chat bar practice and stage chips toggle when pressed: pressing DDD switches it on, and the chip shows it",
+      "steps": [
+        {
+          "text": "Press reaches the server but the bar never draws it: bar drawn past its session's version",
+          "state": "done"
+        },
+        {
+          "text": "Bar draws a press's answer; server stops looping on old bars",
+          "state": "done"
+        },
+        {
+          "text": "Server time: transcript search and line count cached per call",
+          "state": "done"
+        },
+        {
+          "text": "Presses show at once, sent without waiting; dots read the selection",
+          "state": "done"
+        },
+        {
+          "text": "Build a call's chat pointer only when the call reads it",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

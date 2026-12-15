@@ -1,6 +1,6 @@
 """Act On Violations In The Violations Window: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md.
+Scenarios: story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md.
 Map: .context/story-map.md#e-validate-fidelity-outputs. Model: .context/kanban-model.md.
 
 Steps reach the board, the session, and the Validate action only through the namespace a tier hands them

@@ -90,10 +90,6 @@ class ScreenArtboard:
         return any(re.search(rf"\b{re.escape(name)}\b", taken.group(1))
                    for taken in re.finditer(r"\{([^{}]*)\}\s*=\s*(?:this\.)?props\b", self.logic))
 
-    def names(self, text: str) -> bool:
-        """Whether it names text, as written, as a JavaScript string writes it, or as HTML writes it."""
-        return any(form in self.text for form in (text, json.dumps(text, ensure_ascii=False)[1:-1], html.escape(text)))
-
     @cached_property
     def links(self) -> list[str]:
         """Each script and stylesheet it loads by a link inside the canvas (``src`` or ``href``), as written; links to
@@ -156,13 +152,6 @@ class PortedCanvas:
         path = self.project / prototype
         return ScreenArtboard.at(path) if prototype and path.is_file() else None
 
-    def fixtures_name(self, text: str) -> bool:
-        """Whether the canvas's fixtures bundle names text, as JavaScript writes a string."""
-        bundle = self.project / "fixtures" / "canvas-fixtures.js"
-        if not bundle.is_file():
-            return False
-        held = bundle.read_text(encoding="utf-8", errors="replace")
-        return text in held or json.dumps(text, ensure_ascii=False)[1:-1] in held
 
 
 def _returned(logic: str, method: str):

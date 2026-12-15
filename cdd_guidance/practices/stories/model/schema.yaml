@@ -55,7 +55,7 @@ increment:
 story:
   fidelity: story_map
   belongsTo: [subEpic | epic]
-  story_type: string
+  story_type: "user" | "system" | "technical"
   actors?: [string]
   domain_terms?: [string]
   evidence?: [string]
@@ -85,6 +85,7 @@ story:
 scenario:
   fidelity: scenarios
   is_outline: boolean
+  note?: string
   background?: [background]
   steps: [step]
   examples?: [example]
@@ -93,19 +94,21 @@ scenario:
   shownOn?: [screen]
   where:
     - steps match given+ (when then+)+
-    - shownOn is the screen whose showsScenarios holds this scenario; with none, the scenario shows its story's screen
-    - outline when examples count > 2
+    - shownOn is the screen whose shows_scenarios holds this scenario; with none, the scenario shows its story's screen
+    - outline when two or more examples run through the same steps
     - examples cover every domain concept the steps name
     - invokes is the union of invokes on these steps
   rules:
     - scenarios-shape
-    - outline-requires-many-permutations
+    - outline-holds-examples-of-the-same-steps
+    - outline-examples-fill-every-placeholder
     - explore-full-interaction-surface
     - and-chaining
     - examples-trace-domain-model
     - reconcile-live-immediately
     - flagged-writes-intended-gwt
     - person-stories-show-the-person-acting
+    - story-test-writes-its-scenarios-steps
 
 step:
   fidelity: scenarios
@@ -116,15 +119,13 @@ step:
   actor?: string
   belongsTo: scenario
   ands?: [step]
-  shownOn?: [screen]
-  runBy?: [storyDemoControl]
+  pairedOn?: [interaction]
   names?: [class]
   where:
     - ands continue the step they follow
-    - runBy is the Story Demo control whose storySteps hold this step
-    - a step with no shownOn of its own shows on its scenario's screen, else its story's
+    - pairedOn is the UX interaction whose When→Then pair holds this step, as its When or as a Then answering it
+    - a step shows on the screen of each interaction it is pairedOn, else on its scenario's screen, else its story's
     - names is the domain model class each domain term the step links names; a step with no linked term has none
-    - shownOn is the screen whose showsSteps holds this step
     - but marks a missing state
   rules:
     - plain-english-gwt-steps
@@ -176,6 +177,7 @@ then:
 background:
   fidelity: scenarios
   is: given
+  named_by: name
   given: [given]
   belongsTo: [story | scenario]
   where:
@@ -184,11 +186,14 @@ background:
 example:
   fidelity: scenarios
   row: string
-  demonstrates: class
+  demonstrates: [class]
   retrievedUsing: [operation | property]
+  refersTo?: [example]
   where:
-    - row holds the value of each column of its examples table, by the column's name
+    - row holds the value of each column of its examples table, by the column's name, its rationale column among them
+    - demonstrates is the one class its table is the examples of, the class its group heading links, else the class its first column's header links, and each class a step links straight before linking the example by path
     - demonstrates and retrievedUsing are required only where a model is written for the story's area of the map
+    - refersTo is each example a cell of its table links by path (example-cells-link-the-examples-they-name); a name with no link refers to nothing
   rules:
     - examples-declare-seed-vs-interaction
     - examples-trace-domain-model

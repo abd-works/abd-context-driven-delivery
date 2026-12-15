@@ -8,7 +8,6 @@ call it belongs to. This spec starts a real cdd server and calls a graph load th
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +20,7 @@ from mamba import after, before, description, it
 
 from harness.mcp.mcp_address import PROJECT_HEADER
 from harness.mcp.spec_support import SpecServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _TOOLSETS = ("cdd_guidance.practices.clean_engineering.clean_engineering:CleanEngineering", "harness.graph.graph:Graph")
 _PROTOCOL = "2025-03-26"
@@ -70,7 +70,7 @@ with description("a graph load called by a page's connection, which opens no str
     with before.all:
         self.server = SpecServer(_TOOLSETS)
         self.server.start()
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-page-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="page-"))
         self.page = PageConnection(self.server.url, self.project)
         folder = str(_REPO_ROOT / "cdd_guidance" / "practices" / "clean_engineering" / "model")
         self.arguments = {"folder": folder, "practices": ["clean_engineering"], "files": ["concept.py", "concepts.py"]}

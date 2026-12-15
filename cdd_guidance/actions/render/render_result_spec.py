@@ -1,9 +1,8 @@
 """What the Render action answers for one guidance, written as the fields an agent reads."""
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.rendered_file import RenderedFile
 from cdd_guidance.actions.render.render_result import (
@@ -20,11 +19,15 @@ from cdd_guidance.actions.render.render_result import DECIDE_EACH
 from harness.guidance.practice_formats import UNLINKED, Rendered
 from harness.installation.data_class import data_of
 from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FILE = Path("docs/story-map.drawio")
 
 
 with description("a render's result") as self:
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with it("should answer a render it saved nothing of with its format and content"):
         expect(data_of(AnsweredContent(Rendered(Format("json"), "{}")))).to(equal({"format": "json", "unlinked": "", "content": "{}"}))
 
@@ -49,7 +52,7 @@ with description("a render's result") as self:
         expect(data_of(result)["migrate"]).to(equal([{"file": str(_FILE), "dropped": "cart 'Cart', drawn again as cart-2"}]))
 
     with it("should name each cell the render left out of the drawing it saved onto"):
-        drawing = Path(tempfile.mkdtemp()) / "model.drawio"
+        drawing = Path(SPEC_FOLDERS.made()) / "model.drawio"
         cell = '<mxCell id="{0}" value="Cart" vertex="1" parent="1"><mxGeometry x="20" y="40" width="120" height="60" as="geometry" /></mxCell>'
         page = '<mxfile><diagram name="Model" id="model"><mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" />{0}</root></mxGraphModel></diagram></mxfile>'
         drawing.write_text(page.format(cell.format("cart")), encoding="utf-8")
@@ -57,7 +60,7 @@ with description("a render's result") as self:
         expect([migration.member for migration in saved.migrate]).to(equal(["cart 'Cart', drawn again as cart-2"]))
 
     with it("should answer a whiteboard it saved with its board and the writes that put it there"):
-        result = SavedBoard(Rendered(Format("whiteboard"), "{}"), Path("map.whiteboard"), [], "https://claude.ai/artifact/Board", [[{"op": "set", "path": "board/meta"}]], "map")
+        result = SavedBoard(Rendered(Format("claude_artifact"), "{}"), Path("map.whiteboard"), [], "https://claude.ai/artifact/Board", [[{"op": "set", "path": "board/meta"}]], "map")
         expect(sorted(data_of(result))).to(equal(["batches", "board", "decide", "format", "migrate", "path", "publish", "title", "unlinked"]))
 
     with it("should answer code it saved with each file, and each member waiting to be moved"):
@@ -79,6 +82,22 @@ with description("a render's result") as self:
 
     with it("should name the member each migration is about"):
         expect([KeptMember(_FILE, "Cart").member, SignatureDiffers(_FILE, "Cart.add", "x").member]).to(equal(["Cart", "Cart.add"]))
+
+    # Card 8171655e763e: a story map drawn again answered 1.25 MB, 75 cells kept each listing the same 105 cells the
+    # render added. Each cell kept lists only the few added cells that share the most words with it.
+    with context("that kept a cell of a drawing after the render added many"):
+        with before.all:
+            added = [f"add-story-{each} 'Add Story {each} To Board'" for each in range(20)]
+            self.kept = KeptMember.from_added(_FILE, "add-file-to-practice 'Add File Or Folder To Practice'", [*added, "add-file-to-area 'Add File Or Folder To Area'"])
+
+        with it("should name first the added cell that shares the most words with it"):
+            expect(self.kept.may_have_replaced_it[0]).to(equal("add-file-to-area 'Add File Or Folder To Area'"))
+
+        with it("should name at most five of the cells added"):
+            expect(len(self.kept.may_have_replaced_it)).to(equal(5))
+
+    with it("should name no added cell that shares no word with the cell kept"):
+        expect(KeptMember.from_added(_FILE, "cart 'Cart'", ["order 'Order'"]).may_have_replaced_it).to(equal([]))
 
     # The person's ruling, 2026-11-22: what the source no longer holds is handed to an AI pass that decides by reading;
     # no rule tells what a render drew from what a person added, and who added or removed it plays no part.
@@ -109,11 +128,19 @@ with description("a render's result") as self:
         with it("should say the entry stays where it is until it is decided"):
             expect(DECIDE_EACH).to(contain("Until you have decided an entry, it stays where it is"))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
 
 with description("a render that joined one of the nodes it wrote to no node of the file it was saved over") as self:
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("saved onto that file"):
         with it("should name the node in migrate as unjoined, with the file"):
-            file = Path(tempfile.mkdtemp(prefix="render-unjoined-")) / "story-map.md"
+            file = Path(SPEC_FOLDERS.made(prefix="render-unjoined-")) / "story-map.md"
             file.write_text("# (E) Sell Books\n", encoding="utf-8")
             saved = RenderedFile(file, Format("markdown")).save(Rendered("markdown", "# (E) Sell Books\n", unjoined=("Pay For Order",)))
             expect(data_of(saved)["migrate"]).to(equal([data_of(UnjoinedNode(file, "Pay For Order"))]))
@@ -125,3 +152,8 @@ with description("a render that joined one of the nodes it wrote to no node of t
         with it("should read back the nodes it joined to nothing"):
             answered = Rendered("markdown", "text", unjoined=("Pay For Order",)).answer
             expect(Rendered.from_data(answered).unjoined).to(equal(("Pay For Order",)))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()

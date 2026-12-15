@@ -1,21 +1,25 @@
 """Mamba spec: a Clean Engineering model drawn on a Claude Whiteboard as its drawio is drawn, and read back as the same
 model."""
 
+import shutil
 from pathlib import Path
 from expects import be_above, be_false, be_true, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
-from harness.whiteboard.whiteboard import Arrow, Label, Section, Shape, UnreadableBoard, Whiteboard
+from harness.whiteboard.whiteboard import Arrow, ElementId, Label, Section, Shape, UnreadableBoard, Whiteboard
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass, UnreadableSource
 from cdd_guidance.practices.clean_engineering.model.diagram.class_layout import DiagramArrow
 from cdd_guidance.practices.clean_engineering.model.diagram.class_view import CLASSES_ON_ONE_PAGE
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import DiagramClass
-from harness.guidance.practice_formats import Written
+from cdd_guidance.actions.render.rendered_file import RenderedFile
+from harness.guidance.practice_formats import Rendered, Written
+from harness.markdown.format import Format
 from harness.whiteboard import Box
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import BoardArrowRouter, ClassBoard, WhiteboardCleanEngineeringModel
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _class_with(name: str, sequential_order: int, properties: list) -> OoadClass:
@@ -109,8 +113,10 @@ def cards_of(board: Whiteboard, role: str = "class") -> dict:
     return {element.text.split("**")[1]: element for element in board.elements if isinstance(element, Shape) and element.role == role}
 
 
+# Each context draws its own model once for its examples, which only read the board: a board drawn again for each
+# example, and again by each context inside another, took most of a unit example's budget.
 with description("a class model drawn on a Claude whiteboard") as self:
-    with before.each:
+    with before.all:
         self.source = orders_class_model()
         self.text = WhiteboardCleanEngineeringModel().render(self.source)
         self.board = Whiteboard.from_text(self.text)
@@ -122,7 +128,7 @@ with description("a class model drawn on a Claude whiteboard") as self:
         ]))
 
     with context("with a class folded into another's card"):
-        with before.each:
+        with before.all:
             self.source = orders_class_model()
             cart = self.source.modules[0].classes[0]
             repository = _class_with("CartRepository", 4, [Property(name="carts", type_hint="List[Cart]")])
@@ -150,6 +156,13 @@ with description("a class model drawn on a Claude whiteboard") as self:
         arrows = {(element.role, element.from_id, element.to_id) for element in self.board.elements if isinstance(element, Arrow)}
         expect(arrows).to(contain(("inheritance", self.cards["PricedLine"].id, self.cards["Line"].id)))
 
+    with it("should key each class's card by the class's name, its path on the knowledge graph"):
+        expect(self.cards["Cart"].id).to(equal(str(ElementId.of("class", "Cart", length=len(self.cards["Cart"].id.key)))))
+
+    with it("should key each arrow by the names of the classes at its two ends"):
+        arrow = next(element for element in self.board.elements if isinstance(element, Arrow) and element.role == "inheritance")
+        expect(arrow.id.key).to(equal(ElementId.key_of("PricedLine", "Line")[:len(arrow.id.key)]))
+
     with it("should give each arrow the sides it leaves and reaches its cards by"):
         sides = [(element.from_side, element.to_side) for element in self.board.elements if isinstance(element, Arrow)]
         expect(all(start and end for start, end in sides)).to(be_true)
@@ -158,7 +171,8 @@ with description("a class model drawn on a Claude whiteboard") as self:
         expect(summary(WhiteboardCleanEngineeringModel().parse(self.text))).to(equal(summary(self.source)))
 
     with context("where a class depends on the class that holds it"):
-        with before.each:
+        with before.all:
+            self.source = orders_class_model()
             line = self.source.modules[0].classes[1]
             line.dependencies.append(Relationship(target="Cart", kind="dependency", label="totals"))
             self.board = Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(self.source))
@@ -171,7 +185,7 @@ with description("a class model drawn on a Claude whiteboard") as self:
             expect(joining).to(equal(["composition"]))
 
     with context("that is too big for one page"):
-        with before.each:
+        with before.all:
             self.source = two_module_model(CLASSES_ON_ONE_PAGE // 2 + 1)
             self.text = WhiteboardCleanEngineeringModel().render(self.source)
             self.board = Whiteboard.from_text(self.text)
@@ -185,6 +199,34 @@ with description("a class model drawn on a Claude whiteboard") as self:
 
         with it("should read back each module with only its own classes"):
             expect(summary(WhiteboardCleanEngineeringModel().parse(self.text))).to(equal(summary(self.source)))
+
+        # Each of the two pages shows the other module's class on a card of its own, so each draws the inheritance.
+        with context("where a class of one module derives from a class of the other"):
+            with before.all:
+                self.source = two_module_model(CLASSES_ON_ONE_PAGE // 2 + 1)
+                self.source.modules[1].classes[1].bases = ["Billing2"]
+                self.board = Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(self.source))
+
+            with it("should draw the inheritance on each page as an element of its own"):
+                drawn = {arrow.id for arrow in self.board.elements if isinstance(arrow, Arrow) and arrow.role == "inheritance"}
+                expect(len(drawn)).to(equal(2))
+
+    with context("with two classes of one name in one module, and one in another"):
+        with before.all:
+            self.source = orders_class_model()
+            self.source.modules[0].classes.append(_class_with("Line", 4, [Property(name="note", type_hint="str")]))
+            billing = Module("billing", 2)
+            billing.classes.append(_class_with("Line", 1, [Property(name="amount", type_hint="Money")]))
+            self.source.modules.append(billing)
+            self.board = Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(self.source))
+            self.drawn = [element for element in self.board.elements if element.role == "class"]
+
+        with it("should draw each on a card of its own"):
+            expect(sorted(next(line for line in element.text.splitlines() if line.startswith("+ ")) for element in self.drawn if "**Line**" in element.text)).to(equal(["+ amount: Money", "+ note: str", "+ quantity: int"]))
+            expect(len({element.id for element in self.drawn})).to(equal(5))
+
+        with it("should leave the card of a class no other shares its name with under the id it had"):
+            expect(cards_of(self.board)["Cart"].id).to(equal(self.cards["Cart"].id))
 
 
 def level_leg(cards: dict, arrow: Arrow) -> tuple:
@@ -438,14 +480,13 @@ with description("a modules view drawn on a Claude whiteboard") as self:
 
 def _saved_as(name: str, text: str) -> Whiteboard:
     """text saved by a render as the whiteboard file called name, read back."""
-    import tempfile
-    from cdd_guidance.actions.render.rendered_file import RenderedFile
-    from harness.guidance.practice_formats import Rendered
-    from harness.markdown.format import Format
-
-    file = Path(tempfile.mkdtemp(prefix="board-title-")) / name
-    RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
-    return Whiteboard.from_text(file.read_text(encoding="utf-8"))
+    folder = Path(SPEC_FOLDERS.made(prefix="board-title-"))
+    try:
+        file = folder / name
+        RenderedFile(file, Format("claude_artifact")).save(Rendered(Format("claude_artifact"), text))
+        return Whiteboard.from_text(file.read_text(encoding="utf-8"))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 with description("a Clean Engineering board saved as its file") as self:

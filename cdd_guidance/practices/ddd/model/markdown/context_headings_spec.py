@@ -60,7 +60,7 @@ with description("a bounded context map whose headings hold names only"):
             expect(self.written).to(contain("### Invoice\n"))
 
         with it("should write the added context by its name alone"):
-            expect(self.written).to(contain("## Shipping | \n"))
+            expect(self.written).to(contain("\n## Shipping\n"))
 
         with it("should write no identity mark"):
             expect(self.written).not_to(contain("<!-- id:"))

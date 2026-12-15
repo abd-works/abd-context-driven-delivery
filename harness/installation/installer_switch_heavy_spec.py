@@ -1,7 +1,6 @@
 """The install record of a folder installed in full, after a switch of the served code writes the language adapters
 into it from the whole repository: heavy, since it reads every toolset of the repository."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -14,6 +13,7 @@ from harness.installation.install_record import InstallRecord, LastInstall
 from harness.installation.install_target import InstallTarget
 from harness.installation.installer import Installer
 from harness.installation.repository_toolsets import RepositoryToolsets
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO = Path(__file__).resolve().parents[2]
 _EARLIER = "1" * 40
@@ -35,7 +35,7 @@ def _written_skill_in(folder: Path) -> Path:
 
 with description("the language adapters a switch of the served code writes into a folder installed in full"):
     with before.each:
-        self.sandbox = Path(tempfile.mkdtemp(prefix="installer-adapters-"))
+        self.sandbox = Path(SPEC_FOLDERS.made(prefix="installer-adapters-"))
         self.repo = self.sandbox / "cdd"
         self.folder = self.repo / ".claude"
         self.folder.mkdir(parents=True)

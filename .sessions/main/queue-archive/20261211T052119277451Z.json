@@ -1,0 +1,30 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:19.277451+00:00",
+  "prompts": [
+    {
+      "id": "bacde9b97e2e",
+      "text": "The person: 'Track Changes In Git' (sub-epic now under Deliver Work With Context Guidance, story-map.md line 1238) and 'Sync Session Branch With Git' (sub-epic under Interact With Generated Content Using Guidance Panel, line 1312) are one sub-epic under Interact With Generated Content Using Guidance Panel. Move Track Changes In Git's stories into that one sub-epic (named 'Track And Sync Changes In Git' unless the person names it), through node tools only (epic.move_under, story.move_before, epic.rename, epic.remove of the emptied one), so the story map, thin slice, story_tests folders and ux.json links all follow by path.",
+      "steps": [
+        {
+          "text": "Overlays: none (story map). Read from the files while the graph cannot build (NoStepPair, with e0e3aa50). Track Changes In Git (.context/story-map.md L1238, under Deliver Work With Context Guidance): 6 stories, Record Accepted Pass Changes In Its Commit, Record Action Changes In Its Commit, Record Correction In Its Own Commit, View Changes In Panel, View Changes In Every UI and Push Change On Accept. Its scenarios are in story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md, and ux.json links them 37 times. Sync Session Branch With Git (L1312, under Interact With Generated Content Using Guidance Panel, after an empty Choose And Hand Off Session): 3 stories, Push Work, Push Session To Main and Pull Latest, with no description of its own. Its scenarios are in story_tests/interact-with-generated-content-using-guidance-panel/sync-session-branch-with-git/sync_session_branch_with_git_story.test.md, and ux.json links them 4 times. The thin slice links neither. Plan, keeping Track Changes' description: (1) epic.move_under Track Changes under Interact With Generated Content Using Guidance Panel; (2) story.move_before Push Work, Push Session To Main and Pull Latest before Record Accepted Pass Changes In Its Commit; (3) epic.remove the emptied Sync Session Branch With Git; (4) epic.rename to Track And Sync Changes In Git; (5) epic.move_before Filter All UIs By Stage And Fidelity, so it sits where Sync was. This makes 9 stories, inside the 2-9 band. The story_tests files stay in their old folders until the next generate moves them (the reading warns of each old folder).",
+          "state": "done"
+        },
+        {
+          "text": "Joined through node tools (uncommitted). epic.move_under put Track Changes In Git under Interact With Generated Content Using Guidance Panel. story.move_before moved Push Work, Push Session To Main and Pull Latest in, before Record Accepted Pass Changes In Its Commit. epic.remove took out the emptied Sync Session Branch With Git. epic.rename made it Track And Sync Changes In Git. epic.move_before put it where Sync was, after Choose And Hand Off Session and before Filter All UIs By Stage And Fidelity. It holds 9 stories and keeps Track Changes' description. ux.json's 41 links follow to interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/. The scenarios files stay in their old story_tests folders until the next generate moves them. The two python story-test formats could not write the Push Work move: 'no StoryNode .../sync-session-branch-with-git/push-work on its story map'. That change waits in the log; passed to the lead for e0e3aa50.",
+          "state": "done"
+        },
+        {
+          "text": "Validate stories-story-map and stories-scenarios on the files moved; run the moved stories' domain and server story specs",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Are the git stories now one sub-epic under the guidance panel? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796952784-937d). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Track And Sync Changes In Git and expand it. Look for: one sub-epic, sitting after Choose And Hand Off Session, holding 9 stories (Push Work, Push Session To Main, Pull Latest, the three Record stories, View Changes In Panel, View Changes In Every UI, Push Change On Accept); no Sync Session Branch With Git, and nothing about git left under Deliver Work With Context Guidance.",
+          "state": "done"
+        }
+      ],
+      "robot": "Scribe",
+      "title": "Move Track Changes In Git under Deliver Work"
+    }
+  ]
+}

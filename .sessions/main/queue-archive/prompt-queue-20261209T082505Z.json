@@ -1,0 +1,585 @@
+{
+  "prompts": [
+    {
+      "id": "e3de4b2f7a97",
+      "text": "Send the robot rulebook once: the standing rules go once per chat start and when queue-instructions.md changes; each message carries only the goals, the robots' queues and a one-line reminder",
+      "steps": [
+        {
+          "text": "Find where the installer writes skill descriptions",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec for a short description",
+          "state": "done"
+        },
+        {
+          "text": "Write short description, full text in body",
+          "state": "done"
+        },
+        {
+          "text": "Reinstall and measure the skills list",
+          "state": "done"
+        },
+        {
+          "text": "Commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "1385cea1476f",
+      "text": "Shorter queue.show: a compact answer for checks, open cards one line each and steps only for the card being worked",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); update Show Prompt Queue To Agent",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); the compact answer; the full answer on request",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); Queue.show in tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); instructions use the compact answer for checks",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "d0815bbb7a21",
+      "text": "One brief file and one report format for every robot: the standing guardrails live in one file the hand-out names by path, and every report gives card id, robot, commits (attached to the card), files, specs run, heavy and e2e still to run, open questions",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot is started from the brief file; a robot reports in the fixed format",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "788e8c2fe1e4",
+      "text": "A per-robot record of tokens, time and outcome, so the pool's cost and failures can be seen",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under the prompt log's epic",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot starts and ends; its record shows tokens, time and outcome",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools/prompt_log",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "3b0477b5c825",
+      "text": "Hand off before the context window passes half full: the lead finishes the card in hand, writes the session handoff and a new chat picks up the queue; a robot writes a mini handoff of just its card (what is done, found and decided, the step it stands at, its uncommitted files) on the card, ends, and a fresh robot starts from it",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the stories under Share Queue Among Robots: lead hands off at half full; robot hands off its card at half full",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); the lead passes half full mid-card; a robot passes half full mid-step; a fresh robot starts from the mini handoff",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); how a chat and a robot learn how full their context is, and where a robot's mini handoff is kept on its card",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); queue-instructions.md, the robot brief, and the check that warns at half full",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "cf8cb88687a1",
+      "text": "[decision required] reinstall and check a new chat's start-up tokens log and compare",
+      "steps": [
+        {
+          "text": "Reinstall (python scripts/install.py --ide Claude), by the lead",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Compare a new chat's start-up context with before",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "e4d6d77f7965",
+      "text": "[decision required] Let the lead keep a small card in sub-agent mode instead of every card needing a robot (decided yes, 2026-12-08)",
+      "steps": [
+        {
+          "text": "[human review] Decide: this changes the rule that every card has a robot before hand-out",
+          "state": "pending"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it)",
+          "state": "done"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); Queue.hand_out",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Test that the lead working its own small card does not get distracted and lose the card",
+          "state": "done"
+        }
+      ],
+      "is_done": false
+    },
+    {
+      "id": "d4a7347e24d7",
+      "text": "Robots keep their step text current with what they found and decided, committing at each finished step, so a robot started after a reload picks up from it",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot records a finding on its step; a new robot after a reload starts from that step text",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "70998d7cbaab",
+      "text": "The restart check reports only robots still meant to work: a robot the person stopped is not reported gone after a reload, and its cards keep their robot",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a working robot ended by a reload is reported; a robot the person stopped is not, and keeps its cards",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); how the queue records a robot started and stopped",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] A helper sub-agent the lead starts, such as the handoff writer, is never taken for a robot: only a sub-agent started for a card's robot is tied to that robot and its cards, so the stop check never reports a helper as a robot whose card is not done",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    },
+    {
+      "id": "ae933c4525da",
+      "text": "The lead examines every plan and puts CDD tooling on each robot's steps: each step names its practice, stage, fidelity, action and format, unless the prompt or plan already names a CDD tool; formats by stage: drawio diagrams for discovery a person will look at, markdown otherwise; markdown for specification; code for implementation; the pattern overlays that fit the system's architecture are loaded",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a plan with no CDD tool gets one per step; a plan that already names one keeps it; discovery for a person gets drawio; specification markdown; implementation code; overlays chosen from the architecture",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); what the hand-out reads to choose practice, fidelity, action, format and overlays",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); the lead's instructions in queue-instructions.md",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Publish the robots' official CDD tool list, the practice, fidelity and action tools the lead chooses from, in a form the person can read and check",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    },
+    {
+      "id": "f42b7fad8eb5",
+      "text": "Robots stop fixing each other's tests: a failing test in another robot's area is reported to the lead, not fixed",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); new story Agent --> Report Failing Test Outside Own Area under Share Queue Among Robots, in .context/story-map.md and thin-slice.md (left uncommitted)",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot meets a failing test in its own area (fixes it), and in another robot's area (reports it to the lead with its output)",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md, Hand out section of queue-instructions.md gains the report-not-fix rule",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); register.test.tsx; queue-instructions.md Hand out and its fixture copy",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Strong guidance that a robot never touches another robot's code area, since robots share one checkout until worktrees work with the MCP servers",
+          "state": "done"
+        }
+      ],
+      "is_done": false
+    },
+    {
+      "id": "7fda765f4fd7",
+      "text": "a editable text box reveals key prompts / rules for\n- CDD critcal things ai gets wrong\n-project /repo specific \n- session eg this run only",
+      "steps": [
+        {
+          "text": "Check each rule against the rules, memory and guidance every chat already reads, and list the ones missing",
+          "state": "pending"
+        },
+        {
+          "text": "Write each missing rule into the guidance or rule source it belongs to, never an AGENTS.md note",
+          "state": "pending"
+        },
+        {
+          "text": "Reinstall is left to the final card; commit --only and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "fbb900f1cc2d",
+      "text": "Review each card before it is done: when a robot reports, a short-lived reviewer reads only that card's commits, and the person sees its summary at a [human review] step",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); review passes; review finds a problem and it is queued on the same robot",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "6758af70d351",
+      "text": "One place for waiting decisions: the band lists every [decision required] card and human step with its question",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Build Prompt Queue",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); no decisions waiting; several waiting; one answered",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); in the band",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "de864049c829",
+      "text": "Impacted heavy and e2e after each robot: the lead runs the heavy and e2e specs of the areas a robot changed as soon as it finishes, and the full run waits for every robot to be done or for the person's request from a band button",
+      "steps": [
+        {
+          "text": "Decided by the person (2026-12-08): after each robot finishes, the lead runs the heavy and e2e specs of only the areas it changed; the full unit, heavy and e2e run is kept for when every robot is done, or when the person asks",
+          "state": "done"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it); impacted run after each robot; full run when all are done; full run on request",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); what the queue and the band gain",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); queue-instructions.md and the test-timing rule source; a band button that asks the lead for a full run, with a short form for what to include",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "b2919188e4b0",
+      "text": "Not now (decided no, 2026-12-08): a worktree for each code robot waits until worktrees work with the limited MCP servers; fix that first",
+      "steps": [
+        {
+          "text": "[human review] Decide: the dev lane serves this checkout, so who runs the server while robots work in worktrees",
+          "state": "pending"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); hand-out, gone-robot report, merge",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, heavy spec for the merge, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "07f62a08d709",
+      "text": "Each task step in the band shows its CDD tool beside its text, the same marks as the chat bar: its stage as one picture, its practice as one chip, and its action and format pictures",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Build Prompt Queue",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a step naming a CDD tool shows its stage, practice chip, action and format; a step naming none shows its text only",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); where a step keeps its practice, stage, fidelity, action and format, and the chat bar's marks the band reuses",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); register.test.tsx and queue-view.tsx",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "6247ba0fd0e4",
+      "text": "A lead's task list with no card of its own never overwrites another card's steps: today it is copied over the last card worked, which wiped Gizmo [de864049c829]'s steps",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Track Working Prompt From Chat",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a task list while a card is worked is that card's steps; a task list with no card worked leaves every card as it is",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); where the task list is copied onto a card and how it knows the card being worked",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "5a575eb58918",
+      "text": "Robot names are editable in the band like topics: a press on a robot's name opens its edit box, and the new name follows onto its cards and theme",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); update Rename Robot under Build Prompt Queue",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); rename a robot; rename to a name another robot has; an empty name changes nothing",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); bot.rename on the server and the band's name press",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); prompt_queue.py, register.test.tsx and queue-view.tsx",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "d11f70653e9e",
+      "text": "Gears's final card for the review plan: once its other cards are done, reinstall, cdd.restart, plugin reload, heavy and e2e queue specs",
+      "steps": [
+        {
+          "text": "Reinstall (python scripts/install.py --ide Claude) and cdd.restart, by the lead",
+          "state": "pending"
+        },
+        {
+          "text": "Whole unit tier, then prompt_queue heavy and e2e specs, by the lead",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Reload the plugin and check the band and a robot run by eye",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "e87f2a8c1059",
+      "text": "The hand-out fits each robot to its card: robot and researcher agent definitions, each with its model, effort, tool list and the official CDD tool list it may use; the lead examines every plan and starts research, review and mechanical cards on the cheaper one; each step names its practice, stage, fidelity, action and format, unless the prompt or plan already names a CDD tool (drawio diagrams for discovery a person will look at, markdown otherwise; markdown for specification; code for implementation), with the pattern overlays that fit the system's architecture loaded",
+      "steps": [
+        {
+          "text": "Read the agent definitions and hand-out (read: the lead starts robots with Agent calls from queue-instructions.md's Hand out; Queue.hand_out picks the cards)",
+          "state": "done"
+        },
+        {
+          "text": "Story map and scenarios: Choose Agent For Robot Card under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Write robot.md and researcher.md agent definitions",
+          "state": "pending"
+        },
+        {
+          "text": "Hand-out names the agent type, tests failing first",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched specs, commit and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "618d765ce8a1",
+      "text": "The no-answer-to-a-decision message names the card the question was about and stops once the queue is off: today it named [e3de4b2f7a97], already done, three times in a row, and kept coming after queue.switch_off",
+      "steps": [
+        {
+          "text": "Find where the mod keeps the card asked about and when its one-minute timer fires",
+          "state": "pending"
+        },
+        {
+          "text": "Story map and scenarios: the question asked on another card; a done card; the queue switched off",
+          "state": "pending"
+        },
+        {
+          "text": "Tests failing first, then the fix in prompt-queue.ts",
+          "state": "pending"
+        },
+        {
+          "text": "Mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ],
+  "themes": {
+    "Pixel": "Story UI views: lanes, scrolling, cards, messages, comments",
+    "Robot 14": "Runtime pins: fast repin from a shared package store",
+    "Quill": "Stories guidance and templates: scenarios and examples",
+    "Scout": "Research: how others run agent pools and swarms, compared with our robots",
+    "Tally": "Token trimming in guidance and installer: skill descriptions, robot agent definitions, per-robot cost record",
+    "Gears": "Prompt queue: robots, hand-out, instructions and the band",
+    "Sparky": "bot coordinaton",
+    "Bolt": "token savings",
+    "Gizmo": "bot integration",
+    "Rivet": "token measuring"
+  },
+  "is_on": false,
+  "handoffs": [
+    "handoff-20261209T075657.md"
+  ]
+}

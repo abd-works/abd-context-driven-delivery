@@ -16,8 +16,10 @@ from harness.guidance.practice_formats import PracticeFormats, Rendered, RenderC
 from harness.guidance.worked_session import NamedPaths
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import long_call, mcp
+from harness.process.answer_reads import HeldForAnswer
 
 from cdd_guidance.practices.ux.model.graph_reading import UxReading
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 
@@ -87,24 +89,29 @@ class UxFolderSearch:
 class UxFormats(PracticeFormats):
     """The formats UX reads and writes: the UX map's, each through its adapter, and the view formats of its front-end
     code fidelity (typescript, javascript), which render into each other and into no format of the UX map. The graph's
-    UX reading keeps the map of every UX map file it reads, a drawing or a board as much as the UX context, so a render
-    of one draws that map, and a render written over one keeps what the file holds by that map; neither file is read
-    again by the render."""
+    UX reading keeps the map of the UX map, ux.json, the current format of ia and mockup (CDR 0006), so a render of it
+    draws that map, and a render written over it keeps what it holds by that map; a board, a drawing or the UX context
+    is a render format the graph holds nothing of, read from disk by the render."""
 
-    graph_reads_drawings = True
     keeps_target_by_graph = True
 
     def drawn_in(self, graph: Any, files: list[Path]) -> UxMap | None:
-        """The map graph's UX reading holds of the one UX map file among files; none when graph reads no UX, or the
-        file holds no UX map."""
+        """The map graph's UX reading holds of the one UX map file among files; for a map kept as the knowledge graph's
+        slice, which the reading holds only as nodes, the map they make (``UxGraphSlice.ux_map_of``); none when graph
+        reads no UX, or the file holds no UX map."""
         loaded = graph.practices.loaded(type(self._practice))
         if loaded is None or len(files) != 1:
             return None
         reading = loaded.reading
-        return reading.maps.of(os.path.relpath(Path(files[0]).resolve(), reading.root.resolve()).replace("\\", "/"))
+        file = os.path.relpath(Path(files[0]).resolve(), reading.root.resolve()).replace("\\", "/")
+        held = reading.maps.of(file)
+        if held is not None or not any(node.source is not None and node.source.file == file for node in reading.in_graph.nodes("UxMap")):
+            return held
+        return UxGraphSlice(graph).ux_map_of(file)
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
-        """Whether files are one UX map file, whose whole map the reading keeps as it read it (``UxMapsRead.of``)."""
+        """Whether files are one UX map file in a current format, whose whole map the reading keeps as it read it
+        (``UxMapsRead.of``); a render format's file, which the reading reads none of, is not."""
         return len(files) == 1 and self._practice.reading.reads_map_file(files[0])
 
     @property
@@ -175,15 +182,21 @@ class Ux(PracticeGuidance):
     first_fidelity = "ia"
 
     default_workspace_folder = "ux"
-    # The folder default_folder found under each root the session worked in, held on this instance once searched.
+    # The folder default_folder found under each root the session worked in, held on this instance once found.
     _default_folders: dict[Path, str] | None = None
+    # Each root searched where no folder was found, held for one answer of the session alone.
+    _roots_without_one: HeldForAnswer[set[Path]] | None = None
+    # A Claude artifact is drawn as a Claude Whiteboard board at the information architecture and as the Claude Design
+    # canvas at the mockup (CDR 0006), so each fidelity names its own adapter of it (``PracticeFormats.at``).
     format_adapters = {
         "drawio": ("cdd_guidance.practices.ux.model.drawio.nodes", "DrawioUxMap"),
-        "whiteboard": ("cdd_guidance.practices.ux.model.whiteboard.nodes", "WhiteboardUxMap"),
+        "claude_artifact": {
+            "ia": ("cdd_guidance.practices.ux.model.whiteboard.nodes", "WhiteboardUxMap"),
+            "mockup": ("cdd_guidance.practices.ux.model.claude_design.nodes", "ClaudeDesignUxMap"),
+        },
         "html": ("cdd_guidance.practices.ux.model.html.nodes", "HtmlUxMap"),
         "markdown": ("cdd_guidance.practices.ux.model.markdown.nodes", "MarkdownUxMap"),
         "json": ("cdd_guidance.practices.ux.model.json.nodes", "JsonUxMap"),
-        "claude_design": ("cdd_guidance.practices.ux.model.claude_design.nodes", "ClaudeDesignUxMap"),
         "typescript": ("cdd_guidance.practices.ux.model.view.view_formats", "TypeScriptView"),
         "javascript": ("cdd_guidance.practices.ux.model.view.view_formats", "JavaScriptView"),
     }
@@ -193,8 +206,10 @@ class Ux(PracticeGuidance):
         """The folder UX writes into while nobody chose a root for it: the folder under the session's root that holds
         the project's UX map (``ux.json``) or its design canvas (``design-canvas/``), the nearest first, else ``ux``.
         A project that keeps its UX work elsewhere is then read where it is, rather than in an empty ``ux`` folder.
-        Searched once for each root the session works in, since the session asks for its practices' folders often; a
-        root not there yet answers ``ux`` without being searched, and is searched once it is there."""
+        A folder found is kept for each root the session works in, since the session asks for its practices' folders
+        often; a root that holds none is searched once for each answer the session gives, since opening its graph asks
+        before the project's first UX map is written, and the map is then found wherever it is. A root not there yet
+        answers ``ux`` without being searched, and is searched once it is there."""
         if self.session is None:
             return self.default_workspace_folder
         root = self.session.work_root
@@ -206,15 +221,19 @@ class Ux(PracticeGuidance):
             # once it is there.
             return self.default_workspace_folder
         if self._default_folders is None:
-            self._default_folders = {}
-        if root not in self._default_folders:
+            self._default_folders, self._roots_without_one = {}, HeldForAnswer()
+        without_one = self._roots_without_one.get(self.session.answer, set)
+        if root not in self._default_folders and root not in without_one:
             found = UxFolderSearch(root).nearest()
-            self._default_folders[root] = self.default_workspace_folder if found is None else Path(found).relative_to(root).as_posix()
-        return self._default_folders[root]
+            if found is None:
+                without_one.add(root)
+            else:
+                self._default_folders[root] = Path(found).relative_to(root).as_posix()
+        return self._default_folders.get(root, self.default_workspace_folder)
 
     def placed_under(self, declared: PurePosixPath, root: Path) -> Path | None:
         """Where a path a UX fidelity declares lands under root. A design canvas (``design-canvas/...``) lands in the
-        UX practice's own root, the folder the session names for it (``ux`` by default), where
+        UX practice's own root, the folder the repository's ``.context/config.json`` names for it (``ux`` by default), where
         ``CanvasVersions.in_practice_root`` keeps its versions, rather than in the session's root."""
         if declared.parts[:1] == (DESIGN_CANVAS_FOLDER,) and self._session_output is not None:
             return Path(self._session_output.folder) / declared
@@ -237,13 +256,16 @@ class Ux(PracticeGuidance):
     @long_call
     @mcp
     @agent_tool
-    def render_story_canvas(self, call: ToolCall | None = None) -> str:
-        """Render the project's story canvas in the claude_design format: the story map of the session's knowledge graph,
+    def render_story_canvas(self, new_version: bool = False, call: ToolCall | None = None) -> str:
+        """Render the project's story canvas in the claude_artifact format, as the design canvas: the story map of the session's knowledge graph,
         made current first, with the screens each story is shown on and the classes and examples its steps name, the UX
         map (ux.json) in the UX practice's root as the graph reads it, the fixtures bundle the session's stack pattern
         builds, the screens the UX map names (its theme, prototype screen and production views, and the view each screen
         mounts), the story map and the story explorer, then the walk of the screens (walk.md); no project script. Stops, rendering nothing and reading no graph, when the fixtures cannot be built. Returns where it
-        rendered and what the walk found missing."""
+        rendered and what the walk found missing.
+        new_version: true to render into the next version, beside the latest, even when versions.json keeps one canvas
+        (keep_one), so the live canvas stays as it is and the new version is published as a new canvas."""
+        from cdd_guidance.actions.render.stamped_files import StampedFiles
         from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 
         if self.session is None:
@@ -251,11 +273,14 @@ class Ux(PracticeGuidance):
         root = self.session.checkout.root
         fixtures = self._canvas_fixtures(root)
         fixtures.check()
-        self.session.session_graph.current(call)
+        graph = self.session.session_graph
+        graph.current(call)
         canvas = ProjectStoryCanvas(project_root=root, ux_root=Path(self._session_output.folder),
                                     stories_root=Path(self.session.practices["stories"].folder),
-                                    graph=self.session.graph, fixtures=fixtures)
-        return canvas.render().summary()
+                                    graph=self.session.graph, fixtures=fixtures, new_version=new_version)
+        rendered = canvas.render()
+        StampedFiles(self.session.practice(self.key).fidelities["mockup"]).stamp(rendered.pages)
+        return rendered.summary()
 
     @property
     def story_canvas_render(self) -> AgentTool:

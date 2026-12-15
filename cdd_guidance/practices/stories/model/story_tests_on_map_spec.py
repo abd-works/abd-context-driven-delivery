@@ -2,10 +2,9 @@
 scenarios every one of its story tests holds, each step keeps the code its story test gives it, and each example the
 story test uses is in the graph."""
 
-import tempfile
 
 from expects import contain, equal, expect, have_key
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
@@ -14,6 +13,7 @@ from harness.graph.rule_fixture import SchemaRuleRun
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import PRACTICES, WHOLE_PROJECT, BookshopProject
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.rules import BY_SLUG
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PACK_ORDER = "story_tests/fulfil-order/pack-order/pack_order_story.test.py"
 _SHARED_CANCEL = "story_tests/check-out/confirm-order/confirm-order.story.shared.ts"
@@ -23,9 +23,15 @@ _VIEW_CONFIRMATION = "story_tests/check-out/confirm-order/view-order-confirmatio
 
 with description("a story map read into the graph with the story tests in code of its stories") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project = BookshopProject()
         self.tree = StoryTree(self.project.graph.practices.named("stories").reading)
         self.map_story = lambda name: self.project.node_named("Story", name, ".context/story-map.md")[0]
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with context("with a Python story test whose When calls the operation it tests"):
         with it("should link the When to the operation its body calls"):
@@ -84,9 +90,15 @@ def _without_submit_order() -> BookshopProject:
 
 with description("a story test in code whose story the story map does not hold") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project = _without_submit_order()
         self.tree = StoryTree(self.project.graph.practices.named("stories").reading)
         self.off_map = self.project.node_named("Story", "Submit Order")
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with it("should keep the story, read from its story test"):
         expect([story.source.file for story in self.off_map]).to(equal([_SUBMIT_ORDER]))
@@ -115,15 +127,21 @@ def _whole_working_copy() -> tuple[BookshopProject, Graph]:
     """The Bookshop project, and a graph that loaded its whole working copy with every practice rooted at the project."""
     project = BookshopProject((".context/story-map.md",), ("stories",))
     graph = Graph()
-    graph.load_working_copy(str(project.root), {key: "." for key in PRACTICES}, database=tempfile.mkdtemp(prefix="bookshop-graph-"), force=True)
+    graph.load_working_copy(str(project.root), {key: "." for key in PRACTICES}, database=SPEC_FOLDERS.made(prefix="bookshop-graph-"), force=True)
     return project, graph
 
 
 with description("the whole working copy of a project with a story map, scenarios in markdown, and story tests in code") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project, self.graph = _whole_working_copy()
         self.files_load = BookshopProject()
         self.stories = self.graph.practices.named("stories").reading.in_graph
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with it("should hold the scenarios the load of the same files holds, those written in code among them"):
         expect(sorted(node.node_id for node in self.stories.nodes("Scenario"))).to(
@@ -139,7 +157,13 @@ _ADD_BOOK = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"
 
 with description("where the graph places the nodes of a story map's story files") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project = BookshopProject()
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with context("with a step whose text a Python story test writes with escaped quotes"):
         with it("should place the step on the line that writes it"):

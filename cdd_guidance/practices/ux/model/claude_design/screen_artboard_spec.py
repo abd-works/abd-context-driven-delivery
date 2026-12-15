@@ -46,11 +46,5 @@ with description("a screen's artboard") as self:
     with it("should not read a prop its logic never reads"):
         expect(_artboard("<p/>", "class Component extends DCLogic { renderVals() { return { demoLines: 3 }; } }").reads_prop("scenario")).to(equal(False))
 
-    with it("should name a scenario its logic keys a state by"):
-        expect(_artboard("<p/>", 'class Component extends DCLogic { scenarioStates() { return {"Add one more line": {"given": {}}}; } }').names("Add one more line")).to(equal(True))
-
-    with it("should name a scenario written with quotes the way JavaScript escapes them"):
-        expect(_artboard("<p/>", 'class Component extends DCLogic { scenarioStates() { return {"Pick \\"Ace\\"": {}}; } }').names('Pick "Ace"')).to(equal(True))
-
     with it("should load its states from the fixtures when it builds them from a fixture"):
         expect(_artboard("<p/>", "class Component extends DCLogic { fromFixture(repositories, scenario) { return {}; } }").loads_fixtures).to(equal(True))

@@ -129,7 +129,7 @@ with description("a mockup rendered onto the board a person worked on"):
 
     with it("should keep the story the person wrote on a control's card, beside what the mockup's control serves"):
         back = self.read.find_screen("Book Details").regions[1].controls[1]
-        expect((back.name, back.story_keys)).to(equal(("Back to list", [_PERSONS_LINK])))
+        expect((back.name, back.shows)).to(equal(("Back to list", [_PERSONS_LINK])))
 
     with it("should keep the card the person put in a region, in that region"):
         expect([(control.name, control.control_type) for control in self.read.find_screen("Book Details").regions[0].controls]).to(equal([("Cover", "image")]))
@@ -145,7 +145,7 @@ with description("a mockup rendered onto the board a person worked on"):
         expect((checkout.box.x, checkout.box.y)).to(equal((2500, 700)))
 
     with it("should still draw what the mockup holds"):
-        expect(self.read.find_screen("Book Details").regions[1].controls[0].story_keys).to(equal([_STORY_LINK]))
+        expect(self.read.find_screen("Book Details").regions[1].controls[0].shows).to(equal([_STORY_LINK]))
 
     with it("should change nothing when the same mockup is rendered onto it again"):
         expect(WhiteboardUxMap.create().render(mockup(), Written(self.rendered))).to(equal(self.rendered))
@@ -158,7 +158,7 @@ with description("a mockup rendered onto the board a person worked on"):
 
         with it("should keep the control's card on the board, with the story written on it"):
             kept = self.after.find_screen("Book Details").regions[1].controls
-            expect([(control.name, control.story_keys) for control in kept]).to(equal([("Quantity", [_STORY_LINK]), ("Back to list", [_PERSONS_LINK])]))
+            expect([(control.name, control.shows) for control in kept]).to(equal([("Quantity", [_STORY_LINK]), ("Back to list", [_PERSONS_LINK])]))
 
 
 with description("a UX map that takes what only another map of the same screens holds"):
@@ -180,13 +180,13 @@ with description("a UX map that takes what only another map of the same screens 
         self.details = self.drawn.find_screen("Book Details")
 
     with it("should serve the story only the other map's screen serves, after its own"):
-        expect(self.details.story_keys).to(equal([_PERSONS_LINK]))
+        expect(self.details.shows).to(equal([_PERSONS_LINK]))
 
     with it("should name the domain term only the other map's screen names, after its own"):
         expect(self.details.domain_terms).to(equal(["Book", "Cart Line"]))
 
     with it("should serve the story only the other map's control serves"):
-        expect(self.details.regions[1].controls[1].story_keys).to(equal([_PERSONS_LINK]))
+        expect(self.details.regions[1].controls[1].shows).to(equal([_PERSONS_LINK]))
 
     with it("should hold the control only the other map's region holds, with its type"):
         expect([(control.name, control.control_type) for control in self.details.regions[0].controls]).to(equal([("Cover", "image")]))
@@ -226,4 +226,4 @@ with description("a UX map that takes what only another map of the same screens 
             expect([screen.name for screen in self.renamed.screens]).to(equal(["Book Page", "Checkout", "Book Details"]))
 
         with it("should serve nothing the other map's screen at the old path serves"):
-            expect(self.renamed.find_screen("Book Page").story_keys).to(equal([]))
+            expect(self.renamed.find_screen("Book Page").shows).to(equal([]))

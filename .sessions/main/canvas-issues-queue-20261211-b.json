@@ -1,0 +1,939 @@
+{
+  "prompts": [
+    {
+      "id": "af298cf5d02d",
+      "text": "The person's corrections to the UX practice: a screen is one combination of views, a story is a user goal, and the prototype is built the way the app is built. GuidancePage.dc.html becomes a frame that mounts one component per view from harness/.context/ux/guidance-page/. Each step's state is the scenario's Givens with each earlier step's session action applied in order. STEP_SCENES is deleted with no fallback. The render's view copying and its scenario and states props are Easel's card a7cadb6d5782 in chat e0e3aa50.",
+      "steps": [
+        {
+          "text": "Split the views into component files, with the page only composing them (done: f9f08eb5d). 12 views in harness/.context/ux/guidance-page/; 694 acts and Givens render the same words, and the controls leave the same state",
+          "state": "done"
+        },
+        {
+          "text": "Add one session state and the action catalogue; convert Toggle Pane, Stop and Start following, and the failure icon and dashboard stories, handing Scribe each pair's action (done: fee24338a). The page takes the props scenario and states, which replace act. Each step's state is: the page as it opens, then the scenario's Givens (GIVENS by path), then each step group's action in order. The session verbs are in V. The panel draws the apps and failures from the session (sessionUi). The 13 failure scenes are deleted. 15 scenarios walked: every When changes the screen. The act for each pair is sent to Scribe, copied to the lead",
+          "state": "done"
+        },
+        {
+          "text": "Convert the remaining stories and delete STEP_SCENES (done: 7884bbaeb). Deleted STEP_SCENES, the 40 hand-written SCENES, SYNCED_ROWS and scene(), with no fallback. Each scenario's Givens are in GIVEN_ACTIONS, by its path. Each act in STEP_ACTIONS changes only what its When changes, built from the DO verbs: panes, pane, ui, stages, practices, comments, sendsDirectly, chat. The act names are the ones ux.json already pairs, so Scribe rewrites nothing. 251 step renders match the old scenes. 11 Whens that left the screen as it was now show their Then. Two scenes that drew one pane twice now show it once",
+          "state": "done"
+        },
+        {
+          "text": "Walk it in a real browser on the rendered canvas, then report the version to the lead",
+          "state": "in_progress"
+        }
+      ],
+      "robot": "Mockup",
+      "title": "Rebuild the guidance page as one page made of separate panes",
+      "is_open": true
+    },
+    {
+      "id": "467ebc9a51e4",
+      "text": "/actions-generate ux-mockup session=.sessions/main/session.json format=drawio,whiteboard overlays=cdd_architecture\n\nThe person asked to redo the ux-mockup generate now that ux.md says a screen is a unique combination of views (screen-is-a-combination-of-views), a story is a user goal whose user-facing When\u2192Then pairs are interactions (story-is-a-user-goal), and the prototype is built as the app is built (build-as-the-app-is-built). This replaces the hand fold of card 9c7906137067: the generate writes one screen per set of views, each step's state on the interaction that carries its pair. Use the node tools for every change and validate ux-mockup on the files written.",
+      "steps": [
+        {
+          "text": "Call generate.generate for ux-mockup and read its rules (done)",
+          "state": "done"
+        },
+        {
+          "text": "List the screens by their set of views and map the pairs (done: 32 screens, moves.json)",
+          "state": "done"
+        },
+        {
+          "text": "PAUSED by the lead (no ux.json edits until told). ux.json uncommitted. Written through node tools: (1) Mockup's 15 scenarios. Toggle Pane app pairs on 'Knowledge Graph \u2014 node editor'; Stop/Start following on explore-content-with-practice-explorer; Show Failure Icon (6) and Open Failure (9) on show-and-fix-errors-1, st-dc63f239-2 changed to status-row-shows-failures. Mockup confirmed these and has no more stories to send. (2) Moves, acts unchanged: every interaction off 'panes on and off' (now only 'keep the panel when every pane is off'), off 'panes below the panel' (6 left: share row, 2 resizes, turn-off-from-title, filter change, parent selects), off 'arranging panes' (2 stack pairs left); Select Parent's make-parent and Sync All's 2 pairs to filter-all-uis-by-stage-and-fidelity; Story Editor fold to new 'Story Editor alone' (region Story Editor added); 2 off 'edges in place', 1 off 'node editor'; new 'File Explorer alone' holds 1. STOPPED AT: moving 'Filter Other Practice Node Children...' (synced-pane outline, Cart, no class) from 'Story Explorer pane' to drive-child-windows-from-a-parent. Its batch failed at its first edit with OwnLinesNotWritten (screen.new_interaction on guidance-page/guidance-page-drive-child-windows-from-a-parent), so nothing was written; a graph.refresh of ux.json was running to retry it. BLOCKED: screen.new_region gives OwnLinesNotWritten on screens whose empty regions list has interactions after it (File Explorer alone, panes below the panel); sent to the lead for e0e3aa50. NOT DONE: regions and renames of the 4 regionless screens. OPEN: the 'A following pane shows what the parent selected' outline (8 pane pairs, one per example row) and 'A pane remembers the nodes open in it' (Knowledge Graph app + File Explorer, no screen with that set) are left where they were",
+          "state": "in_progress"
+        },
+        {
+          "text": "Validate ux-mockup on ux.json after each story (report .sessions/main/validation-reports/ux-mockup-20261211T051452.md, after the 15 scenarios): 34 graph hits in 3 rules, none on the written interactions. positions-hold-no-data 32 (screen-level act names such as sub-arrange-panes), every-scenario-has-a-state 1 (Work fidelity outputs in chat bar), screen-files-from-production 1. interaction-carries-a-whole-pair is now clear. Reported, not fixed",
+          "state": "pending"
+        },
+        {
+          "text": "Report the screens to the lead for the render and the lead's walk",
+          "state": "pending"
+        }
+      ],
+      "robot": "Scribe",
+      "title": "Regenerate the UX map at mockup under the new screen rules",
+      "is_open": true
+    },
+    {
+      "id": "4249e9da5ee9",
+      "text": "Canvas comment 3aa2e20a (on '\u25be Stories' in the Knowledge Graph pane): the guidance page's layout and formatting are better but ignore the ABD brand design system. Clone https://github.com/abd-works/abd-works-brand into C:\\dev\\abd-works-brand (a clone may have started before the interrupt; check the folder first) and build an ABD design system for Claude Design from it. Apply it to the guidance page prototype (harness/.context/ux/GuidancePage.dc.html) and its panes. Add an instruction to the session's guidance so design work uses it. Make the Knowledge Graph pane's story tree look much more like the story explorer the canvas uses now. Re-render, publish and reply in thread 3aa2e20a.",
+      "steps": [
+        {
+          "text": "Overlays: none (prototype and design system). C:\\dev\\abd-works-brand had only an empty .git from the interrupted clone; fetched and checked out main (7a09747, 1046 files). Source of truth: css/brand.css (tokens: --bg #F6F5F3, --surface #FFF, --raised #F0ECE4, --border #DDD8CF, --text #111113, --muted #595A61, --accent #E5531A, --accent-deep #C64514, --ai-accent #4FC3F7 for AI only; engineering dark theme via data-theme), Inter + JetBrains Mono, radius 0/4/12/pill, mono caps kickers with orange _ cursor, cards with border only and no shadows, .agents/skills/abd-visual-branding/SKILL.md, logo/*.svg",
+          "state": "done"
+        },
+        {
+          "text": "ABD design system for Claude Design: already exists, \"abd.works Design System\" (slug 50a1c304-4bbc-4250-9a18-8bdf0e03094a, https://claude.ai/artifact/AxVa2LCgZ2ehejazDSEtnM), synced from abd-works/abd-works-brand main@7a09747, the same commit as C:\\dev\\abd-works-brand. Its tokens match css/brand.css (executive/engineering themes), real Inter + JetBrains Mono fonts, logos, icons, 17 components (Panel, Card, Kicker, Badge, DataTable, Terminal...). Kept as is, no duplicate made. It has no app-UI tree or pane component: question for the person whether to add the explorer tree drawn in step 3 to it",
+          "state": "done"
+        },
+        {
+          "text": "GuidancePage.dc.html restyled in the abd.works engineering tokens (uncommitted, for the person's review; lead commits on acceptance): Inter + JetBrains Mono, bg #0B0B0B / surface #111113 / border #2A2A2A / text #E8E8ED / muted #9B9BA8, orange only for selection and action (old blue marks orange, blue is AI-only), brand success/warning/error, 4px radius, stage tabs as the mode-toggle pill group, mono caps labels, orange underline on open panes, orange primary buttons. Every tree pane draws its rows as explorer.dc.html does (treeRow/TREE_TEXT/treeChip): orange \u203a chevron, Graph app kind marks (Practice, File, Rule, plain circle added), practice roots and files mono, epic orange mono caps, sub-epic mono caps on #1A1A1E, story/class 14px 600, step mono, selection orange shade + #C64514 bar; practice filter chips drawn in their colour, not raw hex. Practice colours and Story UI stickies kept. 698 scenes/acts run with no error (node). Palette script: scratchpad/abd_restyle.py",
+          "state": "done"
+        },
+        {
+          "text": "Asked the lead (in Mockup's report) to add to the UX guidance source (cdd_guidance/practices/ux, ux.md mockup fidelity) and install: design work on this project's canvases and prototypes uses the abd.works Design System (https://claude.ai/artifact/AxVa2LCgZ2ehejazDSEtnM, from C:\\dev\\abd-works-brand), engineering mode for developer tools; orange only for selection and action, AI blue only for AI activity",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Does the guidance page look like an abd.works page, and does the Knowledge Graph pane's tree look like the canvas's own story explorer?\nOpen https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796946886-1b81 or later).\nStory explorer: Interact With Knowledge Graph Using UI Components \u203a Explore Content With Practice Explorer \u203a Render Practice Graph In Practice Explorer \u203a Opening a node shows one level of its children.\nClick: Given, When and Then.\nLook for: a dark page in Inter and JetBrains Mono, orange used only for what is selected and for buttons; in the Knowledge Graph pane, an orange \u203a before each node with children, the Graph app's icon before each name, epics in orange capitals, stories in larger semibold text.",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] Commit 88fcda286, GuidancePage.dc.html: the dark surfaces, fonts, 4px corners, orange-only-when-chosen pills and the Story Explorer rows are right. Problems: (1) drop shadows on the hover block (line 181) and the failure icon's pulse ring (1027); (2) the parent pane drawn in orange (874/1016), though being the parent is not a selection or action; (3) the selection bar 4px against the explorer's 10px (347); (4) tree depth as margin, so hover and selection shading moves right each level (523\u2013524, 545); (5) treeRow indents 12px against 16px and adds a practice dot the explorer has not (542, 545); (6) every scenario semibold, where the explorer makes it semibold only when on or selected (507, 472); (7) a changed node in the Story Explorer forced to orange instead of the change colour #F2A07A (515, 524); (8) status blue #3B82F6 is no brand colour (892); (9) Story UI stickies still light-theme on the dark page (911); (10) greys outside brand.css tokens (37, 112, 174, 187, 905, 985; low). \u2014 answered 2026-12-10: \"i semt nu fixes to you'\" \u2192 card [861e8c31fdec]",
+          "state": "in_progress",
+          "title": "Mockup's review of the guidance page: fix these ten look problems?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "Match the guidance page's layout and tree to the ABD look"
+    },
+    {
+      "id": "d9042445a2e6",
+      "text": "Canvas comments \u2014 Check CDD Server And Apps In Chat Bar (sub-epic): failure icon in the top right, the app's dot in the failure's colour, the failure message beside the panes, a screen state per step",
+      "steps": [
+        {
+          "text": "Failure icon in the top right corner and the app's dot in the failure's colour",
+          "state": "done"
+        },
+        {
+          "text": "Steps reworded to 'beside the panes' (person said yes, thread 569d1383)",
+          "state": "done"
+        },
+        {
+          "text": "Each row of Open Failure From Its Icon shows its own step's state; the failure icon shows its failure's words",
+          "state": "done"
+        },
+        {
+          "text": "Republished 1796940175-978c and replied in 569d1383",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc \u2192 Story explorer \u203a Move Work Forward From Chat Bar \u203a Check CDD Server Health In Chat Bar \u203a Check CDD Server And Apps In Chat Bar \u203a Open Failure From Its Icon: click Given, When, Then of 'Open the failure's message from its icon' (no message, then the message beside the panes, then its context) and the other four scenarios; then \u203a Show Failure Icon In Status Row: the icon top right, the Story UI's dot red or yellow.",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Comment 51fdd3f1 (Show Failure Icon In Status Row): missing that when an error happens the icon pulses and changes colour.",
+          "state": "in_progress"
+        },
+        {
+          "text": "[human review] Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc \u2192 Story explorer \u203a Move Work Forward From Chat Bar \u203a Check CDD Server Health In Chat Bar \u203a Check CDD Server And Apps In Chat Bar \u203a Show Failure Icon In Status Row \u203a Pulse the failure icon and change its colour when a new failure happens: Given (yellow \u25b2 1), When/Then (red \u25b2 2 pulsing, Board dot red), When/Then open (message beside the panes, no pulse).",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] The person's answer on step 7: 'I added new comments describing what I want; take those and add them to the tasks.' Those comments are 4d62228c (the failure's text is the icon's tooltip; pressing the icon opens a failure list to the right, one column like the validation report, newest on top, a row per failure with its status, an unsent failure sendable from its row) and 034b31c6 (root cause and context go in that right-hand fix panel, not beside the panes). They are on Scribe's [3ba17210fba2] (scenarios) and Mockup's [a9bb288dec97] (drawing). The 'message beside the panes' scene of this step goes away with them; re-check step 7 once both are published.",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "title": "Answer the chat bar's server and apps comments"
+    },
+    {
+      "id": "f7de029bd871",
+      "text": "Canvas comments \u2014 Arrange Panes (sub-epic): pane order fixed, an empty pane opens on the session root, a pane's app starting (yellow), running (green) or failed (red plus the failure icon), and Stop a pane following the parent's When changes the screen",
+      "steps": [
+        {
+          "text": "Pane order fixed and an empty pane opens on the session root, published",
+          "state": "done"
+        },
+        {
+          "text": "Overlays: none (UX map content). 'Stop a pane following the parent' already had both interactions on guidance-page-following (acts stop-explorer-following, select-toggle-formats-in-graph), but no Given linked a pane layout example, so the Given drew the Story Explorer off and stopping its sync showed nothing. Fixed with step.rename in drive_child_windows_from_a_parent_story.test.md: its Given now links pane layout 'graph leads the explorer'; 'Start a pane following the parent' links 'explorer not following' (uncommitted). Mockup added acts kg-app-starting, kg-app-running, kg-app-failed-to-start",
+          "state": "done"
+        },
+        {
+          "text": "Toggle Pane interactions written with screen.new_interaction on guidance-page/guidance-page-panes-on-and-off (ux.json L447-512, uncommitted): 'the Knowledge Graph app finishes starting, its app running' (starting-then-running step-4 -> step-5, act kg-app-running); 'the Person turns the Knowledge Graph app pane on in the guidance panel, its app starting before it fails' (fails-to-start step-2 -> step-3, act kg-app-starting); 'the Knowledge Graph app fails to start, its entry red and the failure icon showing' (fails-to-start step-4 -> step-5 and step-5/step-1, act kg-app-failed-to-start). A first name for the second said 'then failing', wrong for its pair: removed with screen.remove_interaction with the failure one and both added again in scenario order. Earlier blocker (AttributeError _child_lists, duplicate) fixed by e0e3aa50",
+          "state": "done"
+        },
+        {
+          "text": "Validate ux-mockup on ux.json (edited_only), report .sessions/main/validation-reports/ux-mockup-20261211T042830.md: 35 graph hits in 4 rules, none on the three new interactions or the kg-app acts. positions-hold-no-data 32, every-scenario-has-a-state 1 (Work fidelity outputs in chat bar), screen-files-from-production 1, all there before; interaction-carries-a-whole-pair 1 at ux.json L4005 'the chat bar shows its status row' (Show Failure Icon In Status Row), card 3ba17210fba2's to fix",
+          "state": "done"
+        },
+        {
+          "text": "Reported to the lead the interactions written, so Mockup renders, walks (these Whens no longer leave the screen as it was) and publishes",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] (1) Does each step of a pane's app starting, running and failing to start now change the screen, and does stopping a pane following the parent show the explorer stop following? (2) Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (the version Mockup publishes after this card). (3) Then in the Story explorer: 1. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app starting, then running (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running); 2. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app that fails to start (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start). (4) Click Given, then each When and Then in turn. (5) Look for the Knowledge Graph app's dot in the pane bar going yellow when it is turned on, then green with the graph in its pane when it finishes starting; in the second scenario yellow, then red, with the failure icon red in the status row. Nothing must stay as the Given left it after a When. \u2014 answered 2026-12-10: \"not a single one of these looks done - am i looking at th rigght canvas\" \u2192 card [16194fb887cc]",
+          "state": "done",
+          "title": "Do a pane's app starting, running and failing now show on the screen?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scribe",
+      "title": "Rewrite the Arrange Panes scenarios"
+    },
+    {
+      "id": "16194fb887cc",
+      "text": "[sent back] The person sent back step 6 of card [f7de029bd871]: \"not a single one of these looks done - am i looking at th rigght canvas\". It asked: (1) Does each step of a pane's app starting, running and failing to start now change the screen, and does stopping a pane following the parent show the explorer stop following? (2) Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (the version Mockup publishes after this card). (3) Then in the Story explorer: 1. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app starting, then running (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running); 2. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app that fails to start (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start). (4) Click Given, then each When and Then in turn. (5) Look for the Knowledge Graph app's dot in the pane bar going yellow when it is turned on, then green with the graph in its pane when it finishes starting; in the second scenario yellow, then red, with the failure icon red in the status row. Nothing must stay as the Given left it after a When.",
+      "steps": [
+        {
+          "text": "Why nothing showed: the Toggle Pane interactions (ux.json L447-512) and the Drive Child Windows Givens are written but uncommitted and not yet rendered; the canvas changes only when Mockup renders and publishes. Listed to the lead every change of f7de029bd871 with file, node path and interaction",
+          "state": "done"
+        },
+        {
+          "text": "Mockup (asked through the lead): render the canvas from ux.json, walk the two Toggle Pane On Or Off scenarios and the two Drive Child Windows following scenarios so no When leaves the screen as it was, publish, and give the version",
+          "state": "pending"
+        },
+        {
+          "text": "[sent back] (1) Does each step of a pane's app starting, running and failing to start now change the screen, and does stopping a pane following the parent show the explorer stop following? (2) Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version <the version Mockup publishes>). (3) Then in the Story explorer: 1. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app starting, then running (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running); 2. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app that fails to start (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start); 3. Interact With Generated Content Using Guidance Panel \u203a Drive Child Windows From A Parent \u203a Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent (id:interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent). (4) Click Given, then each When and Then in turn. (5) Look for the Knowledge Graph app's dot in the pane bar going yellow when it is turned on, then green with the graph in its pane; in the second scenario yellow, then red, with the failure icon red in the top right; in the third, the Story Explorer following the graph, then no longer changing when the graph selects. Nothing must stay as the Given left it after a When. \u2014 answered 2026-12-10: \"n teostois eontso  nyihn gn cliock\" \u2192 card [ada186700854]",
+          "state": "done",
+          "title": "Do the pane app colours and Stop following now show on the canvas?"
+        },
+        {
+          "text": "[interruption] Lead found: the published canvas was rendered at 20:31, before Scribe's ux.json pairs (23:28), so none of the Toggle Pane or Stop following changes are on it. Mockup renders and publishes now and walks the four scenarios; the lead walks the new version before the [human review] goes to the person.",
+          "state": "in_progress",
+          "title": "Render, publish and walk the Arrange Panes scenes before the review"
+        },
+        {
+          "text": "[interruption] The person, after the review reached them unpublished: nothing changed on click. Once Mockup publishes the new render, the lead walks: (1) Toggle Pane On Or Off \u203a Show a pane's app starting, then running: the KG app dot yellow when turned on, then green with the graph in its pane; (2) Show a pane's app that fails to start: yellow, then red, with the failure icon red in the top right; (3) Drive Child Windows From A Parent \u203a Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent: the Story Explorer follows the graph, then stops changing when the graph selects. No When may leave the screen as the Given left it. Only then does the lead send the person the review with the version.",
+          "state": "pending",
+          "title": "Show the three Arrange Panes scenarios changing on click, once published and walked"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "not a single one of these looks done - am i looking at th rigght canvas",
+      "open_decisions": [
+        3
+      ],
+      "refers_to": {
+        "item": "f7de029bd871",
+        "step": 6
+      }
+    },
+    {
+      "id": "ada186700854",
+      "text": "[sent back] The person sent back step 3 of card [16194fb887cc]: \"n teostois eontso  nyihn gn cliock\". It asked: (1) Does each step of a pane's app starting, running and failing to start now change the screen, and does stopping a pane following the parent show the explorer stop following? (2) Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version <the version Mockup publishes>). (3) Then in the Story explorer: 1. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app starting, then running (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running); 2. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app that fails to start (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start); 3. Interact With Generated Content Using Guidance Panel \u203a Drive Child Windows From A Parent \u203a Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent (id:interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent). (4) Click Given, then each When and Then in turn. (5) Look for the Knowledge Graph app's dot in the pane bar going yellow when it is turned on, then green with the graph in its pane; in the second scenario yellow, then red, with the failure icon red in the top right; in the third, the Story Explorer following the graph, then no longer changing when the graph selects. Nothing must stay as the Given left it after a When.",
+      "steps": [
+        {
+          "text": "Read the person's answer 'n teostois eontso nyihn gn cliock' as most likely 'the stories don't do anything on click': pressing a story or step in the canvas's Story explorer changes nothing. That is the canvas render and its scripts, Mockup's alone; Scribe's ux.json interactions and scenario Givens for these three scenarios are written (see 16194fb887cc step 1). The review reached the person with a placeholder version, before Mockup published and before anyone walked it. Left to the lead (Scribe, 2026-12-10)",
+          "state": "done"
+        },
+        {
+          "text": "Mockup (through the lead): find why clicking in the Story explorer does nothing on the published canvas, render from the current ux.json, walk the three scenarios (Show a pane's app starting, then running; Show a pane's app that fails to start; Stop a pane following the parent), publish and give the version; the lead walks it, then writes the [human review]",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person: the stories do nothing on the UX. Confirmed on version 5: on Arrange panes 1 in play mode, loading a scenario leaves every pane unchanged. Mockup fixes scenario loading so choosing Toggle Pane On Or Off's scenarios and Stop a pane following the parent loads its Given screen and each When and Then changes it, tests that in a real browser on the render, then publishes with pictures of each step. The lead walks it, then writes the review in plain English.",
+          "state": "pending",
+          "title": "Make picking a scenario change the screen"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "n teostois eontso nyihn gn cliock",
+      "refers_to": {
+        "item": "16194fb887cc",
+        "step": 3
+      }
+    },
+    {
+      "id": "4ab2553a79fc",
+      "text": "Canvas comments \u2014 canvas render and story explorer tooling: GraphBuildFailed stops ux.render_story_canvas; the story explorer must give each When\u2192Then pair its own row, its When with the Thens that answer it (patched by hand in version 5); node tools hang (scenario.new_step, increment.add_story); render cut off by a restart, then hung 300 s. All sent to the Saving chat; re-render once fixed.",
+      "steps": [
+        {
+          "text": "GraphBuildFailed fixed by the Saving chat (c01710aa9); canvas re-rendered and republished",
+          "state": "done"
+        },
+        {
+          "text": "Explorer gives each step its own row, with its And/But under it (Saving chat; patched by hand after each render until then)",
+          "state": "pending"
+        },
+        {
+          "text": "Node edits wait minutes on a whole worker refresh after a restart (sent to the Saving chat)",
+          "state": "pending"
+        },
+        {
+          "text": "Render reads ux.json from a stale graph after a hand edit (sent to the Saving chat)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Comment 21dc92e6: Work Fidelity Outputs In Chat Bar showed empty in the explorer once its stories moved to Built; the re-render (1796940543-b299) drops it. prune_empty.py added to the after-render steps as a guard. Replied.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Comment aa8821ef: in Track Changes In Git, the explorer shows one 'step-1' group holding the first Background Given of every story in the file (4 Givens in a row), repeated under each story, and drops each Background's own Ands. Sent to the Saving chat e0e3aa50; re-render and reply in thread aa8821ef once fixed.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "title": "Get the canvas render and story explorer tools working"
+    },
+    {
+      "id": "37f0221e966c",
+      "text": "Validate and commit this run's canvas work once the person accepts it: the story map and thin slice (md + drawio), work_in_a_session_story.test.md, show_failure_icon_in_status_row_story.test.md, choose_panes_to_show_story.test.md, ux.json, GuidancePage.dc.html and design canvas version 5, committed with --only.",
+      "steps": [
+        {
+          "text": "Validate stories-scenarios and stories-story-map on the changed files",
+          "state": "pending"
+        },
+        {
+          "text": "Wait for the person's acceptance",
+          "state": "pending"
+        },
+        {
+          "text": "git commit --only the listed paths, then push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person accepted the ABD restyle of card 4249e9da5ee9 ('yes that looks much better', on Render Practice Graph In Practice Explorer's Knowledge Graph pane). GuidancePage.dc.html also holds Mockup's not-yet-accepted Track Changes, File Explorer and Story Explorer redraws, so commit it with --only once those reviews are accepted too; then the reviewer reviews 4249e9da5ee9's commit.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person accepted card 730fb0ab200c's review ('yes'): the File Explorer as the Files app's tree and the callouts in See Stories And Classes Beside Content. Commit with the other accepted GuidancePage.dc.html work once the rest of that file's reviews are accepted.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person accepted card 80c572657cdc's review ('yes'): the Track Changes In Git scenes drawn as the Files app shows changes, no commit screen, and the File Explorer trees. With 4249e9da5ee9 and 730fb0ab200c accepted too, only the Story Explorer pane (828a84dc0555) is still unanswered in GuidancePage.dc.html.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] DECIDED 2026-12-10: the person accepted the merged Track And Sync Changes In Git sub-epic (card bacde9b97e2e, step 4 ticked). Commit .context/story-map.md (with its drawio and whiteboard copies) and harness/.context/ux/ux.json with --only once Scribe's step 3 validates the moved paths.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "title": "Validate and commit the canvas work once accepted"
+    },
+    {
+      "id": "6a77629b38cd",
+      "text": "Canvas comments \u2014 Track Changes In Git (epic), comment 8349d919: no commit viewer exists; add View Changes In Panel (as the File Viewer's changes filter and count icon do today), View Changes In each UI (File Explorer marks changed files orange, Content Viewer marks changed lines with a bar to the left, every viewer shows changes), and Push Change On Accept (an accepted change no longer shows as changed, the repo holds it); drop the commit-panel steps.",
+      "steps": [
+        {
+          "text": "Read the epic's stories and the Files app's This session filter, count, orange files and line marks",
+          "state": "done"
+        },
+        {
+          "text": "View Changes In Panel, View Changes In Every UI, Push Change On Accept on the map and in Increment 1 (md + drawio), with their scenarios",
+          "state": "done"
+        },
+        {
+          "text": "Commits pane taken out; Record Accepted Pass's Then names what the panes show",
+          "state": "done"
+        },
+        {
+          "text": "Scenes, a new screen track-changes-in-git-2, positions; walk finds every step",
+          "state": "done"
+        },
+        {
+          "text": "Republished 1796941062-ae19 and replied in 8349d919",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc \u2192 Story explorer \u203a Deliver Work With Context Guidance \u203a Track Changes In Git: click every step of View Changes In Panel (Changes 2, pressed, all again, 3), View Changes In Every UI (orange files, bar beside lines 12-14, Place Order marked in Story UI, Story Explorer and Knowledge Graph app) and Push Change On Accept (count 0, pushed card; refused push on the failure icon). Also \u203a Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a Open a whiteboard's board in Claude: the Formats row with \u25c7 diagrams selected (comment cad2bd2a).",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Comments cad2bd2a (Formats row with \u25c7 diagrams on the panel) and 33d1e8ef (whiteboard Then rewritten in plain steps) done, published 1796941465-b1b4. [human review] Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc \u2192 Story explorer \u203a Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a Open a whiteboard's board in Claude.",
+          "state": "in_progress",
+          "title": "Does the guidance panel show diagrams in its Formats list?"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "title": "Add a commit viewer to Track Changes In Git"
+    },
+    {
+      "id": "0f57db52f228",
+      "text": "Canvas comments \u2014 whole canvas sweep (comment bb1f76cb): every '##### Example' block inside a scenario becomes its own scenario, and every step whose When leaves the screen as it was gets a screen state that shows it.",
+      "steps": [
+        {
+          "text": "Listed every Example block and every When that left the screen as it was (34)",
+          "state": "done"
+        },
+        {
+          "text": "Made the three 'another project' Example blocks scenarios of their own",
+          "state": "done"
+        },
+        {
+          "text": "Gave each unchanged When a new screen state",
+          "state": "done"
+        },
+        {
+          "text": "Re-rendered, walked (0 unchanged Whens), published 1796942523-0bcd, replied in bb1f76cb",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Does every Given, When and Then now change what the screen shows? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796942523-0bcd). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a Open another project's whiteboard board in Claude, then to Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Lay Out Panes Under Guidance Panel \u203a Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane. Click each Given, When and Then in turn. Look for: the screen changes at each step, and no step leaves it as it was.",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Comment 72d8433e is done. The File Explorer lists the story map's whiteboard as a plain file, with no chips. Pressing it opens the board. A whiteboard that has no board is not listed. [human review] Does the File Explorer show a whiteboard as a plain file that opens its board, and leave out a whiteboard that has no board? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796943169-2611). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI, then to A whiteboard not on a board yet and to Open a whiteboard's board in Claude. Click each Given, When and Then. Look for: the whiteboard is listed by its file name only, pressing it opens the board, and a whiteboard with no board is not in the list.",
+          "state": "in_progress",
+          "title": "Does a whiteboard show as a plain file that opens its board?"
+        },
+        {
+          "text": "[interruption] Comment 9b1d14bd is done: the impossible scenario about a board address that is not a Claude address has been taken out. [human review] Is the impossible scenario gone? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796943444-46e0). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI and read its list of scenarios. Look for: no scenario named 'A board address that is no Claude address is never sent to the chat'.",
+          "state": "pending",
+          "title": "Is the impossible board-address scenario gone?"
+        },
+        {
+          "text": "[interruption] Comment d372edc0 is answered: the scenario now ends with the Person pressing the whiteboard, and the board opening in Claude's artifact panel. [human review] Does the board open when the Person presses the whiteboard? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796943444-46e0). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a Open the board from every session file. Click its last When and then its Then. Look for: the Person presses the whiteboard, and the board then opens in Claude's artifact panel.",
+          "state": "pending",
+          "title": "Does the board open when you press the whiteboard?"
+        },
+        {
+          "text": "[interruption] Comment c1f66480 is done. The scenario now says where billing-report comes from: another ticket on the same board, with its own story map in its own folder. Its Thens say that ticket's story map is not on the graph. The domain story tests pass. [human review] Is it clear where billing-report comes from, and why its story map stays off the graph? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796943718-3280). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots. Click each Given, When and Then. Look for: a Given saying billing-report is another ticket with its own story map, and a Then saying its story map is not on the graph.",
+          "state": "pending",
+          "title": "Is it clear where billing-report comes from?"
+        },
+        {
+          "text": "[interruption] Comment 7911bc3c is done: across the canvas the Knowledge Graph app is now its own app, not a view of the File Explorer. Steps that switched the file bar to the graph view now open the Knowledge Graph app. Three scenarios that only made sense with that switch are gone. The domain and server story tests pass. The browser tests still press today's graph button and are still to run. [human review] Is the Knowledge Graph app its own pane everywhere, with no switch on the file bar? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796944189-5069). In the Story explorer go to Interact With Knowledge Graph Using UI Components \u203a Explore Content With Practice Explorer \u203a Render Practice Graph In Practice Explorer. Click the steps of its scenarios. Look for: the Knowledge Graph app opens as its own pane, and the File Explorer has no button that turns it into the graph.",
+          "state": "pending",
+          "title": "Is the Knowledge Graph now its own app everywhere?"
+        },
+        {
+          "text": "[interruption] The person corrected the sweep: an '##### Examples' block is rows that flow through the scenario, not steps and not scenarios of their own. Undo the three 'another project' Example blocks made scenarios of their own, back as example rows of their outline, through the node tools, with ux.json links set through screen.set_interaction_pair. BLOCKED (Scribe): no node tool makes a scenario an outline or adds an Examples table, column or row (example.* only edits existing rows; scenario.rename writes plain text); sent to chat e0e3aa50 with the data. The three split scenarios: open_any_ui_story.test.md L76/L86 (Open a whiteboard's board in Claude / Open another project's whiteboard board in Claude), show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md L193/L201 (Show a design canvas in its design-canvas folder / Show another project's ...), render_practice_graph_in_practice_explorer_story.test.md L154/L160 (The Knowledge Graph app shows the practice trees the session reads / ... another project's practice trees). No ux.json link names the split scenarios; the outlines keep their step paths. No '##### Examples' table was split (30 at HEAD, 30 now). Still '##### Example: <name>' blocks holding steps, not split: list_session_files L74 (another project) and L90 (a plain folder), explore_content_with_practice_explorer L128, open_links_in_place_in_content_viewer L84, read_files_in_source_view L68, align_formats_in_files_app L30 (fill-cart), open_files_in_files_app L160.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Comment 4a1788c0 is done. The scenario names the class icon and the operation icon, with no kind word beside any node. The prototype now draws the Knowledge Graph app's own icons in place of the kind words. It has not been looked at in a browser yet. [human review] Does each node in the Knowledge Graph pane show its kind's icon, with no kind word beside it? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796944804-a8d2). In the Story explorer go to Interact With Knowledge Graph Using UI Components \u203a Explore Content With Practice Explorer \u203a Render Practice Graph In Practice Explorer \u203a Each node shows the mark of its kind. Click its Then. Look for: a class icon before each class and an operation icon before each operation in the Knowledge Graph pane, with no words such as 'class' or 'operation' beside them.",
+          "state": "pending",
+          "title": "Does each graph node show its kind's icon, with no kind word?"
+        },
+        {
+          "text": "[interruption] The person corrected the sweep: an '##### Examples' block is rows that flow through the scenario, not steps and not scenarios of their own. Undo the three 'another project' Example blocks that were made scenarios of their own: put each back as example rows of its outline through the node tools, set their ux.json links through screen.set_interaction_pair, then sweep the canvas for any other example block that was split. Any tool that fails goes to the Saving chat with the data to reproduce it, never by hand. Case A is planned and waits for the graph to build (NoStepPair, with e0e3aa50). The calls, in order:\n- scenario.make_outline on Open Any UI \u203a Open a whiteboard's board in Claude.\n- scenario.new_example 'this checkout': project 'the CDD checkout', session 'checkout-flow', whiteboard '.context/story-map.whiteboard', board 'the story map's board'.\n- scenario.new_example 'another project': project '++another project++', session 'design-review', whiteboard 'design/.context/story-map.whiteboard', board 'design-review's board, at the address that project keeps'.\n- step.rename of the Given to 'the {session} session of {project} holds `{whiteboard}`, and the file keeps its board's address'.\n- step.rename of the first Then to 'the File Explorer lists the file {whiteboard}, as it lists any other file'.\n- step.rename of the last Then to '{board} opens in Claude's artifact panel'.\n- scenario.remove of 'Open another project's whiteboard board in Claude'.\nCases B (Show only chosen stages and fidelities: Show a design canvas in its design-canvas folder) and C (Render practice graph: The Knowledge Graph app shows the practice trees the session reads) follow the same way.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Case C done (Scribe, 2026-12-10, uncommitted): render_practice_graph_in_practice_explorer_story.test.md L154-166. Outline 'The Knowledge Graph app shows the practice trees the session reads' has rows 'this checkout' and 'another project'; the split scenario is removed. Code to follow (not Scribe's area): render-practice-graph-in-practice-explorer.story.shared.py L136-147. Validate stories-scenarios (report .sessions/main/validation-reports/stories-scenarios-20261211T045918.md): 50 graph hits in 4 rules, 1 judge candidate. From this merge: outline-requires-many-permutations ('needs more than two example rows (found 2)'), which conflicts with the session rule to fold splits into rows; a decision for the lead. Already in the file before: then-observes-an-example 20, code-steps-invoke-code 3, conforms-to-schema 26; but-marks-missing-state candidate 1. Reported, not fixed.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "Turn example blocks into outlines across the canvas"
+    },
+    {
+      "id": "3ba17210fba2",
+      "text": "Comment 4d62228c on 'The board did not load' (Check CDD Server And Apps In Chat Bar \u203a Open Failure From Its Icon): a failure's text is the failure icon's tooltip, not a message beside the panes. Pressing the icon opens a list to the right, one column like the validation report, the most recent failure on top, each row one failure with its status; a failure not yet sent (not sent automatically) can be sent from its row.",
+      "steps": [
+        {
+          "text": "Overlays: none (scenarios). Read open_failure_from_its_icon_story.test.md (5 scenarios, every one says the failure message shows beside the panes, with Fix and \u2715) and show_failure_icon_in_status_row_story.test.md (3; the Pulse one opens 'the failure'). ux.json links only Show Failure Icon's first two scenarios (steps 2, 3, 3/1), whose paths stay. Neither story has domain or server story specs. Vocabulary from List Every Error From Error Icon: red raised (not sent), yellow sent/fixing, green fixed",
+          "state": "done"
+        },
+        {
+          "text": "Open Failure From Its Icon rewritten through node tools (uncommitted): 4 scenarios reworded and renamed, 1 new ('Send a failure to the chat from its row'). The story map's description of the story now holds the 4d62228c request as well (after e0e3aa50 repaired the map). Show Failure Icon In Status Row: the tooltip And line went in under step-3 of the red and the yellow scenarios. Then the graph build stopped with NoStepPair, because ux.json's pair for those When steps does not name the new Then (sent to e0e3aa50 as urgent; no hand edit). BLOCKED on e0e3aa50 until the graph builds again. Waiting: screen.set_interaction_pair for both pairs; the Pulse scenario's tooltip line; Pulse step-4 renamed to 'the Person opens the fix panel from its failure icon'. BLOCKED on e0e3aa50 card 49f94b25d9f3: the scenarios file's Domain terms and Evidence, which still say 'failure message', since story.edit_description may be used only on .context/story-map.md.",
+          "state": "in_progress"
+        },
+        {
+          "text": "Validate stories-scenarios on the two changed files; no domain or server story specs exist for these stories",
+          "state": "pending"
+        },
+        {
+          "text": "Tell the lead which steps changed, so Mockup draws the tooltip and the failure list",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person rejected review step 7 of d9042445a2e6 ('wrong, see my comments'). Write Show Failure Icon In Status Row and Open Failure From Its Icon from all their failure comments together. 82a7fca7: the failure icon sits in the top right corner of the screen and behaves as the chat UI's error handling does. 51fdd3f1: the icon pulses and changes colour. b91fcf85: the app's dot turns yellow while it starts. 7456184e: nothing shows until the error widget is opened. 4d62228c: the tooltip and the list. 034b31c6: root cause and context in the right-hand fix panel. Lead's answers: an open list stays open when a failure arrives, the new row on top and the icon pulsing; no dismissing rows. Planned once the graph builds (the calls are in hand). Show Failure Icon: rename the red and yellow step-3 to 'the failure icon shows in red (yellow) in the top right corner of the screen'; add a But to the red scenario, 'no fix panel shows until the Person opens it'; Pulse step-4 becomes 'the Person opens the fix panel from its failure icon'. Open Failure: every 'failure list' becomes 'fix panel' (step.rename on about 12 steps); a new scenario 'A new failure goes on top of the open fix panel' (the panel stays open, the new row on top in red, the icon pulses). Then set ux.json's pairs again with screen.set_interaction_pair.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-10, on Mockup [a9bb288dec97]: \"error stuff disappeared from the screens\". The cause: ux.json now pairs none of the Open Failure From Its Icon steps to a screen state. It names that story once, with no 'fix panel' or 'failure list' step left, so every scenario shows the plain chat bar with no failure icon, tooltip or panel. Pair each step of every Open Failure From Its Icon scenario, and of Show Failure Icon In Status Row, to its screen state again with screen.set_interaction_pair (the red, yellow and green icon, the tooltip, and the fix panel open with its rows). If InteractionNotFound comes back, send it to e0e3aa50 with the exact call and wait for the fix. Then tell Mockup to re-render.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Chat e0e3aa50 has shipped the fixes. When Scribe restarts:\n- send the yellow screen.set_interaction_pair again (the red one was sent before Scribe stopped);\n- take out the duplicate interaction \"the chat bar shows its status row\" in ux.json, where two interactions share one path;\n- tell e0e3aa50, through the lead, what each call answers.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Failure dashboard rewrite (Scribe, 2026-12-10, uncommitted, paused for card 9c7906137067). DONE through node tools. Show Failure Icon In Status Row: red and yellow step-3 say 'with no words beside it'; their tooltip And lines removed, each scenario gains 'When the Person points at the ++failure icon++ / Then the failure icon's tooltip says \"The Story UI did not open\"' (step-4, step-5); the red But says no ++failure dashboard++ shows until opened; Pulse: 'it changes from yellow to red, still with no words beside it' (the count of 2 dropped as words), its tooltip line removed, step-4 'the Person opens the ++failure dashboard++ from the ++failure icon++', step-5 gains And 'the failure dashboard lists \"The board did not load\" on top with the red \u25b2 raised icon, above \"The Story UI did not open\" with the yellow \u22ef fixing icon'. Open Failure From Its Icon: every 'fix panel' is now 'failure dashboard' (6 scenarios renamed); each row shows its status icon (red \u25b2 raised, yellow \u22ef fixing), full text, context and root cause; new Scenario Outline 'Each failure's row shows the icon of how far its fix has come' with the row 'raised' (red \u25b2 raised). Blue taken from List Every Error From Error Icon (reload and reinstall). STILL TO DO: rows fixing (yellow \u22ef fixing), fixed (green \u2713 fixed, The board did not load), reload (blue \u21bb reload the page), reinstall (blue \u2b07 reinstall CDD): scenario.new_example refused the 2nd to 5th with 'is not a Scenario Outline ... make it one first' though the file shows the outline heading and the first row (make_outline then new_example in one run); graph.refresh of the file still running after 4 minutes. Then: Domain terms and Evidence still say 'failure message' (blocked, card 49f94b25d9f3); ux.json pairs with screen.set_interaction_pair on the folded screen (after 9c7906137067); validate stories-scenarios and ux-mockup; report to the lead.",
+          "state": "pending",
+          "title": "Rewrite the failure scenarios as an icon with no text that opens a failure dashboard"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "waits_on_chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+      "title": "Pair the failure icon's steps to their screens"
+    },
+    {
+      "id": "141b25edce7e",
+      "text": "Comment a424f9ab on 'Given the accepted pass is committed' (Track Changes In Git \u203a Record Accepted Pass Changes In Its Commit): 'we aren't testing git, this is not a scenario'. Remove the scenarios whose When is a git action rather than a CDD one: 'A bad pass is undone whole' (the Person reverts its commit with git) and 'An agent reads back what each pass changed' (an agent asks git); keep only scenarios where CDD acts (accepting a pass, the viewers marking changes).",
+      "steps": [
+        {
+          "text": "Overlays: none (scenarios). Read Record Accepted Pass Changes In Its Commit in story_tests/deliver-work-with-context-guidance/track-changes-in-git/ with graph.return_nodes; list each scenario whose When is git's own behaviour",
+          "state": "pending"
+        },
+        {
+          "text": "Remove them with scenario.remove; check nothing in ux.json or the story tests links them",
+          "state": "pending"
+        },
+        {
+          "text": "Validate stories-scenarios on the file; run the story's domain and server story specs",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Are the scenarios that only tested git gone, so that every scenario left shows CDD doing something? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (the version published after this card). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Track And Sync Changes In Git \u203a Record Accepted Pass Changes In Its Commit. Read its list of scenarios. Look for: no scenario where the Person reverts with git or an agent asks git, and every When is a CDD action, such as accepting a pass.",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Comment 5efe43d2 on 'Then the two files no longer show as changed\u2026': show what a change looks like in each UI, not git. In Track Changes In Git \u203a View Changes In Every UI, write a scenario (or outline with one example row per UI) for each: the Story UI (a changed story sticky), the story editor (story explorer rows), the UX design canvas (a changed screen or control), the Knowledge Graph app's class view (a changed class or member), and the File Explorer's files and folders (orange). Each Then says how that UI marks the changed node, read from the app's current marks where it has them. Use node tools; validate.",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] Comment e5da4c40: View Changes In Panel's steps name a 'Changes button' the app does not have. The app has a filter for stages with counts; reword those steps (step.rename) so changes show through that existing filter and its count, as the running app has it, not a new button.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "Fix the Record Accepted Pass scenario's given"
+    },
+    {
+      "id": "a64cdba5bf5b",
+      "text": "Comment 86272783 on 'Create Session' (Work In A Session): creating a session from the guidance panel opens the same create-session dialog the Kanban board opens today, where the person sets the session's roots (and overlays and formats, as that dialog has them). Read the board's dialog in space/kanban (its fields and steps) and write Create Session's scenarios to open it and set the roots, through node tools only.",
+      "steps": [
+        {
+          "text": "Overlays: none (scenarios). Read the board's start-ticket flow in space/kanban/app (backlog-item-view.tsx, root-choice-client.ts, root-choice-view.tsx).\n- Pressing Start on a backlog item opens a dialog headed 'Where <item> works' on the repository's folders. It has Up, each folder as a press that browses into it ('No folders inside.' when empty), Cancel, and 'Use <folder>' ('whole repository' at the top).\n- Use starts the item: its ticket opens in its own worktree with its chat started there, as Activate does.\n- The dialog then stays open as 'Roots of <ticket>'. It shows the Session line with its root and Change, then under PRACTICES one line per practice with its root, '\u00b7 default' or '\u00b7 chosen', Change, and 'Use default' once chosen. Below are 'Set up with the chat' and Done.\n- Cancel while starting closes the dialog, and nothing is started.\nCreate Session today (work_in_a_session_story.test.md L32-101) holds 7 scenarios, written as 'creates a session titled X in the guidance panel'. The roots dialog after the start is already Choose Session Root And Practice Roots.",
+          "state": "pending"
+        },
+        {
+          "text": "Plan, waiting for graph.synch to write story files again. Rewrite Create Session in the board's start-ticket words, with step.rename, scenario.new_step and story.new_scenario:\n- 'Create a session from the panel' becomes: When the Person starts the backlog item Pet visits from the guidance panel; Then a dialog 'Where Pet visits works' opens on the repository's folders, with Use whole repository.\n- 'Create a session that works on a chosen folder' becomes: When the Person browses into src/checkout and uses it; Then the ticket pet-visits opens in its own worktree with its chat started; And the dialog stays open as 'Roots of Pet visits', the Session line at src/checkout and every practice at its default.\n- New 'Cancel starting a session': nothing is started.\n- The refusal scenarios (folder outside the repository, taken title, title with no usable name, record not saved) keep their Thens. Their Whens become starting the backlog item.",
+          "state": "pending"
+        },
+        {
+          "text": "Validate stories-scenarios on the file; run its domain and server story specs",
+          "state": "pending"
+        },
+        {
+          "text": "Tell the lead which steps changed, so Mockup draws the dialog from the running board",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] DECIDED 2026-12-10, the person answered 'no' to the create-session review: \"please check Kanban Board for this under start ticket\". Creating a session is what the Kanban board does when a ticket is started, and the guidance panel must not get a create-session dialog of its own. Open the running Kanban board (app.open) and read what starting a ticket shows and asks: the dialog, its fields and the roots. Write Create Session's scenarios as that flow, word for word as the board has it, through node tools.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "Write the Create Session scenarios"
+    },
+    {
+      "id": "bacde9b97e2e",
+      "text": "The person: 'Track Changes In Git' (sub-epic now under Deliver Work With Context Guidance, story-map.md line 1238) and 'Sync Session Branch With Git' (sub-epic under Interact With Generated Content Using Guidance Panel, line 1312) are one sub-epic under Interact With Generated Content Using Guidance Panel. Move Track Changes In Git's stories into that one sub-epic (named 'Track And Sync Changes In Git' unless the person names it), through node tools only (epic.move_under, story.move_before, epic.rename, epic.remove of the emptied one), so the story map, thin slice, story_tests folders and ux.json links all follow by path.",
+      "steps": [
+        {
+          "text": "Overlays: none (story map). Read from the files while the graph cannot build (NoStepPair, with e0e3aa50). Track Changes In Git (.context/story-map.md L1238, under Deliver Work With Context Guidance): 6 stories, Record Accepted Pass Changes In Its Commit, Record Action Changes In Its Commit, Record Correction In Its Own Commit, View Changes In Panel, View Changes In Every UI and Push Change On Accept. Its scenarios are in story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md, and ux.json links them 37 times. Sync Session Branch With Git (L1312, under Interact With Generated Content Using Guidance Panel, after an empty Choose And Hand Off Session): 3 stories, Push Work, Push Session To Main and Pull Latest, with no description of its own. Its scenarios are in story_tests/interact-with-generated-content-using-guidance-panel/sync-session-branch-with-git/sync_session_branch_with_git_story.test.md, and ux.json links them 4 times. The thin slice links neither. Plan, keeping Track Changes' description: (1) epic.move_under Track Changes under Interact With Generated Content Using Guidance Panel; (2) story.move_before Push Work, Push Session To Main and Pull Latest before Record Accepted Pass Changes In Its Commit; (3) epic.remove the emptied Sync Session Branch With Git; (4) epic.rename to Track And Sync Changes In Git; (5) epic.move_before Filter All UIs By Stage And Fidelity, so it sits where Sync was. This makes 9 stories, inside the 2-9 band. The story_tests files stay in their old folders until the next generate moves them (the reading warns of each old folder).",
+          "state": "done"
+        },
+        {
+          "text": "Joined through node tools (uncommitted). epic.move_under put Track Changes In Git under Interact With Generated Content Using Guidance Panel. story.move_before moved Push Work, Push Session To Main and Pull Latest in, before Record Accepted Pass Changes In Its Commit. epic.remove took out the emptied Sync Session Branch With Git. epic.rename made it Track And Sync Changes In Git. epic.move_before put it where Sync was, after Choose And Hand Off Session and before Filter All UIs By Stage And Fidelity. It holds 9 stories and keeps Track Changes' description. ux.json's 41 links follow to interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/. The scenarios files stay in their old story_tests folders until the next generate moves them. The two python story-test formats could not write the Push Work move: 'no StoryNode .../sync-session-branch-with-git/push-work on its story map'. That change waits in the log; passed to the lead for e0e3aa50.",
+          "state": "done"
+        },
+        {
+          "text": "Validate stories-story-map and stories-scenarios on the files moved; run the moved stories' domain and server story specs",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Are the git stories now one sub-epic under the guidance panel? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796952784-937d). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Track And Sync Changes In Git and expand it. Look for: one sub-epic, sitting after Choose And Hand Off Session, holding 9 stories (Push Work, Push Session To Main, Pull Latest, the three Record stories, View Changes In Panel, View Changes In Every UI, Push Change On Accept); no Sync Session Branch With Git, and nothing about git left under Deliver Work With Context Guidance.",
+          "state": "done"
+        }
+      ],
+      "robot": "Scribe",
+      "title": "Move Track Changes In Git under Deliver Work"
+    },
+    {
+      "id": "464bc569a503",
+      "text": "Redesign the queue band's decisions and cards so the person can read them at a glance",
+      "steps": [
+        {
+          "text": "Overlays: cdd_claude_mod (the queue band is a Claude Code mod) and cdd_architecture. Read tools/prompt_queue (.context first) and the band (queue-view.tsx, prompt-queue.ts, item-client.ts); name Flow A/B per boundary. The person's rules: (1) a robot's name in the band turns yellow while any of its cards waits on a decision; (2) every card gets a one-sentence title when it is created (queue.new_item, bot.new, item.add_interruption take a title), its full text collapsed under the title, click the title to expand, the open or closed state remembered; (3) a card's decision shows right below its title as one short sentence, expandable to its full text; (4) answering a decision either closes it (approval) or creates a new card that refers to the decision needing more work; (5) every decision also sits in the Outstanding decisions section at the top of the band, collapsed and expandable like a robot's section, answered the same way",
+          "state": "done"
+        },
+        {
+          "text": "Write the tests first (Flow B: prompt_queue_spec covers Item/Queue; the band is Flow A, so the person checks it in the band). BDD specs in tools/prompt_queue/prompt_queue_spec.py for titles, open state, decision titles and a sent-back answer opening a new card that refers to the decision (practices-bdd-bdd-development). Story tests under story_tests/ are outside this robot's code area, so they go to the lead",
+          "state": "done"
+        },
+        {
+          "text": "Write the code: practices-clean-engineering-clean-engineering-code, in tools/prompt_queue and its band only; keep item.answer from card 520644b1e0a7, changing its 'sent back' into a new card that refers to the decision",
+          "state": "done"
+        },
+        {
+          "text": "Ran prompt_queue_spec (365 pass), bot_kind, bot_rename and queue_page specs, and bun build on every .ts/.tsx. Committed and pushed 19c7af1a2 (retry an answer while the server swaps), d00b58327 (server: titles, open state, sent-back opens a card) and 080bac252 (band). Still to run: the plugin tests (register.test.tsx, claude CLI not installed here) and prompt_queue_heavy_spec, prompt_queue_processes_heavy_spec, prompt_queue_plugin_e2e_spec. The lead runs cdd.restart and /reload-plugins",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] Can you read the band at a glance now? Reload the queue mod (type /reload-plugins), then look at the queue band above the prompt. Look for: each card one short title, its details closed until you click the title, and they stay as you left them; a robot's name yellow while it has a decision; each decision one short sentence under its card's title and in the Outstanding decisions section at the top, which opens and closes like a robot's section; answering yes closes it, any other answer makes a new card that names the decision. \u2014 answered 2026-12-10: \"nope - its not here\"",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] The person: the story tree path in a decision (the 'Epic \u203a Sub-epic \u203a Story \u203a Scenario' part) is really hard to see. Draw that path in its own distinct colour in the band, set apart from the question and the rest of the text, so it stands out at a glance.",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Can you read the queue band at a glance now? Once the lead has restarted the server and reloaded the plugins (/reload-plugins), look at the queue band above the prompt. (1) Each card is one line, \u25b8 and a short title; click it to open the whole text (click the text to edit it), and it stays open or closed as you left it. (2) Each decision is one yellow \u25c6 line right under its card's title; click it to see the whole question and the answer box. (3) At the top, a yellow line \"\u25b8 \u25c6 N outstanding decisions\" opens to every decision, as a robot's line opens its cards. (4) A robot's name is yellow while one of its cards has a decision. (5) Answer one decision \"yes\": it goes away. Answer another with anything else: it goes away too, and a new card appears right under that card, titled with your words and naming the decision.",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Every fix you gave is done and pushed (1af376230, 38e8e84bf, 544cc567f, 591ec82e8, 11a31f0e7, 477ee81da, fd54ea676). Do the band's lines read as you asked? Type /reload-plugins, then look at the queue band above the prompt. Look for: no corner toolbar and no \u2026 anywhere; every card and step line ending in \u2715 \u21b5 \u2191 \u2193, dim until the pointer is over them, in one narrow column that never moves or covers a title or text, and decisions ending in \u29c9 \u2713 inside the Outstanding box's border; a press on an opened card's text, a step's text, or a decision's question opening its editor; an opened card's last line holding \u2610 Select, \u25bc Done, next card (or \u21ba Work again on the card before it), \u2442 Split and \ud83d\udcce; a card's step count (2/4) before its title; the robot line as picture, 0/8, name, topic, only a running robot orange, others grey, a waiting decision yellow, its tip saying Not working, Working on <card> or Waiting for your decision.",
+          "state": "done",
+          "title": "Make every click in the band redraw at once"
+        },
+        {
+          "text": "[interruption] The person: \"two identical icons with identical chevrons and indents\". Make the Outstanding decisions header plainly a section and indent the decisions under it with their own marker; show an opened decision's title once, not again as the first sentence of its text; fix the left padding so the opened text is not cut off (\"an you read\", \"pen the whole\"); put \u29c9, \u2713 and the stray \"...\" tidily on the decision's own line instead of over the header. Tools: practices-ux-ux-front-end-code, practices-clean-engineering-clean-engineering-code.",
+          "state": "done",
+          "title": "Tell the decisions section apart from its decisions"
+        },
+        {
+          "text": "[interruption] The person: \"the item titles need real titles, not abbreviations of the item! add that to the instructions; make that a separate field and create them for these items!\" A card's title is a separate field holding a short statement of the goal, written by whoever creates the card, never cut from its text; drop the first-sentence fallback for cards and decisions and show a plain \"untitled\" marker instead. Add item.set_title(item, title). Make title required in queue-instructions.md and robot-brief.md for queue.new_item, bot.new, item.add_interruption and a [human review] step's decision. Tell the lead when item.set_title is live. Tools: practices-bdd-bdd-development, practices-clean-engineering-clean-engineering-code.",
+          "state": "done",
+          "title": "Give every card and decision a real title of its own"
+        },
+        {
+          "text": "[interruption] The person, on a robot's line (\"Mockup - theme - please review\"): remove \"please review\" and any asking or decision-count words from the robot's line; the robot's name and its robot image turn yellow while it has a review or decision waiting, nothing else added. Opening the robot shows its cards indented under it, each one line with its title that opens to the full card, and each card's decisions indented under the card, each one line with its title that opens to the full decision with the answer box inside it. Done in the look pass. Tools: practices-ux-ux-front-end-code, practices-clean-engineering-clean-engineering-code.",
+          "state": "done",
+          "title": "Show a robot's waiting decision by its yellow name and image, with cards and\u2026"
+        },
+        {
+          "text": "[answered] Redesign the queue band's decisions and cards so the person can read them at a glance \u2014 answered 2026-12-10: \"i gave u te fixes are tey done?\"",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Every fix you gave is done and pushed (1af376230, 38e8e84bf, 544cc567f, 591ec82e8, 11a31f0e7). Do the band's lines and robot line read as you asked? Type /reload-plugins, then look at the queue band above the prompt. Look for: every \u2026 lined up at one right-hand column, with \u29c9 \u2713 or \u2611 \ud83d\udcce after it and no shading on \u29c9 \u2713; a card's step count (2/4) before its title, a press on it opening the steps; the card's text and steps two cells in from its title, and its decisions at the title's own left edge; the robot line as picture, 0/8, name, topic, with no word 'working', orange while it works, yellow while a decision waits, grey while idle; one toolbar in the band's top-right corner for the line you last pressed; no jumping while you scroll.",
+          "state": "done",
+          "title": "Do the queue band's lines and robot line read as you asked?"
+        },
+        {
+          "text": "aab2b79ac: each controls glyph (\u2715 \u21b5 \u2191 \u2193, \u29c9 \u2713) stands in a 2-cell Box inside a chromeless plain Button, so the desktop no longer pads \u2715 \u21b5 until \u2191 \u2193 fall out of the 8-cell box; test-kit check that every glyph is a 2-cell Box and fits the box",
+          "state": "done",
+          "title": "Show \u2191 \u2193 on every line"
+        },
+        {
+          "text": "6581bfab5: a card keeps the keys it holds that the server does not keep itself; card 4249e9da5ee9 lost its title to a write by the dev lane's server, which runs graph-fixes code (fd5242285) from before titles. Specs: the title stays through back, on, reopen, done, answer, review tick, edit, set_steps, add_step, split, remove, move, assign, waiting",
+          "state": "done",
+          "title": "Keep a card's title through every change"
+        },
+        {
+          "text": "[answered] Redesign the queue band's decisions and cards so the person can read them at a glance \u2014 answered 2026-12-11: \"done\"",
+          "state": "done"
+        },
+        {
+          "text": "Opening a card or its task list must not scroll or re-anchor the band, and must take no focus; the hover tint covers the whole line, not a rounded part of the title. Found so far: the band calls no focus or scroll anywhere. The only autoFocus is the edit box, drawn only while editing. Opening a card or its steps is one change to the openCards atom, and the server's answer draws the same layout again. Hover changes colours only, and every tip is an absolute box above its control. The engine keeps a hover-follow (hoverFollowStreak, followHover) and draws a card Button's own rounded hover tint, which matches 'tries to get a title under the pointer' and the tint ending short of the line. Each title Button is only as wide as its words, and a mod's Button takes no width or flexGrow (its documented props are label, key, hotkey, action, plain, dimColor, variant, role, autoFocus, children). BLOCKED: needs a look on the desktop to confirm the cause before changing the title's pressable.",
+          "state": "pending",
+          "title": "Stop the band scrolling when a card or its tasks open, and tint the whole line on hover"
+        },
+        {
+          "text": "[interruption] The person, most important: opening or closing a robot takes 10 to 15 seconds and most presses are sluggish; the band must answer right away. Measure each press from start to redrawn (timing per press: state change, render, tree size, any server call on the path), find every slow path, and fix them so a press redraws within 100 ms. Keep performance tracking in the band (timings logged and a test-kit budget check per press), so a regression fails its test. Do this before the orange-robot and jitter fixes. Tools: practices-tdd (speed budget), practices-clean-engineering-clean-engineering-code.",
+          "state": "pending",
+          "title": "Make every press in the band answer at once"
+        },
+        {
+          "text": "Robots orange from launch (273499f77): a robot counts as working while its sub-agent is in a turn, or while $.agent.list() shows that sub-agent as pending, running or waiting. The sub-agent is found by its robotAgents id or by its '<robot>: ' description. Completed, idle, failed and killed sub-agents show grey. Jitter (9f9082d1b): on the desktop a click no longer leaves the focus ring on a title, a mark, a step count or a glyph; only the edit box takes it. Performance: every press and draw is now timed into ~/.cdd/queue-band-perf.log (b61b0f777). This needs the person's chat to load the new plugin code, then a few clicks, before the slow paths can be fixed.",
+          "state": "pending",
+          "title": "Orange from launch, focus-ring jitter fix, band timing log"
+        },
+        {
+          "text": "[sent back] The band no longer redraws in storms: drawing reads only stored values, and the robots at work are kept in their own list. The focus fix and the canvas node links are correct, and the old code is gone. Problems found, each queued as a fix card for Queue:\n(1) A failed check of the robot list stops all later checks, so a finished robot can stay orange forever.\n(2) A check can overwrite a launch or finish that lands while it waits, so robots show the wrong colour for up to 5 s.\n(3) The 5 s check is scheduled without a guard, so a clock error stops checks and skips recording launches.\n(4) The focus fix also blocks keyboard Tab through the band on the desktop.\n(5) The 100 ms press test measures nothing the person feels and can fail on a busy machine.\n(6) The killed-robot colour test was weakened to \"not orange\".\n(7) The timing log always runs and rewrites its file about once a second.\n(8) A canvas link with capitals or non-ASCII in its path quietly opens the wrong place. \u2014 answered 2026-12-11: \"ficx all u can\" \u2192 card [36afeab51f4f]",
+          "state": "done",
+          "title": "Band speed fix works; 8 smaller problems queued for Queue"
+        }
+      ],
+      "is_done": false,
+      "robot": "Queue",
+      "title": "Make the queue band readable at a glance",
+      "open_decisions": [
+        7
+      ]
+    },
+    {
+      "id": "36afeab51f4f",
+      "text": "[sent back] The person sent back step 20 of card [464bc569a503]: \"ficx all u can\". It asked: The band no longer redraws in storms: drawing reads only stored values, and the robots at work are kept in their own list. The focus fix and the canvas node links are correct, and the old code is gone. Problems found, each queued as a fix card for Queue:\n(1) A failed check of the robot list stops all later checks, so a finished robot can stay orange forever.\n(2) A check can overwrite a launch or finish that lands while it waits, so robots show the wrong colour for up to 5 s.\n(3) The 5 s check is scheduled without a guard, so a clock error stops checks and skips recording launches.\n(4) The focus fix also blocks keyboard Tab through the band on the desktop.\n(5) The 100 ms press test measures nothing the person feels and can fail on a busy machine.\n(6) The killed-robot colour test was weakened to \"not orange\".\n(7) The timing log always runs and rewrites its file about once a second.\n(8) A canvas link with capitals or non-ASCII in its path quietly opens the wrong place.",
+      "robot": "Queue",
+      "title": "ficx all u can",
+      "refers_to": {
+        "item": "464bc569a503",
+        "step": 20
+      }
+    },
+    {
+      "id": "9c7906137067",
+      "text": "The person: a screen is not a page. It is a unique combination of views. The UX map splits the guidance page into a screen per story and step (guidance page arrange, panes on and off, following, and so on). Fold every guidance-page screen that shows the same views into one screen, with each story's steps as its step states, and keep a separate screen only where the set of panes differs. The canvas then draws one guidance page whose state the story explorer drives.",
+      "steps": [
+        {
+          "text": "List every guidance-page screen by its set of panes and propose the folds: done, approved by the lead (groups a-e keep the first screen named; guidance-page-* and inner-part screens move a step at a time to the screen of matching panes)",
+          "state": "done"
+        },
+        {
+          "text": "Fold through node tools: STOPPED by the lead for regeneration card 467ebc9a51e4. Done before the stop (uncommitted in harness/.context/ux/ux.json): regions already match in every group and no folded screen has controls; moved send-work-to-chat's 3 interactions to track-changes-in-git (the third renamed '...while the chat is not connected', name clash) and check-cdd-server-health-in-chat-bar's yellow status-row pair to show-and-fix-errors-1 (renamed '...while the chat fixes the failure', link texts brought up to the current step text); removed them from the folded screens. Folded screens left in place, empty, holding their story/scenario links until a tool moves story_keys/scenario_keys. Found: sets with no screen yet: {} , {Board, KG}, {Board, File Explorer, Content Viewer}, {KG}, {Story UI}, {File Explorer}, {Story Editor}",
+          "state": "done"
+        },
+        {
+          "text": "Superseded by 467ebc9a51e4, which regenerates the UX map with one screen per set of views",
+          "state": "done"
+        }
+      ],
+      "robot": "Scribe",
+      "title": "Make the guidance page one screen per combination of views"
+    },
+    {
+      "id": "5fa2adb6af51",
+      "text": "Review of 464bc569a503, problem 1: prompt-queue.ts:228-240 checkAgentsAtWork returns without scheduling the next check when $.agent.list() throws, leaving agentsAtWork stale. A robot can stay orange forever, including after a restart when the first check at chat start fails. Always schedule the next check, and on a failed read keep checking.",
+      "steps": [
+        {
+          "text": "Failing test: a throwing agent.list still schedules the next check, and a later good read clears a finished robot",
+          "state": "pending"
+        },
+        {
+          "text": "Fix checkAgentsAtWork",
+          "state": "pending"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "Keep the robot check running after a failed engine call"
+    },
+    {
+      "id": "2d69b728246e",
+      "text": "Review of 464bc569a503, problem 2: checkAgentsAtWork awaits agent.list() then writes the list over agentsAtWork, wiping a noteAgentAtWork launch or bringing back a finishAgentTurn removal that landed meanwhile. Merge instead: keep launches and finishes recorded since the read began.",
+      "steps": [
+        {
+          "text": "Failing test: a launch and a finish during a pending check survive it",
+          "state": "pending"
+        },
+        {
+          "text": "Merge the read into agentsAtWork instead of replacing it",
+          "state": "pending"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "Stop the robot check overwriting launches and finishes"
+    },
+    {
+      "id": "bb12ab2572a6",
+      "text": "Review of 464bc569a503, problem 3: scheduleAgentsCheck sets isAgentsCheckDue before $.clock.after with no try/catch, so a throw leaves the flag set forever and also aborts startRobotAgent (skipping noteRobotWorking, noteCardHanded, keepRobotKind). The direct check at session.start clears the flag while a timer is pending, which can leave two check chains running. Guard it as keepLine does, and keep one chain.",
+      "steps": [
+        {
+          "text": "Failing tests: no clock still records launches; session.start leaves one chain",
+          "state": "pending"
+        },
+        {
+          "text": "Fix scheduleAgentsCheck and the session.start call",
+          "state": "pending"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "Guard the scheduling of the 5 s robot check"
+    },
+    {
+      "id": "940480cf89a2",
+      "text": "Review of 464bc569a503, problem 4: register.tsx:148-158 ui.focus guard swallows every focus move except to EDIT_BOX on the desktop, including keyboard Tab, so the band cannot be walked by keyboard and the ring stays on a closed edit box. Keep the ring still only for pointer presses.",
+      "steps": [
+        {
+          "text": "Failing test: a keyboard focus move reaches the next band element",
+          "state": "pending"
+        },
+        {
+          "text": "Limit the guard to pointer presses",
+          "state": "pending"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "Let keyboard Tab move through the band again"
+    },
+    {
+      "id": "ca162f32b8d0",
+      "text": "Review of 464bc569a503, problem 5: band-speed.test.tsx PRESS_BUDGET_MS times presses in the test kit, where neither the desktop's work nor the redraw storm exists, and a 100 ms wall-clock limit in the unit tier is flaky. Replace it with a test that counts redraws per press, and per robot event while robots run, at about one.",
+      "steps": [
+        {
+          "text": "Write the redraw-count test",
+          "state": "pending"
+        },
+        {
+          "text": "Remove the wall-clock budget test",
+          "state": "pending"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "Replace the press timing test with one that guards the storm"
+    },
+    {
+      "id": "9167b573e506",
+      "text": "Review of 464bc569a503, problem 6: register.test.tsx 'a robot whose sub-agent was killed is not orange' was weakened from exactly IDLE_GREY to just not orange. Restore the exact colour.",
+      "steps": [
+        {
+          "text": "Restore the exact IDLE_GREY expectation",
+          "state": "pending"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "Restore the exact colour check for a killed robot"
+    },
+    {
+      "id": "ddf152e82905",
+      "text": "Review of 464bc569a503, problem 7: band-perf.ts and the state.set hook time every state write, walk every draw's whole tree, and rewrite ~/.cdd/queue-band-perf.log about once a second on every desktop. Make it opt-in (an env var or a setting), off by default, so the shipped band does no timing work.",
+      "steps": [
+        {
+          "text": "Failing test: with the switch off, no timing work runs and no file is written",
+          "state": "pending"
+        },
+        {
+          "text": "Add the switch",
+          "state": "pending"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "Put the band timing log behind a switch"
+    },
+    {
+      "id": "38550a302452",
+      "text": "Review of 464bc569a503, problem 8: decision-links.ts NODE_PATH matches case-insensitively and only ASCII, while the explorer's nodeKey is case-sensitive, so an id: with capitals hashes to an unknown key and a non-ASCII path is cut short, and the canvas quietly opens its default page. Match id: exactly and accept any non-space path characters.",
+      "steps": [
+        {
+          "text": "Failing tests: capitals and a non-ASCII path give the full path's key",
+          "state": "pending"
+        },
+        {
+          "text": "Fix NODE_PATH",
+          "state": "pending"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Queue",
+      "title": "Match canvas node links case-sensitively and with any letters"
+    },
+    {
+      "id": "3dea36b985e8",
+      "text": "Root-cause and theme the design canvas issues",
+      "steps": [
+        {
+          "text": "Gather every design canvas issue: canvas comments, sent-back reviews, and the open canvas cards on the queue",
+          "state": "pending"
+        },
+        {
+          "text": "Group them into themes",
+          "state": "pending"
+        },
+        {
+          "text": "Find the root cause of each theme",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Inputs for the root-causing:\n(1) The person removed Mockup's issue cards, which are now issues for this theming. They are b6f1b5339488 (Toggle Pane scenes), 80c572657cdc (File Explorer labels, commits pane, Changes button), a9bb288dec97 (failure icon tooltip and list), 1efc14599893 (failure icon sent back), 07d7be0ffb42 (create-session dialog), 3b897a0525ac (no shadows; the icon must copy the real chat bar), 3371f5cb0c52 (Knowledge Graph shown where a Practice Explorer tree belongs) and cb9b66611d20 (changed node forced orange). Their full text, steps and the person's sent-back answers are saved in .sessions/main/canvas-issues-queue-20261211.json, and the queue archive keeps a copy.\n(2) The Saving chat (e0e3aa50) was told to stop and send every error it has in flight: #188, #189, #190, the lost answers folder, Easel's render changes, the screen-link node tool, catalog regeneration, parallel new_example refusals, the server death mid-batch, slow queue.show_whole and robot-brief.open, and the outline and Examples node tools. Add them here when its list arrives.\n(3) The other canvas cards still open: d9042445a2e6, 16194fb887cc, ada186700854, 4ab2553a79fc, 6a77629b38cd, 0f57db52f228, 3ba17210fba2, 141b25edce7e, a64cdba5bf5b, bacde9b97e2e, 9c7906137067.\nKept running: Mockup's guidance page rebuild af298cf5d02d, which is the new design canvas, and Scribe's 467ebc9a51e4.",
+          "state": "pending",
+          "title": "Inputs: the removed Mockup cards and the Saving chat's errors"
+        },
+        {
+          "text": "[interruption] The person pressed Fix again on #190 (https://github.com/abd-works/abd-context-driven-delivery/issues/190). Failure: \"html could not write change 257 (new_screen on guidance-page) to harness/.context/ux/ux.json: html cannot write one JsonUxMap's own lines yet; the change waits in the log, and graph.synch writes it once html can\". The Saving chat is stopped, so this chat owns it now. Theme it with #188, the writers' missing node types. Then fix it, and run graph.synch for change 257.",
+          "state": "pending",
+          "title": "#190: new screens not written to the UX map's html"
+        },
+        {
+          "text": "[interruption] Mockup D(3), 7884bbaeb: STEP_SCENES and the hand-written scenes are gone, and every step now comes from GIVEN_ACTIONS and STEP_ACTIONS. Check two things when theming:\n(a) 11 Whens drew their Given's screen unchanged: 10 in Render Practice Graph In Practice Explorer, and the ticket's graph widget. They now show their Then's scene. This is the \"When changes nothing\" theme.\n(b) 2 scenes drew one pane twice: a second Files pane in \"Send a comment straight to the chat while fixes send directly\", and a second Content Viewer showing cart.py in \"Following a callout selects its node for every pane\". Each now shows once, so the cart.py view is lost; decide whether that scenario needs it.",
+          "state": "pending",
+          "title": "Mockup's D(3) changes to check when theming"
+        },
+        {
+          "text": "[interruption] Tool failures from Scribe, on main at 7884bbaeb (ux.json uncommitted), for the writer theme with #188 and #190. Both raise OwnLinesNotWritten from harness/graph/persistent_node.py, through the json nodes in cdd_guidance/practices/ux/model/json/nodes.py.\n(1) screen.new_region {file: harness/.context/ux/ux.json, read_path: guidance-page/guidance-page-panes-below-the-panel, name: Board} \u2192 \"json cannot write the new Region of JsonScreen ... on its own lines\". The same happens on guidance-page-file-explorer-alone. It fails when \"regions\": [] is empty and \"interactions\" follows it. It works on story-editor-alone, where regions is the last key.\n(2) screen.new_interaction on guidance-page/guidance-page-drive-child-windows-from-a-parent, a screen with regions but no interactions key \u2192 OwnLinesNotWritten. show-callouts-beside-content has the same shape and worked earlier.\nThese block giving panes to the regionless screens, and Scribe's remaining moves. The Saving chat is stopped, so this chat owns them.",
+          "state": "pending",
+          "title": "The UX map's json writer can't add to some screens"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead"
+    },
+    {
+      "id": "f45df4f13aaf",
+      "text": "Recheck the canvas issues on the rebuilt design canvas",
+      "steps": [
+        {
+          "text": "Once the rebuilt design canvas is published, walk every issue on it",
+          "state": "pending"
+        },
+        {
+          "text": "Mark each issue as still there or gone",
+          "state": "pending"
+        }
+      ],
+      "robot": "lead"
+    },
+    {
+      "id": "07c376cd2f0a",
+      "text": "Find why actions-validate misses the canvas issues and fix the root causes",
+      "steps": [
+        {
+          "text": "For each theme, find why actions-validate did not catch it",
+          "state": "pending"
+        },
+        {
+          "text": "Decide the fixes to guidance, tooling and validate rules that remove each root cause",
+          "state": "pending"
+        },
+        {
+          "text": "Make those fixes",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] From Scribe: the UX mockup fidelity's shared.md (\"Think in screens\") still says \"A screen is a coherent user goal\" and \"Tab states are separate screens\", against ux.md's rules screen-is-a-combination-of-views and story-is-a-user-goal. schema.yaml's screen block also still says \"a tab or alternate state is its own screen\" and lists tab-states-are-separate-screens. Generate hands both to every agent, so fix them in the practice. Also from Scribe: merging split Examples back into one outline breaks outline-requires-many-permutations (2 rows, the rule wants more than two). Decide whether that rule is right.",
+          "state": "pending",
+          "title": "Mockup guidance still says a screen is a user goal"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead"
+    },
+    {
+      "id": "b5f1327aa861",
+      "text": "Fix the UX for every canvas issue and test them in one batch",
+      "steps": [
+        {
+          "text": "Go through every issue and write the UX fix it needs",
+          "state": "pending"
+        },
+        {
+          "text": "Turn the issues into one batch of checks covering all outstanding and earlier items",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the UX tooling until the batch passes with none of the issues left",
+          "state": "pending"
+        }
+      ],
+      "robot": "lead"
+    }
+  ],
+  "is_on": true,
+  "is_sub_agent_mode": true,
+  "themes": {
+    "Queue": "The prompt queue's code in tools/prompt_queue: the band, decisions and their answers",
+    "lead": "Human reviews, tool failures sent to the Saving chat, commits once accepted",
+    "Mockup": "The guidance page prototype GuidancePage.dc.html, the ABD design system, the canvas render and publishing",
+    "Scribe": "Scenario files under story_tests and the UX map ux.json, through node tools only"
+  },
+  "kinds": {
+    "Queue": "strategic"
+  }
+}

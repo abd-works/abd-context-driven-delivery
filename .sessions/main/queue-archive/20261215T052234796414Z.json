@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:22:34.796414+00:00",
+  "prompts": [
+    {
+      "id": "ec42c64558ac",
+      "text": "Sweep 2 whole passes 9 and 10. 9) The first refresh after the graph opens reads the text of 1,070 files: 2.1 s against 1.45 s warm. Where: harness/graph/graph.py:345 Source._read (554 files); clean_engineering/reading/code_reach.py:749 _text_still_there (516 files). Fix: read a source's text only when a node's lines are asked for. 10) The first hand refresh after a DDD node edit reads Clean Engineering and its call links again (0.43 s and 0.25 s). Fix: a domain class edited in place is recorded as read for Clean Engineering too.",
+      "steps": [
+        {
+          "text": "Part 9 is not this robot's: graph.py Source._read is Graph's, code_reach.py _text_still_there is Class tools'",
+          "state": "pending"
+        },
+        {
+          "text": "Part 10 reproduced on main after 1935bd539 (names first, no worker) on the story tests' bookshop (domain model, order code, DDD markdown and python): a DDD node edit (domain-class.edit_description), then a hand edit of the domain model and graph refresh, four times. Not reproduced: every hand refresh of the domain model reads Clean Engineering the same way, first after a node edit or not (38 to 82 ms whole refresh; Clean Engineering parses the domain model's 8 cards each time, as the model that describes its code; call links 0.0 ms; about 4,150 Clean Engineering calls each time). Clean Engineering holds no node of the domain model, so nothing of it is left stale by the edit. The sweep's first-only cost most likely came from the worker's answer made stale by the in-place edit, which a session no longer builds in since 1935bd539. No code changed. To time on the real repository after the restart: a DDD node edit, then the same hand edit twice with a graph refresh, first against second",
+          "state": "done"
+        }
+      ],
+      "robot": "Domain design",
+      "title": "The first refresh after the graph opens reads only what changed"
+    }
+  ]
+}

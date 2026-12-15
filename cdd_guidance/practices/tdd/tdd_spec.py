@@ -58,6 +58,18 @@ with description("the TDD supplement") as self:
         with it("should add its flow guidance to the fidelity's instructions"):
             expect(self.fidelity("bdd", "development").instructions).to(contain("## Supplement: tdd", "Flow A"))
 
+    # TDD is followed while code and tests are written, so its own instructions name the node tools of the practices it
+    # supplements, as each implementation fidelity's do: a test tree written by hand leaves the graph behind it.
+    with context("whose own instructions an agent reads"):
+        with it("should name the node tools of every practice it supplements"):
+            expect(self.tdd.instructions).to(contain(
+                "#### Node tools", "`ooad-class.new_member`", "`story.new_scenario`", "`description.new_context`",
+                "`domain-class.new_member`",
+            ))
+
+        with it("should say to use them first and to report a tool that fails or is missing"):
+            expect(self.tdd.instructions).to(contain("through these MCP tools first", "`mcp-fail-loud`"))
+
     with context("with a hardening fidelity of Stories or BDD, which holds no text of its own yet"):
         with it("should be a fidelity of the Hardening stage"):
             for key in ("stories", "bdd"):

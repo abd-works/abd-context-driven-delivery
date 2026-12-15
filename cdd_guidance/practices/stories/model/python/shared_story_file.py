@@ -6,7 +6,9 @@ scenario of one story, and each ``@s.given(...)``, ``@s.when(...)``, ``@s.then(.
 also runs the helper functions of the file it calls, so its code is its own function and theirs. The examples are the
 fixtures the file imports from its examples module (``from space.kanban.session_board_examples import CHECKOUT_FLOW``):
 each one a scenario names is one of its examples, with the fields its fixture is built with, and with the names and
-reads the statements that use it hold, which link it to the classes it shows and the properties it is read through.
+reads the statements that use it hold, which link it to the classes it shows and the properties it is read through. A
+scenario that is an outline carries its own Examples rows on comment lines first in its function
+(``# outline-examples: {...}``), as a ``with scenario(...)`` block of a story test carries them.
 """
 
 from __future__ import annotations
@@ -21,8 +23,9 @@ from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.source_code import PYTHON, CodeBody
 from cdd_guidance.practices.stories.model.story_file import StoryFile
-from cdd_guidance.practices.stories.model.story_map import Example, ExampleValue, Scenario, StepType, Story
+from cdd_guidance.practices.stories.model.story_map import FIXTURE_FACT, Example, ExampleValue, Scenario, StepType, Story
 from cdd_guidance.practices.stories.model.story_map_files import source_at
+from harness.graph.file_lines import text_at
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_recording import StoryRecording
@@ -41,13 +44,15 @@ class FixtureExample(Example):
     """An example a shared story file takes from its examples module: its fixture's fields as its value, and the facts
     the statements that use it give, which it records with in place of the facts a story file's own example reads."""
 
+    is_fixture = True
+
     def __init__(self, name: str, fixture: Fixture, facts: dict | None = None) -> None:
         super().__init__(name, fixture.cells)
         self.fixture_facts = dict(facts or {})
         self._fixture = fixture
 
     def recorded_facts(self, recording: "StoryRecording", file: str) -> dict:
-        return dict(self.fixture_facts)
+        return {**self.fixture_facts, FIXTURE_FACT: True}
 
     @property
     def declaration(self) -> tuple | None:
@@ -165,6 +170,7 @@ class SharedStoryFile(StoryFile):
         for name_used, example in self._examples.items():
             if name_used in read:
                 scenario.examples[name_used] = example.clone()
+        scenario.take_example_rows("\n".join(self._lines[function.lineno - 1 : function.end_lineno]))
         return scenario
 
     def _add_step(self, scenario: Scenario, code: StepCode) -> None:
@@ -223,7 +229,7 @@ class SharedStoryFile(StoryFile):
         found: dict[str, FixtureExample] = {}
         for module, names in self._imports():
             path = self._module_path(module)
-            fixtures = FixtureModule(path.read_text(encoding="utf-8") if path is not None else "").fixtures
+            fixtures = FixtureModule(text_at(path) if path is not None else "").fixtures
             for name in (imported for imported in names if imported in fixtures):
                 found[name] = FixtureExample(name, replace(fixtures[name], module=path), facts=self._facts_of(name))
         return found

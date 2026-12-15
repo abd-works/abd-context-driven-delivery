@@ -10,7 +10,7 @@ if str(_REPO) not in sys.path:
 from expects import contain, equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.stories.rules.rule_examples import stories_example_pair, stories_fixture
+from cdd_guidance.practices.stories.rules.rule_examples import assert_stories_example_pair, stories_example_pair, stories_fixture
 
 _EXAMPLES = _REPO / "cdd_guidance/practices/stories/model/typescript/_examples"
 
@@ -29,57 +29,37 @@ with description("a Stories rule example") as self:
 
 
 with description("stories TypeScript story-test examples") as self:
-    # Each rule's example is read once, in its context, and checked in its example: the read is most of its time.
     with context("story-name-captures-system-mechanic"):
-        with before.all:
-            self.pair = stories_example_pair("story-name-captures-system-mechanic")
-
         with it("should flag Handle Request and accept Submit Order"):
-            self.pair.check()
+            assert_stories_example_pair("story-name-captures-system-mechanic")
 
     with context("plain-english-gwt-steps"):
-        with before.all:
-            self.pair = stories_example_pair("plain-english-gwt-steps")
-
         with it("should flag camelCase given steps"):
-            self.pair.check()
+            assert_stories_example_pair("plain-english-gwt-steps")
 
     with context("right-size-story-nodes"):
-        with before.all:
-            self.pair = stories_example_pair("right-size-story-nodes")
-
         with it("should flag near-duplicate story names"):
-            self.pair.check()
+            assert_stories_example_pair("right-size-story-nodes")
 
     with context("verb-noun-format"):
-        with before.all:
-            self.pair = stories_example_pair("verb-noun-format")
-
         with it("should flag CartStuff"):
-            self.pair.check()
+            assert_stories_example_pair("verb-noun-format")
 
     with context("gwt-steps-trace-to-domain-operations"):
-        with before.all:
-            self.pair = stories_example_pair("gwt-steps-trace-to-domain-operations")
-
         with it("should require domain vocabulary in given steps"):
-            self.pair.check()
+            assert_stories_example_pair("gwt-steps-trace-to-domain-operations")
 
     with context("example-role-names"):
-        with before.all:
-            self.pair = stories_example_pair("example-role-names")
-
         with it("should require entered/stored/expected exports"):
-            self.pair.check()
+            assert_stories_example_pair("example-role-names")
 
     with context("kebab-case-paths"):
-        with before.all:
-            self.pair = stories_example_pair("kebab-case-paths")
-
         with it("should flag camelCase story test file names"):
-            self.pair.check()
+            assert_stories_example_pair("kebab-case-paths")
 
     with context("then-observes-an-example"):
+        # Its example reads a domain model beside the story tests, two whole reads that take longer than one example's
+        # time, so they are read once before it.
         with before.all:
             self.pair = stories_example_pair("then-observes-an-example")
 

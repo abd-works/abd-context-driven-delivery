@@ -1,0 +1,12 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:01:49.557666+00:00",
+  "prompts": [
+    {
+      "id": "f281bf2804de",
+      "text": "Review fix for card fd5a40a82018 part (a) (a1ae6a30a, harness/graph/graph_reads.py read_landed). The git diff subprocess, the existence checks and changed_among hashing run inside `with self.taken()`, the lock every node edit and check takes; with 664 landed files that holds every chat. Do the diff and stat/hash work outside the lock and take it only to choose and put off the files. Failing example first in graph_catch_up_spec: an edit taken while the landed diff runs answers without waiting. Run graph_catch_up_spec once.",
+      "robot": "Graph",
+      "title": "read_landed: git and hashing outside the lock"
+    }
+  ]
+}

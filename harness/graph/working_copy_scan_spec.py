@@ -3,7 +3,6 @@
 import os
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -19,6 +18,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Five parameters, over the three limit-operation-parameters allows.
 _OVER_LIMIT = "export class {name} {{\n  place(a: string, b: string, c: string, d: string, e: string): void {{}}\n}}\n"
@@ -74,7 +74,7 @@ def _write(root: Path, relative: str, text: str) -> None:
 
 
 def _working_copy() -> Path:
-    root = Path(tempfile.mkdtemp(prefix="cdd-scan-"))
+    root = Path(SPEC_FOLDERS.made(prefix="scan-"))
     _write(root, "src/orders/order.ts", _OVER_LIMIT.format(name="Order"))
     _write(root, "src/orders/.context/module-context.md", _CARD.format(name="orders", cls="Order"))
     _write(root, "src/billing/invoice.ts", _WITHIN_LIMIT.format(name="Invoice"))
@@ -89,6 +89,7 @@ def _working_copy() -> Path:
     _write(root, "packages/app/dist/bundle.js", _OVER_LIMIT.format(name="DistBundle"))
     _write(root, ".claude/worktrees/copy/src/orders/order.ts", _OVER_LIMIT.format(name="WorktreeOrder"))
     _write(root, "ux/design-canvas/version-1/project/multiline.js", _OVER_LIMIT.format(name="CanvasScript"))
+    _write(root, "src/orders/external/legacy-kanban/apps/order.ts", _OVER_LIMIT.format(name="ExternalOrder"))
     _write(root, "board/.context/story-map.md", _STORY_MAP)
     _write(root, "board/.context/story-map.drawio", _STORY_MAP_DIAGRAM)
     _write(root, "parcels/.context/story-map.md", _OTHER_STORY_MAP)
@@ -141,6 +142,11 @@ with description("a working copy scan") as self:
         with it("should leave a catalog's examples and an installer's templates out"):
             names = _class_names(self.graph)
             expect([name in names for name in ("CatalogCart", "TemplateConnection")]).to(equal([False, False]))
+
+        # A folder named external holds context brought in from outside the project, such as another team's code kept
+        # for reference, none of it the project's own.
+        with it("should leave a folder named external out, at any depth"):
+            expect("ExternalOrder" in _class_names(self.graph)).to(equal(False))
 
     with context("over module cards"):
         with it("should make a module of a folder with .context/module-context.md"):
@@ -213,18 +219,15 @@ with description("a working copy scan") as self:
         with it("should read only that story map"):
             expect(_story_nodes(self.story_map, "Pack Parcel")).to(equal([]))
 
+    # The story map's current format is markdown; its diagram is a render format, written from the graph and never read
+    # into it (CDR 0006), so a load limited to the diagram reads no story.
     with context("limited to an edited story map diagram"):
         with before.all:
             self.diagram = Graph()
             data_of(self.diagram.load_files(str(self.root), ["stories"], ["board/.context/story-map.drawio"]))
 
-        with it("should keep the diagram's path from the folder on each story"):
-            expect([node.source.file for node in _story_nodes(self.diagram, "Open Board")]).to(
-                equal(["board/.context/story-map.drawio"])
-            )
-
-        with it("should keep the line the story's cell sits on"):
-            expect([node.source.start_line for node in _story_nodes(self.diagram, "Open Board")]).to(equal([6]))
+        with it("should read no story from the diagram"):
+            expect(_story_nodes(self.diagram, "Open Board")).to(equal([]))
 
     # A sub-epic's story test holds its Stories' scenarios; the story map above it says which epic each Story sits under.
     with context("limited to an edited Python story test"):
@@ -248,7 +251,7 @@ with description("a working copy scan") as self:
         with it("should count the scenario on its story"):
             expect([node.get_fact("scenario_count") for node in _story_nodes(self.story_test, "Open Board")]).to(equal([1]))
 
-    # The markdown and the diagram are two formats of one story map, so a story test's scenarios belong to both.
+    # The markdown and the diagram are two formats of one story map; the graph reads the story from the markdown alone.
     with context("limited to a story map in both formats and its story test"):
         with before.all:
             self.both_formats = Graph()

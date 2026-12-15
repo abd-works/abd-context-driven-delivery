@@ -5,7 +5,6 @@ from mamba import after, before, context, description, it
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from harness.whiteboard import Arrow, BoardElement, Box, ElementId, KeepsDocumentOnBoard, Label, Section, Shape, UnreadableBoard, Whiteboard, WhiteboardNode
@@ -13,6 +12,7 @@ from harness.markdown.format import Format, SourceDocument
 from harness.installation.data_class import data_of
 from harness.mcp.spec_support import UserHome
 from harness.whiteboard.whiteboard import STORE_RECORD_BYTES, StoreWrite
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class CardNode(WhiteboardNode):
@@ -90,6 +90,10 @@ with description("a whiteboard") as self:
                 equal((board.title, board.order, [element.record for element in board.elements]))
             )
 
+        with it("should write the text it was loaded from, each place written as it was, so a drawing read back and written changes nothing"):
+            board = board_of_two_cards(first_box=(20, 40.5, 60, 50))
+            expect(Whiteboard.from_text(board.save()).save()).to(equal(board.save()))
+
     with context("read back by kind"):
         with before.each:
             self.board = board_of_two_cards()
@@ -121,6 +125,51 @@ with description("a whiteboard") as self:
     with context("that is loaded from text that is not a board"):
         with it("should refuse it as an unreadable board"):
             expect(lambda: Whiteboard.from_text("<mxfile/>")).to(raise_error(UnreadableBoard))
+
+    with context("whose node and the node under it are renamed"):
+        with before.each:
+            self.old, self.new = ElementId.key_of("epic:Sell", "story:Add Book"), ElementId.key_of("epic:Sell", "story:Add Title")
+            self.under_old, self.under_new = ElementId.key_of("epic:Sell", "story:Add Book", "scenario:One"), ElementId.key_of("epic:Sell", "story:Add Title", "scenario:One")
+            board = Whiteboard("Map")
+            board.draw(CardNode(f"story.user.{self.old[:10]}", (20, 40, 60, 50), "*Customer*\nAdd Book"))
+            board.draw(CardNode(f"scenario.{self.under_old[:10]}", (20, 120, 60, 50), "Add Book twice"))
+            board.draw(CardNode("story.user.ffffffffff", (100, 40, 60, 50), "Add Book Note"))
+            board.add(Arrow("arrow.ab", from_id=f"story.user.{self.old[:10]}", to_id="story.user.ffffffffff", label="then"))
+            self.board = read_at(board, {f"story.user.{self.old[:10]}": 3, "meta": 1})
+            self.written = self.board.rekeyed({self.old: self.new, self.under_old: self.under_new}, {self.old}, "Add Book", "Add Title")
+
+        with it("should key the node's element at the new names' key, of the same length, its role and parts as they were"):
+            expect(self.board.order[0]).to(equal(f"story.user.{self.new[:10]}"))
+
+        with it("should key the element of the node under it at its new names' key"):
+            expect(self.board.order[1]).to(equal(f"scenario.{self.under_new[:10]}"))
+
+        with it("should write the new name on the node's own line of its element, the line above as it was"):
+            expect(self.board.element(f"story.user.{self.new[:10]}").text).to(equal("*Customer*\nAdd Title"))
+
+        with it("should leave the words of the element under it, which write the old name among others, as they were"):
+            expect(self.board.element(f"scenario.{self.under_new[:10]}").text).to(equal("Add Book twice"))
+
+        with it("should join the arrow to the node's new key"):
+            expect(self.board.element("arrow.ab").from_id).to(equal(f"story.user.{self.new[:10]}"))
+
+        with it("should keep the version the node's element was read at under its new key"):
+            expect(json.loads(self.board.save())["versions"]).to(equal({f"story.user.{self.new[:10]}": 3, "meta": 1}))
+
+        with it("should leave an element no key names as it was, and say it rekeyed some"):
+            expect((self.board.element("story.user.ffffffffff").text, self.written)).to(equal(("Add Book Note", True)))
+
+    with context("whose rename changes a line the elements under the node write besides its name"):
+        with it("should write the line as it reads after the rename, each other line as it was"):
+            board = Whiteboard("Map")
+            card = f"class.{ElementId.key_of('Order')[:10]}"
+            board.draw(CardNode(card, (20, 40, 60, 50), "`Ordering · Order`\n**Order**"))
+            board.rekeyed({ElementId.key_of("Order"): ElementId.key_of("Order")}, set(), "Order", "Purchase", {"`Ordering · Order`": "`Ordering · Purchase`"})
+            expect(board.element(card).text).to(equal("`Ordering · Purchase`\n**Order**"))
+
+    with context("whose rename keys none of its elements"):
+        with it("should say it rekeyed none"):
+            expect(board_of_two_cards().rekeyed({ElementId.key_of("story:Other"): ElementId.key_of("story:New")}, set(), "Other", "New")).to(equal(False))
 
     with context("with a previous board on which a person moved a shape"):
         with before.each:
@@ -333,9 +382,15 @@ with description("a practice's whiteboard format that keeps the document a board
 
 with description("a whiteboard file's board in Claude") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.made = SPEC_FOLDERS.since()
+        self.folder = Path(SPEC_FOLDERS.made())
         self.file = self.folder / "story-map.whiteboard"
         self.file.write_text(Whiteboard("Story Map").save(), encoding="utf-8")
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that was published"):
         with before.each:
@@ -361,7 +416,7 @@ with description("a whiteboard file's board in Claude") as self:
         # quill-05 follow-up: a board belongs to the CDD home that published it, so a worktree or another checkout of
         # the repository under that home keeps its board.
         with it("should answer the address for the file in another checkout under the same CDD home"):
-            worktree = Path(tempfile.mkdtemp()) / "story-map.whiteboard"
+            worktree = Path(SPEC_FOLDERS.made()) / "story-map.whiteboard"
             shutil.copy(self.file, worktree)
             expect(Whiteboard.board_of(worktree)).to(equal("https://claude.ai/artifact/StoryMapBoard"))
 
@@ -380,7 +435,7 @@ with description("a whiteboard file's board in Claude") as self:
                 self.sandbox.leave()
 
             with it("should answer no address for a copy of the file"):
-                copy = Path(tempfile.mkdtemp()) / "story-map.whiteboard"
+                copy = Path(SPEC_FOLDERS.made()) / "story-map.whiteboard"
                 shutil.copy(self.file, copy)
                 expect(Whiteboard.board_of(copy)).to(equal(""))
 
@@ -389,7 +444,7 @@ with description("a whiteboard file's board in Claude") as self:
 
     with context("that the first quill-05 fix published, with the path it was published from"):
         with before.each:
-            self.repository = Path(tempfile.mkdtemp())
+            self.repository = Path(SPEC_FOLDERS.made())
             (self.repository / ".git").mkdir()
             self.file = self.repository / ".context" / "story-map.whiteboard"
             self.file.parent.mkdir()
@@ -445,6 +500,10 @@ with description("an element's id"):
     with it("should be the id an element read back from a board holds"):
         board = Whiteboard.from_text(board_of_two_cards().save())
         expect(board.element("story.a1").id.role).to(equal("story"))
+
+    with it("should tell an id a render gives from one a person's element has"):
+        ids = ["story.user.0aedc74188", "lane.0aedc74188~2", "person-note", "order", "note.draft"]
+        expect([written for written in ids if ElementId.read(written).is_given_by_a_render]).to(equal(ids[:2]))
 
 
 with description("a board drawn over the file it replaces"):

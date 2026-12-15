@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T09:53:54.604103+00:00",
+  "prompts": [
+    {
+      "id": "e853b954641a",
+      "text": "validate.validate of 2 files (node_links.py, block_links.py) took 35.18 s and is still running; its limit is 9 s. What slowed it: it waited beside validate.validate. It passed this limit once since the cdd server started. It ran Python for 0.0 s of 35.2 s. Running beside it: chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), validate.validate (ran Python for 97.7 s), board.show (ran Python for 1.4 s), links owed, linking the practices an edit's read left to what it read (ran Python for 0.0 s). Its thread stood in: WaitedLock._waited_for_holder (harness/agent_tools/thread_waits.py:414) < WaitedLock.take (harness/agent_tools/thread_waits.py:404) < WaitedLock.let_go (harness/agent_tools/thread_waits.py:444) < GraphReads.give_way (harness/graph/graph_reads.py:1432) < GraphReads.refreshed (harness/graph/graph_reads.py:1587) < CheckedGraph._built_at (cdd_guidance/actions/validate/checked_graph.py:361) < CheckedGraph._graph_files (cdd_guidance/actions/validate/checked_graph.py:299) < CheckedGraph.__init__ (cdd_guidance/actions/validate/checked_graph.py:90). Server process 32344. The limit is written in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, at map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/five-written-files-are-checked-together/step-3, for dataset cdd-stories-five-written-files. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in checks of written files: it waited beside validate.validate"
+    }
+  ]
+}

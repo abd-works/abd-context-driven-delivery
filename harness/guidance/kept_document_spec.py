@@ -12,11 +12,14 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
+from harness.drawio.drawio import KeepsDocumentInDrawing
 from harness.guidance.kept_document import ExistingFileUnreadable, KeptDocument
-from harness.markdown.format import Format
+from harness.markdown.format import Format, SourceDocument
+from harness.whiteboard import KeepsDocumentOnBoard
 
 NOTE = "Ask Dana before changing this"
 MODEL = "# Domain Model\n\n## Cart\n\nA cart holds lines.\n"
+STORY_MAP = SourceDocument(Format("markdown"), "# Story Map\n\nPeople buy books.\n")
 MODEL_WITH_NOTES = f"# Domain Model\n\n## Cart\n\nA cart holds lines.\n\n{NOTE}.\n\n## Open questions\n\n- Who owns returns?\n"
 
 
@@ -142,6 +145,15 @@ with description("a document rendered onto one that is already there") as self:
             rendered = _drawing("20", ORDER_CELL)
             expect(KeptDocument(Format("drawio")).onto(_drawing("20"), rendered).text).to(equal(rendered))
 
+    # Card 61dc55ac7e6a: the same for a node edit's draw of the story map's draw.io drawing.
+    with context("as a draw.io drawing whose file keeps the document it was drawn from, which the render keeps none of"):
+        with before.each:
+            drawing = KeepsDocumentInDrawing()
+            self.kept = drawing.document_kept_in(KeptDocument(Format("drawio")).onto(drawing.keeping(_drawing("7777"), STORY_MAP), _drawing("20", ORDER_CELL)).text)
+
+        with it("should keep that document"):
+            expect(self.kept).to(equal(STORY_MAP))
+
     with context("as a draw.io drawing whose file holds only a note a person wrote, and none of the render's cells"):
         with before.each:
             self.kept = KeptDocument(Format("drawio")).onto(_drawing_of(NOTE_CELL), _drawing("20", ORDER_CELL))
@@ -227,6 +239,28 @@ with description("a document rendered onto one that is already there") as self:
         with it("should name each cell of the page as kept"):
             expect(self.kept.kept).to(equal([f"person-note '{NOTE}'", "cart 'Cart overview'"]))
 
+    # tools-model.drawio gained a page of an earlier render, "CleanEngineering Model", in front of its module's page,
+    # "tools", both drawing the module's cards: each render was drawn onto both, the first page's places winning (card
+    # 738d3fbb5159). The page the render draws is found by its id, and the other page is left as it was.
+    with context("as a draw.io drawing whose page the render draws comes after another page drawing the same cards"):
+        with before.each:
+            self.other = ("CleanEngineering Model", "CleanEngineering-model", _box("cart", "Cart", 700, 700, 120, 60) + _box("order", "Order", 900, 700, 120, 60))
+            self.kept = KeptDocument(Format("drawio")).onto(_pages(self.other, ("Model", "model", _box("cart", "Cart", 20, 40, 120, 60))), _drawing("20", ORDER_CELL))
+            self.document = ET.fromstring(self.kept.text)
+
+        with it("should keep the pages in the order the file gave them"):
+            expect([page.get("name") for page in self.document.iter("diagram")]).to(equal(["CleanEngineering Model", "Model"]))
+
+        with it("should leave the other page as it was"):
+            other = ET.tostring(next(self.document.iter("diagram")), encoding="unicode")
+            expect(other).to(equal(ET.tostring(ET.fromstring(_pages(self.other)).find("diagram"), encoding="unicode")))
+
+        with it("should draw the render on the page with its id"):
+            expect(ET.tostring(self.document.findall("diagram")[1], encoding="unicode")).to(contain('id="order"'))
+
+        with it("should keep each card where the page with its id placed it"):
+            expect(_geometry_of(self.kept.text, "cart", "Model")["x"]).to(equal("20"))
+
     # A drawing whose second page holds what a person wrote, as pml-web's domain model drawing kept a page for each
     # bounded context: every page's cells are the file's, not only the first page's.
     with context("as a draw.io drawing of two pages, whose second page holds a note a person wrote"):
@@ -251,11 +285,11 @@ with description("a document rendered onto one that is already there") as self:
     with context("as a whiteboard whose file holds only a note a person wrote, and none of the render's elements"):
         with it("should keep the note"):
             only_note = json.dumps({"v": 1, "title": "Model", "order": ["note"], "elements": {"note": NOTE_ELEMENT}})
-            expect(KeptDocument(Format("whiteboard")).onto(only_note, _board(20)).kept).to(equal([f"note '{NOTE}'"]))
+            expect(KeptDocument(Format("claude_artifact")).onto(only_note, _board(20)).kept).to(equal([f"note '{NOTE}'"]))
 
     with context("as a whiteboard, whose file holds a note a person added and a card they moved"):
         with before.each:
-            self.kept = KeptDocument(Format("whiteboard")).onto(_board(7777, note=NOTE_ELEMENT), _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60}))
+            self.kept = KeptDocument(Format("claude_artifact")).onto(_board(7777, note=NOTE_ELEMENT), _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60}))
             self.board = json.loads(self.kept.text)
 
         with it("should keep the note on the board, drawn after what the render drew"):
@@ -270,9 +304,23 @@ with description("a document rendered onto one that is already there") as self:
         with it("should name the card the render drew that the file did not hold, as what may have replaced the note"):
             expect(self.kept.added).to(equal(["order 'Order'"]))
 
+    with context("as a whiteboard, whose file holds an element a person made another size"):
+        with before.each:
+            onto = KeptDocument(Format("claude_artifact")).onto
+            self.width_of = lambda held, rendered: json.loads(onto(_board(20, order=held), _board(20, order=rendered)).text)["elements"]["order"]["w"]
+
+        with it("should keep it as large as the person drew it, and grow it with what the render puts in it"):
+            card = {"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60}
+            expect([self.width_of({**card, "w": 300}, card), self.width_of(card, {**card, "w": 300})]).to(equal([300, 300]))
+
+        with it("should leave one drawn in pieces as wide as the render draws it"):
+            onto, bar = KeptDocument(Format("claude_artifact")).onto, {"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 900, "h": 60}
+            board = json.loads(onto(_board(20, order=bar), _board(20, order={**bar, "w": 800}, **{"order~2": {**bar, "text": "", "x": 1000, "w": 800}})).text)
+            expect(board["elements"]["order"]["w"]).to(equal(800))
+
     with context("as a whiteboard whose render placed the file's elements itself, and moved the card the person moved"):
         with before.each:
-            kept = KeptDocument(Format("whiteboard"), layout_kept=True).onto(_board(7777, note=NOTE_ELEMENT), _board(20))
+            kept = KeptDocument(Format("claude_artifact"), layout_kept=True).onto(_board(7777, note=NOTE_ELEMENT), _board(20))
             self.board = json.loads(kept.text)
 
         with it("should leave the card where the render put it"):
@@ -284,4 +332,143 @@ with description("a document rendered onto one that is already there") as self:
     with context("as a whiteboard, whose file holds nothing the render does not draw, where the render drew it"):
         with it("should write the board exactly as rendered"):
             rendered = _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60})
-            expect(KeptDocument(Format("whiteboard")).onto(_board(20), rendered).text).to(equal(rendered))
+            expect(KeptDocument(Format("claude_artifact")).onto(_board(20), rendered).text).to(equal(rendered))
+
+    # Card 61dc55ac7e6a: a node edit draws the story map's whiteboard again from the model the graph holds, which keeps
+    # no document, and the board lost the story map it kept in its meta.
+    with context("as a whiteboard whose file keeps the document it was drawn from, which the render keeps none of"):
+        with before.each:
+            board = KeepsDocumentOnBoard()
+            self.kept = board.document_kept_in(KeptDocument(Format("claude_artifact")).onto(board.keeping(_board(7777), STORY_MAP), _board(20)).text)
+
+        with it("should keep that document"):
+            expect(self.kept).to(equal(STORY_MAP))
+
+    with context("as a draw.io drawing whose render takes off a cell it drew before, beside a person's own cell saying the same words"):
+        with before.each:
+            moved, own = _box("cart/actor", "Customer", 7777, 300, 80, 40), _box("person-customer", "Customer", 900, 900, 80, 40)
+            self.kept = KeptDocument(Format("drawio"), layout_kept=True, rewritten=("cart/actor",)).onto(_drawing("20", moved, own), _drawing("20"))
+
+        with it("should leave the cell it takes off out, wherever the person moved it"):
+            expect(self.kept.text).not_to(contain('id="cart/actor"'))
+
+        with it("should keep the person's own cell"):
+            expect((self.kept.kept, _geometry_of(self.kept.text, "person-customer")["x"])).to(equal((["person-customer 'Customer'"], "900")))
+
+        with it("should name the cell it left out"):
+            expect(self.kept.dropped).to(equal(["cart/actor 'Customer', taken off by the render"]))
+
+    with context("as a whiteboard whose render takes off an element it drew before, beside a person's own element saying the same words"):
+        with before.each:
+            drawn = {"type": "text", "text": "Customer", "x": 7777, "y": 300, "w": 80, "h": 40}
+            self.own = {**drawn, "x": 900, "y": 900}
+            board = _board(20, **{"cart/actor": drawn, "person-customer": self.own})
+            self.kept = KeptDocument(Format("claude_artifact"), layout_kept=True, rewritten=("cart/actor",)).onto(board, _board(20))
+            self.board = json.loads(self.kept.text)
+
+        with it("should leave the element it takes off out, wherever the person moved it"):
+            expect("cart/actor" in self.board["elements"] or "cart/actor" in self.board["order"]).to(equal(False))
+
+        with it("should keep the person's own element where they put it"):
+            expect((self.board["elements"]["person-customer"], self.kept.kept)).to(equal((self.own, ["person-customer 'Customer'"])))
+
+        with it("should name the element it left out"):
+            expect(self.kept.dropped).to(equal(["cart/actor 'Customer', taken off by the render"]))
+
+        with it("should leave it out with the words a person wrote on it, naming those words"):
+            worded = {"type": "text", "text": "Any customer", "x": 7777, "y": 300, "w": 80, "h": 40}
+            kept = KeptDocument(Format("claude_artifact"), rewritten=("cart/actor",)).onto(_board(20, **{"cart/actor": worded}), _board(20))
+            expect((kept.text, kept.dropped)).to(equal((_board(20), ["cart/actor 'Any customer', taken off by the render"])))
+
+    with context("as a whiteboard whose file holds elements saying the words of a card the render draws"):
+        with before.each:
+            words, self.own = {"type": "text", "text": "Order"}, {"type": "text", "text": "Order", "x": 900, "y": 900, "w": 80, "h": 40}
+            self.older, again = {**words, "x": 700, "y": 900, "w": 80, "h": 40}, {"type": "shape", **words, "x": 200, "y": 40, "w": 120, "h": 60}
+            board = _board(20, **{"person-order": self.own, "order": self.older, "class.0aedc74188": again})
+            self.kept = KeptDocument(Format("claude_artifact"), layout_kept=True).onto(board, _board(20, **{"class.f271c07704": again}))
+            self.elements = json.loads(self.kept.text)["elements"]
+
+        with it("should keep a person's own element, whose id no render gives"):
+            expect((self.elements.get("person-order"), "person-order 'Order'" in self.kept.kept)).to(equal((self.own, True)))
+
+        with it("should keep an element of an older board whose id does not tell whose it is"):
+            expect((self.elements.get("order"), "order 'Order'" in self.kept.kept)).to(equal((self.older, True)))
+
+        with it("should leave out a card an earlier render drew, drawn again under another key, and name it"):
+            expect(("class.0aedc74188" in self.elements, self.kept.dropped)).to(equal((False, ["class.0aedc74188 'Order', drawn again as class.f271c07704"])))
+
+    with context("as a whiteboard that held none of the elements the render draws, with a sketch a person drew and a line an earlier render drew, no words on either"):
+        with before.each:
+            self.sketch = {"type": "draw", "x": 500, "y": 600, "points": [0, 0, 40, 30]}
+            # A lane of a thin slice, an arrow of a class diagram and one of a domain model's contexts, as renders key them.
+            self.earlier = {"lane.86fff44e92~2": {"type": "container", "x": 20, "y": 279}, "composition.member.0aedc74188": {"type": "arrow"}, "needs.f271c07704": {"type": "arrow"}}
+            held = {"sketch-1": self.sketch, **self.earlier}
+            self.kept = KeptDocument(Format("claude_artifact")).onto(json.dumps({"order": list(held), "elements": held}), _board(20))
+            self.elements = json.loads(self.kept.text)["elements"]
+
+        with it("should keep the sketch as it was"):
+            expect((self.elements.get("sketch-1"), self.kept.kept)).to(equal((self.sketch, ["sketch-1 ''"])))
+
+        with it("should leave the earlier render's line out"):
+            expect([name for name in self.earlier if name in self.elements]).to(equal([]))
+
+    with context("as a draw.io drawing whose cells the render named anew, with a shape and a card a person drew in the draw.io editor"):
+        with before.each:
+            own = [_box("Vd8pLq2RkW0sTz_xYb1C-7", "", 600, 500, 90, 40), _box("a9Jm-Uq4ZtB7cNf2HsKe-12", "Cart", 700, 500, 90, 40)]
+            arrow = '<mxCell id="24" style="endArrow=classic;" edge="1" parent="1"><mxGeometry relative="1" as="geometry" /></mxCell>'
+            self.kept = KeptDocument(Format("drawio")).onto(_drawing("20", *own, arrow), _drawing("20").replace('id="cart"', 'id="cart-2"'))
+
+        with it("should keep the shape, which has no words on it"):
+            expect(dict(_geometry_of(self.kept.text, "Vd8pLq2RkW0sTz_xYb1C-7"))).to(equal({"x": "600", "y": "500", "width": "90", "height": "40", "as": "geometry"}))
+
+        with it("should keep the card, though the render drew a card of the same words"):
+            expect(self.kept.kept).to(contain("a9Jm-Uq4ZtB7cNf2HsKe-12 'Cart'"))
+
+        with it("should leave an earlier render's arrow out"):
+            expect(self.kept.dropped).to(equal(["cart 'Cart', drawn again as cart-2", "24 '', with no words, on a page whose cells the render named anew"]))
+
+
+# Card 76b4ee2bb43f: the document a drawing keeps was the one the last whole render wrote, so each node edit's draw kept a
+# story map that no longer said what the file says; each draw now writes the file's text as it is in its place.
+STORY_MAP_NOW = SourceDocument(Format("markdown"), "# Story Map\n\nPeople buy and return books.\n")
+
+
+with description("a drawing or board given the document it is drawn from as that file holds it now") as self:
+    with context("as a draw.io drawing that keeps the document a render wrote before"):
+        with before.each:
+            drawing = KeepsDocumentInDrawing()
+            self.held = drawing.keeping(_drawing("20", ORDER_CELL), STORY_MAP)
+            self.text = KeptDocument(Format("drawio")).with_document(self.held, STORY_MAP_NOW)
+            self.kept = drawing.document_kept_in(self.text)
+
+        with it("should keep the document as the file holds it now"):
+            expect(self.kept).to(equal(STORY_MAP_NOW))
+
+        with it("should keep every cell it drew"):
+            expect(dict(_geometry_of(self.text, "order"))).to(equal(dict(_geometry_of(self.held, "order"))))
+
+    with context("as a draw.io drawing that keeps that document already"):
+        with it("should be left as it is, every character"):
+            held = KeepsDocumentInDrawing().keeping(_drawing("20"), STORY_MAP)
+            expect(KeptDocument(Format("drawio")).with_document(held, STORY_MAP)).to(equal(held))
+
+    with context("as a draw.io drawing that keeps no document"):
+        with it("should be left as it is, since a whole render says which drawings keep one"):
+            expect(KeptDocument(Format("drawio")).with_document(_drawing("20"), STORY_MAP_NOW)).to(equal(_drawing("20")))
+
+    with context("as a whiteboard that keeps the document a render wrote before"):
+        with before.each:
+            board = KeepsDocumentOnBoard()
+            self.held = board.keeping(_board(20), STORY_MAP)
+            self.text = KeptDocument(Format("claude_artifact")).with_document(self.held, STORY_MAP_NOW)
+
+        with it("should keep the document as the file holds it now"):
+            expect(KeepsDocumentOnBoard().document_kept_in(self.text)).to(equal(STORY_MAP_NOW))
+
+        with it("should keep every other field of the board as it was"):
+            held, now = json.loads(self.held), json.loads(self.text)
+            expect({key: value for key, value in now.items() if key != "document"}).to(equal({key: value for key, value in held.items() if key != "document"}))
+
+    with context("as a whiteboard that keeps no document"):
+        with it("should be left as it is"):
+            expect(KeptDocument(Format("claude_artifact")).with_document(_board(20), STORY_MAP_NOW)).to(equal(_board(20)))

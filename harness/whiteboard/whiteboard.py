@@ -42,6 +42,10 @@ DrawnField = str | float | bool | list[str | float] | None
 the list of an arrow's heads or bends."""
 
 
+# A key a render gives an element: the first ten digits or more of the hash of a node's names.
+_RENDERED_KEY = re.compile(r"[0-9a-f]{10,}")
+
+
 class UnreadableBoard(ValueError):
     """Text that is not a saved board, so no practice reads a model from it."""
 
@@ -62,7 +66,12 @@ class ElementId(str):
     def of(cls, role: str, *names: str, length: int, parts: tuple[str, ...] = ()) -> ElementId:
         """The id of the node names name, in order from the map's root, as role, then parts, then the first length hex
         digits of the hash of those names: the one hash every practice keys its elements with."""
-        return cls(role, *parts, hashlib.sha1("/".join(names).encode("utf-8")).hexdigest()[:length])
+        return cls(role, *parts, cls.key_of(*names)[:length])
+
+    @staticmethod
+    def key_of(*names: str) -> str:
+        """The whole hash names, in order from the map's root, key an element by, of which an id keeps the first digits."""
+        return hashlib.sha1("/".join(names).encode("utf-8")).hexdigest()
 
     @classmethod
     def read(cls, written: str) -> ElementId:
@@ -85,6 +94,45 @@ class ElementId(str):
         """The id's last part, the key a drawn node's names hash to; the role for an id of one part."""
         return self.rsplit(self.SEPARATOR, 1)[-1]
 
+    @property
+    def whole(self) -> str:
+        """The id of the element this one's element is a piece of (``<id>~2``); this id when it is whole."""
+        return self.split(PIECE_MARK, 1)[0]
+
+    @property
+    def is_given_by_a_render(self) -> bool:
+        """Whether a render gave the id, a role and then a key hashed from a node's names (``ElementId.of``), each piece
+        of such an element alike; an id a person's element has, or one that does not tell, is none."""
+        return bool(self.parts) and _RENDERED_KEY.fullmatch(_whole_key(self)) is not None
+
+
+
+def _name_line_renamed(text: str, old_name: str, new_name: str) -> str:
+    """text with each line that writes old_name and nothing else but markdown's emphasis marks around it written with
+    new_name; a line that writes it among other words, such as a story's name holding a screen's, as it was."""
+    lines = text.split("\n")
+    renamed = [line.replace(old_name, new_name) if line.strip().strip("*_#").strip() == old_name else line for line in lines]
+    return "\n".join(renamed)
+
+
+def _lines_written(text: str, lines: Dict[str, str]) -> str:
+    """text with each of its lines that is one of lines, its indent aside, written as lines has it after."""
+    written = [line[: len(line) - len(line.lstrip())] + lines[line.strip()] if line.strip() in lines else line for line in text.split("\n")]
+    return "\n".join(written)
+
+
+def _keyed_by(element_id: str, keys: Collection[str]) -> Optional[str]:
+    """The key of keys, the whole hash of a node's names, whose first digits key the element with element_id, each
+    piece of it alike; none for an element keyed by none of them, or by nothing."""
+    key = _whole_key(element_id)
+    if not ElementId.read(element_id).parts or not key:
+        return None
+    return next((full for full in keys if full.startswith(key)), None)
+
+
+def _whole_key(element_id: str) -> str:
+    """The key an element's id ends with, without the mark and number of a piece of it (``<id>~2``)."""
+    return ElementId.read(ElementId.read(element_id).whole).key
 
 @dataclass(frozen=True)
 class Box:
@@ -133,6 +181,13 @@ class Box:
         return (self.x + self.w / 2, self.y + self.h / 2)
 
 
+def _place_as_written(edge: object) -> float:
+    """An edge of a box as the record writes it: a number kept as it is, so a board read back and written again writes
+    20 where it read 20, not 20.0, and a drawing nobody changed changes nothing on disk; a number written as text is read
+    as one."""
+    return edge if isinstance(edge, (int, float)) else float(edge)
+
+
 @dataclass
 class BoardElement:
     """One record on a board, under its element id; each kind writes the fields the Whiteboard type reads."""
@@ -173,7 +228,7 @@ class BoardElement:
         known = {item.name for item in fields(kind)}
         values = {field_names.get(name, name): value for name, value in record.items()}
         if "box" in known:
-            values["box"] = Box(*(float(values.pop(edge, 0)) for edge in ("x", "y", "w", "h")))
+            values["box"] = Box(*(_place_as_written(values.pop(edge, 0)) for edge in ("x", "y", "w", "h")))
         return kind(id=element_id, **{name: value for name, value in values.items() if name in known and name != "id"})
 
     @property
@@ -184,7 +239,7 @@ class BoardElement:
     @property
     def whole_id(self) -> str:
         """The id of the element this one is a piece of; its own id when it is whole."""
-        return self.id.split(PIECE_MARK, 1)[0]
+        return self.id.whole
 
     def pieces(self) -> List["BoardElement"]:
         """The elements a board draws this one as: itself, unless it is too big for one."""
@@ -384,6 +439,8 @@ class Whiteboard:
     # The field the first quill-05 fix kept instead: the path the file was published from. Read only, so a board
     # published then from this repository is still its board; publishing again writes ``PUBLISHED_BY`` in its place.
     PUBLISHED_FROM = "published_from"
+    # The field of the board's meta that keeps the document the board was drawn from (``kept_document``).
+    DOCUMENT = "document"
 
     @classmethod
     def board_in(cls, text: str, file: Path) -> str:
@@ -421,15 +478,32 @@ class Whiteboard:
         published it, first in the file, and everything else it holds as it was; with no board, the text keeps no
         address at all. Text that is no whiteboard file is refused as an *UnreadableBoard*, since no board is
         published from it."""
+        return cls._published(cls._saved(text), board)
+
+    @classmethod
+    def titled_and_published_to(cls, text: str, file: Path, board: str) -> str:
+        """The ``.whiteboard`` file text titled for file (``titled_for``) and kept as published to board
+        (``published_to``), read and written once: each write of a board of this repository's story map took 30 ms."""
+        saved = cls._saved(text)
+        saved["title"] = cls.title_of(file)
+        return cls._published(saved, board)
+
+    @classmethod
+    def _published(cls, saved: Dict[str, object], board: str) -> str:
+        rest = {key: value for key, value in saved.items() if key not in (cls.BOARD, cls.PUBLISHED_BY, cls.PUBLISHED_FROM)}
+        published = {cls.BOARD: board, cls.PUBLISHED_BY: cls._home().as_posix()} if board else {}
+        return json.dumps({**published, **rest}, indent=1, ensure_ascii=False)
+
+    @classmethod
+    def _saved(cls, text: str) -> Dict[str, object]:
+        """What the ``.whiteboard`` file text holds; refused as an *UnreadableBoard* when it is no whiteboard file."""
         try:
             saved = json.loads(text)
         except (TypeError, ValueError) as error:
             raise UnreadableBoard(f"Not a whiteboard file: {error}") from error
         if not isinstance(saved, dict) or not isinstance(saved.get("elements"), dict):
             raise UnreadableBoard("Not a whiteboard file: it holds no elements")
-        rest = {key: value for key, value in saved.items() if key not in (cls.BOARD, cls.PUBLISHED_BY, cls.PUBLISHED_FROM)}
-        published = {cls.BOARD: board, cls.PUBLISHED_BY: cls._home().as_posix()} if board else {}
-        return json.dumps({**published, **rest}, indent=1, ensure_ascii=False)
+        return saved
 
     @classmethod
     def _home(cls) -> Path:
@@ -448,12 +522,7 @@ class Whiteboard:
     def titled_for(cls, text: str, file: Path) -> str:
         """The ``.whiteboard`` file text titled for file (``title_of``), with everything else it holds as it was. This is
         the one place a board gets its title. Text that is no whiteboard file is refused as an *UnreadableBoard*."""
-        try:
-            saved = json.loads(text)
-        except (TypeError, ValueError) as error:
-            raise UnreadableBoard(f"Not a whiteboard file: {error}") from error
-        if not isinstance(saved, dict) or not isinstance(saved.get("elements"), dict):
-            raise UnreadableBoard("Not a whiteboard file: it holds no elements")
+        saved = cls._saved(text)
         saved["title"] = cls.title_of(file)
         return json.dumps(saved, indent=1, ensure_ascii=False)
 
@@ -547,7 +616,7 @@ class Whiteboard:
     def _meta(self) -> Dict[str, object]:
         meta: Dict[str, object] = {"v": 1, "title": self.title, "order": self.order}
         if self.kept_document is not None:
-            meta["document"] = {"format": str(self.kept_document.format), "text": self.kept_document.text}
+            meta[self.DOCUMENT] = {"format": str(self.kept_document.format), "text": self.kept_document.text}
         return meta
 
     def save(self) -> str:
@@ -608,23 +677,102 @@ class Whiteboard:
             board["document_parts"] = [parts[number] for number in sorted(parts)]
         return cls.from_text(json.dumps(board, ensure_ascii=False))
 
-    def keep_places(self, previous: Optional["Whiteboard"]) -> "Whiteboard":
+    def rekeyed(self, keys: Dict[str, str], own: Collection[str], old_name: str, new_name: str, lines: Optional[Dict[str, str]] = None) -> bool:
+        """Give each element keyed by one of keys, the hash of a node's names before an edit to the hash of its names
+        after (``ElementId.of``), the key of its new names at the same length, its role and parts as they were, and the
+        arrows that join it and the versions the same, each in its place in the board's order; write new_name where an element keyed by one of own,
+        the node's own hashes, writes old_name on a line of its own, such as a card's name under its actor; and write
+        each of lines, a line an element keyed by one of keys writes before the edit, as it reads after, such as a class
+        card's tag naming the module that holds it. Whether any element was keyed by one of keys."""
+        renamed = {element.id: self._rekeyed_id(element.id, keys) for element in self.elements}
+        renamed = {was: now for was, now in renamed.items() if now is not None}
+        if not renamed:
+            return False
+        own_ids = {now for was, now in renamed.items() if any(full.startswith(_whole_key(was)) for full in own)}
+        elements = {}
+        for element in self.elements:
+            moved = replace(element, id=renamed.get(element.id, element.id))
+            for end in ("from_id", "to_id"):
+                if getattr(moved, end, None) in renamed:
+                    moved = replace(moved, **{end: renamed[getattr(moved, end)]})
+            if moved.id in own_ids and isinstance(getattr(moved, "text", None), str):
+                moved = replace(moved, text=_name_line_renamed(moved.text, old_name, new_name))
+            if element.id in renamed and lines and isinstance(getattr(moved, "text", None), str):
+                moved = replace(moved, text=_lines_written(moved.text, lines))
+            elements[moved.id] = moved
+        self._elements = elements
+        self._versions = {renamed.get(key, key): version for key, version in self._versions.items()}
+        return True
+
+    def _rekeyed_id(self, element_id: ElementId, keys: Dict[str, str]) -> Optional[ElementId]:
+        """element_id with its key, the first part of its last part before a piece's mark, the key of keys it starts at
+        rekeyed; none for an id keyed by none of them."""
+        old = _keyed_by(element_id, keys)
+        if old is None:
+            return None
+        key = _whole_key(element_id)
+        piece = element_id.key[len(key):]
+        return ElementId(element_id.role, *element_id.parts[:-1], keys[old][: len(key)] + piece)
+
+    def ids_moved(self, renamed: Dict[str, str]) -> bool:
+        """Give each element whose id is a key of renamed the id it maps to, with the arrows that join it and the
+        version it was read at, each in its place in the board's order; whether any element had such an id."""
+        if not any(element.id in renamed for element in self.elements):
+            return False
+        elements = {}
+        for element in self.elements:
+            moved = replace(element, id=ElementId.read(renamed.get(element.id, element.id)))
+            for end in ("from_id", "to_id"):
+                if getattr(moved, end, None) in renamed:
+                    moved = replace(moved, **{end: renamed[getattr(moved, end)]})
+            elements[moved.id] = moved
+        self._elements = elements
+        self._versions = {renamed.get(key, key): version for key, version in self._versions.items()}
+        return True
+
+    def taken_off(self, ids: Collection[str]) -> bool:
+        """Take off the board each element whose id is one of ids, each arrow that joins one and the version each was
+        read at, every other element as it was and in its place in the board's order; whether any element had such an
+        id."""
+        gone = {element.id for element in self.elements if element.id in ids}
+        if not gone:
+            return False
+        gone |= {element.id for element in self.arrows if element.from_id in gone or element.to_id in gone}
+        self._elements = {element_id: element for element_id, element in self._elements.items() if element_id not in gone}
+        self._versions = {element_id: version for element_id, version in self._versions.items() if element_id not in gone}
+        return True
+
+    def taken_out(self, keys: Collection[str]) -> bool:
+        """Take off the board each element keyed by one of keys, the hashes of the names of a node removed and of each
+        node under it (``ElementId.of``), every piece of it, each arrow that joins one and the version each was read at,
+        every other element as it was and in its place in the board's order. Whether any element was keyed by one of
+        keys, and so was taken off."""
+        gone = {element.id for element in self.elements if _keyed_by(element.id, keys) is not None}
+        if not gone:
+            return False
+        gone |= {element.id for element in self.arrows if element.from_id in gone or element.to_id in gone}
+        self._elements = {element_id: element for element_id, element in self._elements.items() if element_id not in gone}
+        self._versions = {element_id: version for element_id, version in self._versions.items() if element_id not in gone}
+        return True
+
+    def keep_places(self, previous: Optional["Whiteboard"], fresh: frozenset[str] = frozenset()) -> "Whiteboard":
         """This board with every element previous also held put back where it was on previous, so a place a person
-        moved an element to survives the next render; new elements stay where the render put them."""
+        moved an element to survives the next render; new elements, and those whose keys fresh names, stay where the
+        render put them."""
         for key, element in list(self._elements.items()):
-            before = previous.element(key) if previous is not None else None
+            before = previous.element(key) if previous is not None and key not in fresh else None
             if before is not None and before.place is not None and type(before) is type(element):
                 self._elements[key] = element.placed_at(before.place)
         return self
 
-    def drawn_over(self, previous: str) -> str:
+    def drawn_over(self, previous: str, fresh: frozenset[str] = frozenset()) -> str:
         """This board saved as a ``.whiteboard`` file, drawn over previous, the file's text before the render: every
-        element previous also held stays where people put it (``keep_places``), and the board in Claude previous was
-        published to stays its board; with no previous text, as drawn."""
+        element previous also held stays where people put it (``keep_places``), but those whose keys fresh names, and
+        the board in Claude previous was published to stays its board; with no previous text, as drawn."""
         before = Whiteboard.from_text(previous) if previous else None
         if not self.board and before is not None:
             self.board, self.published_by = before.board, before.published_by
-        return self.keep_places(before).save()
+        return self.keep_places(before, fresh).save()
 
     def _writes(self, previous: Optional["Whiteboard"] = None) -> List[StoreWrite]:
         """The store writes that turn previous, the board as it is in Claude, into this board: its meta, then each
@@ -637,7 +785,7 @@ class Whiteboard:
         meta = {**self._meta, "order": kept + self.order}
         parts = _DocumentParts(self.kept_document)
         if self.kept_document is not None:
-            meta["document"] = {"format": str(self.kept_document.format), "parts": len(parts.texts)}
+            meta[self.DOCUMENT] = {"format": str(self.kept_document.format), "parts": len(parts.texts)}
         return [
             StoreWrite("set", "board", "meta", meta, before._versions.get("meta")),
             *parts.writes(_DocumentParts(before.kept_document), before._versions),
@@ -697,7 +845,7 @@ def _store_document(line: str) -> Optional[tuple[str, Dict[str, object], int]]:
 def _kept_document_in(board: Dict[str, object]) -> Optional[SourceDocument]:
     """The document a ``.whiteboard`` file keeps whole in its meta, or a store read keeps in the numbered parts its meta
     counts, saved beside it as ``document_parts``, in order; none when it keeps neither."""
-    kept = board.get("document")
+    kept = board.get(Whiteboard.DOCUMENT)
     if not isinstance(kept, dict):
         return None
     if isinstance(kept.get("text"), str):

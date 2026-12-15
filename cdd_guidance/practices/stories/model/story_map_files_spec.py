@@ -1,13 +1,13 @@
 """Where story maps and story files sit: one locator walks a folder for both, entering the folders documents are kept
 in and none a scan never enters, so the map search and the story-file search find the same files."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.story_map_files import StoryMapFiles
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = "# Story Map\n"
 _STORY = "# Submit Order\n"
@@ -25,7 +25,7 @@ def _named(root: Path, paths: list) -> list:
 
 with description("the story files of a folder"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
         _write(self.root, "shop/.context/story-map.md", _MAP)
         _write(self.root, "node_modules/kit/story-map.md", _MAP)
@@ -47,7 +47,7 @@ with description("the story files of a folder"):
 
 with description("the thin slicing of a folder"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
 
     with after.each:
@@ -80,7 +80,7 @@ with description("the thin slicing of a folder"):
 
 with description("the nearest story map of a folder"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
         _write(self.root, "story-map.md", _MAP)
         (self.root / "project" / "tests" / "place-order").mkdir(parents=True)
@@ -98,6 +98,23 @@ with description("the nearest story map of a folder"):
             _write(self.root, "project/.context/story-map.md", _MAP)
 
         with it("should find the project's map"):
+            files = StoryMapFiles(self.root / "project" / "tests" / "place-order", top=self.root / "project")
+            expect(_named(self.root, [files.nearest()])).to(equal(["project/.context/story-map.md"]))
+
+    with context("with a story map drawn in draw.io alone in the project"):
+        with before.each:
+            _write(self.root, "project/.context/story-map.drawio", "<mxfile></mxfile>")
+
+        with it("should find none, since a drawing is a render format the graph reads no story map from"):
+            files = StoryMapFiles(self.root / "project" / "tests" / "place-order", top=self.root / "project")
+            expect(files.nearest()).to(equal(None))
+
+    with context("with a story map in markdown and its drawing in the project"):
+        with before.each:
+            _write(self.root, "project/.context/story-map.drawio", "<mxfile></mxfile>")
+            _write(self.root, "project/.context/story-map.md", _MAP)
+
+        with it("should find the markdown"):
             files = StoryMapFiles(self.root / "project" / "tests" / "place-order", top=self.root / "project")
             expect(_named(self.root, [files.nearest()])).to(equal(["project/.context/story-map.md"]))
 
@@ -119,10 +136,14 @@ with description("the nearest story map of a folder"):
             found = StoryMapFiles(self.root / "checkout" / "work").nearest()
             expect(_named(self.root, [found])).to(equal(["checkout/.context/story-map.md"]))
 
+    with context("that is not there yet, as a ticket's worktree before it is opened"):
+        with it("should find none"):
+            expect(StoryMapFiles(self.root / "gift-cards", top=self.root / "gift-cards").nearest()).to(equal(None))
+
 
 with description("the story files of a project's .context"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
         _write(self.root, ".context/story-map.md", _MAP)
         _write(self.root, "story_tests/manage-orders/place-order/submit_order_story.test.md", _STORY)
@@ -140,11 +161,3 @@ with description("the story files of a project's .context"):
         with it("should not reach the story_tests beside it"):
             _write(self.root, "shop/notes.md", _MAP)
             expect(StoryMapFiles(self.root / "shop").scenario_files_below()).to(equal([]))
-
-
-with description("the story maps read from files listed in several formats"):
-    with it("should read a map's markdown and leave out its drawio"):
-        from cdd_guidance.practices.stories.model.story_map_files import preferred_maps
-
-        listed = [Path("shop/.context/story-map.drawio"), Path("shop/.context/story-map.md"), Path("other/story-map.drawio")]
-        expect(preferred_maps(listed)).to(equal([Path("shop/.context/story-map.md"), Path("other/story-map.drawio")]))

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from harness.graph.file_lines import text_at
+
 from cdd_guidance.practices.source_code import SourceText
 
 
@@ -21,7 +23,7 @@ class FactFile:
     @classmethod
     def at(cls, root: Path, path: Path, *held) -> "FactFile":
         """The file at path, read now, named from root; held is whatever else the kind of file is made with."""
-        return cls(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8", errors="replace"), *held)
+        return cls(path.relative_to(root).as_posix(), text_at(path, errors="replace"), *held)
 
     @property
     def facts(self) -> dict:

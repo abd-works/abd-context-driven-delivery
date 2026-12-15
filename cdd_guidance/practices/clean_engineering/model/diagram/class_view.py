@@ -219,6 +219,14 @@ class ClassViewPage:
         ]
 
     def _arrows(self) -> List[DiagramArrow]:
+        """Each arrow between two classes on this page (``_arrows_said``) that tells a reader something no other does."""
+        arrows = self._arrows_said()
+        return [
+            arrow for pair, arrow in arrows.items()
+            if not self._repeats_inherited_arrow(arrow, arrows) and not is_weaker_than_opposite(pair, arrows)
+        ]
+
+    def _arrows_said(self) -> Dict[Tuple[str, str], DiagramArrow]:
         """One arrow per pair of classes on this page, keeping the strongest kind and naming every property it stands for:
         only the relationships the model writes, a property's relationship, a dependency, or a base, draw one, so a class
         no relationship reaches stands on its own."""
@@ -230,11 +238,7 @@ class ClassViewPage:
             arrow = arrows.setdefault((source, target), DiagramArrow(source, target, kind, label))
             if RELATIONSHIP_STRENGTH[kind] > RELATIONSHIP_STRENGTH[arrow.kind]:
                 arrow.kind = kind
-        drawn = {
-            pair: arrow for pair, arrow in arrows.items()
-            if not self._repeats_inherited_arrow(arrow, arrows) and not is_weaker_than_opposite(pair, arrows)
-        }
-        return list(drawn.values())
+        return arrows
 
     def _repeats_inherited_arrow(self, arrow: DiagramArrow, arrows: Dict[Tuple[str, str], DiagramArrow]) -> bool:
         """A subclass restating its base's field says nothing a reader cannot already see on the base. A dependency is

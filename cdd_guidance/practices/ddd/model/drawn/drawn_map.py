@@ -38,6 +38,7 @@ class ContextCell(MapCell):
     def drawing(cls, context: BoundedContext) -> "ContextCell":
         cell = cls(context.module_path, context.sequential_order)
         cell.description = cls.PURPOSE
+        cell.node_path = context.node_path
         return cell
 
     def read_into(self, drawn: BoundedContextMap) -> None:
@@ -55,6 +56,7 @@ class AggregateCell(MapCell):
     def drawing(cls, aggregate: Aggregate) -> "AggregateCell":
         cell = cls(aggregate.module_path, aggregate.sequential_order)
         cell.description = cls.PURPOSE
+        cell.node_path = aggregate.node_path
         cell.seam_terms = aggregate.drawn_members[: cls.seam_bullets]
         return cell
 
@@ -103,7 +105,7 @@ class DrawnBoundedContextMap(BoundedContextMap):
         fidelity); otherwise the map. The drawing takes the map's own name."""
         self.title = source.title
         if source.has_class_cards:
-            source.write_classes(self, draws_repository_in_root=True)
+            source.write_classes(self, as_aggregate_view=True)
         else:
             self.modules = self._cells(source)
 

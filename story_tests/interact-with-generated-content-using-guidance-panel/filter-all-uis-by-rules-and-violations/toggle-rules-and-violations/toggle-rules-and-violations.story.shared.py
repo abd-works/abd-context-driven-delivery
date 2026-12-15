@@ -170,7 +170,7 @@ def _(s):
 
 @shared_stories.scenario("Toggle Rules And Violations", "A read that sends no filter holds every callout")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test")
     def _(world):
         seed_step_story_graph(world)
 

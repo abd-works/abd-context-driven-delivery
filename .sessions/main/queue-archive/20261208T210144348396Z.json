@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:01:44.348396+00:00",
+  "prompts": [
+    {
+      "id": "66b419da00bf",
+      "text": "[decision required] Fix the three unit specs that fail outside the queue (kanban_tools_spec: no ddd-tactics fidelity on domain code; graph_current_spec: a stories view refreshes nothing; practice_rules_spec: outline-examples-fill-every-placeholder not marked as a graph rule)? Recommendation: yes, fix them here after the plugin reload and the queue's heavy and e2e run.",
+      "steps": [
+        {
+          "text": "Reload the plugin; run the queue heavy and e2e specs",
+          "state": "pending"
+        },
+        {
+          "text": "Fix kanban_tools_spec ddd-tactics fidelity",
+          "state": "pending"
+        },
+        {
+          "text": "Fix graph_current_spec stories-view refresh",
+          "state": "pending"
+        },
+        {
+          "text": "Mark outline-examples-fill-every-placeholder as a graph rule",
+          "state": "pending"
+        },
+        {
+          "text": "Run those specs, commit --only, push, restart",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

@@ -19,7 +19,7 @@ class JavaScriptStoryWriting(BraceStoryWriting):
     file_name_template = "{snake}_story.test.js"
 
     def story_test_import(self, parent: str) -> str:
-        relative = posixpath.relpath(f"{self.helpers}.js", parent or ".")
+        relative = self.library_import or posixpath.relpath(f"{self.helpers}.js", parent or ".")
         return f'import {{ background, scenario, story }} from "{relative if relative.startswith(".") else "./" + relative}";'
 
 

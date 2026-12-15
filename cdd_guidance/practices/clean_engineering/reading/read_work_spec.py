@@ -4,7 +4,6 @@ imports again for each member it looked for. Each question below is asked of a c
 work counted is the work that grows with the code rather than with the question."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_below, equal, expect
@@ -14,6 +13,7 @@ from harness.graph.graph import Graph, Node
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.source_code.script_imports import ClassReference
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CLASSES = 40
 
@@ -55,7 +55,7 @@ class Counted:
 with description("a code read of many classes") as self:
 
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "shop").mkdir()
         (self.folder / "shop" / "items.py").write_text(_shop(), encoding="utf-8")
         (self.folder / "shop" / "till.py").write_text(_TILL, encoding="utf-8")

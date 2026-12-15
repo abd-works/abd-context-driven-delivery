@@ -20,8 +20,6 @@ if TYPE_CHECKING:
 # The epic a read of a markdown scenarios file by itself puts the sub-epic its ``Sub-epic:`` heading names under
 # (``MarkdownStoryMap._scenario_document_epics``), so a node shown from such a file has the path an edit of it finds.
 _SCENARIOS_FILE_EPIC = "Stories"
-# The folder the graph reads from, named from itself: every file the graph holds sits under it.
-_GRAPH_ROOT = "."
 
 
 class GraphStoryMap:
@@ -42,6 +40,10 @@ class GraphStoryMap:
         self._links = GraphStoryLinks(tree)
         self._root = Path(tree.stories.root).resolve()
         self._files = [_posix(os.path.relpath(Path(path).resolve(), self._root)) for path in paths]
+        # The files, and the folders as the start of a file's path under them, asked of every node the graph holds of
+        # Stories (``_holds``).
+        self._file_set = set(self._files)
+        self._folders = tuple(f"{path}/" for path in self._files)
         self._project = Path(project).resolve()
         self._edges = tree.stories.graph.edges
         # Each story made, by the id of the node it was made from, which an increment delivers.
@@ -61,6 +63,35 @@ class GraphStoryMap:
         else:
             shown.epics.extend(self._as_scenarios_file_reads(self._with_unplaced(tops, kept)))
         return shown
+
+    def take_now(self, edited: StoryNode, node: Node) -> bool:
+        """Have edited, an epic, sub-epic or story of a map this reading of the graph made before, just renamed or added
+        there, and each part under it, take what the graph holds of it now from node, its node: its path, its node's id
+        and its links. Only those parts are made again, not the whole map (card 2f5349326f11); whether the graph holds
+        edited and each part under it as the map does, by kind and name, and so each took it."""
+        if not self._tree.is_epic(node) and node.type != "Story":
+            return False
+        kept = self._kept()
+        made = self._epic(node, kept) if self._tree.is_epic(node) else self._story(node, kept)
+        held_parts, parts_now = with_parts(edited), with_parts(made)
+        if [(held.semantic_type(), held.name) for held in held_parts] != [(now.semantic_type(), now.name) for now in parts_now]:
+            return False
+        for held, now in zip(held_parts, parts_now):
+            held.node_id, held.read_path, held.node_links = now.node_id, now.read_path, now.node_links
+        return True
+
+    def take_places(self, shown: StoryMap) -> None:
+        """Have each epic and story of shown, a map this reading of the graph made before, take the line its node is on
+        now, which a story or epic added or removed above it moved, and the number a map made from the graph gives it: a
+        top epic its place, and none for a part under one, which the graph orders by where it is written."""
+        in_graph = self._tree.stories.in_graph
+        for part in (part for top in shown.epics for part in with_parts(top) if isinstance(part, (Epic, Story))):
+            node = in_graph.node(part.node_id)
+            part.sequential_order = 0
+            if node is not None and part.node_links is not None:
+                part.node_links = self._links.entry_now(part.node_links, node)
+        for place, top in enumerate(shown.epics, start=1):
+            top.sequential_order = place
 
     def node_of(self, part: StoryNode) -> Node | None:
         """The node part, an epic or story of a map this made, was made from; none for a part it did not make."""
@@ -123,7 +154,8 @@ class GraphStoryMap:
         """The ids of the nodes written in the files and of the nodes above each, up to the nearest epic, or to the
         map's own epics when to_the_top; each file a node is written in is held."""
         kept: set[str] = set()
-        for node in self._tree.stories.in_graph.nodes():
+        # Only the nodes that name a line of one of the files are asked, not every node of Stories (card 2f5349326f11).
+        for node in self._tree.stories.in_graph.naming_lines_where(self._holds):
             written = self._files_written(node)
             if not written:
                 continue
@@ -146,7 +178,7 @@ class GraphStoryMap:
     def _holds(self, file: str | None) -> bool:
         """Whether file, named as the graph names it, is one of the files or sits under one of the folders."""
         written = _posix(file)
-        return bool(written) and any(path == _GRAPH_ROOT or written == path or written.startswith(f"{path}/") for path in self._files)
+        return bool(written) and (written in self._file_set or written.startswith(self._folders))
 
     def _tops(self, kept: set[str]) -> list[Node]:
         """The kept epics no kept epic holds, in the order the map gives them."""
@@ -181,11 +213,17 @@ class GraphStoryMap:
     def _story(self, node: Node, kept: set[str]) -> Story:
         story = self._parts.made(Story(node.name, story_type=StoryType(node.facts.get(STORY_KIND_FACT) or StoryType.USER.value)), node)
         story.actors = list(node.facts.get(ACTORS_FACT) or [])
-        story.node_links = self._links.of(node)
-        story.story_test_files = [self._from_project(file) for file in self._tree.story_tests(node)]
+        tests, scenarios_files = self._tree.tests_and_scenarios_files(node)
+        story.node_links = self._links.of(node, tests)
+        story.story_test_files = [self._from_project(file) for file in tests]
+        story.scenarios_file_paths = [self._from_project(file) for file in scenarios_files]
         for place, scenario in enumerate(self._tree.scenarios(node), start=1):
             if scenario.node_id in kept:
                 story.scenarios.append(self._parts.scenario(scenario, place))
+        story.backgrounds = [self._parts.background(edge.child) for edge in self._edges.from_parent("background", node) if edge.child.node_id in kept]
+        for example in self._parts.shared_examples(node):
+            if example.node_id in kept:
+                story.examples[example.name] = example
         self._stories[node.node_id] = story
         return story
 
@@ -211,6 +249,17 @@ class GraphStoryMap:
     def _from_project(self, file: str) -> str:
         """file, named as the graph names it, named from the project."""
         return os.path.relpath(self._root / file, self._project).replace("\\", "/")
+
+
+def with_parts(part: StoryNode) -> list[StoryNode]:
+    """part and every part under it, each before the parts under it, in map order."""
+    found: list[StoryNode] = []
+    pending = [part]
+    while pending:
+        each = pending.pop()
+        found.append(each)
+        pending.extend(reversed(each.parts))
+    return found
 
 
 def _posix(file: str | None) -> str:

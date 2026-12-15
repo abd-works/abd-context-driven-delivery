@@ -7,10 +7,10 @@ from expects import be_empty, equal, expect
 from mamba import after, before, description, it
 
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
 
 from cdd_guidance.practices.session_folders import SessionFolders
 from cdd_guidance.practices.stories.stories import Stories
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _TESTS_MAP = "# (E) Take Orders\n## (S) Customer --> Place Order\n"
 _SYSTEMS_MAP = "# (E) Take Orders\n## (S) Clerk --> Reserve Stock\n# (E) Ship Orders\n## (S) Clerk --> Pack Order\n"
@@ -18,7 +18,7 @@ _SYSTEMS_MAP = "# (E) Take Orders\n## (S) Clerk --> Reserve Stock\n# (E) Ship Or
 
 def _project() -> tuple[tempfile.TemporaryDirectory, Path]:
     """A project with two sessions' story maps: tests' and systems'."""
-    folder = tempfile.TemporaryDirectory()
+    folder = SPEC_FOLDERS.temporary()
     root = Path(folder.name).resolve()
     for relative, text in {"tests/.context/story-map.md": _TESTS_MAP, "systems/.context/story-map.md": _SYSTEMS_MAP}.items():
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -50,7 +50,3 @@ with description("a session whose Stories folders are tests, in a project that a
     with it("should read nothing from the other session's story map when a refresh names it"):
         self.graph.refresh(["systems/.context/story-map.md"])
         expect([node.name for node in self.stories.reading.in_graph.nodes("Story")]).to(equal(["Place Order"]))
-
-    with it("should send the folders it reads to a graph worker with each build"):
-        order = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.READ), self.root / "graph.json")
-        expect(order.reads_under).to(equal({"stories": [self.root / "tests" / ".context", self.root / "tests"]}))

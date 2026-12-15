@@ -10,11 +10,12 @@ is no use, since code only its own spec keeps alive is deleted with that spec.""
 
 from __future__ import annotations
 
-from functools import cached_property
+from functools import cached_property, lru_cache
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.code_read import OTHER_FILES_FACT
+from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import ON_UNTYPED_VALUES, OTHERWISE, UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.source_code.code_reach import CodeReach
 from cdd_guidance.practices.source_code.script_imports import ClassReference
@@ -35,15 +36,16 @@ RELATIONSHIPS = ("composition", "aggregation", "association", "dependsOn")
 # The calls the read could not join that may reach the project's own code: a call on a value no type says, and one
 # that failed for another reason. A call on an object from outside the code read cannot reach it.
 _UNSEEN_FACTS = (UNRESOLVED_CALLS_FACTS[ON_UNTYPED_VALUES], UNRESOLVED_CALLS_FACTS[OTHERWISE])
-_FOLDER_TYPES = ("Module", "Package")
 # Members a language calls by its own rules, never by name in the code: a constructor and every double-underscore one.
 _CONSTRUCTOR = "constructor"
 # The word that names a file as examples, which production may show or render.
 _EXAMPLES = "examples"
 
 
+@lru_cache(maxsize=65_536)
 def _names_examples(file: str) -> bool:
-    """Whether the file is named as examples: its last word, a dotted role, or an examples folder."""
+    """Whether the file is named as examples: its last word, a dotted role, or an examples folder. Kept for each file,
+    since a check of the whole code asks it of every node of a file (card 2f5349326f11)."""
     name = TestFileName(file)
     return name.is_example or (name.words[-1:] == [_EXAMPLES] and not name.is_spec) or _EXAMPLES in name.roles
 
@@ -60,9 +62,11 @@ class CodeUse:
     def __init__(self, context: RuleCheckContext) -> None:
         self._context = context
         self._graph = context.graph
-        self._reach = CodeReach.from_graph(context.graph)
+        self._reach = CodeReach.of(context.graph)
         # The project's test code, as the reading of the practice checked tells it.
         self._test_code = context.practice.reading.test_code
+        # Whether each operation is called, by the operation, worked out once: two rules ask it of every operation.
+        self._called: dict[int, bool] = {}
 
     @cached_property
     def classes(self) -> list[Node]:
@@ -125,7 +129,7 @@ class CodeUse:
             held = self._context.targets(package, "owns")
             classes = [node for node in held if node in self._class_set]
             keeps_other_files = bool(package.get_fact(OTHER_FILES_FACT)) if package.has_fact(OTHER_FILES_FACT) else False
-            if len(classes) == 1 and not keeps_other_files and not any(node.type in _FOLDER_TYPES for node in held):
+            if len(classes) == 1 and not keeps_other_files and not any(node.type in FOLDER_TYPES for node in held):
                 found.append((package, classes[0]))
         return found
 
@@ -183,8 +187,8 @@ class CodeUse:
         return {id(node) for node in self._reach.classes(self.classes)}
 
     @cached_property
-    def _reached_operations(self) -> set[int]:
-        return {id(node) for node in self._reach.operations([*self._context.nodes("Operation"), *self._context.nodes("Property")])}
+    def _reached_operations(self) -> frozenset[int]:
+        return self._reach.reached_in(self._context.practice.reading.in_graph)
 
     @cached_property
     def _callers(self) -> dict[int, list[Node]]:
@@ -282,9 +286,10 @@ class CodeUse:
     def _is_called(self, operation: Node) -> bool:
         """Whether a production member calls the operation, or the same operation of its family, which a call through
         a base or a subclass may reach; or a way of the project's reaches it."""
-        if id(operation) in self._reached_operations:
-            return True
-        return any(self._callers.get(id(same)) for same in self._same_operation_in_family(operation))
+        if id(operation) not in self._called:
+            self._called[id(operation)] = id(operation) in self._reached_operations or any(
+                self._callers.get(id(same)) for same in self._same_operation_in_family(operation))
+        return self._called[id(operation)]
 
     def _called_only_in_its_module(self, operation: Node) -> bool:
         callers = self._callers.get(id(operation), [])
@@ -310,23 +315,56 @@ class CodeUse:
         owner = self._owner(operation)
         if owner is None or owner.name == MODULE_FUNCTION_HOLDER:
             return [operation]
-        family = [owner, *self._family(owner)]
-        return [member for declared in family for member in self._members.get(id(declared), []) if member.name == operation.name and member.type == operation.type]
+        return self._members_by_family.get((self._family_of.get(id(owner), id(owner)), operation.name, operation.type), [operation])
 
     def _family(self, declared: Node) -> list[Node]:
         """The classes declared extends or satisfies by shape (a protocol), and those that extend or satisfy it,
         followed both ways: a call through any of them may reach the same operation of each."""
-        seen = {id(declared)}
-        family: list[Node] = []
-        waiting = [declared]
-        while waiting:
-            current = waiting.pop()
-            for other in [*(target for kind in _SUBTYPE_EDGES for target in self._context.targets(current, kind)), *self._subclasses.get(id(current), [])]:
-                if id(other) not in seen:
-                    seen.add(id(other))
-                    family.append(other)
-                    waiting.append(other)
-        return family
+        family = self._families.get(self._family_of.get(id(declared), id(declared)), [declared])
+        return [other for other in family if other is not declared]
+
+    @cached_property
+    def _family_of(self) -> dict[int, int]:
+        """Each class that extends or satisfies another, or is extended or satisfied, with the family it is in: the
+        classes the subtype edges join, followed both ways, named by one of them. Worked out once for every class: an
+        operation followed its class's family again, once for each rule asking whether it is called, so a family of
+        many classes overriding one operation was judged in time that grew with its square (#187)."""
+        joined: dict[int, int] = {}
+
+        def named(key: int) -> int:
+            while joined.setdefault(key, key) != key:
+                joined[key] = joined[joined[key]]
+                key = joined[key]
+            return key
+
+        for kind in _SUBTYPE_EDGES:
+            for edge in self._context.edges(kind):
+                joined[named(id(edge.parent))] = named(id(edge.child))
+        return {key: named(key) for key in list(joined)}
+
+    @cached_property
+    def _families(self) -> dict[int, list[Node]]:
+        """The classes of each family, by its name in ``_family_of``."""
+        families: dict[int, list[Node]] = {}
+        seen: set[int] = set()
+        for kind in _SUBTYPE_EDGES:
+            for edge in self._context.edges(kind):
+                for end in (edge.parent, edge.child):
+                    if id(end) not in seen:
+                        seen.add(id(end))
+                        families.setdefault(self._family_of[id(end)], []).append(end)
+        return families
+
+    @cached_property
+    def _members_by_family(self) -> dict[tuple[int, str, str], list[Node]]:
+        """Each operation and property, by its class's family, its name and its type: the same operation of each class
+        of a family, which a call through any of them may reach."""
+        found: dict[tuple[int, str, str], list[Node]] = {}
+        for owner, members in self._members.items():
+            family = self._family_of.get(owner, owner)
+            for member in members:
+                found.setdefault((family, member.name, member.type), []).append(member)
+        return found
 
     def _related(self, declared: Node) -> bool:
         """Whether a relationship beside inheritance joins the class to another class, either way."""
@@ -354,7 +392,7 @@ class CodeUse:
 
     def _folder_of(self, declared: Node | None) -> Node | None:
         parent = self._graph.edges.direct_parent(declared) if declared is not None else None
-        return parent if parent is not None and parent.type in _FOLDER_TYPES else None
+        return parent if parent is not None and parent.type in FOLDER_TYPES else None
 
     def _is_production(self, node: Node) -> bool:
         """Whether node is production code: not test or example code, or example code a production file imports, which

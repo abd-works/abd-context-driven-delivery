@@ -3,21 +3,25 @@
 import json
 import os
 import stat
-import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import contain, equal, expect, raise_error
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a session's file manager reads its roots from
+from harness.installation.context_config import ContextConfig
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from space.repo.mock_repo import MockGit
 from space.session import Session, Sessions
+from space.session.area_files import AreaFiles
 from space.session.session import SessionNotFoundError
 from space.session.files.file_manager import FileChangedSinceReadError, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
 from space.session.files.file_deletion import ReadOnlyDeleteRefused
-from space.session.files.session_files import NamedPathNotFoundError, RootDeleteRefused
+from space.session.files.session_files import NamedPathNotFoundError, PathOutsideAreasError, RootDeleteRefused
+from space.session.session_filter import SessionFilter
 from space.session.spec_support.attempts import attempted, raised
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Seed: the report the debug skill writes in a session's folder, named as it names it.
 DEBUG_REPORT = "debug/debug-20261116T225500.md"
@@ -79,9 +83,8 @@ with description("SessionFiles") as self:
         _reading(_cart_project())()
         OPEN_PROJECTS.close_all()
 
-    # The examples only name paths, and the two contexts that write make their own folders, so one project serves them all.
-    with before.all:
-        self.tmp = tempfile.TemporaryDirectory()
+        # The examples only name paths, and the two contexts that write make their own folders, so one project serves them all.
+        self.tmp = SPEC_FOLDERS.temporary()
         self.project = Path(self.tmp.name).resolve()
         (self.project / "board" / ".context").mkdir(parents=True)
         (self.project / "board" / ".context" / "story-map.md").write_text("# map\n", encoding="utf-8")
@@ -118,7 +121,7 @@ with description("SessionFiles") as self:
     with context("that writes into the session's record folder, kept outside the folder it works in"):
         # A ticket's session works in its worktree, while its record folder is in the main checkout's .sessions.
         with before.all:
-            self.main_checkout = tempfile.TemporaryDirectory()
+            self.main_checkout = SPEC_FOLDERS.temporary()
             self.session_folder = Path(self.main_checkout.name).resolve() / ".sessions" / "checkout-flow"
             session = _working_in(self.project, self.project / "board")
             session.record_folder = self.session_folder
@@ -140,7 +143,7 @@ with description("SessionFiles") as self:
         # Seen live 2026-11-17: the Files app opened a scenario whose example is declared in an examples module of the
         # worktree, outside the session's roots, and its range was refused.
         with before.all:
-            self.worktree_folder = tempfile.TemporaryDirectory()
+            self.worktree_folder = SPEC_FOLDERS.temporary()
             self.worktree = Path(self.worktree_folder.name).resolve()
             (self.worktree / "board").mkdir()
             (self.worktree / "space").mkdir()
@@ -273,6 +276,52 @@ with description("the files of a session's folder, as the Files app lists them")
         with it("should list it"):
             (self.folder / "notes.lock").write_text("", encoding="utf-8")
             expect(self.listed()).to(equal(["notes.lock", "session.json", "session.log"]))
+
+
+class _KeptListing:
+    """A working copy's listing as WORKING_COPY_FILES keeps it: the same list on every search until files change."""
+
+    def __init__(self, names: list[str]) -> None:
+        self._names = names
+        self._listed = list(names)
+
+    def tracked_under(self, folder: Path) -> list[str]:
+        return self._listed
+
+    def changed(self) -> None:
+        self._listed = list(self._names)
+
+
+with description("the files under a session's root, as the Files app lists them in a clone") as self:
+    with before.each:
+        self.tmp = SPEC_FOLDERS.temporary()
+        self.project = Path(self.tmp.name).resolve()
+        (self.project / "src").mkdir()
+        (self.project / "src" / "cart.py").write_text(CART_TEXT, encoding="utf-8")
+        (self.project / "src" / "till.py").write_text(CART_TEXT, encoding="utf-8")
+        MockGit(self.project).make_clone()
+        self.files = _working_in(self.project, self.project).session_files
+        self.listing = _KeptListing(["src/cart.py", "src/till.py"])
+        self.files._listing = self.listing
+        self.listed = lambda: [entry.path for entry in self.files.under_root()]
+        self.first = self.listed()
+        (self.project / "src" / "till.py").unlink()
+
+    with after.each:
+        self.tmp.cleanup()
+
+    with context("that is asked again while the working copy's listing is kept"):
+        with it("should answer the files it found the first time, without looking at each on the disk again"):
+            expect(self.listed()).to(equal(self.first))
+
+    with context("that is asked again once files changed"):
+        with it("should look at the disk again"):
+            self.listing.changed()
+            expect(self.listed()).to(equal(["src/cart.py"]))
+
+    with context("that is asked for every file in its roots"):
+        with it("should answer them from the same look at the disk"):
+            expect([entry.path for entry in self.files.in_roots()]).to(equal(self.first))
 
 
 # The person's answer (2026-11-23, pixel-05): the repository's .git folder holds git's own record, its config and the
@@ -462,7 +511,7 @@ with description("session.delete_file") as self:
             self.of_record = self.deleting.attempt(".sessions/checkout-flow/session.json")
             self.of_record_folder = self.deleting.attempt(".sessions/checkout-flow")
             self.of_git = self.deleting.attempt(".git/config")
-            outside = tempfile.TemporaryDirectory()
+            outside = SPEC_FOLDERS.temporary()
             self.kept = Path(outside.name) / "kept.md"
             self.kept.write_text("kept", encoding="utf-8")
             self.outside = self.deleting.attempt(str(self.kept))
@@ -502,11 +551,35 @@ with description("session.delete_file") as self:
             with it("should keep the file"):
                 expect(self.kept_outside).to(equal(True))
 
-    # Defect gizmo-3: a delete of a folder holding a root took the root, which a delete of the root itself refuses.
-    with context("that names a folder holding a root a person added to a practice"):
+    # The person (2026-12-14): once a session has areas, what may be deleted follows them.
+    with context("in a session whose areas hold src/cart.py alone"):
         with before.all:
             self.deleting = _DeletingProject()
-            self.deleting.session().practice("clean_engineering").add_root("src/drafts/deep")
+            (self.deleting.folder / "notes.md").write_text("notes", encoding="utf-8")
+            with patch.object(SessionFilter, "area_files", AreaFiles(["src/cart.py"], [])):
+                self.refused = self.deleting.attempt("src/drafts/one.md")
+                self.refused_folder = self.deleting.attempt("src/drafts")
+                self.of_own = self.deleting.attempt(".sessions/checkout-flow/notes.md")
+                self.of_area = self.deleting.attempt("src/cart.py")
+
+        with it("should refuse a file none of them holds, saying to put it in an area first"):
+            expect(raised(self.refused)).to(raise_error(PathOutsideAreasError, contain("src/drafts/one.md", "put it in an area first")))
+
+        with it("should refuse a folder holding such a file, and keep it whole"):
+            expect(raised(self.refused_folder)).to(raise_error(PathOutsideAreasError))
+            expect((self.deleting.drafts / "one.md").is_file()).to(equal(True))
+
+        with it("should delete a file of the session's own folder"):
+            expect(self.of_own).to(equal(".sessions/checkout-flow/notes.md"))
+
+        with it("should delete the file they hold"):
+            expect(self.of_area).to(equal("src/cart.py"))
+
+    # Defect gizmo-3: a delete of a folder holding a root took the root, which a delete of the root itself refuses.
+    with context("that names a folder holding the folder the repository's config names for a practice"):
+        with before.all:
+            self.deleting = _DeletingProject()
+            ContextConfig(self.deleting.root).update(practice_folders={"clean_engineering": "src/drafts/deep"})
             (self.deleting.drafts / "deep").mkdir()
             self.refused = self.deleting.attempt("src/drafts")
 
@@ -515,16 +588,6 @@ with description("session.delete_file") as self:
 
         with it("should keep the folder and every file in it"):
             expect((self.deleting.drafts / "one.md").is_file()).to(equal(True))
-
-    # Defect gizmo-6: the refusal of a file root told the person to delete the files and folders in it.
-    with context("that names a file a person added to a practice"):
-        with before.all:
-            self.deleting = _DeletingProject()
-            self.deleting.session().practice("clean_engineering").add_root("src/cart.py")
-            self.refused = self.deleting.attempt("src/cart.py")
-
-        with it("should refuse it, saying it is a file the practice reads as a root"):
-            expect(raised(self.refused)).to(raise_error(RootDeleteRefused, contain("src/cart.py is one of the session's roots, a file")))
 
     # Defect gizmo-8: a folder holding a nested repository's .git was deleted into a corrupt half.
     with context("that names a folder holding a nested repository's .git folder"):
@@ -574,7 +637,7 @@ def _listed(session: Session) -> list[str]:
 
 
 # The person's answer (2026-11-26): the Files app's All files button lists every file in the session's folders, the
-# folder it works in and each root a person added to its practices, whatever the stages, practices and formats selected.
+# folder it works in and each folder its practices write under, whatever the stages, practices and formats selected.
 # Each context lists its session's files once, in its before.all, and its examples read that listing.
 with description("session.all_files") as self:
     with after.all:
@@ -586,24 +649,6 @@ with description("session.all_files") as self:
 
         with it("should list every file in that folder, a file no fidelity declares among them"):
             expect(self.listed).to(equal(["board/.context/story-map.md", "board/notes.txt"]))
-
-    with context("with a folder outside it added to a practice"):
-        with before.all:
-            session = _board_session()
-            session.practice("stories").add_root("story_tests/checkout")
-            self.listed = _listed(session)
-
-        with it("should list every file in that folder as well, and nothing beside it"):
-            expect(self.listed).to(equal(["board/.context/story-map.md", "board/notes.txt", "story_tests/checkout/checkout_story.test.md"]))
-
-    with context("with a file outside it added to a practice"):
-        with before.all:
-            session = _board_session()
-            session.practice("stories").add_root("README.md")
-            self.listed = _listed(session)
-
-        with it("should list that file as well"):
-            expect(self.listed).to(contain("README.md"))
 
     # Defect gizmo-5: All files listed the lock file a change to session.json leaves beside it.
     with context("with a session.json under its folder that a change held"):
@@ -618,17 +663,8 @@ with description("session.all_files") as self:
         with it("should leave out the lock file the change left beside it"):
             expect(self.listed).not_to(contain("board/.sessions/old/session.json.lock"))
 
-    with context("with a folder inside it added to a practice"):
-        with before.all:
-            session = _board_session()
-            session.practice("stories").add_root("board/.context")
-            self.listed = _listed(session)
-
-        with it("should list each file in it once"):
-            expect(self.listed).to(equal(["board/.context/story-map.md", "board/notes.txt"]))
-
     # The person (2026-12-05): All files is every file under the session's roots with no other filter; the practice,
-    # fidelity and format filters apply from Session files onwards (ticket.root_files), never to All files.
+    # fidelity and format filters apply from Session files onwards (ticket.files_under_workpath), never to All files.
     with context("with a practice selected"):
         with before.all:
             entries = _board_session().all_files()
@@ -641,8 +677,8 @@ with description("session.all_files") as self:
         with it("should show a file no fidelity declares"):
             expect(self.shown["board/notes.txt"]).to(equal(True))
 
-        with it("should still say which fidelities each file is of"):
-            expect(self.fidelities["board/.context/story-map.md"]).to(contain("stories-story-map"))
+        with it("should name no fidelity of a file, since All files filters on none"):
+            expect(self.fidelities["board/.context/story-map.md"]).to(equal([]))
 
         with context("that leaves Stories turned off"):
             with before.all:
@@ -669,3 +705,45 @@ with description("session.all_files") as self:
 
             with it("should not ask DDD which files are its"):
                 expect(self.asked).to(equal([]))
+
+    # Card ae8177b9ed81: All files hung for ten minutes while the session's graph made its first read after a restart,
+    # since deciding each file's fidelities reads the graph.
+    with context("with the session's knowledge graph still making its first read"):
+        with before.all:
+            from unittest.mock import PropertyMock, patch
+
+            from space.session.session_graph import SessionGraph
+
+            session = _board_session()
+            with patch.object(SessionGraph, "graph", new_callable=PropertyMock, side_effect=AssertionError("All files waited on the graph")):
+                self.listed_beside_read = [entry.path for entry in session.all_files()]
+
+        with it("should list every file without waiting on the graph"):
+            expect(self.listed_beside_read).to(equal(["board/.context/story-map.md", "board/notes.txt"]))
+
+
+# The person's answer (2026-12-08): the viewer marks what is not committed, so a file being worked on, such as a sketch,
+# shows each changed line against the branch's last commit; a commit clears the marks for the next pass's changes.
+with description("a file of the session's branch, as the viewer shows its changes") as self:
+    with before.all:
+        self.tmp = SPEC_FOLDERS.temporary()
+        project = Path(self.tmp.name).resolve()
+        (project / "src").mkdir()
+        (project / "src" / "cart.py").write_text(CART_TEXT, encoding="utf-8")
+        (project / "src" / "till.py").write_text(CART_TEXT, encoding="utf-8")
+        MockGit(project).make_clone()
+        (project / "src" / "cart.py").write_text(CHANGED_CART_TEXT, encoding="utf-8")
+        session = _working_in(project, project)
+        self.changed = [(change.kind, change.range.start_line, change.range.end_line, change.removed) for change in session.file("src/cart.py").changes]
+        self.unchanged = session.file("src/till.py").changes
+
+    with after.all:
+        self.tmp.cleanup()
+
+    with context("that changed since the branch last committed it"):
+        with it("should mark each changed line against the committed text, with the lines it replaced"):
+            expect(self.changed).to(equal([("changed", 2, 2, ["    items = []"])]))
+
+    with context("that is as the branch last committed it"):
+        with it("should mark no line"):
+            expect(self.unchanged).to(equal([]))

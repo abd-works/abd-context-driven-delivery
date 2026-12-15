@@ -1,0 +1,10 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:09:14.158057+00:00",
+  "prompts": [
+    {
+      "id": "e718e0f3beea",
+      "text": "No robot is running: the person said stop, and Rivet and Pixel each finished their card and stopped without new work. Restart Rivet on 42c64a92b5d9 first, then 87c7d121e089 (check with py-spy against a73cd65c3d89 for a shared cause), b19239b4306d, a73cd65c3d89, d5ecd842793c (f70c326db4d4 stays parked on the person's word). Restart Pixel only once the person answers who writes the example tools on 29bbb3f34da9; a7006ad9e34e also waits on the person. Each prompt opens \"Card [<card id>]: \" and each description opens with the robot's name."
+    }
+  ]
+}

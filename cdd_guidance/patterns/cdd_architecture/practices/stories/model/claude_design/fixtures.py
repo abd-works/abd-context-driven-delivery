@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List
 
 from harness.annotations.name import Name
+from harness.graph.file_lines import long_path
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 
@@ -119,7 +120,7 @@ class CddCanvasFixtures:
 
     def _stories_of(self, path: Path) -> list:
         relative = path.relative_to(self.workspace).as_posix()
-        story_map = MarkdownStoryMap().parse(path.read_text(encoding="utf-8"), relative)
+        story_map = MarkdownStoryMap().parse(long_path(path).read_text(encoding="utf-8"), relative)
         return [story for epic in story_map.epics for story in self._stories_under(epic)]
 
     def _stories_under(self, epic) -> list:

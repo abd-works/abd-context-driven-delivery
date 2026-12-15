@@ -1,0 +1,292 @@
+## Story: Write Node Edit To Code
+
+### Domain terms
+
+- ++[Persistent Node](../../../../harness/graph/.context/change-log-persistence-model.md#persistentnode--modelnode)++ — the base node every practice's node class extends; each base edit keeps its change in the log, saves the node in the graph's JSON, and writes its own lines in every active format
+- ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ — the session's JSONL record of every edit not yet held by the saved graph and every active format, `change-log.jsonl` in the session folder, never committed
+- ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite)++ — a change a node could not write in one format: the change, the format, the file and the error
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.sessions/main/plan-change-log-persistence.md` | the plan, its decisions of 2026-12-08 and its increments |
+| `harness/graph/.context/change-log-persistence-model.md` | the approved object model: *PersistentNode*, *ChangeLog*, *NodeChange*, `Graph.active_formats`, `graph.synch` |
+| commits `4d85fa9fb`, `9a45ce037`, `d2f166d87` | Observed for Stories markdown and the Story UI; every other practice and format is Intended |
+
+---
+
+## Behaviors
+
+#### Scenario Outline: Each practice writes its node's edit on the node's own lines in its code file
+
+*Given* the code format is active for the {practice} practice  
+  *And* `{file}` holds the {node} on its own lines
+
+```realization
+// the code format is active
+graph.active_formats = ["code"]
+```
+
+*When* the **Agent** renames the {node} through its node tool
+
+```realization
+node.persist(change)
+  -> node.write_in("code", change)
+    -> NodeLines.write_over(lines)
+    -> log.passed("code", change.position)
+```
+
+*Then* `{file}` holds the new name on the {node}'s own lines  
+  *And* every other line of `{file}` is as it was  
+  *And* the code format has passed the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
+
+#### Examples
+
+| practice | node | file |
+|----------|------|------|
+| Stories | story *Add Book* | `story_tests/sell-books/fill-cart/add-book/add_book_story.test.py` |
+| Clean Engineering | class *ChangeLog* | `harness/graph/change_log.py` |
+| UX | screen *Story Map* | `cdd_guidance/practices/stories/app/story-map/story-map.tsx` |
+| BDD | spec *change log* | `harness/graph/change_log_spec.py` |
+
+#### Scenario Outline: A story test in TypeScript writes its node's edit by rendering the block that holds it through the TypeScript adapter
+
+*Given* the typescript format is active for the story tests of the Stories practice  
+  *And* `story_tests/sell-books/fill-cart/add-book/add_book_story.test.ts` holds the story *Add Book* and its scenarios *Add one book* and *Add two books*, a blank line between them, beside the scenarios file that names them
+
+```realization
+node.persist(change)
+  -> StoryNode.code_edit_written("typescript", change)
+    -> StoryNode.rendered_in_code(path, "typescript", operation, arguments)
+      -> OpenedStoryMap.code_places_of(path, "typescript")
+      -> PersistentNode._span_rendered("typescript", place, operation, arguments)
+        -> BraceStory.span_edited(read, operation, arguments)
+        -> StoryTestBlock.rendered_over(before, after)
+```
+
+*When* the **Agent** {edit} the {node} through its node tool  
+*Then* the story test holds {result}  
+  *And* every other line of the story test is as it was  
+  *And* the typescript format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
+
+#### Examples
+
+| edit | node | result |
+|------|------|--------|
+| renames to *Add Title* | story *Add Book* | `Story: Add Title` on its doc comment and `story('Add Title', () => {` in place of its call |
+| changes to the actor *Buyer* | story *Add Book* | `Actor: Buyer` on its doc comment |
+| renames to *Add a book* | scenario *Add one book* | `scenario('Add a book', ({ when, then }) => {` in place of its call, its callback kept |
+| adds the scenario *Add no book* to | story *Add Book* | `scenario('Add no book', ({ given, when, then }) => {` and its closing after its last scenario, a blank line above |
+| moves before the scenario *Add one book* | scenario *Add two books* | the block of *Add two books* above the block of *Add one book*, every line of each as it was and the blank line between them kept |
+
+#### Scenario Outline: A class's member edit is written into its code by rendering the class through the code format's adapter
+
+*Given* the markdown format is active for the Clean Engineering practice's model, and {language} for its code  
+  *And* `{code}` declares the class *ChangeLog* with its {member} `{declaration}`, and `harness/graph/.context/change-log-persistence-model.md` holds its card
+
+*When* the **Agent** {edit} the {member} `{declaration}` of the class *ChangeLog* through its node tool, naming it by its card
+
+```realization
+node.persist(change)
+  -> node.rendered(operation, member)  // the card, markdown
+  -> node.write_in("{language}", change)
+    -> CodeClass.span_lines(texts, place) -> CodeClass.span_read(lines, adapter) -> CodeClass.span_render(read)
+    -> OoadClass.span_edited(read, operation, arguments)
+    -> NodeLines.rendered_over(before, after)
+    -> log.passed("{language}", change.position)
+```
+
+*Then* `{code}` holds {result}, every other line as it was, as the {language} format's adapter renders the edited class  
+  *And* the knowledge graph holds the class's members as a read of the files does now  
+  *And* the {language} format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
+
+#### Examples
+
+| language | code | edit | member | declaration | result |
+|----------|------|------|--------|-------------|--------|
+| python | `harness/graph/change_log.py` | takes off | operation | `append(change: NodeChange): NodeChange` | no method `append` |
+| python | `harness/graph/change_log.py` | renames to `add` | operation | `append(change: NodeChange): NodeChange` | `def add(self, change: NodeChange) -> NodeChange:` in place of `def append(...)` |
+| typescript | `harness/graph/change-log.ts` | takes off | operation | `append(change: NodeChange): NodeChange` | no method `append` |
+| typescript | `harness/graph/change-log.ts` | renames to `add` | operation | `append(change: NodeChange): NodeChange` | `add(change: NodeChange): NodeChange {` in place of `append(...) {` |
+
+#### Scenario Outline: A spec's block edit is written into its code by rendering the block that holds the change through the code format's adapter
+
+*Given* the python format is active for the BDD practice's behavior  
+  *And* `harness/graph/change_log_spec.py` holds the describe *the change log a graph keeps its edits in* with its contexts *that an edit is appended* and *that an edit is withdrawn*
+
+*When* the **Agent** {edit} the {block} through its node tool
+
+```realization
+node.persist(change)
+  -> node.rendered(operation, arguments)  // the block itself, or for a move or a removal the block holding it
+    -> BehaviorNode.span_lines(texts, place) -> PythonBddModel.block_read(lines) -> PythonBddModel.block_rendered(read)
+    -> HoldsBlocks.span_edited(read, operation, arguments)
+    -> NodeLines.rendered_over(before, after)
+    -> HoldsBlocks.span_taken(moved, operation, arguments)
+  -> log.passed("python", change.position)
+```
+
+*Then* `harness/graph/change_log_spec.py` holds {result}, every other line as it was, as the python format's adapter renders the edited block  
+  *And* the knowledge graph holds the nodes of `harness/graph/change_log_spec.py` as a read of the file does now  
+  *And* the python format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
+
+#### Examples
+
+| edit | block | result |
+|------|-------|--------|
+| renames to *that an edit is added* | context *that an edit is appended* | `with describe("that an edit is added"):` in place of its heading |
+| renames to *should number the change* | it *should give the change the next position* | `with it("should number the change"):` in place of its heading, its body as it was |
+| moves before the context *that an edit is appended* | context *that an edit is withdrawn* | the context *that an edit is withdrawn* first, the blank line between the two kept between them |
+| removes | context *that an edit is withdrawn* | no context *that an edit is withdrawn* |
+| adds the context *that the log is full* to | context *that an edit is appended* | `with context("that the log is full"):` and `pass` after its it, a blank line above |
+| adds the it *should flush the change* to | context *that an edit is appended* | `with it("should flush the change"):` and its signature marker after its it, a blank line above |
+
+#### Scenario Outline: A DDD class's stereotypes are written into its code as decorators by rendering the class through the code format's adapter
+
+*Given* the markdown format is active for the DDD practice's model, and python for its tactics  
+  *And* `ordering/order/order.py` declares the {node} under the decorators `{was}`, and `.context/domain-model.md` holds its card
+
+*When* the **Agent** {edit} the {node} through its node tool, naming it by `{named}`
+
+```realization
+node.persist(change)
+  -> node.rendered("set_stereotypes", stereotypes)
+    -> DomainClass.span_read(card) | PythonClass.span_read(declaration)
+    -> OoadClass.span_edited(read, "set_stereotypes", arguments)
+    -> NodeLines.rendered_over(before, after)
+  -> log.passed("python", change.position)
+```
+
+*Then* `ordering/order/order.py` declares the {node} under {decorators}, every other line as it was, as the python format's adapter renders the edited class  
+  *And* `.context/domain-model.md` writes the {node}'s card with {heading}  
+  *And* the python format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++  
+  *And* the knowledge graph holds the class, and the building block it is, as a fresh read of `ordering/order/order.py` does
+
+#### Examples
+
+| edit | node | named | was | decorators | heading |
+|------|------|-------|-----|------------|---------|
+| makes an entity of | value object *OrderLine* | `.context/domain-model.md` | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
+| makes a domain service of | repository *OrderRepository* | `.context/domain-model.md` | `@repository` | the decorator `@domain_service` | `#### OrderRepository <<Domain Service>>` as its heading |
+| makes an entity of | value object *OrderLine* | `ordering/order/order.py` | `@value_object` | the decorator `@entity`, its identity `orderLineId: OrderLineId` first among its properties | `#### OrderLine <<Entity>>` as its heading and `+ orderLineId: OrderLineId` as its first property |
+
+#### Scenario Outline: A tactical building block code declares is edited by rendering its declaration through the code format's adapter
+
+*Given* the markdown format is active for the DDD practice's model, and python for its tactics  
+  *And* `ordering/order/order.py` declares the factory *OrderFactory* under `@factory`, and `.context/domain-model.md` holds no card of it
+
+*When* the **Agent** {edit} the factory *OrderFactory* through its node tool, naming it by `ordering/order/order.py`
+
+```realization
+node.persist(change)
+  -> node.rendered(edit, arguments) | node.rename(name)
+    -> PythonClass.span_read(declaration)
+    -> DomainClass.span_edited(read, edit, arguments)
+    -> NodeLines.rendered_over(before, after)
+  -> DomainClass.span_taken(moved, edit, arguments)
+  -> log.passed("python", change.position)
+```
+
+*Then* `ordering/order/order.py` declares {declares}, every other line as it was, as the python format's adapter renders the edited class  
+  *And* the python format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++  
+  *And* the knowledge graph holds the class, and the building block it is, as a fresh read of `ordering/order/order.py` does
+
+#### Examples
+
+| edit | declares |
+|------|----------|
+| renames to *OrderMaker* | `class OrderMaker:` in place of `class OrderFactory:` |
+| sets the base *Maker* of | `class OrderFactory(Maker):` |
+| makes a domain service of | `@domain_service` in place of `@factory` |
+
+#### Scenario Outline: A building block code declares refuses an edit its files cannot hold
+
+*Given* the markdown format is active for the DDD practice's model, and python for its tactics  
+  *And* `ordering/order/order.py` declares the {node}{card}
+
+*When* the **Agent** {edit} the {node} through its node tool, naming it by `ordering/order/order.py`
+
+*Then* the node tool refuses the edit, naming the {node} and the edit  
+  *And* `ordering/order/order.py` and `.context/domain-model.md` are as they were
+
+#### Examples
+
+| edit | node | card |
+|------|------|------|
+| writes a description of | factory *OrderFactory* | , and `.context/domain-model.md` holds no card of it, so no file holds its description |
+| adds the member `quantity: int` to | value object *OrderLine* | , which the graph reads from its code and cannot read again from its card |
+
+#### Scenario Outline: A block edit of a realization is written into the code spec it draws by rendering the block that holds the change through the code format's adapter
+
+*Given* the markdown format is active for the BDD practice's realization, and python for its development  
+  *And* `.context/change-log-bdd-realization.md` draws the spec of `harness/graph/change_log_spec.py`, both holding the contexts *that an edit is appended* and *that an edit is withdrawn*
+
+*When* the **Agent** {edit} the {block} through its node tool, naming it by the realization
+
+```realization
+node.persist(change)
+  -> node.rendered(operation, arguments)  // the realization, markdown
+  -> node.write_in("python", change)
+    -> BehaviorNode.lines_written_in(format, change) -> HoldsBlocks.written_in(format, edit, arguments)
+    -> PersistentNode._span_rendered(format, place, edit, arguments) -> HoldsBlocks.lines_read_again(place)
+  -> log.passed("python", change.position)
+```
+
+*Then* `harness/graph/change_log_spec.py` holds {result}, every other line as it was, as the python format's adapter renders the edited block  
+  *And* the knowledge graph places each node of both files as a read of both files does now  
+  *And* the python format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
+
+#### Examples
+
+| edit | block | result |
+|------|-------|--------|
+| renames to *that an edit is added* | context *that an edit is appended* | `with describe("that an edit is added"):` in place of its heading |
+| moves before the context *that an edit is appended* | context *that an edit is withdrawn* | the context *that an edit is withdrawn* first |
+| removes | context *that an edit is withdrawn* | no context *that an edit is withdrawn* |
+| adds the context *that the log is full* to | context *that an edit is appended* | `with context("that the log is full"):` and `pass` after its it |
+| adds the it *should flush the change* to | context *that an edit is appended* | `with it("should flush the change"):` and its signature marker after its it |
+
+#### Scenario: A practice that cannot write code yet fails loudly and keeps the change
+
+*Given* the code format is active for a practice whose nodes cannot yet write their code lines  
+*When* the **Agent** moves one of its nodes  
+*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite)++ naming the move, the code format and the file  
+  *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the move until the code format passes it
+
+#### Scenario: A format on only for another fidelity passes a node none of its files shows
+
+*Given* the code format is active for the UX practice, and html is on for its mockups, none of which shows the screen *Catalog*  
+*When* the **Agent** renames the screen *Catalog* through its node tool  
+*Then* the html format has passed the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++, with nothing to write
+
+#### Scenario: An aggregate renamed takes the folder of its code along
+
+*Given* the markdown format is active for the DDD practice's model, and python for its tactics, and `ordering/order/order.py` declares the classes of the aggregate *Order* that `.context/domain-model.md` heads  
+*When* the **Agent** renames the aggregate *Order* to *Purchase* through its node tool  
+*Then* `ordering/purchase/order.py` holds the code with *Purchase* on each line that names the aggregate, every other line as it was, and the folder `ordering/order` is gone  
+  *And* `.context/domain-model.md` heads the aggregate `### Purchase`, every other line as it was  
+  *And* the code format has passed the rename in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
+
+#### Scenario: A screen renamed with no pattern overlay in play changes no code file
+
+*Given* the code format is active for the UX practice, and no pattern overlay is in play  
+*When* the Agent renames the screen Catalog through its node tool  
+*Then* no code file changes, since UX writes no code of its own  
+  *And* the code format has passed the rename in the Change Log, with nothing to write
+
+#### Scenario: A scenario added to a story whose story test holds scenarios no scenarios file names
+
+*Given* the code format is active for the Stories practice  
+  *And* the story test of Add Book holds its scenario Add one book, which no scenarios file names  
+*When* the Agent adds the scenario Add two books to the story Add Book through its node tool
+
+```realization
+Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
+  -> Story.code_edit_written -> StoryTestBlock.scenario_put_inside(scenario) -> ChangeLog.passed(python)
+```
+
+*Then* the story test holds the new scenario's block as the last of the story's block  
+  *And* every line the story test held is as it was  
+  *And* the code format has passed the scenario in the Change Log
+

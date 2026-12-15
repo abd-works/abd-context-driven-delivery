@@ -118,9 +118,8 @@ class _RecordedList(list):
         owner = self.owner
         if not isinstance(held, ModelNode) or owner.practice is None:
             return
-        kind = self.kind
-        owner.practice.reading.in_graph.edge_index.drop(lambda edge: (edge.parent is owner and edge.child is held and edge.kind == kind)
-            or (edge.parent is held and edge.child is owner and edge.kind == "belongsTo"))
+        index = owner.practice.reading.in_graph.edge_index
+        index.drop_edges([edge for edge in index.from_parent(self.kind, owner) if edge.child is held] + [edge for edge in index.from_parent("belongsTo", held) if edge.child is owner])
 
 
 class ModelChildren(_RecordedList):
@@ -330,7 +329,8 @@ class ModelNode(Node, metaclass=_SyncedOnceBuilt):
         members = {id(node) for node in subtree}
         carried = []
         for held in {id(node.practice): node.practice for node in subtree if node.practice is not None}.values():
-            carried.extend(held.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in members and id(edge.child) in members))
+            index = held.reading.in_graph.edge_index
+            carried.extend(index.drop_edges([edge for node in subtree for edge in index.leaving(node) if id(edge.child) in members]))
         with schema_sync_paused():
             for node in subtree:
                 node._move_to(practice)
@@ -341,13 +341,15 @@ class ModelNode(Node, metaclass=_SyncedOnceBuilt):
             node._record_held_edges()
 
     def _record_held_edges(self) -> None:
-        """Record the edge to each part and each reference this object's lists hold."""
+        """Record the edge to each part and each reference this object's lists hold, and to each node the links it
+        writes as text name."""
         for children in self._child_lists:
             for child in children:
                 if isinstance(child, ModelNode) and child is not self:
                     self._record_child_edge(child, children.kind)
         for references in self._reference_lists:
             references.record_all()
+        self._links_followed()
 
     def _move_to(self, practice: PracticeGuidance) -> None:
         if self.practice is practice:
@@ -394,6 +396,11 @@ class ModelNode(Node, metaclass=_SyncedOnceBuilt):
         graph = practice.reading.graph if practice is not None else None
         if graph is not None:
             graph.schema_edges.sync()
+            self._links_followed()
+
+    def _links_followed(self) -> None:
+        """Have the practice's reading follow the links this object writes as text, the relationships it reads itself
+        (``PracticeNodeTypes.read_kinds``), as a read of its file does; an object that writes none follows none."""
 
 
 # How many schema_sync_paused blocks are open; rebuilds resume when the outermost one closes.

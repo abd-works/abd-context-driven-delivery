@@ -1,0 +1,33 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T04:20:39.683373+00:00",
+  "prompts": [
+    {
+      "id": "57d2f5c12456",
+      "text": "The person's \u2713 on a card's last step, a [human review] step, marks the card done, so a robot's flush takes it off at once",
+      "steps": [
+        {
+          "text": "Story map (stories-story-map): update Stop At Human Step, by hand",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios (stories-scenarios): \u2713 on the last human step closes the card; \u2713 on a human step with steps after it opens the next",
+          "state": "pending"
+        },
+        {
+          "text": "Model (clean-engineering-model): item-step.review_done in tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests (stories-acceptance-tests) failing first, then code (clean-engineering-code) in prompt_queue.py",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gears"
+    }
+  ]
+}

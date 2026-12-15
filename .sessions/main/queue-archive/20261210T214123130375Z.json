@@ -1,0 +1,37 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-10T21:41:23.130375+00:00",
+  "prompts": [
+    {
+      "id": "ac9e4bde0844",
+      "text": "ux-mockup on the design canvas: design Increment 3's four screens (Story Explorer pane, UX Mockup pane, Knowledge Graph node editor, Content Viewer edges) as prototype screens tracked in ux.json, render version-2 and publish it as ux-mockup.version-2",
+      "steps": [
+        {
+          "text": "Read the panel template and its values",
+          "state": "done"
+        },
+        {
+          "text": "Write the design plan and tokens",
+          "state": "done"
+        },
+        {
+          "text": "Rebuild header, pane bar and status row",
+          "state": "done"
+        },
+        {
+          "text": "Restyle panes, cards and empty states",
+          "state": "done"
+        },
+        {
+          "text": "Render, walk and check screenshots",
+          "state": "done"
+        },
+        {
+          "text": "Publish version 5",
+          "state": "done"
+        }
+      ],
+      "is_done": false
+    }
+  ]
+}

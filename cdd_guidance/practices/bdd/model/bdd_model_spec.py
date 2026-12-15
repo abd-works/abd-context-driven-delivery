@@ -13,6 +13,7 @@ if str(_REPO) not in sys.path:
 from harness.graph.graph import Graph
 
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
+from cdd_guidance.practices.bdd.model.code_spec_model import PythonBddModel
 from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation
 from cdd_guidance.practices.source_code import CallGraph
 
@@ -46,22 +47,37 @@ with description("a bdd spec on a graph"):
 
 
 
-with description("a bdd sketch with realization fences"):
-    with it("should attach call graphs to observations"):
-        sketch = """
-a cart
-  that has items
+# A BDD realization document, as the markdown format reads and writes it: its title, then its describe tree in headings.
+_REALIZATION = """# BDD Realization — checkout
+
+## behavior driven development:
+
+### a cart
+
+#### that has items
+
 ```
 cart.checkout()
   -> payment.charge()
 it should complete payment
 ```
 """
-        descriptions = BddModel().parse(sketch).descriptions
+
+
+with description("a bdd realization document with realization fences"):
+    with it("should name the spec as its title writes it"):
+        expect(BddModel().parse(_REALIZATION).name).to(equal("checkout"))
+
+    with it("should attach call graphs to observations"):
+        descriptions = BddModel().parse(_REALIZATION).descriptions
         observation = descriptions[0].contexts[0].observations[0]
         expect(observation.name).to(equal("should complete payment"))
         expect(observation.call_graph[0].text).to(equal("cart.checkout()"))
         expect(observation.call_graph[1].text).to(equal("payment.charge()"))
+
+    with it("should write the spec's title as a read of the render names it"):
+        spec = BddModel().parse(_REALIZATION)
+        expect(BddModel().parse(spec.render(spec)).name).to(equal("checkout"))
 
     with it("should keep an observation that sits straight under its description, through a render and back"):
         spec = BddModel()
@@ -127,3 +143,42 @@ with description("a sketch that carries behavior under headings"):
         expect(named.name).to(equal("with only a name"))
         expect(named.observations[0].name).to(equal("should reuse the existing session from the environment"))
         expect([entry.text for entry in named.observations[0].call_graph]).to(equal(["session.select(name)"]))
+
+
+# A code spec whose describe holds one `it`, as code names a spec by its file and writes only its describe tree.
+_CODE_SPEC = '''from mamba import description, it
+
+
+with description("a checkout"):
+    with it("should complete payment"):
+        pass  # BDD: SIGNATURE
+'''
+
+
+def _renamed(model: BddModel, text: str, name: str) -> list:
+    """text as model's format writes it once the spec it holds is renamed name, as a spec rename renders it."""
+    read = model.spec_read(text.splitlines())
+    model.renamed_in_read(read, name)
+    return read.read_in.block_rendered(read)
+
+
+with description("a spec renamed, as each format renders the rename"):
+    with description("in a realization"):
+        with it("should write the new name in the title"):
+            expect(_renamed(BddModel(), _REALIZATION, "order")[0]).to(equal("# BDD Realization — order"))
+
+        with it("should write the new name on the first top describe, whatever that describe was called"):
+            expect(_renamed(BddModel(), _REALIZATION, "order")).to(contain("### order"))
+
+        with it("should write the title alone for a realization that holds no describe"):
+            untitled = "# BDD Realization — checkout\n\n## behavior driven development:\n"
+            expect([line for line in _renamed(BddModel(), untitled, "order") if line.startswith("#")]).to(equal(["# BDD Realization — order", "## behavior driven development:"]))
+
+    with description("in code"):
+        with it("should write the new name on the first top describe's line alone"):
+            expect(_renamed(PythonBddModel(), _CODE_SPEC, "an order")).to(equal(_CODE_SPEC.replace("a checkout", "an order").splitlines()))
+
+        with it("should write nothing for a code spec that holds no describe"):
+            empty = "from mamba import description, it\n"
+            read = PythonBddModel().spec_read(empty.splitlines())
+            expect(_renamed(PythonBddModel(), empty, "an order")).to(equal(read.read_in.block_rendered(read)))

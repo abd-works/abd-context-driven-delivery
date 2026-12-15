@@ -7,7 +7,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -26,7 +25,9 @@ from mcp import McpError, types
 
 from harness.mcp.mcp_address import PROJECT_HEADER
 from harness.mcp.spec_support import SpecServer
+from harness.process.claude_chat_process import claude_config_folder
 from space.work_state import WorkState
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _LINGER_SECONDS = 1
 _HOSTING_DEMO = "harness.mcp._examples.hosting_demo.hosting_demo:HostingDemo"
@@ -65,7 +66,7 @@ class ChatProbe:
         self.server = server
 
     def run(self, action, project: Path | None = None, seconds: float | None = None):
-        folder = project or Path(tempfile.mkdtemp(prefix="cdd-chat-"))
+        folder = project or Path(SPEC_FOLDERS.made(prefix="chat-"))
 
         async def in_chat():
             async with self.server.chat(folder, seconds) as session:
@@ -118,7 +119,7 @@ class TwoWorktrees:
     """A repository with two worktrees, as two chats working on one project's branches see it."""
 
     def __init__(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-worktrees-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="worktrees-")).resolve()
         self.main = self.root / "main"
         self.first = self.root / "first"
         self.second = self.root / "second"
@@ -245,7 +246,7 @@ with description("the cdd server") as self:
 
         with context("that renders from a file path"):
             with it("should save the render within 10 seconds, as a module named for the sketch"):
-                folder = Path(tempfile.mkdtemp(prefix="mcp-render-path-"))
+                folder = Path(SPEC_FOLDERS.made(prefix="mcp-render-path-"))
                 sketch = folder / "cart-sketch.md"
                 sketch.write_text("Cart\n  owner\n", encoding="utf-8")
                 arguments = {"guidance": ["clean-engineering-model"], "format": "python", "source": "sketch", "paths": [str(sketch)]}
@@ -329,11 +330,34 @@ with description("the cdd server") as self:
         with it("should accept the connection"):
             expect(self.answer.status_code).to(equal(200))
 
+    # Card 894aaa51aa95: a desktop chat waiting in one of the app's spare folders, before the person opens it in a project,
+    # sends that spare folder on every call its chat bar makes. The server refuses each, naming the chat and the folder,
+    # so the chat bar stops calling and the server's log says which chat it was.
+    with context("that a chat bar names a desktop spare folder as its chat's folder"):
+        with before.each:
+            hello = {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "spec", "version": "0"}}
+            accept = {"Accept": "application/json, text/event-stream"}
+            opened = httpx.post(self.server.url, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": hello}, headers=accept)
+            session = {**accept, "mcp-session-id": opened.headers.get("mcp-session-id", "")}
+            self.spare = str(claude_config_folder() / "spares" / "spare-HeAvYs")
+            arguments = {"chat_folder": self.spare, "conversation_id": "chat-in-a-spare-folder"}
+            check_in = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "sessions.current", "arguments": arguments}}
+            self.answer = httpx.post(self.server.url, json=check_in, headers=session).text
+
+        with it("should refuse the call as naming no project"):
+            expect(self.answer).to(contain("ProjectNotNamed"))
+
+        with it("should name the chat that called"):
+            expect(self.answer).to(contain("the chat chat-in-a-spare-folder"))
+
+        with it("should name the spare folder the chat bar sent"):
+            expect(self.answer).to(contain("a spare folder the desktop app keeps a chat in"))
+
     # A repin stops the server's process and starts a new one, which never opened the chat's session. Claude Code keeps
     # sending that session's id; answered 404, it kept the cdd plugin connected with no tools (issue #147).
     with context("that a chat sends the session an earlier server process opened"):
         with before.each:
-            project = tempfile.mkdtemp(prefix="cdd-chat-")
+            project = SPEC_FOLDERS.made(prefix="chat-")
             self.earlier_session = {"Accept": "application/json, text/event-stream", "mcp-session-id": "opened-by-an-earlier-process", PROJECT_HEADER: project}
             self.listed = httpx.post(self.server.url, json={"jsonrpc": "2.0", "id": 7, "method": "tools/list", "params": {}}, headers=self.earlier_session)
 
@@ -374,7 +398,7 @@ with description("the cdd connect script") as self:
     with before.all:
         self.server = SpecServer((_HOSTING_DEMO,))
         self.server.install()
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-connect-")).resolve()
+        self.project = Path(SPEC_FOLDERS.made(prefix="connect-")).resolve()
 
     with after.all:
         self.server.stop()

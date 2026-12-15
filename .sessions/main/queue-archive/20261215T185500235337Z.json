@@ -1,0 +1,144 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T18:55:00.235337+00:00",
+  "prompts": [
+    {
+      "id": "79d402375658",
+      "text": "Split from card 0b14034d3d3b. When an edit removes, moves or renames a node, the node at the other end of each link it takes out or leads counts as changed since the whole check, so its saved results say \"not checked\" until checked again; and when a file changes, mark only the rules that read other files, if that is no bigger. Code: harness/graph/whole_check.py (is_behind, _linked_files), files_since_check.py. This may be the same work as card 07aff13db0bb (the person's answer on b87917ef2e1a: record at check time which files each rule's node was linked to, mark only rules that read other files): the lead decides whether to merge them.",
+      "steps": [
+        {
+          "text": "Read from the code: a link taken out or led always writes its holder's file, and WholeCheck.file_written makes that holder's rules wait; a rename or move keeps the edge, so _linked_files still finds the changed file. Failing example (harness/graph/links_removed_unchecked_spec.py: a whole check, then step.remove of the step naming DDD class CartLine): opening CartLine in the explorer FAILED with KeyError in explorer._LevelLabels.edge_of, because the removal re-placed only the Stories tree and the DDD tree still listed the removed step under CartLine's group of steps naming it. Real in this repository: every step that names a model class",
+          "state": "done"
+        },
+        {
+          "text": "Fixed in the shared removal, pushed dfd963e98 (harness/graph/moved_in_graph.py _drop): the tree of every other practice a dropped edge joined is placed again. With it, CartLine's rules say not checked after the removal, as the card asks; no other change needed. Marking only the rules that read other files needs each rule to declare it: bigger, left to card 07aff13db0bb",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran links_to_removed_spec, links_led_spec, links_removed_unchecked_spec, moved_in_graph_spec, removal_written_spec: 5/5 files, 35 examples green; pushed dfd963e98",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "The node at the other end of a changed link says not checked"
+    },
+    {
+      "id": "d90f2705d2e3",
+      "text": "From card c74e2b8bd3a3, failing on main d855b225b: cdd_guidance/practices/stories/model/story_map_edits_spec.py, example 'a story map edited through its tools opened on a snapshot of this repository's story map, its scenarios file beside it with a scenario, its steps and an And added while Python was switched off, then synched it should write the new scenario with each of its steps once, in their order'. Output: expected: [] to equal ['    with scenario(\"Press closes the editor\"):', '        with when(\"the Person presses the side panel button again\"):', ... '        with and_(\"the chat bar shows the button\"):', '            raise NotImplementedError']. The spec was last touched in 0c3b6e9f1 and 95ee0f570: find the commit that broke it, then fix the cause. Level 2: a scenario written while a code format is off never reaches its story test, without a word. Done looks like: the example passes and graph.synch writes the scenario with each step once, in order. Also check _quoting_old_names (the graph.synch path in story_names_in_code.py), which still looks in the old folder of change.node_path that a folder move may have emptied: failing example first if it fails.",
+      "steps": [
+        {
+          "text": "Reproduce and find the breaking commit: reproduced alone (1.5 s). Broken by c0612a896 (#249): choosing python again for scenarios, whose python was never chosen before, starts it where the log stands (follow_from_now), passing changes 1-4 unwritten; acceptance_tests' python, kept following, is owed them, but PersistentNode.write_in counts the passed scenarios/python as having written them in the node's files and passes them too, so nothing is written and synch answers written 4.",
+          "state": "done"
+        },
+        {
+          "text": "Fix the cause: PersistentNode.write_in now passes a change as written by another fidelity only when that fidelity was owed it (_wrote_in_files: holds it and the change is after ChangeLog.follows_after); a fidelity started where the log stood wrote nothing. The example passes alone (1.4 s).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Check _quoting_old_names after a folder move: tried a story renamed while Python was off (its folder moved), then synched, and the same with the moved story test put back by hand with the old name after the graph read it. _quoting_old_names finds nothing in the emptied old folder both times, but the story test in the new folder is renamed by the ordinary write and the hand-edit re-read. No failure, so no code changed; named in the report.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit only my paths, merge origin/main and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Fix the synch that writes no story test for a scenario added while Python was off"
+    },
+    {
+      "id": "619ee58a645e",
+      "text": "From Graph clean-up's hand-back on 5596f56e27ef (315580b35). The graph worker is deleted (CDR 0008), but text and code still describe it. Done looks like: git grep -in \"worker\" over harness/graph finds only the render worker and the sweep of old temp folders. 1) Comments in root_facts_change.py, rules_not_run.py (orders written for the worker), unsaved_graphs.py, records_restored.py, edge.py, json_parts.py, render_stamps.py, memory_spec_support.py say builds run in this process. 2) Heavy specs that name a worker: project_patterns, rules_batch_cost, put_off_save, hand_edit_memory, graph_restart, graph_incremental (_IN_A_WORKER), graph_replay_restart, graph_build: read each, and delete an example that only tested the worker or rewrite it to build in this process; it must at least import. Do not run them; list them as still to run. 3) PracticeRestore.changes (graph.py) and PracticeChanges.between, from_record and record are called only by specs: search for callers, then delete them with their spec examples. Keep graph_temp_folders.py: its sweep still removes folders earlier servers left in %TEMP%. Keep out of persistent_node.py, node_links.py, links_to_removed.py, editable_facts.py and moved_in_graph.py (Graph robot). Run the touched unit specs.",
+      "steps": [
+        {
+          "text": "Comments no longer describe the graph worker (done, 6adcbee3f)",
+          "state": "done"
+        },
+        {
+          "text": "Heavy specs reworded to build in this process; not run (done, 434829502)",
+          "state": "done"
+        },
+        {
+          "text": "PracticeChanges and PracticeRestore.changes deleted with the chain only they used (done, 6adcbee3f)",
+          "state": "done"
+        },
+        {
+          "text": "Example: a Stories edit during a first whole read waits too (views_first_spec, 434829502); trace of whole-read callers written in the report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "Last worker leftovers: comments, heavy specs, spec-only code"
+    },
+    {
+      "id": "cc0bc3244140",
+      "text": "Independent check of finished work on your own copy; change no product code. Graph clean-up's card 5596f56e27ef, commit 315580b35: it deleted code it found nothing calls since the worker went (GraphPractices.take, takes_in_place, hold_file, places_trees; answered_graph.py and GraphChanges; SavedGraphFile.written_elsewhere, held, stamp_held, copied_at, bytes_at; GraphFileWritten.from_note, written_at, Unreadable; SettledHeap.settle_new), three heavy specs that drove a worker, and rewrote worker comments and GraphReads.unchanging's docstring. Check: nothing deleted is still called anywhere (harness, space, cdd_guidance, tools, files_app, story tests), the shared checkout imports, the touched unit specs pass at origin/main (settled_heap, json_parts, saved_graph, graph_build, graph_reads, graph_practices, practice_restore, graph_reopened, CE and DDD reading graph_reading, changed_artifact), the rewritten examples in settled_heap_spec and the CE graph_reading_spec still test what their names say, and the rewritten comments say what the code does. Report accept or send back, faults grouped by cause, with what reproduces each.",
+      "steps": [
+        {
+          "text": "Make scratch worktree at origin/main; grep deleted names",
+          "state": "in_progress"
+        },
+        {
+          "text": "Run touched unit specs",
+          "state": "pending"
+        },
+        {
+          "text": "Read rewritten specs and comments",
+          "state": "pending"
+        },
+        {
+          "text": "Report verdict, remove worktree",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 2",
+      "title": "Check the uncalled-code deletion 315580b35"
+    }
+  ]
+}

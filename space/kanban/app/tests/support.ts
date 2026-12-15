@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
 import { fixtureRoot, openSession } from '../test-utils/fixture-repo'
@@ -13,10 +13,14 @@ export const ACCENT = 'rgb(229, 83, 26)'
 const CHAT_POLL_MILLISECONDS = 300
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BOARD_STARTED_MILLISECONDS = 30_000
+const BOARD_COLUMNS_MILLISECONDS = 40_000
 
 // A board of a spec's own on the throwaway repository, started with the environment the spec gives it, so a spec can
 // make cdd fail for real: a CDD_PYTHON that names no program leaves the board with a cdd that cannot start.
 export async function startBoard(port: number, env: Record<string, string> = {}): Promise<{ url: string; stop: () => void }> {
+  // A board started cold answers its page, then waits on its own cdd server for the columns: the spec's time is the
+  // test's 30 seconds, hook included, so a first start alone used them all.
+  test.setTimeout(test.info().timeout + BOARD_STARTED_MILLISECONDS + BOARD_COLUMNS_MILLISECONDS)
   const board: ChildProcess = spawn(process.execPath, [join(APP_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'packages/session-board/serve.ts'], {
     cwd: APP_ROOT,
     env: { ...process.env, BOARD_PORT: String(port), BOARD_PROJECT: fixtureRoot, ...env },

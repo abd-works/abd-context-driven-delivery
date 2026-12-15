@@ -7,7 +7,6 @@ import json
 import shutil
 import socket
 import sys
-import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -27,6 +26,7 @@ from harness.mcp.mcp_daemon_doubles import PortStub, RecordingProcess, StartedPr
 from harness.mcp.spec_support import SpecServer
 from harness.process.process import RunningProcess
 from harness.process.server_daemon import ServerDidNotStart
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The wait the connect script gives a ping before it takes the server for gone.
 _CONNECT_PING_SECONDS = 2
@@ -82,7 +82,7 @@ class _StartsRecorded(McpDaemon):
     instead of running one, which then never answers."""
 
     def __init__(self, port: int, holder: RecordingProcess) -> None:
-        self.home_folder = Path(tempfile.mkdtemp(prefix="cdd-busy-home-"))
+        self.home_folder = Path(SPEC_FOLDERS.made(prefix="busy-home-"))
         super().__init__(CddHome(self.home_folder), McpAddress(port), PortStub(port, holder))
         self.process = StartedProcess(holder)
         self.BUSY_SECONDS = _BUSY_SECONDS
@@ -108,7 +108,7 @@ with description("a busy cdd server, asked by a connect whether it is there") as
         with before.all:
             self.server = SpecServer(_TOOLSETS)
             self.server.start()
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-busy-project-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="busy-project-"))
             self.first_call = threading.Thread(target=_list_tools, args=(self.server, self.project), daemon=True)
             self.first_call.start()
             self.answers = []

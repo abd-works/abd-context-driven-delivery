@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:00:26.105295+00:00",
+  "prompts": [
+    {
+      "id": "b2919188e4b0",
+      "text": "A worktree for each code robot: each robot commits on its own branch and the lead merges card by card",
+      "steps": [
+        {
+          "text": "[human review] Decide: the dev lane serves this checkout, so who runs the server while robots work in worktrees",
+          "state": "pending"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); hand-out, gone-robot report, merge",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, heavy spec for the merge, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

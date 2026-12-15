@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:16:24.225954+00:00",
+  "prompts": [
+    {
+      "id": "f3dbaeafceda",
+      "text": "graph.batch of 4 edits took 1.02 s and is still running; its limit is 1 s. What slowed it: it waited beside board.overview. It passed this limit 2 times, at worst 2.77 s since the cdd server started. It ran Python for 0.4 s of 1.0 s. Running beside it: board.overview (ran Python for 0.2 s), chat.check_in (ran Python for 0.0 s). Its thread stood in: CodeSpan.code_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:210) < CodeIndex.span_of (cdd_guidance/practices/clean_engineering/reading/graph_reading.py:526) < MemberAnswers._assigned_in_operations (cdd_guidance/practices/clean_engineering/reading/code_file.py:739) < MemberAnswers._field_of (cdd_guidance/practices/clean_engineering/reading/code_file.py:718) < MemberAnswers.field_of.<locals>.<lambda> (cdd_guidance/practices/clean_engineering/reading/code_file.py:656) < AnswerGroups._round (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:92) < AnswerGroups._read (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:69) < AnswerGroups.once (cdd_guidance/practices/clean_engineering/reading/answer_groups.py:58). Server process 19336. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-5-node-edits-is-answered-with-its-files-written/step-3, for dataset cdd-stories-250-node-scenarios-file. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited beside board.overview"
+    }
+  ]
+}

@@ -3,7 +3,6 @@ chat a person assigned to it."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -17,16 +16,10 @@ if TYPE_CHECKING:
 _MAIN = "main"
 
 
-def names_ticket(branch: str, ticket: str) -> bool:
-    """Whether the branch called branch holds ticket's name as a whole word, as the Claude desktop app names a branch
-    around a ticket's name, such as claude/checkout-flow-cef4bc."""
-    return re.search(rf"(^|[/_-]){re.escape(ticket)}($|[/_-])", branch) is not None
-
-
 class SessionCheckout:
     """*SessionCheckout* is where one session works in git, and the one reader and writer of what its session.json
     records about it (``branch``, ``worktree``, ``chat``): its own branch, named as the session, else recorded, else the
-    one branch holding its name as a whole word; the linked worktree that branch is open in; the session's one project,
+    one other branch that belongs to it (*BranchOwners*); the linked worktree that branch is open in; the session's one project,
     which is that worktree when it has one, else the checkout whose sessions hold it; and the chat a person assigned to
     it. Made once with its session, and asked again each time, since git and the record change."""
 
@@ -48,45 +41,116 @@ class SessionCheckout:
     @property
     def branch(self) -> Branch:
         """The session's own branch, whether or not the repository has it yet: the recorded branch while the repository
-        has it, else the one named as the session, else the one branch whose name holds the session's name as a whole
-        word. With several such branches none is chosen, and the one named as the session comes back, not there yet. It
-        is found once for each answer that asks."""
+        has it and it belongs to the session, never one another record names too, else the one named as the session
+        while it belongs to the session, else the one other branch that belongs to it (*BranchOwners*). With several
+        such branches, or none, the one named as the session comes back, which may not be there yet. It is found once
+        for each answer that asks."""
         return self._branch.get(self._session.answer, self._found_branch)
 
     def _found_branch(self) -> Branch:
         repo = self._main_clone
         recorded = self._session.record.fields.branch
-        if recorded and repo.branch_named(recorded).exists:
+        if recorded and repo.branch_named(recorded).exists and self._owns(recorded):
             return repo.branch_named(recorded)
         named = repo.branch_named(self._session.name)
-        if named.exists or not self._has_own_branch:
+        if not self._has_own_branch or (named.exists and self._owns(named.name)):
             return named
         candidates = self.candidate_branches
         return candidates[0] if len(candidates) == 1 else named
 
     @property
     def candidate_branches(self) -> list[Branch]:
-        """The branches whose name holds the session's name as a whole word, such as claude/chat-ui-defects-cef4bc. A
-        branch named as another session is that session's own, so performance never claims repo-performance."""
+        """The branches that belong to this session without being named as it, such as the desktop app's
+        claude/chat-ui-defects-cef4bc (*BranchOwners*): never one another session, open or closed, records or holds more
+        fully, as alpha-2 and claude/alpha-2-cef4bc are alpha-2's, never alpha's."""
         if not self._has_own_branch:
             return []
-        sessions = self._session.sessions
-        others = set(sessions.listing.open_names())
-        repo = self._main_clone
-        return [repo.branch_named(name) for name in sessions.worktrees.branch_names() if name not in others and names_ticket(name, self._session.name)]
+        owned = [branch for branch in self._session.sessions.worktrees.branch_names() if self._owns(branch)]
+        return [self._main_clone.branch_named(branch) for branch in owned]
+
+    @property
+    def branch_refused(self) -> str:
+        """Why the session may not act on the branch it would work on, such as the branch named as it that another
+        session's record names, so its close and its opening are refused rather than committing, pushing, merging or
+        deleting another session's work; empty while that branch is its own, or the repository does not have it. A
+        record naming another session's branch refuses nothing while the session has a branch of its own, since its
+        opening records that branch."""
+        if not self._has_own_branch:
+            return ""
+        name = self._session.name
+        branch = self.branch
+        reason = self._session.sessions.listing.branch_owners().why_not(branch.name, name) if branch.exists else ""
+        return f"{name} has no branch of its own: {reason}" if reason else ""
+
+    @property
+    def worktree_astray(self) -> str:
+        """What the session's own worktree has out while it is not the session's own branch: another branch, with its
+        commits not on the default branch, or none, as while a rebase runs; empty while it has its own branch out, or
+        the session has no worktree of its own. A close then would commit, merge or delete beside that work."""
+        own = self.own_worktree if self._has_own_branch else None
+        if own is None:
+            return ""
+        held = self._session.sessions.worktrees.branch_at(own.root)
+        if held is None or held == self.branch.name:
+            return ""
+        if not held:
+            return f"its worktree {own.root} is on no branch, as while a rebase runs; finish or abort it there, then try again"
+        commits = self._main_clone.branch_named(held).commits_not_on_default()
+        work = f", with commits not on {self._main_clone.default_branch.name}: {'; '.join(commits)}" if commits else ""
+        return f"its worktree {own.root} has {held} checked out, not its own branch {self.branch.name}{work}; check out {self.branch.name} there, then try again"
+
+    def _keeps(self, branch: str) -> bool:
+        """Whether the session keeps the worktree it recorded while that worktree has branch out: its own, one nobody
+        owns, such as one renamed, or none while its own branch is still there, as a rebase leaves it; a worktree on no
+        branch whose branch is gone is only a folder in the way."""
+        if not branch:
+            recorded = self._session.record.fields.branch
+            return self._main_clone.branch_named(recorded).exists if recorded else self.branch.exists
+        return self._owns(branch) or self._session.sessions.listing.branch_owners().is_unowned(branch)
+
+    def _owns(self, branch: str) -> bool:
+        """Whether branch belongs to this session (*BranchOwners*), so the board and a chat in its worktree agree."""
+        return self._session.sessions.listing.branch_owners().owner_of(branch) == self._session.name
 
     @property
     def own_worktree(self) -> Repo | None:
-        """The linked worktree of the session's own: the one recorded while git lists it among this repository's
-        worktrees, else the one its branch is checked out in; none for main, or a session with no worktree of its own.
-        A recorded folder git does not list is another repository's checkout, such as the one a clone's committed
-        session.json names, so the session never reads or writes its work there."""
+        """The linked worktree of the session's own, while the branch it has out belongs to the session alone
+        (*BranchOwners*), so the board and a chat in the worktree agree whose it is: the one recorded while git lists it
+        among this repository's worktrees, else the one its branch is checked out in; none for main, a closed session
+        whose close removed its worktree, or a session with no worktree of its own, or whose branch another record names
+        too. A recorded folder git does not list is another repository's checkout, such as the one a clone's committed
+        session.json names, so the session never reads or writes its work there.
+
+        A closed session keeps the worktree its close left, since deleting it is a step the person may leave unticked,
+        and its log and handoffs are there; it finds that worktree from git's listing of worktrees alone, by the folder or
+        the branch its record names, and never asks git for its branch: a board read places every session, most of them closed, and
+        looking for each closed one's branch, long removed, held its overview for a third of its time (#208)."""
         if not self._has_own_branch:
             return None
         recorded = str(self._session.record.fields.worktree or "").strip()
         sessions = self._session.sessions
-        folder = Path(recorded).resolve() if recorded and sessions.worktrees.has(Path(recorded)) else sessions.worktrees.of_branch(self.branch.name)
+        if self._session.is_closed:
+            folder = self._kept_worktree(recorded)
+        elif recorded and sessions.worktrees.has(Path(recorded)) and self._keeps(sessions.worktrees.branch_at(Path(recorded)) or ""):
+            folder = Path(recorded).resolve()
+        elif self._owns(self.branch.name):
+            folder = sessions.worktrees.of_branch_named(self.branch.name)
+        else:
+            folder = None
         return sessions.repo.worktrees.repository_at(folder) if folder is not None else None
+
+    def _kept_worktree(self, recorded: str) -> Path | None:
+        """The worktree a closed session's close left on disk: the recorded one while git lists it, else the one its
+        recorded branch, by that exact name, is open in; none once its folder is gone. A branch that only holds the
+        session's name, such as alpha-2 or claude/alpha-cef4bc beside a closed alpha, is another ticket's, open on its
+        own worktree, so the closed session never takes it for its own."""
+        worktrees = self._session.sessions.worktrees
+        branch = str(self._session.record.fields.branch or "")
+        if recorded and worktrees.has(Path(recorded)):
+            folder = Path(recorded).resolve()
+        else:
+            folder = worktrees.of_branch_named(branch) if branch else None
+        return folder if folder is not None and folder.is_dir() else None
 
     @property
     def repo(self) -> Repo:

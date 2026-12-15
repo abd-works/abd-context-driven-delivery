@@ -12,7 +12,7 @@ from harness.graph.graph import Source
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.markdown.links import LINK
-from cdd_guidance.practices.stories.model.markdown.markup import TABLE_LINE, strip_markup
+from cdd_guidance.practices.stories.model.markdown.markup import strip_markup, table_cells
 from cdd_guidance.practices.stories.model.markdown.read_lines import HeadingLine, ReadLine
 from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story
 from cdd_guidance.practices.stories.model.story_map_files import story_path_in
@@ -76,6 +76,17 @@ class StorySection:
         if not story.notes and self.notes:
             story.take_notes("\n".join(self.notes).strip("\n"))
 
+    @property
+    def backgrounds_written(self) -> List[Background]:
+        """The backgrounds its story starts from as the section writes them: the one its scenarios share, then the one it
+        heads by a name, which holds the story's examples when the shared one says nothing."""
+        shared, named = self.background, list(self.story_backgrounds or [])
+        if named and not shared.steps:
+            for name, example in shared.examples.items():
+                named[0].examples[name] = example
+            return named
+        return [*([shared] if shared.steps or shared.examples else []), *named]
+
     def names(self, story: Story, story_path: str) -> bool:
         """Whether this section holds story's scenarios: it is at story_path, the story's path as read (``path_by``),
         which the caller works out once for every section it asks, or the story was read from this section's heading,
@@ -119,7 +130,8 @@ class RealizationFence:
 class ExamplesTable:
     """The examples tables under an Examples heading: its heading level, the header row of the table being read, and
     the group heading above it; and the links to a model's headings each of those headings writes, by its words, so a
-    row of the table is linked to the class a heading's own link names, never to one its words happen to name."""
+    row of the table is linked to the class its table's heading links (*heading_links*), never to one its words happen
+    to name."""
 
     def __init__(self) -> None:
         self.open = False
@@ -146,18 +158,20 @@ class ExamplesTable:
 
     @property
     def heading_links(self) -> Dict[str, List[str]]:
-        """The links the group heading and the header row of the table being read write, by the heading's words, as
-        written (``[cart](../../.context/domain-model.md#cart-entity)``); only the headings that write one."""
-        found = {self.group: self._group_links} if self._group_links else {}
-        found.update(self._header_links)
-        return found
+        """The links of the heading that names the class the table being read is the examples of, by the heading's
+        words, as written (``[cart](../../.context/domain-model.md#cart-entity)``): its group heading's, else its first
+        column's header's; none when that heading writes no link. A table holds the examples of one class, so a link in
+        another column's header names what that column holds and makes no row an example of it."""
+        if self._group_links:
+            return {self.group: self._group_links}
+        first = self.headers[0] if self.headers else None
+        return {first: self._header_links[first]} if first in self._header_links else {}
 
     def row(self, raw: str) -> Optional[dict]:
         """The example a table line gives, by header, with its group; none for a line that is no example row."""
-        table_line = TABLE_LINE.match(raw) if self.open else None
-        if table_line is None:
+        cells = table_cells(raw) if self.open else None
+        if cells is None:
             return None
-        cells = [cell.strip() for cell in table_line.group(1).split("|")]
         if not self.headers:
             self._take_headers(cells)
             return None
@@ -230,7 +244,9 @@ class BackgroundReading:
             self.story_open = self.story_open and kind != "scenario"
 
     def blank_line(self) -> None:
-        if self.open and self.took_step:
+        """A blank line ends a scenario's own background, whose steps follow it; a story's goes on to its next heading,
+        its givens parted by blank lines, tables or blocks."""
+        if self.open and self.took_step and self.local is not None:
             self.open = False
 
     def owner_of(self, keyword: str) -> Optional[Background]:
@@ -252,7 +268,7 @@ class BackgroundReading:
         return self.story if self.story_open and self.story is not None else self.shared
 
     def give(self, scenario: Scenario, section: StorySection) -> None:
-        """The scenario's background (its own, else a copy of the shared one), and the story's own to its section."""
+        """The scenario's backgrounds (a copy of the shared one, then its own), and the story's own to its section."""
         backgrounds = self._scenario_backgrounds()
         if backgrounds:
             scenario.backgrounds = backgrounds
@@ -261,14 +277,11 @@ class BackgroundReading:
         self.local = None
 
     def _scenario_backgrounds(self) -> List[Background]:
-        """The scenario's own background, taking the shared examples when it has none; else a copy of the shared one
-        when it holds anything; else none."""
-        local = self.local
-        if local is not None and (local.steps or local.examples):
-            if not local.examples and self.shared.examples:
-                local.examples = self.shared.examples.clone(local)
-            return [local]
-        return [self._shared_copy()] if self.shared.steps or self.shared.examples else []
+        """What the scenario starts from: a copy of the shared background, then the scenario's own, which its story test
+        runs after it. The shared one holds its story's examples, whether or not it has steps."""
+        shared = [self._shared_copy()] if self.shared.steps or self.shared.examples else []
+        own = [self.local] if self.local is not None and (self.local.steps or self.local.examples) else []
+        return [*shared, *own]
 
     def _shared_copy(self) -> Background:
         """A copy of the shared background for one scenario, read where the shared one was."""

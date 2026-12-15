@@ -1,0 +1,16 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:39:19.669324+00:00",
+  "prompts": [
+    {
+      "id": "ca30fffb394c",
+      "text": "[sent back] The person sent back step 5 of card [55f8c72ada2d]: \"ca u stop sneding me tnis shit when i donte vwe see threportye\". It asked: Look at the corrected .sessions/main/issue-themes.md: fixed issues marked fixed, wrong causes corrected, and the missing plan steps added.",
+      "robot": "Analyst",
+      "title": "ca u stop sneding me tnis shit when i donte vwe see threportye",
+      "refers_to": {
+        "item": "55f8c72ada2d",
+        "step": 5
+      }
+    }
+  ]
+}

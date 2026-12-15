@@ -1,0 +1,24 @@
+{
+  "name": "{{Product}} screens",
+  "theme": "{{design system theme, or empty for each screen's own}}",
+  "prototype_screen": {
+    "component": "{{component name}}",
+    "file": "{{prototype component .dc.html, from the project's root}}",
+    "needs": {"{{path in the version, such as ds/product}}": "{{file or folder it loads, from the project's root}}"},
+    "dropped": ["{{pattern of a link the head replaces}}"],
+    "head": "<link rel=\"stylesheet\" href=\"../{{path in the version}}/tokens.css\">",
+    "inputs": ["{{bound object the component takes, such as cart}}"],
+    "root_class": "{{screen root class}}",
+    "size": "100%,844px"
+  },
+  "production_views": {"entry": "{{view entry, such as packages/app/canvas-views.tsx}}", "folder": "{{design-system folder}}", "namespace": "{{global name}}"},
+  "screens": [
+    {"type": "Screen", "name": "{{screen slug}}", "slug": "{{screen slug}}", "shows": ["[{{Story}}]({{story map file}}#{{story heading anchor}})"], "state": {"page": "{{page the screen opens on}}"},
+     "interactions": [{"type": "Interaction", "name": "{{what the person does}}", "trigger": "", "effect": "{{what the screen shows after}}", "destination": null,
+       "pair": {"when": "[{{Story}} › {{Scenario}} › {{When step}}]({{scenarios file}}#{{scenario heading anchor}}/step-{{When's place}})",
+                "thens": ["[{{Story}} › {{Scenario}} › {{Then step}}]({{scenarios file}}#{{scenario heading anchor}}/step-{{Then's place}})"]},
+       "state": {"page": "{{page after the pair}}"}}]},
+    {"type": "Screen", "name": "{{mounted screen slug}}", "slug": "{{mounted screen slug}}", "shows": ["[{{Story}}]({{story map file}}#{{story heading anchor}})"], "state": {"page": "{{page}}"},
+     "view": "{{production view the entry exports}}"}
+  ]
+}

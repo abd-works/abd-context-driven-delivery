@@ -1,5 +1,5 @@
 """Specs for a page's waiting read of the guidance selection, the long poll that waits for the selection's version to
-rise: its wait holds no interpreter, so the cdd server's slow-call watch counts it as waiting (#142)."""
+rise: its wait holds no interpreter, so the cdd server's watch counts it as waiting (#142)."""
 
 import threading
 import time
@@ -67,3 +67,4 @@ with description("a waiting read of the guidance selection") as self:
 
         with it("should hold its thread running Python for almost none of the read"):
             expect(self.seconds_taken - self.seconds_waited).to(be_below(WAIT_SECONDS))
+

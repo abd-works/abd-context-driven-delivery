@@ -58,7 +58,7 @@ with description("a fixture-driven screen") as self:
             expect(self.html).to(contain('href="/screens/select-plan.dc.html"'))
 
         with it("should declare every prop the explorer hands it"):
-            expect(ScreenArtboard(self.html).declared_props).to(equal({"story", "storyId", "scenario", "scenarioId", "row", "step", "stepIndex", "stepKind", "go", "$preview"}))
+            expect(ScreenArtboard(self.html).declared_props).to(equal({"story", "storyId", "scenario", "scenarioId", "row", "example", "step", "stepIndex", "stepKind", "go", "$preview"}))
 
         with it("should read the scenario and the step the explorer selects"):
             artboard = ScreenArtboard(self.html)
@@ -69,7 +69,7 @@ with description("a fixture-driven screen") as self:
 
     with context("on a step group where the Customer acts"):
         with it("should type its filled fields back in once the step group's state is drawn"):
-            expect(self.script).to(contain("() => this.replayEntries()"))
+            expect(self.script).to(contain("() => { this.replayEntries();"))
 
         with it("should type only on a When step group"):
             expect(self.script).to(contain("if (this.props.stepKind !== 'when' || this.reducedMotion()) return;"))

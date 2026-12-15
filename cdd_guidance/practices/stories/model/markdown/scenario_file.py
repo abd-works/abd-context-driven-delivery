@@ -12,9 +12,9 @@ import os
 
 import re
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Sequence
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.markdown.markup import ExampleRowLine, MarkdownExample, MarkdownStep, strip_markup
@@ -38,6 +38,8 @@ _OUTLINE_HEADING = re.compile(r"^#+\s+Scenario\s+Outline\b", re.IGNORECASE)
 _STORY_HEADING = re.compile(r"^#+\s+Story(?!\s+Background\b)\s*[:\-]\s*(.+?)\s*$", re.IGNORECASE)
 _ITALIC_STEP = re.compile(r"^\s*\*(Given|When|Then|And|But)\*\s+(.+?)\s*$", re.IGNORECASE)
 _BULLET_STEP = re.compile(r"^\s*[-*]\s+(Given|When|Then|And|But)\b\s*(.+?)\s*$", re.IGNORECASE)
+# A line quoted after a scenario's steps: the note a person keeps about the scenario, such as one asked for and not built.
+_NOTE_LINE = re.compile(r"^>\s?(.*)$")
 _H1 = re.compile(r"^#\s+(.+)$")
 _PHASES = {"given": StepType.GIVEN, "when": StepType.WHEN, "then": StepType.THEN}
 # The line that opens and closes a file's front matter.
@@ -59,9 +61,39 @@ _HEADINGS = (
 )
 
 
-def _heading_of(raw: str) -> tuple:
+def heading_of(raw: str) -> tuple:
     """The kind of heading a line is, with its match; ("", None) for a line that is no heading."""
     return next(((kind, match) for kind, pattern in _HEADINGS for match in [pattern.match(raw)] if match), ("", None))
+
+
+def ends_story_notes(raw: str) -> bool:
+    """Whether raw, a line under a story's heading in a scenarios file, ends the story's notes: a step, a heading of
+    a part the file reads (a story, scenario, epic, background or examples), or the Behaviors heading its scenarios
+    stand under. A heading of any other words, such as Domain terms or Evidence, is part of the notes."""
+    kind, _ = heading_of(raw)
+    if _ITALIC_STEP.match(raw) or _BULLET_STEP.match(raw) or kind not in ("", "heading"):
+        return True
+    heading = HEADING_PATTERN.match(raw)
+    return kind == "heading" and heading is not None and strip_markup(heading.group(2)).lower() == _BEHAVIORS
+
+
+def examples_end(lines: Sequence[str], start: int, end: int) -> int:
+    """The last line of the scenario whose heading is line start and whose section ends on line end, both counted from 1:
+    the last line of the Examples headings that follow it at its own level, with the tables under them, which are the
+    scenario's own though its heading's section ends above them (``_section_heading``); end when none follow."""
+    own = _heading_level(lines[start - 1])
+    while True:
+        heading = next((at for at in range(end, len(lines)) if lines[at].strip()), None)
+        if heading is None or heading_of(lines[heading])[0] != "examples" or _heading_level(lines[heading]) != own:
+            return end
+        after = next((at for at in range(heading + 1, len(lines)) if 0 < _heading_level(lines[at]) <= own), len(lines))
+        end = max(at + 1 for at in range(heading, after) if lines[at].strip())
+
+
+def _heading_level(line: str) -> int:
+    """How many marks open a heading line; none for a line that is no heading."""
+    heading = HEADING_PATTERN.match(line)
+    return len(heading.group(1)) if heading else 0
 
 
 def _inferred_story_name(lines: List[str], path: Path) -> str:
@@ -69,6 +101,14 @@ def _inferred_story_name(lines: List[str], path: Path) -> str:
     else the folder or file it is in."""
     found = _first_match(_STORY_HEADING, lines[:_STORY_HEADING_LINES]) or _first_match(_H1, lines[:_TITLE_LINES])
     return strip_markup(found.group(1)) if found else _named_by_place(path)
+
+
+def stories_headed(text: str, path: Path) -> list[tuple[int, str]]:
+    """Each story the scenarios file at path, holding text, writes, with the line of its heading, counted from 1: every
+    story heading, else the one story the file's scenarios belong to, at its first line."""
+    lines = text.splitlines()
+    headed = [(number, strip_markup(match.group(1))) for number, line in enumerate(lines, start=1) for match in [_STORY_HEADING.match(line)] if match]
+    return headed or [(1, _inferred_story_name(lines, path))]
 
 
 def _first_match(pattern: re.Pattern, lines: List[str]) -> Optional[re.Match]:
@@ -101,7 +141,7 @@ class ScenarioFiles:
             rel = self._name_of(path)
             if on_file is not None:
                 on_file(rel)
-            sections.extend(ScenarioFileReading(long_path(path).read_text(encoding="utf-8"), rel, scenario_class).read())
+            sections.extend(ScenarioFileReading(text_at(path), rel, scenario_class).read())
         return sections
 
     def _files(self) -> List[Path]:
@@ -161,10 +201,7 @@ class ScenarioFileReading:
         section = self.section
         if section is None or not section.is_taking_notes or self.number == section.line:
             return
-        kind, match = _heading_of(self.raw)
-        is_step = _ITALIC_STEP.match(self.raw) or _BULLET_STEP.match(self.raw)
-        ends_notes = is_step or kind not in ("", "heading") or (kind == "heading" and strip_markup(self._level()[1]).lower() == _BEHAVIORS)
-        section.is_taking_notes = not ends_notes
+        section.is_taking_notes = not ends_story_notes(self.raw)
         if section.is_taking_notes:
             section.notes.append(self.raw)
 
@@ -175,7 +212,7 @@ class ScenarioFileReading:
         elif self.fence.accept(self.raw):
             self.container.append(KeptLine(self.kept))
         else:
-            kind, match = _heading_of(self.raw)
+            kind, match = heading_of(self.raw)
             self._read_heading(kind, match) if kind else self._read_text()
 
     def _read_heading(self, kind: str, match: re.Match) -> None:
@@ -252,6 +289,9 @@ class ScenarioFileReading:
         if match is not None:
             self._step_line(match.group(1), unlink(match.group(2)).strip())
             return
+        note = _NOTE_LINE.match(self.raw) if self.scenario is not None and self.scenario.steps else None
+        if note is not None:
+            self.scenario.note = "\n".join(part for part in (self.scenario.note, note.group(1).rstrip()) if part)
         fields = self.examples.row(self.raw)
         self.container.append(KeptLine(self.kept) if fields is None else ExampleLine(self._record_example(fields)))
 
@@ -291,7 +331,7 @@ class ScenarioFileReading:
         owner = self.scenario if self.scenario is not None else self.backgrounds.example_owner()
         shared = owner is self.backgrounds.shared
         name = self.examples.label(fields, len(owner.examples) + 1, shared=shared)
-        example = MarkdownExample(name, value, ExampleRowLine(self.kept, list(self.examples.headers), self.examples.heading_links))
+        example = MarkdownExample(name, value, ExampleRowLine(self.kept, list(self.examples.headers), self.examples.heading_links, self.number))
         example.sequential_order = len(owner.examples) + 1
         owner.examples[name] = example
         return example
@@ -299,5 +339,6 @@ class ScenarioFileReading:
     def _close_scenario(self) -> None:
         if self.scenario is None:
             return
+        self.scenario.take_description()
         self.backgrounds.give(self.scenario, self.section)
         self.scenario = None

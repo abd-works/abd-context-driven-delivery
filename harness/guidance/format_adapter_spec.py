@@ -1,10 +1,10 @@
 """The one contract every format's adapter meets, and what a render answers."""
-import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from expects import be_false, be_none, be_true, equal, expect, raise_error
-from mamba import before, context, description, it
+from expects import be, be_below, be_false, be_none, be_true, equal, expect, raise_error
+from mamba import after, before, context, description, it
 
 from harness.guidance.declared_outputs import DeclaredOutputs
 from harness.guidance.format_trip import (
@@ -17,11 +17,12 @@ from harness.guidance.format_trip import (
     FormatTrip,
 )
 from harness.guidance.guidance import FidelityGuidance
-from harness.guidance.practice_formats import ExistingText, FormatAdapter, PracticeFormats, Rendered, RenderRequest, Written, lead_of
+from harness.guidance.practice_formats import AdapterChosenByFidelity, ExistingText, NoFidelityDrawsFile, FormatAdapter, PracticeFormats, Rendered, RenderRequest, Written, lead_of
 from harness.installation.data_class import data_of
 import json
 
 from harness.markdown.format import Format, SourceDocument
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _Lines(FormatAdapter):
@@ -46,11 +47,17 @@ class _Lines(FormatAdapter):
 
 with description("a format's adapter") as self:
     with before.each:
-        self.project = Path(tempfile.mkdtemp())
+        self.made = SPEC_FOLDERS.since()
+        self.project = Path(SPEC_FOLDERS.made())
         (self.project / "notes").mkdir()
         self.file = self.project / "notes" / "cart.lines"
         self.file.write_text("add a book\ncheck out\n", encoding="utf-8")
         self.heard: list[str] = []
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that opens a file with the read every format has"):
         with before.each:
@@ -100,6 +107,10 @@ with description("what a render answers") as self:
     with context("that placed the cells of the drawing it is saved onto itself"):
         with it("should say it kept that drawing's layout"):
             expect(Rendered(Format("drawio"), "<mxfile/>", layout_kept=True).layout_kept).to(be_true)
+
+        with it("should still say so when a render's worker process hands it back"):
+            answered = Rendered(Format("drawio"), "<mxfile/>", layout_kept=True).answer
+            expect(Rendered.from_data(answered).layout_kept).to(be_true)
 
 
 with description("a render request") as self:
@@ -266,7 +277,7 @@ def _trip(leaves_out: dict | None = None, outputs: dict | None = None, example: 
     practice = SimpleNamespace(format=Format("lines"), working_set=SimpleNamespace(extended=None), default_workspace_folder="")
     practice.formats = PracticeFormats(practice, _ADAPTERS)
     declared = DeclaredOutputs(outputs or {"lines": "notes/{cart}.lines", "titles": "notes/{cart}.titles"})
-    fidelity = SimpleNamespace(practice_guidance=practice, leaves_out=leaves_out or {}, declared=declared)
+    fidelity = SimpleNamespace(practice_guidance=practice, formats=practice.formats, leaves_out=leaves_out or {}, declared=declared)
     return FormatTrip(fidelity, example, written_in)
 
 
@@ -292,6 +303,92 @@ def _formats() -> PracticeFormats:
     """The formats of a practice of notes, written in lines, and drawn as a drawing of their titles."""
     practice = SimpleNamespace(format=Format("lines"), working_set=SimpleNamespace(extended=None), default_workspace_folder="")
     return PracticeFormats(practice, {"lines": _Lines, "drawing": _Drawing})
+
+
+class _Board(_Lines):
+    """A Claude artifact drawn as a whiteboard, as UX's information architecture draws it."""
+
+
+class _Canvas(_Lines):
+    """A Claude artifact drawn as a design canvas, as UX's mockup draws it."""
+
+
+# CDR 0006 (card 28183cbcaed7): a Claude Whiteboard board and a Claude Design canvas are both one format, claude_artifact,
+# so a practice whose fidelities draw it with different adapters names the adapter of each fidelity.
+with description("the formats of a practice whose adapter of a format each fidelity names") as self:
+    with before.each:
+        self.formats = PracticeFormats(None, {"lines": _Lines, "claude_artifact": {"ia": _Board, "mockup": _Canvas}})
+
+    with context("as one fidelity draws them"):
+        with it("should draw the format with that fidelity's adapter"):
+            expect([self.formats.at(name).adapter_class("claude_artifact") for name in ("ia", "mockup")]).to(equal([_Board, _Canvas]))
+
+        with it("should keep every adapter the fidelities share"):
+            expect(self.formats.at("ia").adapter_class("lines")).to(equal(_Lines))
+
+        with it("should be the same formats each time it is asked"):
+            expect(self.formats.at("ia")).to(be(self.formats.at("ia")))
+
+    with context("as one fidelity draws them, asked to draw them as another fidelity does"):
+        with it("should draw the format with the other fidelity's adapter, as the practice's own formats would"):
+            expect(self.formats.at("ia").at("mockup").adapter_class("claude_artifact")).to(equal(_Canvas))
+
+        with it("should be the formats the practice's own at that fidelity"):
+            expect(self.formats.at("ia").at("mockup")).to(be(self.formats.at("mockup")))
+
+    with context("asked for the adapter of the format at every fidelity that names one"):
+        with it("should make each fidelity's adapter"):
+            formats = PracticeFormats(SimpleNamespace(default_workspace_folder="", fidelities=[]), {"claude_artifact": {"ia": _Board, "mockup": _Canvas}})
+            expect([type(adapter) for adapter in formats.adapters_of("claude_artifact")]).to(equal([_Board, _Canvas]))
+
+        with it("should make the one adapter of a format no fidelity chooses"):
+            formats = PracticeFormats(SimpleNamespace(default_workspace_folder="", fidelities=[]), {"lines": _Lines})
+            expect([type(adapter) for adapter in formats.adapters_of("lines")]).to(equal([_Lines]))
+
+    with context("asked which fidelity draws a file of the format that no fidelity declares"):
+        with it("should refuse, naming the file"):
+            formats = PracticeFormats(SimpleNamespace(default_workspace_folder="", fidelities=[]), {"claude_artifact": {"ia": _Board, "mockup": _Canvas}})
+            expect(lambda: formats.writing("orders/board.whiteboard")).to(raise_error(NoFidelityDrawsFile, "No fidelity of the practice declares orders/board.whiteboard or a file like it, so no adapter of claude_artifact draws it"))
+
+    with context("as a fidelity that names no adapter of the format draws them"):
+        with it("should not hold the format"):
+            expect("claude_artifact" in self.formats.at("code")).to(be_false)
+
+    with context("asked for that format's adapter with no fidelity"):
+        with it("should refuse, naming the format and the fidelities that draw it"):
+            expect(lambda: self.formats.adapter_class("claude_artifact")).to(raise_error(AdapterChosenByFidelity, "claude_artifact is drawn by the adapter of each fidelity (ia, mockup); ask the formats at the fidelity"))
+
+    with context("with no format whose adapter each fidelity names"):
+        with it("should be its own formats at every fidelity"):
+            formats = PracticeFormats(None, {"lines": _Lines})
+            expect(formats.at("ia")).to(be(formats))
+
+
+class _Wide(_Lines):
+    suffixes = (".lines", ".txt")
+
+
+class _Kept(_Lines):
+    document_suffixes = (".json",)
+
+
+with description("the format a file's ending says it is in") as self:
+    with before.each:
+        self.formats = PracticeFormats(SimpleNamespace(fidelities=[]), {"lines": _Wide, "kept": _Kept, **{f"other{number}": _Lines for number in range(8)}})
+        self.files = [Path("notes/cart.lines"), Path("notes/CART.TXT"), Path("notes/map.json"), Path("notes/cart.py")]
+
+    with it("should be the one that reads that ending, else the one whose documents end so, else none"):
+        expect([self.formats.written_with(file) for file in self.files]).to(equal([Format("lines"), Format("lines"), Format("kept"), None]))
+
+    with it("should read no file that only its documents' endings name"):
+        expect([self.formats.reading(file) for file in self.files]).to(equal([Format("lines"), Format("lines"), None, None]))
+
+    with it("should be told for 10,000 files within 30 ms"):
+        started = time.perf_counter()
+        for _ in range(2500):
+            for file in self.files:
+                self.formats.written_with(file)
+        expect(time.perf_counter() - started).to(be_below(0.03))
 
 
 with description("a drawing rendered from a document") as self:
@@ -396,10 +493,16 @@ with description("a fidelity's example taken to one of its formats and back") as
 
 with description("the example a fidelity names in its practice document") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.made = SPEC_FOLDERS.since()
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "_examples" / "cart").mkdir(parents=True)
         (self.folder / "_examples" / "cart.md").write_text("# Cart\n", encoding="utf-8")
         (self.folder / "_examples" / "cart" / "cart.py").write_text("class Cart: ...\n", encoding="utf-8")
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that is a file"):
         with before.each:

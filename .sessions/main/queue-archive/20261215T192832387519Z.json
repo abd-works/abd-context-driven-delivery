@@ -1,0 +1,107 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:28:32.387519+00:00",
+  "prompts": [
+    {
+      "id": "6d6f0b9bd93e",
+      "text": "From card 33c0429ed024. session.check_changed_artifact of 1 file (graph.py) took 10 s against its 5 s limit, 8.4 s of it Python, standing in _SpanCalls._reach_through_receivers (cdd_guidance/practices/clean_engineering/reading/code_file.py:1811) < _SpanCalls.reach < CodeFile.reach_of (code_file.py:563) < TestFileCalls.called (cdd_guidance/practices/tdd/graph_overlay.py:474) < CodeUnderTest._called_by_test_files < CodeUnderTest.record < TddOverlay.read (graph_overlay.py:123); server 70452. The same CodeFile.reach_of makes the first edit of each story about 3 s (1,030 steps), and the same check took 6 to 10 s on other files. The limit is in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, one-written-python-story-test-is-checked/step-3. Measure again on main first; if still over, profile (py-spy dump on the server), find the cause, fix it with a failing budget example first. Never raise the limit.",
+      "steps": [
+        {
+          "text": "Measure again on main: session.check_changed_artifact of harness/graph/graph.py on the live server (pid 53224), first check since commit 7e4c692ca changed graph.py: 8.459 s against 5 s, still over (worst seen 21.8 s). The same call again with graph.py unchanged: under the limit.",
+          "state": "done"
+        },
+        {
+          "text": "Find the cause: TestFileCalls.called keeps each test file's walk by the Node objects it called, and walks the file again when one of them is no longer in the graph. A refresh reads every node of a changed file again as new objects of the same identity, so a change anywhere in graph.py walks again every test file that calls any Graph member (hundreds), each a full CodeFile.reach_of. Shown on the spec fixture: a body-only change to cart.py walked cart_spec again. kept_through moves walks through the refresh's pairs; called (the path taken when the change is not body-only) never did.",
+          "state": "done"
+        },
+        {
+          "text": "Failing example first (test_file_calls_spec: a refresh leaving the called member as it was walked the test file again), then the fix: WalkedTestFile.found_again moves each member a refresh read again to the node of its identity when its code is written as before; TestFileCalls.called uses it. A rewritten or removed member still walks the file again (spec and a scratch check with a removed method).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Specs: test_file_calls_spec, code_under_test_spec, tdd_graph_spec, coverage_rules_spec, names_first_spec, practice_supplement_checks_spec all pass. Committed c8c38110f and pushed to main. Still to time after the lead's restart: session.check_changed_artifact of a changed graph.py.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep: the fix keeps a test file's walk only when each replaced member's own code text is identical, and I found no case that shows a wrong call list beyond the one the robot accepts.\nStale walk: a member whose own code is unchanged but whose answer changes through another member (for example it now calls a rewritten helper) stays kept, so a person could see a test file as calling the old target until the file is walked again; this is the accepted case, and the existing changed-declarations check still covers a class that newly declares a same-named member.\nComparison: it compares Node.source.text strings per replaced member, which is exact but reads text lazily from the file by line range; I tried an unchanged member whose lines shifted and a member rewritten in place on the same lines, and both gave the right answer (shifted kept, rewritten walked again), so I found no false match. Cost is one string compare per replaced member per kept file on every call, not measured on graph.py's hundreds of test files.\nExample: the first context (\"leaves the member as it was\", should not walk again) fails without the fix because the replaced node is not among the held ids. The second context (rewritten member) and both \"finds the member among the nodes read again\" examples pass with or without the fix, so they guard against over-keeping only; the new spec file passes (18 examples).\nSecond route left: TestFileCalls.kept_through already moves members by pairs of old and new nodes; found_again is a second, text-comparing way to reach the same move, so two rules now decide \"same member\". Minor, no dead code found.\nReferences: cdd_guidance/practices/tdd/graph_overlay.py (WalkedTestFile.found_again, TestFileCalls.called, kept_through), cdd_guidance/practices/tdd/test_file_calls_spec.py (new contexts at the end), commit c8c38110f.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe to keep. A test file's walk is kept only when each replaced member's own code is exactly the same. The one case the robot accepts on purpose: a member whose own code is unchanged, but whose answer changes through another member, keeps its old walk until the file is walked again. Small open point: two rules now decide \"same member\", kept_through (by pairs of old and new nodes) and found_again (by comparing code text). They should become one. Only the first new example fails without the fix; the other two guard only against keeping too much. References: c8c38110f; cdd_guidance/practices/tdd/graph_overlay.py WalkedTestFile.found_again, TestFileCalls.called and kept_through; test_file_calls_spec.py. \u2014 answered 2026-12-15: \"Accepted\"",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Slow check",
+      "title": "Checking one changed file no longer spends seconds finding what its tests call",
+      "is_open": true
+    },
+    {
+      "id": "61dc55ac7e6a",
+      "text": "Found by the Stories robot on card c5873405647e, level 2 (the whiteboard loses its source without a word). story.rename(file=\".context/story-map.md\", read_path=\"interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session\", name=\"Switch Session\") on the running server wrote .context/story-map.whiteboard in the background without its kept \"document\" meta (the whole source markdown); git diff .context/story-map.whiteboard shows it. The node edit's background write of the whiteboard (harness/graph/drawn_again.py, harness/whiteboard/whiteboard.py) drops kept_document. Reproduce on main first with a failing example; done looks like: any node edit that redraws a whiteboard keeps its document meta.",
+      "steps": [
+        {
+          "text": "Find where a node edit's redraw drops the kept document: found in KeptDocument.onto (harness/guidance/kept_document.py), which DrawnAgain._kept_onto writes every whole-map draw through: the render from the graph's model keeps no document and the merge keeps only cells and elements. The story map's drawio and thin-slice drawings at HEAD had lost theirs too",
+          "state": "done"
+        },
+        {
+          "text": "Reproduce on main with failing examples: kept_document_spec (a whiteboard and a draw.io drawing keeping their document, rendered over with no document) and drawn_again_spec (a drawio keeping its document, drawn again for an edit); all three failed with None",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix KeptDocument so a render that keeps no document keeps the one the file held: the whiteboard's meta document (Whiteboard.DOCUMENT) and the drawio's root-cell document (KeepsDocumentInDrawing); proven on the real Stories formats for a story, sub-epic and epic rename in both formats",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit only my paths, merge origin/main, push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Whiteboard",
+      "title": "A node edit keeps the story map whiteboard's source document"
+    }
+  ]
+}

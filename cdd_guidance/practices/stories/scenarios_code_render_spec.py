@@ -1,15 +1,15 @@
 """Mamba spec: scenarios files rendered to code, and story tests rendered to scenarios files, are named as their
 fidelity declares them, and hold only the stories the named files specify."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.pack_orders_project import PACK_ORDERS_FILES, PACK_ORDERS_STORY_MAP
 from cdd_guidance.practices.stories.stories import Stories
 from space.session import Session, Sessions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY_MAP = """# Story Map — Bookshop
 
@@ -37,7 +37,8 @@ _ADD_BOOK_PYTHON = "story_tests/fill-cart/add-books/add-book-to-cart/add_book_to
 # Each project is written and each render made once; the examples only read what the render answered.
 with description("the scenarios files of one sub-epic, in a project whose story map holds other epics") as self:
     with before.all:
-        self.project = Path(tempfile.mkdtemp())
+        self.made_all = SPEC_FOLDERS.since()
+        self.project = Path(SPEC_FOLDERS.made())
         (self.project / ".context").mkdir()
         (self.project / ".context" / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
         self.folder = self.project / "story_tests" / "fill-cart" / "add-books"
@@ -47,6 +48,11 @@ with description("the scenarios files of one sub-epic, in a project whose story 
         stories = Stories(fidelity="scenarios")
         stories.work_in(Sessions(self.project).named("main").practice("stories"))
         self.fidelity = stories.fidelities.current
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with context("that are rendered to Python by their folder"):
         with before.all:
@@ -79,11 +85,17 @@ def _fidelity_in(project: Path, name: str):
 
 with description("the story tests of Pack Orders, in a project with their story map") as self:
     with before.all:
-        self.project = Path(tempfile.mkdtemp())
+        self.made_all = SPEC_FOLDERS.since()
+        self.project = Path(SPEC_FOLDERS.made())
         for file, text in {".context/story-map.md": PACK_ORDERS_STORY_MAP, **PACK_ORDERS_FILES["typescript"]}.items():
             path = self.project / file
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     # Exploratory testing, r3-sparky-07: a render of one shared story file wrote a story test for every story of the map.
     with context("whose shared story file alone is rendered to Python"):

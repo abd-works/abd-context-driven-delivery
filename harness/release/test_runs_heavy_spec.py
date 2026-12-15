@@ -10,7 +10,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -21,6 +20,7 @@ from mamba import after, before, context, description, it
 from harness.release.test_runs import RunOutcome, TestCadence, TestRun, TestRunRecord, TestTier
 from harness.git.git import Git
 from harness.process.process import RunningProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 # The stand-in tier: it names its own process and folder, works for as long as the spec asks, and ends as test.ps1 does.
@@ -76,7 +76,7 @@ with description("a tier run") as self:
     def make_checkout(self) -> None:
         """A throwaway checkout and cdd home of the context's own."""
         self.started = []
-        self.root = Path(tempfile.mkdtemp(prefix="test-runs-heavy-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-runs-heavy-"))
         self.checkout = self.repository("checkout")
         self.home = self.root / "home"
         self.home.mkdir()
@@ -410,7 +410,7 @@ WAITED_SECONDS = 180
 
 with description("a tier started with scripts/test.ps1") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="test-ps1-heavy-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-ps1-heavy-"))
         self.checkout = self.root / "checkout"
         self.home = self.root / "home"
         self.home.mkdir()
@@ -499,7 +499,7 @@ with description("a tier started with scripts/test.ps1") as self:
 
 with description("the record of test runs") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="test-runs-record-heavy-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-runs-record-heavy-"))
         self.home = self.root / "home"
         self.home.mkdir()
         self.file = self.home / "test-runs.json"

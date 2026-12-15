@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Failures</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<!-- FailureDashboardView: what pressing the failure icon opens, one column like the validation report, the newest failure on top; each row its fix stage's glyph and colour, the failure's whole words, where it happened, the stage the chat reports its fix at, the root cause once found, the context it failed in, and Send while nobody sent it to the chat -->
+<div role="dialog" aria-label="Failures" style="background: #111113; border: 1px solid #2A2A2A; border-radius: 4px; display: flex; flex-direction: column; flex: 0 0 auto">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #2A2A2A">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Failures</span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #9B9BA8">{{dashboardCount}}</span>
+<span style="flex-grow: 1"></span>
+<span style="display: flex; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px"><sc-for list="{{dashboardTally}}" as="tally" hint-placeholder-count="2"><span title="{{tally.tip}}" style="{{tally.style}}">{{tally.text}}</span></sc-for></span>
+<button type="button" aria-label="Close" onClick="{{toggleFailures}}" style="color: #9B9BA8; background: transparent; border: 0; padding: 0 2px">✕</button>
+</div>
+<sc-for list="{{dashboardRows}}" as="row" hint-placeholder-count="2">
+<div style="{{row.style}}">
+<span role="img" aria-label="{{row.iconLabel}}" title="{{row.stage}}" style="{{row.iconStyle}}">{{row.icon}}</span>
+<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0; flex-grow: 1">
+<span style="{{row.textStyle}}">{{row.text}}</span>
+<span style="{{row.whereStyle}}">{{row.where}}</span>
+<span style="{{row.stageStyle}}">{{row.stage}}</span>
+<sc-for list="{{row.lines}}" as="line" hint-placeholder-count="1"><span style="{{line.style}}">{{line.text}}</span></sc-for>
+<sc-if value="{{row.hasButtons}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px"><sc-for list="{{row.buttons}}" as="button" hint-placeholder-count="1"><button type="button" style="{{button.style}}">{{button.label}}</button></sc-for></div>
+</sc-if>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{dashboardHasButtons}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 6px; justify-content: flex-end; padding: 8px 12px; border-top: 1px solid #2A2A2A"><sc-for list="{{dashboardButtons}}" as="button" hint-placeholder-count="1"><button type="button" style="{{button.style}}">{{button.label}}</button></sc-for></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"failures": {"editor": null}, "buttons": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 360, "height": 480}}'>
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const TONE = { red: BRAND.error, yellow: BRAND.warning, green: BRAND.success, blue: BRAND.accent, grey: BRAND.muted, orange: BRAND.accent };
+const tone = name => TONE[name] || TONE.grey;
+class Component extends DCLogic {
+  renderVals() {
+    const failures = this.props.failures || [];
+    const c = this.props.controls || {};
+    // A failure's colours as the chat bar's BRAND gives them (harness/chat-ui/pane/hooks/shared/brand.ts): red raised, yellow
+    // sent or fixing, green fixed; blue, AI blue, where the chat's fix is in and waits on a reload or a reinstall. The wash is
+    // what lights behind the icon on a pulse's beat.
+    const FIX_TONE = { red: BRAND.error, yellow: BRAND.warning, green: BRAND.success, blue: BRAND.aiAccent };
+    const FIX_WASH = { red: 'rgba(239,68,68,0.16)', yellow: 'rgba(245,158,11,0.16)', green: 'rgba(34,197,94,0.16)', blue: 'rgba(79,195,247,0.16)' };
+    const fixTone = name => FIX_TONE[name] || tone(name);
+    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? ('color: ' + BRAND.bg + '; background: ' + BRAND.accent + '; border: 1px solid ' + BRAND.accent + '; font-weight: 600;') : b.disabled ? ('color: ' + BRAND.muted + '; opacity: 0.5; background: transparent; border: 1px solid ' + BRAND.border + ';') : ('color: ' + BRAND.text + '; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';')) + (b.pressed ? (' outline: 2px solid ' + BRAND.accent + ';') : '') });
+    const FIX_STAGES = {
+      raised: { tone: 'red', icon: '▲', said: 'Not sent to the chat' },
+      sending: { tone: 'red', icon: '▲', said: 'Sending the fix to Claude…' },
+      sent: { tone: 'yellow', icon: '⋯', said: 'Sent to the chat' },
+      fixing: { tone: 'yellow', icon: '⋯', said: 'The chat is fixing this.' },
+      fixed: { tone: 'green', icon: '✓', said: 'Fixed by the chat.' },
+      reload: { tone: 'blue', icon: '↻', said: 'Fixed by the chat: reload the page to get the fix.' },
+      reinstall: { tone: 'blue', icon: '⬇', said: 'Fixed by the chat: reinstall CDD to get the fix.' },
+    };
+    // A stage named in an outline's words, such as 'sent to the chat, fixing' or 'not sent to the chat', as its key
+    const stageOf = said => FIX_STAGES[said] ? said : /reinstall/.test(said) ? 'reinstall' : /reload/.test(said) ? 'reload'
+      : /fixed/.test(said) ? 'fixed' : /fixing/.test(said) ? 'fixing' : /^sent|[^t] sent/.test(said || '') ? 'sent' : 'raised';
+    const ICON_WORDS = { raised: 'raised', sending: 'sending', sent: 'sent', fixing: 'fixing', fixed: 'fixed', reload: 'reload the page', reinstall: 'reinstall CDD' };
+    const dashboardRows = failures.map(f => {
+      const st = FIX_STAGES[stageOf(f.stage)], colour = fixTone(st.tone);
+      const buttons = (f.buttons || (stageOf(f.stage) === 'raised' ? [{ label: 'Send', primary: true }] : [])).map(button);
+      return {
+        icon: st.icon, text: f.text, where: f.where || '', stage: f.said || st.said,
+        // the icon's name as a screen reader says it: its glyph, the stage it stands for, and its colour
+        iconLabel: st.icon + ' ' + ICON_WORDS[stageOf(f.stage)] + ', ' + st.tone,
+        style: ('display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px 8px 9px; border-bottom: 1px solid ' + BRAND.border + '; border-left: 3px solid ') + colour + ';'
+          + (f.sel ? ' background: rgba(229,83,26,0.16);' : f.new ? ' background: ' + FIX_WASH[st.tone] + ';' : ''),
+        iconStyle: 'width: 16px; flex-shrink: 0; text-align: center; font-size: 14px; line-height: 18px; color: ' + colour + ';',
+        textStyle: 'color: ' + colour + '; font-weight: 600; white-space: normal; overflow-wrap: anywhere;',
+        whereStyle: f.where ? ("font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: " + BRAND.muted + ";") : 'display: none;',
+        stageStyle: 'font-size: 12px; color: ' + colour + ';',
+        lines: [
+          f.root_cause ? { text: 'Root cause: ' + f.root_cause, style: 'font-size: 12px; color: ' + colour + '; white-space: normal;' } : null,
+          f.note ? { text: f.note, style: ('font-size: 12px; color: ' + BRAND.muted + '; white-space: normal;') } : null,
+          f.context ? { text: 'Context: ' + f.context, style: ('font-size: 12px; color: ' + BRAND.muted + '; white-space: normal;') } : null,
+          f.detail ? { text: f.detail, style: ("font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: " + BRAND.text + "; white-space: pre-wrap;") } : null,
+        ].filter(Boolean),
+        hasButtons: buttons.length > 0, buttons,
+      };
+    });
+    const tallied = ['red', 'yellow', 'green', 'blue'].map(c => ({ c, n: failures.filter(f => FIX_STAGES[stageOf(f.stage)].tone === c).length })).filter(x => x.n);
+    return {
+      dashboardCount: failures.length === 1 ? '1 failure' : failures.length + ' failures',
+      dashboardTally: tallied.map(x => ({ text: { red: '▲', yellow: '⋯', green: '✓', blue: '↻' }[x.c] + ' ' + x.n, tip: x.n + ' ' + { red: 'not sent', yellow: 'with the chat', green: 'fixed', blue: 'waiting on a reload or a reinstall' }[x.c], style: 'color: ' + fixTone(x.c) + ';' })),
+      dashboardRows,
+      dashboardHasButtons: !!(this.props.buttons && this.props.buttons.length), dashboardButtons: (this.props.buttons || []).map(button),
+      toggleFailures: () => c.toggleFailures && c.toggleFailures(),
+    };
+  }
+}
+</script>
+</body>
+</html>

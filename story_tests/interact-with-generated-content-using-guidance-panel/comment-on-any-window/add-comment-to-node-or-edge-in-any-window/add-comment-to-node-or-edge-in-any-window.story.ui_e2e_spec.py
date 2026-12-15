@@ -2,7 +2,7 @@
 Files app served for real (files_app_browser.FilesStack, files_app_comments): the selection is kept by the real cdd
 server as a file comment on the lines it was drawn from (file-comments.add) and marked on the page.
 
-Scenarios: comment_on_any_window_story.test.md, in interact-with-knowledge-graph-using-ui-components/comment-on-any-window."""
+Scenarios: comment_on_any_window_story.test.md, in the comment-on-any-window folder above."""
 
 import sys
 from pathlib import Path

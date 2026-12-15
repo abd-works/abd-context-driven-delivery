@@ -22,18 +22,22 @@ body{margin:0}
 .sm-k1{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;background:#1A1A1E}
 .sm-k2{font-weight:600}
 .sm-k2.sm-on{color:#F2A07A}
-.sm-k3{padding-left:16px;font-size:13px}
+.sm-k3{font-size:13px}
 .sm-k3.sm-on{font-weight:600}
-.sm-ex{padding-left:28px;color:#F2A07A}
+/* Each level of the tree sets its text one indent (16px) further in than the level above: a scenario's text starts 48px
+   into its row, past its chevron and icon, so an example row's icon sits at 42px and its text, like a step's, at 64px,
+   and an And or But at 80px. Rows inside the scenario's box take the scenario's margin and set themselves in by
+   padding, so the box's edges stay straight. */
+.sm-ex{padding-left:42px;color:#F2A07A}
 .sm-nomark{display:none}
 .sm-line{display:flex;align-items:stretch}
 .sm-line>.sm-row{flex:1 1 auto;min-width:0}
 .sm-test{flex-shrink:0;align-self:center;margin-left:2px;padding:2px 6px;border:1px solid #2A2A2A;border-radius:4px;background:transparent;color:#9B9BA8;font:600 11px/1 'JetBrains Mono',ui-monospace,monospace;cursor:pointer}
 .sm-test:hover{color:#E5531A;border-color:#E5531A}
-.sm-result{flex-shrink:0;align-self:center;margin-left:4px;font:600 12px/1 'JetBrains Mono',ui-monospace,monospace;color:#6B6B76;white-space:nowrap}
+.sm-result{flex-shrink:0;align-self:center;margin-left:4px;font:600 12px/1 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:nowrap}
 .sm-result-none{font-size:10px;font-weight:400}
-.sm-result-pass,.sm-check-pass{color:#5FB878}
-.sm-result-fail,.sm-check-fail{color:#E5484D}
+.sm-result-pass,.sm-check-pass{color:#22C55E}
+.sm-result-fail,.sm-check-fail{color:#EF4444}
 .sm-check{display:block;margin-top:2px;white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace}
 .sm-resize{width:6px;flex-shrink:0;cursor:col-resize;background:#0B0B0B;border-left:1px solid #2A2A2A}
 .sm-resize:hover{background:#E5531A}
@@ -47,16 +51,20 @@ body{margin:0}
 .sm-box-top{border-radius:4px 4px 0 0;margin-top:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A}
 .sm-box-bottom{border-radius:0 0 4px 4px;margin-bottom:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A}
 .sm-box-top.sm-box-bottom{border-radius:4px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A}
-.sm-step-on{color:#FFFFFF;font-weight:600;background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F}
+.sm-step-on{color:#FFFFFF;font-weight:600;background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #C64514}
 .sm-step-on:hover{background:rgba(229,83,26,0.16)}
 /* The picked step group or example row inside its scenario's box: a thicker, darker orange bar flush at the box's left
    and a light orange shading, with no lines across, so it stands apart from the box's other rows; the box keeps its
    right-hand edge. */
-.sm-row.sm-box.sm-step-on,.sm-row.sm-box.sm-step-on:hover{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F,inset -1px 0 0 #E5531A}
-.sm-k4{padding-left:34px;white-space:pre-wrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#9B9BA8}
-.sm-sel{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F;color:#E8E8ED;font-weight:600}
+.sm-row.sm-box.sm-step-on,.sm-row.sm-box.sm-step-on:hover{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #C64514,inset -1px 0 0 #E5531A}
+.sm-k4{padding-left:64px;white-space:pre-wrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#9B9BA8}
+.sm-k4.sm-and{padding-left:80px}
+/* The first step of each When→Then pair after the scenario's first stands a little apart, so the reader sees where one
+   pair's steps end and the next pair's begin. */
+.sm-k4.sm-pair{padding-top:11px}
+.sm-sel{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #C64514;color:#E8E8ED;font-weight:600}
 .sm-sel:hover{background:rgba(229,83,26,0.16)}
-.sm-dot{display:inline-block;width:10px;flex-shrink:0;color:#4A4A52}
+.sm-dot{display:inline-block;width:10px;flex-shrink:0;color:#595A61}
 .sm-dot.sm-shot{color:#E5531A}
 .sm-btn{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;padding:4px 10px;border:1px solid #2A2A2A;border-radius:4px;background:transparent;color:#E8E8ED;cursor:pointer}
 .sm-btn:hover{border-color:#F2A07A}
@@ -65,42 +73,49 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-tab-on{background:#E5531A;border-color:#E5531A;color:#0B0B0B}
 .sm-step{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
 .sm-id{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
-.sm-term{color:#E8A46B;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
-.sm-term:hover{color:#F0BC8C}
-.sm-real-toggle{align-self:flex-start;margin-top:2px;cursor:pointer;color:#7FA7D9;font:600 11px/16px 'JetBrains Mono',ui-monospace,monospace}
-.sm-real-toggle:hover{color:#A9C8EE}
-.sm-real{display:block;margin:4px 0 2px;padding:6px 8px;border-left:2px solid #7FA7D9;background:#141418;white-space:pre-wrap;color:#B8C4D6;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;cursor:text;user-select:text}
+.sm-term{color:#F2A07A;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.sm-term:hover{color:#FF6A2E}
+.sm-real-toggle{align-self:flex-start;margin-top:2px;cursor:pointer;color:#9B9BA8;font:600 11px/16px 'JetBrains Mono',ui-monospace,monospace}
+.sm-real-toggle:hover{color:#E8E8ED}
+.sm-real{display:block;margin:4px 0 2px;padding:6px 8px;border-left:2px solid #9B9BA8;background:#111113;white-space:pre-wrap;color:#9B9BA8;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;cursor:text;user-select:text}
 .sm-card-divider{flex:0 0 auto;height:10px;cursor:row-resize;margin:0 8px;display:flex;align-items:center;touch-action:none}
 .sm-dock{flex:0 0 auto;display:flex;gap:8px;box-sizing:border-box;padding:0 8px 8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain}
-.sm-card-divider::before{content:'';flex:1;height:3px;border-radius:2px;background:#3A3A40}
-.sm-card-divider:hover::before{background:#E8A46B}
+.sm-card-divider::before{content:'';flex:1;height:3px;border-radius:2px;background:#2A2A2A}
+.sm-card-divider:hover::before{background:#F2A07A}
 .sm-box{display:flex;height:100%;flex-grow:0;flex-shrink:0}
 .sm-box-resize{flex:0 0 6px;cursor:col-resize;touch-action:none;border-radius:3px}
-.sm-box-resize:hover{background:#E8A46B}
-.sm-card{flex:1 1 auto;min-width:0;height:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #E8A46B;border-radius:6px;background:#18181B;overflow-y:auto;overscroll-behavior:contain}
+.sm-box-resize:hover{background:#F2A07A}
+.sm-card{flex:1 1 auto;min-width:0;height:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #F2A07A;border-radius:6px;background:#1A1A1E;overflow-y:auto;overscroll-behavior:contain}
 .sm-card-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.sm-card-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#F0BC8C}
+.sm-card-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#FF6A2E}
 .sm-card-close{flex-shrink:0;cursor:pointer;color:#9B9BA8;font:600 16px/1 'Inter',system-ui,sans-serif;padding:0 4px}
 .sm-card-close:hover{color:#E8E8ED}
-.sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#C8C8D0}
-.sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#E8A46B}
+.sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#E8E8ED}
+.sm-lines{white-space:normal}
+.sm-para{margin:0 0 10px}
+.sm-bullet{position:relative;margin:0 0 6px;padding-left:12px}
+.sm-bullet+.sm-para{margin-top:10px}
+.sm-bullet::before{content:'•';position:absolute;left:2px;color:#F2A07A}
+.sm-topic{font-weight:600}
+.sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#F2A07A}
 .sm-card-head+.sm-card-section{margin-top:0;padding-top:0;border-top:0}
 .sm-card-section[role=button]{cursor:pointer}
-.sm-card-section[role=button]:hover{color:#F0BC8C}
+.sm-card-section[role=button]:hover{color:#FF6A2E}
 .sm-fold{display:inline-block;width:12px}
 .sm-model{white-space:normal}
-.sm-concept{margin-top:12px;padding:2px 0;cursor:pointer;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#E8A46B}
+.sm-concept{margin-top:12px;padding:2px 0;cursor:pointer;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#F2A07A}
 .sm-concept:first-child{margin-top:0}
-.sm-concept:hover{color:#F0BC8C}
+.sm-concept:hover{color:#FF6A2E}
 .sm-member{padding-left:12px;cursor:pointer;white-space:pre-wrap}
-.sm-member:hover{background:rgba(232,164,107,0.08)}
+.sm-member:hover{background:rgba(242,160,122,0.08)}
 .sm-member-detail{padding-left:24px;white-space:pre-wrap;color:#9B9BA8}
 .sm-card-scope{margin-left:6px;letter-spacing:0;text-transform:none;font-weight:400;color:#9B9BA8}
-.sm-card-none{overflow-wrap:anywhere;font:11px/16px 'Inter',system-ui,sans-serif;color:#6B6B76;font-style:italic}
-.sm-ex-title{margin:4px 0 2px;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#C8C8D0}
+.sm-card-none{overflow-wrap:anywhere;font:11px/16px 'Inter',system-ui,sans-serif;color:#9B9BA8;font-style:italic}
+.sm-ex-title{margin:4px 0 2px;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#E8E8ED}
 .sm-ex-grid{display:grid;gap:1px;background:#2A2A2A;border:1px solid #2A2A2A;border-radius:3px;overflow-x:auto;font:11px/15px 'JetBrains Mono',ui-monospace,monospace}
-.sm-ex-h{padding:2px 6px;background:#202024;color:#E8A46B;font-weight:600;white-space:nowrap}
-.sm-ex-v{padding:2px 6px;background:#141418;color:#C8C8D0}
+.sm-ex-h{padding:2px 6px;background:#1B1B20;color:#F2A07A;font-weight:600;white-space:nowrap}
+.sm-ex-v{padding:2px 6px;background:#111113;color:#E8E8ED}
+.sm-ex-r{padding:2px 6px;background:#111113;color:#E8E8ED;font-family:'Inter',system-ui,sans-serif;cursor:pointer;text-decoration:underline dotted #595A61}
 </style>
 </helmet>
 <div style="width: 100%; min-width: 1100px; height: 100vh; min-height: 700px; box-sizing: border-box; display: flex; flex-direction: column; background: #0B0B0B">
@@ -151,16 +166,21 @@ __IMPORTS__
 <div class="sm-box" style="{{box.style}}">
 <div class="sm-card" data-box="{{box.key}}">
 <div class="sm-card-head"><span class="sm-card-title">{{box.title}}</span><span class="sm-card-close" role="button" title="Close" aria-label="Close the class box" data-card="{{box.key}}">×</span></div>
+<div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="summary {{box.key}}"><span class="sm-fold">{{box.summaryMark}}</span>Summary</div>
+<sc-if value="{{box.summaryOpen}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{box.hasSummary}}" hint-placeholder-val="{{ true }}"><div class="sm-card-body sm-lines"><sc-for list="{{box.summary}}" as="line" hint-placeholder-count="2"><div class="{{line.cls}}"><sc-if value="{{line.hasTopic}}" hint-placeholder-val="{{ false }}"><span class="sm-topic">{{line.topic}} </span></sc-if><sc-for list="{{line.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-for></div></sc-if>
+<sc-if value="{{box.noSummary}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">No summary written for this class</div></sc-if>
+</sc-if>
 <div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="language {{box.key}}"><span class="sm-fold">{{box.languageMark}}</span>Language</div>
 <sc-if value="{{box.languageOpen}}" hint-placeholder-val="{{ true }}">
-<sc-if value="{{box.hasLanguage}}" hint-placeholder-val="{{ true }}"><div class="sm-card-body"><sc-for list="{{box.language}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-if>
+<sc-if value="{{box.hasLanguage}}" hint-placeholder-val="{{ true }}"><div class="sm-card-body sm-lines"><sc-for list="{{box.language}}" as="line" hint-placeholder-count="2"><div class="{{line.cls}}"><sc-if value="{{line.hasTopic}}" hint-placeholder-val="{{ false }}"><span class="sm-topic">{{line.topic}} </span></sc-if><sc-for list="{{line.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-for></div></sc-if>
 <sc-if value="{{box.noLanguage}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">No language written for this class</div></sc-if>
 </sc-if>
 <div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="examples {{box.key}}"><span class="sm-fold">{{box.examplesMark}}</span>Examples<span class="sm-card-scope">{{box.scope}}</span></div>
 <sc-if value="{{box.examplesOpen}}" hint-placeholder-val="{{ true }}">
 <sc-for list="{{box.tables}}" as="table" hint-placeholder-count="1">
 <div class="sm-ex-title">{{table.title}}</div>
-<div class="sm-ex-grid" style="{{table.grid}}"><sc-for list="{{table.cells}}" as="cell" hint-placeholder-count="4"><div class="{{cell.cls}}">{{cell.text}}</div></sc-for></div>
+<div class="sm-ex-grid" style="{{table.grid}}"><sc-for list="{{table.cells}}" as="cell" hint-placeholder-count="4"><div class="{{cell.cls}}" data-scenario="{{cell.scenario}}" title="{{cell.title}}">{{cell.text}}</div></sc-for></div>
 </sc-for>
 <sc-if value="{{box.noExamples}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">{{box.examplesNote}}</div></sc-if>
 </sc-if>
@@ -227,9 +247,13 @@ window.addEventListener('pointerup', stop);
 openBox(key) {
 // A class box opens to the right of those already open, as many as are opened; a class already open stays where it is.
 // Either way the dock scrolls to show the box once it is drawn, so a click past the dock's edge is never lost from sight.
+// A box opens with only its Summary unfolded and every other section folded, so it reads as what the class is for
+// until the reader unfolds more.
 const open = (this.state && this.state.boxes) || [];
 this.boxToShow = key;
-this.setState({ boxes: open.indexOf(key) < 0 ? open.concat([key]) : open });
+if (open.indexOf(key) >= 0) { this.setState({ boxes: open }); return; }
+const folded = Object.assign({}, (this.state && this.state.folded) || {}, { ['summary ' + key]: false, ['language ' + key]: true, ['examples ' + key]: true, ['model ' + key]: true });
+this.setState({ boxes: open.concat([key]), folded: folded });
 }
 showOpenedBox() {
 // The box just opened, scrolled into the dock's sight, nearest edge first, so the dock moves no further than it needs to.
@@ -241,10 +265,13 @@ this.boxToShow = null;
 card.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 closeBox(key) {
-// A box closed forgets the width it was dragged to, so it opens again a card's width.
+// A box closed forgets the width it was dragged to and how its concepts and members were folded, so it opens again a
+// card's width with each concept as a fresh box shows it.
 const widths = Object.assign({}, (this.state && this.state.widths) || {});
 delete widths[key];
-this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key), widths: widths });
+const folded = Object.assign({}, (this.state && this.state.folded) || {});
+Object.keys(folded).filter((part) => part.replace(/^(?:concept \d+|member \d+\.\d+) /, '') === key && /^(?:concept|member) /.test(part)).forEach((part) => { delete folded[part]; });
+this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key), widths: widths, folded: folded });
 }
 boxWidth(key) {
 return ((this.state && this.state.widths) || {})[key] || 360;
@@ -272,7 +299,7 @@ const style = window.getComputedStyle(dock);
 return dock.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - edge.offsetWidth;
 }
 foldSection(section) {
-// A section heading folds its section away or unfolds it, in its own box alone; each starts unfolded.
+// A section heading folds its section away or unfolds it, in its own box alone; the Summary starts unfolded and every other section folded (openBox).
 const folded = (this.state && this.state.folded) || {};
 this.setState({ folded: Object.assign({}, folded, { [section]: !folded[section] }) });
 }
@@ -288,14 +315,28 @@ const section = target ? target.closest('.sm-card-section, .sm-fold-line') : nul
 if (section) this.foldSection(section.getAttribute('data-card'));
 }
 exampleTables(rows) {
-// Example rows as the tables they sit in, in order: each table's title, its columns as header cells, then its rows' values.
+// Example rows as the tables they sit in, in order: each table's title (the story or outline it is written in), its
+// columns as header cells after the example column, then each row: its label, its rationale else its name, which opens
+// the first scenario that validates it (s, by path), then its values.
 const tables = [];
+const cell = (text, cls, scenario, title) => ({ text: text, cls: cls, scenario: scenario || '', title: title || '' });
 rows.forEach((row) => {
 let table = tables.find((one) => one.title === row.t);
-if (!table) { table = { title: row.t, columns: row.c, cells: row.c.map((column) => ({ text: column, cls: 'sm-ex-h' })) }; tables.push(table); }
-row.v.forEach((value) => table.cells.push({ text: value, cls: 'sm-ex-v' }));
+if (!table) { table = { title: row.t, columns: row.c, cells: ['example'].concat(row.c).map((column) => cell(column, 'sm-ex-h')) }; tables.push(table); }
+const validating = row.s || [];
+table.cells.push(cell(row.r || row.n, validating.length ? 'sm-ex-r' : 'sm-ex-v', validating[0], validating.length ? 'Validated by ' + validating.join(', ') : ''));
+row.v.forEach((value) => table.cells.push(cell(value, 'sm-ex-v')));
 });
-return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + Math.max(1, table.columns.length) + ', minmax(48px, auto))' }));
+return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + (table.columns.length + 1) + ', minmax(48px, auto))' }));
+}
+cardLines(text) {
+// A class's summary or language, a paragraph or a bullet to a line: a bullet starts with '- ', and its bold **Topic.** is set apart.
+return String(text || '').split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+const bullet = line.startsWith('- ');
+const said = bullet ? line.slice(2) : line;
+const topic = said.match(/^\*\*(.+?)\*\*\s*/);
+return { cls: bullet ? 'sm-bullet' : 'sm-para', hasTopic: Boolean(topic), topic: topic ? topic[1] : '', parts: this.termParts(topic ? said.slice(topic[0].length) : said, []) };
+});
 }
 termParts(text, links) {
 // Text as plain words and the terms links names, each [term, card key] an edge of the graph gives, longest term first,
@@ -319,10 +360,6 @@ at = found.index + found[1].length;
 }
 if (at < text.length) parts.push({ text: text.slice(at), isText: true, isTerm: false });
 return parts;
-}
-stepParts(text, lines) {
-// A step group's text, line for line, each line with the terms its own step links (l), each opening its own class.
-return text.split('\n').flatMap((line, k) => [...(k ? [{ text: '\n', isText: true, isTerm: false }] : []), ...this.termParts(line, (lines || [])[k] || [])]);
 }
 componentDidMount() {
 this.followHash = () => this.forceUpdate();
@@ -419,11 +456,12 @@ if (!this.testsShown) return { canTest: false };
 const cls = shown.mark === '✓' ? 'sm-result sm-result-pass' : shown.mark === '✗' ? 'sm-result sm-result-fail' : 'sm-result sm-result-none';
 return { canTest: true, resultMark: shown.mark, resultTitle: shown.title, resultCls: cls, testTitle: 'Run the Thens of ' + label + ' on this canvas', test: run };
 }
-checksOf(scenario, at) {
-// Each Then a test ran, under the step group holding the step at the Then's place in the scenario, counted from 1: each
-// group holds as many steps as it carries paths. A Then the test build gives no place goes under the last group.
-const groupOf = (then) => { let passed = 0; const found = scenario.t.findIndex((group) => (passed += group.a.length) >= then.place); return then.place > 0 && found >= 0 ? found : scenario.t.length - 1; };
-return this.testOf(scenario).thens.filter((then) => groupOf(then) === at).map((then) => ({
+checksOf(scenario, place) {
+// Each Then a test ran, under the row of the step at the Then's place in the scenario, counted from 1: each step group
+// holds as many steps as it carries paths. A Then the test build gives no place goes under the scenario's last step.
+const steps = scenario.t.reduce((count, group) => count + group.a.length, 0);
+const rowOf = (then) => (then.place > 0 && then.place <= steps ? then.place : steps);
+return this.testOf(scenario).thens.filter((then) => rowOf(then) === place).map((then) => ({
 cls: 'sm-check ' + (then.passed ? 'sm-check-pass' : 'sm-check-fail'),
 text: (then.passed ? '✓ ' : '✗ ') + (then.example ? then.example + ' › ' : '') + then.step + (then.passed ? '' : ': ' + then.message)
 }));
@@ -470,10 +508,55 @@ const firstScenario = (g) => { const onScreen = S[g].c.findIndex(shown); return 
 const scenarioOf = (g, c) => (c >= 0 && S[g].c[c] && !S[g].c[c].b ? c : firstScenario(g));
 const startOpen = () => { const o = { e0: true }; S[first].p.forEach((k) => { o[k] = true; }); o['s' + first] = true; o['s' + first + '-' + firstScenario(first)] = true; return o; };
 const opened = (g, c, base) => { const o = Object.assign({}, base); S[g].p.concat(['s' + g, 's' + g + '-' + c]).forEach((k) => { o[k] = true; }); return o; };
+// A link from outside the canvas, such as a decision on the prompt queue, reaches it only as a plain name of at most 128
+// characters, #node~ and the node's key (nodeKey), because the artifact page passes on no #key=value and no longer name;
+// the canvas opens in play mode on this explorer for a name it does not know, and writes its own name over it as it
+// opens, so the address each frame above this page was opened at, which its navigation entry keeps, is read too.
+const outsideLink = () => {
+let held = window;
+for (let up = 0; up < 8 && held; up += 1) {
+try {
+const opened = (held.performance && held.performance.getEntriesByType && held.performance.getEntriesByType('navigation')[0] || {}).name || '';
+const named = [(held.location.hash || '').slice(1), opened.indexOf('#') >= 0 ? opened.slice(opened.indexOf('#') + 1) : ''].find((one) => /^node~[0-9a-z]+$/.test(one));
+if (named) return { hash: named, at: Number(held.performance && held.performance.timeOrigin) || 0 };
+} catch (e) { return null; }
+if (held.parent === held) return null;
+held = held.parent;
+}
+return null;
+};
+// A link clicked inside the canvas is kept with the time it was clicked (at=), so the later of it and the outside link wins.
 let hash = '';
-try { hash = (window.location.hash || '').slice(1) || window.localStorage.getItem('design-canvas.link:/screens/explorer.dc.html') || ''; } catch (e) { hash = ''; }
+try {
+const kept = window.localStorage.getItem('design-canvas.link:/screens/explorer.dc.html') || '';
+const outside = outsideLink();
+const keptAt = Number((/(?:^|&)at=(\d+)/.exec(kept) || [])[1]) || 0;
+// The canvas's own #page- name says only which page is open, and a plain-name link is the outside link's to weigh.
+const own = (window.location.hash || '').slice(1);
+hash = (/^(page-|node~)/.test(own) ? '' : own) || (outside && outside.at > keptAt ? outside.hash : kept) || (outside ? outside.hash : '');
+} catch (e) { hash = ''; }
+// A node's key: the 64-bit FNV-1a hash of its path's UTF-8 bytes, in base 36, so a link names any node in 13 characters
+// or fewer however deep its path runs.
+const nodeKey = (path) => {
+let key = 0xcbf29ce484222325n;
+new TextEncoder().encode(path).forEach((byte) => { key = ((key ^ BigInt(byte)) * 0x100000001b3n) & 0xffffffffffffffffn; });
+return key.toString(36);
+};
+// The path of the story, scenario or step whose key is key.
+const pathOfKey = (key) => S.flatMap((s) => [s.a].concat(s.c.flatMap((sc) => [sc.a].concat((sc.t || []).flatMap((tp) => tp.a || [])))))
+.find((path) => path && nodeKey(path) === key) || '';
+// A path names one node: the story whose path it is or starts with, its scenario, and the step group holding that step.
+const linkedByPath = (path) => {
+const within = (a) => a && (path === a || path.indexOf(a + '/') === 0);
+const g = S.reduce((best, s, k) => (within(s.a) && (best < 0 || s.a.length > S[best].a.length) ? k : best), -1);
+if (g < 0) return null;
+const c = scenarioOf(g, S[g].c.findIndex((sc) => within(sc.a)));
+const t = Math.max(0, ((S[g].c[c] || { t: [] }).t).findIndex((tp) => (tp.a || []).some(within)));
+return { g: g, c: c, t: t, i: 0, hash: hash, open: opened(g, c, { e0: true }) };
+};
 const linked = (() => {
 if (!hash) return null;
+if (/^node~/.test(hash)) return linkedByPath(pathOfKey(hash.slice('node~'.length)));
 const q = {};
 hash.split('&').forEach((pair) => { const at = pair.indexOf('='); if (at > 0) q[decodeURIComponent(pair.slice(0, at))] = decodeURIComponent(pair.slice(at + 1)); });
 // A link names its story and scenario by path and its step by its place in the scenario, counted from 1.
@@ -505,15 +588,16 @@ const filled = (text, values) => (values ? text.replace(/\$\{([^}]+)\}|\{([^}]+)
 const rows = [];
 // Each row ends with the path of each node it shows (id:sell-books/fill-cart/add-book-to-cart), so a comment on the row names the node by it.
 const ids = (a) => [].concat(a || []).filter(Boolean).map((one) => 'id:' + one).join(' ');
-// A step row draws its linked terms and its realization toggle. A click on a term shows that term's class card and a
-// click on the toggle or the realization opens or closes it; neither selects the step. The open state is per row.
-const stepRow = (row, tp, key, place) => {
+// A step row draws the terms its own step links (links) and its own step's realization toggle. A click on a term shows
+// that term's class card and a click on the toggle or the realization opens or closes it; neither selects the step. The
+// open state is per row.
+const stepRow = (row, links, realization, key, place) => {
 const pick = row.pick;
 const realized = () => (this.state && this.state.realized) || {};
 return Object.assign(row, {
-parts: this.stepParts(row.label, tp.l),
-hasRealization: Boolean(tp.z),
-realization: tp.z || '',
+parts: this.termParts(row.label, links || []),
+hasRealization: Boolean(realization),
+realization: realization || '',
 realizationOpen: Boolean(realized()[key]),
 realizationToggle: realized()[key] ? '▾ realization' : '▸ realization',
 pick: (event) => {
@@ -535,38 +619,73 @@ pick(event);
 }
 });
 };
-// Each epic's row, then, when it is open, its sub-epics' and its stories' rows, at the depth the story map nests them;
-// a row below the first sub-epic level is set in by its depth.
-const indent = (depth) => 'margin-left: ' + 10 * Math.max(0, depth - 1) + 'px';
+// Each row stands at its level in the tree, each level one further in than the one above: an epic at its depth in the
+// story map, its stories one below it, a story's scenarios one below that, a scenario's example rows and steps one
+// below the scenario, and an And or But one below the step it continues. A row outside a scenario's box is set in by
+// its level; a row inside the box keeps the scenario's margin and its class sets it in, so the box's edges stay
+// straight.
+const indent = (level) => 'margin-left: ' + 16 * level + 'px';
+// An And or But is found by its path, which continues the path of the step it follows (step-3/step-1), never by its words.
+const continues = (path) => /\/step-\d+\/step-\d+$/.test(path || '');
+const unindented = (line) => line.replace(/^\s+/, '');
+// A scenario's steps, each on its own row, ending with its own step's path, in the step groups the screens show: every
+// row of a group picks that group, the When→Then pair whose state the screen keeps while it runs.
+const stepRows = (sc, g, ci, level) => {
+const box = g === st.g && ci === st.c;
+const values = box ? valuesOf(g, ci) : null;
+// A line the outline row on show leaves empty, such as an And whose only placeholder the row gives no value, is left
+// out, so no blank line stands in the scenario; its place still counts, so each Then a test ran stays under its step.
+const empty = (line) => Boolean(values) && filled(line, values).trim().replace(/^(Given|When|Then|And|But)\b/, '').trim() === '';
+let last = 0;
+let counted = 0;
+sc.t.forEach((tp) => tp.x.split('\n').forEach((line) => { counted += 1; if (sc.b || !empty(line)) last = counted; }));
+let place = 0;
+sc.t.forEach((tp, ti) => { let opened = false; tp.x.split('\n').forEach((line, k) => {
+place += 1;
+if (!sc.b && empty(line)) return;
+// The first line shown of each group after the first stands apart, whether or not it is the group's first line.
+const first = !opened && ti > 0;
+opened = true;
+const path = tp.a[k];
+const and = continues(path);
+const shape = 'sm-row sm-k4' + (and ? ' sm-and' : '') + (first ? ' sm-pair' : '');
+const row = sc.b ? { label: unindented(line), cls: shape + ' sm-given', pick: () => {} }
+: { label: unindented(box ? filled(line, values) : line), cls: shape + (box ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (place === last ? ' sm-box-bottom' : '') : ''), checks: this.checksOf(sc, place), pick: () => go(g, ci, ti, box ? st.x : null) };
+rows.push(stepRow(Object.assign(row, { anchor: ids(path), level: level + (and ? 1 : 0), indent: indent(level - 1), mark: '', markCls: 'sm-nomark' }), (tp.l || [])[k], (tp.z || [])[k], 'r' + g + '-' + ci + '-' + ti + '-' + k, { kind: 'step', g: g, c: ci, t: ti }));
+}); });
+};
 const epicRows = (e, key, depth) => {
-rows.push(Object.assign({ label: e.n, anchor: ids(e.a), is_epic: depth === 0, is_subEpic: depth > 0, indent: indent(depth), cls: depth ? 'sm-row sm-k1' : 'sm-row sm-k0', pick: toggle(key) }, chev(st.open[key])));
+rows.push(Object.assign({ label: e.n, anchor: ids(e.a), is_epic: depth === 0, is_subEpic: depth > 0, level: depth, indent: indent(depth), cls: depth ? 'sm-row sm-k1' : 'sm-row sm-k0', pick: toggle(key) }, chev(st.open[key])));
 if (!st.open[key]) return;
 (e.e || []).forEach((sub, k) => epicRows(sub, key + '.' + k, depth + 1));
 (e.s || []).forEach((s) => {
 const g = storyAt.get(s);
-const from = rows.length;
 (() => {
 const sk = 's' + g;
-rows.push(Object.assign({ label: s.n, anchor: ids(s.a), is_story: true, ...this.testControls(this.storyTest(S[g]), s.n, () => this.testStory(S[g])), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
+rows.push(Object.assign({ label: s.n, anchor: ids(s.a), is_story: true, level: depth + 1, indent: indent(depth + 1), ...this.testControls(this.storyTest(S[g]), s.n, () => this.testStory(S[g])), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
 if (!st.open[sk]) return;
 s.c.forEach((sc, ci) => {
 const ck = sk + '-' + ci;
-rows.push(Object.assign({ label: sc.n, anchor: ids(sc.a), is_background: Boolean(sc.b), is_scenario: !sc.b, ...(sc.b ? {} : this.testControls(this.testOf(sc), sc.n, () => this.testScenario(s, sc))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
+rows.push(Object.assign({ label: sc.n, anchor: ids(sc.a), is_background: Boolean(sc.b), is_scenario: !sc.b, level: depth + 2, indent: indent(depth + 2), ...(sc.b ? {} : this.testControls(this.testOf(sc), sc.n, () => this.testScenario(s, sc))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
 if (!st.open[ck]) return;
-this.outlineRows(s, sc).forEach((ex) => rows.push({ label: ex.label, anchor: ids((sc.ri || {})[ex.label]), is_example: true, cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.row === (exampleOf(g, ci) || {}).row ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.row, { kind: 'example', g: g, c: ci, x: ex.row }) }));
-sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', checks: this.checksOf(sc, ti), pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
+this.outlineRows(s, sc).forEach((ex) => rows.push({ label: ex.label, anchor: ids((sc.ri || {})[ex.label]), is_example: true, level: depth + 3, indent: indent(depth + 2), cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.row === (exampleOf(g, ci) || {}).row ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.row, { kind: 'example', g: g, c: ci, x: ex.row }) }));
+stepRows(sc, g, ci, depth + 3);
 });
 })();
-rows.slice(from).forEach((row) => { row.indent = indent(depth); });
 });
 };
 T.forEach((e, ei) => epicRows(e, 'e' + ei, 0));
 rows.forEach((row) => { if (!row.anchor) row.anchor = ''; if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); if (!row.checks) row.checks = []; });
 const cards = this.classCards();
 const examples = this.classExamples();
-// The examples a class box shows: those of the story, scenario, outline row or step the reader picked that the steps
-// name for the box's class, as the story's tables write them. A step that names none of its own shows its story's.
+// The filter starts on, so a class box opened from a step's term shows the examples of what the reader picked.
+const scopedOnly = st.scopedOnly !== false;
+// The examples a class box shows. Showing everything, every example of the box's class across all stories; with the
+// filter on, those of the story, scenario, outline row or step the reader picked that the steps name for the box's
+// class or that validate the scenario picked (a row's s), as the story's tables write them. A step that names none of
+// its own shows its scenario's, else its story's.
 const examplesOf = (key) => {
+if (!scopedOnly) return { tables: this.exampleTables((examples[key] || []).filter(Boolean)), where: 'in every story', none: 'in any story', used: new Set(), linked: new Set(), usedWhere: '' };
 const scope = st.scope && S[st.scope.g] ? st.scope : { kind: 'story', g: st.g };
 const story = S[scope.g];
 const table = examples[key] || [];
@@ -576,13 +695,15 @@ const rowLabel = (c, x) => { const row = typeof x === 'number' ? this.outlineRow
 // An outline's own rows among the box's examples, by their places: the row a label names, and every row of the outline.
 const ownPlace = (c, label) => (((story.c[c] && story.c[c].o) || {})[label] || {})[key];
 const outlinePlaces = (c) => Object.values((story.c[c] && story.c[c].o) || {}).map((row) => row[key]);
+// The rows that validate a scenario, by its path: those a step of it links and an outline's own rows.
+const validating = (c) => table.reduce((all, row, i) => (row && story.c[c] && (row.s || []).indexOf(story.c[c].a) >= 0 ? all.concat([i]) : all), []);
 let places = [];
 let where = 'in ' + story.n;
 // The step groups in scope, whose words and realizations name the members the scope uses.
 let groups = story.c.reduce((all, sc) => all.concat(sc.t), []);
 let usedWhere = where;
 if (scope.kind === 'scenario' && story.c[scope.c]) {
-places = named(story.c[scope.c].t);
+places = named(story.c[scope.c].t).concat(validating(scope.c));
 where = 'in ' + story.c[scope.c].n;
 groups = story.c[scope.c].t;
 usedWhere = where;
@@ -600,6 +721,7 @@ places = named([story.c[scope.c].t[scope.t]]).filter((i) => outline.indexOf(i) <
 where = 'in this step';
 groups = [story.c[scope.c].t[scope.t]];
 usedWhere = where;
+if (!places.length) { places = validating(scope.c); where = 'in ' + story.c[scope.c].n + ', since this step names none'; }
 if (!places.length) { places = inStory(); where = 'in ' + story.n + ', since this step names none'; }
 } else {
 places = inStory();
@@ -607,12 +729,11 @@ places = inStory();
 const rows = places.filter((i, k) => places.indexOf(i) === k).map((i) => table[i]).filter(Boolean);
 const used = new Set(groups.concat(rows).reduce((all, one) => all.concat(one.u || []), []));
 const linked = new Set(rows.reduce((all, row) => all.concat(row.h || []), []));
-return { tables: this.exampleTables(rows), where: where, used: used, linked: linked, usedWhere: usedWhere };
+return { tables: this.exampleTables(rows), where: where, none: where, used: used, linked: linked, usedWhere: usedWhere };
 };
 // With the filter on, a class box shows only the members its scope uses, as the graph's edges give them: those the
 // steps in scope invoke or read (a group's u), those the examples in scope read (a row's u), and those typed by a class
 // a heading of the examples in scope links (a row's h). A concept left with no member is left out.
-const scopedOnly = Boolean(st.scopedOnly);
 const inScope = (member, shown) => !scopedOnly || shown.used.has(member.id) || (member.l || []).some((link) => shown.linked.has(link[1]));
 const boxes = ((this.state && this.state.boxes) || []).filter((key) => cards[key]).map((key) => {
 const card = cards[key];
@@ -628,18 +749,19 @@ return { parts: this.termParts(member.x, member.l || []), detail: this.termParts
 showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
 }) };
 }).filter((section) => !scopedOnly || section.members.length);
-return { key: key, title: card.title, language: this.termParts(card.language, []), hasLanguage: Boolean(card.language), noLanguage: !card.language,
+return { key: key, title: card.title, summary: this.cardLines(card.summary), hasSummary: Boolean(card.summary), noSummary: !card.summary,
+language: this.cardLines(card.language), hasLanguage: Boolean(card.language), noLanguage: !card.language,
 tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
-examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
-languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
+examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.none,
+summaryOpen: open('summary'), languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
 style: 'width: ' + this.boxWidth(key) + 'px; flex-basis: ' + this.boxWidth(key) + 'px', startResize: (event) => this.startBoxResize(key, event),
 // A concept starts unfolded and a member's set-in lines start folded, so a box reads as each concept's members.
 sections: sections,
 noMembers: scopedOnly && (card.sections || []).some((section) => section.m.length) && !sections.length,
 membersNote: 'No member of ' + card.title.split('«')[0].trim() + ' used ' + shown.usedWhere,
-languageMark: open('language') ? '▾' : '▸', examplesMark: open('examples') ? '▾' : '▸', modelMark: open('model') ? '▾' : '▸' };
+summaryMark: open('summary') ? '▾' : '▸', languageMark: open('language') ? '▾' : '▸', examplesMark: open('examples') ? '▾' : '▸', modelMark: open('model') ? '▾' : '▸' };
 });
-const scen = S[st.g].c[st.c] || S[st.g].c[0] || { n: '', p: '', t: [{ x: '', i: [] }] };
+const scen = S[st.g].c[st.c] || S[st.g].c[0] || { n: '', p: S[st.g].sp || '', t: [{ x: '', i: [] }] };
 const step = scen.t[st.t] || scen.t[0] || { x: '', i: [] };
 const imgs = step.i;
 const idx = Math.min(st.i, Math.max(imgs.length - 1, 0));
@@ -672,6 +794,9 @@ scenarioName: scen.b ? (S[st.g].c.map((sc, ci) => (sc.b ? null : (exampleOf(st.g
 // story's first scenario, as scenarioName names it.
 scenarioId: (S[st.g].c[played] || scen).a || '',
 row: rowOf(st.g, played),
+// The values of the outline row on show, by the Examples table's columns, so the screen starts from them; none for a
+// scenario that is no outline.
+example: valuesOf(st.g, played) || {},
 stepText: scen.b ? step.x : filled(step.x, valuesOf(st.g, st.c)),
 stepIndex: scen.t[st.t] ? st.t : 0,
 stepKind: scen.b ? '' : (step.k || ''),
@@ -684,7 +809,15 @@ rows: rows,
 boxes: boxes,
 boxesOpen: boxes.length > 0,
 dockStyle: 'height: ' + this.dockHeight() + 'px',
-pickInDock: (event) => this.pickInDock(event),
+// A click on an example's label moves the explorer to the scenario it validates, by the scenario's path.
+pickInDock: (event) => {
+const label = event && event.target && event.target.closest ? event.target.closest('.sm-ex-r') : null;
+const path = label ? label.getAttribute('data-scenario') : '';
+const g = path ? S.findIndex((s) => s.c.some((sc) => sc.a === path)) : -1;
+if (g < 0) { this.pickInDock(event); return; }
+const c = S[g].c.findIndex((sc) => sc.a === path);
+go(g, c, 0, null, { kind: 'scenario', g: g, c: c });
+},
 startDockResize: (event) => this.startDockResize(event),
 panelOpen: !st.hidden,
 panelWidthClass: 'sm-w-' + this.panelWidth(),

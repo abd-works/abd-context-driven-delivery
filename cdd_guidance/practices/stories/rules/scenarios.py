@@ -7,6 +7,7 @@ examples are its edges, so a graph reloaded from graph.json is checked the same 
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from harness.graph.practice_rule import PracticeGraphRule
@@ -31,8 +32,8 @@ _GESTURE = re.compile(
     re.I,
 )
 
-# Two alternatives read better as separate steps or scenarios; an outline earns its table with more.
-_ALTERNATIVES_WITHOUT_AN_OUTLINE = 2
+# An outline runs its steps once for each example: one run is a Scenario, two or more an outline.
+_EXAMPLES_OF_AN_OUTLINE = 2
 # A Then longer than this that mentions a story is continuing a flow into another story, so it should name that story.
 
 # The parts of an aggregate a Given describes after naming the aggregate's root.
@@ -108,21 +109,74 @@ class WhenHoldsTheOperation(StepRule):
             return [Finding(node, f"When {text!r} should name the operation under test in plain language.")]
         return []
 
-class OutlineRequiresManyPermutations(PracticeGraphRule):
-    slug = "outline-requires-many-permutations"
+class OutlineHoldsExamplesOfTheSameSteps(PracticeGraphRule):
+    """An outline is its examples run through the same steps, however many there are; one with fewer than two examples
+    is one run of its steps, a Scenario."""
+
+    slug = "outline-holds-examples-of-the-same-steps"
     node_types = ("Scenario",)
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
         if not self._is_outline(node):
             return []
         examples = len(context.targets(node, "examples"))
-        if examples <= _ALTERNATIVES_WITHOUT_AN_OUTLINE:
-            return [Finding(node, f"Scenario outline {node.name!r} needs more than two example rows (found {examples}).")]
+        if examples < _EXAMPLES_OF_AN_OUTLINE:
+            return [Finding(node, f"Scenario outline {node.name!r} runs its steps {examples} time(s): an outline holds two or more examples of the same steps, so write one run as a Scenario.")]
         return []
 
     def _is_outline(self, node: Node) -> bool:
         """The scenario's node records it as an outline."""
         return bool(node.facts.get("is_outline"))
+
+# A placeholder in an outline's step, {copies}; a column heading written as a link, [plan](domain-model.md#plan), or
+# underlined, ++plan++, is named by its words.
+_PLACEHOLDER = re.compile(r"\{([^{}\n]+)\}")
+_HEADING_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+
+
+def _column_key(heading: str) -> str:
+    """A column heading or a placeholder as the words that name it: links, underlines, code marks and case set aside."""
+    words = _HEADING_LINK.sub(r"\1", heading).replace("++", "").replace("`", "")
+    return " ".join(words.split()).casefold()
+
+
+class OutlineExamplesFillEveryPlaceholder(StepRule):
+    """An outline's steps and their And and But lines name placeholders, and each of the outline's own examples holds a
+    cell for each in its ``row`` fact, so the rule reads only the graph."""
+
+    slug = "outline-examples-fill-every-placeholder"
+    node_types = ("Scenario",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        if not node.get_fact("is_outline"):
+            return []
+        placeholders = self._placeholders(node, context)
+        findings = []
+        for example in context.targets(node, "examples"):
+            if not example.get_fact("outline_row"):
+                continue
+            empty = self._empty(example, placeholders)
+            if empty:
+                findings.append(Finding(node, (
+                    f"Example {example.name!r} of outline {node.name!r} leaves {', '.join(empty)} empty, so a step "
+                    "reads as an empty line: fill it, or write that case as a scenario of its own."
+                )))
+        return findings
+
+    def _placeholders(self, scenario: Node, context: RuleCheckContext) -> list[str]:
+        """The placeholders the outline's steps name, each once, in the order the steps name them."""
+        named: dict[str, str] = {}
+        for step in _with_ands(context.targets(scenario, "steps"), context):
+            for placeholder in _PLACEHOLDER.findall(self.text(step)):
+                named.setdefault(_column_key(placeholder), placeholder)
+        return list(named.values())
+
+    def _empty(self, example: Node, placeholders: list[str]) -> list[str]:
+        """The placeholders example's line of the table has a column for and leaves blank. A placeholder with no column
+        is not this rule's to judge."""
+        cells = {_column_key(str(column)): str(value or "").strip() for column, value in (example.get_fact("row") or {}).items()}
+        return [placeholder for placeholder in placeholders if cells.get(_column_key(placeholder)) == ""]
+
 
 class ExamplesTraceDomainModel(PracticeGraphRule):
     """A scenario's examples edges hold its own examples and those its own and its story's Backgrounds hold, so the
@@ -175,44 +229,45 @@ class DomainTermsLinkToModel(StepRule):
     node_types = ("Step", "Given", "When", "Then")
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
-        classes = self._class_keys(context)
+        # Gathered once for each run of the rules: a run checks every step a change reaches, and walking every class of
+        # a large model for each of them took about 5 s of a validate of one scenarios file.
+        classes = context.worked_out(_model_class_keys)
         if not classes:
             return []
         text = self.text(node)
         # The markdown reader keeps the step's words without their links and records the terms its line linked.
-        linked = {self._key(term) for term in node.get_fact("linked_terms", []) or []}
+        linked = {_term_key(term) for term in node.get_fact("linked_terms", []) or []}
         unlinked = [
             term.strip()
             for term in _UNDERLINED_TERM.findall(text)
-            if not _LINKED_TERM.match(term.strip()) and self._key(term) in classes - linked
+            if not _LINKED_TERM.match(term.strip()) and _term_key(term) in classes - linked
         ]
         if not unlinked:
             return []
         return [Finding(node, f"Step {text!r} names the domain terms {unlinked} without linking them to their headings in the domain model.")]
 
-    def _class_keys(self, context: RuleCheckContext) -> set[str]:
-        """Each class of the DDD model, and each class a Clean Engineering model document declares, as the key a term
-        is matched by: its name lower case, with no spaces. Classes read from code are left out: a model document is
-        what a term links to."""
-        reading = context.practice.reading
-        keys: set[str] = set()
-        ddd = reading.domain_model
-        if ddd is not None:
-            keys |= {self._key(node.name) for kind in _DOMAIN_CLASS_TYPES for node in ddd.in_graph.nodes(kind)}
-        clean = reading.object_model
-        if clean is not None:
-            keys |= {
-                self._key(node.name)
-                for node in clean.in_graph.nodes("OoadClass")
-                if node.source is not None and (node.source.file or "").endswith("-model.md")
-            }
-        return keys
+def _model_class_keys(context: RuleCheckContext) -> set[str]:
+    """Each class of the DDD model, and each class a Clean Engineering model document declares, as the key a term is
+    matched by (``_term_key``). Classes read from code are left out: a model document is what a term links to."""
+    reading = context.practice.reading
+    keys: set[str] = set()
+    ddd = reading.domain_model
+    if ddd is not None:
+        keys |= {_term_key(node.name) for kind in _DOMAIN_CLASS_TYPES for node in ddd.in_graph.nodes(kind)}
+    clean = reading.object_model
+    if clean is not None:
+        keys |= {
+            _term_key(node.name)
+            for node in clean.in_graph.nodes("OoadClass")
+            if node.source is not None and (node.source.file or "").endswith("-model.md")
+        }
+    return keys
 
-    def _key(self, name: str) -> str:
-        """The name lower case, with no spaces, hyphens, or underscores, and no plural s: line items and LineItem
-        match."""
-        key = re.sub(r"[\s_-]+", "", name).casefold()
-        return key[:-1] if key.endswith("s") and len(key) > 3 else key
+
+def _term_key(name: str) -> str:
+    """The name lower case, with no spaces, hyphens, or underscores, and no plural s: line items and LineItem match."""
+    key = re.sub(r"[\s_-]+", "", name).casefold()
+    return key[:-1] if key.endswith("s") and len(key) > 3 else key
 
 
 class WhenNamesIntentNotInterfaceGesture(StepRule):
@@ -272,7 +327,12 @@ class FlaggedWritesIntendedGwt(PracticeGraphRule):
 
 class GivenNamesComplexStateRootFirst(StepRule):
     """Which concept is an aggregate root and which are its owned parts comes from the DDD model loaded beside the
-    stories. Without a DDD model the graph cannot tell a root from an owned part, so the rule passes."""
+    stories. Without a DDD model the graph cannot tell a root from an owned part, so the rule passes.
+
+    The owned parts are worked out once for a run of the rules (``worked_out``), and the scenario or step holding each
+    step is found by the graph's direct edge to it: looking through every step of the practice for the one holding each
+    of this repository's 3,473 Givens, and gathering the model's owned parts as often, took a run of the rules 0.9 s
+    (card 36153fc81736)."""
 
     slug = "given-names-complex-state-root-first"
     node_types = ("Given", "Step")
@@ -282,11 +342,11 @@ class GivenNamesComplexStateRootFirst(StepRule):
             return []
         text = self.text(node)
         earlier = " ".join(self.text(step) for step in self._earlier_steps(node, context))
-        for part, root in self._owned_parts(context).items():
-            part_at = self._first_mention(part, text)
-            if part_at is None or self._first_mention(root, earlier) is not None:
+        for part, root in context.worked_out(_owned_parts).items():
+            part_at = _first_mention(part, text)
+            if part_at is None or _first_mention(root, earlier) is not None:
                 continue
-            root_at = self._first_mention(root, text)
+            root_at = _first_mention(root, text)
             if root_at is None or root_at > part_at:
                 return [Finding(node, f"Given {text!r} names {part} before its aggregate root {root}; open with {root}, then its owned parts.")]
         return []
@@ -294,47 +354,54 @@ class GivenNamesComplexStateRootFirst(StepRule):
     def _earlier_steps(self, step: Node, context: RuleCheckContext) -> list[Node]:
         """Its story's background steps and the steps before it in its scenario: a root one of them names is already
         open, so a later step may name that root's parts alone."""
-        for edge in context.edges("steps"):
-            if edge.child is step:
-                steps = context.targets(edge.parent, "steps")
-                before = [each for earlier in steps[: steps.index(step)] for each in self._with_ands(earlier, context)]
-                tree = context.practice.reading.story_tree
-                return tree.background_steps(tree.story_of(edge.parent)) + before
+        edge = context.graph.edges.direct_edge(step)
+        if edge is None or edge.kind not in ("steps", "ands"):
+            return []
+        holder = edge.parent
+        if edge.kind == "steps":
+            steps = context.targets(holder, "steps")
+            before = [each for earlier in steps[: steps.index(step)] for each in self._with_ands(earlier, context)]
+            tree = context.practice.reading.story_tree
+            return tree.background_steps(tree.story_of(holder)) + before
         # An And or But line is held among the ands of the step it continues.
-        for edge in context.edges("ands"):
-            if edge.child is step:
-                ands = context.targets(edge.parent, "ands")
-                before = [each for earlier in ands[: ands.index(step)] for each in self._with_ands(earlier, context)]
-                return self._earlier_steps(edge.parent, context) + [edge.parent] + before
-        return []
+        ands = context.targets(holder, "ands")
+        before = [each for earlier in ands[: ands.index(step)] for each in self._with_ands(earlier, context)]
+        return self._earlier_steps(holder, context) + [holder] + before
 
     def _with_ands(self, step: Node, context: RuleCheckContext) -> list[Node]:
         """The step and every And or But line that continues it."""
         return [step, *(each for continued in context.targets(step, "ands") for each in self._with_ands(continued, context))]
 
-    def _owned_parts(self, context: RuleCheckContext) -> dict[str, str]:
-        """Each entity and value object an aggregate in the DDD model owns, mapped to the name of that aggregate's root."""
-        graph = context.graph
-        ddd = context.practice.reading.domain_model
-        if ddd is None:
-            return {}
-        owned: dict[str, str] = {}
-        for aggregate in ddd.in_graph.nodes("Aggregate"):
-            roots = [edge.child.name for edge in graph.edges.from_parent("root", aggregate)]
-            if not roots:
-                continue
-            for edge in graph.edges.from_parent("owns", aggregate):
-                if edge.child.type in _OWNED_PART_TYPES:
-                    owned[edge.child.name] = roots[0]
-        return owned
 
-    def _first_mention(self, concept: str, text: str) -> int | None:
-        """Where text first names a model concept, written as the class (LineItem) or as words (line items)."""
-        words = re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", concept) or [concept]
-        # A word joined to another by a hyphen describes it, as "line" does in "one-line cart", so it is no mention.
-        pattern = r"(?<![\w-])" + r"[\s_-]*".join(re.escape(word) for word in words) + r"s?(?![\w-])"
-        found = re.search(pattern, text, re.I)
-        return found.start() if found else None
+def _owned_parts(context: RuleCheckContext) -> dict[str, str]:
+    """Each entity and value object an aggregate in the DDD model owns, mapped to the name of that aggregate's root."""
+    graph = context.graph
+    ddd = context.practice.reading.domain_model
+    if ddd is None:
+        return {}
+    owned: dict[str, str] = {}
+    for aggregate in ddd.in_graph.nodes("Aggregate"):
+        roots = [edge.child.name for edge in graph.edges.from_parent("root", aggregate)]
+        if not roots:
+            continue
+        for edge in graph.edges.from_parent("owns", aggregate):
+            if edge.child.type in _OWNED_PART_TYPES:
+                owned[edge.child.name] = roots[0]
+    return owned
+
+
+def _first_mention(concept: str, text: str) -> int | None:
+    """Where text first names a model concept, written as the class (LineItem) or as words (line items)."""
+    found = _mention_of(concept).search(text)
+    return found.start() if found else None
+
+
+@lru_cache(maxsize=4096)
+def _mention_of(concept: str) -> re.Pattern[str]:
+    """The pattern that finds concept named in a step, made once for each concept."""
+    words = re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", concept) or [concept]
+    # A word joined to another by a hyphen describes it, as "line" does in "one-line cart", so it is no mention.
+    return re.compile(r"(?<![\w-])" + r"[\s_-]*".join(re.escape(word) for word in words) + r"s?(?![\w-])", re.I)
 
 
 class ScenariosNameAStoryOnTheMap(PracticeGraphRule):
@@ -353,6 +420,11 @@ class ScenariosNameAStoryOnTheMap(PracticeGraphRule):
 
 
 class ScenariosShape(StepRule):
+    """A scenario's steps run Givens first, then one or more Whens each answered by its Thens (``given+ (when then+)+``
+    in the schema): one with no When or no Then is missing a phase, and one whose steps start again at a Given after a
+    When or a Then is two runs written as one, as a block of steps under a heading of its own inside the scenario, such
+    as ``##### Example:``, is read as more steps of the scenario, not as an example of it."""
+
     slug = "scenarios-shape"
     node_types = ("Scenario",)
 
@@ -368,6 +440,20 @@ class ScenariosShape(StepRule):
             missing.append("Then")
         if missing:
             return [Finding(node, f"Scenario {node.name!r} is missing required phase(s): {', '.join(missing)}.")]
+        return self._started_again(node, steps)
+
+    def _started_again(self, node: Node, steps: list[Node]) -> list[Finding]:
+        """The Given the scenario's steps start again at, after a When or a Then; none when its Givens all come first."""
+        acted = ""
+        for step in sorted(steps, key=lambda step: step.source.start_line if step.source is not None else 0):
+            phase = self.phase(step)
+            if phase in ("when", "then"):
+                acted = phase
+            elif phase == "given" and acted:
+                return [Finding(node, f"Scenario {node.name!r} starts its steps again at *Given* {self.text(step)!r}, after its "
+                                      f"{acted.capitalize()}: a block of steps under a heading of its own inside a scenario, such as "
+                                      "##### Example:, is read as more steps of the scenario. Write it as a scenario of its own, or, when "
+                                      "it runs the same steps with other values, as a row of an outline's Examples table.")]
         return []
 
     def _scenario_phases(self, scenario_node: Node, context: RuleCheckContext, steps: list[Node]) -> set[str]:
@@ -583,7 +669,7 @@ class PersonStoriesShowThePersonActing(StepRule):
         story = context.practice.reading.story_tree.story_of(node)
         actors = self._actors_of(story)
         whens = [step for step in _with_ands(context.targets(node, "steps"), context) if self.phase(step) == "when"]
-        if not actors or not whens or any(self._acts(when, [*actors, *self._people(context)]) for when in whens):
+        if not actors or not whens or any(self._acts(when, [*actors, *context.worked_out(_people_served)]) for when in whens):
             return []
         said = "; ".join(repr(self.text(when)) for when in whens)
         return [Finding(node, f"Scenario {node.name!r} of the {actors[0]}'s story {story.name!r} has no When in which the "
@@ -595,16 +681,19 @@ class PersonStoriesShowThePersonActing(StepRule):
             return []
         return [str(actor).strip() for actor in story.get_fact(ACTORS_FACT) or [] if str(actor).strip()]
 
-    def _people(self, context: RuleCheckContext) -> list[str]:
-        """The actors of every user story on the story map: the people the product serves."""
-        stories = [story for story in context.nodes("Story") if story.get_fact(STORY_KIND_FACT) == StoryType.USER.value]
-        actors = (str(actor).strip() for story in stories for actor in story.get_fact(ACTORS_FACT) or [])
-        return list(dict.fromkeys(actor for actor in actors if actor))
-
     def _acts(self, when: Node, actors: list[str]) -> bool:
         marked = str(when.get_fact("actor") or "").strip().casefold()
         opening = _ARTICLE.sub("", _plain(self.text(when)))
         return any(marked == actor.casefold() or opening.startswith(actor.casefold()) for actor in actors)
+
+
+def _people_served(context: RuleCheckContext) -> list[str]:
+    """The actors of every user story on the story map: the people the product serves. Worked out once for a run of the
+    rules (``RuleCheckContext.worked_out``): asked of every scenario of a person's story, it walked every story each
+    time, 2.4 s of a story map edited by hand (card 2f5349326f11)."""
+    stories = [story for story in context.nodes("Story") if story.get_fact(STORY_KIND_FACT) == StoryType.USER.value]
+    actors = (str(actor).strip() for story in stories for actor in story.get_fact(ACTORS_FACT) or [])
+    return list(dict.fromkeys(actor for actor in actors if actor))
 
 
 class RepositoriesCalledOnlyByTheFlow(StepRule):

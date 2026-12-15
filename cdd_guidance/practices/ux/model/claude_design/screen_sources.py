@@ -18,6 +18,8 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping, Optional, Sequence
 
+from cdd_guidance.practices.ux.model.claude_design.canvas_file import CanvasFile
+
 SOURCES_FILE = "screen-sources.json"
 # What a recorded file is: a copy of the product's code or the prototype's, or the fixtures bundle built from the
 # story code.
@@ -58,8 +60,7 @@ class ScreenSources:
             if path in bundled:
                 entry["inputs"] = [_from_root(Path(module), Path(project_root)) for module in bundled[path]]
             held[Path(path).as_posix()] = entry
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.write_text(json.dumps(dict(sorted(held.items())), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        CanvasFile(self.file).write_text(json.dumps(dict(sorted(held.items())), indent=2, ensure_ascii=False) + "\n")
 
     def origin(self, path: str) -> Optional[dict]:
         """Where the file at path (in the project folder) comes from: the record of the path itself, else of the

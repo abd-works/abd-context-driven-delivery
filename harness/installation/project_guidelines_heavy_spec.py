@@ -4,7 +4,6 @@ published as a shipped one is. An install into another project from the same che
 project's patterns."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -16,6 +15,8 @@ import harness.hooks  # noqa: F401,E402 - registers the hook channel with the in
 import harness.mcp.mcp_server  # noqa: F401,E402 - registers the MCP channel with the installer
 from harness.installation.installer import Installer  # noqa: E402
 from harness.installation.project_guidelines import GuidelineUnloadable, guideline_name  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
+from space.session.spec_support.copied_tree import copy_tree
 
 # A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = _REPO_ROOT / "harness" / "graph" / "_examples" / "project_guidelines"
@@ -37,9 +38,9 @@ def _pattern_install(project: Path) -> tuple[list[str], str]:
 
 with description("an install of the repository into a project"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-install-guidelines-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="install-guidelines-"))
         self.acme = self.folder / "acme"
-        shutil.copytree(_ACME, self.acme)
+        copy_tree(_ACME, self.acme)
         self.other = self.folder / "other"
         self.other.mkdir()
         self.acme_guidelines, self.acme_files = _pattern_install(self.acme)
@@ -71,7 +72,7 @@ with description("an install of the repository into a project"):
     with context("with a project whose own pattern module does not import"):
         with before.all:
             self.broken = self.folder / "broken"
-            shutil.copytree(_ACME, self.broken)
+            copy_tree(_ACME, self.broken)
             self.module = self.broken / "guidelines" / "acme_domain_driven" / "acme_domain_driven.py"
             self.module.write_text("def unfinished(:" + chr(10), encoding="utf-8")
 

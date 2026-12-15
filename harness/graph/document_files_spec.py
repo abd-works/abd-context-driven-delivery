@@ -4,23 +4,30 @@ to what each link it writes reaches, so the Files app folds headings and opens l
 
 import os
 import shutil
-import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
-from expects import be_none, equal, expect
+from expects import be_empty, be_none, equal, expect
 from mamba import after, before, context, description, it
 
+from harness.graph.document_files import DocumentFiles
+from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = "board/.context/story-map.md"
 _READING = "notes/reading.md"
 _PLAIN = "notes/plain.md"
 _TEST = "board/remove_story.test.py"
 _TICKET = "board/ticket.py"
-# Seed: the board's map, which Stories reads, links to the ticket's code, which no practice holds a File node for.
-_MAP_TEXT = "# Story Map — Board\n\nTickets live in [the ticket](../ticket.py).\n\n# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n"
+# Seed: the board's map, which Stories reads, links to the ticket's code, which no practice holds a File node for, and
+# to a heading a note no practice reads does not have.
+_MAP_TEXT = (
+    "# Story Map — Board\n\nTickets live in [the ticket](../ticket.py).\n\n# (E) Move Work On Board\n\n## (E) Display Board\n\n"
+    "### (S) Person --> Open Board\n\nIts notes are under [a heading](../../notes/plain.md#no-such-heading).\n"
+)
 # Seed: a note no practice reads, linking to another note, to the map's epic, to a heading the map lacks and to a file not there.
 _READING_TEXT = (
     "# Reading\n\n"
@@ -53,9 +60,39 @@ def _links(graph: Graph, root: Path, name: str) -> list:
     return sorted((Path(edge.child.source.root, edge.child.source.file).resolve().relative_to(root.resolve()).as_posix(), edge.child.source.start_line, edge.named_on, edge.facts.get("link_targets", [])) for edge in graph.documents.links(node))
 
 
+# Card 300fb6bcbc31: the first click on a story took 3 to 11 s on this repository, its source following each of the 750
+# links of the story map for nothing it shows, and each link asking of every file reached before whether it was written.
+with description("a map that links to many files no practice reads"):
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made())
+        notes = [f"notes/note-{number}.md" for number in range(6)]
+        links = "\n".join(f"- [note](../../{note})" for note in notes)
+        for name, text in ((_MAP, f"{_MAP_TEXT}\n{links}\n"), (_PLAIN, _PLAIN_TEXT), (_TICKET, _TICKET_TEXT), *((note, _PLAIN_TEXT) for note in notes)):
+            _write(self.root, name, text)
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP])
+        story = next(node for node in self.graph.practices.named("stories").reading.in_graph.nodes("Story"))
+        with patch.object(DocumentFiles, "_read_file", autospec=True, side_effect=DocumentFiles._read_file) as read:
+            self.folds = [fold.anchor for fold in self.graph.source(story.node_id).heading_folds]
+            self.read_to_show = [call.args[1] for call in read.call_args_list]
+        with patch.object(DocumentsRead, "is_written_since", autospec=True, side_effect=DocumentsRead.is_written_since) as checked:
+            self.linked = len(self.graph.documents.links(self.graph.documents.file_node(self.root / _MAP)))
+            self.times_checked = checked.call_count
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should show a story's source, folded at its heading, having read none of those files"):
+        expect(self.folds).to(equal(["s-person----open-board"]))
+        expect(self.read_to_show).to(be_empty)
+
+    with it("should link to each of them, having asked of none whether it was written since"):
+        expect((self.linked, self.times_checked)).to(equal((7, 0)))
+
+
 with description("the File node the graph holds for a file a view opens"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         for name, text in ((_MAP, _MAP_TEXT), (_READING, _READING_TEXT), (_PLAIN, _PLAIN_TEXT), (_TEST, _TEST_TEXT), (_TICKET, _TICKET_TEXT)):
             _write(self.root, name, text)
         self.graph = Graph()
@@ -97,6 +134,11 @@ with description("the File node the graph holds for a file a view opens"):
         with it("should link to a file no practice holds a File node for, as a whole"):
             expect(_links(self.graph, self.root, _MAP)).to(equal([(_TICKET, 1, [3], ["3 ../ticket.py"])]))
 
+        # Card 4c5738cf56a8: the build reaches no file no practice holds, and the link beyond it kept no missing link.
+        with it("should keep a link to a heading a file no practice holds does not have, saying what is missing"):
+            node = self.graph.documents.file_node(self.root / _MAP)
+            expect([(missing["line"], missing["missing"]) for missing in node.get_fact("missing_links")]).to(equal([(11, f"{_PLAIN} has no heading #no-such-heading")]))
+
     with context("that was written since the graph read it"):
         with it("should read it again"):
             _write(self.root, _PLAIN, "# Plain\n\nA note.\n\n## Again\n\nMore.\n")
@@ -108,3 +150,21 @@ with description("the File node the graph holds for a file a view opens"):
     with context("that is not there"):
         with it("should hold no File node"):
             expect(self.graph.documents.file_node(self.root / "notes/gone.md")).to(be_none)
+
+    with context("that another call reads while the file is asked for"):
+        with it("should answer the File node when another file is read in while the graph checks what it holds"):
+            documents = self.graph.documents
+            checked = documents._read.is_written_since
+
+            def read_in_meanwhile(path_text, read):
+                documents._read.is_written_since = checked
+                documents.target(self.root / _TICKET)
+                return checked(path_text, read)
+
+            documents.file_node(self.root / _PLAIN)
+            documents._read.is_written_since = read_in_meanwhile
+            try:
+                node = documents.file_node(self.root / _READING)
+            finally:
+                documents._read.is_written_since = checked
+            expect(node.source.file).to(equal(_READING))

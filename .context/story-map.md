@@ -79,6 +79,8 @@ None of it is built yet: an interactive guideline builder that people do not hav
 
 ### (S) Installer --> Generate Base UI Components For BDD Practice
 
+### (S) Installer --> Generate Base UI Components For Knowledge Graph Nodes 
+
 ## (E) Improve Practice Based On Corrections
 
 ### (S) Agent --> Repair Guidance Behind Violation
@@ -149,12 +151,6 @@ Observed (2026-11-19, `scripts/install.py --self`, `Installer.install`): the ins
 
 Observed (2026-11-19, `scripts/install.py` `_install_from_latest`, `_match_release_version`): installing from the latest release puts a locally edited, uncommitted version line back to the release's and keeps a committed version that is past the release.
 
-### (S:system) Installer --> [Publish Mods For Every Chat](../story_tests/register-and-install-toolsets/install-markdown-files/install_markdown_files_story.test.md#story-publish-mods-for-every-chat)
-
-Observed (2026-11-19, `harness/mcp/claude_marketplace.py` `ClaudeMarketplace.publish_mods`): one install at a time publishes the mods into the cdd home's marketplace, its `claude-plugins` folder, holding an `InstallLock`, so an install from the main checkout and one from a ticket's worktree at the same moment both finish.
-
-Built (2026-11-24, commits b123d6925, fa6062c9b; `installer_heavy_spec.py` "installing a cdd plugin", `cdd_home_lanes_heavy_spec.py` "should have Claude Code load the mods of the code the dev lane serves"), not seen: Claude Code loads every cdd plugin from the cdd home's fixed folder, `~/.cdd/chat-plugins/{name}`, which `CLAUDE_CODE_PLUGIN_DIRS` names once; each install and repin points that folder at the folder the approved lane publishes the mod into (a junction on Windows), so the settings never change after the first time and a repin and a reload of the plugins reach every chat. Every cached copy Claude Code holds of a cdd plugin is uninstalled, as a cached copy keeps the version it was installed at (a chat kept a queue bar with no Flush after the mod gained one). An install that serves a feature on the dev lane loads that lane's mods. Scenarios: Load Each Cdd Plugin From The Cdd Home's Fixed Folder, Follow The Approved Lane On A Repin Without Changing The Settings, Take Away A Cached Copy Of A Cdd Plugin, Load The Mods Of The Code The Dev Lane Serves.
-
 ### (S:technical) Installer --> Refactor Install To Use New Format
 
 ## (E) Install MCP And Hook Manifests
@@ -185,13 +181,96 @@ Intended (requested 2026-11-16; `harness/mcp/.context/cdr/0003-two-lanes-main-st
 
 ### (S:system) CDD Server --> [Keep A Lane's Server Running After Its Chat Ends](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends/keep_a_lanes_server_running_after_its_chat_ends_story.test.py)
 
-# (E) Move Work Forward On Session Board
+# (E) Start Session
+# (E) Work In Session
 
-The CDD Kanban shows every ticket in the repository. Story files are under `move-work-forward-on-session-board/` beside this map, one per sub-epic; the specs that run them stay in `space/kanban/`.
+## (E) Select Repo
+
+### (S) Person --> Choose Repos Folder
+
+Observed (`Repos.set_folder`, `space/repo/repos.py`; `/repos-folder`, `repos.set_folder`): the person names the folder repositories are kept in, such as C:\dev; it is kept in `~/.cdd/config.json` as `repos_folder`, and a path that is not a folder is refused (*NotAReposFolderError*). With none chosen, the folder the main clone sits in is used.
+
+### (S) Person --> List Repositories In Repos Folder
+
+Observed (`Repos.siblings`, `space/repo/repos.py`; `/repos`, `repos.siblings`): lists the repositories in the repos folder, each with its branch, whether it is published, and whether CDD is installed in it; linked worktrees, such as a ticket's, are left out.
+
+### (S) Person --> Open Repository In Its Own Chat
+
+Observed (`Repos.open`, `space/repo/repos.py`; `/open-repo`, `repos.open`): opens the repository called name in a chat of its own, on main. A repository not there yet is created (git init on main with a first commit); with publish it is created on GitHub with the gh CLI, private unless the person chooses public or internal; with install CDD is installed into its `.claude` and its `.gitignore` takes what CDD writes; a new Claude chat opens on the folder, whose first prompt opens the main session. An empty name or an unknown visibility is refused.
+
+### (S) Person --> Make Project Folder A Repository
+
+Observed (`Repo.make_repository`, `space/repo/repo.py`; `repo.make_repository`): makes the project, a plain folder, a git repository on main with a first commit of its files, so its tickets get branches, worktrees and chats; its `.gitignore` first takes what CDD writes (`CDD_WRITTEN_PATTERNS`). A repository already there is left as it is. The chat bar offers it in a session whose project is no repository.
+
+## (E) Work In Session
+
+### (S) Person --> Create Work Session
+
+Observed (`Sessions.switch` with `create`, `space/session/sessions.py`; `sessions.switch`): makes the session's folder in the main clone's `.sessions/{name}/`, its name a slug, and writes `--- 1` as the first log line; a workpath given is the folder it works in, else its worktree, else the checkout. Only when the person asked for a new session.
+
+### (S) Person --> Open Session In Chat
+
+Observed (`Sessions.switch`, `OpenSessions.switch`; `/switch-session`, `sessions.switch`): opens the session called name for the calling chat and answers how to keep its log. The name defaults to the chat's open session, then its branch; a name no session has is refused, naming the sessions there are. A switch writes nothing in the checkout and touches no branch or worktree.
+
+### (S) Person --> Show Open Session
+
+Observed (`Sessions.current`, `Session.show`; `/current-session`, `sessions.current`, `session.show`): answers the calling chat's open session, main when none is named, with its title, workpath, and each practice with whether it is on, changing nothing. The open session is read from `.sessions/session.json` on every ask.
+
+### (S) Agent --> Choose Session Workpath
+
+Observed (`Session.choose_workpath`, `space/session/session.py`; `session.choose_workpath`): makes a folder in the repository the session's workpath, the folder its practices write under and its graph loads from; an empty path is the whole repository.
+
+### (S) Agent --> Append Session Log
+
+Observed (`Session.append_log`, `mark_loop`, `read_loop`; `/append-log`, `/mark-loop`, `/read-loop`): appends a note, and the paths it touched, to the session's log under the current loop; marking a loop starts the next numbered loop, and reading one answers what it holds.
+
+### (S) Person --> Close Work Session
+
+Observed (`Session.close`, `OpenSessions.close`; `/close-session`, `session.close`): closes the work session; when it is the calling chat's open session, main becomes the open one. Closing main is refused (*MainStaysOpenError*).
+
+## (E) Isolate Session in Branch
+
+### (S) Agent --> Commit Checkout With Message
+
+Observed (`Repo.push_commit`, `space/repo/repo.py`; `repo.push_commit`, `/push`): commits the working tree of the checkout the calling chat works in, such as a ticket's worktree, with the message given, and pushes its branch. `/push` has the agent read the status and diff and draft the message first.
+
+### (S) Person --> Push Session Branch
+
+Observed (`Repo.push_work`, `space/repo/repo.py`; `repo.push_work`): commits the checkout's work on its branch and pushes the branch, nothing merged, and answers the commit the branch is on. The chat bar's ⤴ (Push Work) calls it.
+
+### (S) Agent --> Merge Session Branch Into Main
+
+Observed (`Repo.merge_to_main`, `space/repo/repo.py`; `repo.merge_to_main`): commits the checkout's work on its branch, then merges that branch into main in the main clone, which goes back to the branch it had; nothing is pushed. Answers the commit main is on.
+
+### (S) Person --> Publish Session Branch To Origin Main
+
+Observed (`Repo.push_to_main`, `space/repo/repo.py`; `repo.push_to_main`): commits the checkout's work on its branch and pushes the branch, merges it into main in the main clone, and pushes main, so origin's main holds the work; the main clone goes back to the branch it had. The chat bar's ⇪ (Push Session To Main) calls it.
+
+## (E) Isolate Session Using Work Trees
+
+### (S) Person --> Open Ticket In Its Own Worktree
+
+Observed (`Ticket.activate`, `space/kanban/ticket.py`; `ticket.activate`): opens the ticket in its own worktree, where its own chat works on it: the worktree it has, else a new one on its own branch, made when missing, after the session folders not yet committed are committed on main and pushed. A closed ticket reopens first. The board's Activate Ticket calls it.
+
+### (S) Agent --> Open Ticket Session From Its Worktree
+
+Observed (`OpenSessions.switch`, `CheckoutWorktrees.of_branch`): a chat in a ticket's own worktree always opens that ticket's session, whatever name it asks for, and the answer says so when it asked for another; when a session has its own worktree and the chat works elsewhere, the answer opens by saying to start a chat in that worktree.
+
+### (S) Person --> Choose Close Steps For Ticket Worktree
+
+Observed (`Ticket.close_choices`, `space/kanban/ticket.py`; `ticket.close_choices`, `ticket.close`): closing a ticket offers what it can do with its work, none chosen at first: a handoff always; a commit and push of the branch its work is on; and for its own branch a merge into main, a delete of the branch, and a delete of its worktree. It names the files in the worktree nobody committed and warns that deleting without a commit loses them.
+
+### (S) Person --> Clear Merged Worktrees
+
+Observed (`Repo.clear_worktrees`, *WorktreeClearing* in `space/repo/worktree_clearing.py`; `/clear-worktrees`): removes each worktree whose branch is merged into main, its branch kept, deletes leftover worktree folders and git's record of worktrees whose folder is gone; keeps the main clone, the calling chat's worktree, and every worktree with commits not on main or work not committed, and answers what was removed and kept, each with why. The board's Clear Done Worktrees calls it.
+
+# (E) Move Work Forward On Board
+
+The CDD Kanban shows every ticket in the repository. Story files are under `move-work-forward-on-board/` beside this map, one per sub-epic; the specs that run them stay in `space/kanban/`.
 
 ## (E) Check CDD Server Health On Board
 
-### (S) Board App --> [Display Board Server Health](../story_tests/move-work-forward-on-session-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md#story-display-board-server-health)
+### (S) Board App --> [Display Board Server Health](../story_tests/move-work-forward-on-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md#story-display-board-server-health)
 
 Observed: a band across the page says the cdd server is not connected and how to reconnect; a failing tool shows in a toast without that band, a server failure shows its exception line with the whole traceback behind Details, and a call still running after eight seconds says the board is still waiting on it. Scenarios moved from Display Board on 2026-11-24. Requested (2026-11-06, as the Chat Bar does): a mark with ✓ connected, ⟳ reconnecting, ✕ disconnected or ! tools missing.
 
@@ -208,7 +287,7 @@ Requested (2026-11-06, as the Chat Bar does): a panel listing MCP host, Tools, K
 
 Requested (2026-11-06, as the Chat Bar does): the board runs the installer and says installing, installed or failed.
 
-### (S) Person --> [Update Board And CDD](../story_tests/move-work-forward-on-session-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md#story-update-board-and-cdd)
+### (S) Person --> [Update Board And CDD](../story_tests/move-work-forward-on-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md#story-update-board-and-cdd)
 
 Observed (2026-11-12): Update in the header installs the Kanban app again through its generated client (`App.install`, `app.install`): npm install and build in the board's folder, then the page loads the new build; a failed install says why and how to fix it (`AppNotStarted`). It no longer gets the latest commit or re-pins cdd; `scripts/install.py --update` does that.
 
@@ -216,253 +295,253 @@ Observed (2026-11-12): Update in the header installs the Kanban app again throug
 
 The board shows the tickets and lets a person arrange what it shows. Its scenarios are in the files of its two sub-epics; its shared steps and tier specs stay in `see-work-on-session-board/`. Grouped into two sub-epics on 2026-11-24, as it had grown to ten stories.
 
-### (E) [Show Tickets On Board](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md)
+### (E) [Show Tickets On Board](../story_tests/move-work-forward-on-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md)
 
 The board opens on a project and shows every ticket and backlog item in the column its work puts it in. Grouped on 2026-11-24 from See Work On Session Board.
 
-#### (S) Person --> [Open Board](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-open-board)
+#### (S) Person --> [Open Board](../story_tests/move-work-forward-on-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-open-board)
 
 Observed: `board-page.ts` `start()` reads the board when the page opens.
 
-#### (S) Board App --> [Display Board](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-display-board)
+#### (S) Board App --> [Display Board](../story_tests/move-work-forward-on-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-display-board)
 
 Observed: Backlog, Discovery, Specification, Implementation, Hardening and Complete, with In progress and Done inside each stage; a ticket moved into Hardening was walked by hand on 2026-11-24 (Move a ticket into Hardening, its screens in `walks/hardening/`), not yet in a browser story test; the board refreshes after each cdd tool call, and a toast announces a ticket's move or review. The scenarios about the cdd server's health and the board's own install moved to Display Board Server Health and Update Board And CDD on 2026-11-24.
 
-#### (S) Board App --> [Display Backlog Items As Tickets](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-display-backlog-items-as-tickets)
+#### (S) Board App --> [Display Backlog Items As Tickets](../story_tests/move-work-forward-on-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-display-backlog-items-as-tickets)
 
 Observed: the Backlog column shows the title of each file in `.sessions/_backlog/`.
 
-#### (S) Board App --> [Display Ticket Card](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-display-ticket-card)
+#### (S) Board App --> [Display Ticket Card](../story_tests/move-work-forward-on-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-display-ticket-card)
 
 Observed: `ticket-card-view.tsx` draws the title, age and one block per enabled practice; the active ticket has a thick orange outline.
 
-#### (S) Board App --> [Place Ticket In Column](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-place-ticket-in-column)
+#### (S) Board App --> [Place Ticket In Column](../story_tests/move-work-forward-on-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md#story-place-ticket-in-column)
 
 Observed: a ticket shows in the stage of its latest move or, before any move, in the earliest stage its session shows work in; work in a later or an earlier stage moves it there, and a person's move holds until the next work (`see-work-on-session-board.story.shared.py`). Split from Display Ticket Card on 2026-11-24.
 
-### (E) [Arrange Board And Ticket Details](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md)
+### (E) [Arrange Board And Ticket Details](../story_tests/move-work-forward-on-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md)
 
 The person sizes the board, its details and its side panels, sets each stage's limit, and opens a ticket's card and details. Grouped on 2026-11-24 from See Work On Session Board.
 
-#### (S) Person --> [Arrange Board And Details](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-arrange-board-and-details)
+#### (S) Person --> [Arrange Board And Details](../story_tests/move-work-forward-on-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-arrange-board-and-details)
 
 Observed: a drag on the split bar resizes the board and details; either can take the whole page.
 
-#### (S) Board App --> [Display Ticket Details](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-display-ticket-details)
+#### (S) Board App --> [Display Ticket Details](../story_tests/move-work-forward-on-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-display-ticket-details)
 
 Observed: a press on a card shows its practices, fidelity progress and latest validation reports below the board; with none pressed, the details show the active ticket.
 
-#### (S) Person --> [Set Stage WIP Limit](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-set-stage-wip-limit)
+#### (S) Person --> [Set Stage WIP Limit](../story_tests/move-work-forward-on-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-set-stage-wip-limit)
 
 Observed: `BoardFile.set_wip_limit`, saved in `.sessions/_board.json`.
 
-#### (S) Person --> [Arrange Side Panel](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-arrange-side-panel)
+#### (S) Person --> [Arrange Side Panel](../story_tests/move-work-forward-on-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-arrange-side-panel)
 
 Observed: the report, files and help panels resize, expand one at a time and close.
 
-#### (S) Person --> [Expand Ticket From Empty Area](../story_tests/move-work-forward-on-session-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-expand-ticket-from-empty-area)
+#### (S) Person --> [Expand Ticket From Empty Area](../story_tests/move-work-forward-on-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md#story-expand-ticket-from-empty-area)
 
 Observed: one ticket's card is expanded at a time, and a press on a card's fidelity segment opens the card on that fidelity (scenarios moved from Display Ticket Details on 2026-11-24). Intended (`.sessions/_backlog/maintain-tickets-on-board.md` "click any empty area to expand ticket"): a press anywhere on a card that is not a control expands it. Built today (checked 2026-11-11): a press on a card chooses it and shows its details (`ticket-card-view.tsx:198`); only the expand mark opens the card's actions (`ticket-card-view.tsx:57`). Missing: expanding from an empty area.
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange-board-and-ticket-details.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange-board-and-ticket-details.story.ui.spec.ts`, and by the domain and server tiers.
 
 ## (E) Steer Ticket Sessions
 
 A ticket's session is opened, made active, moved and closed from the board. Its scenarios are in the files of its three sub-epics; its shared steps and tier specs stay in `steer-ticket-sessions/`. Grouped into three sub-epics on 2026-11-24, as it had grown to fifteen stories with Delete Ticket Branch.
 
-### (E) [Open Ticket Sessions](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md)
+### (E) [Open Ticket Sessions](../story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md)
 
 A person opens a ticket's session, chooses where its work goes, and reaches the ticket's chat. Grouped on 2026-11-24 from Steer Ticket Sessions.
 
-#### (S) Person --> [Open Ticket Session](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-open-ticket-session)
+#### (S) Person --> [Open Ticket Session](../story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-open-ticket-session)
 
 Observed: `Ticket.new` calls `Session.new`; a person can open the ticket on a folder of the repository.
 
-#### (S) Person --> [Choose Ticket Workpath And Roots](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-roots)
+#### (S) Person --> [Choose Ticket Workpath And Areas](../story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-areas)
 
-Observed: a person browses to the folder a ticket's work goes in, for the whole ticket or one practice, and can put a practice back on its default root (the roots dialog; `steer-ticket-sessions.story.shared.py`). Split from Open Ticket Session on 2026-11-24.
+Observed (checked 2026-11-10, as Choose Ticket Workpath And Roots): a person browses to the folder a ticket's work goes in (the areas dialog; `root-choice-view.tsx`, `steer-ticket-sessions.story.shared.py`). Split from Open Ticket Session on 2026-11-24.
+
+Requested (2026-12-14, the person: "session now has a filter property remove all roots", "3 paths - treated as editable over time by session"; CDR 0007 in harness/graph): the dialog shows the ticket's workpath and the three areas its session narrows the repository's graph to, primary area of change first, then areas impacted and areas depended on, each node by its name and path; the person asks the ticket's chat to work them out from the graph (Set up with the chat, `session.set_up_areas`), and adds or takes out a node as the work goes on (`session.add_to_area`, `session.remove_from_area`). Where each practice writes is no longer chosen per ticket: the repository's `.context/config.json` names it.
 
 #### (S) Person --> Choose Where A Backlog Item Works
 
 Observed (checked 2026-11-10): starting a backlog item opens Where <item> works, a folder browser that starts at the whole repository with Up and one button per folder; Use <folder> starts the item's session with that folder as its workpath (`root-choice-client.ts` `start`, `root-choice-view.tsx`).
 
-#### (S) Board App --> [Refuse Unusable Ticket Title](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-refuse-unusable-ticket-title)
+#### (S) Board App --> [Refuse Unusable Ticket Title](../story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-refuse-unusable-ticket-title)
 
 Observed (exploratory-testing defects gizmo-04, 05, 06): a new ticket's title that gives no name, whose name a ticket already has, or whose name is longer than 64 characters is refused, naming the title or the limit, and nothing is written for it. Split from Open Ticket Session on 2026-11-24.
 
-#### (S) Board App --> [Open Ticket Chat On Session Open](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-open-ticket-chat-on-session-open)
+#### (S) Board App --> [Open Ticket Chat On Session Open](../story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-open-ticket-chat-on-session-open)
 
 Observed (checked 2026-11-10): a press on a card points the board at the ticket's own chat (`ticket-client.tsx:184-188`), and the card's chat button opens the worktree, making it first if needed, then a new Claude chat on it through Python's `chats.open` (`Chats.open`, `harness/chat/chat.py`) (`ticket-client.tsx:196-205`, `chat-client.tsx:72-80`, `claude-link.ts`). It opens a new chat rather than the one the ticket ran in, and Activate opens none. Was: Intended (`.sessions/_backlog/suggest-the-next-step.md` "open associated chat on session open / manually"): opening a ticket's session opens the Claude Code chat it ran in. Observed today: a press on a ticket switches to its chat by hand (`chats.open`).
 
-### (E) [Activate And Move Ticket Sessions](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md)
+### (E) [Activate And Move Ticket Sessions](../story_tests/move-work-forward-on-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md)
 
 A person makes a ticket's session the active one, in its own branch and worktree, and moves the ticket from stage to stage. Grouped on 2026-11-24 from Steer Ticket Sessions.
 
-#### (S) Person --> [Activate Ticket](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-activate-ticket)
+#### (S) Person --> [Activate Ticket](../story_tests/move-work-forward-on-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-activate-ticket)
 
 Observed: Activate opens a dialog with what to do on leaving (commit, push, merge into main) and on opening (branch and worktree), then calls `board.activate`.
 
-#### (S) Board App --> [Find Ticket Branch And Worktree](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-find-ticket-branch-and-worktree)
+#### (S) Board App --> [Find Ticket Branch And Worktree](../story_tests/move-work-forward-on-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-find-ticket-branch-and-worktree)
 
 Observed: activating a ticket finds the branch and worktree its work is on when its session records none or a wrong one, says which branches could be its own rather than guess, leaves a branch named as another ticket to that ticket, and refuses to open onto a folder that is not its checkout (`Ticket.activate`; `space/repo/worktree.py`). Split from Activate Ticket on 2026-11-24.
 
-#### (S) Person --> [Move Ticket](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-move-ticket)
+#### (S) Person --> [Move Ticket](../story_tests/move-work-forward-on-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-move-ticket)
 
 Observed: the arrows or a drag move a ticket one column on (`Ticket.move_next`) or back (`Ticket.move_previous`); out of Implementation it closes into Complete, and back out of Discovery it goes to the Backlog with its work.
 
-### (E) [Close And Hand Off Ticket Sessions](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md)
+### (E) [Close And Hand Off Ticket Sessions](../story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md)
 
 A person closes a ticket's session without losing its work, deletes its branch, and hands the work on. Grouped on 2026-11-24 from Steer Ticket Sessions.
 
-#### (S) Person --> [Close Active Session](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-close-active-session)
+#### (S) Person --> [Close Active Session](../story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-close-active-session)
 
 Observed: Close asks what to do with the work, then `Ticket.close` moves the folder to `.sessions/_complete/`, so the ticket shows in Complete.
 
-#### (S) Board App --> [Protect Work When Closing Session](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-protect-work-when-closing-session)
+#### (S) Board App --> [Protect Work When Closing Session](../story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-protect-work-when-closing-session)
 
 Observed (exploratory-testing defects gizmo-14, 15, 17 and questions gizmo-11, 12): closing offers to commit a branch open in its worktree, warns that deleting a worktree without a commit loses its work, leaves what the repository's own folder holds uncommitted out of the close, keeps the ticket open when its branch does not merge into main or a program holds its worktree open, and refuses to close main. Split from Close Active Session on 2026-11-24.
 
-#### (S) Person --> [Delete Ticket Branch](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-delete-ticket-branch)
+#### (S) Person --> [Delete Ticket Branch](../story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-delete-ticket-branch)
 
 Observed (requested 2026-11-09: deleting a branch only deletes the branch, and merging is its own choice): closing a ticket can delete its branch, here and on origin, without merging it into main; the worktree that has the branch goes with it, and a branch checked out nowhere is offered for deletion with no commit or push of main (`steer-ticket-sessions.story.shared.py`; `delete_ticket_branch_story.test.py`). Put on the story map on 2026-11-24, where its scenarios already were.
 
-#### (S) Person --> [Clear Done Worktrees](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-clear-done-worktrees)
+#### (S) Person --> [Clear Done Worktrees](../story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-clear-done-worktrees)
 
 Built (2026-11-24, the person: clear away what was cleared by hand that day): `/clear-worktrees` calls `repo.clear_worktrees` (`Repo.clear_worktrees`, *WorktreeClearing* in `space/repo/worktree_clearing.py`), which removes each worktree whose work is all on main and holds nothing uncommitted, its branch kept; deletes each folder beside the main clone named as its worktrees are that git no longer lists, keeping a repository of its own; and deletes git's record of each worktree whose folder is gone, clearing read-only flags and taking the folder over when Windows refuses (*FolderDeletion*). It keeps the main clone, the worktree the call works in, every worktree whose branch has commits not on main, even when its session is closed, and every worktree holding work not committed, and answers each folder removed and kept with why. Test: `space/repo/worktree_clearing_heavy_spec.py`.
 
-#### (S) Board App --> [Display Latest Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-display-latest-handoff)
+#### (S) Board App --> [Display Latest Handoff](../story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-display-latest-handoff)
 
 Observed: `Ticket.latest_handoff`.
 
 ## (E) Maintain Tickets
 
-### (S) Person --> [Add Backlog Item](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-add-backlog-item)
+### (S) Person --> [Add Backlog Item](../story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-add-backlog-item)
 
 Observed: the + on the Backlog heading writes a title and text to one markdown file in `.sessions/_backlog/`, and refuses a title another idea's file has or one that gives its file no name.
 
-### (S) Person --> [Start Backlog Item](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-start-backlog-item)
+### (S) Person --> [Start Backlog Item](../story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-start-backlog-item)
 
 Observed: the → on a backlog card starts it as a ticket in Discovery, in the folder the Person chooses, with its idea file kept with the new ticket (`BacklogItem.start`); a ticket moved back to the Backlog comes back with its work, and an idea whose name a ticket already has is refused. Split from Add Backlog Item on 2026-11-24.
 
-### (S) Person --> [Edit Ticket Text](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-edit-ticket-text)
+### (S) Person --> [Edit Ticket Text](../story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-edit-ticket-text)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`; `harness/.context/ux/ticket-ui.drawio` "edit text in markdown file"): a double click on a card's text edits it; a session ticket's text is a markdown file in its session folder that the session's instructions refer to, so the board and the agent read the same text; the agent's half, naming the file in the system prompt, is a scenario of Add Active Ticket To System Prompt. Built today (checked 2026-11-11): starting a backlog item moves its markdown file, text and all, into the ticket's session folder (`BacklogItem.start`, `backlog_item.py:121-128`), and a backlog card shows the file's text (`backlog-item-view.tsx:62`). Missing: a ticket's card does not show its file's text, no card edits text, and the agent's context (`Ticket.agent_context`, `ticket.py:217-226`) does not name the file.
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
 
 Requested (2026-11-23); Built (2026-11-23): the link under a backlog item's text opens its file in the Files app, as a ticket's text file opens there, through main's session, since an item has no session until it starts (`BacklogItemClient.openInFiles`); it no longer opens the file in the app the computer opens markdown with, and `backlog-item.open_file` is gone.
 
-### (S) Person --> [Reorder Tickets In Column](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-reorder-tickets-in-column)
+### (S) Person --> [Reorder Tickets In Column](../story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-reorder-tickets-in-column)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`): a ticket dragged up or down within its column keeps that place. Built today (checked 2026-11-11): a drag moves a ticket between columns only; the Backlog lists its items by file name (`board.py:328`) and no column keeps a place a person chose.
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
 
-### (S) Person --> [Archive Ticket](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-archive-ticket)
+### (S) Person --> [Archive Ticket](../story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-archive-ticket)
 
 Observed as the `ticket.archive` tool (`Ticket.archive`). Intended (`.sessions/session-board/ticket-enhancements.md`): Archive on a card.
 
-### (S) Person --> [Delete Ticket](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-delete-ticket)
+### (S) Person --> [Delete Ticket](../story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-delete-ticket)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`): Delete on a card removes the ticket and its session folder. Built today (checked 2026-11-11): no delete operation on `Ticket` or `BacklogItem` (`ticket.py`, `backlog_item.py`); Archive is the nearest (`Ticket.archive`, `ticket.py:352`).
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
 
 Requested (2026-11-23, after the person deleted share-read-only-projects-in-the-board-tools-spec from `.sessions/_backlog/` by hand); Built (2026-11-23): a selected Backlog card, or a selected child row inside its parent's card, offers Delete, which after one confirmation removes the item's markdown file, or its whole folder for a parent with its children or a ticket moved back, and redraws the Backlog without it; a child's file goes alone and its parent stays (`BacklogItem.delete`, `IdeaPlace.remove`, `backlog-item-view.tsx` `DeleteItemView`). Driven by the same three tiers.
 
-### (S) Person --> [Comment On Ticket](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-comment-on-ticket)
+### (S) Person --> [Comment On Ticket](../story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-comment-on-ticket)
 
 Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a ticket's card, as on a violation in its report, offers Add comment, which sends the person's comment to the chat with the ticket and its context: its name, title, stage, text and session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`).
 
-### (S) Person --> [Tag Ticket Session](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-tag-ticket-session)
+### (S) Person --> [Tag Ticket Session](../story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-tag-ticket-session)
 
 Intended (`.sessions/_backlog/maintain-tickets-on-board.md` "tagging sessions"): a person adds tags to a ticket's session, and the card shows them. Built today (checked 2026-11-11): none; `session.json` holds no tags (`sessions.py:276`).
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/maintain-tickets/maintain-tickets.story.ui.spec.ts`, and by the domain and server tiers.
 
-### (S:system) Session --> [Keep Every Change To Session Record](../story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md#story-keep-every-change-to-session-record)
+### (S:system) Session --> [Keep Every Change To Session Record](../story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md#story-keep-every-change-to-session-record)
 
 Requested (2026-11-22, "one lock for every session.json update, so two chats or processes changing one session's record at once each keep their change"); Built (2026-11-22): every change to a ticket's `session.json` holds the file from its read to its write (`SessionRecord.update`, `JsonFile.held`), so a tag, a root, a format or a test tier two chats save at the same moment are both kept. A holder that is killed blocks nobody, and a `session.json` left half written is refused by name and left for a person to repair (`space/session/session_record_processes_heavy_spec.py`).
 
 ## (E) Organize Ticket Hierarchy
 
-### (S) Person --> [Split Ticket Into Child Tickets](../story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-split-ticket-into-child-tickets)
+### (S) Person --> [Split Ticket Into Child Tickets](../story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-split-ticket-into-child-tickets)
 
 Observed: `Ticket.new` records the parent; Split fills the prompt through `fillSplit`. Intended (`.sessions/session-board/ticket-enhancements.md`): the AI slices the ticket thinly into the child tickets it proposes.
 
-### (S) Person --> [Add Child Ticket](../story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-add-child-ticket)
+### (S) Person --> [Add Child Ticket](../story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-add-child-ticket)
 
 Built (2026-11-11): a person adds a child ticket to a parent by hand: the plus on its card opens a title field, and Enter calls `ticket.add_child` (`add-child-view.tsx`). Split still asks the chat for one child per story.
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
 
-### (S) Board App --> [Display Child Tickets In Parent](../story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-display-child-tickets-in-parent)
+### (S) Board App --> [Display Child Tickets In Parent](../story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-display-child-tickets-in-parent)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`): a parent's card holds its child tickets stacked inside it, with the parent's title small above them. The drawing (`harness/.context/ux/ticket-ui.drawio`) adds: the parent's card counts its children, and a child pulled out of it keeps a dashed row there. Built today (checked 2026-11-11): a child's card names its scope and parent, such as "story of epic" (`ticket-client.tsx:97-98`), and sits in its column like any other ticket.
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
 
-### (S) Person --> [Expand Parent Ticket](../story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-expand-parent-ticket)
+### (S) Person --> [Expand Parent Ticket](../story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-expand-parent-ticket)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`; `harness/.context/ux/ticket-ui.drawio`): a parent collapses to its own card and expands to show its children; collapsed it reads + N children, expanded - N children above the child rows.
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
 
-### (S) Person --> [Detach Child Ticket](../story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-detach-child-ticket)
+### (S) Person --> [Detach Child Ticket](../story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-detach-child-ticket)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`; `harness/.context/ux/ticket-ui.drawio` "pull out of parent; and then drag and then move like regular ticket; remembers parent"): a child pulled out of its parent becomes a ticket of its own beside it, named parent.Child, that a person drags and moves like any ticket; it still has its parent. A person pulls a child out by dragging it out of its parent (the person, 2026-11-11).
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
 
-### (S) Person --> [Reassign Ticket Parent](../story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-reassign-ticket-parent)
+### (S) Person --> [Reassign Ticket Parent](../story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-reassign-ticket-parent)
 
 Intended (`.sessions/session-board/ticket-enhancements.md` "Add a ticket as a child of a different parent" and "Make a child independent of its parent"; `harness/.context/ux/ticket-ui.drawio` "add and remove a child"): a ticket made the child of a different parent leaves its old parent, and a child taken off its parent becomes a ticket with no parent. A person drags a ticket onto another to make it that ticket's child, and Alt-drags a child out of its parent to leave it with none (the person, 2026-11-11). Both change which parent the ticket has, so they are one story. Was: Move Child Ticket To Another Parent.
 
 Built (2026-11-11): dragging a ticket onto another card makes it that ticket's child (`TicketClient.takeAsChild` calls `ticket.reassign_parent`), and dropping a Backlog item on a ticket starts it as that ticket's child (`backlog-item.start_under`); the Alt-drag out of a parent is not built yet.
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
 
-### (S) Board App --> [Place Parent At Leftmost Child Stage](../story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-place-parent-at-leftmost-child-stage)
+### (S) Board App --> [Place Parent At Leftmost Child Stage](../story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-place-parent-at-leftmost-child-stage)
 
 Intended (`harness/.context/ux/ticket-ui.drawio` "parents cant be dragged; they change stage by taking on the stage of the leftmost ticket"): a parent sits in the stage of its child furthest back on the board and moves only as its children move; a person cannot drag a parent.
 
-Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
+Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
 
-### (S) Claude Code --> [Nest Child Branch And Session](../story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-nest-child-branch-and-session)
+### (S) Claude Code --> [Nest Child Branch And Session](../story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-nest-child-branch-and-session)
 
 Intended (`.sessions/session-board/ticket-enhancements.md`): a child ticket's branch and session nest under its parent's, so the hierarchy holds in git and in `.sessions/` as on the board. Set aside in the Maybe Later increment (the person, 2026-11-11: complicated, not now).
 
 ## (E) Guide Work Through Practices On Board
 
-### (S) Board App --> [Display Fidelity Progress](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-display-fidelity-progress)
+### (S) Board App --> [Display Fidelity Progress](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-display-fidelity-progress)
 
 Observed: each fidelity on a tile shows Generate and Validate as ○ to do, … in progress or ✓ done; a fidelity whose latest validate passes is done.
 
-### (S) Person --> [Open Practice Tile](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-open-practice-tile)
+### (S) Person --> [Open Practice Tile](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-open-practice-tile)
 
 Observed: a tile opens after a short hover, closes on leaving, and a press keeps it open.
 
-### (S) Person --> [Send Next Fidelity Action](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-send-next-fidelity-action)
+### (S) Person --> [Send Next Fidelity Action](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-send-next-fidelity-action)
 
 Observed: Run next names the step that runs next and steps through generate and validate for each practice in order (`Ticket.next_fidelity`, `Ticket.next_action`), holding on fix violations until they are fixed.
 
-### (S) Person --> [Send Action To Stage Practices](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-send-action-to-stage-practices)
+### (S) Person --> [Send Action To Stage Practices](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-send-action-to-stage-practices)
 
 Observed: the stage head sends one action for every enabled practice in a stage.
 
-### (S) Person --> [Mark Ticket Done In Stage](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-mark-ticket-done-in-stage)
+### (S) Person --> [Mark Ticket Done In Stage](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-mark-ticket-done-in-stage)
 
 Observed: the arrow takes an In progress ticket to Done without crossing a column, written as a `done <stage>` session log line, and back as `in-progress <stage>`.
 
-### (S) Person --> [Open Help](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-open-help)
+### (S) Person --> [Open Help](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-open-help)
 
 Observed: `Board.help`; the ? on a tile or practice name opens the overview, guidance and rules in a side panel, with a link to the Forge page.
 
-### (S) Person --> [Choose Session And Practice Roots](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-session-and-practice-roots)
+### (S) Agent --> Work Out Session Areas From Graph
 
-Observed (checked 2026-11-10): Roots of <ticket> lists the session's root and each practice's root, marked default until a person chooses another; Change browses the folders and Use sets the session's workpath (`chooseWorkpath`) or that practice's root (`root-choice-client.ts`, `root-choice-view.tsx`).
-
-Requested (2026-11-16, "we need better instructions on session setup to scan for all relevant folders to set up roots correctly across product, tests, domain etc."): setting up or switching to a session, the agent proposes each practice's and fidelity's roots from what the ticket names and what its branch changed, digging down to the narrowest folder that holds each piece (an aggregate's folder, a package, a sub-epic's folder in story_tests), confirms them with the person, then sets them; a folder found later is added beside the roots a fidelity has (`session.set_up_roots`, `fidelity-session-output.propose_roots`).
+Requested (2026-12-14, the person: "whenever session starts it must set these values and confirm with the user! read the KG of the repo to determine before assuming"; CDR 0007 in harness/graph): opening a session, the agent finds in the repository's knowledge graph the nodes the ticket names and its branch changed, sets them as the primary area of change, works out from the graph's links the areas impacted (the nodes that link to it) and the areas depended on (the nodes it links to), shows the three areas to the person and generates nothing before they confirm or correct them; new work goes under the nodes of the primary area, in the models already there, and a node reached later is added to an area (`session.set_up_areas`, `session.work_out_areas`, `session.add_to_area`). Replaces Choose Session And Practice Roots (requested 2026-11-16), whose roots were folders.
 
 ## (E) Work Tickets In Swim Lanes
 
@@ -584,19 +663,19 @@ Intended (`.sessions/_backlog/show-board-quickly.md` cause 3): `session.json` is
 
 ### (E) Generate Fidelity Outputs On Board
 
-#### (S) Person --> [Run Chosen Formats](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-run-chosen-formats)
+#### (S) Person --> [Run Chosen Formats](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-run-chosen-formats)
 
 Observed: a tile's Run stays off on a render with nothing to render, with no chat, and on a locked ticket, and a stage's Run sends the formats picked so each fidelity writes the first it takes (`tile-client.spec.ts`; `choose_action_and_formats_story.test.py`, `run_chosen_formats_story.test.py`). Split from Choose Action And Formats on 2026-11-24.
 
-#### (S) Claude Code --> [Resolve Fidelity Output Paths](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-resolve-fidelity-output-paths)
+#### (S) Claude Code --> [Resolve Fidelity Output Paths](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-resolve-fidelity-output-paths)
 
 Observed: `Generate` and `Session.fidelity_outputs` take the outputs a fidelity declares, with the `session.json` overrides.
 
-#### (S) Person --> [Generate Fidelity Output](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-generate-fidelity-output)
+#### (S) Person --> [Generate Fidelity Output](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-generate-fidelity-output)
 
 Observed: Run sends `/actions-generate <fidelities> format=<formats>`, rendering the earlier fidelity into a new format first (`Ticket.generate_commands`); a generate line in the session log counts as Generate done.
 
-#### (S) Person --> [Render Fidelity Format](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-render-fidelity-format)
+#### (S) Person --> [Render Fidelity Format](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-render-fidelity-format)
 
 Observed: Render sends `/actions-render`.
 
@@ -614,11 +693,11 @@ Intended (`.sessions/_backlog/customize-board-workflow.md` "use sub agents toggl
 
 ### (E) Validate Fidelity Outputs On Board
 
-#### (S) Person --> [Validate Fidelity](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-validate-fidelity)
+#### (S) Person --> [Validate Fidelity](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-validate-fidelity)
 
 Observed: Validate sends `/actions-validate`; a validate line counts as done only when it names no graph-rule violations.
 
-#### (S) Claude Code --> [Save Validation Report](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-save-validation-report)
+#### (S) Claude Code --> [Save Validation Report](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-save-validation-report)
 
 Observed: `Validate` saves `.sessions/<session>/validation-reports/<practice>-<fidelity>-<date>.md` and the graph it checked beside it in `.json`.
 
@@ -626,15 +705,15 @@ Observed: `Validate` saves `.sessions/<session>/validation-reports/<practice>-<f
 
 Changed (2026-11-21, design proposal 24, approved): the board's own files panel is gone, and every board press that opened it opens the Files app on the same ticket's files, folder, or file at a line. The tabs and filters these stories describe are the Files app's (Review Files In Files App).
 
-#### (S) Person --> [List Ticket Files](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#story-list-ticket-files)
+#### (S) Person --> [List Ticket Files](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#story-list-ticket-files)
 
 Observed: `fidelity-progress.files` lists the tile's or ticket's fidelities' files; on a ticket working in the whole repository, only what its branch changed. Intended (the person, 2026-11-12, "this is a filter eg a checkbox on the file viewer at the top where tabs are; you click only changed files listed"): the list shows every file of the fidelity, and a changed-files-only check box at the top beside the tabs filters it to what the ticket's branch changed.
 
-#### (S) Person --> [Browse Ticket Files By Practice](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#story-browse-ticket-files-by-practice)
+#### (S) Person --> [Browse Ticket Files By Practice](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#story-browse-ticket-files-by-practice)
 
 Observed: the folder mode of the files panel groups the files under their folders. Requested (2026-11-12, "list a shortened form/image of each practice top to bottom on left side, filters preset when clicking files button in chat ui, user can toggle them; top has file tabs like now but colored to practice"): the practice filters sit along the top of the files panel, each by its short form (2026-11-12: "put the filter toggles on the top, it will waste less space"). Every file is a tab along the top, grouped by practice and colored in its practice's color. Opening the files from the chat bar presets the filters, which the person can toggle ("these are just filters on left; all files are shown in tabs above grouped by practice colored by practice color"). This replaces grouping by folder, and builds on the person's 2026-11-11 notes (groupings by knowledge-graph root such as practice, click to select, check box to select several).
 
-#### (S) Person --> [View Fidelity Files](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#story-view-fidelity-files)
+#### (S) Person --> [View Fidelity Files](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#story-view-fidelity-files)
 
 Observed: one tab per format the fidelity offers, generated or not; × closes one.
 
@@ -642,7 +721,7 @@ Observed: one tab per format the fidelity offers, generated or not; × closes on
 
 Intended (`.sessions/_backlog/review-work-in-board-files.md` "include ticket context file and folders with list - folder-files; separate section"): the files panel lists the ticket's own context file and folders in a section of their own.
 
-#### (S) Person --> [Open Session Files From Details](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#story-open-session-files-from-details)
+#### (S) Person --> [Open Session Files From Details](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md#story-open-session-files-from-details)
 
 Intended (`.sessions/_backlog/review-work-in-board-files.md` "session information -> link to file or folders"): each file or folder the session information names opens from where it is named. Built today (checked 2026-11-10): the details open the session folder, the stage's files and the latest handoff (`details-view.tsx:37-55`). Missing: the workpath link opens the root chooser rather than the folder. Requested (2026-11-12, "clicking on a session button when the button is in session mode eg no expand no main; opens the file view on .session/session"): pressing a ticket's session button, not main and not expanded, opens the file view on its .sessions/<session> folder.
 
@@ -652,7 +731,7 @@ Intended (`.sessions/_backlog/review-work-in-board-files.md` "session informatio
 
 Requested (2026-11-12, non-functional, "like above but for kanban board"): the CDD Kanban, like the Story UI app, follows the cdd_architecture and lern_domain_driven patterns: its backend is the MCP-generated domain objects through the TypeScript adapter, not calls of its own. The repeatable behaviour: a change the agent makes through the tools shows on the board with no copy kept in the page, and a board whose cdd server is down says so.
 
-#### (S) Agent --> [Refactor Knowledge Graph App To Web Domain Access](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/integrate-practice-content-editor-apps-on-board/integrate_practice_content_editor_apps_on_board_story.test.md#story-refactor-knowledge-graph-app-to-web-domain-access)
+#### (S) Agent --> [Refactor Knowledge Graph App To Web Domain Access](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/integrate-practice-content-editor-apps-on-board/integrate_practice_content_editor_apps_on_board_story.test.md#story-refactor-knowledge-graph-app-to-web-domain-access)
 
 Observed (checked 2026-11-10; commit 23e3d037e): `GraphClient extends GraphClientGenerated` (`harness/graph/app/graph/GraphClient.ts:1-6`), with `GraphApi implements CddApi` as transport and the server mounting the generated `graphRoutes` (`server.ts:8,50`). Was: Requested (2026-11-06, non-functional): the Graph app reaches the CDD domain through the TypeScript language adapter generated by the cdd_architecture pattern, instead of its own calls.
 
@@ -691,6 +770,16 @@ Built (2026-11-18), not seen (the person: "When the plugin starts in a chat, run
 #### (S) Chat Bar --> [Say Why App Did Not Open](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-say-why-app-did-not-open)
 
 Observed: when the Graph app's start script fails, the chat has no browser pane, or the app's page does not load in the pane, nothing opens elsewhere and the Person is told why, naming the failing script and its log or in the pane's own words (`health/open-app-client.ts`). Split from Open App From Health Panel on 2026-11-24.
+
+#### (S) Chat Bar --> Show Failure Icon In Status Row
+
+Requested (2026-12-08, "errors display a red, yellow, or green icon (use an app icon) whenever an error comes to the dashboard; hover shows what is being displayed"): a failure the chat bar shows (`FailureClient`, `error-display/failure-client.ts`) appears as one icon in the status row beside the app icons, red while it is raised, yellow while the chat reports it fixing, green once the chat reports it fixed, reload or reinstall. Hovering the icon shows the failure's words, as hovering an app icon shows its state. Today the failure shows as a full red line above the bar (`FailureView`).
+
+#### (S) Person --> Open Failure From Its Icon
+
+Requested (2026-12-08, "clicking shows the message"): pressing the failure icon opens the failure's whole message above the bar, with its context, the stage of its fix and its root cause, Fix and ✕, as the failure line shows them today; pressing it again closes the message.
+
+Requested (2026-12-10, design canvas comment 4d62228c): the failure's words become the failure icon's tooltip, and pressing the icon opens the failure list to its right instead of one message: one column, as the validation report lists its findings, the newest failure on top, each row one failure with its status, and a failure not yet sent can be sent to the chat from its row.
 
 ### (E) Keep CDD Version Current In Chat Bar
 
@@ -747,15 +836,6 @@ From the chat bar's own map (harness/chat-ui/.context/story-map.md, folded in 20
 
 From the chat bar's own map, folded in 2026-11-16. Mirrors Choose Action And Formats, without formats: the ▾ picker offers generate, validate, review, iterate, sketch, render and document (CDR "Action button and ▾ picker"); selecting another fidelity drops the picked action. Its story test was removed with the chat bar's stubbed tests (8c56ab052).
 
-### (S) Person --> Move Session To Previous Stage
-
-Requested (2026-11-06, as the CDD Kanban does): the chat bar moves the session back a stage through `ticket.move_previous`.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: the server moves a ticket back (`Ticket.move_previous`, specs in `kanban_tools_spec.py`).
-- Missing: a back control on the chat bar, which calls only `ticket.move_next`.
-
 ### (S) Person --> Mark Session Done In Stage
 
 Requested (2026-11-06, as the CDD Kanban does): the chat bar marks the active session Done in its stage and back to In progress.
@@ -775,11 +855,11 @@ What a session works with, chosen from the chat bar: its practices, its folders,
 
 ### (S) Person --> Choose Session Folders From Chat Bar
 
-Requested (2026-11-10, "new session or session where folders aren't set on switch --> probably one dialog box, eg expand above chat bar"): when the chat bar creates a session that does not come from a backlog item, or switches to a session whose workpath and practice roots are not set, one dialog opens above the chat bar to choose the workpath and each practice's root, as the board's Choose Where A Backlog Item Works and Choose Session And Practice Roots do.
+Requested (2026-11-10, "new session or session where folders aren't set on switch --> probably one dialog box, eg expand above chat bar"): when the chat bar creates a session that does not come from a backlog item, or switches to a session whose workpath is not set, one dialog opens above the chat bar to choose the workpath, then to set up the session's three areas with the chat, as the board's Choose Where A Backlog Item Works and Choose Ticket Workpath And Areas do.
 
-**Partly built** (checked 2026-12-06):
+**Partly built** (checked 2026-12-15):
 
-- Built: the server sets the workpath and practice roots (`session.set_up_roots`, `session.choose_workpath`); the chat bar reads the workpath.
+- Built: the server sets the workpath and the areas (`session.choose_workpath`, `session.set_up_areas`); the chat bar reads the workpath.
 - Missing: a chat bar dialog to choose them.
 
 ### (S) Person --> [Choose Graph Overlays](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-graph-overlays)
@@ -817,7 +897,7 @@ Requested (2026-11-11, "doesnt result in LERN being passed in as a param? should
 
 #### (S) Person --> List Session Files, View Session Files
 
-Moved (2026-11-15) to [Review Generated Work In File Viewer](#e-review-generated-work-in-file-viewer) as Open Stage Files From Chat Bar, Open Session Folder From Chat Bar and List Files The Link Names: the chat bar's files button and session name open the Files app beside the chat, no longer a tab per file in the chat bar.
+Moved (2026-11-15) to [Open Files In Files App](#e-open-files-in-files-app) as Open Stage Files From Chat Bar, Open Session Folder From Chat Bar and List Files The Link Names: the chat bar's files button and session name open the Files app beside the chat, no longer a tab per file in the chat bar.
 
 #### (S) Person --> Fix Violations From Chat Bar
 
@@ -1127,6 +1207,52 @@ Observed: Generate adds each chosen overlay's shared rules on top of the practic
 
 Observed: Validate judges the work against the overlaid patterns' shared rules too, for content paths name the patterns the work was generated with, and the graph adds each overlay's rules to the node types it names (`cdd_guidance/actions/validate/validate.py`, `practice_rules_registry.py` `pattern_rules_for_practice`). Requested (2026-11-14, "validate with overlay rules"): only the overlays that decorate the fidelity being validated are judged.
 
+### (E) Hold Work To Performance Targets
+
+The Performance overlay (`cdd_guidance/practices/performance/`) is a practice supplement that puts speed and memory targets and measured facts on nodes other practices own: epics, stories and scenarios (most targets in a scenario's Then step), modules, classes and operations. It uses `harness/metrics`; no pattern holds performance knowledge, and Stories itself does not use metrics.
+
+#### (S) Agent --> [Name Performance Target Where Risk Is Real](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-name-performance-target-where-risk-is-real)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Discovery the agent names a speed or memory target on an epic or story only where the source shows a real risk, such as a story rename that took 2.8 s, never a blanket target on every node.
+
+#### (S) Agent --> [Put Target Figure In Scenario Then Step](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-put-target-figure-in-scenario-then-step)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Specification a target is a figure in the scenario's Then step, written `(target: speed at most 0.3 s on dataset cdd-story-map)`, and the Performance overlay reads it onto the step's node with its type, limit, unit and dataset.
+
+#### (S:system) Validate --> [Refuse Target Without Dataset](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-refuse-target-without-dataset)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a speed or memory target that names no dataset is reported by `target-names-its-dataset`, because a figure means nothing without the data it was taken on.
+
+#### (S:system) Heavy Budget Test --> [Record Speed Fact On Each Commit](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-record-speed-fact-on-each-commit)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Implementation each target has a heavy budget test that times what the target names and records one measured fact for the node on the current commit, naming the product and the dataset (`harness/metrics` `Measurements`), so the figure is compared across commits.
+
+#### (S:system) Validate --> [Report Target Without Budget Test](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-report-target-without-budget-test)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a target with no measured fact recorded for its node and type is reported by `target-has-budget-test`.
+
+#### (S:system) Validate --> [Refuse Target Raised Without Person](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-refuse-target-raised-without-person)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a target looser than the one the last fact was measured against, with no person's word recorded for raising it, is reported by `budget-raised-only-by-person`, because a budget raised to make a test pass hides the slowdown it was set to catch.
+
+### (E) Find And Fix Performance Misses
+
+#### (S) Agent --> [Trace Missed Scenario Target To Operations](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/find_and_fix_performance_misses_story.test.md#story-trace-missed-scenario-target-to-operations)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): when a scenario misses its target the overlay lists the operations its steps call, followed through the graph's links from step to operation, so a profile is taken of those and nothing else.
+
+#### (S) Agent --> [Set Operation Target From Fixed Figure](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/find_and_fix_performance_misses_story.test.md#story-set-operation-target-from-fixed-figure)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a profile names the bottleneck operation, a measured fact is recorded on it, and once it is fixed a target is set on it from the fixed figure, with a heavy budget test; an optimisation names the profile it acted on (`optimisation-cites-profile`). No operation gets a default target.
+
+#### (S) Agent --> [Profile Release On Throwaway Copy](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/find_and_fix_performance_misses_story.test.md#story-profile-release-on-throwaway-copy)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Hardening the agent profiles the release in full by sampling a throwaway copy of the server, never a live one, and records what each measure times (`measure-says-what-it-times`).
+
+#### (S) Agent --> [Measure Memory Growth Over Many Edits](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/find_and_fix_performance_misses_story.test.md#story-measure-memory-growth-over-many-edits)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Hardening the agent runs many edits against a throwaway copy and records the memory grown as a measured fact, as the graph worker grew 84 MB over 20 edits before its fix and 6 MB after.
+
 ## (E) Inject Guidance Into Chat Lifecycle
 
 Hooks run Python at named Cursor events, so CDD can act at key moments of a chat without anyone calling a tool. Cursor starts `harness/hooks/hook_daemon.py` for each event, which runs every enabled hook for that event and returns one merged answer. The Claude install registers no hooks; in Claude Code, the cdd-board mod does this work (Move Work Forward From Chat Bar).
@@ -1150,6 +1276,584 @@ Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/p
 ### (S) Cursor --> Log Prompts And Tool Calls
 
 Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
+
+# (E) Interact With Generated Content Using Guidance Panel
+
+The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).
+
+The panel gathers the operations every UI shared, each written once: choosing the session, filtering every open pane by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and turning the other panes on and off. A choice made in the panel updates what every open pane shows: a change notifies each pane, which reads the state again from CDD, so nothing is sent between panes but the notice (2026-12-07, "messaging across should be a simple notify on change").
+
+## (E) Work In A Session
+
+### (S) Person --> Create Session
+
+Requested (2026-12-07, "create also like the chat ui does").
+
+Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> [Choose Session Workpath And Areas](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-choose-session-workpath-and-areas)
+
+Requested (2026-12-10, design canvas comment, "specifying the session root and session practice roots ... move scenarios and UI to here"; changed on 2026-12-14 by the person: "session now has a filter property remove all roots", CDR 0007 in harness/graph): the guidance panel chooses the folder the open session works in, its workpath, and the three areas its session narrows the knowledge graph to, primary area of change first, then areas impacted and areas depended on, as the CDD Kanban's areas dialog does today (`space/kanban/app/src/kanban/ticket/root-choice-view.tsx`, `areas-view.tsx`), and opens that dialog when a session is created, or switched to, with its areas not set. Where each practice writes is no session's choice: the repository's `.context/config.json` names it. Brings into the panel [Choose Ticket Workpath And Areas](../story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-areas), [Work Out Session Areas From Graph](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-work-out-session-areas-from-graph) and Choose Session Folders From Chat Bar.
+
+### (S) Person --> Select Session Branch And Worktree
+
+Requested (2026-12-07, "displays session, branch, work tree"): the panel names the open session, its branch and its worktree, as the Files app's head does today (`abd-cdd-graph-fixes · graph-fixes · C:\dev\abd-cdd-graph-fixes`).
+
+Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-switch-session)
+
+Requested (2026-12-07, "change, select ... like the chat ui does").
+
+Replaces [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Hand Off Session
+
+Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-restrict-actions-to-active-session)
+
+Requested (2026-12-07, the chat bar's Active session only).
+
+Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> [List Session Files](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md)
+
+## (E) Track And Sync Changes In Git
+
+Requested (2026-12-09, Increment 3 sketch, "track the change in git; paths to context files, chat id and line number; cdd tools used; that way later on an agent can analyze, its easy to revert a change"): every accepted pass, action or correction is one commit whose trailers name its chats, tools, action, changed line ranges and the correction it makes (`Session.commit_pass`, *ChangeRecord*, `space/repo`). Git is the one record of change; corrections are kept there and no longer in `corrections.log`. 
+
+### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py)
+
+Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch. Commit Work is folded in (the person, 2026-12-10, "commit also pushes: use push instead"): the panel has Push, which commits with a message and pushes, on every session, main included; its scenarios hold the old Commit button's. Requested (2026-12-10): a choice of when work is pushed, manually (the Push button, the default), every turn, on acceptance of a pass, or on session close.
+
+### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py)
+
+Observed (2026-11-14): the ⇪ icon after ⤴, "push & merge to origin/main", asks "Push <session> and merge it to origin/main?", and yes calls `repo.push_to_main` (`Repo.push_to_main`) for the folder the chat works in, whichever repository holds it: the checkout commits its work on its branch and pushes the branch, the main clone merges that branch into the repository's default branch (`Branch.merge_into_default`; `Repo.default_branch` is the branch origin's HEAD names, else main or master), pushes it, and goes back to the branch it had. On main itself it commits and pushes main. The version is not raised; `/version` does that when the person chooses. `repo.merge_to_main` does the same without pushing, for an agent; the chat bar has no button for it (2026-11-14: "we only need the other button").
+
+### (S) Person --> Pull Latest
+
+Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Pull button pulls the latest commits into the active session's checkout (`Repo.pull` in `space/repo/repo.py`).
+
+### (S) Person --> Record Accepted Pass Changes In Its Commit 
+
+Requested (2026-12-09): accepting a pass commits the files its tool calls and node edits wrote since the last commit, with `Cdd-Chat`, `Cdd-Tool` and `Cdd-Change` trailers, so the pass can be read back or reverted whole. 
+
+### (S) Person --> Record Action Changes In Its Commit 
+
+Requested (2026-12-09, "needs to work for generate and other actions that aren't multi turn"): a single-turn action's pass is committed with its `Cdd-Action` trailer when the next action starts. 
+
+### (S) Person --> Record Correction In Its Own Commit 
+
+Requested (2026-12-09, "for when I say hey don't do that; do this"): the pass as it was is committed, then the correction as the next commit with `Cdd-Correction` and `Cdd-Corrects` trailers, so either reverts on its own. 
+
+Replaces [Offer Correction Log Entry](../story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/capture-session-knowledge/capture_session_knowledge_story.test.md#story-offer-correction-log-entry) (2026-12-09, "why do we need a correction log if we are putting it in git"). 
+
+### (S) Person --> [View Changes In Panel](../story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-panel)
+
+Requested (2026-12-10, canvas comment 8349d919): the guidance panel shows how many files the session changed since its last commit, as the Files app's This session button does today, and pressing it filters every open pane to the changes.
+
+### (S) Person --> [View Changes In Every UI](../story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-every-ui)
+
+Requested (2026-12-10, canvas comment 8349d919, "ALL viewers now need to show changes"): every pane marks what changed since the last commit, as the Files app does today: the File Explorer shows a changed file and the folders above it in orange, the Content Viewer marks each changed line with a bar on its left, and the Story UI, the Story Explorer and the Knowledge Graph app mark each changed node.
+
+### (S) Person --> [Push Change On Accept](../story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md#story-push-change-on-accept)
+
+Requested (2026-12-10, canvas comment 8349d919): accepting a change commits and pushes it, so it stops showing as changed in every pane and the repository holds it; there is no commit panel.
+
+## (E) Filter All UIs By Stage And Fidelity
+
+### (S) Person --> Toggle Stages
+
+Requested (2026-12-07, "toggle stages (select multiple if desired)"): one stage or several at once.
+
+Replaces [Display Stage Strip](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-stage-strip), Display Stage Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Toggle Fidelities
+
+Replaces Select Fidelity, Select Several Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Show Only Chosen Stages And Fidelities In Every Open UI
+
+Replaces the per-app filters (2026-12-06): Filter Files By Format In Files App, Toggle Practice In Files App, Keep Chat Bar Practices In Sync, Show Stages In Files App And Chat Bar, Filter Graph Like The File List, Filter Graph By Node Type And Connector In Files App, and the Graph App filters Filter By Practice, Filter By Node Type, Filter By Connector, Select All Or No Filter Choices.
+
+## (E) Filter All UIs By Practice And Pattern
+
+### (S) Person --> Toggle Practices And Patterns
+
+Requested (2026-12-07, "toggle practices ... but patterns need to be included"): the patterns, such as LERN and MERN, toggle beside the practices.
+
+Replaces [Choose Session Practices](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md#story-toggle-practices-and-patterns), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Show Only Chosen Practices And Patterns In Every Open UI
+
+## (E) Filter All UIs By Format
+
+### (S) Person --> Toggle Formats
+
+Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.
+
+Replaces Choose Format, [Choose Action And Formats](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-choose-action-and-formats), Pick Whiteboard Format Chip; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Chat Bar --> [Keep Chosen Formats Across Actions](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/filter_all_uis_by_format_story.test.md#story-keep-chosen-formats-across-actions)
+
+Requested (2026-11-06, "have format saved across actions in fidelity"): the formats picked for a fidelity stay picked when the person switches between generate, render, sketch, iterate, document and fix, so each action writes the same formats without picking them again. Built (2026-11-23): the formats picked for a fidelity are saved on its session (`guidance_selection.py` `select`), and the chat bar and the board show those same chips for every action (`format-choices-client.ts`). Generate, iterate, sketch, render and document each take them (`@on_stage(..., TAKES_FORMATS)`), so every one of their commands names the same `format=` (`GuidanceSelection.commands_on`; `session_spec.py` "should name the same chosen formats for sketch, iterate and document as for generate", `action_catalogue_spec.py`). Fix is not an action on a fidelity's stage, so it has no command of its own to name formats in; validate reads the files in the formats they already have.
+
+### (S) Person --> Show Only Chosen Formats In Every Open UI
+
+## (E) Filter All UIs By Rules And Violations
+
+### (S) Person --> Toggle Rules And Violations
+
+Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window.
+
+Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/toggle_rules_and_violations_story.test.md#story-toggle-rules-and-violations); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Count Violations
+
+Replaces [Count Session Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Count Fidelity Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Display Violations Band](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Open Violations Window
+
+Requested (2026-12-07, "show violations pane"): opens the violations window of Review Violations In A Violations Window.
+
+Replaces Open Validation Report From Violation Count; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+## (E) Comment On Any Window
+
+Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
+
+### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-node-or-edge-in-any-window)
+
+Was Add Comment To File Selection; replaces Comment On A Story Card and Comment On A Story In Story UI (2026-12-06).
+
+Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
+
+### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-edit-and-delete-comment-on-node-or-edge)
+
+Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
+
+### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-send-comments-to-chat-as-draft)
+
+Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
+
+### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-comment-processed)
+
+Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
+
+### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-comments)
+
+Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
+
+### (S) Files App --> [Show Changed File After Comment](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-show-changed-file-after-comment)
+
+Built: when a comment on the open file is processed, the page shows the file as the chat changed it.
+
+### (S) Files App --> [Show AI Changes As Diff](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-show-ai-changes-as-diff)
+
+Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
+
+### (S) Person --> Keep A Node Comment When Its Lines Move 
+
+Requested (2026-12-09, Increment 3 sketch, "shouldn't FileComment be part of an AI chat / Comments module and not specific to content viewer"): a comment on a node is kept on the node by its path (*NodeComment*, `space/session/comments`), so it sits on the node's lines wherever they move, and every pane shows it on that node. 
+
+### (S) Person --> Comment On Lines Of A Plain File 
+
+Requested (2026-12-09): a file no practice reads takes a comment on its lines (*LinesComment*). 
+
+## (E) Manage Comments And Reviews
+
+Requested (2026-12-11, card 3cc47c7d0ff3, "better comment and review management ... integrate with current comment that's part of story map"): a comment made on any pane becomes a card on the chat's prompt queue, every node shows how far the cards about it have got, and the person accepts reviews and answers decisions in one right panel. It carries on from Comment On Any Window, whose stories write, send and clear the comments themselves: these stories take a sent comment from the chat to done.
+
+### (E) Queue Comments As Cards
+
+A comment sent from any pane is resolved to the node it is on and goes onto the chat's prompt queue as a card, which the lead gives to a robot when robots are on.
+
+#### (S) Comments --> Resolve Comment To Its Node
+
+Requested (2026-12-11, "system determines the node and its details (practice, level, name, fidelity, format etc)"): a comment made on any pane, such as the Knowledge Graph app, the Content Viewer, the Story UI or the Story Explorer, is resolved to the node it sits on by the node's path, and carries the node's practice, its level (such as epic, story, scenario or class), its name, its fidelity and the format the comment was made in.
+
+Observed: a design canvas comment is resolved to its node by the path its story explorer row writes (`render.answer_board_comment`, `RowAnchor`, commit 36bb960b0). A *NodeComment* keeps a comment by the path to its node (`space/session/comments`, designed in `comments-model.md`, not built).
+
+#### (S) Prompt Queue --> Queue Sent Comment As Card
+
+Requested (2026-12-11, "chat picks it up, goes into our queue system"; "the card and the draft are effectively the same thing: if the queue is on we want a card, if it's off it's a draft"): with the chat's prompt queue on, a comment sent to the chat goes onto the queue as a card holding the comment's words and its node's details, so it is worked, followed and reviewed like every other card; with the queue off, the comment lands in the chat's prompt box as a draft, as it does today.
+
+Observed: a sent comment lands in the chat's prompt box as a draft (Send Comments To Chat As Draft, `file-comments.send`), and a message the person sends while a card is worked is filed under that card (Add Interruption To Working Prompt).
+
+#### (S) Lead --> Triage Comment Card To Robot
+
+Requested (2026-12-11, "if bots enabled then leader triages it to the correct bot"; "you triage to a new bot or the lead"): with sub-agent mode on, the lead chat gives each comment card to the robot whose theme covers the comment's node (`item.assign`, the theme set with `bot.set_theme`); when no robot's theme covers it, the lead gives the card to a new robot or keeps it itself. With sub-agent mode off, the card stays on the chat's own queue.
+
+Observed: the cdd server keeps the robot each card is given (Assign Queued Prompt To Robot).
+
+### (E) Show Queued Work On Each Node
+
+Every node a pane draws shows how far the cards about it have got, lists them on hover and opens them in the right panel on a click.
+
+#### (S) Person --> See Queue Stage Counts On Node
+
+Requested (2026-12-11, "progress of triage, backlog, in progress, done shows up as (#) (#) beside the node ... top left hand corner of the representation"): every node a pane draws shows in its top left corner how many cards about it stand in each queue stage, triage, backlog, in progress and done, so the person sees which nodes have work waiting without opening the queue.
+
+#### (S) Person --> List Queued Cards Of Node On Hover
+
+Requested (2026-12-11, "hover tool tip list of items queued"): hovering a node's stage counts shows a tooltip listing the cards about that node, each by its title.
+
+#### (S) Person --> Open Queued Cards Of Node In Right Panel
+
+Requested (2026-12-11, "click to get a right panel"): clicking a node's stage counts opens the right panel on the cards about that node.
+
+#### (S) Pane --> Draw Node Status Through Common View Methods
+
+Requested (2026-12-11, "nodes not only render node data, their views all have to implement a few common abstract methods, eg display change status, display if changed (the change tracking stuff)"): every node view of every pane draws a node's status through the same few methods, its queue stage counts and whether it changed since the last commit among them, so every pane marks queued work and changes the same way and a new pane gets both by implementing those methods. View Changes In Every UI asks every pane to mark what changed; this story has them all do it through one set of methods.
+
+### (E) Accept Reviews And Decide In Right Panel
+
+The right panel is a real UI over the prompt queue, not the queue page: it shows the queued cards, and the person accepts reviews and answers decisions in it. It manages no robots and no cards: adding, moving, removing and assigning cards stay in the queue band (2026-12-11, "limited to accepting reviews and making decisions, no bot management or items management").
+
+#### (S) Person --> Open Reports In One Right Panel
+
+Requested (2026-12-11, "all info and report goes into the same layout column right of panel, whole length of UI, same as violations, error fixes"): the right panel is one column at the right of the page, running its whole height under the guidance panel, where the violations report, the error list and the queued cards all open.
+
+Observed: the board opens the violations report in a side panel of its own (Open Validation Report, `fidelity-progress.report`), the Files app keeps its own violations panel (`ViolationsPanelView`), and the error icon is asked to expand a list of every error (List Every Error From Error Icon).
+
+#### (S) Person --> List Queued Cards By Robot In Right Panel
+
+Requested (2026-12-11, "shows list of items queued by bot if bots, similar / identical to the html report, but it's a real UI"): the right panel lists the cards under their robots, each with its steps and the decisions waiting on the person, as the queue page draws them, and as one list when sub-agent mode is off.
+
+Observed: `/display-queue` writes the queue as one HTML page (*QueuePage*, `tools/prompt_queue/queue_page.html`), whose buttons copy the tool call they stand for for the person to paste into the chat.
+
+#### (S) Person --> Accept Review In Right Panel
+
+Requested (2026-12-11, "limited to accepting reviews and making decisions"): the person accepts a [human review] step or a [review summary] from the right panel, and it is ticked on its card as the queue band's tick does it.
+
+Observed: only the person's tick from the band marks a [human review] step done (`item-step.review_done`, Stop At Human Step).
+
+#### (S) Person --> Answer Decision In Right Panel
+
+Requested (2026-12-11, "limited to accepting reviews and making decisions"): the person types an answer to a waiting decision in the right panel; it is kept on the card, an answer to a review that is not an approval sends the card back for further work, and the answer goes to the card's robot, as an answer typed in the queue band does.
+
+Observed: the band keeps the answer on the card with its date, takes it off the waiting decisions, and sends it straight to the sub-agent of the card's robot, or to the lead when the robot has none (`sendAnswer` in `tools/prompt_queue/hooks/queue/prompt-queue.ts`).
+
+#### (S) Right Panel --> Keep Right Panel Up To Date
+
+Requested (2026-12-11, "just stays up to date as the UIs"): the right panel and every node's stage counts follow the queue: a card queued, given to a robot, moved on a step or done, and a decision raised or answered in the band, shows without a reload.
+
+Observed: every pane is told once when the Session's version moves, and reads what it shows again (Notify Panes Of Change, `Session.after`).
+
+## (E) Drive Child Windows From A Parent
+
+The person names one pane as the parent; navigating the parent navigates or filters every child pane, whatever kind it is (2026-12-06). The guidance panel holds the controls: each pane's parent button and sync switch, and Sync all (2026-12-07, "panel needs active pane, parent type button to control sync, as well as sync all panes").
+
+### (S) Person --> Enable Or Disable Synchronization Across UIs
+
+Each pane's sync switch in the panel: on, the pane follows the parent; off, it keeps what it shows.
+
+### (S) Person --> Select Parent UI To Drive Synchronization
+
+The parent button on a pane in the panel makes it the parent; the parent is marked, and only one pane is the parent at a time.
+
+Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar Selection In Files App, Filter Graph To Ticket Scope, Filter Graph To Ticket Practices, Show Board's Active Ticket In Graph, Load Session Folders In Graph, Follow Last Activated Session, Show Board's Active Ticket In Story UI.
+
+### (S) Person --> Sync All Panes With Parent
+
+Sync all in the panel turns sync on for every open pane at once, so each follows the parent.
+
+### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI
+
+### (S) Person --> Filter Other Practice Node Children To Items Linked To Parent UI Selected Node
+
+### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views
+
+### (S) Person --> Drive The Design Canvas From Another Pane 
+
+Requested (2026-12-09, Increment 3 sketch): with the UX Mockup pane synced, selecting a scenario in the parent moves the canvas to the screen that shows it, playing that scenario (*UxMockupView*, the scenario's `shownOn` edge). 
+
+### (S) Person --> Select A Node From A Design Canvas Screen 
+
+Requested (2026-12-09, "and intercepts vice versa for traversal"): with the UX Mockup pane the parent, a screen opened on the canvas selects its node for the other panes (`Pane.select`, `Session.select`). 
+
+## (E) Send Work To Chat
+
+### (S) Person --> Choose Chat For Messages
+
+Requested (2026-12-07, the chat bar's Chat picker): the chat every message, fix and comment from any window goes to.
+
+### (S) Person --> Send To Chat Directly Or To Prompt First
+
+Requested (2026-12-07, "send chat messages to user first (same as toggle fixes)"): with Send fixes directly off, every message a window sends to the chat, a fix or not, waits in the chat's prompt for the person to edit and send; on, it is sent. Today the switch is the repository's one setting in the Files app's head and the CDD Kanban's, and covers fixes and comments only (`space/session/fix_sending.py` *FixSending*).
+
+Replaces Fill Prompt With Fidelity Action, [Send Tile Action To Chat](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-send-tile-action-to-chat); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md#story-add-file-or-selection-to-chat-context)
+
+Requested (2026-11-15, "on right click of file we also need an add to context option; same with selected text in file viewer; adds to chat context like Claude functionality does in file viewer"). Intended: Add to context, in the right-click menu of a file in the file bar and, beside Add comment, of lines selected in the source view, attaches the file by its path from the session's root, or the path, line range and selected text, to the chat that opened the Files app. As Claude's own file viewer does, it goes with the chat's next prompt rather than being sent on its own. One mechanic, so a file and a selection are two scenarios of this story.
+
+Built (2026-11-15): Add to context on a file's or folder's right-click menu in the file bar, and beside Add comment on the source view's right-click menu for selected lines, calls `session.add_to_chat_context` (`Session.add_to_chat_context`), which queues a fill for the chat that opened the Files app: `@path ` for a whole file, the path, the range and each line quoted (`Range.context`) for a selection. A chat not connected refuses it, and the page says so in a toast.
+
+## (E) Show And Fix Errors
+
+### (S) Person --> Display Error In Every UI
+
+Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): an error in any window shows the same way, with Fix and Send to chat, and is fixed by the chat on its own when Send fixes directly is on.
+
+Replaces Copy Load Failure For Agent; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> List Every Error From Error Icon
+
+Requested (2026-12-10, "display error like chat ui: red raised, yellow to chat, green fixed, but it should expand to see list of all"): the error icon shows every window's errors the way the chat bar's failure icon does (Show Failure Icon In Status Row), red while an error is raised, yellow once it is sent to the chat, green once it is fixed; pressing it expands a list of every error, each with its colour, its words and its window, where the chat bar's icon opens only the one failure (Open Failure From Its Icon).
+
+### (S) Person --> Send Error To Chat To Fix
+
+Replaces [Send Failure To Be Fixed](../story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send_error_to_chat_to_fix_story.test.md#story-send-error-to-chat-to-fix), [Debug A Failure From Chat Bar](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-debug-a-failure-from-chat-bar), Report Refused Story Map Edit To Chat; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Fix Error Automatically In Chat
+
+Requested (2026-12-10, "send fixes on should be configured by exception type ... part of that is sent right away or not; default is off"): an error whose type's healing instructions have send right away on is sent to the chosen chat as soon as it is raised, with the common healing instructions and those of its type; an error of any other type waits for the Person.
+
+### (S) Person --> Define Common Healing Instructions
+
+Requested (2026-12-10, "Define Common Healing Instructions: when any error happens, do these instructions; saved in the cdd repo .cdd/"): the Person writes the instructions the chat follows to heal any error, and they are kept in the repository's `.cdd/` folder, beside the robot briefs, so every chat on the repository heals errors the same way.
+
+### (S) Person --> Define Error Specific Healing Instructions
+
+Requested (2026-12-10, "Define Error Specific Healing Instructions: same place but an entry by exception / error type"): the Person writes instructions for one kind of error, named by its exception or error type, kept in `.cdd/` beside the common ones; an error of that type is healed with its own instructions as well as the common ones. Each entry also says whether its instructions add to the common ones or replace them, add until the Person changes it, and whether an error of that type is sent to the chat right away, off until the Person turns it on (2026-12-10).
+
+### (S) Person --> Heal Errors With Healing Instructions
+
+Requested (2026-12-10, "Heal Error: run the instruction on all errors, any error"): the Person heals one error from its line in the error list, or every error at once, and the chat is sent each error with the common healing instructions and those of its type. Fix Error Automatically In Chat sends the same, unasked, for an error whose type is set to send right away.
+
+## (E) Open UIs And Keep CDD Running
+
+### (S) Person --> Open Any UI
+
+Requested (2026-12-07, "displays all UIs"): the panel offers every window, as the chat bar's Graph button and the Files app's practice buttons do.
+
+Replaces Open Board From Chat, [Open App From Health Panel](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-from-health-panel), Open Editor App From App Status Row, [Open App On The Chat's Session And Lane](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-on-the-chats-session-and-lane), [Open Story UI On Ticket Scope](../story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md#story-open-any-ui), Open Stories File In Story UI Editor, [Invoke Story Explorer In Session Context](../story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md#story-open-any-ui), [Invoke Claude Design Story Explorer From Chat Bar](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-invoke-claude-design-story-explorer-from-chat-bar); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Reconnect And Restart CDD
+
+Replaces [Reconnect CDD Server](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-reconnect-cdd-server), Restart Parts From Chat Bar, Reconnect CDD Server From Board, Reload Everything With One Button; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Update CDD
+
+Requested (2026-12-07, the chat bar's Update).
+
+Replaces Update CDD From Chat Bar, Display CDD Version Badge; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+## (E) Arrange Panes
+
+Every UI is a pane under the guidance panel; the person chooses which panes show and lays them out (2026-12-07).
+
+### (E) Show Every UI As A Pane
+
+Each UI is a pane below the guidance panel, housed in its own app and drawn without its own top bar, the session picker and filters each app shows when it is opened on its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
+
+#### (S) Person --> Put Guidance Panel On Chat Bar
+
+#### (S) Person --> Show Board As Pane
+
+#### (S) Person --> Show Story UI As Pane
+
+#### (S) Person --> Show File Explorer And Content Viewer As Panes
+
+#### (S) Person --> Show Story Explorer As Pane
+
+The Story Explorer is a pane as well as a page of the rendered design canvas: one wrapper, the *StoryExplorerWindow*, puts it under the panel and keeps it in step with the other panes, and the canvas draws the same explorer (2026-12-07, "the mockup needs a component to wrap the syncing and orchestration with other views so the story explorer is also a UI, not a rendered design canvas").
+
+#### (S) Person --> Show KG App As Pane
+
+#### (S) Person --> Show Design Canvas As A Pane 
+
+Requested (2026-12-09, Increment 3 sketch, "we should have a ux-mockup panel that basically is a frame to the design canvas that interprets node sync calls into the javascript required to change the ux panel, and intercepts vice versa"): the UX Mockup pane frames the design canvas under the guidance panel (*UxMockupView*); a canvas that can be generated to sync without the frame is better still. 
+
+#### (S:technical) Guidance Panel --> Refactor Every Window Head Onto The Guidance Panel
+
+Requested (2026-12-07, "a reskin and integration of board/story UI, file explorer top panels; applicable to ALL UIs"): the CDD Kanban, the Story UI, the File Explorer and the Story Explorer drop their heads, and the guidance panel above them draws what they drew, its components shaped like the generated type-safe classes over the Python they call (cdd-architecture pattern), in the same package folders.
+
+#### (S:technical) Guidance Panel --> Refactor Error Display And Fixes Into One Errors Package
+
+Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): one package of the guidance panel shows an error, sends its fix and lets the chat fix it on its own, for every pane (`tools/error_display`).
+
+### (E) Lay Out Panes Under Guidance Panel
+
+Requested (2026-12-07): "all panes show up below top panel one after the other left to right"; "panes can be sized, changed in order and be on top of each other by dragging or a button, whatever is easier".
+
+#### (S) Person --> Show Guidance Panel Across The Top
+
+The panel is its own pane, the full width of the page above every other pane, and part of no other UI.
+
+#### (S) Person --> Show Panes Left To Right
+
+Every pane that is on shows below the panel, one after the other from left to right, sharing the width.
+
+#### (S) Person --> Resize Pane
+
+Dragging the edge between two panes widens one and narrows the other.
+
+#### (S) Person --> Reorder Panes
+
+Dragging a pane by its title, or its move buttons, puts it before or after another.
+
+#### (S) Person --> Stack Panes
+
+Dropping a pane on another, or its stack button, puts the two in one place, one above the other, each with its own title and buttons; unstacking puts it back beside the other.
+
+### (E) Choose Panes To Show
+
+Requested (2026-12-07): "the panel needs the ability to toggle any other window on or off; think how to align with selected practices where it makes sense"; "messaging across should be a simple notify on change".
+
+#### (S) Person --> Toggle Pane On Or Off
+
+The panel lists every pane; turning one on shows it in the row below, and turning it off takes it out.
+
+#### (S) Person --> Turn On Practice With Its Pane
+
+Turning a pane on turns on the practice it shows: the Story UI and the Story Explorer turn Stories on (2026-12-07, "if you activate Story UI or Story Explorer then the Stories practice also turns on"). The board, the File Explorer, the Content Viewer and the Knowledge Graph app show every practice and turn none on.
+
+#### (S:system) Guidance Panel --> Notify Panes Of Change
+
+Three changes reach the panes: a filter chosen in the panel, a selection in the parent pane, and an edit to the knowledge graph. Each open pane is told once that one of them changed and reads again what it shows from CDD; nothing but the notice passes between panes (2026-12-07, "the only changes we care about are filtering and selecting and edits to the graph").
+
+# (E) Interact With Knowledge Graph Using UI Components
+
+## (E) Explore Content With Practice Explorer
+
+A person opens a window of each kind: a practice window, a file window or a knowledge graph window. Clicking an edge link in any window opens a new window on the node at the other end (2026-12-06).
+
+### (S) Person --> Render Practice Graph In Practice Explorer
+
+Replaces the Graph App and Files App trees (2026-12-06): Expand Practice Tree, Follow Relationships Under Node, Expand Practice Tree In Files App, Follow Relationships Under Node In Files App, Switch Files App To Graph View, Read Story Map Into Stories Tree.
+
+### (S) Person --> Link To Other Nodes In Open Practice Explorer
+
+Replaces the class boxes and the app-specific links (2026-12-06): the Read Classes In Class Boxes stories, Trace Story Through Artifacts, Follow Links From A Context To Its Models, Follow Story Steps To Code, Open Story Test Lines From Graph Nodes.
+
+### (S) Person --> Display Node In Practice Explorer From Explorer Selection
+
+Replaces See Node Edges And Facts (2026-12-06).
+
+### (S) Person --> Open Node Source
+
+Observed: selecting a node shows its file, lines and text in a read-only editor, numbered from the file's own lines (`graph.py` `Graph.source`, `SourceView.tsx`, `app.test.tsx` "should number a step from its line in the file", `app_smoke_spec.py` "with an operation opened").
+
+### (S) Person --> [Open Several Files From Graph Nodes](../story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/explore_content_with_practice_explorer_story.test.md#story-open-several-files-from-graph-nodes)
+
+Requested (2026-11-15, "except for you're now selecting file(s), eg more than one file opens"): selecting a node in the graph view opens its file in the source view; selecting nodes in more than one file opens each of those files, where the Files app opens one file today and the Graph app shows one node's source.
+
+Built (2026-11-15), not walked: selecting a node opens its file at its lines (`Session.graph_node_ranges`); a node no file's lines hold, such as a package that is a folder or a practice's root, opens each listed file below it, spanning the lines its nodes cover there ("module would show multiple files"); Ctrl, Cmd or Shift with the press selects it beside the others, and each other file opens below the first (`FilesPage.showNodes`).
+
+Changed (2026-11-16): each open file collapses to its name and expands on its own, with Collapse all and Expand all above several (`OpenFiles`).
+
+### (S) Person --> Keep Open Nodes On The Pane 
+
+Requested (2026-12-09, Increment 3 sketch): the nodes a person opens or folds in a pane are kept on the pane (`Pane.open_nodes`, `Pane.open_node`, `Pane.close_node`), so a reloaded pane and the agent see them as the person left them, and nothing is kept in the page or in localStorage. 
+
+### (S) Person --> Walk The Increment Tree 
+
+Requested (2026-12-09, "Increment is another view that goes down the increment tree"): the increment view shows each increment of the thin slice, its stories, and their scenarios while the Specification stage is selected (*IncrementTreeView*). 
+
+## (E) Review Violations In A Violations Window
+
+The violations report is a window of its own: it lists the violations of what the parent shows and follows the global filter; every other window only marks the nodes that fail (2026-12-06).
+
+### (E) Read Violations In The Violations Window
+
+#### (S) Person --> [Open Validation Report](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/read-violations-in-the-violations-window/read_violations_in_the_violations_window_story.test.md#story-open-validation-report)
+
+Observed: `fidelity-progress.report` opens the latest report in a side panel.
+
+#### (S) Board App --> Display Report Without Header Noise
+
+Observed (checked 2026-11-10; commits 93eb442e7, e502c9963): the raw report text shows only when the report has no saved graph and no rules could be read from it; otherwise the panel opens on the rules (`report-panel-view.tsx:48-61`). Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "kill weird MD area at top of violation report"): the report panel opens on the findings, without the markdown block that sits above them today.
+
+#### (S) Board App --> Display Report Errors In Code Fences
+
+Observed (checked 2026-11-10): each violation that names a file and line shows a block of source lines headed by its location, with the failing line marked (`report-rule-view.tsx:10-43`, `harness/graph/violation.py:128-164`); a violation with no file and line shows only its message. Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "violation report not showing code fences for errors"): each error's content shows in a code fence.
+
+#### (S) Person --> Open Violation In Source
+
+Replaces Open Violation In Files App Source (2026-12-06).
+
+Observed: selecting a violating rule opens the node's source with a banner naming the rule and message and highlights the lines the hit names (`SourceView.tsx`, `graph/graph-selection.ts` `selectionForRule`, `app.test.tsx` "should show the violation banner, highlight the source").
+
+#### (S) Person --> Copy Correct Prompt
+
+Observed: the Correct button copies a prompt holding the node, file and lines, rule, code excerpt and violation, asking for a test-driven fix (`source/violation-prompt.ts`, `app.test.tsx` "should build a Correct prompt with the rule, excerpt, and violation message").
+
+### (E) Act On Violations In The Violations Window
+
+#### (S) Person --> [Fix Report Violations](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-fix-report-violations)
+
+Observed: Fix sends the chat the rule, the error at its file and line, and the content that failed; Fix all sends every violation of the rule in one message.
+
+#### (S) Person --> [Accept Report Violation](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-accept-report-violation)
+
+Requested (2026-11-21, "we need a way to accept violations so we dont see them again if we click accept; a simple violations accepted json which match acceptances to node id; ignore these exact same on subsequent passes"). Built (2026-11-21): Accept beside Fix and False on the board's report keeps the acceptance in the project's `.context/violations-accepted.json` by the violation's rule, the id of its node and its message (`space/session/validation/accepted_violations.py` *AcceptedViolations*); that violation is left out of every later report, count and validation while it stays the same, and Take back shows it again. The Files app and the Graph app still mark an accepted violation.
+
+#### (S) Person --> [Comment On Report Violation](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-comment-on-report-violation)
+
+Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a violation of the board's report offers Add comment, which sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
+
+## (E) Mark Failing Nodes In Every Window
+
+### (S) Person --> See Rules Under Node
+
+Replaces See Rules Under Node In Files App; Show Only Violations, Filter Violations By Rule and Show Only Violating Nodes In Files App are the global filter (2026-12-06).
+
+Observed: each node has a rules entry listing its passing, violating and prompt rules, and a violating node is marked in the tree (`graph.py` `Node.rule_category`, `GraphView.tsx`, `app.test.tsx` "should show a passing rule and a violating rule under the operation").
+
+### (S) Person --> Hover Violating Rule For Message
+
+Observed: hovering a violating rule shows its violation messages (`GraphView.tsx` `violationHint`, `app.test.tsx` "should expose the violation message when hovering a violating rule").
+
+## (E) Edit Nodes In Practice Windows
+
+### (S) Person --> Edit Node In Practice Explorer
+
+### (S) Person --> Edit Stories Graph In Practice Explorer
+
+### (S) Person --> Edit Story Map In Practice Explorer
+
+### (S) Person --> Edit DDD Node In Practice Explorer
+
+### (S) Person --> Edit UX Node In Practice Explorer
+
+### (S) Person --> Edit Clean Engineering Graph In Practice Explorer
+
+### (S) Person --> Edit BDD Node In Practice Explorer
+
+### (S) Person --> Add An Allowed Child To A Node 
+
+Requested (2026-12-09, Increment 3 sketch, "KG needs to be extended to include adding/editing etc with allowed sub nodes with allowed properties, a generic node editor if you will"; "Add menu belongs on the node hierarchy, eg Add Child To, not the detail view"): Add Child To on a node's entry in the hierarchy offers only the child types the practice's schema allows (*NodeSchema*, `model/schema.yaml`), and adds through the practice's own operation (`ModelNode.add_child`); a type the schema does not allow is refused. 
+
+### (S) Person --> Edit A Node's Allowed Properties 
+
+Requested (2026-12-09): the node's detail view gives a field for each property its schema allows, and saves it through the practice's own operation (`ModelNode.set_property`, *NodeEditorView*); rename and remove sit on the hierarchy entry beside Add Child To. 
+
+## (E) Decouple UIs
+
+### (S:technical) Files App --> Refactor File Explorer To Be Independent And Synchronized
+
+### (S:technical) Files App --> Refactor Content Viewer To Be Independent And Synchronized
+
+### (S:technical) Graph App --> Refactor KG App To Be Independent And Synchronized
+
+### (S:technical) Files App --> Refactor File Explorer To Use Practice Model Shaped UI Components
+
+### (S:technical) Files App --> Refactor Content Viewer To Use Practice Model Shaped UI Components
+
+### (S:technical) Graph App --> Refactor KG App To Use Practice Model Shaped UI Components
+
+Replaces Render Node With Its Kind Component (2026-12-06).
+
+### (S:technical) Board App --> Refactor Kanban Board To Web Domain Access
 
 # (E) Map Work Into Knowledge Graph
 
@@ -1254,7 +1958,15 @@ Observed: `graph.source` returns a node's file, lines and text with every class,
 
 ### (S) Person --> Review Proposed Graph Change
 
-### (S:system) Knowledge Graph --> Record Applied Graph Change
+### (S:system) Knowledge Graph --> [Keep Node Edit In Change Log](../story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md#story-keep-node-edit-in-change-log) 
+
+Intended (2026-12-08, `.sessions/main/plan-change-log-persistence.md`); Observed for Stories since `4d85fa9fb`. Replaces Record Applied Graph Change. 
+
+### (S:system) Knowledge Graph --> [Replay Change Log On Load](../story_tests/map-work-into-knowledge-graph/record-graph-changes/replay-change-log-on-load/replay_change_log_on_load_story.test.md#story-replay-change-log-on-load) 
+
+### (S:system) Knowledge Graph --> [Tell Chat About Failed Write Or Hand Edit](../story_tests/map-work-into-knowledge-graph/record-graph-changes/tell-chat-about-failed-write-or-hand-edit/tell_chat_about_failed_write_or_hand_edit_story.test.md#story-tell-chat-about-failed-write-or-hand-edit) 
+
+### (S:system) Knowledge Graph --> [Trim Change Log Once Every Format Holds It](../story_tests/map-work-into-knowledge-graph/record-graph-changes/trim-change-log-once-every-format-holds-it/trim_change_log_once_every_format_holds_it_story.test.md#story-trim-change-log-once-every-format-holds-it) 
 
 ### (S:system) Knowledge Graph --> Save Change Into Split Saved Graph
 
@@ -1370,7 +2082,7 @@ Inferred: the app stores the applied overlays in browser storage and sends them 
 
 ## (E) Set Up Graph App
 
-Retires (2026-11-15) into [Explore Graph In Files App](#e-explore-graph-in-files-app) once the Files app's graph view works.
+Retires (2026-11-15) into Explore Graph In Files App once the Files app's graph view works.
 
 ### (S) Person --> Choose Repo Folder
 
@@ -1438,9 +2150,13 @@ Validate at Clean Engineering's modules, model and code fidelities checks what o
 
 Requested (2026-11-10, "when we run validation at clean model or clean code we integrate the metrics ... and add those findings onto the model itself, it's just another fact on the model: what is its cyclomatic complexity"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md)): the Clean Engineering reader takes the measures of the files a validate is given and keeps each as a fact on its function or class node: the paths through a function (cyclomatic complexity), its readability score (cognitive complexity), and a class's total complexity, classes depended on, and groups of methods sharing no data. A measure a fact on the node already gives is read from that fact with no tool: a function's lines and parameters, a class's methods. Each other measure is supplied by the tool the project's `.context/config.json` chooses for it in the code's language (`code_measures`: lizard or the practice's own reader, for Python, TypeScript and JavaScript); code in a language with no tool chosen, or a chosen tool that is not installed, is reported by name by the measure's rule (`measures/checked_measures.py`, `code_measures_spec.py`, `code_measures_heavy_spec.py`).
 
+Intended (2026-12-14, session performance-overlay): each measure kept on a node is also a measured fact of `harness/metrics` (complexity, size, coupling, cohesion, duplication, maintainability), recorded for the commit it was taken on, so a node's figures are compared across commits. Clean Engineering keeps these as its own core measures; performance is not one of them and comes through the Performance overlay.
+
 #### (S:system) Knowledge Graph --> [Measure Code With The Project's Chosen Tools](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md#story-measure-code-with-the-projects-chosen-tools)
 
 Built (2026-11-22, `.sessions/_backlog/measure-code-on-the-model.md`): each measure is taken with the tool the project's `.context/config.json` chooses for it in the code's language (`code_measures`); code in a language with no tool chosen and a chosen tool that is not installed are reported by name, a measure the project says is not measured is left out, and a project that chose no tools takes no measure (`measures/checked_measures.py`, `code_measures_spec.py`, `code_measures_heavy_spec.py`). Split from Record Code Metrics As Node Facts on 2026-11-24.
+
+Intended (2026-12-14, session performance-overlay): the same `code_measures` section names, for each language, the profiler, the memory tool and the benchmark the Performance overlay uses (`performance_tools`: Python cProfile or pyinstrument, tracemalloc or memray, pytest-benchmark, py-spy; TypeScript node --cpu-prof, heap snapshots, tinybench), so no pattern holds tool choices.
 
 #### (S:system) Knowledge Graph --> [Record Module Measures As Node Facts](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_module_measures_as_node_facts_story.test.md#story-record-module-measures-as-node-facts)
 
@@ -1449,6 +2165,8 @@ Requested (2026-11-22, "the item names functions, classes and modules, and liste
 #### (S:system) Validate --> [Check Code Metrics Against Clean Engineering Limits](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/check_code_metrics_against_clean_engineering_limits_story.test.md#story-check-code-metrics-against-clean-engineering-limits)
 
 Requested (2026-11-10, "when we run validation at clean model or clean code we integrate the metrics ... and add those findings onto the model itself, it's just another fact on the model: what is its cyclomatic complexity"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/check_code_metrics_against_clean_engineering_limits_story.test.md)): seven named graph rules read the measures off the nodes and report a node past its limit in the same validation report as the other rules, each naming its measure in plain English: a function over 10 paths, a readability score over 15, over 50 lines of code or over 5 parameters, a class over 100 total complexity or 30 methods, and a class whose methods fall into more than one group sharing no data. The limits are kept beside the chosen tools in the project's config. An import loop is already reported by `one-way-deps`, and a class that depends on more classes than before is kept as a fact with no rule, since it needs a base commit to compare with (`rules/code_measure_limits.py`).
+
+Intended (2026-12-14, session performance-overlay): each limit is a target of `harness/metrics` set by the person in the project's config, checked by the same rule as every target: the latest measured fact of its type meets it.
 
 #### (S:system) Validate --> [Judge Clean Engineering Rules Across Files](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge_clean_engineering_rules_across_files_story.test.md#story-judge-clean-engineering-rules-across-files)
 
@@ -1516,431 +2234,47 @@ Observed: the graph a validation checked is saved beside its report under the sa
 
 Observed: the session board reads the graph saved beside a validation report and counts its rule hits, so a fidelity with graph-rule violations still needs Validate (`space/kanban/report.py` `ReportFile.report`, `validate_fidelity_story.test.py` "Count Validate done only with no graph-rule violations").
 
-# (E) Interact With Knowledge Graph Using UI Components
+### (E) Hold Nodes To Measured Targets
 
-## (E) Explore Content With Practice Explorer
+`harness/metrics` keeps targets and measured facts for any node of the graph: a *Target* and a *MeasuredFact* of one type (speed, memory, complexity, size, coupling, cohesion, duplication, maintainability, reuse), each fact a *PerformanceMeasurement* (speed and memory, naming its product and dataset) or a *CleanCodeMeasurement*, recorded and read through *Measurements*. The rule is the same for every type: the latest measured fact of a type meets its node's target.
 
-A person opens a window of each kind: a practice window, a file window or a knowledge graph window. Clicking an edge link in any window opens a new window on the node at the other end (2026-12-06).
+#### (S:system) Knowledge Graph --> [Record Measured Fact For Commit](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-record-measured-fact-for-commit)
 
-### (S) Person --> Render Practice Graph In Practice Explorer
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a measured fact names the node by its path identity, never its name, the commit it measured, its type, figure and unit, and for speed and memory the product measured, by its generic name and never a computer's, and the dataset; one figure per node, type, product and dataset on a commit, so a second is refused.
 
-Replaces the Graph App and Files App trees (2026-12-06): Expand Practice Tree, Follow Relationships Under Node, Expand Practice Tree In Files App, Follow Relationships Under Node In Files App, Switch Files App To Graph View, Read Story Map Into Stories Tree.
+#### (S:system) Knowledge Graph --> [Keep Measured Facts In Repository](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-keep-measured-facts-in-repository)
 
-### (S) Person --> Link To Other Nodes In Open Practice Explorer
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): measured facts are kept in the repository, one file for each commit measured under `.context/measured-facts/`, only ever added to, so two branches never change the same file; everything else in the graph stays local because it can be rebuilt from the files.
 
-Replaces the class boxes and the app-specific links (2026-12-06): the Read Classes In Class Boxes stories, Trace Story Through Artifacts, Follow Links From A Context To Its Models, Follow Story Steps To Code, Open Story Test Lines From Graph Nodes.
+#### (S:system) Validate --> [Check Latest Fact Against Node Target](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-check-latest-fact-against-node-target)
 
-### (S) Person --> Display Node In Practice Explorer From Explorer Selection
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): the latest measured fact of a node's target type, by commit order, is checked against the target; a fact past its limit is a violation naming the figure, the limit and the commit.
 
-Replaces See Node Edges And Facts (2026-12-06).
+#### (S:system) Validate --> [Report Stale Measurement](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-report-stale-measurement)
 
-### (S) Person --> Open Node Source
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a target whose latest fact was taken before a later commit changed the node's files is reported by `measurement-is-current`, since the figure no longer says how the code runs.
 
-Observed: selecting a node shows its file, lines and text in a read-only editor, numbered from the file's own lines (`graph.py` `Graph.source`, `SourceView.tsx`, `app.test.tsx` "should number a step from its line in the file", `app_smoke_spec.py` "with an operation opened").
+## (E) Write Edits To Active Formats 
 
-### (S) Person --> [Open Several Files From Graph Nodes](../story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/explore_content_with_practice_explorer_story.test.md#story-open-several-files-from-graph-nodes)
+Each node writes its own lines in every format the session has active, from the change log, so markdown, drawio, whiteboard and code follow every edit (2026-12-08, `.sessions/main/plan-change-log-persistence.md`). 
 
-Requested (2026-11-15, "except for you're now selecting file(s), eg more than one file opens"): selecting a node in the graph view opens its file in the source view; selecting nodes in more than one file opens each of those files, where the Files app opens one file today and the Graph app shows one node's source.
+### (S) Practice Node --> [Write Node Edit To Markdown](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/write_node_edit_to_markdown_story.test.md#story-write-node-edit-to-markdown) 
 
-Built (2026-11-15), not walked: selecting a node opens its file at its lines (`Session.graph_node_ranges`); a node no file's lines hold, such as a package that is a folder or a practice's root, opens each listed file below it, spanning the lines its nodes cover there ("module would show multiple files"); Ctrl, Cmd or Shift with the press selects it beside the others, and each other file opens below the first (`FilesPage.showNodes`).
+### (S) Practice Node --> [Write Node Edit To Json](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-json/write_node_edit_to_json_story.test.md#story-write-node-edit-to-json) 
 
-Changed (2026-11-16): each open file collapses to its name and expands on its own, with Collapse all and Expand all above several (`OpenFiles`).
+UX keeps its screens in its JSON format only: its markdown, `ux-context.md`, holds the map's scope and notes (2026-12-08). 
 
-## (E) Review Violations In A Violations Window
+### (S) Practice Node --> [Write Node Edit To Drawio](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/write_node_edit_to_drawio_story.test.md#story-write-node-edit-to-drawio) 
 
-The violations report is a window of its own: it lists the violations of what the parent shows and follows the global filter; every other window only marks the nodes that fail (2026-12-06).
+### (S) Practice Node --> [Write Node Edit To Whiteboard](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-whiteboard/write_node_edit_to_whiteboard_story.test.md#story-write-node-edit-to-whiteboard) 
 
-### (E) Read Violations In The Violations Window
+### (S) Practice Node --> [Write Node Edit To Code](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.md#story-write-node-edit-to-code) 
 
-#### (S) Person --> [Open Validation Report](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/read-violations-in-the-violations-window/read_violations_in_the_violations_window_story.test.md#story-open-validation-report)
+### (S) Person --> [Switch Format On And Synch It](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/switch-format-on-and-synch-it/switch_format_on_and_synch_it_story.test.md#story-switch-format-on-and-synch-it) 
 
-Observed: `fidelity-progress.report` opens the latest report in a side panel.
+Replaces Warn If Formats Out Of Sync and Warn When Formats Are Out Of Sync: each format's badge shows how far it has written. 
 
-#### (S) Board App --> Display Report Without Header Noise
-
-Observed (checked 2026-11-10; commits 93eb442e7, e502c9963): the raw report text shows only when the report has no saved graph and no rules could be read from it; otherwise the panel opens on the rules (`report-panel-view.tsx:48-61`). Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "kill weird MD area at top of violation report"): the report panel opens on the findings, without the markdown block that sits above them today.
-
-#### (S) Board App --> Display Report Errors In Code Fences
-
-Observed (checked 2026-11-10): each violation that names a file and line shows a block of source lines headed by its location, with the failing line marked (`report-rule-view.tsx:10-43`, `harness/graph/violation.py:128-164`); a violation with no file and line shows only its message. Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "violation report not showing code fences for errors"): each error's content shows in a code fence.
-
-#### (S) Person --> Open Violation In Source
-
-Replaces Open Violation In Files App Source (2026-12-06).
-
-Observed: selecting a violating rule opens the node's source with a banner naming the rule and message and highlights the lines the hit names (`SourceView.tsx`, `graph/graph-selection.ts` `selectionForRule`, `app.test.tsx` "should show the violation banner, highlight the source").
-
-#### (S) Person --> Copy Correct Prompt
-
-Observed: the Correct button copies a prompt holding the node, file and lines, rule, code excerpt and violation, asking for a test-driven fix (`source/violation-prompt.ts`, `app.test.tsx` "should build a Correct prompt with the rule, excerpt, and violation message").
-
-### (E) Act On Violations In The Violations Window
-
-#### (S) Person --> [Fix Report Violations](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-fix-report-violations)
-
-Observed: Fix sends the chat the rule, the error at its file and line, and the content that failed; Fix all sends every violation of the rule in one message.
-
-#### (S) Person --> [Accept Report Violation](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-accept-report-violation)
-
-Requested (2026-11-21, "we need a way to accept violations so we dont see them again if we click accept; a simple violations accepted json which match acceptances to node id; ignore these exact same on subsequent passes"). Built (2026-11-21): Accept beside Fix and False on the board's report keeps the acceptance in the project's `.context/violations-accepted.json` by the violation's rule, the id of its node and its message (`space/session/validation/accepted_violations.py` *AcceptedViolations*); that violation is left out of every later report, count and validation while it stays the same, and Take back shows it again. The Files app and the Graph app still mark an accepted violation.
-
-#### (S) Person --> [Comment On Report Violation](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-comment-on-report-violation)
-
-Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a violation of the board's report offers Add comment, which sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
-
-## (E) Mark Failing Nodes In Every Window
-
-### (S) Person --> See Rules Under Node
-
-Replaces See Rules Under Node In Files App; Show Only Violations, Filter Violations By Rule and Show Only Violating Nodes In Files App are the global filter (2026-12-06).
-
-Observed: each node has a rules entry listing its passing, violating and prompt rules, and a violating node is marked in the tree (`graph.py` `Node.rule_category`, `GraphView.tsx`, `app.test.tsx` "should show a passing rule and a violating rule under the operation").
-
-### (S) Person --> Hover Violating Rule For Message
-
-Observed: hovering a violating rule shows its violation messages (`GraphView.tsx` `violationHint`, `app.test.tsx` "should expose the violation message when hovering a violating rule").
-
-## (E) Edit Nodes In Practice Windows
-
-### (S) Person --> Edit Node In Practice Explorer
-
-### (S) Person --> Edit Stories Graph In Practice Explorer
-
-### (S) Person --> Edit Story Map In Practice Explorer
-
-### (S) Person --> Edit DDD Node In Practice Explorer
-
-### (S) Person --> Edit UX Node In Practice Explorer
-
-### (S) Person --> Edit Clean Engineering Graph In Practice Explorer
-
-### (S) Person --> Edit BDD Node In Practice Explorer
-
-## (E) Decouple UIs
-
-### (S:technical) Files App --> Refactor File Explorer To Be Independent And Synchronized
-
-### (S:technical) Files App --> Refactor Content Viewer To Be Independent And Synchronized
-
-### (S:technical) Graph App --> Refactor KG App To Be Independent And Synchronized
-
-### (S:technical) Files App --> Refactor File Explorer To Use Practice Model Shaped UI Components
-
-### (S:technical) Files App --> Refactor Content Viewer To Use Practice Model Shaped UI Components
-
-### (S:technical) Graph App --> Refactor KG App To Use Practice Model Shaped UI Components
-
-Replaces Render Node With Its Kind Component (2026-12-06).
-
-### (S:technical) Board App --> Deploy Knowledge Graph App With Board State
-
-### (S:technical) Board App --> Refactor Kanban Board To Web Domain Access
-
-# (E) Interact With Generated Content Using Guidance Panel
-
-The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).
-
-The panel gathers the operations every UI shared, each written once: choosing the session, filtering every open pane by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and turning the other panes on and off. A choice made in the panel updates what every open pane shows: a change notifies each pane, which reads the state again from CDD, so nothing is sent between panes but the notice (2026-12-07, "messaging across should be a simple notify on change").
-
-## (E) Work In A Session
-
-### (S) Person --> List Session Files
-
-### (E) Choose And Hand Off Session
-
-#### (S) Person --> Display Session Branch And Worktree
-
-Requested (2026-12-07, "displays session, branch, work tree"): the panel names the open session, its branch and its worktree, as the Files app's head does today (`abd-cdd-graph-fixes · graph-fixes · C:\dev\abd-cdd-graph-fixes`).
-
-Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Switch Session
-
-Requested (2026-12-07, "change, select ... like the chat ui does").
-
-Replaces [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Create Session
-
-Requested (2026-12-07, "create also like the chat ui does").
-
-Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Add Ticket
-
-Requested (2026-12-07, the chat bar's + Ticket).
-
-Replaces Add Backlog Item From Chat Bar; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Restrict Actions To Active Session
-
-Requested (2026-12-07, the chat bar's Active session only).
-
-Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Hand Off Session
-
-Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (E) Sync Session Branch With Git
-
-#### (S) Person --> Commit Work
-
-Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Commit button commits the active session's changes (`WorkingTree.commit`, `repo.working_tree`, in `space/repo/repo.py`).
-
-#### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py)
-
-Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch.
-
-#### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py)
-
-Observed (2026-11-14): the ⇪ icon after ⤴, "push & merge to origin/main", asks "Push <session> and merge it to origin/main?", and yes calls `repo.push_to_main` (`Repo.push_to_main`) for the folder the chat works in, whichever repository holds it: the checkout commits its work on its branch and pushes the branch, the main clone merges that branch into the repository's default branch (`Branch.merge_into_default`; `Repo.default_branch` is the branch origin's HEAD names, else main or master), pushes it, and goes back to the branch it had. On main itself it commits and pushes main. The version is not raised; `/version` does that when the person chooses. `repo.merge_to_main` does the same without pushing, for an agent; the chat bar has no button for it (2026-11-14: "we only need the other button").
-
-#### (S) Person --> Pull Latest
-
-Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Pull button pulls the latest commits into the active session's checkout (`Repo.pull` in `space/repo/repo.py`).
-
-## (E) Filter All UIs By Stage And Fidelity
-
-### (S) Person --> Toggle Stages
-
-Requested (2026-12-07, "toggle stages (select multiple if desired)"): one stage or several at once.
-
-Replaces [Display Stage Strip](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-stage-strip), Display Stage Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Toggle Fidelities
-
-Replaces Select Fidelity, Select Several Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Show Only Chosen Stages And Fidelities In Every Open UI
-
-Replaces the per-app filters (2026-12-06): Filter Files By Format In Files App, Toggle Practice In Files App, Keep Chat Bar Practices In Sync, Show Stages In Files App And Chat Bar, Filter Graph Like The File List, Filter Graph By Node Type And Connector In Files App, and the Graph App filters Filter By Practice, Filter By Node Type, Filter By Connector, Select All Or No Filter Choices.
-
-## (E) Filter All UIs By Practice And Pattern
-
-### (S) Person --> Toggle Practices And Patterns
-
-Requested (2026-12-07, "toggle practices ... but patterns need to be included"): the patterns, such as LERN and MERN, toggle beside the practices.
-
-Replaces [Choose Session Practices](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md#story-toggle-practices-and-patterns), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Show Only Chosen Practices And Patterns In Every Open UI
-
-## (E) Filter All UIs By Format
-
-### (S) Person --> Toggle Formats
-
-Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.
-
-Replaces Choose Format, [Choose Action And Formats](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-choose-action-and-formats), Pick Whiteboard Format Chip; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Chat Bar --> [Keep Chosen Formats Across Actions](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/filter_all_uis_by_format_story.test.md#story-keep-chosen-formats-across-actions)
-
-Requested (2026-11-06, "have format saved across actions in fidelity"): the formats picked for a fidelity stay picked when the person switches between generate, render, sketch, iterate, document and fix, so each action writes the same formats without picking them again. Built (2026-11-23): the formats picked for a fidelity are saved on its session (`guidance_selection.py` `select`), and the chat bar and the board show those same chips for every action (`format-choices-client.ts`). Generate, iterate, sketch, render and document each take them (`@on_stage(..., TAKES_FORMATS)`), so every one of their commands names the same `format=` (`GuidanceSelection.commands_on`; `session_spec.py` "should name the same chosen formats for sketch, iterate and document as for generate", `action_catalogue_spec.py`). Fix is not an action on a fidelity's stage, so it has no command of its own to name formats in; validate reads the files in the formats they already have.
-
-### (S) Person --> Show Only Chosen Formats In Every Open UI
-
-## (E) Filter All UIs By Rules And Violations
-
-### (S) Person --> Toggle Rules And Violations
-
-Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window.
-
-Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/toggle_rules_and_violations_story.test.md#story-toggle-rules-and-violations); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Count Violations
-
-Replaces [Count Session Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Count Fidelity Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Display Violations Band](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Open Violations Window
-
-Requested (2026-12-07, "show violations pane"): opens the violations window of Review Violations In A Violations Window.
-
-Replaces Open Validation Report From Violation Count; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-## (E) Comment On Any Window
-
-Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
-
-### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-node-or-edge-in-any-window)
-
-Was Add Comment To File Selection; replaces Comment On A Story Card and Comment On A Story In Story UI (2026-12-06).
-
-Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI): extends this from a file selection to a node, an edge or any other part of any UI.
-
-Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
-
-### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-edit-and-delete-comment-on-node-or-edge)
-
-Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
-
-Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
-
-### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-send-comments-to-chat-as-draft)
-
-Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
-
-Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
-
-### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-comment-processed)
-
-Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
-
-### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-comments)
-
-Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
-
-### (S) Files App --> [Show Changed File After Comment](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-changed-file-after-comment)
-
-Built: when a comment on the open file is processed, the page shows the file as the chat changed it.
-
-### (S) Files App --> [Show AI Changes As Diff](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-ai-changes-as-diff)
-
-Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
-
-## (E) Drive Child Windows From A Parent
-
-The person names one pane as the parent; navigating the parent navigates or filters every child pane, whatever kind it is (2026-12-06). The guidance panel holds the controls: each pane's parent button and sync switch, and Sync all (2026-12-07, "panel needs active pane, parent type button to control sync, as well as sync all panes").
-
-### (S) Person --> Enable Or Disable Synchronization Across UIs
-
-Each pane's sync switch in the panel: on, the pane follows the parent; off, it keeps what it shows.
-
-### (S) Person --> Select Parent UI To Drive Synchronization
-
-The parent button on a pane in the panel makes it the parent; the parent is marked, and only one pane is the parent at a time.
-
-Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar Selection In Files App, Filter Graph To Ticket Scope, Filter Graph To Ticket Practices, Show Board's Active Ticket In Graph, Load Session Folders In Graph, Follow Last Activated Session, Show Board's Active Ticket In Story UI.
-
-### (S) Person --> Sync All Panes With Parent
-
-Sync all in the panel turns sync on for every open pane at once, so each follows the parent.
-
-### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI
-
-### (S) Person --> Filter Other Practice Node Children To Items Linked To Parent UI Selected Node
-
-### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views
-
-## (E) Send Work To Chat
-
-### (S) Person --> Choose Chat For Messages
-
-Requested (2026-12-07, the chat bar's Chat picker): the chat every message, fix and comment from any window goes to.
-
-### (S) Person --> Send To Chat Directly Or To Prompt First
-
-Requested (2026-12-07, "send chat messages to user first (same as toggle fixes)"): with Send fixes directly off, every message a window sends to the chat, a fix or not, waits in the chat's prompt for the person to edit and send; on, it is sent. Today the switch is the repository's one setting in the Files app's head and the CDD Kanban's, and covers fixes and comments only (`space/session/fix_sending.py` *FixSending*).
-
-Replaces Fill Prompt With Fidelity Action, [Send Tile Action To Chat](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-send-tile-action-to-chat); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md#story-add-file-or-selection-to-chat-context)
-
-Requested (2026-11-15, "on right click of file we also need an add to context option; same with selected text in file viewer; adds to chat context like Claude functionality does in file viewer"). Intended: Add to context, in the right-click menu of a file in the file bar and, beside Add comment, of lines selected in the source view, attaches the file by its path from the session's root, or the path, line range and selected text, to the chat that opened the Files app. As Claude's own file viewer does, it goes with the chat's next prompt rather than being sent on its own. One mechanic, so a file and a selection are two scenarios of this story.
-
-Built (2026-11-15): Add to context on a file's or folder's right-click menu in the file bar, and beside Add comment on the source view's right-click menu for selected lines, calls `session.add_to_chat_context` (`Session.add_to_chat_context`), which queues a fill for the chat that opened the Files app: `@path ` for a whole file, the path, the range and each line quoted (`Range.context`) for a selection. A chat not connected refuses it, and the page says so in a toast.
-
-## (E) Show And Fix Errors
-
-### (S) Person --> Display Error In Every UI
-
-Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): an error in any window shows the same way, with Fix and Send to chat, and is fixed by the chat on its own when Send fixes directly is on.
-
-Replaces Copy Load Failure For Agent; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Send Error To Chat To Fix
-
-Replaces [Send Failure To Be Fixed](../story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send_error_to_chat_to_fix_story.test.md#story-send-error-to-chat-to-fix), [Debug A Failure From Chat Bar](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-debug-a-failure-from-chat-bar), Report Refused Story Map Edit To Chat; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Fix Error Automatically In Chat
-
-## (E) Open UIs And Keep CDD Running
-
-### (S) Person --> Open Any UI
-
-Requested (2026-12-07, "displays all UIs"): the panel offers every window, as the chat bar's Graph button and the Files app's practice buttons do.
-
-Replaces Open Board From Chat, [Open App From Health Panel](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-from-health-panel), Open Editor App From App Status Row, [Open App On The Chat's Session And Lane](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-on-the-chats-session-and-lane), [Open Story UI On Ticket Scope](../story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md#story-open-any-ui), Open Stories File In Story UI Editor, [Invoke Story Explorer In Session Context](../story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md#story-open-any-ui), [Invoke Claude Design Story Explorer From Chat Bar](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-invoke-claude-design-story-explorer-from-chat-bar); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Reconnect And Restart CDD
-
-Replaces [Reconnect CDD Server](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-reconnect-cdd-server), Restart Parts From Chat Bar, Reconnect CDD Server From Board, Reload Everything With One Button; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Update CDD
-
-Requested (2026-12-07, the chat bar's Update).
-
-Replaces Update CDD From Chat Bar, Display CDD Version Badge; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-## (E) Arrange Panes
-
-Every UI is a pane under the guidance panel; the person chooses which panes show and lays them out (2026-12-07).
-
-### (E) Show Every UI As A Pane
-
-Each UI is a pane below the guidance panel, housed in its own app and drawn without its own top bar, the session picker and filters each app shows when it is opened on its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
-
-#### (S) Person --> Put Guidance Panel On Chat Bar
-
-#### (S) Person --> Show Board As Pane
-
-#### (S) Person --> Show Story UI As Pane
-
-#### (S) Person --> Show File Explorer And Content Viewer As Panes
-
-#### (S) Person --> Show Story Explorer As Pane
-
-The Story Explorer is a pane as well as a page of the rendered design canvas: one wrapper, the *StoryExplorerWindow*, puts it under the panel and keeps it in step with the other panes, and the canvas draws the same explorer (2026-12-07, "the mockup needs a component to wrap the syncing and orchestration with other views so the story explorer is also a UI, not a rendered design canvas").
-
-#### (S) Person --> Show KG App As Pane
-
-#### (S:technical) Guidance Panel --> Refactor Every Window Head Onto The Guidance Panel
-
-Requested (2026-12-07, "a reskin and integration of board/story UI, file explorer top panels; applicable to ALL UIs"): the CDD Kanban, the Story UI, the File Explorer and the Story Explorer drop their heads, and the guidance panel above them draws what they drew, its components shaped like the generated type-safe classes over the Python they call (cdd-architecture pattern), in the same package folders.
-
-#### (S:technical) Guidance Panel --> Refactor Error Display And Fixes Into One Errors Package
-
-Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): one package of the guidance panel shows an error, sends its fix and lets the chat fix it on its own, for every pane (`tools/error_display`).
-
-### (E) Lay Out Panes Under Guidance Panel
-
-Requested (2026-12-07): "all panes show up below top panel one after the other left to right"; "panes can be sized, changed in order and be on top of each other by dragging or a button, whatever is easier".
-
-#### (S) Person --> Show Guidance Panel Across The Top
-
-The panel is its own pane, the full width of the page above every other pane, and part of no other UI.
-
-#### (S) Person --> Show Panes Left To Right
-
-Every pane that is on shows below the panel, one after the other from left to right, sharing the width.
-
-#### (S) Person --> Resize Pane
-
-Dragging the edge between two panes widens one and narrows the other.
-
-#### (S) Person --> Reorder Panes
-
-Dragging a pane by its title, or its move buttons, puts it before or after another.
-
-#### (S) Person --> Stack Panes
-
-Dropping a pane on another, or its stack button, puts the two in one place, one above the other, each with its own title and buttons; unstacking puts it back beside the other.
-
-### (E) Choose Panes To Show
-
-Requested (2026-12-07): "the panel needs the ability to toggle any other window on or off; think how to align with selected practices where it makes sense"; "messaging across should be a simple notify on change".
-
-#### (S) Person --> Toggle Pane On Or Off
-
-The panel lists every pane; turning one on shows it in the row below, and turning it off takes it out.
-
-#### (S) Person --> Turn On Practice With Its Pane
-
-Turning a pane on turns on the practice it shows: the Story UI and the Story Explorer turn Stories on (2026-12-07, "if you activate Story UI or Story Explorer then the Stories practice also turns on"). The board, the File Explorer, the Content Viewer and the Knowledge Graph app show every practice and turn none on.
-
-#### (S:system) Guidance Panel --> Notify Panes Of Change
-
-Three changes reach the panes: a filter chosen in the panel, a selection in the parent pane, and an edit to the knowledge graph. Each open pane is told once that one of them changed and reads again what it shows from CDD; nothing but the notice passes between panes (2026-12-07, "the only changes we care about are filtering and selecting and edits to the graph").
+## (E) Keep Every Edit In Change Log 
 
 # (E) Review Generated Work In File Windows
 
@@ -1980,15 +2314,15 @@ Built (2026-11-14): the file bar collapses to its buttons and expands again, and
 
 ## (E) [Act On Files From File Menu](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md)
 
-A right-click on a file or folder in the file bar acts on it through the session: delete it, validate it, show the rules it breaks, or make it a root of a practice. Requested (the person, 2026-11-26): "a right-click menu on the file viewer's folder/file tree, on files and folders": Delete, Validate, Display violations, and Add to practice with a submenu of the session's practices. Every rule (what may be deleted, what a root is) is the session's; the page calls one tool per choice.
+A right-click on a file or folder in the file bar acts on it through the session: delete it, validate it, show the rules it breaks, or add what it holds to one of the session's areas. Requested (the person, 2026-11-26): "a right-click menu on the file viewer's folder/file tree, on files and folders": Delete, Validate, Display violations, and Add to practice with a submenu of the session's practices. Every rule (what may be deleted, what an area may hold) is the session's; the page calls one tool per choice.
 
 ### (S) Person --> [Delete File Or Folder From File Menu](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-delete-file-or-folder-from-file-menu)
 
 Requested (2026-11-26): Delete deletes the file or folder after a confirmation that says it cannot be undone (`session.delete_file`, `SessionFiles.delete`). Refused: a path outside the session's roots, a root itself, the session's session.json or a folder holding it, and anything inside a .git folder.
 
-### (S) Person --> [Add File Or Folder To Practice](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-add-file-or-folder-to-practice)
+### (S) Person --> [Add File Or Folder To Area](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-add-file-or-folder-to-area)
 
-Requested (2026-11-26): Add to practice ▸ lists the session's practices; choosing one adds the file or folder as a root of every fidelity of that practice, kept in session.json (`practice-session-output.add_root`, through `FidelitySessionOutput.add_root`), and the file bar shows it at its top under its own name (`added_roots`). The person: "practice roots can take multiple folders and files; all folders and files get added to the whole of the practice at the point where added."
+Built (2026-12-15; requested 2026-12-14, the person: "session now has a filter property remove all roots"; CDR 0007 in harness/graph): Add to area ▸ lists the session's three areas, primary area of change first, then areas impacted and areas depended on; choosing one adds what the file or folder holds to it, the highest nodes the knowledge graph reads from it, such as a package for its folder or each class of a code file (`session.file_nodes`, `session.add_to_area`; `harness/files_app/app/files/session-areas.ts`). A file the graph reads nothing from is not added, and the page says so. A node is taken out, and one with no file of its own is added, in the board's areas dialog. Was Add File Or Folder To Practice (2026-11-26), which made the file or folder a root of a practice; practice roots are gone (d45b29d8d).
 
 ## (E) List Files In File Explorer
 
@@ -2003,7 +2337,7 @@ Built (2026-11-15): the file bar's Changed button, with its count, lists only th
 
 ### (S) Person --> [List Every File In Session Folders](../story_tests/review-generated-work-in-file-windows/list-files-in-file-explorer/list_files_in_file_explorer_story.test.md#story-list-every-file-in-session-folders)
 
-Requested (the person, 2026-11-26): an All files scope button, before the file bar's ▤ and Δ scope buttons, lists every file and folder in the session's folders, its workpath and each root its practices write under, "everything that is there, not only the files the fidelities name or the changed ones". Defined by the person (2026-12-05), replacing the correction of 2026-12-02 that All files should respect practice filters: All files is every file under the session's roots and their child folders, with no other filter; the practice, fidelity and format filters apply from Session files onwards (`session.all_files`, *SessionFiles.every_one_by* with *FileListing.of_any*). Browser test: `list-every-file-in-session-folders.story.ui_e2e_spec.py`, in this story's folder.
+Requested (the person, 2026-11-26): an All files scope button, before the file bar's ▤ and Δ scope buttons, lists every file and folder in the session's folders, its workpath and each folder its practices write under, "everything that is there, not only the files the fidelities name or the changed ones". Defined by the person (2026-12-05), replacing the correction of 2026-12-02 that All files should respect practice filters: All files is every file under the session's roots and their child folders, with no other filter; the practice, fidelity and format filters apply from Session files onwards (`session.all_files`, *SessionFiles.every_one_by* with *FileListing.of_any*). Browser test: `list-every-file-in-session-folders.story.ui_e2e_spec.py`, in this story's folder.
 
 ### (S) Person --> [Keep Folders Open In Files App](../story_tests/review-generated-work-in-file-windows/list-files-in-file-explorer/list_files_in_file_explorer_story.test.md#story-keep-folders-open-in-files-app)
 
@@ -2079,11 +2413,11 @@ Requested (2026-11-06, "validate still exists as independent action"; "validate 
 
 ### (S:system) Claude Code --> [Check Graph Rules When An Artifact Changes](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-check-graph-rules-when-an-artifact-changes)
 
-Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "Validate on save"): when an artifact in a session changes, the graph rules run on it and the band's violation count updates, with no explicit validate. Built on release-2 (2026-11-15) for one file: with the Files app's Rules toggle on, `SessionGraph.alone`, a *DocumentGraph* reads the open file into the session's live graph when it changed, in under a second, and answers its broken rules. Built (2026-11-24): after each Edit or Write the agent makes that goes through, the chat bar calls `session.check_changed_artifact` without holding the agent up; the session runs Validate on that file alone for each fidelity the chat bar shows that declares it (`ChangedArtifact`, `space/session/validation/changed_artifact.py`), saving a report and logging its validate line, and the bar reads the board again, so its violation count follows the edit (`harness/chat-ui/pane/hooks/chat-bar/changed-artifact-client.ts`).
+Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "Validate on save"): when an artifact in a session changes, the graph rules run on it and the band's violation count updates, with no explicit validate. Built on release-2 (2026-11-15) for one file: with the Files app's Rules toggle on, `SessionGraph.alone`, a *DocumentGraph* reads the open file into the session's live graph when it changed, in under a second, and answers its broken rules. Built (2026-11-24): after each Edit or Write the agent makes that goes through, the chat bar calls `session.check_changed_artifact` without holding the agent up; the session runs Validate on that file alone for each fidelity the chat bar shows that declares it (`ChangedArtifact`, `space/session/validation/changed_artifact.py`), saving a report and logging its validate line, and the bar reads the board again, so its violation count follows the edit (`harness/chat-ui/pane/hooks/chat-bar/changed-artifact-client.ts`). Requested (2026-12-10, "most will be through node tools: when editing through the practice node tool you would validate applicable rules then and there and return the violation for AI to ignore (e.g. not applicable), fix if applicable, or for some you even fail the edit"): a node tool edit checks the rules of its own fidelity on the node it changed as part of the edit, and its answer names each violation the edit leaves, so the Agent fixes it or accepts it as not applicable (`fidelity-progress.accept_violation`); a rule that refuses edits fails the edit instead, leaving every format as it was.
 
 ## (E) Change Stories From Canvas And Story UI
 
-Intended ([integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md)): a person adds or changes a story from the canvas or from story-ui, or comments on one, and the map updates. Both paths send commands ("add story X under Y"), never a diff of the picture, and end in the same story code.
+Intended (integrate-stories-with-the-canvas-explorer.md): a person adds or changes a story from the canvas or from story-ui, or comments on one, and the map updates. Both paths send commands ("add story X under Y"), never a diff of the picture, and end in the same story code.
 
 ### (S:system) Design Canvas --> Give Each Map Card A Stable Node Id
 
@@ -2206,6 +2540,16 @@ Built (2026-11-16): the file view shows the rules a story test breaks: a When in
 - Built: broken-rule banners and Fix buttons in the Files app, and a Violations filter on the graph.
 - Missing: a view of the rules a story test breaks.
 
+### (S) Person --> Open Any Edge In Place 
+
+Requested (2026-12-09, Increment 3 sketch, "it needs to work properly for all edges in and across practices, which I doubt it does now"): each node written on a file's lines carries one callout for each of its edges, of any kind, and each opens the other node's lines in place under the line (*NodeCallout*, `FileGeneratedFromGraph.callouts`). A relationship the graph's filter leaves out carries none. 
+
+Replaces the content viewer's own navigation (2026-12-09): *FileCallout*, *StepCallout* and *LinesReached*. 
+
+### (S) Person --> Follow A Callout Across Practices 
+
+Requested (2026-12-09, "the key is the above and integration with panel and other windows"): following a callout selects its node by its path for every pane (`Pane.select`, `Session.select`), and opens its file beside the one the person reads. 
+
 ## (E) Show Callouts Beside Content
 
 ### (S) User --> See Edge Callouts Beside Node Content
@@ -2225,6 +2569,22 @@ Built (2026-11-16): the file view shows the rules a story test breaks: a When in
 ### (S) Files App --> [Filter Step Callouts By Node Filter](../story_tests/read-files-in-content-viewer/show-callouts-beside-content/show_callouts_beside_content_story.test.md#story-filter-step-callouts-by-node-filter)
 
 Built (2026-11-20): a connector or a node type left out of the graph view's node filter leaves out what a step reaches by it, while a step keeps what it reaches in the files listed with it (*FileViewFilter*). Split from Filter Callouts Like The Graph on 2026-11-24.
+
+## (E) Edit Files In Content Viewer
+
+The Content Viewer shows a file read-only today: `file-source-view.tsx` draws it with the graph's `SourceView`, which sets Monaco's `readOnly` and `domReadOnly`, so typing shows "Cannot edit in read-only editor" (checked 2026-12-10). Requested (2026-12-10): edit a file in the Content Viewer and save it, the whole file or one callout's section. Takes the Files app's side of Save Edited File.
+
+### (S) Person --> Edit File In Content Viewer
+
+Requested (2026-12-10, "a file that doesn't contribute a graph"): a file no practice reads, such as a sketch or a note, turns editable in the Content Viewer and saves through the file manager (`session.write_file`); nothing on the graph changes.
+
+### (S) Person --> Edit Source File Of Knowledge Graph
+
+Requested (2026-12-10, "save - update KG"): a file a practice reads, such as a story map or a scenarios file, turns editable in the Content Viewer, and saving it writes the file and reads its nodes into the knowledge graph again, so every pane shows the change.
+
+### (S) Person --> Edit Callout Section Of Source File
+
+Requested (2026-12-10, "e.g. in story.md expand a scenario --> edit button in the callout, edit that section only and save on enter or save button"): a callout opened in place, such as a scenario under its story, carries an Edit button that makes that section alone editable; Enter or Save writes those lines back to the file the section comes from, and the knowledge graph reads that file again.
 
 # (E) Author Story Maps
 
@@ -2570,15 +2930,6 @@ Observed: the story map draws each epic bar once, spanning all of its sub-epics 
 
 Observed: `LOOK` in `look.py` gives epics, sub-epics, actors and stories their dark cards and orange accent, and `box` in `canvas.py` draws them; the map has no white background (`claude_design_story_map_spec.py`).
 
-### (S) Person --> Zoom The Story Map
-
-Inferred: a zoomable `artboard` in `canvas.py` lets the person zoom the map with a trackpad pinch or ctrl + wheel and its − / % / + buttons, without shrinking the frame.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: the design canvas artboard zooms, with its − / % / + buttons (`canvas.py`).
-- Missing: a spec for zooming the story map artboard.
-
 ## (E) Start A Canvas Version
 
 ### (S) Agent --> Start The First Version
@@ -2621,11 +2972,11 @@ Observed: once no numbered version is left, `start_next` starts `version-1` as a
 
 ### (S) Agent --> Find A Release's Canvas Folder
 
-Observed: `CanvasVersions.in_practice_root` opens `<ux root>/design-canvas`, in the root session.json names for the UX practice, beside its other outputs (`versions_spec.py`).
+Observed: `CanvasVersions.in_practice_root` opens `<ux root>/design-canvas`, in the folder the project's `.context/config.json` names for the UX practice, beside its other outputs (`versions_spec.py`).
 
 ## (E) Reuse Production Assets On The Canvas
 
-Intended ([sync-design-canvas-with-production.md](../.sessions/_backlog/sync-design-canvas-with-production/sync-design-canvas-with-production.md)): the product repo builds one package of its real CSS, images, fonts and React views, published as a pinned Design System artifact; each screen becomes a thin shell that mounts the real view, and a manifest proves every packaged file by hash. A published canvas only sees its own `project/` files, so links and symlinks cannot do this. The four feature groups below are the asset reuse plan's phases 1 to 4 and come before every other new design canvas story.
+Intended ([sync-design-canvas-with-production.md](../.sessions/sync-design-canvas-with-production/sync-design-canvas-with-production.md)): the product repo builds one package of its real CSS, images, fonts and React views, published as a pinned Design System artifact; each screen becomes a thin shell that mounts the real view, and a manifest proves every packaged file by hash. A published canvas only sees its own `project/` files, so links and symlinks cannot do this. The four feature groups below are the asset reuse plan's phases 1 to 4 and come before every other new design canvas story.
 
 ### (E) Trace Canvas Files To Production
 
@@ -2695,7 +3046,7 @@ Intended (asset reuse plan, Phase 0 gate 5): the product's CSS stays inside the 
 
 #### (S) Person --> Type Scenario Values Into A Mounted Screen
 
-Intended (asset reuse plan, `one-scenario-list` under "Thin screens"; [integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md) slice C): a mounted view owns its state, so a DOM driver types the scenario's entered values; the same driver plays UI steps in Play A Story's UI Steps On A Screen.
+Intended (asset reuse plan, `one-scenario-list` under "Thin screens"; integrate-stories-with-the-canvas-explorer.md slice C): a mounted view owns its state, so a DOM driver types the scenario's entered values; the same driver plays UI steps in Play A Story's UI Steps On A Screen.
 
 #### (S) Agent --> Generate Attached Screens Without Markup
 
@@ -2721,7 +3072,7 @@ Intended (asset reuse plan, Phase 4): once the change lands in the TSX the scree
 
 ## (E) Check Screens Against Their Scenarios
 
-Intended ([integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md)): a person presses Test and sees, for each scenario, whether the screen behaves as its specs say. Built after Phase 0 of the asset reuse plan.
+Intended (integrate-stories-with-the-canvas-explorer.md): a person presses Test and sees, for each scenario, whether the screen behaves as its specs say. Built after Phase 0 of the asset reuse plan.
 
 ### (S) Agent --> Package End-To-End Results With The Canvas
 
@@ -2754,7 +3105,7 @@ Intended (integrate-stories-with-the-canvas-explorer.md slice D, only if slice C
 
 ## (E) Draw Linked Models On The Canvas
 
-Intended ([draw-linked-models-on-the-canvas.md](../.sessions/_backlog/draw-linked-models-on-the-canvas.md)): the bounded context map, the domain model and the module class models sit beside the story map as artboards that mirror their drawio layout and link to one another, so from any story a person reaches its screen, its classes and its bounded context and back.
+Intended (draw-linked-models-on-the-canvas.md): the bounded context map, the domain model and the module class models sit beside the story map as artboards that mirror their drawio layout and link to one another, so from any story a person reaches its screen, its classes and its bounded context and back.
 
 ### (S:system) Design Canvas --> Draw Arrows From Drawio Waypoints
 
@@ -2762,7 +3113,7 @@ Intended (draw-linked-models-on-the-canvas.md slice 1): `arrow()` in `canvas.py`
 
 ### (S) Agent --> Draw Bounded Context Map As An Artboard
 
-Intended (draw-linked-models-on-the-canvas.md slice 2): a `claude_design` format for the ddd practice draws the bounded context map with each box a separate element.
+Intended (draw-linked-models-on-the-canvas.md slice 2): the bounded context map is drawn as an artboard of the design canvas, with each box a separate element. Since CDR 0006 the design canvas is a `claude_artifact` drawing; the ddd practice's `claude_artifact` format draws the bounded context map as a Claude Whiteboard board today (`WhiteboardBoundedContextMap`), not as a canvas artboard.
 
 ### (S) Agent --> Draw Domain Model As An Artboard
 
@@ -2770,7 +3121,7 @@ Intended (draw-linked-models-on-the-canvas.md slice 3): the domain model gets it
 
 ### (S) Agent --> Draw Module Class Models As Artboards
 
-Intended (draw-linked-models-on-the-canvas.md slice 3): a `claude_design` format for clean engineering draws one artboard per module class model, sharing the layout code with the ddd format.
+Intended (draw-linked-models-on-the-canvas.md slice 3): each module class model is drawn as an artboard of the design canvas, sharing the layout code with the bounded context map's artboard. Since CDR 0006 the design canvas is a `claude_artifact` drawing; clean engineering's `claude_artifact` format draws a class model as a Claude Whiteboard board today (`WhiteboardCleanEngineeringModel`), not as a canvas artboard.
 
 ### (S:system) Design Canvas --> Mark Model Nodes That Fail Rules
 
@@ -2792,7 +3143,7 @@ Observed (2026-11-16): the `+` beside the stack moves the prompt box's draft to 
 
 ### (S) Person --> [Place Draft Into Plan](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-place-draft-into-plan)
 
-Built (2026-11-17), not seen (commits f803207ae, 54e73186a; `register.test.tsx` "+ files the draft as a task of the goal the model picks", "/queue with a draft places it into the plan the way + does"): the `+` on the band runs /queue on the prompt box's draft (`queueDraft`). /queue given a draft has the model read this conversation and the goals on the queue, each with its id, and place each piece of the draft (`placeDraft`): a piece about a goal on the queue becomes a task of that goal, marked [interruption] (`prompt-queue.add_interruption`); a piece no goal covers becomes a card of its own (`prompt-queue.add`). Neither gives a card a robot: the agents button groups the work into robots. The prompt box empties once the draft is placed and keeps it when the model could not place it; an edited prompt goes back in its place instead. Observed (2026-11-17, a pasted list answered "Queued 0 prompt(s)"), then built: /queue given a pasted list queues each item in order without asking the model (`listedItems`).
+Built (2026-11-17), not seen (commits f803207ae, 54e73186a; `register.test.tsx` "+ files the draft as a task of the goal the model picks", "/queue with a draft places it into the plan the way + does"): the `+` on the band runs /queue on the prompt box's draft (`queueDraft`). /queue given a draft has the model read this conversation and the goals on the queue, each with its id, and place each piece of the draft (`placeDraft`): a piece about a goal on the queue becomes a task of that goal, marked [interruption] (`item.add_interruption`); a piece no goal covers becomes a card of its own (`queue.new_item`). Neither gives a card a robot: the agents button groups the work into robots. The prompt box empties once the draft is placed and keeps it when the model could not place it; an edited prompt goes back in its place instead. Observed (2026-11-17, a pasted list answered "Queued 0 prompt(s)"), then built: /queue given a pasted list queues each item in order without asking the model (`listedItems`).
 
 ### (S) Person --> [Plan Queue From Conversation](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-plan-queue-from-conversation)
 
@@ -2800,11 +3151,11 @@ Built, not seen: `/queue [what to focus on]` has the model read the conversation
 
 ### (S) Person --> [Attach Images To Queued Prompt](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-attach-images-to-queued-prompt)
 
-Built (2026-11-17), not seen (the person's /queue: "add images / attachments in chat along with text"): a plugin cannot send images with a prompt (`$.prompt.submit`: pasted images are not expanded for a plugin's prompt), so when Alt+Enter queues a draft, the images and documents pasted in it, which the dropped submission carries, are read (`$.prompt.media`) and kept as files beside the queued prompt (`prompt-queue.attach`, the chat's `attachments` folder). The queue beside a prompt lists each file for the agent to open, and the card shows 📎 with how many. The `+` button reads only the draft's text, so it queues no images. Story test: [attach_images_to_queued_prompt_story.test.py](../story_tests/queue-prompts-for-later/build-prompt-queue/attach-images-to-queued-prompt/attach_images_to_queued_prompt_story.test.py).
+Built (2026-11-17), not seen (the person's /queue: "add images / attachments in chat along with text"): a plugin cannot send images with a prompt (`$.prompt.submit`: pasted images are not expanded for a plugin's prompt), so when Alt+Enter queues a draft, the images and documents pasted in it, which the dropped submission carries, are read (`$.prompt.media`) and kept as files beside the queued prompt (`item.attach`, the chat's `attachments` folder). The queue beside a prompt lists each file for the agent to open, and the card shows 📎 with how many. The `+` button reads only the draft's text, so it queues no images. Story test: [attach_images_to_queued_prompt_story.test.py](../story_tests/queue-prompts-for-later/build-prompt-queue/attach-images-to-queued-prompt/attach_images_to_queued_prompt_story.test.py).
 
 ### (S) Person --> [Open Prompt Queue](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-open-prompt-queue)
 
-Observed (2026-11-16): pressing the stack image opens the queue upward: one rounded card per prompt, in the order they will be sent, with the controls staying where they were at the bottom; an empty queue shows "Add" beside Alt and ↵ key caps. Pressing it again closes it. Built (2026-11-17), not seen (the person's /queue): the open queue and each card fill the chat box's width, a card's hover buttons sit on solid grey so they read over its text, the card being worked is bright. Observed (2026-11-17, the person: "looks great"): the card being worked has an orange rounded border around its button and its text bold and underlined; a button's text takes no colour of its own, so the orange is in the border. Observed (2026-11-17, the person: "Dim, good"), asked as "dont remove done items, dim them": prompt-queue.done marks a prompt done and keeps it in its place, drawn dim with its steps; play, the stack's count and the queue the agent reads pass over done prompts, and clear takes the done prompts off first, everything only when none is done. Built (2026-11-17), not seen (the person's /queue: "use the same exception handling / fix defect button that the rest of cdd uses"): the queue draws no failure line of its own; it keeps its latest failure, numbered, and the CDD chat bar's one failure line shows it with the same Fix (`/space-session-debug-session choice=fix`) and ✕, which hide it there by its number. Only a plugin writes its own stored values, so the board reads the queue's.
+Observed (2026-11-16): pressing the stack image opens the queue upward: one rounded card per prompt, in the order they will be sent, with the controls staying where they were at the bottom; an empty queue shows "Add" beside Alt and ↵ key caps. Pressing it again closes it. Built (2026-11-17), not seen (the person's /queue): the open queue and each card fill the chat box's width, a card's hover buttons sit on solid grey so they read over its text, the card being worked is bright. Observed (2026-11-17, the person: "looks great"): the card being worked has an orange rounded border around its button and its text bold and underlined; a button's text takes no colour of its own, so the orange is in the border. Observed (2026-11-17, the person: "Dim, good"), asked as "dont remove done items, dim them": item.done marks a prompt done and keeps it in its place, drawn dim with its steps; play, the stack's count and the queue the agent reads pass over done prompts, and clear takes the done prompts off first, everything only when none is done. Built (2026-11-17), not seen (the person's /queue: "use the same exception handling / fix defect button that the rest of cdd uses"): the queue draws no failure line of its own; it keeps its latest failure, numbered, and the CDD chat bar's one failure line shows it with the same Fix (`/space-session-debug-session choice=fix`) and ✕, which hide it there by its number. Only a plugin writes its own stored values, so the board reads the queue's.
 
 ### (S) Person --> [Edit Queued Prompt](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-edit-queued-prompt)
 
@@ -2816,11 +3167,15 @@ Built: the ↑ and ↓ on a card move its prompt one place (`movePrompt`). Inten
 
 ### (S) Person --> [Remove Queued Prompts](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-remove-queued-prompts)
 
-Built: the ✕ on a card takes its prompt off the queue (`removePrompt`); the bin clears the whole queue (`clearQueue`). Built (2026-11-17), not seen (the person: "when deleting a queue (eg clear all) make sure we save a copy of the json so we have an archive of the work"): every prompt clear or remove takes off is kept as JSON in the chat's `queue-archive` folder, one file for each time, named for when they were taken off, with the prompts' steps and attachments. Built (2026-11-17): in a session the copy goes to the session's work folder, `.sessions/<session>/queue-archive`, in the ticket's worktree (`PromptQueue.load`).
+Built: the ✕ on a card takes its prompt off the queue (`removePrompt`); the bin clears the whole queue (`clearQueue`). Built (2026-11-17), not seen (the person: "when deleting a queue (eg clear all) make sure we save a copy of the json so we have an archive of the work"): every prompt clear or remove takes off is kept as JSON in the chat's `queue-archive` folder, one file for each time, named for when they were taken off, with the prompts' steps and attachments. Built (2026-11-17): in a session the copy goes to the session's work folder, `.sessions/<session>/queue-archive`, in the ticket's worktree (`Queue.load`).
 
 ### (S) Person --> [Flush Prompt Queue](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-flush-prompt-queue)
 
-Built (2026-11-23), not seen (the person: "add a flush button that does what I just asked when I click it, eg time stamped copy of queue file then delete finished bots"): the flush button on the queue's toolbar, beside the bin, calls `prompt-queue.flush` (`flushQueue`), which keeps a copy of the whole queue file as it stood in the queue archive, named for when, such as `prompt-queue-20261124T044511Z.json`, then takes the done cards off as clear does, leaving the work still to do in order (`PromptQueue.flush`). With no card done it still keeps the copy and takes nothing off. Story test: [flush_prompt_queue_story.test.py](../story_tests/queue-prompts-for-later/build-prompt-queue/flush-prompt-queue/flush_prompt_queue_story.test.py).
+Built (2026-11-23), not seen (the person: "add a flush button that does what I just asked when I click it, eg time stamped copy of queue file then delete finished bots"): the flush button on the queue's toolbar, beside the bin, calls `queue.flush` (`flushQueue`), which keeps a copy of the whole queue file as it stood in the queue archive, named for when, such as `prompt-queue-20261124T044511Z.json`. Changed 2026-12-08 (card 12297b0be37e): it then empties the whole queue, every card, done or not, and every bot's theme, in one call (`Queue.flush`), and `queue.load_from_file` builds the queue again from the copy. Story test: [flush_prompt_queue_story.test.py](../story_tests/queue-prompts-for-later/build-prompt-queue/flush-prompt-queue/flush_prompt_queue_story.test.py).
+
+### (S:system) Prompt Queue --> [Show Queue In Brief](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-show-queue-in-brief)
+
+Built (2026-12-09, card 1385cea1476f, the person: sort the queue by most tokens saved), not seen (`prompt_queue_spec.py` "that the agent checks the queue with queue.show, its first card done"; `register.test.tsx` "the agent's own queue.show call, answered in brief, has the band read the whole queue again"): `queue.show`, which the agent calls to check what it placed, answers the queue in brief, as text: one line saying whether the queue and sub-agent mode are on, how many cards are done and which card is next; then one line for each open card, its id, its robot and the start of its text; and the steps of a card only while one of them is under way. The band reads the whole queue, every card with its steps, from `queue.show_whole`. The whole answer was about 12,000 tokens for this chat's 22 cards, so every check filled the chat's context.
 
 ## (E) [Keep Queue Files Safe](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md)
 
@@ -2836,7 +3191,7 @@ Observed (2026-11-19, `tools/prompt_queue/prompt_queue.py` `QueueFileUnreadable`
 
 ### (S) Agent --> [Name Queue By Chat Id](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md#story-name-queue-by-chat-id)
 
-Observed (2026-11-19, `PromptQueue.of_chat`, `ChatIdNotAnId`; `prompt_queue_spec.py`, `prompt_queue_heavy_spec.py`): a chat's queue is kept in that chat's own folder under the chats folder, and a chat id that is a path, holds a separator or a drive, or is empty is refused, so no queue file is written outside the chats folder.
+Observed (2026-11-19, `Queue.of_chat`, `ChatIdNotAnId`; `prompt_queue_spec.py`, `prompt_queue_heavy_spec.py`): a chat's queue is kept in that chat's own folder under the chats folder, and a chat id that is a path, holds a separator or a drive, or is empty is refused, so no queue file is written outside the chats folder.
 
 ## (E) [Work Through Prompt Queue](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md)
 
@@ -2844,11 +3199,15 @@ The queue is kept by the cdd server, so the mod, the agent in the chat and a ses
 
 ### (S) Agent --> [Queue Prompts Through The Cdd Server](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-queue-prompts-through-the-cdd-server)
 
-Observed (2026-11-17): this chat queued its unfinished items with `prompt-queue.add_all` and took each off with `prompt-queue.done` as it finished it; `prompt_queue_heavy_spec.py` runs them on a real cdd server.
+Observed (2026-11-17): this chat queued its unfinished items with `queue.new_item` and took each off with `item.done` as it finished it; `prompt_queue_heavy_spec.py` runs them on a real cdd server.
 
 ### (S:system) Cdd Server --> [Queue Handoff Steps On Session Start](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-queue-handoff-steps-on-session-start)
 
-Built (2026-11-17): switching a chat to a session queues the numbered steps of its latest handoff's Approach for Next Agent on that chat's queue, once per handoff, and the switch says so (`OpenSessions._handoff_queued_note`, `PromptQueue.queue_handoff`); `session_spec.py` checks it.
+Built (2026-11-17): switching a chat to a session queues the numbered steps of its latest handoff's Approach for Next Agent on that chat's queue, once per handoff, and the switch says so (`OpenSessions._handoff_queued_note`, `Queue.queue_once`); `session_spec.py` checks it.
+
+### (S:system) Cdd Server --> [Keep Queue Across Handoff](../story_tests/queue-prompts-for-later/work-through-prompt-queue/keep-queue-across-handoff/keep_queue_across_handoff_story.test.md#story-keep-queue-across-handoff) 
+
+Built (2026-12-08, card 19bf0f3318de): every handoff saves the chat's queue beside it without being asked, and a session start loads an unfinished saved queue back exactly, its bots, themes, cards, steps and states, once per handoff; a finished or empty queue is not loaded and the handoff's steps are queued as before (`Queue.keep_with_handoff`, `Queue.take_up_handoff`). 
 
 ### (S) Prompt Queue --> [Show Prompt Queue To Agent](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-show-prompt-queue-to-agent)
 
@@ -2872,7 +3231,7 @@ Built (2026-11-17), not seen (the person's /queue: "send now button"): the ↵ o
 
 ### (S) Person --> [Move Queue Pointer](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-move-queue-pointer)
 
-Observed (2026-11-17, commits 89c85aa52, c0e3a1875, 1ca7fc939): the run2 demo's cards were rerun through the queue's pointer, which reopened each with `prompt-queue.reopen`. Built (2026-11-17, commits c2cff7454, 0173f75bf; `register.test.tsx` "▲ on the pointer opens the done card above it again, so it runs again"): the queue's pointer stands at the left of the next card to do, the first card neither done nor marked [decision required], and under the last card when every card is done (`pointerOf`). ▲, "Set previous to current", opens the nearest done card above it again, its steps not started (`movePointerUp`, `prompt-queue.reopen`), so play runs it again; ▼, "Set next to current", marks the card it points at done (`movePointerDown`, `prompt-queue.done`), so play moves past it. The orange working mark stands on the pointer's card, whichever card the agent last touched, so it moves with the pointer. In sub-agent mode each robot's queue has its own pointer.
+Observed (2026-11-17, commits 89c85aa52, c0e3a1875, 1ca7fc939): the run2 demo's cards were rerun through the queue's pointer, which reopened each with `item.reopen`. Built (2026-11-17, commits c2cff7454, 0173f75bf; `register.test.tsx` "▲ on the pointer opens the done card above it again, so it runs again"): the queue's pointer stands at the left of the next card to do, the first card neither done nor marked [decision required], and under the last card when every card is done (`pointerOf`). ▲, "Set previous to current", opens the nearest done card above it again, its steps not started (`movePointerUp`, `item.reopen`), so play runs it again; ▼, "Set next to current", marks the card it points at done (`movePointerDown`, `item.done`), so play moves past it. The orange working mark stands on the pointer's card, whichever card the agent last touched, so it moves with the pointer. In sub-agent mode each robot's queue has its own pointer.
 
 ## (E) [Nest Prompt Steps In Queue](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md)
 
@@ -2884,7 +3243,7 @@ Built (2026-11-17), not seen: the agent gives a queued prompt its steps, each pe
 
 ### (S) Agent --> [Tick Off Prompt Step](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-tick-off-prompt-step)
 
-Built (2026-11-17), not seen: the agent marks one step of a prompt done (`prompt-queue.step_done`); once every step is done the prompt is ready for `prompt-queue.done`, which still takes it off the queue.
+Built (2026-11-17), not seen: the agent marks one step of a prompt done (`item-step.done`); once every step is done the prompt is ready for `item.done`, which still takes it off the queue.
 
 ### (S) Person --> [Show Prompt Steps In Queue](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-show-prompt-steps-in-queue)
 
@@ -2892,20 +3251,21 @@ Built (2026-11-17), not seen: each card shows how many of its steps are done (3/
 
 ### (S) Person --> [Edit Prompt Steps](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-edit-prompt-steps)
 
-Built (2026-11-17), not seen (the person: "i want to add steps sometimes ... 2/5 click opens + - up down just like queue"): with the pointer on a card, + adds the prompt box's draft as the card's last step, not started, empties the box and opens the steps (`addStep`); with the pointer on an open step, ↑ and ↓ move it one place (`moveStep`) and ✕ takes it off (`removeStep`). Each change gives the prompt its whole list through `prompt-queue.set_steps`; for the prompt being worked the agent's task list then carries on from the changed steps. Built (2026-11-17, commit 3d19477a7): ✎ on a step with the prompt box empty puts the step's text in the box to change; with a draft in the box, the draft becomes the step's text and the box empties (`editStep`).
-
-### (S) Person --> [Send Prompt Step Now](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-send-prompt-step-now)
-
-Built (2026-11-17), not seen (commit 3d19477a7, the person: a step has all of a card's buttons): ↵ on a step sends that step of its prompt to the chat at once, as "Take step 2 of prompt [a] on the queue now: …", and its prompt becomes the one being worked (`sendStepNow`).
-
-**Partly built** (checked 2026-12-06):
-
-- Built: a whole prompt is sent now (`send_to_chat`), and steps are moved on (`step_on`).
-- Missing: sending a single step now.
+Built (2026-11-17), not seen (the person: "i want to add steps sometimes ... 2/5 click opens + - up down just like queue"): with the pointer on a card, + adds the prompt box's draft as the card's last step, not started, empties the box and opens the steps (`addStep`); with the pointer on an open step, ↑ and ↓ move it one place (`moveStep`) and ✕ takes it off (`removeStep`). Each change gives the prompt its whole list through `item.set_steps`; for the prompt being worked the agent's task list then carries on from the changed steps. Built (2026-11-17, commit 3d19477a7): ✎ on a step with the prompt box empty puts the step's text in the box to change; with a draft in the box, the draft becomes the step's text and the box empties (`editStep`).
 
 ### (S) Person --> [Move Step Pointer](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-move-step-pointer)
 
-Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`QueuedPrompt.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`prompt-queue.step_back`); ▼ marks its step done and starts the next (`prompt-queue.step_on`). A step's ↑, ↓ and ✕ each call one tool too (`prompt-queue.move_step`, `prompt-queue.remove_step`), so the mod and the agent follow the server's one rule.
+Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`Item.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`item-step.back`); ▼ marks its step done and starts the next (`item-step.done` with no step number, the same call the agent ticks its steps with). A step's ↑, ↓ and ✕ each call one tool too (`item-step.move`, `item-step.remove`), so the mod and the agent follow the server's one rule.
+
+### (S) Agent --> [Stop At Human Step](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/stop-at-human-step/stop_at_human_step_story.test.md#story-stop-at-human-step) 
+
+Built (2026-12-08, card dad31d39f135): a step whose text starts with [human review] is the person's; when a card reaches it the card waits on the person, the agent stops and says what to look at or decide, and only the person's tick from the band (`item-step.review_done`) marks it done (`HUMAN_STEP_MARK`, `HumanStepIsThePersons`). 
+
+### (S) Agent --> Title Card When Queued
+
+### (S) Person --> Accept All Reviews
+
+Built (2026-12-11, card f79fec4addf4, the person: "accept all - per bot and at top --> accepts all reviews"), not seen: Accept all on a robot's line approves every review waiting on that robot's cards (`bot.accept_reviews`), and Accept all on the Outstanding decisions heading approves every review on the queue (`queue.accept_reviews`). Each [human review] or [review summary] step reached is approved as an approving `item.answer` does, recorded as "Accepted" with the date, and each robot goes on as after the person's tick; a card asking a decision itself ([decision required]) still waits for the person's answer.
 
 ## (E) [Track Working Prompt From Chat](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md)
 
@@ -2913,31 +3273,35 @@ The prompt being worked follows the chat: it takes the agent's task list, a prom
 
 ### (S:system) Prompt Queue --> [Copy Task List Onto Working Prompt](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-copy-task-list-onto-working-prompt)
 
-Observed (2026-11-17): after /reload-plugins, the person's prompt "?" went first on the queue as the one being worked, and the agent's task list was copied onto it as five steps (prompt-queue.show). Built (2026-11-17): the queue mod's `tool.call` hook replays each `update_plan` call (a whole list, advance, done, start) and copies the list onto the prompt being worked with `prompt-queue.set_steps`; a `wrap_up` finishes every step. Not yet seen: whether the desktop app hands the mod's hook its own `update_plan` calls; until the mod has seen one, the queue beside a prompt tells the agent to set the steps and mark each one done itself.
+Observed (2026-11-17): after /reload-plugins, the person's prompt "?" went first on the queue as the one being worked, and the agent's task list was copied onto it as five steps (queue.show). Built (2026-11-17): the queue mod's `tool.call` hook replays each `update_plan` call (a whole list, advance, done, start) and copies the list onto the prompt being worked with `item.set_steps`; a `wrap_up` finishes every step. Not yet seen: whether the desktop app hands the mod's hook its own `update_plan` calls; until the mod has seen one, the queue beside a prompt tells the agent to set the steps and mark each one done itself.
 
-Built (2026-11-17), not seen (the person: the queue and task list "doesnt make sense"; the steps had landed on the person's last message, not the queue item worked): the queue tells the agent to call `prompt-queue.set_steps` with a prompt's id when it takes it, and the mod's `tool.call` hook makes that prompt the one being worked (`followTakenPrompt`), so the task list's next changes follow onto it. A wrap-up still marks every step done, as the desktop app's own wrap-up checks off the task list.
+Built (2026-11-17), not seen (the person: the queue and task list "doesnt make sense"; the steps had landed on the person's last message, not the queue item worked): the queue tells the agent to call `item.set_steps` with a prompt's id when it takes it, and the mod's `tool.call` hook makes that prompt the one being worked (`followTakenPrompt`), so the task list's next changes follow onto it. A wrap-up still marks every step done, as the desktop app's own wrap-up checks off the task list.
 
 ### (S:system) Prompt Queue --> [Queue Sent Prompt As Running](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-queue-sent-prompt-as-running)
 
-Observed (2026-11-17): after /reload-plugins, the person's prompt "?" went first on the queue as the one being worked, and the agent's task list was copied onto it as five steps (prompt-queue.show). Built (2026-11-17): a prompt the person sends straight to the chat, not from the queue, goes on the queue first as the prompt being worked, and the agent is told its id to mark it done, so its steps have a prompt to sit under. Built (2026-11-17, `register.test.tsx` "a prompt sent straight to the chat goes above the next prompt to do, below the done ones, marked as an interruption"): the prompt goes just above the next prompt to do, below the done ones, its text starting "[interruption]"; a background task's notice arriving in the chat is not queued.
+Observed (2026-11-17): after /reload-plugins, the person's prompt "?" went first on the queue as the one being worked, and the agent's task list was copied onto it as five steps (queue.show). Built (2026-11-17): a prompt the person sends straight to the chat, not from the queue, goes on the queue first as the prompt being worked, and the agent is told its id to mark it done, so its steps have a prompt to sit under. Built (2026-11-17, `register.test.tsx` "a prompt sent straight to the chat goes above the next prompt to do, below the done ones, marked as an interruption"): the prompt goes just above the next prompt to do, below the done ones, its text starting "[interruption]"; a background task's notice arriving in the chat is not queued.
 
 Replaced (2026-11-24, commit b3d0c6d56): a prompt the person sends straight to the chat is no longer put on the queue by the mod; the agent queues it when it is work, as Title Goal From Sent Message says. The scenarios that held the mod's queueing are gone; a background task's notice and play's own request are still left off the queue.
 
 ### (S:system) Prompt Queue --> [Add Interruption To Working Prompt](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-add-interruption-to-working-prompt)
 
-Observed (2026-11-17): after /reload-plugins, the person's message "heavy test are written and run in a sub task tho", sent between turns, was filed by the cdd server under the goal last worked as an "[interruption]" step, and the agent was told so. Built (2026-11-17), not seen (the person: "YES and update backend for this", to filing a message sent between turns under the goal last worked): the cdd server files a message under a goal (`prompt-queue.add_interruption`): it becomes the goal's last step, not started, marked "[interruption]", and a done goal opens again; the mod calls it for every message the person sends while a goal last worked is on the queue, mid-turn or between turns, and a card of its own is made only when there is none. Built (2026-11-17), not seen (the person: "you should be putting these interruptions into one goal and adding tasks to them, add smarter organizing instructions"): the queue tells the agent to keep one card for each goal: a message that belongs to a goal already on the queue becomes a task of that goal and its own card comes off, related [interruption] cards gather under one goal card, and the order stays done, being worked, not started. Observed (2026-11-17): a message the person sent while the agent worked the sub-agent columns prompt joined it as an "[interruption]" step, and the agent was told so. Built (2026-11-17), not seen (the person: "a new chat message from the edit box doesnt go to top of queue it goes above the active or next item in queue as an interruption OR inside current queue item as a task"): a message sent when no turn runs goes on the queue just above the next prompt to do, below the done ones, its text starting "[interruption]". Built (2026-11-17), not seen (the person: "if its a simple correction or comment in flight pertaining to a current queue then add it to the queues list as a task in process, put a special annotation in front and save that it was a user interruption"): a message the person sends while a turn runs on a queued prompt becomes a step of that prompt, its text starting "[interruption]", instead of a new card (`addInterruption`); the agent is told which prompt it joined and may move it to a card of its own with `prompt-queue.add` when it is separate work. A new task list from the agent keeps interruption steps it does not list (`keptInterruptions`). Observed (2026-11-23, the person: "wth"): the main chat's queue band read "70/77 1. [interruption] <pasted_content id="7250"> ## Notes from the backlog…": the chat's first message, a paste, became the goal with the raw paste and its tags as its title, and every later message was filed under it as an [interruption] step until it held 77. Built (2026-11-23, `register.test.tsx` "a message about new work sent between turns starts a goal of its own, not another step of the goal last worked", "a goal sent as pasted text is titled by the paste's first line, without its tags"): a message is filed under the goal last worked only while a turn works it or when its turn ended asking the person something; any other message sent between turns is new work, a goal of its own.
+Observed (2026-11-17): after /reload-plugins, the person's message "heavy test are written and run in a sub task tho", sent between turns, was filed by the cdd server under the goal last worked as an "[interruption]" step, and the agent was told so. Built (2026-11-17), not seen (the person: "YES and update backend for this", to filing a message sent between turns under the goal last worked): the cdd server files a message under a goal (`item.add_interruption`): it becomes the goal's last step, not started, marked "[interruption]", and a done goal opens again; the mod calls it for every message the person sends while a goal last worked is on the queue, mid-turn or between turns, and a card of its own is made only when there is none. Built (2026-11-17), not seen (the person: "you should be putting these interruptions into one goal and adding tasks to them, add smarter organizing instructions"): the queue tells the agent to keep one card for each goal: a message that belongs to a goal already on the queue becomes a task of that goal and its own card comes off, related [interruption] cards gather under one goal card, and the order stays done, being worked, not started. Observed (2026-11-17): a message the person sent while the agent worked the sub-agent columns prompt joined it as an "[interruption]" step, and the agent was told so. Built (2026-11-17), not seen (the person: "a new chat message from the edit box doesnt go to top of queue it goes above the active or next item in queue as an interruption OR inside current queue item as a task"): a message sent when no turn runs goes on the queue just above the next prompt to do, below the done ones, its text starting "[interruption]". Built (2026-11-17), not seen (the person: "if its a simple correction or comment in flight pertaining to a current queue then add it to the queues list as a task in process, put a special annotation in front and save that it was a user interruption"): a message the person sends while a turn runs on a queued prompt becomes a step of that prompt, its text starting "[interruption]", instead of a new card (`addInterruption`); the agent is told which prompt it joined and may move it to a card of its own with `queue.new_item` when it is separate work. A new task list from the agent keeps interruption steps it does not list (`keptInterruptions`). Observed (2026-11-23, the person: "wth"): the main chat's queue band read "70/77 1. [interruption] <pasted_content id="7250"> ## Notes from the backlog…": the chat's first message, a paste, became the goal with the raw paste and its tags as its title, and every later message was filed under it as an [interruption] step until it held 77. Built (2026-11-23, `register.test.tsx` "a message about new work sent between turns starts a goal of its own, not another step of the goal last worked", "a goal sent as pasted text is titled by the paste's first line, without its tags"): a message is filed under the goal last worked only while a turn works it or when its turn ended asking the person something; any other message sent between turns is new work, a goal of its own.
 
-Replaced (2026-11-24, commit b3d0c6d56): the mod no longer files a message under the goal last worked; the agent files work for a goal with `prompt-queue.add_interruption` itself, as Title Goal From Sent Message says. The scenarios that held the mod's filing are gone; the cdd server's filing, and the robots' queues shown beside a message in sub-agent mode, stay. Built (2026-11-24, commit 140dba085; `register.test.tsx` "in sub-agent mode the note on a new message shows the robots' queues and lets the agent decide where it goes"), not seen: in sub-agent mode the agent is told to give a robot a card with `prompt-queue.assign`.
+Replaced (2026-11-24, commit b3d0c6d56): the mod no longer files a message under the goal last worked; the agent files work for a goal with `item.add_interruption` itself, as Title Goal From Sent Message says. The scenarios that held the mod's filing are gone; the cdd server's filing, and the robots' queues shown beside a message in sub-agent mode, stay. Built (2026-11-24, commit 140dba085; `register.test.tsx` "in sub-agent mode the note on a new message shows the robots' queues and lets the agent decide where it goes"), not seen: in sub-agent mode the agent is told to give a robot a card with `item.assign`.
 
 ### (S:system) Prompt Queue --> [Title Goal From Sent Message](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-title-goal-from-sent-message)
 
-Built (2026-11-24), not seen (the person: "fix so messages dont create cards - the chat is notified to create the card; messages get sent to chat"; `register.test.tsx` "a message sent between turns puts nothing on the queue", "a message sent while a prompt is worked adds no step to it", "a pasted message puts nothing on the queue", "the agent is told the message is on no card and to queue it only when it is work, titled cleanly"): a message the person sends goes to the chat as sent and puts no card or step on the queue. The agent is told the message is on no card, with the goals still to do and the goal being worked, and decides: talk (a question, an answer, a complaint or a comment) is only answered; work for a goal is filed under it with `prompt-queue.add_interruption`; new work becomes a card of its own with `prompt-queue.add`, titled as a short statement of the goal with the typing mistakes and venting left out; then it reads the queue back with `prompt-queue.show` to check what it placed. A message that is only talk (`prompt-queue.is_only_talk`, `SentMessage` in `tools/prompt_queue/prompt_queue.py`) carries no note at all. This replaces the title the mod made from the message itself (`goalTitleOf`, removed), which kept the person's typing as the card's title. Split from Add Interruption To Working Prompt on 2026-11-24.
+Built (2026-11-24), not seen (the person: "fix so messages dont create cards - the chat is notified to create the card; messages get sent to chat"; `register.test.tsx` "a message sent between turns puts nothing on the queue", "a message sent while a prompt is worked adds no step to it", "a pasted message puts nothing on the queue", "the agent is told the message is on no card and to queue it only when it is work, titled cleanly"): a message the person sends goes to the chat as sent and puts no card or step on the queue. The agent is told the message is on no card, with the goals still to do and the goal being worked, and decides: talk (a question, an answer, a complaint or a comment) is only answered; work for a goal is filed under it with `item.add_interruption`; new work becomes a card of its own with `queue.new_item`, titled as a short statement of the goal with the typing mistakes and venting left out; then it reads the queue back with `queue.show` to check what it placed. A message that is only talk (`queue.is_only_talk`, `SentMessage` in `tools/prompt_queue/prompt_queue.py`) carries no note at all. This replaces the title the mod made from the message itself (`goalTitleOf`, removed), which kept the person's typing as the card's title. Split from Add Interruption To Working Prompt on 2026-11-24.
 
 Built (2026-11-24, commits 3c5dbc74b, b123d6925), not seen (the person, on a question sent while a board viewer was open, which became a card titled by the viewer's state): talk, a question, an answer or a comment that asks for no work, is answered in the chat and never queued, mid-work or between turns (`register.test.tsx` "a message that is only talk, such as …, sent mid-work is not filed on the queue" and "… sent between turns is not queued"). The board viewer's state the Claude app puts before a message (`<artifact-view-context>`) is never read as the person's words: a "?" sent from a board viewer is talk, and the cdd server queues and files only the person's words, never the viewer's state, as a card's title or a step (`prompt_queue_spec.py` "queues only the person's words of a card sent from a board viewer", "files only the person's words of a message sent from a board viewer, leaving out the viewer's state", "files nothing under a goal for a message that holds only a board viewer's state"). Scenarios: Answer Talk Without Queueing It, Read Talk Sent From A Board Viewer By The Person's Words Alone, Keep A Board Viewer's State Out Of A Card's Title And Steps, File Nothing For A Message That Holds Only A Board Viewer's State.
 
 ### (S) Person --> [Split Goal Of Interruptions](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-split-goal-of-interruptions)
 
-Built (2026-11-24), not seen (main's chat-ui-defects: "a goal holding many unrelated interruptions is split"; `prompt_queue_spec.py` "that the goal is split", `register.test.tsx` "split on a card puts each interruption still to do on a card of its own, right after it"): the cdd server splits a goal (`prompt-queue.split`, `PromptQueue.split`): each [interruption] step not done becomes a card of its own, in order, right after the goal and given the goal's robot, and comes off the goal's steps; the goal keeps its own steps and the interruptions already done, and a goal with no interruption still to do changes nothing. A card whose goal holds an interruption still to do shows split, ⑂, among its buttons (`splitGoal`); the note beside a filed message tells the agent to split a goal's interruptions about other work with `prompt-queue.split`.
+Built (2026-11-24), not seen (main's chat-ui-defects: "a goal holding many unrelated interruptions is split"; `prompt_queue_spec.py` "that the goal is split", `register.test.tsx` "split on a card puts each interruption still to do on a card of its own, right after it"): the cdd server splits a goal (`item.split`, `Item.split`): each [interruption] step not done becomes a card of its own, in order, right after the goal and given the goal's robot, and comes off the goal's steps; the goal keeps its own steps and the interruptions already done, and a goal with no interruption still to do changes nothing. A card whose goal holds an interruption still to do shows split, ⑂, among its buttons (`splitGoal`); the note beside a filed message tells the agent to split a goal's interruptions about other work with `item.split`.
+
+### (S:system) Prompt Queue --> [Give Queue Rules Once Per Chat](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-give-queue-rules-once-per-chat)
+
+Built (2026-12-09, card e3de4b2f7a97, the person: sort the queue by most tokens saved), not seen (`register.test.tsx` "the first message of a chat carries the whole rules for placing it", "a later message carries the goals and a one-line reminder, not the rules again", "a later message carries the queue in order without its rules again", "a later message in sub-agent mode carries the robots without the robot rules again", "a message after queue-instructions.md changed carries the whole rules again"): the note beside a message the person sends gives the queue's standing rules, and in sub-agent mode the robot rules, only with the first message the mod notes in a chat and again whenever `queue-instructions.md` changes; every later message carries only the chat id, the goals, the goal being worked, the robots' queues and a one-line reminder that the rules were given. The mod keeps, for each rule section, the fingerprint of the file it gave (`givenRules`, `QueueInstructions.fingerprint`) and forgets them when the chat's session starts again (`forgetGivenRules`), so a resumed or compacted chat gets them whole once more. The rules rode on every message, about 1,300 tokens each, so fifty messages held about 65,000 tokens of the same text in the chat's history.
 
 ## (E) [Share Queue Among Robots](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md)
 
@@ -2945,23 +3309,27 @@ In sub-agent mode the queue's work is shared among robots: sub-agents that run s
 
 ### (S) Person --> [Group Queue Into Robots](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-group-queue-into-robots)
 
-Observed (2026-11-17, the person: "its good"): with eight demo prompts in four independent two-step strands, switching sub-agent mode on had the model group them into four robots (Bolt, Gizmo, Rivet, Pixel) of two prompts each, side by side as the queue's own cards. Built (2026-11-17, commits bab265447, 81ae9ada6, 12e7c3a94, 52592da57): switching sub-agent mode on has the model group the work not done and given to no robot into tasks that can run side by side (`groupIntoTasks`); each task becomes a robot named apart from the robots already on the queue (Sparky, Bolt, Gizmo…), each of its cards is given that robot (`prompt-queue.assign`), and every robot's queue opens, so the work just handed out shows. The open queue draws one queue for each robot in the list's place, each with its own robot drawing (a different shade, eyes and antenna for each place), its name and what it does, the queues sharing the width evenly. A card whose text starts "[for Bolt]" shows in Bolt's queue.
+Observed (2026-11-17, the person: "its good"): with eight demo prompts in four independent two-step strands, switching sub-agent mode on had the model group them into four robots (Bolt, Gizmo, Rivet, Pixel) of two prompts each, side by side as the queue's own cards. Built (2026-11-17, commits bab265447, 81ae9ada6, 12e7c3a94, 52592da57): switching sub-agent mode on has the model group the work not done and given to no robot into tasks that can run side by side (`groupIntoTasks`); each task becomes a robot named apart from the robots already on the queue (Sparky, Bolt, Gizmo…), each of its cards is given that robot (`item.assign`), and every robot's queue opens, so the work just handed out shows. The open queue draws one queue for each robot in the list's place, each with its own robot drawing (a different shade, eyes and antenna for each place), its name and what it does, the queues sharing the width evenly. A card whose text starts "[for Bolt]" shows in Bolt's queue.
 
 Built (2026-11-24, commit 3c5dbc74b; `register.test.tsx` "switching sub-agent mode off takes every robot off the queue", "switching sub-agent mode off forgets the robots and their sub-agents"), not seen: switching sub-agent mode off gives every card to no robot and forgets the robots, their sub-agents and their open queues, as the work is the chat's own again. Scenario: Take Every Robot Off The Queue When Sub-Agent Mode Is Switched Off.
 
 ### (S:system) Cdd Server --> [Assign Queued Prompt To Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-assign-queued-prompt-to-robot)
 
-Built (2026-11-17, commit 81ae9ada6; `prompt_queue_spec.py` "keeps the robot a prompt is assigned to on the queue, so its robot's queue comes back after a reload"): the cdd server keeps the robot each card is given (`prompt-queue.assign`), so each robot's queue comes back after a reload, when the mod no longer holds the grouping; an empty robot takes the card off its robot.
+Built (2026-11-17, commit 81ae9ada6; `prompt_queue_spec.py` "keeps the robot a prompt is assigned to on the queue, so its robot's queue comes back after a reload"): the cdd server keeps the robot each card is given (`item.assign`), so each robot's queue comes back after a reload, when the mod no longer holds the grouping; an empty robot takes the card off its robot.
 
 ### (S) Person --> [Send Queued Prompts To Sub-Agents](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-send-queued-prompts-to-sub-agents)
 
-Observed (2026-11-17, run2 demo): pressing play sent the four robots off side by side; each wrote only into its own .sessions/simple-queue-enhancements/demo/run2/ folder and marked its own two cards done through prompt-queue.done, which stayed on the queue dimmed in its robot's queue; Pixel's timed lines show the robots ran at the same time. Built: with sub-agent mode on, sending starts one sub-agent for each robot with work not done, on its cards, described by the robot's name and what it does (`sendTasksToSubAgents`); the cards stay on the queue, so each sub-agent marks its own done. Built (2026-11-17, commit 5dcc4cf5f): a robot's card has the single queue's buttons, shown on hover; the card that opened in place under a robot is gone.
+Observed (2026-11-17, run2 demo): pressing play sent the four robots off side by side; each wrote only into its own .sessions/simple-queue-enhancements/demo/run2/ folder and marked its own two cards done through item.done, which stayed on the queue dimmed in its robot's queue; Pixel's timed lines show the robots ran at the same time. Built: with sub-agent mode on, sending starts one sub-agent for each robot with work not done, on its cards, described by the robot's name and what it does (`sendTasksToSubAgents`); the cards stay on the queue, so each sub-agent marks its own done. Built (2026-11-17, commit 5dcc4cf5f): a robot's card has the single queue's buttons, shown on hover; the card that opened in place under a robot is gone.
 
 Built (2026-11-24, commit b123d6925; `register.test.tsx` "a sub-agent started for a card goes by the name of the card's robot on the queue, whatever name this chat wrote", "a sub-agent started for a card is remembered as the card's robot", "a robot whose sub-agent is known is handed its next card by that sub-agent's id"), not seen: a robot goes by its sub-agent's name. The hand-out asks that each robot's sub-agent be started with its card's id; the mod renames the sub-agent's description to the card's robot, whatever name this chat wrote, remembers the sub-agent as that robot's, and hands the robot its next card through that sub-agent with SendMessage. Scenarios: Start A Robot's Sub-Agent Under The Name Of The Card's Robot, Hand A Robot Its Next Card Through The Sub-Agent It Goes By.
 
+### (S) Person --> [Keep Sub-Agent Mode As Set](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-keep-sub-agent-mode-as-set)
+
+Built (2026-12-09, card 8269e320b20c, the person: "WTF i turned bot mode off"), not seen (`prompt_queue_spec.py` "that the person switches sub-agent mode off"; `register.test.tsx` "switching the queue on leaves sub-agent mode as the person set it", "a chat whose queue keeps sub-agent mode off sends no robot rules, as after a plugin reload", "switching sub-agent mode off keeps it off on the cdd server", "switching sub-agent mode off leaves every card on its robot"): whether sub-agent mode is on is kept in the chat's queue file beside whether the queue is on (`is_sub_agent_mode`, set with `queue.switch_sub_agent_mode_on` and `queue.switch_sub_agent_mode_off`), so a plugin reload, a chat restart or switching the queue on finds it as the person left it; a chat that never chose finds it on. Switching it off leaves every card on its robot, so switching it on again finds the robots as they were. It was kept only in the mod's memory, so a reload turned it back on, switching the queue on turned it on, and switching it off took all 22 cards off their robots.
+
 ### (S) Person --> [Rename Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-rename-robot)
 
-Removed for now (2026-11-17, the person: "remove the edit bot name button for now, its distracting"); the robot shows its name only. Was built, not seen (the person: "allow naming, its fun!"): ✎ beside a robot's name renames it from the prompt box's draft, gives each of its cards the new name (`renameAgent`, `prompt-queue.assign`) and empties the box; the sub-agent starts with that name in its description.
+Removed for now (2026-11-17, the person: "remove the edit bot name button for now, its distracting"); the robot shows its name only. Was built, not seen (the person: "allow naming, its fun!"): ✎ beside a robot's name renames it from the prompt box's draft, gives each of its cards the new name (`renameAgent`, `item.assign`) and empties the box; the sub-agent starts with that name in its description.
 
 **Partly built** (checked 2026-12-06):
 
@@ -2976,7 +3344,57 @@ Built (2026-11-24, commit b123d6925; `register.test.tsx` "pressing a closed robo
 
 ### (S) Person --> [Send Queued Prompts To Another Chat](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-send-queued-prompts-to-another-chat)
 
-Built (2026-11-26, commit 019bbd4a4), not seen: the person selects cards in the queue band, done or not, and sends them to another chat picked from the list of chats (`prompt-queue.send_to_chat`); the other chat files each under its robot or on its own main queue, and the sent cards leave this queue, a copy kept in the queue archive. Hardened (2026-11-26, exploratory-testing defects rivet-1, 4, 5): the cards leave this queue before the message is sent and come back if the send fails, a card of several lines reads as one card, and a robot's theme goes with it whatever its spelling.
+Built (2026-11-26, commit 019bbd4a4), not seen: the person selects cards in the queue band, done or not, and sends them to another chat picked from the list of chats (`queue.send_to_chat`); the other chat files each under its robot or on its own main queue, and the sent cards leave this queue, a copy kept in the queue archive. Hardened (2026-11-26, exploratory-testing defects rivet-1, 4, 5): the cards leave this queue before the message is sent and come back if the send fails, a card of several lines reads as one card, and a robot's theme goes with it whatever its spelling.
+
+### (S) Person --> [Start And Pause Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/start-and-pause-robot/start_and_pause_robot_story.test.md#story-start-and-pause-robot)
+
+Requested (2026-12-11, card 227abb888015, the person: "start and pause per bot button and action - so we can pause a bot until we want it to start"), not built: each robot's line in the queue band has a start and pause button, and the queue has the same as an action (`bot.pause`, `bot.start`), so a robot can be held back until the person wants it working. A paused robot is handed no card and its sub-agent is not started or sent its next card; the card it is on keeps its steps as they stand. Starting it again hands it the card it was on, at the step it stood at. Whether a robot is paused is kept on the cdd server's queue, so a reload or a chat restart finds it as the person left it.
+
+### (S) Person --> [Open Session For Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/open-session-for-robot/open_session_for_robot_story.test.md#story-open-session-for-robot)
+
+Requested (2026-12-11, card a739ba6b8d96, the person: "dedicated session per bot in command bar at bottom", "the plus button here is what you want for the bot", "or a new session", "a new session by default creates a branch, you then create a worktree for the branch", "closing it offers handoff, commit, push, merge, and branch and worktree: this would be a bot level option, one you set when you enable per bot sessions; have a dialog to present them and bots obey"), not built: with session per robot on, a robot does not start until it has a session. A + on the robot's line opens the chat bar's session list for that robot (Steer Sessions): an open ticket, the field that names a new session with the folder chosen beside it (`ticket.create`), and the BACKLOG section (`backlog-item.start`). A new session opens through the activation dialog, its branch and worktree chosen (Open Session, `ticket.activate`), and becomes the robot's session; the robot works its cards in that worktree, on that branch, on the areas set in the areas dialog. Switching session per robot on opens a dialog of the close dialog's choices (Choose Close Steps For Ticket Worktree, `ticket.close_choices`): a handoff, commit, push, merge, delete the branch and delete the worktree, only delete the worktree chosen at first (the person: "defaults are delete worktree only"); the robots keep them, and a robot whose last card is done and whose work the person has reviewed (its [human review] accepted) closes its session with them (`ticket.close`), asking nothing; while its work waits for review the session stays open.
+
+## (E) Guide Robots Through Cards 
+
+The rules the hand-out gives each robot on how to work its card, test, report and leave a record a later robot can pick up. Source: the review of running a pool of coding robots against published practice (`.sessions/main/agent-pool-review.md`, sections 5 and 6), queued as Gears's cards on 2026-12-08. Kept apart from Share Queue Among Robots, which holds how the queue is shared among robots, as that sub-epic would have grown past nine stories. 
+
+### (S) Robot --> Report Failing Test In Another Robot's Area 
+
+Intended (2026-12-08, card f42b7fad8eb5, not built yet): the hand-out tells each robot to fix every failing test it meets in its own code area, one that failed before its change included, and to report a failing test in another robot's code area to the lead with its output instead of fixing it, since that robot may be editing it; the lead has it fixed once no robot owns that area or its robot is done (`queue-instructions.md`, Hand out). 
+
+### (S) Robot --> Start Robot From Brief File 
+
+## (E) Build Queue In One Call
+
+Requested 2026-12-08 (card 12297b0be37e): every prompt queue tool answered the whole queue, about 15 KB, and rebuilding a queue took about forty calls. The queue's tools are now one toolset for each object, `queue`, `bot`, `item` and `item-step` (`tools/prompt_queue/prompt_queue.py`): a call that creates an object creates it whole, a change answers only that it worked, and `queue.show` alone answers the whole queue.
+
+### (S) Agent --> [Add Item With Its Steps](../story_tests/queue-prompts-for-later/build-queue-in-one-call/add-item-with-its-steps/add_item_with_its_steps_story.test.md#story-add-item-with-its-steps)
+
+### (S) Agent --> [Create Bot With Its Items](../story_tests/queue-prompts-for-later/build-queue-in-one-call/create-bot-with-its-items/create_bot_with_its_items_story.test.md#story-create-bot-with-its-items)
+
+### (S) Agent --> [Save Queue To File](../story_tests/queue-prompts-for-later/build-queue-in-one-call/save-queue-to-file/save_queue_to_file_story.test.md#story-save-queue-to-file)
+
+### (S) Agent --> [Load Queue From File](../story_tests/queue-prompts-for-later/build-queue-in-one-call/load-queue-from-file/load_queue_from_file_story.test.md#story-load-queue-from-file)
+
+### (S) Cdd Server --> [Answer Queue Change With Success Only](../story_tests/queue-prompts-for-later/build-queue-in-one-call/answer-queue-change-with-success-only/answer_queue_change_with_success_only_story.test.md#story-answer-queue-change-with-success-only)
+
+### (S) Agent --> [Give Each Task Its CDD Direction](../story_tests/queue-prompts-for-later/build-queue-in-one-call/give-each-task-its-cdd-direction/give_each_task_its_cdd_direction_story.test.md#story-give-each-task-its-cdd-direction)
+
+Requested (2026-12-11, card 9a9da22e4a1e, the person: "assess on every task what cdd tools should be used ... make cdd usage a property of the task: a cdd direction object has a collection of practices, fidelities, formats and actions", and "when creating items you assign it in a type safe way into the data"), not built: when the agent queues a card or a step it gives it a CDD direction, the practices, fidelities, formats and actions the work uses, as typed fields of the card, not words in its text. The queue refuses a direction naming a practice, fidelity, format or action CDD does not have, and the band shows each step's direction as its CDD marks.
+
+## (E) Plan Queue With Strategy
+
+Requested (2026-12-14, the person: "we want a rule in place where bots suggest one of the strategies when making a single or even multi bot queue"): before a goal goes on the queue, the lead suggests one strategy, with who does the work, and applies the one the person agrees to. Each strategy is one markdown file of `cdd_guidance/practices/kanban/strategies/`, read through the `queue-planning.*` tools (`cdd_guidance/practices/kanban/queue_planning.py`).
+
+### (S) Lead --> List Strategies
+
+### (S) Lead --> Read Strategy
+
+### (S) Lead --> Suggest Strategy For Goal
+
+### (S) Lead --> Apply Agreed Strategy
+
+### (S) Lead --> List Next Strategies
 
 # (E) Draw Practice Models On Claude Whiteboard
 
@@ -3208,8 +3626,4 @@ Intended (ticket, "Report"): each run also writes a page without images and a `s
 ### (S) Chat Bar --> Show The Latest E2E Review In Server Health
 
 Observed (`ServerHealth.e2e_review` in `harness/diagnostics/server_health.py`, tested by `server_health_spec.py`; `E2eRunReview` in `harness/e2e_review/e2e_review.py`; `server-health-client.ts`): the server health report shows the latest scheduled e2e run's screen review: the run, its changed, unjudged and missed steps, and a link to the story map page; it shows none before a scheduled run has captured its screens.
-
-# (E) Customize Board Flow
-
-# (E) Custom
 

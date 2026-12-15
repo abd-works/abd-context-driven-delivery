@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stories</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
+<div style="position: relative; width: 560px; height: 900px; background: #0B0B0B">
+<div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; background: #111113; border-left: 1px solid #2A2A2A">
+<div class="cx-epic">Build Guideline</div>
+<div class="cx-sub" style="padding-left: 12px">Generate UI Components</div>
+<div class="cx-story">Generate Base UI Components For Stories Practice</div>
+<div class="cx-story">Generate Base UI Components For Knowledge Graph Nodes</div>
+<div class="cx-epic">Move Work Forward From Chat Bar</div>
+<div class="cx-sub" style="padding-left: 12px">Check CDD Server Health In Chat Bar</div>
+<div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
+<div class="cx-story">Show Failure Icon In Status Row</div>
+<div class="cx-story">Open Failure From Its Icon</div>
+<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
+<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
+<div class="cx-story cx-on">Edit Descriptions And Increments On Story Map</div>
+<div class="cx-scenario">A story&#x27;s description is the paragraph under its heading and is edited there</div>
+<div class="cx-steps">Given the Story UI editor is open on this repository&#x27;s story map
+When the Person changes the description of Open Story UI Side Panel From Chat Bar
+Then the Story UI editor shows the new description on the story
+    And this repository&#x27;s story map changes only the paragraph under that story&#x27;s heading</div>
+<div class="cx-scenario">An epic&#x27;s and a sub-epic&#x27;s description are edited on screen</div>
+<div class="cx-steps">Given the Story UI editor is open on this repository&#x27;s story map
+When the Person opens the epic Move Work Forward From Chat Bar and changes its description
+Then this repository&#x27;s story map changes only the paragraph under that epic&#x27;s heading
+When the Person opens the sub-epic Integrate Practice Content Editor Apps In Chat Bar and gives it a description
+Then this repository&#x27;s story map adds only that paragraph under that sub-epic&#x27;s heading</div>
+<div class="cx-scenario">Increments are edited through the story map and kept in its thin slice</div>
+<div class="cx-steps">Given the Story UI editor is open on this repository&#x27;s story map
+    And this repository&#x27;s thin slice orders its increments
+When the Person adds the increment Edit Story Maps In Story UI and gives it Open Story UI Side Panel From Chat Bar
+Then this repository&#x27;s thin slice lists Edit Story Maps In Story UI after its last increment, with that story
+    And the increment that delivered the story no longer lists it
+    And every other line of this repository&#x27;s thin slice stays as written</div>
+<div class="cx-scenario">Describe an epic</div>
+<div class="cx-steps">Given the Story Designer shows the description of every epic and sub-epic</div>
+<div class="cx-scenario">Describe a sub-epic</div>
+<div class="cx-steps">Given the Story Designer shows the description of every epic and sub-epic</div>
+<div class="cx-scenario">Describe a story</div>
+<div class="cx-steps">Given the Story Designer has expanded the story View Book</div>
+<div class="cx-story cx-on">Edit Scenario Files Through Story Model</div>
+<div class="cx-scenario">A scenario file is edited in the Story UI editor through the story model</div>
+<div class="cx-steps">Given the Story UI editor is open on chat bar scenarios
+When the Person adds the step &quot;the story map file keeps its other lines&quot; to a scenario
+Then chat bar scenarios holds the step under that scenario
+    And every other line of chat bar scenarios stays as written
+    And the Story UI editor shows each scenario&#x27;s examples as the story model&#x27;s one table, a row per example</div>
+<div class="cx-scenario">An example&#x27;s cell is edited in the Story UI editor and written back in its row</div>
+<div class="cx-steps">Given the Story UI editor is open on chat bar scenarios
+When the Person changes the lines of the Ticket Archive name example of Trace Story Through Artifacts from 86 to 88 to 86 to 90
+Then chat bar scenarios changes only that example&#x27;s row
+    And the Story UI editor shows 86 to 90 in that row</div>
+<div class="cx-scenario">An example named by its example column is renamed in that cell</div>
+<div class="cx-steps">Given the Story UI editor is open on a scenario file whose examples are named by their example column
+When the Person changes the example not running to stopped
+Then the scenario file changes only that cell of its row
+    And the Story UI editor names the example stopped</div>
+<div class="cx-scenario">An example keeps the place its table gives it</div>
+<div class="cx-steps">Given the Story UI editor is open on chat bar scenarios
+When the Agent moves the second example of Trace Story Through Artifacts before the first
+Then the story map refuses the move, saying an example keeps the place its table gives it
+    And chat bar scenarios stays as written</div>
+<div class="cx-story cx-on">Link Story To Its Acceptance Tests</div>
+<div class="cx-scenario">A story&#x27;s acceptance tests are links, not edited</div>
+<div class="cx-steps">Given the Story UI editor is open on story-map.md beside checkout-flow&#x27;s chat
+    And the session holds an acceptance-test file for Open Story UI Side Panel From Chat Bar
+When the Person opens the story Open Story UI Side Panel From Chat Bar
+Then the Story UI editor links the story to its acceptance-test file
+    And a press on the link shows the file in the chat bar&#x27;s file viewer of checkout-flow&#x27;s chat
+    But the Story UI editor opens no file of its own
+    And no other story links to it</div>
+<div class="cx-scenario">A Story UI editor no chat opened says where to read a story&#x27;s acceptance tests</div>
+<div class="cx-steps">Given the Story UI editor is open on story-map.md in a window no chat opened
+    And the session holds an acceptance-test file for Open Story UI Side Panel From Chat Bar
+When the Person opens the story Open Story UI Side Panel From Chat Bar
+Then the Story UI editor names the acceptance-test file without a link
+    And it says to open the Story UI from the chat bar, or from a ticket with a chat, to read it in the chat&#x27;s file viewer</div>
+<div class="cx-epic">Deliver Work With Context Guidance</div>
+<div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
+<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
+<div class="cx-story">Record Action Changes In Its Commit</div>
+<div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
+<div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
+<div class="cx-story">Create Session</div>
+<div class="cx-story">Select Session Branch And Worktree</div>
+<div class="cx-story">Switch Session</div>
+<div class="cx-story">Hand Off Session</div>
+<div class="cx-story">Restrict Actions To Active Session</div>
+<div class="cx-sub" style="padding-left: 12px">Sync Session Branch With Git</div>
+<div class="cx-story">Push Work</div>
+<div class="cx-story">Push Session To Main</div>
+<div class="cx-story">Pull Latest</div>
+<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
+<div class="cx-story">Toggle Stages</div>
+<div class="cx-story">Toggle Fidelities</div>
+<div class="cx-story">Show Only Chosen Stages And Fidelities In Every Open UI</div>
+<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Practice And Pattern</div>
+<div class="cx-story">Toggle Practices And Patterns</div>
+<div class="cx-story">Show Only Chosen Practices And Patterns In Every Open UI</div>
+<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Format</div>
+<div class="cx-story">Toggle Formats</div>
+<div class="cx-story">Keep Chosen Formats Across Actions</div>
+<div class="cx-story">Show Only Chosen Formats In Every Open UI</div>
+<div class="cx-sub" style="padding-left: 12px">Filter All UIs By Rules And Violations</div>
+<div class="cx-story">Toggle Rules And Violations</div>
+<div class="cx-story">Count Violations</div>
+<div class="cx-story">Open Violations Window</div>
+<div class="cx-sub" style="padding-left: 12px">Comment On Any Window</div>
+<div class="cx-story">Add Comment To Node Or Edge In Any Window</div>
+<div class="cx-story">Edit And Delete Comment On Node Or Edge</div>
+<div class="cx-story">Send Comments To Chat As Draft</div>
+<div class="cx-story">Keep A Node Comment When Its Lines Move</div>
+<div class="cx-story">Comment On Lines Of A Plain File</div>
+<div class="cx-sub" style="padding-left: 12px">Drive Child Windows From A Parent</div>
+<div class="cx-story">Enable Or Disable Synchronization Across UIs</div>
+<div class="cx-story">Select Parent UI To Drive Synchronization</div>
+<div class="cx-story">Sync All Panes With Parent</div>
+<div class="cx-story">Filter Node Children To Edges From Selected Node In Explorer UI</div>
+<div class="cx-story">Filter Other Practice Node Children To Items Linked To Parent UI Selected Node</div>
+<div class="cx-story">Sync And Filter Across Stories UX And Clean Engineering Practice Views</div>
+<div class="cx-story">Drive The Design Canvas From Another Pane</div>
+<div class="cx-story">Select A Node From A Design Canvas Screen</div>
+<div class="cx-sub" style="padding-left: 12px">Send Work To Chat</div>
+<div class="cx-story">Choose Chat For Messages</div>
+<div class="cx-story">Send To Chat Directly Or To Prompt First</div>
+<div class="cx-story">Add File Or Selection To Chat Context</div>
+<div class="cx-sub" style="padding-left: 12px">Show And Fix Errors</div>
+<div class="cx-story">Display Error In Every UI</div>
+<div class="cx-story">List Every Error From Error Icon</div>
+<div class="cx-story">Send Error To Chat To Fix</div>
+<div class="cx-story">Fix Error Automatically In Chat</div>
+<div class="cx-story">Define Common Healing Instructions</div>
+<div class="cx-story">Define Error Specific Healing Instructions</div>
+<div class="cx-story">Heal Errors With Healing Instructions</div>
+<div class="cx-sub" style="padding-left: 12px">Open UIs And Keep CDD Running</div>
+<div class="cx-story">Open Any UI</div>
+<div class="cx-story">Reconnect And Restart CDD</div>
+<div class="cx-story">Update CDD</div>
+<div class="cx-sub" style="padding-left: 12px">Arrange Panes</div>
+<div class="cx-sub" style="padding-left: 24px">Show Every UI As A Pane</div>
+<div class="cx-story">Put Guidance Panel On Chat Bar</div>
+<div class="cx-story">Show Board As Pane</div>
+<div class="cx-story">Show Story UI As Pane</div>
+<div class="cx-story">Show File Explorer And Content Viewer As Panes</div>
+<div class="cx-story">Show Story Explorer As Pane</div>
+<div class="cx-story">Show KG App As Pane</div>
+<div class="cx-story">Show Design Canvas As A Pane</div>
+<div class="cx-story">Refactor Every Window Head Onto The Guidance Panel</div>
+<div class="cx-story">Refactor Error Display And Fixes Into One Errors Package</div>
+<div class="cx-sub" style="padding-left: 24px">Lay Out Panes Under Guidance Panel</div>
+<div class="cx-story">Show Guidance Panel Across The Top</div>
+<div class="cx-story">Show Panes Left To Right</div>
+<div class="cx-story">Resize Pane</div>
+<div class="cx-story">Reorder Panes</div>
+<div class="cx-story">Stack Panes</div>
+<div class="cx-sub" style="padding-left: 24px">Choose Panes To Show</div>
+<div class="cx-story">Toggle Pane On Or Off</div>
+<div class="cx-story">Turn On Practice With Its Pane</div>
+<div class="cx-story">Notify Panes Of Change</div>
+<div class="cx-epic">Interact With Knowledge Graph Using UI Components</div>
+<div class="cx-sub" style="padding-left: 12px">Explore Content With Practice Explorer</div>
+<div class="cx-story">Render Practice Graph In Practice Explorer</div>
+<div class="cx-story">Link To Other Nodes In Open Practice Explorer</div>
+<div class="cx-story">Display Node In Practice Explorer From Explorer Selection</div>
+<div class="cx-story">Keep Open Nodes On The Pane</div>
+<div class="cx-story">Walk The Increment Tree</div>
+<div class="cx-sub" style="padding-left: 12px">Edit Nodes In Practice Windows</div>
+<div class="cx-story">Edit Node In Practice Explorer</div>
+<div class="cx-story">Edit Stories Graph In Practice Explorer</div>
+<div class="cx-story">Edit Story Map In Practice Explorer</div>
+<div class="cx-story">Edit DDD Node In Practice Explorer</div>
+<div class="cx-story">Edit UX Node In Practice Explorer</div>
+<div class="cx-story">Edit Clean Engineering Graph In Practice Explorer</div>
+<div class="cx-story">Edit BDD Node In Practice Explorer</div>
+<div class="cx-story">Add An Allowed Child To A Node</div>
+<div class="cx-story">Edit A Node&#x27;s Allowed Properties</div>
+<div class="cx-sub" style="padding-left: 12px">Decouple UIs</div>
+<div class="cx-story">Refactor File Explorer To Be Independent And Synchronized</div>
+<div class="cx-story">Refactor Content Viewer To Be Independent And Synchronized</div>
+<div class="cx-story">Refactor KG App To Be Independent And Synchronized</div>
+<div class="cx-story">Refactor File Explorer To Use Practice Model Shaped UI Components</div>
+<div class="cx-story">Refactor Content Viewer To Use Practice Model Shaped UI Components</div>
+<div class="cx-story">Refactor KG App To Use Practice Model Shaped UI Components</div>
+<div class="cx-story">Refactor Kanban Board To Web Domain Access</div>
+<div class="cx-epic">Connect Sessions Across Channels And Apps</div>
+<div class="cx-sub" style="padding-left: 12px">Check Work In Generate</div>
+<div class="cx-story">Load Graph And Show Violations When A Session Opens</div>
+<div class="cx-epic">Read Files In Content Viewer</div>
+<div class="cx-sub" style="padding-left: 12px">Open Links In Place In Content Viewer</div>
+<div class="cx-story">Open Any Edge In Place</div>
+<div class="cx-story">Follow A Callout Across Practices</div>
+<div class="cx-sub" style="padding-left: 12px">Show Callouts Beside Content</div>
+<div class="cx-story">See Edge Callouts Beside Node Content</div>
+<div class="cx-story">See Stories And Classes Beside Content</div>
+<div class="cx-epic">Author Story Maps</div>
+<div class="cx-sub" style="padding-left: 12px">Save And Share Changes</div>
+<div class="cx-story">Read Saved Story Map From Current Graph</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

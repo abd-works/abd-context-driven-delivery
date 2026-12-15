@@ -12,7 +12,7 @@ from harness.agent_tools import agent_instructions, agent_toolset
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import noDeploy
 from harness.installation.files import skill
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import long_call, mcp
 from harness.guidance.rule import Rule
 
 from cdd_guidance.actions.validate.checked_fidelity import CheckedFidelity
@@ -20,6 +20,7 @@ from cdd_guidance.actions.validate.checked_graph import CheckedGraph, NamedToChe
 from cdd_guidance.actions.validate.report_text import ReportText
 
 if TYPE_CHECKING:
+    from space.session.practices.practice_session_output import FidelitySessionOutput
     from space.session.session import Session
 
 _VALIDATE_MARKDOWN = Path(__file__).with_name("validate.md").read_text(encoding="utf-8")
@@ -50,6 +51,7 @@ class Validate(GuidanceAction):
         self._rule: Rule | None = None
 
     @on_stage(2, STEP, CHECKS)
+    @long_call
     @mcp
     @skill
     @agent_instructions
@@ -61,6 +63,7 @@ class Validate(GuidanceAction):
         paths: list[str] | None = None,
         judge_all: bool = False,
         edited_only: bool = False,
+        whole: bool = False,
     ) -> str:
         """Check artifacts against rules.
         rule: the name of one rule to check, such as verb-noun-format. A name none of the listed guidance checks is refused. Omit it to walk each guidance's rules.
@@ -70,19 +73,22 @@ class Validate(GuidanceAction):
         paths: the files or folders being edited, named from the project's root or absolute (e.g. src/my-paradise/order.ts).
         For graph-backed guidance, the session's graph is refreshed with exactly these files as they are now and its rules
         run on them; the saved graph is not read or rebuilt. A path that is not there, or not under the session's root, is refused.
-        With no paths and no graph, the folders holding the fidelity's written output are checked. A graph rule of scope
+        With no paths and no graph file, the folders holding the fidelity's written output are checked, narrowed to what the
+        session's areas hold once it has areas; when they hold none of them, the call is refused. A graph rule of scope
         all runs over the whole working copy whatever paths are given, and what it finds outside them is reported, marked.
         judge_all: true to run the judged pass, which lists for the judge the candidates of the judged rules of scope all,
         over the whole working copy. Without it those rules list their candidates inside paths only; checked rules run on
         every validate.
         edited_only: true to check paths alone, as the check after each edit does: the session's graph refreshes just
         them as it stands, without reading the whole working copy first, so a rule of scope all compares them only with
-        what the graph already holds. judge_all still reads the whole."""
+        what the graph already holds. judge_all still reads the whole.
+        whole: true to check everything the fidelity has written in the repository, though the session has areas. Set it
+        only when the person asks for the whole repository, since another part of it is another session's work."""
         self._work_on(guidance)
         self._rule = self._rule_named(rule, paths)
-        self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))
-        report = self._report(graph_named=bool(graph))
-        return self._saved(report)
+        self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only, whole))
+        report = self._report_released(graph_named=bool(graph))
+        return report
 
     def _rule_named(self, name: str | None, paths: list[str] | None) -> Rule | None:
         """The rule name names among the rules the listed guidance checks, each at the fidelity this call works at, and
@@ -97,6 +103,14 @@ class Validate(GuidanceAction):
             raise UnknownRule(name, list(dict.fromkeys(rule.slug for rule in rules)))
         return found
 
+    def _report_released(self, graph_named: bool) -> str:
+        """The report, saved, with this call's claim on its checked graph ended once it is saved or has failed: a newer
+        report of its fidelity may then drop the graph, as it drops every earlier one."""
+        try:
+            return self._saved(self._report(graph_named))
+        finally:
+            self._graph.reports.release()
+
     def _saved(self, report: str) -> str:
         """Save the report into this call's report files, with the violations of the graph it checked beside them, and
         answer the call with report, the report as the judge reads it, and where it was saved. The saved report points
@@ -106,10 +120,10 @@ class Validate(GuidanceAction):
 
     def _check(self, to_check: NamedToCheck) -> None:
         """Claim this call's report files and build, or read, the graph it checks beside them."""
-        checked = [CheckedFidelity(self.session, fidelity) for fidelity in self._fidelities()]
+        checked = [CheckedFidelity(self.session, fidelity, to_check.follows_areas) for fidelity in self._fidelities()]
         self._graph = CheckedGraph(self.session, checked, to_check)
         guidance = [self.work.at_fidelity(item) for item in self.listed() if not isinstance(item, str)]
-        self._report_of = ReportText(guidance, self._graph, self._rule)
+        self._report_of = ReportText([item for item in guidance if item not in self._graph.outside_areas], self._graph, self._rule)
 
     def _report(self, graph_named: bool) -> str:
         """The report: how to validate, what the judge judges, the graph's violations, each listed guidance's rules
@@ -136,10 +150,10 @@ class Validate(GuidanceAction):
 
     def _rules_text(self, worked: Guidance | str) -> str:
         """What the judge checks worked against: the text itself, the one rule named, or the fidelity's rules; none
-        when the graph's report already gives them."""
+        when the graph's report already gives them, or when nothing of the fidelity was checked."""
         if isinstance(worked, str):
             return worked
-        if self._graph.files:
+        if self._graph.files or worked in self._graph.outside_areas:
             return ""
         if self._rule is not None:
             return self._rule.validate() if self._rule in worked.checked_rules() else ""
@@ -212,7 +226,7 @@ class Validate(GuidanceAction):
         ]
         if len(violations) > _LOGGED_VIOLATIONS:
             synopsis.append(f"graph-rule … and {len(violations) - _LOGGED_VIOLATIONS} more")
-        for worked in self._worked_fidelities():
+        for worked in self._checked_outputs():
             self.log.validation(worked, synopsis)
         # This line is the call's validate line; the session board reads the latest one, so no clean line may follow.
         self._logged_session_action = "validate"
@@ -227,8 +241,14 @@ class Validate(GuidanceAction):
     def _log_validation_to_session(self) -> None:
         if self.work.text is not None:
             return
-        for worked in self._worked_fidelities():
+        for worked in self._checked_outputs():
             self.log.validation(worked, [])
+
+    def _checked_outputs(self) -> list[FidelitySessionOutput]:
+        """What each fidelity this call checked has in the session: a fidelity the session's areas hold no file of gets no
+        validate line, which would read as its files passing."""
+        outside = self._graph.outside_areas if self._graph is not None else []
+        return [worked for worked in self._worked_fidelities() if worked.fidelity not in outside]
 
     @noDeploy
     @mcp

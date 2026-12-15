@@ -1,0 +1,799 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "55f8c72ada2d",
+      "text": "Review of 3dea36b985e8 found ten problems in .sessions/main/issue-themes.md. Correct the file and its fix plan before the plan steps are carried out:\n(1) graph_reading.py:739-751 is steps_of, used only by pair_checked at edit time; the read keeps a broken pair as step_pair_broken (fixed in b4e2136a8). Drop plan step 3's rebuild, and find whether the NoStepPair failures came before that commit or from pair_checked refusing scenario.new_step.\n(2) edit_left_out_by exists since 31c956233; drawio and whiteboard declare interactions as left out. Only html lacks it, so step 8 should say so.\n(3) project_story_canvas.py:594 _filled does not cause the repeated states; trace the real cause.\n(4) Theme 4's collapse happens only when no screen shows the scenario or the pairs are mixed; step 5 should make the _action_ends grouping the only one.\n(5) ia.md: the tab line is at 17, not 24; line 19 teaches the same old model.\n(6) Theme 1's cause is two definitions of a screen. Remove the screen definition from the procedural files and point them to ux.md's rules; drop the word-matching spec.\n(7) Move the symptom bullets in themes 2, 6 and 10 under theme 3.\n(8) Add plan steps for #187 (re-read only the changed file), the server deaths, the Invalid argument write failures on edited-graph.json, and theme 9's missing Stories tools and checks, plus a check that every scenario of a shown story reaches a screen.\n(9) Theme 7's 'serve robots' changes only after commit' reverses the 2026-12-08 decision to serve stable from disk; say so, or drop it, and give launch_in_play's half-change failure a fix.\n(10) Check every issue against the commits since it was reported, state which times are UTC, and mark the fixed ones as fixed.",
+      "steps": [
+        {
+          "text": "Check each issue against git log since it was reported, and mark fixed ones (10, 1, 2): every issue now ends Fixed (with commit and UTC time), Redrawn not published, or Open. NoStepPair: all five graph-build failures (23:21Z-00:36Z) came from the read before b4e2136a8 (00:39Z); the three after it were pair_checked correctly refusing set_interaction_pair calls that left out the new tooltip Then. Also fixed: #179 Story new_scenario (7b8a731ee), #188 (26a3658b6), drawio/whiteboard left-out (31c956233), Invalid argument writes (98250efaf, d050d7792: git diff maps the file), synch IndexError (91accce24), plain-node screen tools (f6b183fcd), #183 story moves, #189, lost answers",
+          "state": "done"
+        },
+        {
+          "text": "Correct the wrong causes and lines (3, 4, 5) and move the symptom bullets (7): the repeated states come from _grouped mixing pair ends with _action_ends for another screen showing the story (4 groups for 2 pairs) and state_at answering the pair's state for its When, not _filled; ia.md:17 and :19 cited; ux.md:123 noted fixed by 3faac5229. Moved under theme 3: from theme 2 the eleven Whens, the pane drawn twice and the 32 positions; from theme 10 the tree look and the ten look problems. No theme 6 bullet has drawing-from-scratch as its cause, so none moved from there",
+          "state": "done"
+        },
+        {
+          "text": "Rewrite theme 1's fix and add the missing plan steps (6, 8, 9): theme 1 is two definitions of a screen, fixed by taking it out of the procedural files and pointing them at ux.md; the word-matching spec is dropped. Plan now has 12 steps: #187, server deaths (faulthandler + exit code), launch_in_play (import every practice module at start, keeping the 2026-12-08 serve-from-disk decision; the 'serve after commit' idea dropped), html left-out facts, a rule that every scenario of a shown story reaches a screen, Stories rule and judged checks. Plan step 3's rebuild dropped. File: .sessions/main/issue-themes.md, uncommitted",
+          "state": "done"
+        },
+        {
+          "text": "Report the corrected file to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "Correct the issue themes from their review"
+    },
+    {
+      "id": "07c376cd2f0a",
+      "text": "Find why actions-validate misses the canvas issues and fix the root causes",
+      "steps": [
+        {
+          "text": "Fix-plan step 1: a screen has one definition. Done in fe2ee9c0a: guidance/shared.md, ia.md, mockup.md point at ux.md's rules; ux.md tree, table and mockup outputs write one page per screen ({epic}/{screen}.html); the outline-whose-examples-change-views sentence added to screen-is-a-combination-of-views",
+          "state": "done"
+        },
+        {
+          "text": "Fix-plan step 2: done in c0adeea11: story_canvas.md rule views-found-in-the-running-app (open the app, list each view with its source, port it; written-from-scratch only for views the product lacks); ux.md step 10 and Scope; Stories scenarios fidelity reads carried-over behaviour from code",
+          "state": "done"
+        },
+        {
+          "text": "Fix-plan step 3: done in ae03618c5 and 2123b7ea4: outline-holds-examples-of-the-same-steps replaces outline-requires-many-permutations (two or more examples are an outline; one run is a Scenario), schema line brought in line",
+          "state": "done"
+        },
+        {
+          "text": "Fix-plan step 4, validate checks: done in e36cca151 (every-scenario-has-a-state follows each When by its pair's path; ScreenArtboard.names and fixtures_name deleted; unit spec canvas_rules_spec) and 0bced37b3 (new every-scenario-of-a-shown-story-reaches-a-screen). screen-files-from-production already reports every prototype file, so no change. Moved to card b5f1327aa861's batch, as each needs a design answer first: screen-is-a-combination-of-views as a graph rule (no identity for a view across screens; comparing region names is word matching), a pane drawn twice (PaneView is legitimately imported once per pane), colours outside the theme's tokens (no token list in the canvas), and the ##### Example: form (how the reader keeps it on the graph not yet traced)",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched unit specs, commit each finished step with --only and push; report to the lead with the heavy specs touched",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "Find why validate misses the canvas issues and fix the causes"
+    },
+    {
+      "id": "b5f1327aa861",
+      "text": "Fix the UX for every canvas issue and test them in one batch",
+      "steps": [
+        {
+          "text": "Fix-plan step 5, render: done in 72d535af5. One grouping from the scenario's own steps for every screen (Givens alone first, then each When with its answering Thens, ending on the pair's last Then); the group's state is its pair's, none for the Givens; epics with no story are left off the explorer; one-group-per-action rewritten. The after-render script is Mockup's and is left to them. Also c09d7df08: interaction-carries-a-whole-pair example pair (heavy failure 2)",
+          "state": "done"
+        },
+        {
+          "text": "Fix-plan steps 7 and 8, the node tools and writers (robot Analyst). Done:\n- interactions found by their When path (d61017948)\n- screen.move_shown_to (a0ac4a5ac)\n- json placed by path (38036b516)\n- #190 (a54720a80)\n- the four unit failures (ad0518494)\n- re-pairing after Stories step tools (7e617edac)\n- the shared Python story file takes every step edit (2a81679f5)\n- every UX node tool over every format, through every_node_tool_spec and its heavy companion; front-end views pass interaction and shown edits (6c2cab4f6)",
+          "state": "done"
+        },
+        {
+          "text": "Fix-plan steps 9 and 10, speed (robot Analyst). Done:\n- a UX map edit places only the new record, and a batch keeps its writes held (a97a72b69)\n- the one-second spec on a real-size ux.json: real_size_map_edits_heavy_spec (a97a72b69)\nHanded to the Graph robot through the lead: the changed-file check re-reads only the changed file (#187). It is in harness/graph/graph_reads.py, the Graph robot's area.",
+          "state": "done"
+        },
+        {
+          "text": "Fix-plan steps 6 and 11 (robot Analyst). Done:\n- a canvas version records its sources and times, and render and publish answer stale (b97eca929)\n- the server writes a fault file, and the front door logs a dead server's exit code (6c7553188)\n- every guidance module is imported at server start (6c7553188)\n- a heavy spec replays the 26-edit batch (3b423a26f)",
+          "state": "done"
+        },
+        {
+          "text": "Fix-plan step 12: one batch of checks over every open issue, with the four checks moved from card 07c376cd2f0a, as the lead answered: (a) screen-is-a-combination-of-views: each region gets a link to the view component it draws, by path in harness/.context/ux/guidance-page/ (the same link build-as-the-app-is-built needs); the rule compares the sets of linked views, never region names. (b) A pane drawn twice: report a screen whose regions link the same view twice with the same props; if that cannot be told apart from a legitimate second pane, drop the check and say so. (c) Colours: record the brand's tokens on ux.json's theme first (theme 10), then check the prototype's colours against them; no tokens, no check. (d) The ##### Example: form: trace how the reader keeps it, then decide from what is found. Report to the lead with what needs a restart",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] When Analyst reports this card done, the lead runs cdd.restart and starts Mockup on [af298cf5d02d] at once.",
+          "state": "pending",
+          "title": "Lead starts Mockup when this card is done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "Fix the UX mockup tooling at the root of every theme",
+      "is_open": true
+    },
+    {
+      "id": "af298cf5d02d",
+      "text": "The person's corrections to the UX practice: a screen is one combination of views, a story is a user goal, and the prototype is built the way the app is built. GuidancePage.dc.html becomes a frame that mounts one component per view from harness/.context/ux/guidance-page/. Each step's state is the scenario's Givens with each earlier step's session action applied in order. STEP_SCENES is deleted with no fallback. The render's view copying and its scenario and states props are Easel's card a7cadb6d5782 in chat e0e3aa50.",
+      "steps": [
+        {
+          "text": "Done before: region views linked, theme_tokens set, 13 screens merged to 21, views in abd.works colours (96ccc0356), render drops gone boards (a23cc920f), Board and Story UI panes drawn as their apps and pane Givens applied (e87566ca9); published 1796977271-7a21",
+          "state": "done"
+        },
+        {
+          "text": "Fix the File Explorer view (scope toggles, Cross-file read, violations panel, format alignment, node filter as the files app draws them) and the Content Viewer (only the open files): edit the views in harness/.context/ux/guidance-page",
+          "state": "done"
+        },
+        {
+          "text": "Give the arrange-panes screen step states and the 16 Whens that leave the screen as it was an effect: screen.new_interaction on ux.json plus STEP_ACTIONS in GuidancePage",
+          "state": "done"
+        },
+        {
+          "text": "Walk every story left in the browser (Show Story Explorer, Show KG App, Show Design Canvas, then every story outside Arrange Panes) against its scenario and the code model; enhance, not redesign; fix what is wrong",
+          "state": "done"
+        },
+        {
+          "text": "Render (ux.render_story_canvas), validate ux-mockup, publish to ee95464a, send the lead the version with the stories walked and still failing",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "Redo the design canvas completely with the fixed UX mockup tools"
+    },
+    {
+      "id": "f45df4f13aaf",
+      "text": "Recheck the canvas issues on the rebuilt design canvas",
+      "steps": [
+        {
+          "text": "Ran every UX rule on version 1796979624-d40b. Before the rebuild, then now: every-scenario-has-a-state 22 then 11; positions-hold-no-data 34 then 21; screen-files-from-production 13 then 13; interaction-carries-a-whole-pair 26 then 26; a scenario on no screen 1 then 1. New findings: screen-story-budget 6, and colours-from-the-theme 29 artboards against the full brand",
+          "state": "done"
+        },
+        {
+          "text": "Read walk.md and ux.json. The walk has 1841 steps; 208 miss something (most in Select Parent UI To Drive Synchronization 53, List Every Error From Error Icon 20, See Stories And Classes Beside Content 19, Send To Chat Directly Or To Prompt First 16, Update CDD 13). Screens are now 21 combinations of views and no two share a set, but 5 have no regions, PaneView is a region on only 2, and 7 screens hold duplicate interaction names",
+          "state": "done"
+        },
+        {
+          "text": "Checked the issue themes: gone, remaining, and the cause of each remaining one, given in the report",
+          "state": "done"
+        },
+        {
+          "text": "Queued my fix card e2fc71b7fec8. Canvas content fixes go to Mockup through the lead (in the report)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "Recheck every canvas issue on the rebuilt canvas"
+    },
+    {
+      "id": "e042c4b55901",
+      "text": "templates_and_rules_heavy_spec fails 'for Stories ... it should pass each template through the practice's own graph rules'. scenarios-name-a-story-on-the-map reports Story 'Story Verb\u2013Noun' as not on the story map in every example-cart template (story_tests/example-cart/.../example_cart_story.test.py, .ts, .js, .md and example-cart.story.shared.py, .ts, .js), and unit-tier-fakes-every-boundary reports example-cart.story.shared.ts:93 importing @playwright/test. It is older than ae03618c5: the same 7 findings come at ae03618c5^. Suspected cause: the story-map reading changes of 2026-12-10 (a9183e99b, cc61aeaf7 and nearby). Full output: C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\d1ee648ce3660209\\95015c6b-888e-4799-97a9-8ae0278642ef\\tasks\\b46ulm2i0.output",
+      "steps": [
+        {
+          "text": "Reproduce without the heavy spec. Done: TemplateCheck(stories).findings() gives the same 7 findings in 0.4 s. The two rule pairs fail through RuleExamples('stories')",
+          "state": "done"
+        },
+        {
+          "text": "Find why 'Story Verb\u2013Noun' is reported as off the story map. Found: the story map reading joins a story test to its story by its folders, and TemplateCheck placed every story file under example-cart folders, which name no story of the map template. Fixed in be45452b5: TemplateCheck places a story file's parts with the map template's first epic, sub-epic and story. It also reads a template that writes several files (// FILE n: path) as those files, each on its own",
+          "state": "done"
+        },
+        {
+          "text": "Find why the shared .ts template was reported for importing @playwright/test. Found: FILE 5 (screen spec) was read as part of the shared file. Once each file is read on its own, two real gaps showed. (1) The TDD overlay never read the tests of a story on the map. Fixed: it reads each code file the story is headed in. (2) FILE 5 used a form the reader does not read. Fixed to test.describe per story, with keyworded steps. Commit be45452b5",
+          "state": "done"
+        },
+        {
+          "text": "Find why the two acceptance_tests rule pairs see no violation. Found: each example folder held an examples file and no story test using it, so no Example node was read. Fixed in bcb939712: a story test in each faulty and repaired folder; the faulty domain fixture is imported from cognito-user.ts. The heavy spec's PAIRS_THAT_DO_NOT_HOLD for Stories is now []",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched unit specs, commit with --only, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "Make the Stories templates pass their own rules again"
+    },
+    {
+      "id": "1b1797579149",
+      "text": "The full unit run of 2026-12-11 fails two story tests. Commit 691ece7ac (2026-12-10) changed ChatNotConnectedError's message to \"chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it\". The scenarios still expect \"...is not connected: is the cdd-board mod loaded in it?\". The failing steps:\n- Add File Or Selection To Chat Context (domain), \"Say so when the chat is not connected\";\n- Send Comments To Chat As Draft (domain), \"Keep the comment unsent when the chat is not connected\".\nRename each Then step with step.rename in story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md and story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md. Then update the matching @s.then text and expect_refused in each folder's .story.shared.py, and run both story tests through story_test.",
+      "steps": [
+        {
+          "text": "Rename the Then steps in both scenario files with step.rename",
+          "state": "pending"
+        },
+        {
+          "text": "Update the two shared step files and run both story tests",
+          "state": "done"
+        },
+        {
+          "text": "Commit with --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead",
+      "title": "Story tests expect the old not-connected message"
+    },
+    {
+      "id": "f963c5c95477",
+      "text": "The person checks each decision the lead and the robots made overnight, listed in C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\overnight-decisions.md, and says which stand and which to undo.",
+      "steps": [
+        {
+          "text": "[answered] The person checks each decision the lead and the robots made overnight, listed in C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\overnight-decisions.md, and says which stand and which to undo. \u2014 answered 2026-12-11: \"accepta ll\"",
+          "state": "done"
+        },
+        {
+          "text": "Run claude auth login so the Queue robot can rerun the end-to-end test",
+          "state": "pending"
+        },
+        {
+          "text": "Read each critical review item in overnight-decisions.md and keep or undo it",
+          "state": "pending"
+        },
+        {
+          "text": "Walk the rebuilt design canvas Mockup published and its walk report",
+          "state": "pending"
+        }
+      ],
+      "robot": "lead",
+      "title": "Morning review of the overnight decisions"
+    },
+    {
+      "id": "d5ca25161b35",
+      "text": "2026-12-11 07:19 UTC, main checkout: cdd.restart answered \"ServerDidNotStart: the cdd server at http://127.0.0.1:47800/mcp did not answer within 60 seconds\". It really did fail: ~/.cdd/front-door.json still named the old server behind the door (pid 55264, port 54037), so the cdd.ping pong afterwards came from the old server. The new server, pid 14484, logged \"07:19:19Z started a cdd server behind the front door\" and \"07:19:36Z ... answers on port 47800\", so it published its address in 17 s, but ServersBehind._answering (harness/mcp/servers_behind.py) never got a ping from the port in its heartbeat within _START_SECONDS, and the log has no line about stopping 14484 afterwards. A second cdd.restart at 07:23 worked (pid 1876, port 51087; the front door was also renewed because it ran older code). Find why 14484 published but did not answer its heartbeat port's ping: whether the heartbeat was written late, or the ping timed out while the server loaded. Also, the error names the front door's address, not the new server's private port, and the stop of the unanswering server leaves no log line. Make a slow-starting server either be waited for or reported truthfully, and test it.",
+      "steps": [
+        {
+          "text": "Find which raise produced ServerDidNotStart at 07:19 and why 14484 did not answer its ping. Found:\n(1) The raise was servers_behind.py:163 (ServersBehind._answering, via swap_in_for_this_server), as the cdd.restart traceback in server.log shows; the server_daemon path did not run.\n(2) The heartbeat is not late: it is written 0.4 s after start. The ping timed out while the server loaded: serve() published and started warm_open_sessions BEFORE building the web app, so the main thread imported mcp/pydantic/starlette/uvicorn while the warm-graph-main thread restored the session graph in pure Python, holding the interpreter (py-spy dump). Idle machine: first ping 3.5 s with no warm-up, 12.2 s with it; at 07:19 the machine was loaded, so it ran past the 43 s left.\n(3) The stop line was written but overwritten: a server's output handle (launcher Popen with open(log, 'a')) writes at its own file position on Windows, so its tracebacks overwrite lines others appended. This also ate the 07:23 restart's lines.\n(4) The error named the lane's address because ServerDidNotStart was built with the McpDaemon.",
+          "state": "done"
+        },
+        {
+          "text": "Flow A: slow_server_start_heavy_spec.py, a real process through the CDD launcher from a throwaway checkout whose harness.mcp beats at once and answers late or never: 9 examples pass; its log-line example fails with the old launcher",
+          "state": "done"
+        },
+        {
+          "text": "Fix, in 786fcfe30: serve() makes the web app before publishing and warming (first ping 3.4 s with the warm-up on); StartingServer waits 60 s, then while the heartbeat is fresh up to 180 s, and ServerDidNotStart names the server's own pid and private port and what it did; the stop is logged; both launchers write a started process's output through AppendOnlyLog; the 'answers' line names the private port",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs: starting_server_spec (new, 15), mcp_daemon_spec, servers_behind_spec, server_daemon_spec, launched_process_spec, capped_log_file_spec pass; committed with --only and pushed (786fcfe30)",
+          "state": "done"
+        },
+        {
+          "text": "From the lead: older_front_door_heavy_spec failed 2 of 11 after 6c7553188. Found: the door did renew onto the checkout's code, but 6c7553188 left front_door.py with LF endings in the working copy and CddHome._place copied it as text, so Windows wrote the copy with CRLF and its byte hash (the door's version) differed. Fixed in 07dc0b3a3: _place copies byte for byte. cdd_home_spec 35 pass (new example red first), older_front_door_heavy_spec 11 of 11",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "cdd.restart says the server did not start when it did"
+    },
+    {
+      "id": "74ada25ab84f",
+      "text": "2026-12-11 ~08:10 UTC, main checkout at 6a380f385: harness/mcp/restart_call_made_before_heavy_spec.py fails 1 of 1, 'a call made before a restart and answered after it, on a project with a session open it should answer it from a session of the practices the restarted tools know'. before_each (line 31) calls self.host.dispatch(\"cdd.restart\", {}) and gets NoLaneToRestart: 'cdd.restart restarts a lane's cdd server behind its front door; this host serves no lane' (mcp_server.py:994, in restart). The spec dates from dd137261d (issue 153); NoLaneToRestart came with 65060de0f, when cdd.restart moved to starting a new server behind the front door, so the failure is older than Server's fixes tonight. Every other harness/mcp and harness/process heavy spec passes. Make the spec test what issue 153 guards (a call made before a restart opens its session through the restarted code) on a host that serves a lane, or through the restart path that now exists, and run it to passing with PYTHONUTF8=1 and a throwaway CDD_HOME.",
+      "steps": [
+        {
+          "text": "Find what issue 153 guards now. Found: dd137261d's fix lived in ProjectToolsets.restarted (the in-place reload: the old SESSION_OPENING opening its sessions through the re-imported one). 65060de0f deleted the in-place reload, and the merge dropped dd137261d's production change with it; only its spec remained, calling cdd.restart on an in-process host, which now raises NoLaneToRestart. No process changes its code under a held call any more: the old server answers its calls on its own code, or a cut-off read is answered again by the new server (front_door_heavy_spec covers that). What remains of issue 153: a chat's call on a project with a session open, after cdd.restart, opens its session on the new server's code and is answered by its tools",
+          "state": "done"
+        },
+        {
+          "text": "Rewrote restart_call_made_before_heavy_spec on a real lane (SpecServer: front door and servers from a throwaway cdd home, the Generate toolset): the chat calls generate.generate on a project with a session open, calls cdd.restart, and calls it again; the answer after names story-map.md, equals the one before, and comes from a new server",
+          "state": "done"
+        },
+        {
+          "text": "Ran it: 3 of 3 pass (18 s), its cdd-home temp folder removed; committed with --only and pushed (bb4a708f8)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "Restart spec runs cdd.restart on a host with no lane"
+    },
+    {
+      "id": "afabddc1171d",
+      "text": "Found by Server on card 74ada25ab84f: SpecServer.stop() in harness/mcp/spec_support.py never removes the throwaway cdd-home-* folder it creates, so about 140 of them (44-49 KB each) pile up in %TEMP% from heavy spec runs. Make stop() remove the home when SpecServer made it (not a home a spec passed in), after checking that no heavy spec reads the home after stop(). Test that a SpecServer started and stopped leaves no cdd-home-* folder, then remove the leftover cdd-home-* folders in %TEMP% older than two hours.",
+      "steps": [
+        {
+          "text": "Check every spec using SpecServer for a read of its home after stop(). Found: stop() already removed its home (shutil.rmtree, ignore_errors), so no spec can read the home's files after stop(). The removal failed only on folders: the published mods are copied from the checkout with their folders' Windows read-only flag, so empty claude-plugins trees stayed. The only caller naming a home is spec_support's `stop FOLDER PORT` command, which names the home its install made and wants it removed, so stop() keeps removing whatever home it serves",
+          "state": "done"
+        },
+        {
+          "text": "spec_support_heavy_spec: new example 'should leave no folder of its home behind once stopped', red first; stop() now deletes the home through FolderDeletion (clears read-only flags and retries)",
+          "state": "done"
+        },
+        {
+          "text": "spec_support_heavy_spec 5 of 5 pass; committed with --only and pushed (fe941b0db)",
+          "state": "done"
+        },
+        {
+          "text": "Removed 107 cdd-home-* folders older than two hours from %TEMP% through FolderDeletion, none left over; 47 newer ones kept, which running specs may still hold",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "Spec servers remove the cdd homes they make"
+    },
+    {
+      "id": "52198710329b",
+      "text": "Found by Server on card afabddc1171d: ClaudeMarketplace copies the mods into each lane's claude-plugins folder with the checkout's Windows read-only flag on their folders, and its own rmtree(ignore_errors=True) calls (harness claude_marketplace.py lines 136 and 254) then cannot delete those folders. So a republish keeps old folders, and a plugin the code no longer publishes keeps an empty folder in the lane. Delete through FolderDeletion (as SpecServer.stop now does), test that a republish leaves no old folder and a dropped plugin leaves none, and run the heavy specs that publish to a lane.",
+      "steps": [
+        {
+          "text": "cdd_home_spec: a checkout whose mod folders carry the read-only flag, losing a board folder and the prompt queue's manifest; both examples red first",
+          "state": "done"
+        },
+        {
+          "text": "Fix: publish_from deletes through the new FolderDeletion.delete_unheld (clears read-only flags, leaves what a running program holds, no takeover, since it runs on every restart); _withdraw_all_but through FolderDeletion.delete",
+          "state": "done"
+        },
+        {
+          "text": "cdd_home_spec 37, claude_plugins_spec 10; heavy cdd_home 2, cdd_home_lanes 8, cdd_home_pin 25, spec_support 5 all pass; committed with --only and pushed (272632759). Live lanes untouched",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Mostly sound, no blockers. delete_unheld clears flags and retries; held files are left in place and the fresh copy writes over them. No rmtree(ignore_errors) is left, and nothing slows a normal restart. Problems: (1) cdd_home_spec.py ~193-217: the new examples set the read-only flag on folders only, which on Windows doesn't block deletion, so they would pass without the fix. They need read-only files, an assertion that those files are gone, and a run that fails at HEAD~1. (2) claude_marketplace.py:255-256: if a withdrawn plugin is only partly deleted and loses its manifest, it is never withdrawn again, and nothing logs the failed delete. (3) claude_marketplace.py:256: _withdraw_all_but uses the full delete(), which falls back to takeown/icacls/PowerShell on a held file, so a restart that withdraws a plugin can be slow.",
+          "state": "done",
+          "title": "Review of 52198710329b: sound, but the tests don't prove the read-only fix"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "Lane plugin folders are deleted despite their read-only flag"
+    },
+    {
+      "id": "7bb576fd3128",
+      "text": "Found by Server on card 52198710329b: three examples in harness/mcp/cdd_home_spec.py run 0.10 to 0.16 s against the unit tier's 100 ms budget: 'should publish the changed mod' (slow before) and the two new read-only-folder examples. Each runs real git through serve_from. By the slow-test-split-by-tier rule, fake the git branch lookup at the class serve_from already sends through, so the unit examples answer at once, and keep the real git crossing in a heavy example under the same subject. Run cdd_home_spec to all examples under budget.",
+      "steps": [
+        {
+          "text": "Profile the three slow examples: serve_from runs no git here (the checkout has no .git, so Checkout.branch returns without running git); the time is the real file copying publish_mods does, about 25 ms a serve_from, plus the checkout and the teardown",
+          "state": "done"
+        },
+        {
+          "text": "Move the examples that publish twice (changed mod with its new-version sibling, the two read-only-folder examples) to cdd_home_heavy_spec under the same subject 'a cdd home's Claude Code plugins'; the heavy spec now tears down with FolderDeletion",
+          "state": "done"
+        },
+        {
+          "text": "cdd_home_spec 33/33, slowest 0.087 s over four runs; cdd_home_heavy_spec 6/6, no cdd-home folder left",
+          "state": "done"
+        },
+        {
+          "text": "Committed 9bc57b87b with --only and pushed; report sent",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "cdd_home_spec examples stay under the unit budget"
+    },
+    {
+      "id": "66d16d4e3202",
+      "text": "Review of 52198710329b, problem 1: the new examples in harness/mcp/cdd_home_spec.py (~193-217) set the read-only flag only on folders (_read_only_folders filters is_dir()). On Windows a read-only folder does not block deletion; read-only files do. So both examples would pass with the fix removed. Make the helpers mark the copied files read-only too, assert those files are gone after a republish and after a withdraw, and check that the examples fail at HEAD~1 (before 272632759).",
+      "steps": [
+        {
+          "text": "Experiment: on this Windows machine a read-only folder does block shutil.rmtree (the folders stay), and so does a read-only file; the main checkout's folders carry the flag, its files do not",
+          "state": "done"
+        },
+        {
+          "text": "Helpers mark files and folders read-only; the lane's published files are marked read-only before the republish and the withdraw; new its: files gone after republish, files gone after withdraw, published files writable. Found and fixed: with read-only checkout files the manifest write failed with access denied, so publish_from now copies contents only (shutil.copyfile)",
+          "state": "done"
+        },
+        {
+          "text": "Red with claude_marketplace.py from before 272632759, and with only the copy fix on that old file (four deletion examples fail); green at the fix: cdd_home_heavy_spec 9/9, cdd_home_spec 33/33, claude_plugins_spec 10/10",
+          "state": "done"
+        },
+        {
+          "text": "Committed 30a4c7367 with --only and pushed; reported",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "Read-only plugin tests use read-only files and fail without the fix"
+    },
+    {
+      "id": "f1a3de7c3cf2",
+      "text": "Review of 52198710329b, problems 2 and 3: in harness/mcp/claude_marketplace.py:255-256, _withdraw_all_but deletes a withdrawn plugin with FolderDeletion.delete(). If the delete is only partial and takes the manifest, is_published is then false and the folder is never withdrawn again, and nothing logs the failure. delete() also falls back to takeown, icacls and PowerShell on a held file, which slows a restart that withdraws a plugin. Use delete_unheld() there as publish does, log a delete that leaves files behind, and withdraw a plugin folder that is not one the code publishes even after it has lost its manifest (keeping .claude-plugin, the marketplace's own listing). Test each.",
+      "steps": [
+        {
+          "text": "Failing examples in cdd_home_spec, publishing from a checkout that declares no mods so nothing is copied: a manifest-less plugin folder is withdrawn (red), a held file is logged (red, and 0.35 s through delete's takeown fallback), the cdd plugin and the listing are kept",
+          "state": "done"
+        },
+        {
+          "text": "_withdraw_all_but deletes every plugin folder not kept, except the .claude-plugin listing folder, with delete_unheld, and logs a warning naming up to five files a delete left behind; module-context updated",
+          "state": "done"
+        },
+        {
+          "text": "cdd_home_spec 39/39 (all under budget), claude_plugins_spec 10/10, cdd_home_heavy_spec 9/9",
+          "state": "done"
+        },
+        {
+          "text": "Committed 4c0e01317 with --only and pushed; reported",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Server",
+      "title": "A partly withdrawn plugin is logged and withdrawn again"
+    },
+    {
+      "id": "1e68931ade02",
+      "text": "Found by the lead on 2026-12-11, running cdd_guidance/practices/ux/ux_render_heavy_spec.py: 4 of 12 fail, and they failed the same way before Graph's commits 9f5b3f347 and a5bbea26c, so the fault was already there. A mockup rendered to drawio or whiteboard through a cdd server is saved beside the source, at <tmp>/bookshop/buy-a-book.drawio, not in the epic's .context, at <tmp>/bookshop/.context/buy-a-book.drawio. The failing examples are 'should answer the chat with the drawing saved in the epic's .context', 'should save a drawing that reads back the scenario a control serves, with its link', and the two whiteboard twins. Find where the render picks the folder to save in, fix it, and run ux_render_heavy_spec to 12 passing. Run with PYTHONUTF8=1 and a throwaway CDD_HOME.",
+      "steps": [
+        {
+          "text": "Reproduce: ux_render_heavy_spec fails 4 of 12, the drawing and the board saved at bookshop/buy-a-book.* instead of bookshop/.context/",
+          "state": "done"
+        },
+        {
+          "text": "Find where the render picks the folder. Found: RenderedFile.from_sources asks the mockup fidelity's declared outputs for the drawing of a page (DeclaredOutputs.file_beside). fe2ee9c0a named the page {epic}/{screen}.html but the drawing and board {epic}/.context/{name}.*, so no part of the page filled the drawing's path. The render then fell back to saving beside the page. Fixed in ux.md: both are now {screen}. fidelity_outputs_spec spec written first",
+          "state": "done"
+        },
+        {
+          "text": "Ran fidelity_outputs_spec (14), ux_spec (50), format_trip_spec (36), format_adapter_spec (61) and ux_render_heavy_spec (12 of 12). Commit c9ba49636, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "UX render through the server saves its drawing in the epic's .context"
+    },
+    {
+      "id": "d97e6bd7869d",
+      "text": "Follows card af298cf5d02d (canvas version 1796979624-d40b): the render's walk still lists 207 gaps, most of them outline examples whose values no screen draws: Select Parent UI To Drive Synchronization (8 examples), Send To Chat Directly Or To Prompt First (8), List Every Error From Error Icon (5), Toggle Fidelities (5), Update CDD's version badge (4), Push Work (4), See Stories And Classes Beside Content. Lead's decision overnight: give each outline example its own state, so the walk finds its values. Then draw the other missing values: the comment stories' line markers (L12, L14...), Create Session's error and refusal texts, Open Any UI's whiteboard and editor-widget examples, Reconnect And Restart CDD's messages, and the errors Heal Errors and Fix Error Automatically name. Fix the stray 'graph-fixes \u00b7 the open session' line in the Mockup pane when the canvas opens in its own window, and keep the Knowledge Graph pane's theme buttons, Force reload and Fix visible at 1600 px. Enhance the existing UIs, never redesign. Edit ux.json only through node tools, leave it and the version-5 render uncommitted for review. Render, publish, walk each fixed story in the browser, and report the version and the gaps left.",
+      "steps": [
+        {
+          "text": "Find how an outline example's values reach the screen: the walk did not hand the screen the row's values (fixed in screen_walk.py, 9b9e84f19)",
+          "state": "done"
+        },
+        {
+          "text": "Give each outline example its own state: {column} words in GuidancePage's acts, fail/stage/dashboard/card verbs, 31 interactions added through graph.batch",
+          "state": "done"
+        },
+        {
+          "text": "Draw the other missing values: comment markers as \u270e callouts in the Content Viewer, failure contexts and root cause in the icon's name, practice toggle colours, the synced pane's path, Given screens for callouts, canvas folder, whiteboard, practice trees and following pane",
+          "state": "done"
+        },
+        {
+          "text": "Fix the two visual misses: no session tree in the Mockup pane in its own window; the Knowledge Graph pane's head wraps so its theme buttons, Force reload and Fix stay in view at 1600 px (af032e3a1)",
+          "state": "done"
+        },
+        {
+          "text": "Render (207 -> 4 gaps), publish 1796982553-6b8f, walk List Every Error and Select Parent UI in the browser at 1600 px, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "Every outline example and value on the design canvas reaches a screen"
+    },
+    {
+      "id": "e2fc71b7fec8",
+      "text": "Found by Analyst on card f45df4f13aaf, rechecking canvas version 1796979624-d40b. Five gaps are in the UX rules and the UX map tools. (1) screen-story-budget reports 6 screens, such as 9 stories on 'Board and Content Viewer'. That fights screen-is-a-combination-of-views: a combination of views is shared by every story that uses those views, so the budget no longer measures decomposition (ux.md lines 60 and 123). (2) screen-is-a-combination-of-views passes 5 screens unseen because they have no regions (Board and Knowledge Graph app; Board, File Explorer and Content Viewer; every pane off; panes following a parent; File Explorer alone). Once the map links views, a screen with no regions should be reported, because its combination cannot be compared. (3) colours-from-the-theme over-reports. The practices' own colours, which the product declares in code (Stories #6BCB77, UX #E84393, DDD #6C5CE7, BDD #00B894), are product colours, not invented ones. The repo's brand copy specifications/abd-works/abd-works-brand.css is also behind C:/dev/abd-works-brand/css/brand.css: it lacks #E8E8ED, #1A1A1E, #000000, #E7E1D6 and #EFECE6. The render's own explorer.dc.html is never checked. (4) ux.map's production_views is {}, so screen-files-from-production calls every view 'not yet built in production', although Board, Files, Knowledge Graph and Story UI exist. No node tool sets production_views or prototype_screen (node-tools-cover-the-schema). (5) 7 screens hold two interactions of one name, such as 'the Files app opens'; screen.remove_interaction and the pairs find an interaction by that name.",
+      "steps": [
+        {
+          "text": "Reshape screen-story-budget for screens whose regions link views. Decided overnight: the budget counts the user goals a screen serves only on screens with no linked views, since a combination of views serves every story that uses it. Write it in ux.md lines 60 and 123, with a failing spec first",
+          "state": "done"
+        },
+        {
+          "text": "screen-is-a-combination-of-views reports a screen with no regions once the map links any view; spec and example pair",
+          "state": "done"
+        },
+        {
+          "text": "colours-from-the-theme also accepts the colours the practices declare (PracticeGuidance colour) and checks the render's explorer.dc.html; refresh specifications/abd-works/abd-works-brand.css from the brand repo's css/brand.css",
+          "state": "done"
+        },
+        {
+          "text": "ux-map.edit_field sets prototype_screen and production_views. Done in aad1286f6 (FieldNotAMapping refuses text that is no JSON object; in the every-node-tool matrix and json_node_edits_spec). Still to do: screen.new_interaction refuses a name the screen already holds, and a rule reports the duplicates already there",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched unit specs, commit with --only, push, report what needs a restart",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "Make the UX checks fit screens that are combinations of views"
+    },
+    {
+      "id": "4e51459eee1f",
+      "text": "Found by Analyst on card f45df4f13aaf. Canvas content, through node tools:\n(a) Link the regions of the 5 screens with none: 'Board and Knowledge Graph app', 'Board, File Explorer and Content Viewer', 'every pane off', 'panes following a parent', 'File Explorer alone'. Take PaneView off as a region (it is the frame, not a view) and fold 'Story Explorer pane' into 'Story Editor alone', which then has the same views.\n(b) Name each artboard after its screen, not an old story or sub-epic (e.g. filter-all-uis-by-rules-and-violations.dc.html draws 'Knowledge Graph Explorer and Content Viewer').\n(c) Set the map's theme to 'engineering'; replace #4D96FF and #FFB547 in GuidancePage with brand tokens.\n(d) Once Analyst's card e2fc71b7fec8 ships ux-map.edit_field for production_views, map Board to space/kanban/app, File Explorer to harness/files_app, Knowledge Graph to harness/graph's app, Story UI to the stories app.\n(e) The 11 screens with no state for a When, the 26 interactions whose pair is no longer whole, the 21 positions holding act names, and the scenario on no screen (Switch Session \u203a Work on the ticket from a chat in its worktree).\n(f) The 6 Example blocks scenarios-shape reports, rewritten through the Stories node tools under the scenarios fidelity's rules.\nEnhance, never redesign. Leave ux.json and the render uncommitted for review. Render, publish, walk, and report the version.",
+      "steps": [
+        {
+          "text": "Regions, artboard names, theme, brand colours: done (c7320fdd7, 539ee4b00). production_views set back to {}: the render takes one bundle entry {entry, folder, namespace}, not a map of views, and no entry exists yet.",
+          "state": "done"
+        },
+        {
+          "text": "UX graph rules. Done: stale pairs, unique interaction names, the panes-following screen merged, 7 new interactions with states, and act as an enum (8b87f85f9, 9ab16fe06). Switch Session waits on Graph's e208ac102b89.",
+          "state": "done"
+        },
+        {
+          "text": "Rewrite the 6 Example blocks as scenarios through the Stories node tools. Done; the 6 empty heading lines are queued for Reading.",
+          "state": "done"
+        },
+        {
+          "text": "Validate, render, publish to ee95464a (version 1796985909-04c3) and walk: done",
+          "state": "done"
+        },
+        {
+          "text": "Report both cards to the lead in the brief's form: sent",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Specs pass: story_canvas 94, project_story_canvas 82. #4D96FF and #FFB547 are gone, and there is no redesign. The GuidancePage and explorer edits have no spec.\n(1) GuidancePage.dc.html:69: the act enum is a hand-copied list of 247 names, and 16 of them have no handler (none, content-nothing-open, kg-sell-books-closed, kg-shows-sell-books, mockup-follows-explorer, eleven sub-*). Writing the list from ACTS and STEP_ACTIONS is on Analyst's 1c5dc90f214d; the dead options go to Mockup.\n(2) GuidancePage.dc.html:387: an empty states array is truthy, so act is ignored when states=[].\n(3) GuidancePage.dc.html:276-280: GIVEN_ACTIONS and STEP_ACTIONS fill {path} and {pane} by words, so a story-map rename doesn't reach the page. This predates the card.\n(4) The 7 guidance-page views repeat one COLORS map and raw hex values, not named brand tokens. story_canvas.py:75,77 write #595A61 and #F2A07A inline.\n(5) No spec checks that the canvas files hold only brand colours.\n(6) nodes.py:162: title() has no spec for two screens sharing a prototype.\nFix cards are queued for Mockup.",
+          "state": "done",
+          "title": "Review: the act list has 16 options that do nothing, states=[] hides act, and hex colours and specs are missing"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "Canvas content fixes from Analyst's recheck of version 1796979624-d40b"
+    },
+    {
+      "id": "684bf0955500",
+      "text": "Review of 66498bcf5fec, problem 1: ~/.cdd/server.log line ~15191 (2026-12-10, between 18:18Z and 22:39Z) holds OSError [Errno 22] Invalid argument from ux.render_story_canvas, writing harness\\.context\\ux\\design-canvas\\version-5\\project\\screens\\work-in-a-session-1.dc.html through pathlib write_text. graph.batch's writes were moved to FileSwap(long_path(...)) in 98250efaf and be54cd30c, but the render's page writes were not. Find the cause (a path over 260 characters, a file held open, or a refused name) and write the canvas pages the same safe way, or through FileTexts, so a refused write fails with a plain message naming the file, with a failing spec first. Run the UX render specs, commit and push.",
+      "steps": [
+        {
+          "text": "Find the cause of server.log 15191's OSError [Errno 22] from ux.render_story_canvas: Windows refuses to open a file for writing while git diff maps it into memory. d050d7792 had moved the screens, canvas files and ux.json to FileSwap; the copies, screen-sources.json, the walk report and the beside prototype were still plain writes, none went through long_path, and a refusal was a bare system error",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs first: canvas_file_spec (text, copy, long path, refusal named in plain words) and file_swap_spec (write_bytes)",
+          "state": "done"
+        },
+        {
+          "text": "CanvasFile writes every render page, copy and report through FileSwap(long_path(...)) and raises CanvasFileNotWritten naming the file; FileSwap.write_bytes",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched specs, commit with --only (7c8db6b90), push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "The story canvas render writes its pages safely on Windows, or fails naming the file"
+    },
+    {
+      "id": "d59e918add46",
+      "text": "Follows 4e51459eee1f (canvas version 1796985909-04c3). Once Graph's e208ac102b89 has finished moving choose-and-hand-off-session's story tests into work-in-a-session/, the canvas has 10 walk gaps from the move. They are the ux.json Switch Session interaction Whens and Thens on work-in-a-session-1, and GuidancePage's GIVEN_ACTIONS keys, which still name the old switch-session/... paths. Relink them with screen.set_interaction_pair on the new paths and update GIVEN_ACTIONS. Until e208ac102b89 is done, do only the parts that don't depend on it. Then render, validate again, publish, and walk every story, scenario step and interaction of the canvas against its scenario and the code model, as the person asked. The aim is that the canvas meets the specs while enhancing the existing UIs, never redesigning them. Report the version and each gap left. Leave ux.json and the render uncommitted.",
+      "steps": [
+        {
+          "text": "Validate again now: validate ux-mockup (graph, ux.json). Done: 20 findings, colours and act positions all cleared. Left: 13 screen-files-from-production (out of scope), 6 interaction-carries-a-whole-pair and 1 every-scenario-has-a-state, all on the old switch-session/ paths",
+          "state": "done"
+        },
+        {
+          "text": "Walk every story, step and interaction of version 1796985909-04c3 against the scenarios and the code model, and report the gaps that don't come from the move. Done: all 814 step groups of 399 plays rendered through screen_render.cjs (scratchpad fullwalk.py), 0 errors; 184 plays showed the same screen at every step, because their scenarios have no interaction in ux.json and the render walk never compares a scenario's first action; about 60 stale shows links on 14 screens",
+          "state": "done"
+        },
+        {
+          "text": "Relink after e208ac102b89: done. epic.move_story_tests run again; it left choose-and-hand-off-session.story.ui.spec.ts behind (reported, Graph b96239eac850). 6 Switch Session interactions relinked (graph.batch 664-669), 5 GIVEN_ACTIONS keys moved (37e599dbf). Restrict Actions had no interactions: 7 added (670-676) with scenes and the panel's Active session only switch (0d21e655a, 698cc19fd). Stale shows links cleaned through screen.remove_shown / relink_shown / control.relink_shown, reachable through graph.batch already (677-700): 7 relinked, 51 removed; the 2 relinked scenarios got interactions and scenes (df0219ba0)",
+          "state": "done"
+        },
+        {
+          "text": "Render (ux.render_story_canvas), validate (ux-mockup), publish. Done: render walk shows only the 4 accepted Show Failure Icon misses; validate 13 findings, all screen-files-from-production (left for the person); published version 1796988409-f96c",
+          "state": "done"
+        },
+        {
+          "text": "Walk every story, step and interaction against the scenarios and the code model, and report the gaps. Done: 814 step groups, 0 errors, 166 plays on 53 stories still show one screen at every step (no interaction in ux.json); Restrict Actions, Switch Session and the two new scenes change at each step. Published version loads in the browser pane",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "Relink Switch Session and Restrict Actions after the move, then walk every story, step and interaction"
+    },
+    {
+      "id": "1c5dc90f214d",
+      "text": "Found by Mockup on 4e51459eee1f. The render keeps every .dc.html already in design-canvas/<version>/project/screens/ (and context/). So a screen removed from ux.json keeps its stale page on the published canvas: guidance-page-following and guidance-page-story-explorer had to be deleted by hand. Make the render write exactly the pages of the screens on the map, removing the others, through CanvasFile, with a failing spec first. Run the render specs and ux_render_heavy, commit and push. Don't render or publish the live canvas yourself; Mockup owns it.",
+      "steps": [
+        {
+          "text": "Failing spec: a screen taken off the map loses its page on the next render",
+          "state": "done"
+        },
+        {
+          "text": "Fix in the render, run the render specs and ux_render_heavy, commit and push",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Also from Mockup on 4e51459eee1f: GuidancePage's act enum (8b87f85f9) is a static list, and a new act has to be added to it by hand. Mockup's refresh script is C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\839203476700\\act_enum.py. Read it, then have the render write the enum from the scripted states itself, with a spec, so the list never goes stale.",
+          "state": "done",
+          "title": "Also: the render writes GuidancePage's act enum itself"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "The story canvas render drops the page of a screen taken off the map"
+    },
+    {
+      "id": "cf3c0df94075",
+      "text": "Review of 4e51459eee1f, problems 1 and 2. (1) GuidancePage.dc.html:69: 16 of the 247 act options have no handler, so effect() at :401 returns the state unchanged: none, content-nothing-open, kg-sell-books-closed, kg-shows-sell-books, mockup-follows-explorer, and eleven sub-* names. Give each a handler or take it off. Writing the enum from ACTS and STEP_ACTIONS is Analyst's card 1c5dc90f214d, so don't do that part. (2) GuidancePage.dc.html:387: `this.props.states || (this.props.act ? ... : [])` ignores act when states is an empty array; test the length instead. Add a spec that every act option changes the state, and that states=[] with an act draws the act. Commit and push.",
+      "steps": [
+        {
+          "text": "Find where the 16 unhandled acts come from. Found: none, content-nothing-open, kg-sell-books-closed, kg-shows-sell-books, mockup-follows-explorer and the 11 sub-* are the screens' own state.act in ux.json (screens 0-17), plus 'none' on 9 'opens the guidance page' interactions. Analyst's render writes the enum from what the screens hand, and no node tool sets a screen's state, so each got a handler rather than being taken off",
+          "state": "done"
+        },
+        {
+          "text": "Handlers in GuidancePage.dc.html: OPENS, each screen's own state, lays out the panes the screen's name lists (Story Editor alone, Content Viewer with no file open, Knowledge Graph on Sell Books, Mockup following the Story Explorer), quietly, and only when the scenario's Givens, pane layout or example row lay out nothing; 'none' as a When tells every pane on once ('the page opened'), and as the act alone (the Givens' position, or the editor's no-act choice) draws nothing",
+          "state": "done"
+        },
+        {
+          "text": "followStory tests states.length, so a canvas Given (states [] after its null group is dropped) draws its position's act. Found and fixed on the way: a const named laidOut shadowed the page's laidOut() and broke every scenario with a pane layout",
+          "state": "done"
+        },
+        {
+          "text": "harness/.context/ux/guidance_page_spec.py, 6 examples, node-run once per file, 0.21 s: every act offered or scripted changes the page as a step group's state (5 acts run over their own scenario's Givens and row), states=[] with an act draws it, the screen's state keeps what Givens and example rows lay out, 'none' tells no pane at the Givens and every pane on as a When. Red on the old page (3 of 6 failed), green now. Committed and pushed d40448d70. Render walk: 0 errors, the 4 accepted misses; 152 Givens now open on their screen's panes, no When that drew something changed, plays never changing 166 -> 158. Published version 1797004136-6d28",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead in the brief's form",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "GuidancePage: every act has a handler, and states=[] keeps the act"
+    },
+    {
+      "id": "57990e958372",
+      "text": "Review of 4e51459eee1f, problems 4, 5 and 6. (4) The 7 views in harness/.context/ux/guidance-page/ (BoardView:43, FileExplorerView:104, GuidancePanelView:96, KnowledgeGraphView:88, LinesView:83, PaneView:60, StoryExplorerView:92) each repeat the same COLORS map and write brand colours as raw hex. Put them in one shared set of named brand tokens. story_canvas.py:75 and :77 write #595A61 and #F2A07A inline; take them from LOOK or BACKGROUND. (5) Add a spec that the canvas files (GuidancePage, its views, explorer.dc.html) hold only brand colours, so #4D96FF and #FFB547 can't come back. Check that the brand notes agree on #E8E8ED, not #F4F4F5. (6) Add a nodes.py title() example for two screens sharing one prototype. Enhance only, with no visual change beyond the token values. Commit and push.",
+      "steps": [
+        {
+          "text": "Failing specs first: the canvas source files (GuidancePage, its views in guidance-page/, explorer.dc.html) hold only the theme tokens' and the practices' colours, as colours-from-the-theme counts them; the views' practice colours come from one token set; nodes.py title() for two screens sharing one prototype",
+          "state": "in_progress"
+        },
+        {
+          "text": "One shared token set: the render writes each view's `const BRAND` from the theme's tokens file and the practices' colours (as EnumProps writes the act enum), and the views read BRAND instead of their own COLORS; static markup keeps literal brand hex (the canvas format paints inline tokens while streaming); story_canvas.py takes its two colours from named constants in look.py",
+          "state": "pending"
+        },
+        {
+          "text": "Check the brand notes agree on #E8E8ED, not #F4F4F5",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs, render, walk, commit with --only, push, publish",
+          "state": "pending"
+        },
+        {
+          "text": "Report to the lead in the brief's form",
+          "state": "pending"
+        }
+      ],
+      "robot": "Mockup",
+      "title": "The canvas views and story canvas take colours from named brand tokens, checked by a spec"
+    },
+    {
+      "id": "d87e3172edec",
+      "text": "Review of 4e51459eee1f, problem 3. This predates the card. GuidancePage.dc.html:276-280: GIVEN_ACTIONS and STEP_ACTIONS are huge JSON literals carrying copies of pane data, whose {path} and {pane} placeholders filled() fills by words. So a story-map rename never reaches the page, which breaks the graph-identity rule (join by links and path identities only). Key them by the step's path identity, as the new GIVENS key does, and have the render write them from the graph rather than by hand, with a failing spec first. Do this after d59e918add46, which edits the same GIVEN_ACTIONS keys. Commit and push.",
+      "steps": [
+        {
+          "text": "Failing spec: a renamed story still reaches its Given's pane data",
+          "state": "pending"
+        },
+        {
+          "text": "Key GIVEN_ACTIONS and STEP_ACTIONS by path identity, render-written; run the specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Mockup",
+      "title": "GuidancePage finds a Given's pane data by story path, not by words"
+    },
+    {
+      "id": "c2c04bc8625d",
+      "text": "Found by Graph on e208ac102b89. JsonServesStories.read_served in cdd_guidance/practices/ux/model/json/nodes.py:423 raises StepServedAlone when a ux.json screen still holds old step_keys records. That fails the whole graph build, so every call into C:\\dev\\abd-cdd-graph-fixes fails. Its harness/.context/ux/ux.json at fd5242285 holds 4 step_keys records, among them 'step_keys of Guidance page \u00b7 panes below the panel'. Read the step as a rule violation the UX rules report, and keep reading the rest of the map, with a failing spec first. Don't edit the graph-fixes checkout. Commit and push.",
+      "steps": [
+        {
+          "text": "Failing spec: a ux.json with a step served alone reads, and reports one violation (json_ux_map_spec, graph_reading_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Change read_served (keeps steps_served_alone, writes it back), add steps-reach-a-screen-through-pairs, run the UX JSON specs, commit (e87b4a007) and push",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] On the JSON path the commit does what it says: read_served keeps the old fields, served_record writes them back, the slice sets them, and the rule reports each one. Specs pass: json_ux_map 25, screen_rules 6, graph_reading 69, plus canvas_rules and whiteboard_ux_map. The rule is silent on a screen with no old field, its example pair is honest, and nothing is matched by words.\n(1) ux_map.py:216,243: _screen_copy and _control_copy use show_what (nodes.py:280), which doesn't copy steps_served_alone. So a format trip to drawio or whiteboard, or any UxMap copy, silently loses the field.\n(2) ux_map.py:311,318: keep_served_by drops it the same way when a screen is rendered onto an existing file.\n(3) The drawio and whiteboard readers still raise StepServedAlone (nodes.py:297-298; drawio_ux_map_spec:214, served_spec:32 expect it), so formats behave differently. ux/.context/module-context.md:20 and model/.context/ux-model.md:107 are stale.\n(4) Missing specs: a Control with the field; fields other than step_keys, including dict-valued step_states (screen_rules.py:95); a format trip or copy holding the field; a round trip through the graph slice.\n(5) Unused StepServedAlone imports remain in json_ux_map_spec.py:18 and graph_reading_spec.py:23.\nA fix card is queued for Analyst.",
+          "state": "done",
+          "title": "Review: the JSON reading works, but format trips and copies drop the old field, and specs and docs lag"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "The UX JSON reader reports a step served alone as a violation instead of refusing the whole read"
+    },
+    {
+      "id": "eaf2eba72906",
+      "text": "Found by Mockup on d59e918add46. ux.json screens hold about 60 shows-scenario links (scenario_keys) across 14 screens that name no scenario on the graph. Some point to scenarios that were renamed or moved, such as 4 Switch Session links on old switch-session/... paths next to the right ones on Guidance page \u2014 Board and File Explorer. Others are apostrophe slugs like 'tickets' for 'ticket-s'. No node tool removes or relinks one shows link: screen.move_shown_to only moves one to another screen. (1) Add a screen tool that removes one shows link (story, scenario or step) and one that relinks it to a new path, each writing every format, with failing specs first. (2) Make a UX rule report a shows link that names no node on the graph, so stale links show in validate instead of staying hidden. (3) Check whether scenario.rename or epic.move_story_tests should carry a screen's shows links to the new path, and say what you find. Commit and push. Mockup then cleans the 60 links through the new tools.",
+      "steps": [
+        {
+          "text": "Failing specs: remove and relink one shows link; a rule reports a link naming nothing (interaction_tools_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Add the tools (screen/control remove_shown, relink_shown) and shown-links-name-a-node, run the UX specs, commit (9f4152ad1) and push",
+          "state": "done"
+        },
+        {
+          "text": "Report whether renames and moves should carry shows links: they already do through LinksFollowed (story.rename, scenario.rename, epic.move_under); move_story_tests changes no model path. links_followed_spec gains the scenario rename",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] screen/control remove_steps_served_alone takes out step_keys, step_states, story_steps or item_story_steps, writing every format; steps-reach-a-screen-through-pairs names it (9f4152ad1)",
+          "state": "done",
+          "title": "Also: a node tool takes out a screen's old steps_served_alone field"
+        },
+        {
+          "text": "[review summary] Mostly sound.\nWhat holds:\n- The tools write the record and the graph together.\n- Refusals happen before any write.\n- Links are joined by path.\n- The other formats leave the field out.\n- Tool descriptions match the code, and the rule's example pair is honest.\n- Specs pass: interaction_tools 49, screen_rules 6, canvas_rules 22, links_followed 16.\nProblems:\n(1) nodes.py:375-380, shown_relinked_to: relinking to a path the screen already shows later in its list leaves a duplicate. It compares raw strings and only the links already processed. No spec covers it.\n(2) screen_rules.py:122-125: StoryLinkWithoutTarget and StepPlaceOutOfRange are skipped silently, so a bare key, a link with no #path, or a path holding an anchor is never reported.\n(3) screen_rules.py:122 and nodes.py:366: a scenario link to an outline example node would be reported as naming nothing, and relink would refuse it. Unconfirmed whether screens link examples; no spec either way.\n(4) No tool removes or relinks one stale step link. Only remove_steps_served_alone exists, and it drops the whole field.\n(5) interaction_tools_spec.py:337-433: the new examples cover Screen only. Control's refusals are untested.\nA fix card is queued for Analyst.",
+          "state": "done",
+          "title": "Review: tools sound, but relink can duplicate, the rule skips malformed links, and step links have no tool"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "A node tool removes or relinks one stale shows link on a screen, and validate reports links that name nothing"
+    },
+    {
+      "id": "a9b751363a0e",
+      "text": "Review of c2c04bc8625d (e87b4a007), problems 1 to 5.\n(1) cdd_guidance/practices/ux/model/ux_map.py:216 and :243: _screen_copy and _control_copy call ServesStories.show_what (nodes.py:280), which copies story and scenario links but not steps_served_alone. A format trip to drawio or whiteboard, or any UxMap copy, silently loses the field, and then the rule reports nothing.\n(2) ux_map.py:311 and :318: keep_served_by drops it the same way.\n(3) The drawio and whiteboard readers still raise StepServedAlone (nodes.py:297-298; drawio_ux_map_spec.py:214 and served_spec.py:32 expect it). Make every format read, keep and write the field as JSON does, or say why a format can't carry it. Update ux/.context/module-context.md:20 and model/.context/ux-model.md:107.\n(4) Add specs: a Control holding the field, read, written back and reported naming control.new_interaction; a field other than step_keys, including dict-valued step_states through screen_rules.py:95; a format trip and a copy holding the field; a round trip through the graph slice back to JSON.\n(5) Take out the unused StepServedAlone imports in json_ux_map_spec.py:18 and graph_reading_spec.py:23.\nFailing specs first. Commit and push.",
+      "steps": [
+        {
+          "text": "Failing specs: control field; step_states; a format trip and copy keep the field; a graph slice round trip",
+          "state": "done"
+        },
+        {
+          "text": "Carry the field through show_what, keep_served_by and the drawio and whiteboard readers and writers; update the docs; remove the unused imports; commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst",
+      "title": "An old steps_served_alone field survives every format and copy, and every UX reader treats it alike"
+    },
+    {
+      "id": "24442dc53aa9",
+      "text": "Review of eaf2eba72906 (9f4152ad1), problems 1 to 5.\n(1) cdd_guidance/practices/ux/model/nodes.py:375-380, shown_relinked_to: relinking to a path the node already shows later in its list leaves a duplicate. Compare by path, not raw string, across the whole list, and add a spec.\n(2) cdd_guidance/practices/ux/rules/screen_rules.py:122-125: ShownLinksNameANode skips StoryLinkWithoutTarget and StepPlaceOutOfRange silently. Report a bare key, a link with no #path, and a path with an anchor as links that name nothing, each with a spec.\n(3) screen_rules.py:122 and nodes.py:366: check whether screens link outline example nodes. If they do, accept an example node as a scenario link's target in both the rule and relink_shown; either way add a spec.\n(4) Add remove and relink for one step link (step_keys or the step links interactions don't cover), on Screen and Control, writing every format, with failing specs first, so one stale step link can be cleaned without dropping the whole field.\n(5) interaction_tools_spec.py:337-433: add Control examples for each new tool's refusals.\nFailing specs first. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Failing specs: relink duplicate, malformed links reported, outline example target, step-link tools, Control refusals",
+          "state": "done"
+        },
+        {
+          "text": "Fix (1)-(4), commit with --only and push",
+          "state": "in_progress"
+        }
+      ],
+      "robot": "Analyst",
+      "title": "Shows-link tools never duplicate, the rule reports every dead link, and one step link can be removed or relinked",
+      "is_open": true
+    },
+    {
+      "id": "1a452b144575",
+      "text": "Found by Mockup on d59e918add46 (canvas version 1796988409-f96c). 166 plays on 53 stories show the same screen at every step, because their scenarios have no interaction in ux.json. Neither check sees them. every-scenario-has-a-state checks only the scenarios named in scenario_keys, so its count fell from 9 to 0 as stale links were removed, not as states were added. The render walk skips each scenario's first action, so a single-When scenario that never changes is never reported. Make every-scenario-has-a-state run on every scenario of the canvas's stories in scope, reached through the graph's links (a screen's shown story's scenarios), and report each one with no interaction carrying its Whens. Make the walk report a play whose screen is the same at every step. Also report the 8 canvas scenarios that no screen shows (for example decouple-uis/refactor-kanban-board and check-work-in-generate/load-graph), and an interaction whose act is 'none'. Failing specs and a rule example pair first. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Failing specs and example pairs: unshown scenarios, scenarios with no interaction, plays that never change, act 'none'",
+          "state": "pending"
+        },
+        {
+          "text": "Rule and walk changes, commit with --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Analyst",
+      "title": "every-scenario-has-a-state and the render walk report a scenario whose screen never changes",
+      "is_open": true
+    },
+    {
+      "id": "c6bd961c0950",
+      "text": "Found on d59e918add46 (canvas version 1796988409-f96c): 166 plays on 53 stories show the same screen at every step, because their scenarios have no interaction in ux.json. By screen: explore-content 54, track-changes 26, filter-stage-and-fidelity 21, work-in-a-session 16, open-uis 10, guidance-page-panes 8, arrange-panes 7, show-and-fix-errors 6. Through node tools (screen.new_interaction, control.new_interaction), add each scenario's When-Then pairs with the state the screen holds, enhancing the existing views and following the production code each screen copies, never redesigning. Work screen by screen, largest first. After each screen: render, validate and run the full screen_render walk. Give the arrange-panes interactions whose act is 'none' a real act. Publish after each screen or two, then walk the published version before reporting. Leave ux.json and the render uncommitted; commit prototype HTML changes with --only.",
+      "steps": [
+        {
+          "text": "explore-content (54)",
+          "state": "pending"
+        },
+        {
+          "text": "track-changes (26) and filter-stage-and-fidelity (21)",
+          "state": "pending"
+        },
+        {
+          "text": "work-in-a-session (16), open-uis (10), guidance-page-panes (8), arrange-panes (7, with the 'none' acts), show-and-fix-errors (6)",
+          "state": "pending"
+        },
+        {
+          "text": "The rest; render, validate, publish, walk and report the version and the gaps left",
+          "state": "pending"
+        }
+      ],
+      "robot": "Mockup",
+      "title": "Give the 166 scenarios whose screen never changes their interactions, largest screens first"
+    }
+  ],
+  "themes": {
+    "Analyst": "Root causes and themes of the design canvas issues, and the UX mockup tooling and guidance fixes that remove them: ux.md, the mockup fidelity, the UX rules and validate checks, the render and the UX map writers",
+    "Mockup": "The one robot rebuilding the design canvas: GuidancePage.dc.html and its views, the UX map ux.json through node tools, the render and publishing",
+    "lead": "Small fixes the lead does itself: test text out of step with the code, one-line repairs",
+    "Server": "The cdd server's lane: harness/mcp front door, servers behind it, restarts and their logs"
+  },
+  "kinds": {
+    "Mockup": "strategic",
+    "Server": "strategic",
+    "Analyst": "strategic"
+  }
+}

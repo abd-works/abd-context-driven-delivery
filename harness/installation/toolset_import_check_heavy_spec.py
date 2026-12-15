@@ -2,7 +2,6 @@
 which takes a Python start and a second or two of imports per example."""
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -15,10 +14,11 @@ from mamba import after, before, context, description, it
 from harness.installation.cdd_code_examples import BROKEN_TOOLSET_MODULE, MISSING_MODULE, cdd_checkout, write_broken_toolset
 from harness.installation.toolset_import_check import ToolsetImportCheck, ToolsetsDoNotImport
 from harness.process.process import PythonInterpreter
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 with description("code a lane is about to serve") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-imports-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="imports-"))
         self.code = cdd_checkout(self.root / "checkout")
         self.check = ToolsetImportCheck(PythonInterpreter(sys.executable), self.code)
 

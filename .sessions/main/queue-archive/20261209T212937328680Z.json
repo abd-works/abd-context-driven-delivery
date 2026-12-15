@@ -1,0 +1,34 @@
+{
+  "chat": "f2739acd-8730-460a-83fe-abc07a4b4e9b",
+  "taken_off": "2026-12-09T21:29:37.328680+00:00",
+  "prompts": [
+    {
+      "id": "b7f2ce8e8d8a",
+      "text": "The queue's lead instructions say how to write the robot instructions and when: what each level holds (global: pointers to CDD's tools, rules and the gotchas of working beside robots; project: the whole architecture as mandatory, the practices and rules to follow, by pointer, and the gotchas written nowhere else; session: the run's goal, scope, code areas and the portion of the architecture it works in, named), that the lead writes the project and session files when they are missing or hold only their heading, and that before handing out the first card it gives the person a link to each level's file to review",
+      "steps": [
+        {
+          "text": "Read queue-instructions.md's rule on filling the robot instructions (card cd7ea4a045a5, one bullet in Robot grouping rules) and the three files as they now stand (.cdd/global-robot-brief.md, .cdd/robot-brief.md, .sessions/main/robot-brief.md) as the worked example; overlay cdd_claude_mod. Decided: the rules go as bullets in Robot grouping rules (what each level holds, by pointer; write project and session when not written) and in Hand out (link each level's file for review before the first robot starts), so prompt-queue.ts (Gizmo's) is untouched; 'holds only its heading' is decided in Python as BriefLevel.is_written, answered by show_whole",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown. The story Edit Robot Instructions At Three Levels is only in .context/story-map-hand-edits.md, not on the story map, so no story node tool reaches it: two scenarios written there beside it (639f84c47)",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code (cd7fb35a9): robot_brief_spec (is_written, 4 examples; a level written in sections joins without its title line, sections one level down, code blocks untouched; each seen failing); register.test.tsx (note names each level's pointers, is_written, robot-brief.open and the worked example; hand-out links each level's file before the first robot); queue-instructions.md and fixture",
+          "state": "done"
+        },
+        {
+          "text": "plugin test 383 pass, validate passed, prompt_queue_spec and robot_brief_spec 363 pass; committed own hunks (git apply --cached) and pushed cd7fb35a9",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No problems. queue-instructions.md says all three points (each level by pointer; the lead writes a project or session file show_whole answers as not written; each level's file linked for review before the first robot), and its fixture copy matches apart from line endings. BriefLevel.is_written is decided in Python and tested on a missing, heading-only, written and kept-nowhere level. The joined brief drops each level's title and moves its sections one level down, leaving code blocks alone, and is tested. No old name left; band tests check the new rule and link line.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}

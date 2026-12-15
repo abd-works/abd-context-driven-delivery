@@ -1,0 +1,30 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:24:32.665789+00:00",
+  "prompts": [
+    {
+      "id": "6b68e2a78b33",
+      "text": "The person's order, 2026-12-13, speed 3. The first check after a start takes 2.7-4.2 s (performance-plan-20261211.md, robots 14 and 19), against 2 s. Profile on a clone after a restart and cut it; loading the saved graph straight into node objects (card b9425cd866d9) is part of it.",
+      "steps": [
+        {
+          "text": "Profile the first check after a restart on a clone",
+          "state": "pending"
+        },
+        {
+          "text": "Red budget example",
+          "state": "pending"
+        },
+        {
+          "text": "Cut the top costs",
+          "state": "pending"
+        },
+        {
+          "text": "Before and after table; run the touched unit specs; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Speed",
+      "title": "The first check after a start answers in under 2 s"
+    }
+  ]
+}

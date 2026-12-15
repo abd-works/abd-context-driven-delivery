@@ -6,12 +6,12 @@ from __future__ import annotations
 from typing import Optional
 
 from harness.graph.graph import Graph
-from harness.graph.model_node import ModelNode
+from harness.graph.persistent_node import PersistentNode
 
 from cdd_guidance.practices.source_code.code_body import CodeBody, WrittenBlock
 
 
-class CodeReadWith(ModelNode):
+class CodeReadWith(PersistentNode):
     """*CodeReadWith* is a model node a practice reads from code: a story map's epic, story, scenario or step read from
     a story test, or a describe block or observation read from a spec. It keeps the block it was written as
     (``written``), how its language spelled it, and the code above its first child (``setup``), so a render into the

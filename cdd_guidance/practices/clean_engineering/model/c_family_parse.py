@@ -14,12 +14,15 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import ClassHead
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
-from cdd_guidance.practices.source_code import CodeBody, CodeLanguage
+from cdd_guidance.practices.source_code import CodeBody, CodeLanguage, ScriptProse
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import split_top_level
 
+# A class's head, `export default abstract class Name`, with the export it is written under, if any.
+# The types an operation names after its own name, `get<T extends Entry<T>>(`, whose angles may hold others two deep.
+_GENERIC = r"(?:<(?:[^<>()]|<(?:[^<>()]|<[^<>()]*+>)*+>)*+>\s*)?"
 _CLASS_RE = re.compile(
-    r"(?:export\s+)?(?:abstract\s+)?class\s+(\w+)",
+    r"(?P<exported>export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+(?P<name>\w+)",
 )
 # A member declared with no body, ending its signature with `;`: an interface's method (`draw(scale: number): void;`)
 # or an abstract one (`abstract area(width: number): number;`).
@@ -27,20 +30,21 @@ _CLASS_RE = re.compile(
 # spaces, and a pattern free to cross lines rescans every blank line below each line start, growing with the square of
 # the body.
 _BODILESS_RE = re.compile(
-    r"^[ \t]*(?:(?:public|protected|private|static|abstract|readonly)\s+)*(?:[\w<>\[\],.?]+\s+)?(\w+)\s*\(([^)]*)\)[ \t]*(?::[ \t]*([^;{=\n]+?))?[ \t]*;[ \t]*$",
+    r"^[ \t]*(?:(?:public|protected|private|static|abstract|readonly)\s+)*(?:[\w<>\[\],.?]+\s+)?(\w+)\s*" + _GENERIC + r"\(([^)]*)\)[ \t]*(?::[ \t]*([^;{=\n]+?))?[ \t]*;[ \t]*$",
     re.M,
 )
 _NOT_MEMBERS = frozenset({"if", "for", "while", "switch", "catch", "return", "super", "this"})
 # A class's heritage clause: `extends Basket implements Auditable, ICart`.
 _HERITAGE_RE = re.compile(r"\b(?:extends|implements)\s+(.+?)(?=\s+implements\b|$)", re.S)
 # A parameter list, whose parameters may hold brackets of their own one deep, as a function type does:
-# `(timed: (send: Send) => Send = send => send)`.
-_PARAMETERS = r"\(((?:[^()]|\([^()]*\))*)\)"
+# `(timed: (send: Send) => Send = send => send)`; a bracket in a comment or a quoted text is none of them.
+_UNREAD = r"""//[^\n]*|/\*(?:[^*]|\*(?!/))*\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
+_PARAMETERS = rf"\(((?:{_UNREAD}|[^()]|\((?:{_UNREAD}|[^()])*+\))*+)\)"
 _METHOD_RE = re.compile(
     r"(?:public|private|protected|static|async|override)?\s*"
     r"(?:public|private|protected|static|async|override)?\s*"
     r"(?:[\w<>\[\],\s?]+\s+)?"
-    r"(\w+)\s*" + _PARAMETERS + r"\s*(?::\s*([^{;]+))?\s*\{",
+    r"(\w+)\s*" + _GENERIC + _PARAMETERS + r"\s*(?::\s*([^{;]+))?\s*\{",
 )
 _CTOR_RE = re.compile(r"constructor\s*" + _PARAMETERS + r"\s*\{")
 # A TypeScript constructor parameter declared with an access modifier, `private readonly page: BoardPage`, declares a
@@ -50,11 +54,11 @@ _PARAMETER_PROPERTY_RE = re.compile(
     re.S,
 )
 _TOP_FN_RE = re.compile(
-    r"(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(([^)]*)\)\s*(?::\s*[^{]+)?\s*\{",
+    r"(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*" + _GENERIC + _PARAMETERS + r"\s*(?::\s*([^{;]+))?\s*\{",
 )
 # A function a file defines as a top-level constant: `export const ticketOn = (page: BoardPage, name: string): TicketClient => …`.
 _TOP_ARROW_RE = re.compile(
-    r"^(?:export\s+)?const\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?\(([^)]*)\)\s*(?::\s*([^=\n]+?))?\s*=>\s*",
+    r"^(?:export\s+)?const\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?" + _GENERIC + _PARAMETERS + r"\s*(?::\s*([^=\n]+?))?\s*=>\s*",
     re.M,
 )
 # A field a constructor function assigns on the object it builds: `this.stages = stages`.
@@ -63,8 +67,6 @@ _CALL_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
 # A name after ``new`` is constructed, not called.
 _CONSTRUCTION_RE = re.compile(r"\bnew\s+$")
 _STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`(?:\\.|[^`\\])*`')
-# A comment or a string, read left to right so a `//` inside a string, or a quote inside a comment, stays inside it.
-_COMMENT_OR_STRING_RE = re.compile(r"//[^\n]*|/\*.*?\*/|" + _STRING_RE.pattern, re.S)
 
 
 # What a file exports a name by: `export function name`, `export const name`, `export default async function name`;
@@ -84,29 +86,30 @@ def _exported_names(text: str) -> frozenset[str]:
 
 
 def _code_only(text: str) -> str:
-    """text with each comment and string blanked, every line and offset kept where it is, so only its code is read."""
-    return _COMMENT_OR_STRING_RE.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), text)
+    """text with each comment, string and regular expression blanked, every line and offset kept where it is, so only
+    its code is read."""
+    return ScriptProse(text).without()
 
 
 def _without_comments(text: str) -> str:
     """text with each comment blanked and its strings kept, so the doc comments of a parameter list, whose words can
     hold a comma, are not read as parameters, while a string a type or a default writes (`provider: Operator | ''`)
     stays as it is."""
-    return _COMMENT_OR_STRING_RE.sub(lambda found: found.group(0) if found.group(0)[0] in "'\"`" else re.sub(r"[^\n]", " ", found.group(0)), text)
+    return ScriptProse(text).without("comment")
 
 # A declared field, `name: Type;` or `name: Type = value;`, with its modifiers. Like `_BODILESS_RE`, its start stays on
 # its own line.
 _FIELD_RE = re.compile(
-    r"^[ \t]*(?P<modifiers>(?:(?:public|private|protected|readonly|static|declare|override)\s+)*)(?P<name>\w+)\s*:\s*(?P<type>[^;=\n]+?)(?:\s*=\s*[^;\n]*)?\s*;",
+    r"^[ \t]*(?P<modifiers>(?:(?:public|private|protected|readonly|static|declare|override)\s+)*)(?P<name>\w+)[?!]?\s*:\s*(?P<type>[^;=\n]+?)(?:\s*=\s*[^;\n]*)?\s*;",
     re.M,
 )
 _ASSIGN_FIELD_RE = re.compile(
     r"^[ \t]*(?P<modifiers>(?:(?:public|private|protected|readonly|static|declare|override)\s+)+)(?P<name>\w+)\s*=",
     re.M,
 )
-# A field declared with no type and no modifier, `name;` or `name = value;`, as JavaScript writes one: at the top of a
+# A field declared with no type, `name;`, `name = value;` or `static name;`, as JavaScript writes one: at the top of a
 # class body only a field ends at a semicolon this way, since a method's statements are inside its braces.
-_PLAIN_FIELD_RE = re.compile(r"^[ \t]*(?P<modifiers>)(?P<name>\w+)\s*(?:=\s*[^;\n]*)?;", re.M)
+_PLAIN_FIELD_RE = re.compile(r"^[ \t]*(?P<modifiers>(?:static\s+)?)(?P<name>\w+)\s*(?:=\s*[^;\n]*)?;", re.M)
 # Names a method header pattern also matches that declare no method: control statements, and the constructor, which
 # the constructor pattern reads.
 _NOT_METHOD_NAMES = frozenset({"if", "for", "while", "switch", "catch", "class", "constructor"})
@@ -173,7 +176,8 @@ class CFamilyParse:
     def _read_class(self, match: re.Match, class_order: int) -> OoadClass:
         """The class declared at match, whose body this parse holds, with its head, heritage, and members."""
         head = ClassHead.above(self._text[: match.start()])
-        oclass = self.class_type(name=match.group(1), sequential_order=class_order)
+        oclass = self.class_type(name=match.group("name"), sequential_order=class_order)
+        oclass.exported = " ".join((match.group("exported") or "").split())
         oclass.line = self._line_at(match.start())
         head.documented.describe(oclass)
         oclass.stereotypes = head.stereotypes
@@ -223,7 +227,7 @@ class CFamilyParse:
             ctor_body, _rel = self._brace_body(self._class_body, ctor.end() - 1)
             if ctor_body is None:
                 continue
-            operation = self._declared_operation("constructor", ctor.group(1))
+            operation = self._declared_operation("constructor", ctor.group(1), at=self._body_start + ctor.start(1))
             operation.line = self._line_at(self._body_start + ctor.start())
             self._apply_method_end_line(operation, ctor.end() - 1)
             oclass.operations.insert(0, self._operation_from_body(operation, ctor_body))
@@ -262,10 +266,11 @@ class CFamilyParse:
 
     def _function_operation(self, match: re.Match) -> Operation | None:
         """The top-level `function` declared at match; None when its braces never close."""
-        body, body_start = self._brace_body(self._text, match.end() - 1)
+        _return_type, opening = self._return_type_of(match, self._text)
+        body, body_start = self._brace_body(self._text, opening)
         if body is None:
             return None
-        operation = self._declared_operation(match.group(1), match.group(2) or "")
+        operation = self._declared_operation(match.group(1), match.group(2) or "", at=match.start(2))
         operation.line = self._line_at(match.start())
         operation.end_line = self._line_at(body_start + len(body))
         operation.is_constructor_function = self._is_constructor_function(match.group(1), body)
@@ -283,7 +288,7 @@ class CFamilyParse:
     def _arrow_operation(self, match: re.Match) -> Operation:
         """The top-level constant arrow function declared at match."""
         body = self._arrow_body(match.end())
-        operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip())
+        operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip(), at=match.start(2), returns_at=match.start(3))
         operation.line = self._line_at(match.start())
         operation.end_line = self._line_at(self._text.find(body, match.end()) + len(body))
         return self._operation_from_body(operation, body)
@@ -309,7 +314,7 @@ class CFamilyParse:
         operations: list[Operation] = []
         position = 0
         while (match := _METHOD_RE.search(self._class_body, position)) is not None:
-            return_type, opening = self._return_type_of(match)
+            return_type, opening = self._return_type_of(match, self._class_body)
             method_body, body_start = self._method_body(match, opening)
             if method_body is None:
                 position = match.end(1)
@@ -319,8 +324,8 @@ class CFamilyParse:
             operations.append(self._method(match, method_body, return_type, opening))
         return operations
 
-    def _return_type_of(self, match: re.Match) -> tuple[str, int]:
-        """The return type the header match writes and where the method's body opens. A return type that writes an
+    def _return_type_of(self, match: re.Match, text: str) -> tuple[str, int]:
+        """The return type the header match writes in text and where the operation's body opens. A return type that writes an
         object of named fields, `{ page: BoardPage }` or inside a generic, `Promise<{ page: BoardPage }>`, holds braces
         of its own, so the body opens at the first brace after every bracket of the type is closed, not at the type's
         own brace."""
@@ -331,10 +336,10 @@ class CFamilyParse:
         if angles <= 0 and written.strip():
             return written.strip(), opening
         braces = 0
-        for index in range(opening, len(self._class_body)):
-            character = self._class_body[index]
+        for index in range(opening, len(text)):
+            character = text[index]
             if character == "{" and angles == 0 and braces == 0 and index > opening:
-                return (written + self._class_body[match.end() - 1 : index]).strip(), index
+                return (written + text[match.end() - 1 : index]).strip(), index
             angles += {"<": 1, ">": -1}.get(character, 0)
             braces += {"{": 1, "}": -1}.get(character, 0)
         return written.strip(), opening
@@ -354,7 +359,8 @@ class CFamilyParse:
 
     def _method(self, match: re.Match, method_body: str, return_type: str, opening: int) -> Operation:
         """The method whose header is match, which returns return_type and whose body opens at opening."""
-        operation = self._declared_operation(match.group(1), match.group(2) or "", return_type)
+        returns_at = self._body_start + match.start(3) if match.group(3) is not None else -1
+        operation = self._declared_operation(match.group(1), match.group(2) or "", return_type, at=self._body_start + match.start(2), returns_at=returns_at)
         header = match.group(0)
         header_start = match.start() + len(header) - len(header.lstrip())
         operation.line = self._line_at(self._body_start + header_start)
@@ -399,16 +405,24 @@ class CFamilyParse:
         for match in _BODILESS_RE.finditer(self._top_level(code)):
             if match.group(1) in _NOT_MEMBERS:
                 continue
-            operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip())
+            returns_at = self._body_start + match.start(3) if match.group(3) is not None else -1
+            operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip(), at=self._body_start + match.start(2), returns_at=returns_at)
             operation.line = self._line_at(self._body_start + match.start(1))
             operation.end_line = operation.line
             operations.append(self._operation_from_body(operation, ""))
         return operations
 
-    def _declared_operation(self, name: str, parameters: str, return_type: str = "") -> Operation:
-        """An operation of this language's kind named name, with the parameters its header lists between parentheses."""
+    def _declared_operation(self, name: str, parameters: str, return_type: str = "", at: int = -1, returns_at: int = -1) -> Operation:
+        """An operation of this language's kind named name, with the parameters its header lists between parentheses,
+        which start at at in the file's text, each on the line it is written on, and the return type its header writes
+        at returns_at, on that line."""
         operation = self.operation_type(name, return_type=return_type)
-        operation.take_parameters(self._split_params(parameters))
+        if return_type and returns_at >= 0:
+            operation.return_line = self._line_at(returns_at)
+        written = self._parameters_at(parameters)
+        operation.take_parameters([parameter for parameter, _offset in written])
+        if at >= 0:
+            operation.place_parameters([self._line_at(at + offset) for _parameter, offset in written])
         return operation
 
     def _operation_from_body(self, operation: Operation, body: str) -> Operation:
@@ -447,15 +461,25 @@ class CFamilyParse:
         if close_index is not None:
             operation.end_line = self._line_at(self._body_start + close_index)
 
-    def _split_params(self, raw: str) -> list[str]:
+    def _parameters_at(self, raw: str) -> list[tuple[str, int]]:
+        """Each parameter raw, a header's parameter list, names, as a model line writes it (``_parameter``), with where
+        it starts in raw."""
         if not raw.strip():
             return []
-        return [parameter for parameter in (self._parameter(part) for part in split_top_level(_without_comments(raw))) if parameter]
+        code, found, searched = _without_comments(raw), [], 0
+        for part in split_top_level(code):
+            offset = code.find(part.strip(), searched)
+            searched = max(searched, offset + len(part.strip()))
+            parameter = self._parameter(part)
+            if parameter:
+                found.append((parameter, max(offset, 0)))
+        return found
 
     def _parameter(self, part: str) -> str | None:
-        """One parameter as a model line writes it, `name: Type`, without its default or access modifier; None for a
-        receiver such as `this` or a part that names no parameter."""
-        default_at = BracketStructure(part).top_level_index("=")
+        """One parameter as a model line writes it, `name: Type = default`, with its default when it has one and
+        without its access modifier; None for a receiver such as `this` or a part that names no parameter."""
+        default_at = next((at for at in BracketStructure(part).top_level_indexes("=") if part[at + 1:at + 2] not in (">", "=") and part[at - 1:at] not in ("=", "!", "<", ">")), -1)
+        default = part[default_at + 1:].strip() if default_at >= 0 else ""
         if default_at >= 0:
             part = part[:default_at].strip()
         part = re.sub(r"^\s*(public|private|protected|readonly)\s+", "", part)
@@ -468,7 +492,8 @@ class CFamilyParse:
         name = name.lstrip("@")
         if not name or name in {"this", "self"} or not re.match(r"^[\w$]+\??$", name):
             return None
-        return f"{name}: {type_hint}" if type_hint else name
+        written = f"{name}: {type_hint}" if type_hint else name
+        return f"{written} = {default}" if default else written
 
     def _fields_from_body(self) -> list[Property]:
         """Each field the class body declares, with its line, in the order it declares them: typed declarations first,
@@ -502,6 +527,7 @@ class CFamilyParse:
         """The field one parameter property declares, on the line of the constructor's parameter list."""
         field = self.property_type(name=match.group("name"), sequential_order=order, type_hint=(match.group("type") or "").strip())
         field.line = self._line_at(self._body_start + list_start)
+        field.is_private = "private" in match.group("modifiers").split()
         return field
 
     def _declared_fields(self, outside: str) -> list[Property]:
@@ -528,6 +554,7 @@ class CFamilyParse:
         field = self.property_type(name=match.group("name"), sequential_order=order, type_hint=type_hint)
         field.line = self._line_at(self._body_start + match.start("name"))
         field.is_static = "static" in match.group("modifiers").split()
+        field.is_private = "private" in match.group("modifiers").split()
         return field
 
     def _comments_above(self, prefix: str) -> list[str]:

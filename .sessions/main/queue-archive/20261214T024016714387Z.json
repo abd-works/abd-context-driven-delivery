@@ -1,0 +1,184 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T02:40:16.714387+00:00",
+  "prompts": [
+    {
+      "id": "40166414f33d",
+      "text": "The person, 2026-12-13: 'I thought we had server read file issues somewhere, what is missing'. Today the cdd server's put-off-reads threads, reading the files a call put off into the graph, held threads for 75-77 s at once (a debug run of board.overview, earlier today) and 2 s beside cdd-version.read later; and an edit made with no saved graph reads the whole working copy first, a minute or more. Find whether put-off reads parse files, build nodes or write the graph in the server's interpreter rather than in the kept worker, measure how long they hold it (py-spy dump on a throwaway server on a clone), and move that work to the worker, so the server only takes the answer. Test first: a put-off read of changed files sends them to the worker and parses nothing in the server.",
+      "steps": [
+        {
+          "text": "Find why GraphReads._build_or_mark_stale and the put-off reads build in the server: found the build is already in the kept worker (graph_build.py:1087 is heap_settled(_run_apart(...)); read_put_off uses stays_apart). What holds the server is after the answer: SettledHeap.settle_new falling through to a whole settle (unfreeze + collect of the 2.7 GB heap, 10 s) on a chat's thread, by the check's refresh and by its validate's CheckedGraph._built_at alike (both GraphReads.refreshed)",
+          "state": "done"
+        },
+        {
+          "text": "Measure on clone (throwaway server, py-spy --gil): run1 with saved graph, 5 edit checks: server held the interpreter 7.9 s in 180 s; whole settle 1.3 s on the idle-workers thread (a ping waited 1.16 s); Validate reading edited-graph.json back 0.5 s a check; opening the saved graph 2.6 s; no file parsed in the server. run2 no saved graph: the check refreshes only its file, 5.3 s held in 7 min, max ping 0.27 s",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs written and red before the fix: thread_waits_spec, settled_heap_spec, graph_reads_spec (a chat's after-edit check through GraphReads.refreshed, kept worker answering, heap due a whole settle: no walk on the call's thread)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "SettledHeap walks the whole heap only at a quiet moment on a thread of its own (60 s longest wait, then at a moment no call is answered); may_walk_heap asks quiet of every thread; module-context.md; committed 7ad3eb299, pushed; specs green; run3 on the clone: no whole walk on a call's or the idle thread, max ping 0.31 s",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commented on #221 with 7ad3eb299, debug-20261213T200500.md Status: resolved, issue closed; clone, run folders, throwaway servers and workers removed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] 7ad3eb299 holds up. A worker still walks at once, and the walk and a call's own settle share one lock, with every unfreeze followed by a freeze. After 60 s the walk runs at the first moment no call is answered. The specs would fail on the old code, and module-context.md matches the constants. Problems in harness/graph/settled_heap.py: (1) _leave_whole_settle starts the walk thread after releasing the lock, so a stop_waiting in that gap fails joining an unstarted thread (specs only). (2) The background walk holds _settling for its whole 1.3-10 s, so a call that settles during it waits on the lock; module-context.md says no call comes between. (3) If _settled_whole raises, _whole_settled_when_quiet's finally starts a new thread every 0.5 s, because the flag stays set.",
+          "state": "done",
+          "title": "The server's whole walk is off call threads; three small gaps in SettledHeap"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "The server never reads files into the graph in its own process while chats wait"
+    },
+    {
+      "id": "0ac705f75cda",
+      "text": "From card d2e570a6f3d4 (143f83f00), measured on a clone: session.check_changed_artifact of harness/graph/node_lines.py with one line added takes 22-25 s in the kept worker, 37-41 s the first time; a scenarios file checks in 1.6 s. Reproduce: on a copy with the main saved graph, after a catch-up stopped part way, call session.check_changed_artifact with session .sessions/main/session.json and that path. Profile it in the worker (py-spy on the worker's pid), name what a one-file code check reads, compares or checks beyond that file's nodes, and cut it. Before and after table in the performance plan.",
+      "steps": [
+        {
+          "text": "Set up the clone and reproduce. Done: clone at C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\135986053646\\scratchpad\\clone (1.3 GB, at 5e8e980f2), TEMP scratchpad\\tmp. Before each run: git -C clone checkout -- .context/story-map.whiteboard .context/thin-slice.whiteboard harness/process/.context/process-model.drawio; copy main's graph.json and change-log.jsonl with paths rewritten (python scratchpad\\copy_graph.py <main file> <clone file> <clone folder>); delete the clone's .sessions/main/edited-graph.json; rm -rf and mkdir scratchpad\\home3.",
+          "state": "done"
+        },
+        {
+          "text": "Profile. Done. Worker, about 1.1 s busy a plain check: read_working_copy 0.6 s (ComparedFacts.record 0.36 s), rule checks 0.18 s.",
+          "state": "done"
+        },
+        {
+          "text": "Reproduce with story renames between checks. DONE: from the clone folder run C:\\dev\\abd-context-driven-delivery\\.venv\\Scripts\\python.exe ..\\drive_server.py <clone> <rounds> with env DRIVE_HOME=CDD_HOME=scratchpad\\home3, PYTHONPATH=clone, PYTHONUTF8=1, TEMP=TMP=scratchpad\\tmp, optional SPY_ROUNDS=2 SPY_SECONDS=12 (py-spy of server and workers to spy-server-N.txt; python spy_top.py spy-server-2.txt 60). Round 1's rename and check (about 95 s each) are a clone artifact (819 story files hashed differently); compare rounds 2+.",
+          "state": "done"
+        },
+        {
+          "text": "Write failing specs for the cuts, then cut them. (1) DONE c88c19d2c. (2) DONE 14489b43a. (3) DONE 5e8e980f2, pushed: EditedNodes (harness/graph/edited_nodes.py) sends the kept worker the server's nodes of file_with_edits' files, not the files; graph_worker_spec red then green; graph_build, graph_reads, idle_worker, node_lines, graph_current specs green. Measured: the check after a rename 19.8-19.9 s -> 0.86-0.88 s (1.98 s once); table in performance-plan-20261211.md (2819fc683). LEFT (a): once (run-after2.log, spy-server-2.txt) the check after a rename took 18.6 s: a rename made while another build's worker runs with the reads let go (here a put-off read) is noted by ChangedMeanwhile, and GraphBuild._changed_meanwhile_kept puts story-map.md and thin-slice.md in read_again_after_build, which GraphReads reads again in a worker (reading_again task) - confirmed by a probe (server-run-after3.log, PROBE meanwhile files=[story-map.md, thin-slice.md]). A fix would note those files as edits on the answer the build took (HeldAnswer.changed_by after keep) instead of reading them, but only when the worker's answer changed none of their nodes (the answer may hold them from before the edit). LEFT (b): ComparedFacts.record in the worker, 0.36 s of a plain check: not started.",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Measure after on the clone, extend the before and after table in the performance plan, run the touched unit specs, commit with --only, push; remove the clone (scratchpad\\clone 1.3 GB), home3, tmp, copy_graph.py, drive.py, drive_server.py, decode_cost.py, dup_strings.py, spy_top.py, spy-*.txt, run*.log, server-run*.log, carry.log, issue*.md, heavy.list (leave heavy-run.txt), any throwaway server and its workers; report",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Lead's decisions, folded into steps 3 and 4: (1) A check after an edit (and its validate) reports the violations on the changed files' nodes, plus whole-code violations that name one of those nodes. The other files' whole-code violations stay with a full validate. (2) Reproduce the 22-25 s with story renames between the checks on a throwaway server; if it doesn't reproduce, say so, and make the cuts by measured gain.",
+          "state": "done",
+          "title": "Lead's decisions: an after-edit check reports the edit's own violations"
+        },
+        {
+          "text": "[interruption] Answers to the robot's questions at step 4, 2026-12-13.\n(1) Cut it here. A node edit such as story.rename already changed the graph in the server, and the files it wrote are its render of that change. So the next order sends the kept worker the server's node edits from the change log, not the files those edits wrote, and the worker reads none of story-map.md and thin-slice.md again. A file the person edits by hand is still read again; that is card a9d45fb6a011. Test first: a check after a story.rename orders no read of the story map's files.\n(2) Yes. A violation's own node in the edited files is what is meant. A copy whose node sits in another file is left to a full validate.\nThen cut (4), ComparedFacts.record in the worker. Measure before and after on the clone with a rename between checks, the same way as the reproduction, and write the table in the performance plan.",
+          "state": "done",
+          "title": "Lead's answers: a node edit reaches the worker as node edits, not as files to read again"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A check of one code file answers in seconds, not 22-25 s",
+      "is_open": true
+    },
+    {
+      "id": "d2e570a6f3d4",
+      "text": "From the memory breakdown (card bb9f39384f6b): a kept graph worker that has restored the main session's saved graph holds 1.1 GB (measured), but the live main session's worker, pid 61956, held 4,384 MB private 23 minutes after the server started, the other two 1.6 GB. Measure on a copy of the repository and its saved graph (once the disk has room for one), by object type: the worker after its warm, then after a few minutes of node edits; find what stays (objects frozen out of the collector until collect_whole, warmed caches, a refresh's parsed nodes and file text) and free what need not.",
+      "steps": [
+        {
+          "text": "Copy the repository and its saved graph to a scratch clone with its own CDD home; start one kept worker on it and measure it after its warm, by object type. Done: after warm 1,613 MB, after catch-up 1,710 MB; id strings 727k objects for 106k ids, the AnsweredGraph's edges decoded from the saved file (about 48 MB of copies until the first whole answer)",
+          "state": "done"
+        },
+        {
+          "text": "Run a few minutes of node edits and hand edits through it; measure again and name what grows and stays. Found: parsed nodes after a refresh reads files (+520 MB), garbage frozen by each code check (40-55 MB, freed only every 20 orders), allocator arenas kept (200-520 MB free inside them)",
+          "state": "done"
+        },
+        {
+          "text": "Red example for each thing kept that need not be: graph_worker_spec 'a kept graph worker whose orders froze many objects since it walked everything it keeps', red before the fix",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Free what need not stay: CollectedBetweenOrders walks everything once 1M objects were frozen since the last walk (143f83f00). After 20 edits 2,385 -> 2,281 MB, growth over edits 84 -> 6 MB, frozen 7.47M -> 5.63M; table in .sessions/main/memory-breakdown.md (3f33f0db8)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs (graph_worker_spec passed); commit --only and push (origin/main has 3f33f0db8); clone removed; heavy specs named in the report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Find what makes the main graph worker 4.4 GB"
+    },
+    {
+      "id": "bcb61af355e0",
+      "text": "From the review of card 65469c78e525 (fb9483e0a): in cdd_guidance/actions/validate/report_files_spec.py, the example of a checked graph removed between its listing and its walk has one `it` that checks two outcomes, that the save does not fail and that the earlier folder is gone, and it starts and stops its os.scandir patch by hand inside the `it`. Split it into one outcome per `it` under the same state, with the patch started in before.each and stopped in after.each. Spec only; run report_files_spec.py; commit --only and push.",
+      "steps": [
+        {
+          "text": "Split the example into one outcome per it; patch in before.each and after.each",
+          "state": "pending"
+        },
+        {
+          "text": "Run report_files_spec.py; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "The folder-removed-mid-walk example checks one outcome per example"
+    }
+  ]
+}

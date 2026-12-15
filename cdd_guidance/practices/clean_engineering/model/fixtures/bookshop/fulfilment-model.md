@@ -25,8 +25,8 @@ A shipment and its faster kind.
 + << association >> order: Order
 ----
 + dispatch(): None
-	-> Order.total
 	// an order whose payment is not authorised is refused
+	-> Order.total
 + days_to_arrive(): int
 
 ### **ExpressShipment** <<Entity>> : Shipment

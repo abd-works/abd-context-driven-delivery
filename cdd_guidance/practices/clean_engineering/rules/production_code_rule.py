@@ -34,6 +34,13 @@ class ProductionCodeRule(PracticeGraphRule):
             return []
         return self.check_production(node, context)
 
+    @property
+    def checks_each_node(self) -> bool:
+        """Whether the rule judges production code node by node (``check_production``): a rule that only checks the whole
+        practice, as the rules of how code is used do, finds nothing on one node, and running it on each node of the code
+        after a refresh took a quarter of a second (card 2f5349326f11)."""
+        return type(self).check is not ProductionCodeRule.check or type(self).check_production is not ProductionCodeRule.check_production
+
     def is_judged(self, node: "Node") -> bool:
         """Whether a rule of the code fidelity alone judges node: a node read at the code fidelity, such as a class one
         of whose operations has a body."""

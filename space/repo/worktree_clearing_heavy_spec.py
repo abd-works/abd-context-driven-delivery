@@ -3,7 +3,6 @@ import os
 import shutil
 import stat
 import subprocess
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, contain, equal, expect
@@ -14,6 +13,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
 from space.repo.repo import Repo  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 def _git(root: Path, *args: str) -> str:
@@ -31,7 +31,7 @@ class _Workplace:
     folders and records a hand clear-up leaves behind."""
 
     def __init__(self) -> None:
-        self.top = Path(tempfile.mkdtemp(prefix="clear-worktrees-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="clear-worktrees-")).resolve()
         self.clone = self.top / "clone"
         self.clone.mkdir()
         _git(self.clone, "init", "-q", "-b", "main")
@@ -84,6 +84,8 @@ with description("clearing the worktrees of a repository whose work is done") as
         self.merged = self.place.merged("merged")
         self.closed = self.place.unmerged("closed")
         self.place.closed_session("closed-work", "closed")
+        self.closed_by_ref = self.place.unmerged("closed-ref")
+        self.place.closed_session("closed-ref-work", "refs/heads/closed-ref")
         self.open = self.place.unmerged("open")
         self.dirty = self.place.merged("dirty")
         (self.dirty / "draft.txt").write_text("not committed", encoding="utf-8")
@@ -128,6 +130,10 @@ with description("clearing the worktrees of a repository whose work is done") as
         with it("should say its session is closed and why it was kept"):
             expect(self.kept.get("clone-closed", "")).to(contain("session closed-work is closed"))
 
+        with context("whose record names the branch by its full ref"):
+            with it("should say its session is closed and why it was kept"):
+                expect(self.kept.get("clone-closed-ref", "")).to(contain("session closed-ref-work is closed"))
+
     with context("with a merged worktree holding work not committed"):
         with it("should keep its folder"):
             expect(self.dirty.is_dir()).to(be_true)
@@ -145,7 +151,7 @@ with description("clearing the worktrees of a repository whose work is done") as
 
     with context("with git's record of a worktree whose folder is gone"):
         with it("should delete the record"):
-            expect(self.place.records()).to(equal(["clone-closed", "clone-current", "clone-dirty", "clone-open"]))
+            expect(self.place.records()).to(equal(["clone-closed", "clone-closed-ref", "clone-current", "clone-dirty", "clone-open"]))
 
         with it("should say the record was removed because its folder is gone"):
             expect(self.removed.get("clone-gone", "")).to(contain("folder is gone"))

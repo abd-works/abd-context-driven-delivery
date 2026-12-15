@@ -1,0 +1,22 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:26:13.450320+00:00",
+  "prompts": [
+    {
+      "id": "3e1e46489c12",
+      "text": "From the review of card 40166414f33d (7ad3eb299): the background heap walk holds SettledHeap._settling for its whole 1.3-10 s, so a call that begins during the walk and runs settle_new or settle waits on the lock for that long. harness/graph/.context/module-context.md says no call can come between. Say plainly that the walk starts only when no call is answered, but a call that arrives during it waits for it to end; and name the cards that make the heap smaller (a6d28f57b549, d8e1a081e014) as the cure.",
+      "steps": [
+        {
+          "text": "Correct the SettledHeap paragraph in module-context.md",
+          "state": "pending"
+        },
+        {
+          "text": "Commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "module-context.md says a call that settles during a heap walk waits for it"
+    }
+  ]
+}

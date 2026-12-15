@@ -1,7 +1,6 @@
 """BDD spec - the catalog is generated for the project the call acts on, never for the checkout serving the tools."""
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -17,11 +16,12 @@ from mamba import after, before, context, description, it
 
 from harness.catalog_generator.catalog_generator import Catalog, CatalogProject
 from harness.catalog_generator.git_citation import GitCitation
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a catalog generated for a project") as self:
     with before.each:
-        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.tmp = Path(SPEC_FOLDERS.made()).resolve()
 
     with after.each:
         shutil.rmtree(self.tmp, ignore_errors=True)

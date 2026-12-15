@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -206,6 +207,35 @@ describe('Protect Work When Closing Session', () => {
       page.activation.toggleLeaving('delete_worktree')
       await page.activation.confirm()
       expect(page.store.state.toasts.at(-1)?.text).toBe('Checkout flow: worktree deleted · uncommitted work lost in notes.txt · Session Checkout flow closed')
+    })
+  })
+
+  // What CDD writes into a session's folder as it saves, validates and logs an edit is no one's work, whatever the
+  // repository's .gitignore holds.
+  describe('in a repository whose .gitignore ignores none of the files CDD writes', () => {
+    function worktreeHoldingOnlyWhatCddWrote(): void {
+      const worktree = board.openWorktree(ACTIVE)
+      writeInto(join(worktree, '.gitignore'), '')
+      execFileSync('git', ['commit', '-q', '-m', 'Ignore nothing', '--', '.gitignore'], { cwd: worktree })
+      const work = join(worktree, '.sessions', ACTIVE)
+      for (const written of ['graph.json', 'graph.json.lock', 'session.json.lock', 'edited-graph.json', 'change-log.jsonl', 'progress-cache.json', join('validation-reports', 'scenarios-20261101T100000.json'), join('.context', 'checked-graphs', 'scenarios-20261101T100000', 'graph.json'), join('logs', 'dispatch.debug')]) {
+        writeInto(join(work, written), '{}\n')
+      }
+    }
+
+    it('should hold no unsaved work after a save, a validate and a logged edit', async () => {
+      worktreeHoldingOnlyWhatCddWrote()
+      const { page } = await board.page()
+      await page.activation.startClosing(ticketOn(page, ACTIVE))
+      expect(page.store.state.closing?.unsavedWork).toEqual([])
+    })
+
+    it('should not warn even with deleting the worktree chosen', async () => {
+      worktreeHoldingOnlyWhatCddWrote()
+      const { page } = await board.page()
+      await page.activation.startClosing(ticketOn(page, ACTIVE))
+      page.activation.toggleLeaving('delete_worktree')
+      expect(losesWork(page.store.state.closing!)).toBe(false)
     })
   })
 

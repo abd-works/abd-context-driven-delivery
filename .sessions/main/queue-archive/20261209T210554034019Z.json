@@ -1,0 +1,30 @@
+{
+  "chat": "f2739acd-8730-460a-83fe-abc07a4b4e9b",
+  "taken_off": "2026-12-09T21:05:54.034019+00:00",
+  "prompts": [
+    {
+      "id": "86a08c4ec92b",
+      "text": "Tally's final card (cf8cb88687a1, from chat fixes): once Tally's token trimming is in, reinstall and check how many tokens a new chat starts with",
+      "steps": [
+        {
+          "text": "Check Tally's token trimming commits are pushed",
+          "state": "pending"
+        },
+        {
+          "text": "Reinstall (install.py --ide Claude) and cdd.restart",
+          "state": "pending"
+        },
+        {
+          "text": "Start a new chat in the repository and read its start-up tokens from its usage",
+          "state": "pending"
+        },
+        {
+          "text": "Report the count and what holds most of it",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead"
+    }
+  ]
+}

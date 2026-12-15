@@ -1,13 +1,13 @@
 """Mamba spec for canvas versions: a regeneration starts the next version and never touches the ones before."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from mamba import description, context, it, before, after
 from expects import contain, equal, expect, be_none, raise_error
 
-from harness.design_canvas.versions import CanvasVersions, PublishedVersion, StaleWalk, UnshownStepValues
+from harness.design_canvas.versions import CanvasVersions, PublishedVersion, StaleSources, StaleWalk, UnshownStepValues
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _Walk:
@@ -22,7 +22,7 @@ _CLEAN = _Walk()
 
 with description("Canvas versions") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name) / "design-canvas"
         self.versions = CanvasVersions(self.root)
 
@@ -205,7 +205,7 @@ with description("Canvas versions") as self:
 
 with description("the UX practice's canvas") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.repo = Path(self.folder.name)
 
     with after.each:
@@ -220,7 +220,7 @@ with description("the UX practice's canvas") as self:
 
 with description("a canvas version published before, rendered again") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name) / "design-canvas"
         project = self.root / "version-1" / "project"
         (project / "screens").mkdir(parents=True)
@@ -246,9 +246,51 @@ with description("a canvas version published before, rendered again") as self:
 
 with description("a canvas version never published") as self:
     with it("should name every file of its project folder"):
-        folder = tempfile.TemporaryDirectory()
+        folder = SPEC_FOLDERS.temporary()
         project = Path(folder.name) / "design-canvas" / "version-1" / "project"
         project.mkdir(parents=True)
         (project / "canvas.json").write_text("{}", encoding="utf-8")
         expect(CanvasVersions(Path(folder.name) / "design-canvas").latest.changed_files()).to(equal(["canvas.json"]))
         folder.cleanup()
+
+
+# Card b5f1327aa861, fix-plan step 6: reviews reached the person naming a canvas rendered before the UX map's pairs
+# were written, since a version did not record what it was drawn from. A version now records each source file's
+# content as the render drew it, and is stale once one of them changed.
+with description("a canvas version rendered from its sources") as self:
+    with before.each:
+        self.folder = SPEC_FOLDERS.temporary()
+        self.sources = Path(self.folder.name) / "ux"
+        self.sources.mkdir()
+        self.ux_map = self.sources / "ux.json"
+        self.ux_map.write_text('{"screens": []}', encoding="utf-8")
+        self.scenarios = self.sources / "fill-cart.md"
+        self.scenarios.write_text("## Add one book\n", encoding="utf-8")
+        self.version = CanvasVersions(Path(self.folder.name) / "design-canvas").start_next()
+        self.version.record_sources([self.ux_map, self.scenarios])
+
+    with after.each:
+        self.folder.cleanup()
+
+    with context("whose sources are as it drew them"):
+        with it("should be stale from none"):
+            expect(self.version.stale_sources()).to(equal([]))
+
+        with it("should be published"):
+            self.version.publish_at("https://claude.ai/artifact/canvas", _CLEAN)
+            expect(self.version.link).to(equal("https://claude.ai/artifact/canvas"))
+
+    with context("one of whose sources changed after the render"):
+        with before.each:
+            self.scenarios.write_text("## Add one book\nGiven a cart\n", encoding="utf-8")
+
+        with it("should name that source as stale"):
+            expect(self.version.stale_sources()).to(equal([self.scenarios.resolve().as_posix()]))
+
+        with it("should refuse to be recorded as published"):
+            expect(lambda: self.version.publish_at("https://claude.ai/artifact/canvas", _CLEAN)).to(raise_error(StaleSources))
+
+    with context("one of whose sources is gone"):
+        with it("should name that source as stale"):
+            self.ux_map.unlink()
+            expect(self.version.stale_sources()).to(equal([self.ux_map.resolve().as_posix()]))

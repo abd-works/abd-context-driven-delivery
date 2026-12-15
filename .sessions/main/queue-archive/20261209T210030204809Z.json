@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:00:30.204809+00:00",
+  "prompts": [
+    {
+      "id": "07f62a08d709",
+      "text": "Each task step in the band shows its CDD tool beside its text, the same marks as the chat bar: its stage as one picture, its practice as one chip, and its action and format pictures",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Build Prompt Queue",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a step naming a CDD tool shows its stage, practice chip, action and format; a step naming none shows its text only",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); where a step keeps its practice, stage, fidelity, action and format, and the chat bar's marks the band reuses",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); register.test.tsx and queue-view.tsx",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

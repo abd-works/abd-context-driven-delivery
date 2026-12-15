@@ -16,6 +16,7 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
     CodeOperation,
     CodeProperty,
 )
+from cdd_guidance.practices.clean_engineering.model.member_head import JavaScriptMemberHead
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 
 _EXAMPLE_MODES = {
@@ -54,6 +55,7 @@ class JavaScriptClass(CodeClass):
     language = JAVASCRIPT
     property_type = JavaScriptProperty
     operation_type = JavaScriptOperation
+    member_head_type = JavaScriptMemberHead
 
     def stand_in_lines(self) -> Optional[List[str]]:
         """A Fake, Isolated, or Production example type is not a class of its own; it is written as a note."""
@@ -76,7 +78,7 @@ class JavaScriptClass(CodeClass):
         extended, implemented = self._heritage(bases)
         extends = f" extends {extended}" if extended else ""
         noted = [f"// implements {', '.join(implemented)}"] if implemented else []
-        return noted + [f"class {self.name}{extends} {{"]
+        return noted + [f"{self._export()}class {self.name}{extends} {{"]
 
     def constructor_lines(self, constructor: Optional[Operation], body: List[str]) -> List[str]:
         parameters = ", ".join(self.language.identifier(name) for name, _hint in self.constructor_parameters(constructor))

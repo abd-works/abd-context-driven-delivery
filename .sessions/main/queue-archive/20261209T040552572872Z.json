@@ -1,0 +1,34 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T04:05:52.572872+00:00",
+  "prompts": [
+    {
+      "id": "f0511d1fa713",
+      "text": "Review of agent pools and swarms: compare published practice for running many coding agents with how our queue runs robots; say what we follow, what we ignore, where we will hit trouble, and the highest-value improvements",
+      "steps": [
+        {
+          "text": "Read how our queue runs robots (queue instructions, tools model, prompt_queue hand_out, leading-robots, test-timing, worktree-ownership, tdd tiers)",
+          "state": "done"
+        },
+        {
+          "text": "Research published practice online for agent pools, swarms and token cost, with sources",
+          "state": "done"
+        },
+        {
+          "text": "Measure where our framework spends tokens (hook note, rules, MCP tool list, skills, briefs, reports, queue.show)",
+          "state": "done"
+        },
+        {
+          "text": "Compare table, challenges, token savings, and ranked improvements with top 5",
+          "state": "done"
+        },
+        {
+          "text": "Write .sessions/main/agent-pool-review.md",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scout"
+    }
+  ]
+}

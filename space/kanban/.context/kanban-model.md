@@ -37,7 +37,7 @@
 ### session
 
 - Has the work that is done. It knows its past work by reading its own log, and it finds the files that work produced by asking the knowledge graph.
-- Works in one folder of the repository, its *workpath*; the whole repository until a person chooses one. Each practice writes under its own folder, its *practice root*: the folder a person chose for that practice, or else the workpath plus the practice's default folder.
+- Works in one folder of the repository, its *workpath*; the whole repository until a person chooses one. Each practice writes under its own folder, its *practice folder*: the folder the repository's `.context/config.json` names for it (`practice_folders`), or else the workpath plus the practice's default folder; a session chooses none, and narrows what it shows by its three areas instead.
 - Its *work required* is every fidelity of its active practices. A practice is active until a person turns it off for this session, so tickets can work on different practices on one board.
 - Each fidelity goes through Generate, then Validate. Each action on a fidelity is to do, in progress, or done.
 - A fidelity is done once Generate and Validate are done. Validate is done when its latest activity on that fidelity names no graph-rule violations and the judgment the validating agent added to its latest report fails no rule.
@@ -133,7 +133,7 @@ A `@tool_subject` loader or class tool that takes `project` is handed the projec
 + show(): Board
 	// `board.show`
 + folders(path: str): list[str]
-	// `board.folders`: the folders inside one folder of the repository, as paths from the project; installed packages, caches, and hidden folders other than `.context` are left out, so a person can choose a `.context` folder as a practice root
+	// `board.folders`: the folders inside one folder of the repository, as paths from the project; installed packages, caches, and hidden folders other than `.context` are left out, so a person can choose a `.context` folder as the workpath
 	-> Sessions.file_manager
 	-> FileManager.list
 	-> Folder.folder_paths
@@ -371,7 +371,7 @@ The base type of Ticket and BacklogItem. It marks `title` and `last_activity` as
 
 ## Ticket : Card
 
-Marked `@identity("name")`. Never moves to another column by itself: a person moves it, and the move is written to its session log. It holds five parts, each made once with it: its *TicketWork* (its progress), its *TicketCheckout* (its branch and worktree), its *StageMarks* (the moves and marks a person made), its *TicketTree* (where it sits among its parent and children), and its *TicketMoves* (Move next, Move previous, a drag). Its data fields stay on it, and its tools are declared by job on six bases mixed in ahead of *Card*, each `@hosted_only`, so the toolset still publishes every one as `ticket.*` (`cdr/0004`): *TicketCheckoutTools* (`branch`, `work_branch`, `assign_chat`, `close_choices`, `activate`, each asking its *TicketCheckout*), *TicketChoices* (`fidelity_files`, `root_files`, `format_choices`, `choose_formats`, `overlay_choices`, `choose_overlays`), *TicketMoveTools* (`move_next`, `move_previous`, `move_to`, asking its *TicketMoves*, and `move_before`), *TicketTreeTools* (`add_child`, `pull_out`, `reassign_parent`), *TicketEnding* (`close`, `archive`, `delete`, and `to_backlog`, which is no tool), and *TicketTextTools* (`edit_text`, `tag`). *TicketChoices*, *TicketTreeTools*, and *TicketEnding* do their own work on the ticket they are mixed into, with no part behind them. Below they are listed with the ticket, as its toolset publishes them.
+Marked `@identity("name")`. Never moves to another column by itself: a person moves it, and the move is written to its session log. It holds five parts, each made once with it: its *TicketWork* (its progress), its *TicketCheckout* (its branch and worktree), its *StageMarks* (the moves and marks a person made), its *TicketTree* (where it sits among its parent and children), and its *TicketMoves* (Move next, Move previous, a drag). Its data fields stay on it, and its tools are declared by job on six bases mixed in ahead of *Card*, each `@hosted_only`, so the toolset still publishes every one as `ticket.*` (`cdr/0004`): *TicketCheckoutTools* (`branch`, `work_branch`, `assign_chat`, `close_choices`, `activate`, each asking its *TicketCheckout*), *TicketChoices* (`fidelity_files`, `files_under_workpath`, `format_choices`, `choose_formats`, `overlay_choices`, `choose_overlays`), *TicketMoveTools* (`move_next`, `move_previous`, `move_to`, asking its *TicketMoves*, and `move_before`), *TicketTreeTools* (`add_child`, `pull_out`, `reassign_parent`), *TicketEnding* (`close`, `archive`, `delete`, and `to_backlog`, which is no tool), and *TicketTextTools* (`edit_text`, `tag`). *TicketChoices*, *TicketTreeTools*, and *TicketEnding* do their own work on the ticket they are mixed into, with no part behind them. Below they are listed with the ticket, as its toolset publishes them.
 
 + Ticket(session: Session, board: Board)
 ------
@@ -416,7 +416,7 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 + is_active: bool
 	// data field: its session is the one saved as open
 + << composition >> prompts: TicketPrompts
-	// data field: what the ticket asks its chat to do for it (split, handoff, set_up_roots, close_session, new_chat), each naming its session, and comment_subject, what a comment on the ticket is on (its anchor, ticket {name}) and what the chat is told it is (its name, title, stage, and text); the page sends them as Python worded them
+	// data field: what the ticket asks its chat to do for it (split, handoff, set_up_areas, close_session, new_chat), each naming its session, and comment_subject, what a comment on the ticket is on (its anchor, ticket {name}) and what the chat is told it is (its name, title, stage, and text); the page sends them as Python worded them
 + can_edit: bool
 	// data field: whether its text and tags may be edited: false for main, which `edit_text` and `tag` refuse with MainStaysOpenError
 + is_open: bool
@@ -666,7 +666,7 @@ What a person chose to do with a ticket's work as it closes, made by `Ticket.clo
 ## StagePlace
 
 Where a move puts a ticket that stays on a stage: the stage, and whether in its Done or its In progress. The board sends it on each ticket for Move next and Move previous, so the page shows the card there the moment either is pressed.
-
+------
 + stage: Stage
 + is_done: bool
 
@@ -695,20 +695,21 @@ The moves and marks a person made on one ticket's stages, made once with the tic
 ## StageMark
 
 << enumeration >> The mark a person gives a ticket in a stage; its value is the word the log and session.json keep.
-
+------
 + DONE = "done"
 + IN_PROGRESS = "in-progress"
 
 ## Work
 
 A ticket's work on some fidelities of one stage: one fidelity's progress (*FidelityProgress*) or a stage's work taken together (*StageWork*), each a *Work*. Each answers the command a chat runs for every action of its stage on its fidelities, which the ticket's session's guidance selection writes: the one place a command and its `format=` are written.
-
+------
 + stage: Stage
 	// abstract
 + fidelities: list[FidelityGuidance]
 	// abstract: its one fidelity, or each of its fidelities
 + commands: dict[str, str]
 	// data field: the command for each action of its stage
+----
 + command(action: str): str
 	-> GuidanceSelection.command
 
@@ -1198,7 +1199,7 @@ The classes below belong to other modules and are modelled in those modules' own
 
 ## FidelityGuidance
 
-`harness/guidance/guidance.py`. `slug`, `name`, `outputs`, and `default_format` are data fields, which a stage's `work_required`, a progress's `fidelity`, and help send; the board reads `stage`, `practice_guidance`, `rules`, and `session_output.written` (its `files()`, `has_named_output()` and `has_found_output()`). Each fidelity's stage is one `ApproachStage` of `STAGES` (`harness/guidance/stages.py`), with its `name`, `title`, `scope` (a `StageScope`), `steps`, `actions`, and `producing_actions`.
+`harness/guidance/guidance.py`. `slug`, `name`, `outputs`, and `own_format` are data fields, which a stage's `work_required`, a progress's `fidelity`, and help send; the board reads `stage`, `practice_guidance`, `rules`, and `session_output.written` (its `files()`, `has_named_output()` and `has_found_output()`). Each fidelity's stage is one `ApproachStage` of `STAGES` (`harness/guidance/stages.py`), with its `name`, `title`, `scope` (a `StageScope`), `steps`, `actions`, and `producing_actions`.
 
 ## Rule
 

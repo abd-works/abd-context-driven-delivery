@@ -1,0 +1,256 @@
+{
+    "v": 3,
+    "createdOnFiles": {
+        "v": 1,
+        "at": "2026-10-28T18:00:00Z"
+    },
+    "title": "ux-mockup.version-6",
+    "launch": {
+        "view": "focused",
+        "page": "screens",
+        "file": "screens/explorer.dc.html"
+    },
+    "pages": [
+        {
+            "id": "story-map",
+            "name": "Story map"
+        },
+        {
+            "id": "screens",
+            "name": "Story explorer"
+        },
+        {
+            "id": "screen-guidance-page",
+            "name": "Guidance page"
+        },
+        {
+            "id": "screen-BoardView",
+            "name": "Boardview"
+        },
+        {
+            "id": "screen-CardsColumnView",
+            "name": "Cardscolumnview"
+        },
+        {
+            "id": "screen-ContentViewerView",
+            "name": "Contentviewerview"
+        },
+        {
+            "id": "screen-DesignCanvasView",
+            "name": "Designcanvasview"
+        },
+        {
+            "id": "screen-FailureDashboardView",
+            "name": "Failuredashboardview"
+        },
+        {
+            "id": "screen-FileExplorerView",
+            "name": "Fileexplorerview"
+        },
+        {
+            "id": "screen-GuidancePage",
+            "name": "Guidancepage"
+        },
+        {
+            "id": "screen-GuidancePanelView",
+            "name": "Guidancepanelview"
+        },
+        {
+            "id": "screen-KnowledgeGraphView",
+            "name": "Knowledgegraphview"
+        },
+        {
+            "id": "screen-LinesView",
+            "name": "Linesview"
+        },
+        {
+            "id": "screen-PaneView",
+            "name": "Paneview"
+        },
+        {
+            "id": "screen-StoryExplorerView",
+            "name": "Storyexplorerview"
+        },
+        {
+            "id": "screen-StoryUiView",
+            "name": "Storyuiview"
+        }
+    ],
+    "boards": {
+        "Main.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 18468,
+            "h": 490,
+            "page": "story-map",
+            "title": "Story map",
+            "is_interactive": true,
+            "expand": "fill"
+        },
+        "screens/explorer.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 1880,
+            "h": 948,
+            "page": "screens",
+            "title": "Story explorer",
+            "is_interactive": true,
+            "expand": "fill"
+        },
+        "screens/guidance-page.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 1600,
+            "h": 900,
+            "page": "screen-guidance-page",
+            "title": "Guidance page",
+            "is_interactive": true
+        },
+        "context/guidance-page.dc.html": {
+            "x": 1680,
+            "y": 0,
+            "w": 560,
+            "h": 900,
+            "page": "screen-guidance-page",
+            "title": "Stories"
+        },
+        "screens/BoardView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 640,
+            "h": 320,
+            "page": "screen-BoardView",
+            "title": "Boardview",
+            "is_interactive": true
+        },
+        "screens/CardsColumnView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 360,
+            "h": 600,
+            "page": "screen-CardsColumnView",
+            "title": "Cardscolumnview",
+            "is_interactive": true
+        },
+        "screens/ContentViewerView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 640,
+            "h": 400,
+            "page": "screen-ContentViewerView",
+            "title": "Contentviewerview",
+            "is_interactive": true
+        },
+        "screens/DesignCanvasView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 480,
+            "h": 320,
+            "page": "screen-DesignCanvasView",
+            "title": "Designcanvasview",
+            "is_interactive": true
+        },
+        "screens/FailureDashboardView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 360,
+            "h": 480,
+            "page": "screen-FailureDashboardView",
+            "title": "Failuredashboardview",
+            "is_interactive": true
+        },
+        "screens/FileExplorerView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 480,
+            "h": 320,
+            "page": "screen-FileExplorerView",
+            "title": "Fileexplorerview",
+            "is_interactive": true
+        },
+        "screens/GuidancePage.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 1600,
+            "h": 900,
+            "page": "screen-GuidancePage",
+            "title": "Guidancepage",
+            "is_interactive": true
+        },
+        "screens/GuidancePanelView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 1580,
+            "h": 200,
+            "page": "screen-GuidancePanelView",
+            "title": "Guidancepanelview",
+            "is_interactive": true
+        },
+        "screens/KnowledgeGraphView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 480,
+            "h": 320,
+            "page": "screen-KnowledgeGraphView",
+            "title": "Knowledgegraphview",
+            "is_interactive": true
+        },
+        "screens/LinesView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 480,
+            "h": 320,
+            "page": "screen-LinesView",
+            "title": "Linesview",
+            "is_interactive": true
+        },
+        "screens/PaneView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 480,
+            "h": 600,
+            "page": "screen-PaneView",
+            "title": "Paneview",
+            "is_interactive": true
+        },
+        "screens/StoryExplorerView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 480,
+            "h": 320,
+            "page": "screen-StoryExplorerView",
+            "title": "Storyexplorerview",
+            "is_interactive": true
+        },
+        "screens/StoryUiView.dc.html": {
+            "x": 0,
+            "y": 0,
+            "w": 640,
+            "h": 320,
+            "page": "screen-StoryUiView",
+            "title": "Storyuiview",
+            "is_interactive": true
+        }
+    },
+    "order": [
+        "Main.dc.html",
+        "screens/explorer.dc.html",
+        "screens/guidance-page.dc.html",
+        "context/guidance-page.dc.html",
+        "screens/BoardView.dc.html",
+        "screens/CardsColumnView.dc.html",
+        "screens/ContentViewerView.dc.html",
+        "screens/DesignCanvasView.dc.html",
+        "screens/FailureDashboardView.dc.html",
+        "screens/FileExplorerView.dc.html",
+        "screens/GuidancePage.dc.html",
+        "screens/GuidancePanelView.dc.html",
+        "screens/KnowledgeGraphView.dc.html",
+        "screens/LinesView.dc.html",
+        "screens/PaneView.dc.html",
+        "screens/StoryExplorerView.dc.html",
+        "screens/StoryUiView.dc.html"
+    ],
+    "notes": {},
+    "designSystems": []
+}

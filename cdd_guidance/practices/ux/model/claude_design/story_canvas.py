@@ -19,7 +19,7 @@ from urllib.parse import quote, urlencode
 from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem, text_on_canvas
 from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCRIPT, CanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
-from cdd_guidance.practices.ux.model.claude_design.look import BACKGROUND, FONTS, LOOK
+from cdd_guidance.practices.ux.model.claude_design.look import ACCENT_SOFT, BACKGROUND, BORDER, DIM, FONTS, LOOK, MUTED, SURFACE, TEXT
 from cdd_guidance.practices.ux.model.claude_design.nodes import ClaudeDesignUxMap
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import ScreenArtboard
 from cdd_guidance.practices.ux.model.ux_map import UxMap
@@ -37,18 +37,48 @@ from cdd_guidance.practices.ux.model.nodes import Screen
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
+    from harness.graph.graph import Node
 
 _EXPLORER_TEMPLATE = Path(__file__).with_name("explorer.dc.html")
+_FNV_OFFSET = 0xCBF29CE484222325
+_FNV_PRIME = 0x100000001B3
+_SIXTY_FOUR_BITS = (1 << 64) - 1
+_BASE_36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+@dataclass(frozen=True)
+class NodeLink:
+    """A link from outside a story canvas, such as a decision on the prompt queue, to one node of its story explorer:
+    a story, a scenario or a step, by its path. Claude Design passes a name of at most 128 characters on to the canvas,
+    and a step's path often runs longer, so the link names the node by its key: the 64-bit FNV-1a hash of its path's
+    UTF-8 bytes in base 36, which the explorer works out for each of its nodes too (``nodeKey`` in explorer.dc.html)."""
+    path: str
+
+    @property
+    def name(self) -> str:
+        """The address's name, ``node~`` and the node's key."""
+        key = _FNV_OFFSET
+        for byte in self.path.encode("utf-8"):
+            key = ((key ^ byte) * _FNV_PRIME) & _SIXTY_FOUR_BITS
+        digits = ""
+        while key:
+            key, digit = divmod(key, 36)
+            digits = _BASE_36[digit] + digits
+        return f"node~{digits or '0'}"
+
+    def on(self, canvas_url: str) -> str:
+        """The link to the node on the canvas at canvas_url."""
+        return f"{canvas_url}#{self.name}"
 # How far the context panel sets a sub-epic in for each level it is nested, in pixels.
 _SUB_EPIC_INDENT = 12
 _CONTEXT_PANEL_STYLE = (
     f"body{{margin:0;background:{BACKGROUND}}}"
-    ".cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}"
+    f".cx-epic,.cx-sub{{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:{DIM};padding:4px 0}}"
     ".cx-sub{padding-left:12px}"
-    ".cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}"
-    f".cx-story.cx-on{{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 {LOOK['epic']['color']};margin-top:6px}}"
-    ".cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}"
-    ".cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}"
+    f".cx-story{{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:{DIM};padding:2px 0 2px 24px}}"
+    f".cx-story.cx-on{{color:{TEXT};font-weight:600;box-shadow:inset 3px 0 0 {LOOK['epic']['color']};margin-top:6px}}"
+    f".cx-scenario{{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:{ACCENT_SOFT};padding:6px 0 0 36px}}"
+    f".cx-steps{{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:{MUTED};white-space:pre-wrap;padding:2px 0 4px 48px}}"
 )
 """The context panel's look: the hierarchy greyed, and the stories the screen serves picked out."""
 
@@ -66,7 +96,7 @@ class ClaudeDesignStory(DiagramStory):
 
     def header_cells(self, left: int, top: int, href: str = "") -> List[str]:
         actor = (self.actors or ["Customer"])[0]
-        person = ('<svg width="10" height="14" viewBox="0 0 14 20" aria-hidden="true" style="fill: none; stroke: #9B9BA8; '
+        person = (f'<svg width="10" height="14" viewBox="0 0 14 20" aria-hidden="true" style="fill: none; stroke: {MUTED}; '
                   'stroke-width: 1.5"><circle cx="7" cy="3.5" r="2.5"></circle><path d="M7 6v7M1 9h12M7 13l-5 6M7 13l5 6"></path></svg>')
         story = Place(left, top + self.actor_px + self.actor_gap_px, self.width_px, self.card_px)
         return [
@@ -206,6 +236,10 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         from the graph's Stories nodes, so every screen, class card and example it shows comes from the graph's edges."""
         return self.story_graph.drawn_on(self)
 
+    def pair_ends_on(self, step: StoryNode) -> List[Screen]:
+        """The screens of the canvas's UX map with an interaction whose When→Then pair ends on step."""
+        return self.story_graph.pair_ends_on(step, self.screen_map.screens)
+
     def shown_on(self, node: StoryNode) -> List[Screen]:
         """The screens of the canvas's UX map a step, scenario or story is shown on: its ``shownOn`` edges on the
         knowledge graph the canvas is drawn from."""
@@ -221,7 +255,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     @cached_property
     def canvas_graph(self) -> CanvasGraph:
         """The graph this canvas carries in its folder, with each class's card and examples table on its node."""
-        return CanvasGraph(self.story_graph.graph, self.ux_file, self.story_graph.class_cards.shown(), self.story_graph.example_tables.shown())
+        story_graph = self.story_graph
+        return CanvasGraph(story_graph.graph, self.ux_file, story_graph.class_cards.shown(), story_graph.example_tables.shown(), story_graph.stories_in_scope)
 
     @cached_property
     def drawn(self) -> DesignCanvas:
@@ -237,6 +272,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
                                "title": "Story map", "is_interactive": True, "expand": "fill"})
         canvas.place(f"{self.screens_folder}/explorer.dc.html", {"x": 0, "y": 0, "w": self.explorer_width, "h": self.explorer_height, "page": self.screens_page,
                                                                  "title": "Story explorer", "is_interactive": True, "expand": "fill"}, self._explorer())
+        canvas.launch_in_play(f"{self.screens_folder}/explorer.dc.html")
         for name, board in self.screen_map.boards(self._screen_files(), reserved=2, sizes=self._screen_sizes()).items():
             canvas.place(name, board)
             self._add_context_panel(name)
@@ -271,7 +307,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             lines.extend(self._context_epic_lines(epic, focus, 0))
         style = _CONTEXT_PANEL_STYLE
         body = ('<div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; '
-                'background: #111113; border-left: 1px solid #2A2A2A">\n' + "\n".join(lines) + "\n</div>")
+                f'background: {SURFACE}; border-left: 1px solid {BORDER}">\n' + "\n".join(lines) + "\n</div>")
         return Artboard("Stories", self.context_width, height, body, style=style, root_style=f"background: {BACKGROUND}", head=FONTS, name=name)
 
     def _context_epic_lines(self, epic: ClaudeDesignEpic, focus: List[ClaudeDesignStory], depth: int) -> List[str]:
@@ -369,7 +405,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     # -- explorer -------------------------------------------------------------------------
 
     def _explorer(self) -> str:
-        tree = [self._epic_entry(epic) for epic in self.epics]
+        tree = [entry for entry in (self._epic_entry(epic) for epic in self.epics) if _holds_a_story(entry)]
         template = _EXPLORER_TEMPLATE.read_text(encoding="utf-8")
         heads = [f'<link rel="stylesheet" href="{href}">' for href in self._stylesheets()]
         heads += [f'<script src="{src}"></script>' for src in self._screen_scripts()]
@@ -382,13 +418,17 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
 
     def _epic_entry(self, epic: ClaudeDesignEpic) -> dict:
         """An epic as the explorer lists it: its sub-epics (``e``), each listed the same way, as deep as the story map
-        nests them, and the stories directly under it (``s``)."""
-        return {"n": epic.name, "a": self.story_graph.path_of(epic), "e": [self._epic_entry(sub) for sub in epic.epics],
-                "s": [self._story_entry(story) for story in epic.stories]}
+        nests them, and the stories directly under it (``s``); a sub-epic with no story under it is left out."""
+        subs = [entry for entry in (self._epic_entry(sub) for sub in epic.epics) if _holds_a_story(entry)]
+        return {"n": epic.name, "a": self.story_graph.path_of(epic), "e": subs, "s": [self._story_entry(story) for story in epic.stories]}
 
     def _story_entry(self, story: ClaudeDesignStory) -> dict:
+        """A story as the explorer lists it: its scenarios (``c``), and the prototype of the screen it is shown on
+        (``sp``), which the explorer shows while the story has no scenario of its own to show."""
         scenarios = [self._scenario_entry(story, scenario) for scenario in [*story.backgrounds, *story.scenarios]]
-        return {"n": story.name, "a": self.story_graph.path_of(story), "f": self.sources.get(story.name, ""), "c": scenarios}
+        prototype = next((artboard_stem(screen.prototype) for screen in self.shown_on(story) if screen.prototype), "")
+        return {"n": story.name, "a": self.story_graph.path_of(story), "f": self.sources.get(story.name, ""), "c": scenarios,
+                "sp": prototype}
 
     def _scenario_entry(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> dict:
         """A scenario as the explorer lists it: its steps grouped by the screen each group ends on, and the prototype
@@ -406,7 +446,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         if rows:
             entry["r"] = rows
             entry["ri"] = {plain_words(example.name): self.story_graph.path_of(example) for example in scenario.examples.values()}
-            places = _name_outline_rows(groups, scenario, self.story_graph.example_tables)
+            places = _name_outline_rows(groups, {plain_words(example.name): self.story_graph.node_of(example) for example in scenario.examples.values()},
+                                        self.story_graph.example_tables)
             if places:
                 entry["o"] = places
         return entry
@@ -423,32 +464,37 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return [list(group.steps) for group in self._grouped(story, scenario)[0]]
 
     def _grouped(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List["_StepGroup"], str]:
-        """The scenario's steps, grouped so each group ends on a step a screen shows, with that screen's images and the
-        group's kind (``k``); and the first prototype those screens name. A screen that shows the story or the scenario
-        but names none of the scenario's steps shows each step that ends an action (``one-group-per-action``). A group's
+        """The scenario's steps, grouped from the scenario alone (``one-group-per-action``): the Givens first, alone, so
+        they show where the scenario starts with no action applied, then each When with the Thens that answer it, each
+        group ending on the last of those Thens, whichever screens carry the pairs. Each group has the images of the
+        screens it shows and its kind (``k``); the first prototype those screens name comes with the groups. A group's
         kind is ``when`` when the Customer acts in it (it holds a When step), else the phase of its last step, so a
         screen knows on which group to type in what the Customer enters."""
         groups: List[_StepGroup] = []
         waiting = _StepGroup()
-        prototype = ""
-        unnamed = self._screens_naming_no_steps(story, scenario)
-        ends = _action_ends(scenario) if unnamed else []
+        ends = _group_ends(scenario)
         for step, phase in _phased_steps(scenario):
             waiting.take(step, phase)
-            shown = self._shown_at(step, unnamed, ends)
-            prototype = prototype or next((artboard_stem(s.prototype) for s in shown if s.prototype), "")
-            if shown:
-                waiting.images = [f"../{s.image}" for s in shown if self._screenshot(s)]
+            if any(step is end for end in ends):
                 groups.append(waiting)
                 waiting = _StepGroup()
-        _close_last_group(groups, waiting)
+        unnamed = self._screens_naming_no_steps(story, scenario)
+        shown = [self._shown_in(group, unnamed) for group in groups]
+        for place in range(len(shown) - 2, -1, -1):
+            shown[place] = shown[place] or shown[place + 1]
+        for group, screens in zip(groups, shown):
+            group.images = [f"../{screen.image}" for screen in screens if self._screenshot(screen)]
+        prototype = next((artboard_stem(screen.prototype) for screens in shown for screen in screens if screen.prototype), "")
         return groups, prototype
 
-    def _shown_at(self, step: Step, unnamed: List[Screen], ends: List[Step]) -> List[Screen]:
-        """The screens a group ending on step shows, blank ones left out: each screen that names step, then, when step
-        ends an action, each screen of unnamed, which names none of the scenario's steps."""
-        named = self.shown_on(step)
-        derived = [screen for screen in unnamed if screen not in named] if any(step is end for end in ends) else []
+    def _shown_in(self, group: "_StepGroup", unnamed: List[Screen]) -> List[Screen]:
+        """The screens a group shows, blank ones left out: each screen with an interaction whose When→Then pair ends on a
+        step of the group, then each screen of unnamed, which carries out none of the scenario's pairs. A group that
+        shows none, such as the Givens before a pair, shows the screens of the group after it."""
+        named: List[Screen] = []
+        for step in group.steps:
+            named += [screen for screen in self.pair_ends_on(step) if not any(screen is held for held in named)]
+        derived = [screen for screen in unnamed if not any(screen is held for held in named)]
         return [screen for screen in [*named, *derived] if not self._blank(screen)]
 
     def _group_entry(self, group: "_StepGroup") -> dict:
@@ -476,8 +522,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return self.story_graph.class_cards.links_of(node) if node is not None else []
 
     def _screens_naming_no_steps(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[Screen]:
-        """The screens that show the scenario or its story and name none of the scenario's steps, so CDD derives the
-        scenario's groups for them; a screen that names steps of other scenarios still has this one's derived."""
+        """The screens that show the scenario or its story and carry out none of the scenario's pairs, so CDD derives the
+        scenario's groups for them; a screen that carries out pairs of other scenarios still has this one's derived."""
         named = [screen for step, _ in _phased_steps(scenario) for screen in self.shown_on(step)]
         found: List[Screen] = []
         for screen in [*self.shown_on(scenario), *self.shown_on(story)]:
@@ -505,7 +551,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             hint, style = (f"{size[0]}px,{size[1]}px", "display: block; width: 100%") if size else \
                 ("1280px,900px", "display: block; width: 100%; min-height: 100%")
             lines.append(f'<sc-if value="{{{{live.{Name(name).camel}}}}}" hint-placeholder-val="{{{{ false }}}}">'
-                         f'<dc-import name="{name}" story="{{{{storyName}}}}" story-id="{{{{storyId}}}}" scenario="{{{{scenarioName}}}}" scenario-id="{{{{scenarioId}}}}" row="{{{{row}}}}" go="{{{{goToStory}}}}" step="{{{{stepText}}}}" step-index="{{{{stepIndex}}}}" step-kind="{{{{stepKind}}}}" hint-size="{hint}" style="{style}"></dc-import></sc-if>')
+                         f'<dc-import name="{name}" story="{{{{storyName}}}}" story-id="{{{{storyId}}}}" scenario="{{{{scenarioName}}}}" scenario-id="{{{{scenarioId}}}}" row="{{{{row}}}}" example="{{{{example}}}}" go="{{{{goToStory}}}}" step="{{{{stepText}}}}" step-index="{{{{stepIndex}}}}" step-kind="{{{{stepKind}}}}" hint-size="{hint}" style="{style}"></dc-import></sc-if>')
         return lines
 
     def _screen_sizes(self) -> Dict[str, tuple]:
@@ -559,17 +605,6 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return screens.copy_of(ux_map) if ux_map is not None else screens
 
 
-def _close_last_group(groups: List["_StepGroup"], waiting: "_StepGroup") -> None:
-    """Put the steps after the last group that ends on a screen into that group, or, when no group does, keep them as
-    the one group."""
-    if not waiting.lines:
-        return
-    if groups:
-        groups[-1].take_all(waiting)
-    else:
-        groups.append(waiting)
-
-
 # An example's name linked in a step, `[three panes on](#arrange-panes/.../three-panes-on)`, which the step's sentence
 # names as a value: quoted, so "the pane layout ‘three panes on’ has the File Explorer off" still reads as a
 # sentence; single quotes, since a value in double quotes is one the screen walk looks for on the screen.
@@ -582,8 +617,8 @@ def _examples_quoted(text: str) -> str:
 
 class _StepGroup:
     """The steps the explorer lists as one group, being gathered: each step, its line in plain words (an And or But set
-    in), its phase, the realization each realized step's call graph gives, under its line, and the images of the screen
-    the group ends on."""
+    in), its phase, the realization its call graph gives (empty for a step with none), and the images of the screen the
+    group ends on."""
 
     def __init__(self) -> None:
         self.steps: List[Step] = []
@@ -597,22 +632,14 @@ class _StepGroup:
         self.steps.append(step)
         self.lines.append(("    " if step.keyword in ("And", "But") else "") + line)
         self.phases.append(phase)
-        if step.call_graph:
-            self.realized.append(f"{line}\n{step.call_graph.block()}")
-
-    def take_all(self, later: "_StepGroup") -> None:
-        """Take the steps of later, which end on no screen, after this group's own."""
-        self.steps += later.steps
-        self.lines += later.lines
-        self.phases += later.phases
-        self.realized += later.realized
+        self.realized.append(step.call_graph.block() if step.call_graph else "")
 
     def entry(self) -> dict:
-        """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``), and its
-        realizations (``z``), when it has any."""
+        """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``), and, when a
+        step of it is realized, each step's realization line for line (``z``), so each step's row shows its own."""
         entry = {"x": "\n".join(self.lines), "i": self.images, "k": _kind_of(self.phases)}
-        if self.realized:
-            entry["z"] = "\n\n".join(self.realized)
+        if any(self.realized):
+            entry["z"] = list(self.realized)
         return entry
 
 
@@ -633,22 +660,20 @@ def _steps_of(scenario: "Scenario | Background") -> List[Step]:
 _PLACEHOLDER = re.compile(r"\$?\{[^}]+\}|<[^>]+>")
 
 
-def _name_outline_rows(groups: List[dict], scenario: "Scenario | Background", tables: ExampleTables) -> Dict[str, Dict[str, int]]:
-    """Give each group that fills the outline's placeholders and links a class the outline's rows, among that class's
-    examples in tables, after the rows of the class's tables it names; each of the outline's rows' place among those
-    examples, by the row's name and the key of the class, so the explorer finds the row picked by its place, never by
-    its table's title or its name."""
-    places: Dict[str, Dict[str, int]] = {}
-    names = [plain_words(example.name) for example in scenario.examples.values()]
+def _name_outline_rows(groups: List[dict], rows: Dict[str, "Optional[Node]"], tables: ExampleTables) -> Dict[str, Dict[str, int]]:
+    """Each of the outline's rows' place among the examples of each class the row demonstrates on the graph (its
+    table's class), by the row's name and the key of the class, so the explorer finds the row picked by its place, never
+    by its table's title or its name; and each group that fills the outline's placeholders names those rows. A row whose
+    table is the outline's own runs, of no class, is no class's example, whatever classes the outline's steps link."""
+    places = {name: found for name, found in ((name, tables.places_of(node.node_id)) for name, node in rows.items() if node is not None) if found}
     for group in groups:
-        if "l" not in group or not _PLACEHOLDER.search(group["x"]):
+        if not places or not _PLACEHOLDER.search(group["x"]):
             continue
         named = group.setdefault("e", {})
-        for key in dict.fromkeys(card for line in group["l"] for _, card in line):
-            rows = tables.outline(key, scenario.name, scenario.examples)
-            named[key] = [*named.get(key, []), *rows]
-            for name, place in zip(names, rows):
-                places.setdefault(name, {})[key] = place
+        for found in places.values():
+            for key, place in found.items():
+                if place not in named.get(key, []):
+                    named[key] = [*named.get(key, []), place]
     return places
 
 
@@ -677,12 +702,15 @@ def _kind_of(phases: List[str]) -> str:
     return "when" if "when" in phases else next((phase for phase in reversed(phases) if phase), "")
 
 
-def _action_ends(scenario: "Scenario | Background") -> List[Step]:
-    """The steps a screen shows when the UX map names none: the step before each Then that opens a run of Thens, and
-    the scenario's last step, so each action and its outcome is one step group."""
+def _holds_a_story(entry: dict) -> bool:
+    """Whether an epic's explorer entry holds a story, itself or in a sub-epic, so an epic with nothing to open is
+    left off the explorer."""
+    return bool(entry["s"]) or any(_holds_a_story(sub) for sub in entry["e"])
+
+
+def _group_ends(scenario: "Scenario | Background") -> List[Step]:
+    """The steps the scenario's groups end on: the last step before each When that is no When itself (the last Given
+    before the first When, the last Then answering each When before the next), and the scenario's last step."""
     phased = _phased_steps(scenario)
-    ends = [phased[index - 1][0] for index, (_, phase) in enumerate(phased)
-            if index and phase == "then" and phased[index - 1][1] != "then"]
-    if phased and not any(phased[-1][0] is end for end in ends):
-        ends.append(phased[-1][0])
-    return ends
+    ends = [step for (step, phase), (_, after) in zip(phased, phased[1:]) if phase != "when" and after == "when"]
+    return [*ends, phased[-1][0]] if phased else []

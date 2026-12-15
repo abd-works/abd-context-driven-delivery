@@ -1,7 +1,6 @@
 """BDD spec for agent_bdd run requests and in-process toolset runs."""
 
 import shutil
-import tempfile
 import time
 from contextvars import ContextVar
 from pathlib import Path
@@ -30,6 +29,7 @@ from cdd_guidance.practices.agent_bdd.cursor_cli import CursorCli
 from space.session.sessions import Sessions
 from space.session.spec_support.throwaway_project import ThrowawayProject
 import cdd_guidance.actions.sketch.sketch  # noqa: F401 - imported once here, not by the first run request that names it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _CALLING_PROJECT: ContextVar[str] = ContextVar("calling_project", default="")
@@ -52,6 +52,9 @@ class _ChatWithoutAnAgent(CursorCli):
 
 
 with description("the Agent BDD practice"):
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with it("should be a BDD practice"):
         expect(issubclass(AgentBdd, Bdd)).to(be_true)
 
@@ -105,7 +108,7 @@ with description("the Agent BDD practice"):
 
     with context("with its rules installed beside BDD's"):
         with before.all:
-            self.ide = Path(tempfile.mkdtemp(prefix="cdd-agent-bdd-rules-"))
+            self.ide = Path(SPEC_FOLDERS.made(prefix="agent-bdd-rules-"))
             installation = RulesInstallation.into(InstallTarget(IdeLayout("Claude"), str(self.ide)))
             for practice in (Bdd, AgentBdd):
                 installation.install(practice(fidelity=None).tools["rules"])
@@ -127,6 +130,11 @@ with description("the Agent BDD practice"):
             expect([path for path in self.written if path.startswith("bdd/")]).to(
                 equal(sorted(f"bdd/bdd-{fidelity}.md" for fidelity in Bdd(fidelity=None).fidelities.entries))
             )
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
 
 with description("an agent spec file"):

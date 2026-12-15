@@ -2,16 +2,17 @@
 
 import json
 import shutil
-import tempfile
+import threading
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 
-from expects import be, be_a, be_above, be_none, contain, equal, expect, raise_error
+from expects import be, be_a, be_above, be_below, be_none, contain, equal, expect, raise_error
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.graph.spec_support import node_sent
 from mamba import after, before, context, description, it
 
+from harness.graph.change_log import FidelityFormat
 from harness.graph.edge import EdgeType
 from harness.graph.graph import Graph, GraphFailure, Node, Source
 from harness.graph.node_filter import Filter
@@ -22,6 +23,9 @@ from harness.graph.explorer import PracticeInventory
 from harness.graph.pattern_overlays import PatternOverlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from harness.git.folder_deletion import FolderDeletion
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _ROOT = _HERE
 _SAMPLE = _ROOT / "_examples" / "input"
@@ -210,7 +214,7 @@ with description("a graph"):
         with before.all:
             self.graph = Graph()
             roots = {name: str(_SAMPLE) for name in _PRACTICES}
-            data_of(self.graph.load_working_copy(str(_ROOT), roots, database=tempfile.mkdtemp(prefix="cdd-graph-spec-"), force=True))
+            data_of(self.graph.load_working_copy(str(_ROOT), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-"), force=True))
 
         with context("with clean engineering"):
             with before.all:
@@ -962,7 +966,7 @@ with description("a graph"):
         with before.all:
             self.full = Graph()
             roots = {name: str(_SAMPLE) for name in _PRACTICES}
-            data_of(self.full.load_working_copy(str(_ROOT), roots, database=tempfile.mkdtemp(prefix="cdd-graph-spec-"), force=True))
+            data_of(self.full.load_working_copy(str(_ROOT), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-"), force=True))
 
         with context("with an edited entity root"):
             with before.all:
@@ -1136,9 +1140,8 @@ with description("a step"):
 
 with description("a scenario row with only a start line"):
     with before.each:
-        import tempfile
 
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = SPEC_FOLDERS.temporary()
         relative = "story.story.shared.ts"
         body = "\n".join(
             [
@@ -1164,9 +1167,8 @@ with description("a scenario row with only a start line"):
 
 with description("a scenario in a Python shared story with only its decorator's line"):
     with before.each:
-        import tempfile
 
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = SPEC_FOLDERS.temporary()
         relative = "remove-tickets.story.shared.py"
         body = "\n".join(
             [
@@ -1215,9 +1217,8 @@ with description("a scenario in a Python shared story with only its decorator's 
 
 with description("an example a story test imports"):
     with before.each:
-        import tempfile
 
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = SPEC_FOLDERS.temporary()
         root = Path(self.temp.name)
         files = {
             "examples/account.examples.ts": "\n".join(
@@ -1329,6 +1330,81 @@ with description("a graph's practice"):
             expect(self.graph.practices.named("ddd").working_set.extended).to(be(self.graph.practices.held["clean_engineering"]))
 
 
+# Issue 203: a Clean Engineering member write read its operations back from the code file, and each added node read its
+# parser's parent through Node.parent, which placed the practice's whole explorer tree first: each read-back marks the
+# tree to place again, so N added nodes rebuilt the tree N times while holding the interpreter.
+with description("a practice's nodes"):
+    with context("added one by one while its explorer tree waits to be placed again after each"):
+        with before.each:
+            self.graph = Graph()
+            part = self.graph.practices.named("clean_engineering").reading.in_graph
+            self.rebuilds = []
+            from harness.graph.graph import NodeTree
+
+            rebuild = NodeTree.rebuild
+            self.restore = lambda: setattr(NodeTree, "rebuild", rebuild)
+            NodeTree.rebuild = lambda tree: (self.rebuilds.append(tree), rebuild(tree))[1]
+            try:
+                for index in range(20):
+                    self.graph.practices.rebuild_trees([part.root.practice])
+                    part.add_file("Operation", f"step{index}.py")
+            finally:
+                self.restore()
+
+        with it("should rebuild the tree no more than once"):
+            expect(len(self.rebuilds)).to(be_below(2))
+
+    # Issue 203: a node write asked a node for a fact its file's top node keeps (Node.get_fact, from the fidelities
+    # that write the node), and the walk up read Node.parent, which rebuilt the practice's whole explorer tree mid-write.
+    with context("asked for a fact a node above it keeps, while its explorer tree waits to be placed again"):
+        with before.each:
+            from harness.graph.graph import NodeTree
+
+            self.graph = Graph()
+            part = self.graph.practices.named("clean_engineering").reading.in_graph
+            cart = part.add_file("OoadClass", "cart.py", "Cart")
+            self.operation = part.add_file("Operation", "step0.py")
+            self.graph.edges.link("owns", cart, self.operation)
+            cart.data["audit_fact"] = "kept on the class"
+            self.graph.practices.rebuild_trees([part.root.practice])
+            self.rebuilds = []
+            rebuild = NodeTree.rebuild
+            NodeTree.rebuild = lambda tree: (self.rebuilds.append(tree), rebuild(tree))[1]
+            try:
+                self.fact = self.operation.get_fact("audit_fact")
+            finally:
+                NodeTree.rebuild = rebuild
+
+        with it("should answer the fact the node above it keeps"):
+            expect(self.fact).to(equal("kept on the class"))
+
+        with it("should rebuild no tree"):
+            expect(self.rebuilds).to(equal([]))
+
+    # Card 7c08e35f88b9: an operation's parameter hangs under no direct edge, only a hasParameter relationship, and it
+    # read a fact of its operation through its parser's parent or the explorer tree's, which a node held from a saved
+    # graph never has and the tree takes away when it lets the node go: after a node edit the graph's parameter held no
+    # description where one read again from its file held its operation's ''. It now reads it through the edge.
+    with context("asked for a fact a node of its file keeps that a relationship, not a direct edge, leads to it from"):
+        with before.each:
+            self.graph = Graph()
+            part = self.graph.practices.named("clean_engineering").reading.in_graph
+            operation = part.add_file("Operation", "cart.py", "add")
+            self.parameter = part.add_file("Parameter", "cart.py", "item")
+            self.graph.edges.relate("hasParameter", operation, self.parameter)
+            operation.data["audit_fact"] = "kept on the operation"
+            self.graph.practices.rebuild_trees([part.root.practice])
+
+        with context("while its explorer tree is placed"):
+            with it("should answer the fact the node the relationship leads from keeps"):
+                expect(self.parameter.get_fact("audit_fact")).to(equal("kept on the operation"))
+
+        with context("once its explorer tree has let it go"):
+            with it("should answer the fact the node the relationship leads from keeps"):
+                self.parameter.tree.leave()
+                expect(self.parameter.get_fact("audit_fact")).to(equal("kept on the operation"))
+
+
 with description("a graph given practices"):
     with before.each:
         from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -1373,9 +1449,8 @@ with description("a node's rules"):
 
 with description("a graph opened on a folder"):
     with before.each:
-        import tempfile
 
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.session_folder = self.folder / ".sessions" / "main"
         (self.folder / "src").mkdir()
         self.source = self.folder / "src" / "order.py"
@@ -1394,66 +1469,74 @@ with description("a graph opened on a folder"):
     with it("should open every practice on the session's root"):
         expect(self.graph.practices.named("clean_engineering").reading.in_graph.source_root).to(equal(str(self.folder.resolve())))
 
-    with context("that is refreshed with a file an action wrote"):
+    with context("with Clean Engineering alone open on it"):
         with before.each:
-            data_of(self.graph.refresh([str(self.source)]))
+            # The examples below read Clean Engineering's classes alone: every other practice's read and check of the
+            # folder crossed the disk for nothing, about 20 ms of each refresh, and took the examples over the unit
+            # budget under a loaded machine (card 8aaf12d6c750).
+            self.graph.practices.choose({self.graph.practices.named("clean_engineering"): self.folder.resolve()})
+            self.graph.practices.open_chosen()
 
-        with it("should read the classes of that file"):
-            expect(_class_names_in(self.graph)).to(equal(["Order"]))
-
-        with context("and refreshed again after the file changed"):
+        with context("that is refreshed with a file an action wrote"):
             with before.each:
-                self.source.write_text("class Invoice:\n    pass\n", encoding="utf-8")
                 data_of(self.graph.refresh([str(self.source)]))
 
-            with it("should hold only what the file holds now"):
-                expect(_class_names_in(self.graph)).to(equal(["Invoice"]))
-
-        with context("and a second file is written and refreshed"):
-            with before.each:
-                other = self.folder / "src" / "cart.py"
-                other.write_text("class Cart:\n    pass\n", encoding="utf-8")
-                data_of(self.graph.refresh([str(other)]))
-
-            with it("should keep the first file's classes and add the second's"):
-                expect(_class_names_in(self.graph)).to(equal(["Cart", "Order"]))
-
-        with context("and the file is deleted and refreshed"):
-            with before.each:
-                self.source.unlink()
-                data_of(self.graph.refresh([str(self.source)]))
-
-            with it("should drop its classes"):
-                expect(_class_names_in(self.graph)).to(equal([]))
-
-    with context("that is refreshed with the folder holding the files an action wrote"):
-        with before.each:
-            self.moved = self.folder / "src" / "cart.py"
-            self.moved.write_text("class Cart:\n    pass\n", encoding="utf-8")
-            data_of(self.graph.refresh([str(self.folder / "src")]))
-
-        with it("should read the classes of every file in it"):
-            expect(_class_names_in(self.graph)).to(equal(["Cart", "Order"]))
-
-        with context("and one file is moved out of the folder and the folder refreshed"):
-            with before.each:
-                history = self.folder / "history"
-                history.mkdir()
-                self.moved.rename(history / "cart.py")
-                data_of(self.graph.refresh([str(self.folder / "src")]))
-
-            with it("should hold only what the folder holds now"):
+            with it("should read the classes of that file"):
                 expect(_class_names_in(self.graph)).to(equal(["Order"]))
 
-        with context("and the whole folder is deleted and refreshed"):
-            with before.each:
-                import shutil
+            with context("and refreshed again after the file changed"):
+                with before.each:
+                    self.source.write_text("class Invoice:\n    pass\n", encoding="utf-8")
+                    data_of(self.graph.refresh([str(self.source)]))
 
-                shutil.rmtree(self.folder / "src")
+                with it("should hold only what the file holds now"):
+                    expect(_class_names_in(self.graph)).to(equal(["Invoice"]))
+
+            with context("and a second file is written and refreshed"):
+                with before.each:
+                    other = self.folder / "src" / "cart.py"
+                    other.write_text("class Cart:\n    pass\n", encoding="utf-8")
+                    data_of(self.graph.refresh([str(other)]))
+
+                with it("should keep the first file's classes and add the second's"):
+                    expect(_class_names_in(self.graph)).to(equal(["Cart", "Order"]))
+
+            with context("and the file is deleted and refreshed"):
+                with before.each:
+                    self.source.unlink()
+                    data_of(self.graph.refresh([str(self.source)]))
+
+                with it("should drop its classes"):
+                    expect(_class_names_in(self.graph)).to(equal([]))
+
+        with context("that is refreshed with the folder holding the files an action wrote"):
+            with before.each:
+                self.moved = self.folder / "src" / "cart.py"
+                self.moved.write_text("class Cart:\n    pass\n", encoding="utf-8")
                 data_of(self.graph.refresh([str(self.folder / "src")]))
 
-            with it("should drop the classes of every file that was in it"):
-                expect(_class_names_in(self.graph)).to(equal([]))
+            with it("should read the classes of every file in it"):
+                expect(_class_names_in(self.graph)).to(equal(["Cart", "Order"]))
+
+            with context("and one file is moved out of the folder and the folder refreshed"):
+                with before.each:
+                    history = self.folder / "history"
+                    history.mkdir()
+                    self.moved.rename(history / "cart.py")
+                    data_of(self.graph.refresh([str(self.folder / "src")]))
+
+                with it("should hold only what the folder holds now"):
+                    expect(_class_names_in(self.graph)).to(equal(["Order"]))
+
+            with context("and the whole folder is deleted and refreshed"):
+                with before.each:
+                    import shutil
+
+                    shutil.rmtree(self.folder / "src")
+                    data_of(self.graph.refresh([str(self.folder / "src")]))
+
+                with it("should drop the classes of every file that was in it"):
+                    expect(_class_names_in(self.graph)).to(equal([]))
 
     with context("that is refreshed with a file in a session's folder"):
         with before.each:
@@ -1491,10 +1574,14 @@ with description("the language of a node's file"):
 with description("a graph a validate judges on") as self:
     with context("that was opened on a folder with nothing saved"):
         with before.all:
-            self.folder = Path(tempfile.mkdtemp(prefix="cdd-graph-whole-"))
-            shutil.copytree(_SAMPLE, self.folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".context"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="graph-whole-"))
+            copy_tree(_SAMPLE, self.folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".context"))
             self.graph = Graph()
             self.graph.reads.open(self.folder)
+
+        with after.all:
+            # The sample's folders carry Windows' read-only flag, which the copy keeps and a plain rmtree is refused on.
+            FolderDeletion(self.folder).delete_unheld()
 
         with it("should hold none of the working copy yet"):
             expect(self.graph.scope.over_whole).to(be(False))
@@ -1539,7 +1626,7 @@ with description("the graph's toolset") as self:
     with it("should publish its own loads and the explorer's queries under the one toolset name graph"):
         expect(sorted(Graph().tools)).to(equal(sorted([
             "load_working_copy", "load_practice_roots", "load_files", "refresh", "save_json", "set_overlays",
-            "overlay_of", "practice_names", "inventory", "filter_choices", "source", "correction_prompt", "return_nodes", "explorer_trees", "explorer_branch",
+            "overlay_of", "practice_names", "inventory", "filter_choices", "source", "editable_facts", "correction_prompt", "return_nodes", "explorer_trees", "explorer_branch", "synch", "discard", "batch",
         ])))
 
     with it("should publish a filter as an object whose keys a caller may leave out"):
@@ -1557,10 +1644,139 @@ with description("the Graph app") as self:
 
 with description("a pattern overlay asked for in a folder that holds no practices") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with it("should refuse, naming the folder"):
         expect(lambda: Graph().overlay_of(str(self.folder))).to(raise_error(GraphFailure, contain("missing practices/", str(self.folder))))
+
+
+class _HeldSynch:
+    """A graph's synch that holds each pass over its formats until let go, counting the passes that run at once."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.started = threading.Event()
+        self.let_go = threading.Event()
+        self.running = 0
+        self.most_at_once = 0
+        graph.synched_in_turn = self._synched_in_turn
+
+    def _synched_in_turn(self, synch) -> bool:
+        self.running += 1
+        self.most_at_once = max(self.most_at_once, self.running)
+        self.started.set()
+        self.let_go.wait(10)
+        self.running -= 1
+        return True
+
+
+class _WaitingFormats:
+    """The graph with one active format of one fidelity, the cart's markdown, as the replay asks which formats wait."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._graph = graph
+
+    def replayed(self) -> object:
+        formats = type(self._graph).active_fidelity_formats
+        type(self._graph).active_fidelity_formats = property(lambda graph: [FidelityFormat("cart", "model", "markdown")])
+        try:
+            return self._graph.replayed_from_log()
+        finally:
+            type(self._graph).active_fidelity_formats = formats
+
+
+def _synching_on_a_thread(graph: Graph) -> threading.Thread:
+    thread = threading.Thread(target=graph.synch, daemon=True)
+    thread.start()
+    return thread
+
+
+# Card beee8389496c: graph.synch and the replay of the Change Log as the graph loaded ran at once over one story map,
+# each writing the same changes.
+with description("a graph's synch of its formats with the Change Log") as self:
+    with before.each:
+        self.graph = Graph()
+        self.synching = _HeldSynch(self.graph)
+        self.first = _synching_on_a_thread(self.graph)
+        self.synching.started.wait(10)
+
+    with after.each:
+        self.synching.let_go.set()
+        self.first.join(10)
+
+    with context("that another synch is asked for while it writes"):
+        with before.each:
+            second = _synching_on_a_thread(self.graph)
+            second.join(0.05)
+            self.synching.let_go.set()
+            second.join(10)
+
+        with it("should write one synch at a time"):
+            expect(self.synching.most_at_once).to(equal(1))
+
+    with context("that the Change Log's replay as the graph loads is asked for while it writes"):
+        with before.each:
+            self.graph.changes.waiting_for = lambda written: ["a change the cart's markdown waits on"]
+            self.replayed = _WaitingFormats(self.graph).replayed()
+
+        with it("should write nothing, leaving every change to the synch writing"):
+            expect(self.replayed.written).to(equal(0))
+
+
+class _TurnHeld:
+    """The Change Log's turn held on another thread, as a node edit or a batch holds it from its first change to its
+    last write, until let go."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.taken = threading.Event()
+        self.let_go = threading.Event()
+        self._thread = threading.Thread(target=self._hold, args=(graph,), daemon=True)
+        self._thread.start()
+        self.taken.wait(10)
+
+    def _hold(self, graph: Graph) -> None:
+        turns = graph.changes.taking_turns
+        turns.acquire()
+        try:
+            self.taken.set()
+            self.let_go.wait(10)
+        finally:
+            turns.release()
+
+    def released(self) -> None:
+        self.let_go.set()
+        self._thread.join(10)
+
+
+# Card b9cd2b3b9702 (Mockup, card 021408d03586): a synch ran beside a batch on ux.json, writing into the writes and the
+# passes the batch held, and the batch answered "dictionary changed size during iteration", with OwnLinesNotWritten and
+# lost links after it. A synch and the replay as the graph loads write the log's changes as an edit does, so each takes
+# the edit's turn.
+with description("a graph's synch of its formats while a node edit holds the Change Log's turn") as self:
+    with before.each:
+        self.graph = Graph()
+        self.synching = _HeldSynch(self.graph)
+        self.synching.let_go.set()
+        self.edit = _TurnHeld(self.graph)
+
+    with after.each:
+        self.edit.released()
+
+    with context("that graph.synch is asked for"):
+        with it("should wait for the edit's turn to end before it writes"):
+            synch = _synching_on_a_thread(self.graph)
+            synch.join(0.05)
+            started_during_edit = self.synching.started.is_set()
+            self.edit.released()
+            synch.join(10)
+            expect((started_during_edit, self.synching.started.is_set())).to(equal((False, True)))
+
+    with context("that the Change Log's replay as the graph loads is asked for"):
+        with before.each:
+            self.graph.changes.waiting_for = lambda written: ["a change the cart's markdown waits on"]
+            self.replayed = _WaitingFormats(self.graph).replayed()
+
+        with it("should write nothing, leaving every change to the edit writing and the next synch"):
+            expect((self.replayed.written, self.synching.started.is_set())).to(equal((0, False)))

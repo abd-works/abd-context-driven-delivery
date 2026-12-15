@@ -1,0 +1,26 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T05:34:33.311569+00:00",
+  "prompts": [
+    {
+      "id": "ad7bbd50c1de",
+      "text": "From the Class tools robot on card fd950eebb615. cdd_guidance/practices/clean_engineering/model/class_named_by_its_card_spec.py 'should refuse, naming the path of each class the card's file holds' expects 'tools/prompt-queue/queue' and gets 'tools/queue'. It fails the same way on the commit before 5aae2fc7f. Find which side is right (the spec or the path naming), fix it, and run that spec once.",
+      "steps": [
+        {
+          "text": "Find which commit changed the class path",
+          "state": "pending"
+        },
+        {
+          "text": "Decide whether the spec or the naming is wrong",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it and run the spec once, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Class tools",
+      "title": "Card refusal names class paths as the graph names them"
+    }
+  ]
+}

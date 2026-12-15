@@ -1,0 +1,11 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T20:04:16.148414+00:00",
+  "prompts": [
+    {
+      "id": "f92849c99ca2",
+      "text": "Read this handoff; open the session with `sessions.switch` main.",
+      "is_done": true
+    }
+  ]
+}

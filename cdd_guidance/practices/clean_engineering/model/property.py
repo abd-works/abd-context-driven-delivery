@@ -92,6 +92,8 @@ class Property(InvariantHolder, OoadNode):
         self.invariants: List[Invariant] = []
         # A derived property can ask collaborators for its value, written under it as `-> Sessions.saved`.
         self.callees: List[str] = []
+        # The mark of each note and call written under it, in order, which an edit of its card keeps.
+        self.marks_under: List[str] = []
         # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none for the
         # class's identity, written before the first concept. The concept sets it as it groups the property.
         self.concept: Concept | None = None
@@ -101,6 +103,9 @@ class Property(InvariantHolder, OoadNode):
         # The line its parser read it from, and whether it is a static field, which the class's instances do not hold.
         self.line: int | None = None
         self.is_static = False
+        # Declared private with the language's own keyword, such as TypeScript's `private`; a name starting with `_` says the
+        # same in every language.
+        self.is_private = False
         # The relationship arrow it stands for when its type names a domain class, a part it makes once.
         self.arrow = FieldArrow(self)
 
@@ -129,8 +134,8 @@ class Property(InvariantHolder, OoadNode):
     @property
     def owner(self) -> str:
         """The name of the class that declares this property; empty before a class holds it."""
-        parent = self.parent
-        return parent.name if isinstance(parent, OoadNode) and parent.declares(self) else self._declared_by
+        declaring = self._declaring_class()
+        return declaring.name if declaring is not None else self._declared_by
 
     def keep_owner(self) -> None:
         """Keep the class that declares this property as its owner from now on: a graph's tree may hang it under a group

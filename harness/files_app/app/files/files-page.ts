@@ -14,6 +14,7 @@ import { FileBrowser } from './file-browser'
 import { FileCallouts } from './file-callouts'
 import { FileCommentsActions } from './file-comments-actions'
 import { FileMenu } from './file-menu'
+import { SessionAreas } from './session-areas'
 import type { FilesLink } from './files-link'
 import { FilesGraph } from './files-graph'
 import { FilesFoldKeys } from './files-fold-keys'
@@ -49,6 +50,8 @@ export class FilesPage {
   readonly notices: FilesNotices
   readonly chatContext: ChatContext
   readonly menu: FileMenu
+  // The session's three areas, which the file menu adds what a file holds to.
+  readonly areas: SessionAreas
   readonly graph: FilesGraph
   readonly openFiles = new OpenFiles(this.store)
   readonly foldKeys: FilesFoldKeys
@@ -80,6 +83,7 @@ export class FilesPage {
     this.linkedComments = new FileCommentsActions(this, () => this.state.linked?.file?.path ?? '')
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
     this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, selected => this.showNodes(selected), link.chat)
+    this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)
     this.fixSending = new FixSending(this.store, api, this.notices)
     this.sync = new WindowSync(api, link.windowKind, link.windowTitle, reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))
@@ -115,7 +119,7 @@ export class FilesPage {
     if (this.link.namesFiles) void this.readPlace()
     if (this.link.namesFiles) void this.foldKeys.read()
     if (this.link.namesFiles) void this.fixSending.read()
-    if (this.link.namesFiles && !this.link.isFolder) void this.readRootFiles()
+    if (this.link.namesFiles && !this.link.isFolder) void this.readWorkpathFiles()
     const stopFollowing = this.follow()
     const stopSyncing = this.followWindows()
     const reread = () => void this.refreshShown()
@@ -199,7 +203,7 @@ export class FilesPage {
     this.store.change(() => ({ moreFiles: read.filter((file): file is SessionFileData => file !== null) }))
   }
 
-  // The header: the repository, the branch, and the session's root; the link's subject until the session answers.
+  // The header: the repository, the branch, and the session's folder; the link's subject until the session answers.
   get heading(): string {
     return this.state.place || this.link.subject
   }
@@ -208,9 +212,9 @@ export class FilesPage {
   private async readPlace(): Promise<void> {
     try {
       const session = await this.session.show()
-      if (session) this.store.change(() => ({ place: [session.repoName, session.branch, session.root].filter(Boolean).join(' · '), practices: Object.values(session.practices ?? {}) }))
+      if (session) this.store.change(() => ({ place: [session.repoName, session.branch, session.root].filter(Boolean).join(' · ') }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not read where the session works: ${reasonOf(failure)}`, 'Opening the Files app, calling session.show', { kind: 'session_roots' })
+      this.notices.fail(`The Files app did not read where the session works: ${reasonOf(failure)}`, 'Opening the Files app, calling session.show', { kind: 'session_workpath' })
     }
   }
 
@@ -224,7 +228,7 @@ export class FilesPage {
       if (this.link.file) await this.openAt(this.link.file, this.link.anchor)
     } catch (failure) {
       this.store.change(() => ({ isListing: false, problem: `The files did not list: ${reasonOf(failure)}` }))
-      this.notices.fail(`The Files app did not list the files: ${reasonOf(failure)}`, `Opening the Files app on ${this.link.subject}`, { isShownOnPage: true, kind: 'session_roots' })
+      this.notices.fail(`The Files app did not list the files: ${reasonOf(failure)}`, `Opening the Files app on ${this.link.subject}`, { isShownOnPage: true, kind: 'session_workpath' })
     }
   }
 
@@ -235,22 +239,22 @@ export class FilesPage {
   }
 
   // The files shown from state, each one the session says the page lists: the files of the fidelities asked for first,
-  // among them those not generated yet and a design canvas at its link; then every other file under the session's root.
+  // among them those not generated yet and a design canvas at its link; then every other file under the session's workpath.
   // The file bar keeps the session's own work for This session.
   private shownFrom(state: FilesPage['state']): FileEntryData[] {
     const listed = (entries: FileEntryData[]) => entries.filter(entry => entry.is_listed)
     const ofFidelities = listed(state.byFidelity.flatMap(each => each.entries))
-    return this.link.isFolder ? eachOnce(ofFidelities) : eachOnce([...ofFidelities, ...listed(state.rootFiles ?? [])])
+    return this.link.isFolder ? eachOnce(ofFidelities) : eachOnce([...ofFidelities, ...listed(state.workpathFiles ?? [])])
   }
 
-  // Every file under the session's root, read once as the page opens: what All session files lists, and This session
+  // Every file under the session's workpath, read once as the page opens: what All session files lists, and This session
   // the changed ones of.
-  private async readRootFiles(): Promise<void> {
+  private async readWorkpathFiles(): Promise<void> {
     try {
-      const rootFiles = (await this.ticket.rootFiles(this.link.fidelities)) ?? []
-      this.store.change(state => ({ rootFiles, entries: this.shownFrom({ ...state, rootFiles }) }))
+      const workpathFiles = (await this.ticket.filesUnderWorkpath(this.link.fidelities)) ?? []
+      this.store.change(state => ({ workpathFiles, entries: this.shownFrom({ ...state, workpathFiles }) }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not list the files under the session's root: ${reasonOf(failure)}`, 'Opening the Files app, calling ticket.root_files', { kind: 'session_roots' })
+      this.notices.fail(`The Files app did not list the files under the session's workpath: ${reasonOf(failure)}`, 'Opening the Files app, calling ticket.files_under_workpath', { kind: 'session_workpath' })
     }
   }
 
@@ -264,7 +268,7 @@ export class FilesPage {
   }
 
   // A selection changed, here or anywhere: the session says again which files the page lists for it, so the list is
-  // read again, the fidelities it asks for and every file under the session's root.
+  // read again, the fidelities it asks for and every file under the session's workpath.
   // A change made elsewhere, such as a chat bar chip, says the page is filtering until the list is read again.
   async showSelected(): Promise<void> {
     if (this.state.isListing) return
@@ -301,7 +305,7 @@ export class FilesPage {
       const everyFile = (await this.session.allFiles()) ?? []
       this.store.change(() => ({ everyFile }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not list every file in the session's folders: ${reasonOf(failure)}`, 'Pressing All files, calling session.all_files', { kind: 'session_roots' })
+      this.notices.fail(`The Files app did not list every file in the session's folders: ${reasonOf(failure)}`, 'Pressing All files, calling session.all_files', { kind: 'session_workpath' })
     }
   }
 
@@ -334,22 +338,22 @@ export class FilesPage {
     await this.showNodes(selected)
   }
 
-  // The files of the fidelities the page asks for and every file under the session's root, read again and shown.
+  // The files of the fidelities the page asks for and every file under the session's workpath, read again and shown.
   private async listAgain(): Promise<void> {
     try {
       const byFidelity = await this.filesByFidelity(this.link.isFolder ? [] : this.asked)
       this.store.change(state => ({ byFidelity, entries: this.shownFrom({ ...state, byFidelity }) }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling ticket.fidelity_files', { kind: 'session_roots' })
+      this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling ticket.fidelity_files', { kind: 'session_workpath' })
     }
-    if (!this.link.isFolder) await this.readRootFiles()
+    if (!this.link.isFolder) await this.readWorkpathFiles()
     if (this.state.scope === 'everything') await this.listEveryFileAgain()
   }
 
   // Why the list is empty: the formats chosen leave out files it would list, as the session says of each file it left out
   // for them alone, such as code at a stage whose fidelities write only documents and diagrams; else there are no files yet.
   get emptyReason(): string {
-    const answered = [...this.state.byFidelity.flatMap(each => each.entries), ...(this.state.rootFiles ?? [])]
+    const answered = [...this.state.byFidelity.flatMap(each => each.entries), ...(this.state.workpathFiles ?? [])]
     const hiding = answered.find(entry => entry.hidden_by_formats.length)?.hidden_by_formats
     if (hiding) return `None of these files is in the formats chosen (${hiding.map(formatGlyphOf).join(' ')}): press a chosen format to show every format.`
     return 'No files here yet.'
@@ -446,8 +450,8 @@ export class FilesPage {
   private async openAt(path: string, anchor = ''): Promise<void> {
     // A whiteboard on a board in Claude opens that board: the file only points at it.
     // Whatever scope lists, the file is looked for in every list the page holds, so a link's file opens on All files too.
-    const { entries, rootFiles, everyFile } = this.state
-    const entry = [...this.fileBar.entries, ...entries, ...(rootFiles ?? []), ...(everyFile ?? [])].find(each => each.path === path)
+    const { entries, workpathFiles, everyFile } = this.state
+    const entry = [...this.fileBar.entries, ...entries, ...(workpathFiles ?? []), ...(everyFile ?? [])].find(each => each.path === path)
     const published = entry ? publishedOf(entry) : null
     if (entry && published?.kind === 'whiteboard' && published.link && (await this.openPublished(entry))) return
     this.store.change(() => ({ openPath: path, file: null, openAnchor: anchor }))

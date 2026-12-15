@@ -12,14 +12,16 @@ from space.session.session_record import SessionFieldOwnedError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 # Seed: a session.json as a server before the typed record wrote it: a practice's on-switch and formats under
-# ``practices``, its roots and file names apart under ``outputs``, and the checkout's folder it never read.
+# ``practices``, its roots and file names apart under ``outputs``, and the checkout's folder it never read; and a root a
+# person chose for a practice and roots for a fidelity, as a session kept them before the repository's config named
+# where each practice writes.
 _OLD_SHAPE = {
     "name": "refund-order",
     "title": "Refund an order",
     "stage": "Specification",
     "stage_mark": "done",
     "repo_path": "C:/somewhere",
-    "practices": {"stories": {"enabled": False, "formats": {"story_map": "drawio", "scenarios": ["markdown", "python"]}}},
+    "practices": {"stories": {"enabled": False, "root": "docs/stories", "formats": {"story_map": "drawio", "scenarios": ["markdown", "python"]}}},
     "outputs": {"stories": {"root": "docs/stories", "scenarios": {"roots": ["story_tests/refund", "story_tests/returns"]}, "story_map": {"root": ".context", "markdown": "refund-map.md"}}},
 }
 
@@ -40,17 +42,8 @@ with description("a session's record") as self:
         with it("should read the practice as turned off"):
             expect(self.session.record.fields.practice("stories").enabled).to(equal(False))
 
-        with it("should read the practice's chosen root"):
-            expect(self.session.record.fields.practice("stories").root).to(equal("docs/stories"))
-
         with it("should read a format kept as one word as a list of one"):
             expect(self.session.record.fields.practice("stories").fidelity("story_map").formats).to(equal(["drawio"]))
-
-        with it("should read a fidelity's one root as its roots"):
-            expect(self.session.record.fields.practice("stories").fidelity("story_map").roots).to(equal([".context"]))
-
-        with it("should read a fidelity's several roots"):
-            expect(self.session.record.fields.practice("stories").fidelity("scenarios").roots).to(equal(["story_tests/refund", "story_tests/returns"]))
 
         with it("should read the file name chosen for a format"):
             expect(self.session.record.fields.practice("stories").fidelity("story_map").file_names).to(equal({"markdown": "refund-map.md"}))
@@ -60,13 +53,12 @@ with description("a session's record") as self:
                 self.session.record.update(lambda fields: setattr(fields, "title", "Refund an order in full"), "title")
                 self.saved = json.loads(self.file.read_text(encoding="utf-8"))
 
-            with it("should keep each practice's state in one entry"):
+            with it("should keep each practice's state in one entry, with no root for the practice or its fidelities"):
                 expect(self.saved["practices"]["stories"]).to(equal({
                     "enabled": False,
-                    "root": "docs/stories",
                     "fidelities": {
-                        "story_map": {"formats": ["drawio"], "roots": [".context"], "file_names": {"markdown": "refund-map.md"}},
-                        "scenarios": {"formats": ["markdown", "python"], "roots": ["story_tests/refund", "story_tests/returns"]},
+                        "story_map": {"formats": ["drawio"], "file_names": {"markdown": "refund-map.md"}},
+                        "scenarios": {"formats": ["markdown", "python"]},
                     },
                 }))
 
@@ -75,6 +67,55 @@ with description("a session's record") as self:
 
             with it("should keep the board's stage and mark where they were"):
                 expect((self.saved["stage"], self.saved["stage_mark"])).to(equal(("Specification", "done")))
+
+    # CDR 0006 (card 28183cbcaed7): a Claude Whiteboard board and a Claude Design canvas are both one format,
+    # claude_artifact, and the canvas group went with them.
+    with context("keeping the formats a Claude artifact replaced"):
+        with before.each:
+            self.file.write_text(json.dumps({"name": "refund-order", "practices": {
+                "stories": {"fidelities": {"story_map": {"formats": ["markdown", "drawio", "whiteboard"]}}},
+                "ux": {"fidelities": {"mockup": {"formats": ["html", "claude_design", "canvas"]}}},
+            }, "guidance": {"chips": {"diagram": True, "canvas": False}}}), encoding="utf-8")
+            self.session = Sessions(self.project.root).named("refund-order")
+
+        with it("should read a whiteboard as a Claude artifact"):
+            expect(self.session.record.fields.practice("stories").fidelity("story_map").formats).to(equal(["markdown", "drawio", "claude_artifact"]))
+
+        with it("should read a design canvas and the canvas group as one Claude artifact"):
+            expect(self.session.record.fields.practice("ux").fidelity("mockup").formats).to(equal(["html", "claude_artifact"]))
+
+        with it("should keep no chip of the canvas group"):
+            expect(self.session.record.fields.guidance.chips).to(equal({"diagram": True}))
+
+    # Card 49ff5963d921: at UX's mockup the Claude artifact is the design canvas, so a whiteboard chosen there before CDR
+    # 0006 names a board the mockup no longer draws, and reading it as a Claude artifact switched the design canvas on.
+    with context("that chose a whiteboard at UX's mockup, whose Claude artifact is now the design canvas"):
+        with before.each:
+            self.file.write_text(json.dumps({"name": "refund-order", "practices": {
+                "ux": {"fidelities": {"ia": {"formats": ["json", "whiteboard"]}, "mockup": {"formats": ["html", "drawio", "whiteboard"]}}},
+            }}), encoding="utf-8")
+            self.session = Sessions(self.project.root).named("refund-order")
+            self.read = self.session.record.fields
+
+        with it("should leave the whiteboard out of the mockup's formats"):
+            expect(self.read.practice("ux").fidelity("mockup").formats).to(equal(["html", "drawio"]))
+
+        with it("should still read the information architecture's whiteboard as its Claude artifact"):
+            expect(self.read.practice("ux").fidelity("ia").formats).to(equal(["json", "claude_artifact"]))
+
+        with it("should say in the session log that the mockup's whiteboard was left out"):
+            expect(self.session.log.path.read_text(encoding="utf-8")).to(contain("whiteboard chosen for ux mockup"))
+
+        with it("should write session.json without it, so the log says so once"):
+            expect(json.loads(self.file.read_text(encoding="utf-8"))["practices"]["ux"]["fidelities"]["mockup"]["formats"]).to(equal(["html", "drawio"]))
+
+    with context("that pressed the canvas group's chip with the diagram group's off"):
+        with before.each:
+            self.file.write_text(json.dumps({"name": "refund-order", "guidance": {"chips": {"diagram": False, "markdown": True, "canvas": True}}}), encoding="utf-8")
+            self.session = Sessions(self.project.root).named("refund-order")
+
+        with it("should press the diagram group's chip, which offers the design canvas now"):
+            expect(self.session.record.fields.guidance.chips).to(equal({"diagram": True, "markdown": True}))
 
     with context("whose board fields the board changes"):
         with before.each:
@@ -95,6 +136,14 @@ with description("a session's record") as self:
 
         with it("should keep it in session.json as chat"):
             expect(json.loads(self.file.read_text(encoding="utf-8"))["chat"]).to(equal("picked"))
+
+    # git and the board list branches by their short name, so a branch recorded by its full ref names the same branch.
+    with context("whose checkout recorded its branch by its full ref"):
+        with before.each:
+            self.session.record.update(lambda fields: setattr(fields, "branch", "refs/heads/claude/refund-order-cef4bc"), "branch")
+
+        with it("should read the branch by its short name"):
+            expect(self.session.record.fields.branch).to(equal("claude/refund-order-cef4bc"))
 
     # Two chats changing one session's record at once each read it, changed it and wrote it with nothing held, so the
     # later write dropped the earlier change. The real processes are in session_record_processes_heavy_spec.py.

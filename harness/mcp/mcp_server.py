@@ -12,7 +12,7 @@ import re
 import socket
 import sys
 import threading
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +26,9 @@ if TYPE_CHECKING:
 
 from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, ToolsetReference, names_alike
 from harness.agent_tools.chat_pointer import CHAT_ID_ARGUMENTS, ChatPointer
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.process.claude_chat_process import ClaudeChatProcess, is_desktop_spare
+from harness.process.process_ending import PROCESS_ENDING
 from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, SESSION_OPENING, ToolCall, ToolRequest
 from harness.installation.destination import ChannelServer, RegisteredChannel, SkippedTool, SkippedTools, StandUp
 from harness.installation.data_class import SentValue, data_of
@@ -43,12 +45,13 @@ from harness.mcp.mcp_annotations import Idempotent, LongCall, Mcp, WaitsForNews 
 from harness.mcp.claude_plugins import ClaudePlugins
 from harness.mcp.front_door import CALLER_PORT_HEADER, CHAT_SESSION_HEADER, LANE_CALL_PATH, MCP_PATH, PING_PATH, STOP_WHEN_IDLE_PATH
 from harness.mcp.lane_front_door import LaneFrontDoor
-from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LONG_CALL_SECONDS, PROJECT_HEADER, LaneReply
+from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LONG_CALL_SECONDS, PROJECT_HEADER, VIEW_HEADER, LaneReply
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
 from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
 from harness.mcp.server_hooks import CddServerHooks
 from harness.mcp.stop_gate import _StopGate
-from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls
+from harness.mcp.server_watch import SERVER_WATCH
+from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls, failed_line, kept_hearing
 
 logger = logging.getLogger(__name__)
 BUILTIN_PING_TOOL = "cdd.ping"
@@ -535,8 +538,12 @@ class ProjectToolsets:
         ``@long_call``, and for a restart."""
         if name == BUILTIN_RESTART_TOOL:
             return LONG_CALL_SECONDS
+        return LONG_CALL_SECONDS if self.is_long_call(name) else CALL_SECONDS
+
+    def is_long_call(self, name: str) -> bool:
+        """Whether the tool published as name says it may take minutes (``@long_call``)."""
         tool = self.enrolled(name)
-        return LONG_CALL_SECONDS if tool is not None and LongCall.annotates(tool.callable) else CALL_SECONDS
+        return tool is not None and LongCall.annotates(tool.callable)
 
     def waits_for_news(self, name: str) -> bool:
         """Whether the tool published as name only waits for news (``@waits_for_news``), so a restart need not wait for
@@ -597,16 +604,34 @@ class NoLaneToRestart(RuntimeError):
 
 
 class ProjectNotNamed(Exception):
-    """A tool call arrived from a chat whose folder the server cannot find, so it cannot tell which project it is for."""
+    """A tool call arrived from a chat whose folder the server cannot find, so it cannot tell which project it is for.
+    It names the chat and the folder the call's arguments sent, so the server's log says which chat keeps calling: a
+    desktop chat still waiting in one of the app's spare folders, before the person opens it in a project, sends that
+    spare folder on every call its chat bar and queue band make."""
 
-    def __init__(self, tool: str) -> None:
+    def __init__(self, tool: str, chat_id: str = "", sent_folder: str = "") -> None:
         super().__init__(
-            f"{tool} was called from a chat whose folder the server cannot find: the Claude Code process holding its "
-            f"connection records none, nor does its transcript, and no {PROJECT_HEADER} header names one. Open the "
-            "chat in a project folder and call again; a client that is not a Claude Code chat names its project in the "
-            f"{PROJECT_HEADER} header."
+            f"{tool} was called from {_chat_named(chat_id)}{_folder_sent(sent_folder)}, whose folder the server cannot "
+            "find: the Claude Code process holding its connection records none, nor does its transcript, and no "
+            f"{PROJECT_HEADER} header names one. Open the chat in a project folder and call again; a client that is not "
+            f"a Claude Code chat names its project in the {PROJECT_HEADER} header."
         )
         self.tool = tool
+        self.chat_id = chat_id
+        self.sent_folder = sent_folder
+
+
+def _chat_named(chat_id: str) -> str:
+    return f"the chat {chat_id}" if chat_id else "a chat that names no id"
+
+
+def _folder_sent(sent_folder: str) -> str:
+    """What the call's arguments said of the chat's folder: a desktop spare folder, which is no project, or none."""
+    if not sent_folder:
+        return ""
+    if is_desktop_spare(Path(sent_folder)):
+        return f", which sent {sent_folder}, a spare folder the desktop app keeps a chat in before it opens in a project"
+    return f", which sent {sent_folder}"
 
 
 class ProjectIsClaudeSettings(Exception):
@@ -721,9 +746,10 @@ class ChatRequest:
         named = self._headers.get(PROJECT_HEADER)
         if tool in (BUILTIN_PING_TOOL, BUILTIN_RESTART_TOOL):
             return Path(named) if named else None
-        project = self._held_project(arguments or {})
+        sent = arguments or {}
+        project = self._held_project(sent)
         if project is None:
-            raise ProjectNotNamed(tool)
+            raise ProjectNotNamed(tool, self._chat_id_of(sent), str(sent.get(CHAT_FOLDER_ARGUMENT) or "").strip())
         if project.resolve() == self._claude_settings:
             raise ProjectIsClaudeSettings(tool, project)
         return project
@@ -746,8 +772,9 @@ class ChatRequest:
         return named or (self.chat.id if self.chat is not None else "")
 
     def tool_request(self, tool: str, host: McpHost) -> ToolRequest:
-        """The request a call to tool answers: this request's chat, answered by host for that chat."""
-        return ToolRequest(self.chat, tool, host, answers_a_chat=True)
+        """The request a call to tool answers: this request's chat, answered by host for that chat, and sent from a view
+        when the request says so (``X-CDD-View``)."""
+        return ToolRequest(self.chat, tool, host, answers_a_chat=True, from_a_view=self._headers.get(VIEW_HEADER) == "true")
 
     @property
     def _names_a_project(self) -> bool:
@@ -808,11 +835,14 @@ class McpHost:
         """The server on the checkout this host serves from: the tools every chat lists, and what start-up skipped."""
         return self._checkout_toolsets
 
-    def warm_checkout_session(self) -> None:
-        """Start making the graph of the session open in the checkout this host serves current, in a worker process,
-        as the server starts: after a restart the first view a chat opens there finds the whole read under way, or done,
-        instead of starting it."""
-        SESSION_OPENING.warm_in(ToolCall(project=self._checkout_toolsets.project, request=ToolRequest(mcp_host=self, answers_a_chat=True)))
+    def warm_open_sessions(self) -> None:
+        """Start making the graph of the session open in the checkout this host serves current, main's in the
+        repository's own folder, as the server starts: after a restart the first view a chat opens there, and its first
+        edit, find the read under way, or done, instead of starting it. Every other session's graph is read when a call
+        first asks for it. It is a run in the background (``BACKGROUND_RUNS``): a saved
+        graph it restores gives way to the calls beside it, and the server watch names it (#207)."""
+        with BACKGROUND_RUNS.running("warm-open-sessions, restoring the open sessions' saved graphs as the server starts"):
+            SESSION_OPENING.warm_open_in(ToolCall(project=self._checkout_toolsets.project, request=ToolRequest(mcp_host=self, answers_a_chat=True)))
 
     @property
     def projects(self) -> list[Path]:
@@ -881,8 +911,17 @@ class McpHost:
         # The answer is read into JSON while the call is still the one being answered: properties such as a board's
         # active ticket depend on the chat that asked, and read after the call they would answer for no chat.
         with CALLS_BEING_ANSWERED.answering(call):
-            value = self.answer(call)
+            value = self._sent_to(call, self.answer(call))
             return value if isinstance(value, str) else data_of(value)
+
+    def _sent_to(self, call: ToolCall, value: object) -> object:
+        """What call's caller is sent of value, its tool's answer: for a chat's agent, what value offers a chat in its
+        place (``for_chat``), such as the one node an edit tool changed instead of the whole story map it answers, which
+        reached nearly a million characters for one line; a view, which reads the whole model back, is sent value."""
+        for_chat = getattr(value, "for_chat", None)
+        if call.request.from_a_view or not callable(for_chat):
+            return value
+        return for_chat(call)
 
     def dispatch(self, name: str, arguments: dict[str, object] | None = None, project: Path | None = None) -> object:
         """Run one tool call made in process on project; one that names no project works on the folder ``CDD_PROJECT``
@@ -964,23 +1003,35 @@ class McpHost:
         if self._home is None or self._lanes is None:
             raise NoLaneToRestart()
         # A checkout served from disk is checked before the server takes it: one with a toolset that does not import is
-        # refused, and this server keeps serving the code it loaded.
+        # refused, and this server keeps serving the code it loaded. Its front door's code is taken too, so a front door
+        # older than the checkout's is started again on it (ServersBehind.swap_in_for_this_server).
         if self._home.is_installed and self._home.mode == self._home.CHECKOUT:
             self._home.check_served()
-        started = self._lanes.lane_of(self._home).daemon.servers.swap_in_for_this_server()
-        self._publish_mods()
-        answer = started.ping() or {}
-        return {"is_restarted": True, "tools": answer.get("tools", 0), "exceptions": answer.get("exceptions", [])}
+            self._home.take_front_door_from_source()
+        servers = self._lanes.lane_of(self._home).daemon.servers
+        started = servers.swap_in_for_this_server()
+        try:
+            self._publish_mods()
+            answer = started.ping() or {}
+            return {"is_restarted": True, "tools": answer.get("tools", 0), "exceptions": answer.get("exceptions", [])}
+        finally:
+            servers.restart_answered()
 
     def close_for_stop(self, wait_seconds: float) -> int:
         """Take no new calls, and wait up to wait_seconds for the running ones to end, before this server's process is
         stopped, as a repin or an install restarts it; answers how many still run. Should the stop not come, the held
-        calls run after a while."""
+        calls run after a while, and what the stop halted goes on (``_stop_called_off``)."""
         still_running = self._stop_gate.close_for_stop(wait_seconds)
-        reopening = threading.Timer(_STOP_HOLD_SECONDS, self._stop_gate.reopen)
+        reopening = threading.Timer(_STOP_HOLD_SECONDS, self._stop_called_off)
         reopening.daemon = True
         reopening.start()
         return still_running
+
+    def _stop_called_off(self) -> None:
+        """Serve again as before a stop that never came: let calls run, and run what the process does when a stop is
+        called off (``PROCESS_ENDING`` ``stop_called_off``), such as letting a graph's catch-up the stop halted go on."""
+        self._stop_gate.reopen()
+        PROCESS_ENDING.stop_called_off()
 
     def _publish_mods(self) -> None:
         """Publish the chat bar and the prompt queue from the code the server now runs into its own lane's marketplace,
@@ -1135,7 +1186,9 @@ class ChatProtocol:
 
     async def _answer_chat(self, name: str, arguments: dict[str, object] | None) -> types.CallToolResult:
         """Answer one call a chat sent. A failure is logged and raised as *_ChatCallFailed*, which the protocol answers
-        as an error result naming it, so the client shows a failed call rather than the tool's output."""
+        as an error result naming it, so the client shows a failed call rather than the tool's output. A call refused
+        because the chat names no project it can work on is logged as one line naming the chat and what it sent, not a
+        traceback: the refusal is the server's answer, not a fault in it."""
         types = self._mcp_types()
         try:
             call = self._call_from_chat(name, arguments)
@@ -1143,8 +1196,11 @@ class ChatProtocol:
             if isinstance(value, _StillRunning):
                 return types.CallToolResult(content=self.content_blocks(value.message), structuredContent=value.structured)
             return types.CallToolResult(content=self.content_blocks(value))
+        except (ProjectNotNamed, ProjectIsClaudeSettings) as refused:
+            logger.warning("MCP tool %s refused: %s", name, refused)
+            raise _ChatCallFailed(refused) from refused
         except Exception as failure:
-            logger.exception("MCP tool %s failed", name)
+            logger.exception("%s", failed_line(name, failure))
             raise _ChatCallFailed(failure) from failure
 
     def _call_from_chat(self, name: str, arguments: dict[str, object] | None) -> ToolCall:
@@ -1171,8 +1227,10 @@ class ChatProtocol:
         if call.request.tool == BUILTIN_PING_TOOL:
             return PONG
         seconds = self._host.checkout_toolsets.call_seconds(call.request.tool)
+        say = self._progress_said()
         try:
-            return await self._tool_calls.run(call, seconds, self._progress_reporter())
+            async with kept_hearing(say, call.request.tool):
+                return await self._tool_calls.run(call, seconds, self._progress_reporter(say))
         except ToolCallStopped:
             if not self._host.checkout_toolsets.is_idempotent(call.request.tool):
                 raise
@@ -1189,11 +1247,10 @@ class ChatProtocol:
         finally:
             self.answering_again -= 1
 
-    def _progress_reporter(self) -> Callable[[str], None] | None:
-        """Sends a tool's progress reports as notifications for its call, when the caller asked for them with a progress
-        token, on the stream that answers the call: a client that opens no stream of its own, as a page's connection
-        opens none, hears them there. The tool runs on a worker thread, so each report goes back through the event
-        loop, at most four a second (*ThrottledReporter*), however often the tool reports."""
+    def _progress_said(self) -> Callable[[str], Awaitable[None]] | None:
+        """Sends what it is given as a progress notification for the call being answered, when the caller asked for them
+        with a progress token, on the stream that answers the call: a client that opens no stream of its own, as a page's
+        connection opens none, hears it there. None when the caller asked for none."""
         context = self._request_context()
         if context is None:
             return None
@@ -1202,10 +1259,22 @@ class ChatProtocol:
             return None
         reported = iter(range(1, sys.maxsize))
 
+        async def said(message: str) -> None:
+            await context.session.send_progress_notification(token, next(reported), None, message, context.request_id)
+
+        return said
+
+    @staticmethod
+    def _progress_reporter(say: Callable[[str], Awaitable[None]] | None) -> Callable[[str], None] | None:
+        """Says a tool's progress reports: the tool runs on a worker thread, so each goes back through the event loop, at
+        most four a second (*ThrottledReporter*), however often the tool reports."""
+        if say is None:
+            return None
+
         def report(message: str) -> None:
             import anyio.from_thread
 
-            anyio.from_thread.run(context.session.send_progress_notification, token, next(reported), None, message, context.request_id)
+            anyio.from_thread.run(say, message)
 
         return ThrottledReporter(report)
 
@@ -1226,13 +1295,19 @@ class HttpEndpoints:
 
         from harness.mcp.listening_loop import _ListeningLoop
 
-        daemon.this_process.publish(self._host.checkout_toolsets.repo)
+        # The web app is made, with the MCP SDK, Starlette and pydantic it imports, before the warm-up starts: the warm-up
+        # restores session graphs in Python on its own thread, and an import racing it for the interpreter kept a new
+        # server's private port from answering its first ping for over a minute on a busy machine (card d5ca25161b35).
+        server = uvicorn.Server(uvicorn.Config(self.app(daemon.port), log_level="warning"))
+        daemon.this_process.publish(self._host.checkout_toolsets.repo, listener)
         if not daemon.this_process.belongs_to_a_run:
             # On a thread of its own, so finding the session never holds up the server answering.
-            threading.Thread(target=self._host.warm_checkout_session, name="warm-checkout-session", daemon=True).start()
+            threading.Thread(target=self._host.warm_open_sessions, name="warm-open-sessions", daemon=True).start()
+            SERVER_WATCH.start()
+            # A spec run's server leaves the person's folders alone, so only a lane's own server clears them.
+            daemon.this_process.clear_left_behind_later()
         ended = "it stopped listening"
         try:
-            server = uvicorn.Server(uvicorn.Config(self.app(daemon.port), log_level="warning"))
             asyncio.run(server.serve(sockets=[listener]), loop_factory=_ListeningLoop(server).new_event_loop)
         except BaseException as failure:
             ended = f"{type(failure).__name__}: {failure}"
@@ -1281,8 +1356,11 @@ class HttpEndpoints:
 
     async def _answer_stop_when_idle(self, request: Request) -> JSONResponse:
         """Take no new calls and wait for the running ones to end, up to the wait asked for, then tell the chats whose
-        calls still run that they were cut off, stop every worker process the server started, and say how many still
-        run: the server's process is stopped next. Only a process on this machine may ask: a browser page is refused."""
+        calls still run that they were cut off, run what the process does when it is stopped (``PROCESS_ENDING``
+        ``stopping``), such as saving each graph as far as it has read, stop every worker process the server started,
+        and say how many calls still run: the server's process is stopped next, at once when another process stops it,
+        so a graph left to be saved as the process ends was not saved at all (card 4f01d4c31b2c). Only a process on
+        this machine may ask: a browser page is refused."""
         import anyio.to_thread
         from starlette.responses import JSONResponse
 
@@ -1296,6 +1374,7 @@ class HttpEndpoints:
         # After the cut-off calls' answers are sent, so the chat hears it was cut off, not that its build failed.
         from harness.agent_tools.worker_process import WORKER_PROCESSES
 
+        await anyio.to_thread.run_sync(PROCESS_ENDING.stopping)
         WORKER_PROCESSES.stop_every()
         return JSONResponse({"running_calls": still_running})
 

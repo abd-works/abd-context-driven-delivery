@@ -4,7 +4,7 @@ that opened the page (file-comments.send), which a chat checking in with the cdd
 for the person to edit in its prompt, until Send fixes directly is turned on in the page's head
 (board.set_sends_fixes_directly), then as a command.
 
-Scenarios: comment_on_any_window_story.test.md, in interact-with-knowledge-graph-using-ui-components/comment-on-any-window."""
+Scenarios: comment_on_any_window_story.test.md, in the comment-on-any-window folder above."""
 
 import json
 import sys

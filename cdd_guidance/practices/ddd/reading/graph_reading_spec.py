@@ -1,8 +1,10 @@
 """DDD's reading of a working copy into the graph: the context mappings a bounded context lists are DDD's own nodes,
 whether or not a pattern is applied, and a graph opened from its save holds them as the build that saved it did."""
 
+import os
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
@@ -12,6 +14,7 @@ from expects import contain, equal, expect  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
 from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
+from cdd_guidance.practices.ddd.rules import BY_SLUG  # noqa: E402
 from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.rule_fixture import RuleFixture, SchemaRuleRun  # noqa: E402
 from harness.graph.schema_conformance import FRAMEWORK_RULES  # noqa: E402
@@ -72,6 +75,18 @@ def cart_root(graph: Graph):
     """The Cart root DDD's part of graph holds."""
     return next(node for node in graph.practices.named("ddd").reading.in_graph.nodes("EntityRoot") if node.name == "Cart")
 
+def walked_and_read(reading, files: list[Path]) -> tuple[list[str], int]:
+    """Refresh files, answering each folder a walk started from and how many times DDD read its working copy."""
+    walked: list[str] = []
+    reads: list[int] = []
+    walk, read = os.walk, reading.read_working_copy
+    reading.read_working_copy = lambda: (reads.append(1), read())[1]
+    with patch.object(os, "walk", lambda top, *given, **named: (walked.append(str(top)), walk(top, *given, **named))[1]):
+        reading.graph.refresh([str(file) for file in files])
+    del reading.read_working_copy
+    return walked, len(reads)
+
+
 def mappings_of(graph: Graph) -> list[tuple]:
     """Each context mapping on graph's DDD practice: its name, its line, the context it sits under, and the aggregates
     its sides name."""
@@ -107,6 +122,72 @@ with description("DDD's reading of a working copy into the graph"):
             with it("should hold the mappings the build that saved it held"):
                 expect(mappings_of(self.reopened)).to(equal(mappings_of(self.graph)))
 
+    with context("whose domain model writes a call of one card's operation on another card's class"):
+        with before.all:
+            model = (_REPO / "cdd_guidance/practices/ddd/model/_examples/trip/domain-model.md").read_text(encoding="utf-8")
+            reading = RuleFixture(Ddd, {"src/.context/domain-model.md": model}).practice.reading
+            self.invoked = [(edge.parent.name, edge.child.name, edge.child.type) for edge in reading.in_graph.edge_index.of("invokes")]
+
+        with it("should link the operation to the block its call is made on, as the card's class is linked"):
+            expect(self.invoked).to(contain(("total", "OrderLine", "ValueObject")))
+
+    with context("whose root a code edit's stereotypes make an entity"):
+        with before.all:
+            self.fixture = RuleFixture(Ddd, _SALES)
+            self.reading = self.fixture.practice.reading
+            index = self.reading.in_graph.edge_index
+            self.cart = next(node for node in self.reading.in_graph.nodes("EntityRoot") if node.name == "Cart")
+            self.aggregate = next(edge.parent for edge in index.of() if edge.child is self.cart and edge.kind == "root")
+            self.classes = [edge.child for edge in index.of() if edge.parent is self.cart and edge.kind == "isA"]
+            self.reading.block_retyped(self.cart, "Entity")
+
+        with it("should hold the block as the kind, by the id a read of its code gives a block of that kind"):
+            expect((self.cart.type, self.cart.node_id)).to(equal(("Entity", "ddd:Entity:src/cart/cart.ts:Cart")))
+            expect(self.reading.in_graph.nodes("Entity")).to(contain(self.cart))
+
+        with it("should be one of its aggregate's parts, no longer its root"):
+            held = sorted(edge.kind for edge in self.reading.in_graph.edge_index.of() if edge.child is self.cart and edge.parent is self.aggregate)
+            expect(held).to(equal(["owns"]))
+
+        with it("should keep the class code declares it as"):
+            expect([edge.child for edge in self.reading.in_graph.edge_index.of() if edge.parent is self.cart and edge.kind == "isA"]).to(equal(self.classes))
+
+    # graph_incremental_heavy_spec, renaming a TypeScript file: a root read as its class answers the class's facts, so a
+    # fact a refresh sets on the class changes the root's too.
+    with context("whose root's class has a fact set while a refresh reads"):
+        with before.all:
+            from harness.graph.rule_reach import RuleReach
+            from harness.graph.saved_graph import SavedGraph
+
+            fixture = RuleFixture(Ddd, _SALES)
+            graph = fixture.practice.reading.graph
+            self.cart = cart_root(graph)
+            reach = graph.build._reach = RuleReach(graph)
+            cart_class = next(edge.child for edge in graph.edges.from_parent("isA", self.cart) if edge.child.type == "OoadClass")
+            cart_class.set_fact("unresolved_calls_otherwise", 7)
+            self.facts = reach.so_far(fixture.practice).facts
+            graph.build._reach = None
+
+        with it("should count the fact among those changed in DDD"):
+            expect(self.facts).to(contain("unresolved_calls_otherwise"))
+
+    # Card 2f5349326f11: DDD declares what it reads of Clean Engineering, so a comment added to code DDD holds nothing of
+    # leaves it as it is, where it read every bounded context, aggregate and building block again.
+    with context("refreshed after a comment is added to code that holds no building block"):
+        with before.all:
+            fixture = RuleFixture(Ddd, {**_SALES, "lib/format.ts": "export class Formatter {\n  text() { return 1; }\n}\n"})
+            reading = fixture.practice.reading
+            self.reads = []
+            read = reading.read_working_copy
+            reading.read_working_copy = lambda: (self.reads.append(1), read())[1]
+            code = fixture.root / "lib/format.ts"
+            code.write_text("// Formats what a page shows.\n" + code.read_text(encoding="utf-8"), encoding="utf-8")
+            reading.graph.refresh([str(code)])
+            del reading.read_working_copy
+
+        with it("should leave DDD as it is"):
+            expect(self.reads).to(equal([]))
+
     # CDR 0005, graph_incremental_heavy_spec: a refresh of a bounded context's file read the context again under its new
     # name, but kept each aggregate of its folders, whose edges to the context it was under went with that context, so
     # they stood under no context until a full load.
@@ -141,6 +222,43 @@ with description("DDD's reading of a working copy into the graph"):
             bare = cart_aggregate(self.deleted.practice.reading.graph).get_fact("bare_classes")
             expect(bare).to(equal(cart_aggregate(self.fresh.practice.reading.graph).get_fact("bare_classes")))
 
+    # Card e4d0abf2ac40: an after-edit check of one code file stood 5 s in DDD's walk of every folder for the files
+    # that mark a bounded context, beside a call that held the interpreter: each folder it listed gave the interpreter up
+    # and waited to take it back. A refresh walks no folder: it takes the files the last read found, and those it names.
+    with context("refreshed after the code of an aggregate's root changes"):
+        with before.all:
+            self.walked_fixture = RuleFixture(Ddd, {**_SALES, "src/.context/domain-model.md": _SHOP_DOMAIN_MODEL})
+            self.walked_reading = self.walked_fixture.practice.reading
+            self.documents_before = [document.relative for document in self.walked_reading.domain_documents.held]
+            code = self.walked_fixture.root / "src/cart/cart.ts"
+            code.write_text("export class Cart {\n  total() { return 1; }\n  clear() { return 0; }\n}\n", encoding="utf-8")
+            self.walked, self.ddd_reads = walked_and_read(self.walked_reading, [code])
+
+        with it("should read DDD again"):
+            expect(self.ddd_reads).to(equal(1))
+
+        with it("should walk no folder for the files that mark a bounded context or describe the domain"):
+            expect(self.walked).to(equal([]))
+
+        with it("should hold the bounded context its folders mark"):
+            expect([node.name for node in self.walked_reading.in_graph.nodes("BoundedContext")]).to(contain("Sales"))
+
+        with it("should hold the documents that describe the domain the last read held"):
+            expect([document.relative for document in self.walked_reading.domain_documents.held]).to(equal(self.documents_before))
+
+        with context("then after a file marking a bounded context is written in another folder"):
+            with before.all:
+                marker = self.walked_fixture.root / "lib/.context/bounded-context.md"
+                marker.parent.mkdir(parents=True)
+                marker.write_text("# Library\n", encoding="utf-8")
+                self.walked_again, _reads = walked_and_read(self.walked_reading, [marker])
+
+            with it("should walk no folder"):
+                expect(self.walked_again).to(equal([]))
+
+            with it("should hold the bounded context the file marks"):
+                expect([node.name for node in self.walked_reading.in_graph.nodes("BoundedContext")]).to(contain("Library"))
+
     # CDR 0005, graph_incremental_heavy_spec run in workers: a root a refresh kept as a plain node, as a worker or a
     # saved graph holds it, kept the facts its class held before, though the code read again beside it changed them.
     with context("whose saved graph is opened again, then refreshed after the file one of its roots calls into is renamed"):
@@ -149,7 +267,18 @@ with description("DDD's reading of a working copy into the graph"):
             built.practice.reading.graph.save_json()
             self.reopened = Graph()
             self.reopened.reads.open_saved(built.root)
+            self.facts_before = dict(cart_root(self.reopened).facts)
             (built.root / "src/invoice/invoice.ts").rename(built.root / "src/invoice/bill.ts")
+            # What the refresh's reach noted, asked as its build finishes: the build lets go of the reach once it is
+            # done (card d8e1a081e014).
+            build, finish = self.reopened.build, self.reopened.build._finish
+            self.noted = set()
+
+            def finished(task) -> None:
+                self.noted = build.change_so_far(self.reopened.practices.named("ddd")).facts
+                finish(task)
+
+            build._finish = finished
             self.reopened.refresh([str(built.root / "src/invoice/invoice.ts"), str(built.root / "src/invoice/bill.ts")])
             # The fixture keeps the folder the reopened graph reads, which goes when the fixture does.
             self.kept_folder = built
@@ -158,6 +287,30 @@ with description("DDD's reading of a working copy into the graph"):
 
         with it("should give the kept root the facts a fresh build gives it"):
             expect(cart_root(self.reopened).facts).to(equal(cart_root(self.fresh.practice.reading.graph).facts))
+
+        # A worker answers only the nodes the refresh's reach noted as changed, so a fact renewed without the reach
+        # noting it was answered as it was before (graph_incremental_heavy_spec, renaming a TypeScript file).
+        with it("should tell the refresh each fact of the kept root it changed"):
+            now = cart_root(self.reopened).facts
+            changed = {key for key in self.facts_before.keys() | now.keys() if self.facts_before.get(key) != now.get(key)}
+            expect((bool(changed), sorted(changed - self.noted))).to(equal((True, [])))
+
+
+with description("DDD's reading of a building block whose class a Clean Engineering model document describes"):
+    with before.all:
+        self.fixture = RuleFixture(Ddd, {**_SALES, "src/cart/.context/cart-model.md": "# cart\n\n## Cart\n\n----\n+ total(): int\n"})
+
+    with it("should place the block in its code only, the class's card being the class's own place"):
+        expect([place.file for place in cart_root(self.fixture.practice.reading.graph).places.values()]).to(equal(["src/cart/cart.ts"]))
+
+    with context("that is opened again from its saved graph"):
+        with before.all:
+            self.fixture.practice.reading.graph.save_json()
+            self.reopened = Graph()
+            self.reopened.reads.open_saved(self.fixture.root)
+
+        with it("should place the block in its code only"):
+            expect([place.file for place in cart_root(self.reopened).places.values()]).to(equal(["src/cart/cart.ts"]))
 
 
 with description("DDD's reading of a domain model no code realizes yet"):
@@ -475,15 +628,21 @@ def _domain_model_naming_root(heading: str) -> str:
 
 with description("DDD's reading of a domain model whose card and the code class it describes are named apart"):
     with context("the card naming the class Basket, the code naming it Cart"):
-        with it("should hold two roots, the code's and the card's, since a rename in one format alone is a removal and an addition"):
-            fixture = RuleFixture(
+        # The shop read once, its card and its code naming the root apart.
+        with before.all:
+            self.fixture = RuleFixture(
                 Ddd,
                 {
                     "src/.context/domain-model.md": _domain_model_naming_root("#### Basket <<Aggregate Root>> <<Entity>>"),
                     "src/cart/cart.py": "@aggregate_root\nclass Cart:\n    def total(self) -> int:\n        return 1\n",
                 },
             )
-            expect(sorted(root.source.file for root in blocks_of(fixture, "EntityRoot"))).to(equal(["src/.context/domain-model.md", "src/cart/cart.py"]))
+
+        with it("should hold two roots, the code's and the card's, since a rename in one format alone is a removal and an addition"):
+            expect(sorted(root.source.file for root in blocks_of(self.fixture, "EntityRoot"))).to(equal(["src/.context/domain-model.md", "src/cart/cart.py"]))
+
+        with it("should report the aggregate's two roots, so the person renames one format to match the other"):
+            expect(" ".join(SchemaRuleRun(BY_SLUG["exactly-one-root"], self.fixture.context).hits())).to(contain("Basket", "Cart", "2 roots"))
 
     with context("the document's aggregate at a path no folder holds"):
         with it("should hold two aggregates, the document's and the folder's"):

@@ -12,8 +12,10 @@ import ast
 import builtins
 import functools
 import inspect
+import os
 import re
 import textwrap
+import tokenize
 from dataclasses import dataclass
 from typing import Any, Callable, Protocol
 
@@ -80,12 +82,10 @@ class RecipeLineFailed(Exception):
         """The recipe's file and the line's number in it; the recipe is parsed from its own source, so the parsed line
         number counts from the recipe's first line."""
         relative = getattr(line, "lineno", 1)
-        try:
-            first = inspect.getsourcelines(recipe)[1]
-            path = inspect.getsourcefile(recipe) or "<unknown>"
-        except (OSError, TypeError):
+        code = getattr(inspect.unwrap(recipe), "__code__", None)
+        if code is None:
             return "<unknown>", relative
-        return path, first + relative - 1
+        return code.co_filename, code.co_firstlineno + relative - 1
 
 
 class RecipeCallsItself(Exception):
@@ -155,16 +155,93 @@ class RecipePlaceholders:
         return str(self._arguments[name])
 
 
+class RecipeFiles:
+    """The lines of each Python file that declares a recipe, as the file was when its module was loaded: a running
+    server keeps the code it loaded, so it must keep that code's text too, or an edit of the file makes its line numbers
+    point at another function. A file is read once for each version of it, so every recipe of a module shares one
+    read, and a module loaded again after an edit has the new text."""
+
+    def __init__(self) -> None:
+        self._held: dict[str, tuple[tuple[int, int], list[str]]] = {}
+
+    def lines_of(self, file: str) -> list[str]:
+        """The lines of file as it is now; none when it is not there."""
+        try:
+            status = os.stat(file)
+        except OSError:
+            return []
+        version = (status.st_mtime_ns, status.st_size)
+        held = self._held.get(file)
+        if held is None or held[0] != version:
+            held = self._held[file] = (version, self._read(file))
+        return held[1]
+
+    def _read(self, file: str) -> list[str]:
+        with tokenize.open(file) as source:
+            return source.readlines()
+
+
+RECIPE_FILES = RecipeFiles()
+
+
+class RecipeSourceNotRead(Exception):
+    """The source of a recipe's function is not at its lines of its file: the file was edited, or is gone, since the
+    function was loaded. Walking what is there instead would answer with another function's steps, or with none."""
+
+    def __init__(self, recipe: Callable[..., Any], file: str, found: str) -> None:
+        super().__init__(
+            f"{recipe.__qualname__}: its source is not where it was loaded from in {file}, which holds {found} there now. "
+            "Start the process again, so it loads the file as it is."
+        )
+        self.recipe_name = recipe.__qualname__
+        self.file = file
+
+
 class RecipeSource:
-    """What a recipe's source says, read without running it."""
+    """What a recipe's source says, read without running it. ``@agent_instructions`` holds one on the function it
+    annotates (``hold``), with its file's lines as the module loads, and every expansion reads that one (``of``)."""
+
+    _HELD_AS = "_recipe_source"
 
     def __init__(self, recipe: Callable[..., Any]) -> None:
         self._recipe = recipe
+        self._code = getattr(inspect.unwrap(recipe), "__code__", None)
+        self._lines = RECIPE_FILES.lines_of(self._code.co_filename) if self._code is not None else []
+
+    @classmethod
+    def hold(cls, recipe: Callable[..., Any]) -> None:
+        """Keep recipe's source on it as its module loads."""
+        setattr(recipe, cls._HELD_AS, cls(recipe))
+
+    @classmethod
+    def of(cls, recipe: Callable[..., Any]) -> RecipeSource:
+        """The source recipe was loaded with; read now for a function nothing held it for."""
+        held = getattr(recipe, cls._HELD_AS, None) or getattr(inspect.unwrap(recipe), cls._HELD_AS, None)
+        return held if held is not None else cls(recipe)
 
     @functools.cached_property
     def module(self) -> ast.Module:
-        """The recipe's source, parsed once."""
-        return ast.parse(textwrap.dedent(inspect.getsource(self._recipe)))
+        """The recipe's source, parsed once; refused when the function at its lines is not the recipe
+        (*RecipeSourceNotRead*)."""
+        if self._code is None:
+            raise RecipeNotAFunction(self._recipe)
+        parsed = self._parsed_at_its_lines()
+        found = parsed.body[0] if parsed is not None and parsed.body else None
+        if isinstance(found, ast.FunctionDef) and found.name != self._code.co_name:
+            raise RecipeSourceNotRead(self._recipe, self._code.co_filename, f"the function {found.name}")
+        if found is None or not (isinstance(found, ast.FunctionDef) or self._code.co_name == "<lambda>"):
+            raise RecipeSourceNotRead(self._recipe, self._code.co_filename, "no function")
+        return parsed
+
+    def _parsed_at_its_lines(self) -> ast.Module | None:
+        """The block of source that starts at the recipe's first line, parsed; none when no whole block starts there."""
+        lines = self._lines[self._code.co_firstlineno - 1:]
+        if not lines:
+            return None
+        try:
+            return ast.parse(textwrap.dedent("".join(inspect.getblock(lines))))
+        except SyntaxError:
+            return None
 
     @property
     def function_def(self) -> ast.FunctionDef:

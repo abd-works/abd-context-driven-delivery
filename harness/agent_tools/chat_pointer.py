@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from harness.git.checkout import Checkout
@@ -36,6 +37,12 @@ type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, J
 # Each chat's transcript as found under a Claude projects folder: a chat's transcript stays where it was made, so it is
 # searched for once, not on every call the chat makes.
 _FOUND_TRANSCRIPTS: dict[tuple[Path, str], Path] = {}
+# A chat id with no transcript, such as an app's or a chat kept in another config folder, by when its search last found
+# nothing: every tool call looks up its chat, and searching every project folder for each call held the cdd server
+# busy. A transcript written since is found once the miss is this many seconds old, or at once when the projects
+# folder itself changed since, as when a new project's folder is made.
+MISSED_TRANSCRIPT_SECONDS = 30.0
+_MISSED_TRANSCRIPTS: dict[tuple[Path, str], tuple[float, int]] = {}
 
 
 class ChatPointer:
@@ -46,14 +53,26 @@ class ChatPointer:
     of transcript lines, such as ``1-40``, that the line covers. A chat the server cannot name is written ``no-chat``.
     """
 
-    def __init__(self, chat_id: str, transcript: Path | None = None, lines: str | None = "") -> None:
+    def __init__(self, chat_id: str, transcript: Path | None = None, lines: str | None = "", *, missing: Path | None = None, is_found_later: bool = False) -> None:
         """lines is the range of transcript lines the pointer covers; ``None`` for every line of the transcript so far,
-        counted the first time they are asked for."""
+        counted the first time they are asked for. A pointer found later looks its transcript up by chat_id the first
+        time it is read, naming missing when none is there: the server names the chat of every call, a chip press and
+        a chat's check-in every second among them, and most of them never read it."""
         self.id = chat_id
-        self.transcript = Path(transcript) if transcript is not None else None
-        # A pointer to every line so far counts them only when asked: a transcript can be tens of megabytes, and the
-        # server names the chat of every call, a chat's check-in every second among them, but writes few log lines.
+        self._transcript = Path(transcript) if transcript is not None else None
+        self._missing = missing
+        self._is_found = not is_found_later
+        # A pointer to every line so far counts them only when asked: a transcript can be tens of megabytes, but few
+        # calls write a log line.
         self._lines = lines
+
+    @property
+    def transcript(self) -> Path | None:
+        """The chat's transcript; none, or the missing path it was given, when none is found."""
+        if not self._is_found:
+            self._is_found = True
+            self._transcript = _ClaudeProjects().transcript_of(self.id) or self._missing
+        return self._transcript
 
     @property
     def lines(self) -> str:
@@ -85,8 +104,7 @@ class ChatPointer:
         if not chat_id and not transcript:
             return None, sent.remaining
         if not transcript:
-            found = cls.from_claude_chat(chat_id)
-            transcript = str(found.transcript) if found is not None else "unknown"
+            return cls(chat_id, None, (lines or "").strip() or None, missing=Path("unknown"), is_found_later=True), sent.remaining
         return cls.of(chat_id or "unknown", transcript, lines), sent.remaining
 
     @classmethod
@@ -103,7 +121,7 @@ class ChatPointer:
         cleaned = (chat_id or "").strip()
         if not _CHAT_ID.fullmatch(cleaned) or cleaned in _NOT_A_CHAT:
             return None
-        return cls.from_claude_chat(cleaned) or cls(cleaned)
+        return cls(cleaned, is_found_later=True)
 
     @classmethod
     def from_claude_session(cls, chat_id: str) -> ChatPointer | None:
@@ -198,9 +216,36 @@ class ChatPointer:
         for it."""
         if not self.transcript.is_file():
             return "1"
-        body = self.transcript.read_bytes()
-        count = body.count(b"\n") + (1 if body and not body.endswith(b"\n") else 0)
+        count = _LINE_COUNTS.counted(self.transcript)
         return f"1-{count}" if count > 1 else "1"
+
+
+class _LineCounts:
+    """Each transcript's lines as last counted, with the size it had then, so a count reads only the bytes written
+    since: a chat's transcript grows to tens of megabytes, and every logged call names its lines. A transcript that is
+    shorter than when it was counted is counted again from its start."""
+
+    def __init__(self) -> None:
+        self._counted: dict[Path, tuple[int, int, bool]] = {}
+
+    def counted(self, transcript: Path) -> int:
+        """The lines transcript holds now, a last line with no newline counted."""
+        size, newlines, ends_open = self._counted.get(transcript, (0, 0, False))
+        now = transcript.stat().st_size
+        if now < size:
+            size, newlines, ends_open = 0, 0, False
+        if now > size:
+            with transcript.open("rb") as body:
+                body.seek(size)
+                added = body.read()
+            newlines += added.count(b"\n")
+            ends_open = not added.endswith(b"\n")
+            size += len(added)
+        self._counted[transcript] = (size, newlines, ends_open)
+        return newlines + (1 if ends_open else 0)
+
+
+_LINE_COUNTS = _LineCounts()
 
 
 class _SentArguments:
@@ -232,10 +277,27 @@ class _ClaudeProjects:
         held = _FOUND_TRANSCRIPTS.get((self._folder, chat_id))
         if held is not None and held.is_file():
             return held
+        if self._is_missed_lately(chat_id):
+            return None
         found = next(self._folder.glob(f"*/{chat_id}.jsonl"), None) if self._folder.is_dir() else None
-        if found is not None:
-            _FOUND_TRANSCRIPTS[(self._folder, chat_id)] = found
+        if found is None:
+            _MISSED_TRANSCRIPTS[(self._folder, chat_id)] = (time.monotonic(), self._changed_at())
+            return None
+        _FOUND_TRANSCRIPTS[(self._folder, chat_id)] = found
         return found
+
+    def _is_missed_lately(self, chat_id: str) -> bool:
+        """Whether a search for chat_id found nothing less than MISSED_TRANSCRIPT_SECONDS ago, in the projects folder as
+        it still stands."""
+        missed = _MISSED_TRANSCRIPTS.get((self._folder, chat_id))
+        if missed is None:
+            return False
+        when, changed_at = missed
+        return time.monotonic() - when < MISSED_TRANSCRIPT_SECONDS and changed_at == self._changed_at()
+
+    def _changed_at(self) -> int:
+        """When the projects folder last gained or lost a project's folder; 0 while there is none."""
+        return self._folder.stat().st_mtime_ns if self._folder.is_dir() else 0
 
 
 class _TranscriptEvent:

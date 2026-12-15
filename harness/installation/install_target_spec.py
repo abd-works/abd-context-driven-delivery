@@ -1,6 +1,5 @@
 """The folder an install is told to write into: kept as an absolute path, refused when it is empty or a file."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -8,6 +7,7 @@ from mamba import after, before, context, description, it
 
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_target import InstallTarget, NotAnInstallFolder
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("the folder an install is told to write into") as self:
@@ -27,7 +27,7 @@ with description("the folder an install is told to write into") as self:
 
     with context("that is a file"):
         with before.each:
-            self.folder = Path(tempfile.mkdtemp(prefix="install-target-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="install-target-"))
             self.file = self.folder / "README.md"
             self.file.write_text("mine\n", encoding="utf-8")
 
@@ -51,7 +51,7 @@ with description("the folder an install is told to write into") as self:
 
     with context("whose parent folder does not exist"):
         with before.each:
-            self.folder = Path(tempfile.mkdtemp(prefix="install-target-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="install-target-"))
             self.mistyped = self.folder / "does" / "not" / "exist" / ".github"
 
         with after.each:
@@ -71,7 +71,7 @@ with description("the folder an install is told to write into") as self:
 
     with context("missing, in a folder that exists"):
         with before.each:
-            self.folder = Path(tempfile.mkdtemp(prefix="install-target-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="install-target-"))
 
         with after.each:
             shutil.rmtree(self.folder, ignore_errors=True)

@@ -2,6 +2,8 @@
 and what it finds is an error."""
 
 import json
+import time
+import tracemalloc
 from pathlib import Path
 
 from expects import be_false, be_true, equal, expect
@@ -105,3 +107,103 @@ with description("a graph rule's finding on a node"):
             checked.rules.entries[_SLUG] = GraphRule(checked, _SLUG, _CountedRule())
             checked.rules.entries[_SLUG].record(Finding(checked, "Operations 'put' and 'place' may do the same work.", candidate=True))
             expect(checked.rules[_SLUG].status).to(equal("candidate"))
+
+
+# Different findings of one rule on one node, as scenarios-differ-in-when-or-outcome finds for every pair of a story's
+# scenarios: 4,950 of them took 4.1 s to record, each compared with every message found before it (card 3014eca50504).
+_FINDINGS_ON_ONE_NODE = 3_000
+_RECORDING_BUDGET_SECONDS = 0.05
+
+
+def _seconds_recording_different_findings(count: int) -> tuple[float, int]:
+    """How long the rule on one operation took to record count findings, each with a message of its own, and how many
+    violations it keeps."""
+    place = _operation_ruled_by(_CountedRule())
+    rule = place.rules[_SLUG]
+    findings = [Finding(place, f"{_MESSAGE} ({number})") for number in range(count)]
+    started = time.perf_counter()
+    for finding in findings:
+        rule.record(finding)
+    return time.perf_counter() - started, len(rule.violations)
+
+
+with description("a graph rule recording many different findings on one node"):
+    with it("should keep each of them"):
+        expect(_seconds_recording_different_findings(_FINDINGS_ON_ONE_NODE)[1]).to(equal(_FINDINGS_ON_ONE_NODE + 1))
+
+    with it("should record 3,000 of them within 50 ms"):
+        expect(_seconds_recording_different_findings(_FINDINGS_ON_ONE_NODE)[0] < _RECORDING_BUDGET_SECONDS).to(be_true)
+
+
+# A graph holds a rule of each node for every rule that applies to it, about 245,000 on this repository, and nearly all
+# find nothing: each held an empty list and two empty sets of its own, about 490 bytes of its 964 (card 1e44d8314d0e).
+_RULES_MADE = 1_000
+_BYTES_A_RULE_WITH_NO_FINDINGS = 600
+
+
+def _bytes_a_rule_with_no_findings() -> float:
+    """How many bytes each of many rules on one operation takes, none of them having found anything."""
+    place = _operation_ruled_by(_CountedRule())
+    check, schema = _CountedRule(), place.schema
+    tracemalloc.start()
+    try:
+        before = tracemalloc.get_traced_memory()[0]
+        rules = [GraphRule(place, _SLUG, check, schema) for _rule in range(_RULES_MADE)]
+        taken = tracemalloc.get_traced_memory()[0] - before
+    finally:
+        tracemalloc.stop()
+    del rules
+    return taken / _RULES_MADE
+
+
+with description("a graph rule that has found nothing on its node"):
+    with it("should hold no list or sets of its own, under 600 bytes a rule"):
+        expect(_bytes_a_rule_with_no_findings() < _BYTES_A_RULE_WITH_NO_FINDINGS).to(be_true)
+
+
+def _bytes_a_rule_cleared_of_its_findings() -> float:
+    """How many bytes each of many rules on one operation still takes once it found something and forgot it."""
+    place = _operation_ruled_by(_CountedRule())
+    check, schema = _CountedRule(), place.schema
+    tracemalloc.start()
+    try:
+        before = tracemalloc.get_traced_memory()[0]
+        rules = [GraphRule(place, _SLUG, check, schema) for _rule in range(_RULES_MADE)]
+        for rule in rules:
+            rule.record(Finding(place, _MESSAGE))
+            rule.forget_found()
+        taken = tracemalloc.get_traced_memory()[0] - before
+    finally:
+        tracemalloc.stop()
+    del rules
+    return taken / _RULES_MADE
+
+
+# A rule forgets what it found before its check runs again (GraphRule.forget_found), and holds again the empty list and
+# sets every rule that found nothing shares (card 1e44d8314d0e): what it then finds goes on a list and sets of its own.
+with description("a graph rule cleared of what it found on its node"):
+    with before.each:
+        self.place = _operation_ruled_by(_CountedRule())
+        self.rule = self.place.rules[_SLUG]
+        self.rule.forget_found()
+
+    with it("should hold no violation"):
+        expect(self.rule.status).to(equal("passing"))
+
+    with it("should hold no list or sets of its own, under 600 bytes a rule"):
+        expect(_bytes_a_rule_cleared_of_its_findings() < _BYTES_A_RULE_WITH_NO_FINDINGS).to(be_true)
+
+    with context("that finds the same thing again"):
+        with before.each:
+            self.rule.record(Finding(self.place, _MESSAGE))
+
+        with it("should keep it again"):
+            expect([violation.message for violation in self.rule.violations]).to(equal([_MESSAGE]))
+
+        with it("should leave a rule that found nothing holding nothing"):
+            untouched = GraphRule(self.place, _SLUG, _CountedRule())
+            expect(untouched.violations).to(equal([]))
+
+        with it("should keep it once, recorded twice"):
+            self.rule.record(Finding(self.place, _MESSAGE))
+            expect(len(self.rule.violations)).to(equal(1))

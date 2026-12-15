@@ -38,14 +38,14 @@ The {{ClassName}} {{the states it moves through: what it is created from, its st
 // {{Responsibility, as its bullet names it}}
 + << {{composition | aggregation | association}} >> {{collaborator}}: {{Type}}
 + {{operationName}}({{parameters}}): {{ReturnType}}
-	-> [{{Collaborator}}]({{model document}}#{{collaborator heading anchor}}).{{operation}}
+	// {{constraint or outcome — use -> named failures when a rule rejects the act; an operation's notes come before its interaction lines}}
 	// {{a call on another class links to that class's heading, which is how the graph knows the class; a call on its own class writes the operation alone}}
-	// {{constraint or outcome — use -> named failures when a rule rejects the act}}
+	-> [{{Collaborator}}]({{model document}}#{{collaborator heading anchor}}).{{operation}}
 
 // {{Responsibility, as its bullet names it}}
 + {{stateChangingOperation}}({{parameters}}): {{ReturnType | DomainEvent}}
-	-> [{{EventPublisher | Repository}}]({{model document}}#{{its heading anchor}}).{{publish | save | update}}
 	// state change on this resource; submit the domain event when other aggregates or contexts must react
+	-> [{{EventPublisher | Repository}}]({{model document}}#{{its heading anchor}}).{{publish | save | update}}
 
 **Invariants**
 
@@ -65,4 +65,4 @@ The {{ClassName}} {{the states it moves through: what it is created from, its st
 
 | Event | Emitted by | Operation | Consumed by |
 |-------|------------|-----------|-------------|
-| {{PastTenseEvent}} | {{Aggregate Root}} | {{operation that builds and submits it}} | {{Consumer}} |
+| {{PastTenseEvent}} | [{{ClassName}}](#{{its heading anchor}}) | {{operation that builds and submits it}} | [{{Consumer class}}](#{{its heading anchor}}), {{external intake}} |

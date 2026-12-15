@@ -8,7 +8,7 @@ Markdown channel for `harness/guidance`. The module's purpose, seam, and depende
 
 ## Language companion
 
-A *PracticeGuidance* reads its *FidelityGuidance* children from the Fidelities section of `{practice}/{practice}.md`; each fidelity's `stage` (held as its *ApproachStage*), `default_format`, `outputs`, `judged_on`, and optional `clean_engineering` companion come from the YAML fields in its block, which the fidelity applies itself when its block makes it (`FidelityGuidance.from_block`). The practice holds its document (`document`, read once), and each fidelity reads its block, its instructions, rules, templates, template file, and declared files from itself, so an action holding a fidelity reads only that fidelity's text whatever fidelity is current. Each guidance hands its *Markdown* a *MarkdownScope*: its folder, slug, and format, the name its template is looked for by first, the headings its sections are read under (a fidelity's are `("Fidelities", name)`), and the filter of its folders' files its practice gives at that fidelity (`scope_at`, `reads_file_at`). The practice's current fidelity, `fidelities.current`, is fixed at construction: a session's practices are shared by every call in it, so an action holds the fidelity it works at and never moves the practice's. Each fidelity keeps the format it last used, so the practice's `format` is its current fidelity's. Callers convert artifacts through *Render*, which asks the fidelity the action works at (*FidelityGuidance.render* or *render_files*); that fidelity hands its practice a *RenderRequest* that carries it. A practice that owns an artifact keeps one adapter per format under `{practice}/model/{format}/` and passes them as `formats`; the markdown documents in that folder, such as UX's `claude_design.md` and `story_canvas.md`, are the rules and steps for writing in the format, and a fidelity working in it gives them in full in its instructions (`PracticeGuidance.format_guidance`), after its rules and before its template; every practice CDD ships passes formats today; a practice with none renders through the Clean Engineering companion of the fidelity the request works at (`RenderRequest.companion`, which is `FidelityGuidance.clean_engineering`).
+A *PracticeGuidance* reads its *FidelityGuidance* children from the Fidelities section of `{practice}/{practice}.md`; each fidelity's `stage` (held as its *ApproachStage*), `default_format`, `outputs`, `judged_on`, and optional `clean_engineering` companion come from the YAML fields in its block, which the fidelity applies itself when its block makes it (`FidelityGuidance.from_block`). The practice holds its document (`document`, read once), and each fidelity reads its block, its instructions, rules, templates, template file, and declared files from itself, so an action holding a fidelity reads only that fidelity's text whatever fidelity is current. Each guidance hands its *Markdown* a *MarkdownScope*: its folder, slug, and format, the name its template is looked for by first, the headings its sections are read under (a fidelity's are `("Fidelities", name)`), and the filter of its folders' files its practice gives at that fidelity (`scope_at`, `reads_file_at`). The practice's current fidelity, `fidelities.current`, is fixed at construction: a session's practices are shared by every call in it, so an action holds the fidelity it works at and never moves the practice's. Each fidelity keeps the format it last used, so the practice's `format` is its current fidelity's. Callers convert artifacts through *Render*, which asks the fidelity the action works at (*FidelityGuidance.render* or *render_files*); that fidelity hands its practice a *RenderRequest* that carries it. A practice that owns an artifact keeps one adapter per format under `{practice}/model/` and passes them as `formats`; an adapter entry may instead name the adapter of each fidelity, as UX's `claude_artifact` names its whiteboard at the information architecture and its design canvas at the mockup (CDR 0006), and then a caller asks the formats at a fidelity (`FidelityGuidance.formats`, `PracticeFormats.at`) or at the fidelity that declares a file (`PracticeFormats.writing`), and asking the practice's own formats for that format's adapter is refused with *AdapterChosenByFidelity*. The markdown documents in an adapter's folder, such as UX's `claude_design.md` and `story_canvas.md` beside the design canvas, are the rules and steps for writing with it, and a fidelity working in that format gives them in full in its instructions (`PracticeGuidance.format_guidance`, found by the adapter the fidelity draws with), after its rules and before its template; every practice CDD ships passes formats today; a practice with none renders through the Clean Engineering companion of the fidelity the request works at (`RenderRequest.companion`, which is `FidelityGuidance.clean_engineering`).
 
 ---
 
@@ -128,8 +128,8 @@ answers_to(slug: str): PracticeGuidance | FidelityGuidance | None
 	// itself for its slug, the fidelity whose slug it is, else none
 work_in(session_output: PracticeSessionOutput): None
 	// the practice works in that output's session; each fidelity is given its FidelitySessionOutput through FidelityGuidance.work_in
-session_roots: list[Path]
-	// the folders its session names for it: its own folder, then each folder added to one of its fidelities; none outside a session
+session_folders: list[Path]
+	// the folders it writes and is read under in its session: its own folder, the one the project's .context/config.json names for it, else its default, then the folder its fidelities declare their outputs under; none outside a session
 generate_output(): str
 	// instruction-only by default; a practice that owns generation overrides it
 render(format: str, content: RenderContent, source: str | None, previous: str): Rendered
@@ -264,7 +264,7 @@ model_for(target: FormatAdapter, model: ObjectModel): ObjectModel
 
 The one contract every format of every practice meets; each practice's domain root extends it (*StoryMap*,
 *CleanEngineeringModel*, *BoundedContextMap*, *BddModel*, *UxMap*, UX's *ViewFormat*).
-
+------
 ----
 parse(text: TextOrData, file: str = ''): Self
 render(model: ObjectModel, written: Written = Written()): str | dict[str, str]
@@ -282,6 +282,7 @@ draws_links_of(model: ObjectModel): bool
 What an adapter is handed of the file a render writes: previous (its text now, or each file's text by path for a
 format written as several files), folder (where the files it links to are), or None, and held (the model the knowledge
 graph holds of the file, or None).
+------
 ----
 model_written_over(adapter: FormatAdapter): ObjectModel
 	// held, else previous parsed by adapter: an adapter writing over a file keeps what it holds by this, never a
@@ -293,6 +294,7 @@ format, content, source, previous, folder, fidelity, drawn, written_over, held
 	// drawn: the model the session's knowledge graph holds of what is rendered, its parts carrying their links; none
 	// when the graph holds no node of it, or the format draws no link
 	// written_over: the file the render is written over; held: the model the graph holds of it, handed on as Written.held
+------
 ----
 written: Written
 from_files(fidelity, format, paths, source, previous, written_over): RenderRequest
@@ -306,9 +308,14 @@ render(): Rendered
 The content of a render in the format it is written in: format, content; written as those two fields. It says why
 a render that draws links drew none (`unlinked`), and a worker process writes it back with that reason too (`answer`).
 
+## CellsPlaced
+
+What a render of a drawing says of the cells it placed (`Rendered.placed`): each card, bar or lane (*PlacedCell*) with the bar and the lane it stands in, and whether the drawing it was drawn over stood as a layout alone draws it. *DrawnPlaces* (harness/graph) reads it to name each place a person gave that the render did not keep; a practice that says nothing here has no places told.
+
 ## Reshaped (frozen)
 
 text, kept, added, changed, set_apart: int
+------
 ----
 left_to_move: list[str]
 	// each member kept, then how many lines were set apart
@@ -316,6 +323,7 @@ left_to_move: list[str]
 ## ExistingText
 
 ExistingText(text)
+------
 ----
 lines_not_in(text: str): list[str]
 	// the lines a text would lose; every reshaper's lost-line check
@@ -325,6 +333,7 @@ set_apart_below(rendered: str, comment: str): Reshaped
 ## OutlinedMember
 
 OutlinedMember(name, lead, start, end, indent = '')
+------
 ----
 lead_of(lines, start, indent, marks, floor = 0): int
 	// a module function of practice_formats.py, not an operation: the first comment or decorator line written directly above start
@@ -341,8 +350,11 @@ FidelityGuidance(name, stage)
 ------
 name: str
 stage: str
-default_format: Format
-	// setting it sets format when no format has been chosen yet
+current: str
+	// the format group its nodes are read from and written to (CDR 0006); read, it sets format to own_format when no
+	// format has been chosen yet
+own_format: Format
+	// the first format of its current group its outputs name, else the first format it writes
 outputs: dict[str, str | list[str]]
 	// each format this fidelity writes, with its file, pattern, or folder
 format: Format
@@ -383,11 +395,6 @@ examples: str
 	-> practice_guidance.scope_at(self)
 markdown_scope: MarkdownScope
 	// its practice's scope at this fidelity, read within ("Fidelities", name)
-----
-published_name(tool: AgentTool): str
-	// its own instructions under its slug alone when a practice holds it
-installed_as(tool: AgentTool): InstalledName
-	// its practice's install folder, named after its kebab slug
 checked_rule_collections: list[RulesCollection]
 	// the practice's shared rules, then its own, then each supplement's rules for this fidelity
 	-> PracticeSupplement.rules_for
@@ -396,6 +403,10 @@ every_rule: list[Rule]
 declared: DeclaredOutputs
 	// the files its outputs declare, made again whenever its outputs change
 ----
+published_name(tool: AgentTool): str
+	// its own instructions under its slug alone when a practice holds it
+installed_as(tool: AgentTool): InstalledName
+	// its practice's install folder, named after its kebab slug
 generate_output(): str
 	// the practice's generate_output recipe, expanded
 render(format: str, content: RenderContent, source: str | None): Rendered
@@ -428,6 +439,7 @@ placement: RenderPlacement
 ## DeclaredFile
 
 DeclaredFile(declared: str)
+------
 ----
 pattern, glob, names_one_path, is_named, parts_of(path), named_with(parts), start_of(path)
 fixed_folder: str
@@ -445,6 +457,7 @@ written a file in the session stays the session's (`WrittenOutput.saved_beside`)
 at its banners stays in the Render action.
 
 RenderPlacement(declared: DeclaredOutputs)
+------
 ----
 owns(first, source): bool
 name_beside(first, source, format): str
@@ -464,6 +477,7 @@ place_for_scope(scope, format): RenderPlace | None
 ## RenderPlace (frozen)
 
 path: str, from_root: bool
+------
 ----
 under(root: Path): Path
 
@@ -701,6 +715,7 @@ references: tuple[str, ...]
 	// the schema types the value names, when it names only types
 is_required: bool
 	// not optional, naming only types, and not the belongsTo back-edge
++ leads_to_one: bool
 
 ## load_document
 

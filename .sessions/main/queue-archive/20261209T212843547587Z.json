@@ -1,0 +1,146 @@
+{
+  "chat": "f2739acd-8730-460a-83fe-abc07a4b4e9b",
+  "taken_off": "2026-12-09T21:28:43.547587+00:00",
+  "prompts": [
+    {
+      "id": "2df588b44564",
+      "text": "Robot instructions is the last icon on the band's button row: it opens global, project and session buttons beside it, each opening its file in the CDD file viewer, and a refresh that joins the robots' brief again; global lives in the deployed CDD and an install keeps the person's edits unless told to replace them",
+      "steps": [
+        {
+          "text": "Find how to open a level's file; overlay cdd_claude_mod. Found: the CDD file viewer is chat.send(kind open_file, text=path), which the chat-ui mod opens in the Files app (openFileInViewer); FileManager.read takes a whole path but refuses one outside the session's roots (PathOutsideRootsError), so a file outside the project's roots does not open",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown, by hand in .context/story-map-hand-edits.md: rewritten to the person's layout (97057f70b, ea8c9d932)",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: generate stories-acceptance-tests, then clean-engineering-code, in code. Done in ea8c9d932: RobotBriefView last on the button row (queue-buttons), levels beside it as buttons calling chat.send open_file, refresh calls robot-brief.join; boxes, robot-brief.edit, save and the two errors deleted; global kept at tools/prompt_queue/hooks/queue/global-robot-brief.md beside the standing rules",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test (374 pass) and validate (passed), robot_brief_spec (16 pass), committed and pushed ea8c9d932",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] The person's layout: Robot instructions last on the button row, levels beside it open each file in the CDD file viewer, refresh rejoins the brief, no boxes; global where CDD is deployed",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Installer keeps an existing global robot instructions file as the person edited it; replaces it only with an explicit option. Test first (install over an edited file keeps it; with the option it is replaced). Another chat has uncommitted hunks in harness/installation/files.py, files_spec.py, installer_heavy_spec.py: stage only own hunks",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Mostly right: the row order, each level opening its file through chat.send open_file, a level kept nowhere opening nothing, refresh only while open, the edit code fully removed, and the install option passed through every caller; scenarios match. Problems: runtime_build.keep_edits_from (82-93) lets the person's edit overwrite a shipped markdown file the new commit also changed, with no warning or test; the global level's keep and replace scenarios are proven only on a generic instructions.md, not on global-robot-brief.md. (The old ~/.cdd/robot-brief.md never existed, so no migration is needed.) Fix cards queued on Sparky.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "aa5384c28abc",
+      "text": "The global robot instructions themselves are proven kept by an install and replaced when told: a spec on global-robot-brief.md, not only a generic instructions.md (review of 2df588b44564)",
+      "steps": [
+        {
+          "text": "Examples on tools/prompt_queue/hooks/queue/global-robot-brief.md: heavy, cdd_home_pin_heavy_spec.py copies the real file into the throwaway checkout, edits it in the served build, update() keeps it, update(keeps_edits=False) gives the shipped text; unit, runtime_build_spec.py keeps it when the commit left it and reports a clash when the commit changed it (failed first on the missing KeptEdits)",
+          "state": "done"
+        },
+        {
+          "text": "Committed with card 44e3d7e6edc9 in 1b9654f0c and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "a8e725c827e6",
+      "text": "Opening a robot instructions level whose file does not exist yet creates it first, for every level: the Files app no longer fails with NamedPathNotFoundError on the project's .cdd/robot-brief.md",
+      "steps": [
+        {
+          "text": "Reproduce; overlay cdd_claude_mod. Found: robot-brief.show_whole answered global C:\\dev\\abd-context-driven-delivery\\tools\\prompt_queue\\hooks\\queue\\global-robot-brief.md (the server runs the checkout, not the ~/.cdd link), project .cdd\\robot-brief.md (not there: NamedPathNotFoundError), session .sessions\\main\\robot-brief.md (not there). session.file on the global path answered text '': global-robot-brief.md was committed empty (0 bytes), so the viewer opened a blank file. The band sent chat.send open_file itself, so no refusal reached the band",
+          "state": "done"
+        },
+        {
+          "text": "Tests first, then code (418de0b2a): robot-brief.open(level) is the band's one call for a level press: creates a missing file from the level's template (heading + what it holds), reads it through the session's files so a refusal (PathOutsideRootsError) shows on the band, then sends open_file; a level kept nowhere refused (BriefLevelKeptNowhere); join leaves out a template-only level",
+          "state": "done"
+        },
+        {
+          "text": "robot_brief_spec (27 pass), runtime_build_spec pass, plugin test 375 pass, validate passed; committed and pushed 418de0b2a. Live server needs cdd.restart and the band /reload-plugins for robot-brief.open (lead)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Global level shows nothing: cause was the empty committed file; refusals now show on the band through robot-brief.open",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Global moved to <CDD root>/.cdd/global-robot-brief.md (CDD_ROOT from harness/installation/project_guidelines.py), a name of its own beside this repo's project level .cdd/robot-brief.md, old file removed with no fallback; it is tracked markdown, so the pin carry-over keeps the person's edits unless --replace-edited-instructions; heavy and unit pin specs point at it",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "7b4f12cda76f",
+      "text": "Every robot reads all the instruction levels with its brief: check the brief the hand-out names joins the standing rules with the global, project and session files, and prove it from the hand-out's own words",
+      "steps": [
+        {
+          "text": "Checked: the hand-out (prompt-queue.ts handOutOf) calls robot-brief.join every hand-out and names the joined file in the chat's folder, which holds the standing rules then the global, project and session files under their headings, so a robot started reads every level. Short of the ask: the hand-out line called it only 'standing rules', and a running robot handed its next card by SendMessage was never told to read the brief again, so it missed a level edited since it started",
+          "state": "done"
+        },
+        {
+          "text": "Tests first (register.test.tsx, 2 failed then passed): the hand-out line says the brief holds the standing rules then the person's global, project and session instructions; 'Hand a running robot its card' tells it to read the brief again first at the joined path; queue-instructions.md and its fixture, robot.md and researcher.md say the brief holds the levels",
+          "state": "done"
+        },
+        {
+          "text": "plugin test 377 pass, prompt_queue_spec 321 pass, robot_agents_spec 10 pass; committed and pushed 1898e78a8",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "cd7ea4a045a5",
+      "text": "The lead fills the robot instructions as it works: when it sets up the queue (cards, robots, themes) or changes the plan, it writes what robots must follow into the right level's file (global, project or session), so the next robot reads it with its brief",
+      "steps": [
+        {
+          "text": "Rule written as a bullet of the Robot grouping rules (sent in every sub-agent mode note) in queue-instructions.md and its fixture copy: as the lead sets up cards, robots and themes or changes the plan, it writes each rule robots must follow, with its reason, into the file robot-brief.show_whole names for its level: global (CDD instructions and gotchas), project (this repository), session (this run); never what the standing rules already say",
+          "state": "done"
+        },
+        {
+          "text": "Test first in register.test.tsx (failed, then passed); plugin test 378 pass, prompt_queue_spec 321 pass; committed and pushed 35231011c",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "39f8b393faf3",
+      "text": "A collapsed robot's line in the band says when it waits on the person: in place of its n/n count it reads 'please review' when a card waits on a review summary tick, and 'decision required' when one waits on a question, so the person sees at a glance which robot needs them",
+      "steps": [
+        {
+          "text": "Find where the collapsed robot line draws its n/n count and what the queue answers about each card's wait (waits_on_person, waiting_decisions, the review summary step); overlay cdd_claude_mod. Found: queue-view.tsx AgentRobotView draws `progress` (done/all + robotStateOf) as the agent-progress button; Python ItemSteps knows is_at_human_step, awaits_review_tick, decision_steps_not_done, Item its [decision required] mark",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown through the story tools (stories-scenarios), under Collapse Robot Queue in story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md: 'Say a collapsed robot needs a decision in place of its count', 'Say a collapsed robot needs a review in place of its count', and the existing 'Show how many of a collapsed robot's items are done' for neither. BLOCKED: story.new_scenario (read_path queue-prompts-for-later/share-queue-among-robots/collapse-robot-queue) answered still_running for over 20 minutes and wrote nothing; reported to the lead, not written by hand",
+          "state": "pending"
+        },
+        {
+          "text": "Tests failing first, then code (ee1d85aa8): prompt_queue_spec 'the person looks over the robots for one that needs them' (8 examples, failed on the missing robots_asking) then Item.asks_person ('decision required' when marked [decision required] or the pointer stands on a [human review] step, a question not reached yet asks nothing; 'please review' when only a [review summary] is unticked), Bot.asks_person (decision outranks review), data field Queue.robots_asking {bot: ask}; band: QueueState.robotsAsking, AgentRobotView draws the ask bold in LOOK.human in place of n/n, pressing it opens the queue (3 register.test.tsx tests, 2 failed first); themeOf generalised to byRobotName",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test 381 pass, validate passed, prompt_queue_spec 329 pass; committed own hunks and pushed ee1d85aa8. Live: lead's cdd.restart and /reload-plugins",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    }
+  ]
+}
