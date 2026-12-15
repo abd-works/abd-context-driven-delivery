@@ -231,7 +231,7 @@ describe('the fidelities in the guidance panel, at the Specification stage with 
     server.afterSelect = selection(42, ON, ['Story map'], ['Discovery', 'Specification']);
     await openPage();
     const storyMap = await screen.findByRole('button', { name: 'Stories Story map' });
-    expect(storyMap.title).toBe('Stories Story map: press to select it and its stage');
+    expect(storyMap.title).toBe('Stories Story map, Discovery: press to select it and its stage');
     await userEvent.click(storyMap);
     await waitFor(() => expect([pressed('Stages'), pressed('Fidelities')]).toEqual([['⌕Discovery', '▤Specification'], ['Story map']]));
   });
