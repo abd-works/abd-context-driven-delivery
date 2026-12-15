@@ -9,13 +9,13 @@ section: body
 
 Map: [story-map.md](../../../../.context/story-map.md#e-show-every-ui-as-a-pane). Model: [panes-model.md](../../../../harness/panes/.context/panes-model.md), [guidance-panel-model.md](../../../../space/guidance_panel/.context/guidance-panel-model.md), [ux-model.md](../../../../cdd_guidance/practices/ux/.context/ux-model.md).
 
-Each UI is a pane below the guidance panel, housed in its own app and drawn without the top bar it shows when it is opened on its own: the session picker and the filters the panel now draws once for every pane. The chat bar stays in Claude Code and shows the panel's choices in its own bar.
+Each UI is a pane below the guidance panel, drawn from its own folder of the one master app without the top bar it showed when it was an app of its own: the session picker and the filters the panel now draws once for every pane. The chat bar stays in Claude Code and shows the panel's choices in its own bar.
 
 ### Domain terms
 
 - [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage): the one page the CDD UIs open in, the guidance panel's pane across the top and every other UI a pane below it.
 - [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel): the pane across the top that holds the session, the guidance selection, the panes' switches, the chat, the apps and the version.
-- [pane](../../../../harness/panes/.context/panes-model.md#pane): one UI under the panel, housed in its own app: the board, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app, the Story Explorer or the UX Mockup.
+- [pane](../../../../harness/panes/.context/panes-model.md#pane): one UI under the panel, drawn from its own folder of the one master app: the board, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app, the Story Explorer or the UX Mockup.
 - [session](../../../../space/session/.context/session-model.md#session): the work the page shows; its version moves at every change to what the panes show, the one notice every pane follows.
 - [format group](../../../../space/guidance_panel/.context/guidance-panel-model.md#formatgroupview): one group of formats the panel's format chips choose, such as markdown or code.
 - [Story Explorer pane](../../../../space/guidance_panel/.context/guidance-panel-model.md#storyexplorerpane): the wrapper that makes the story explorer the canvas renders a pane, keeping its selection on the session and moving it to what the parent selected.
@@ -28,6 +28,7 @@ Each UI is a pane below the guidance panel, housed in its own app and drawn with
 | Source | Note |
 |--------|------|
 | `.context/story-map.md`, (E) Show Every UI As A Pane, the person, 2026-12-07 | Each UI is a pane below the panel, drawn without its own top bar; the chat bar stays in Claude Code and shows the panel's choices in its own bar |
+| The person, 2026-12-14 | One application: the same master app for every UI, with the UIs as different panels in it and a folder for each UI; this replaces "housed in different apps" |
 | `space/guidance_panel/.context/guidance-panel-model.md`, GuidancePanelView, "What each UI removes" | For the board, the chat bar, the File Explorer and Content Viewer, the Knowledge Graph app, the Story UI and the Story Explorer: what each removes from its head and what it keeps for now |
 | `space/guidance_panel/.context/guidance-panel-model.md`, FormatGroupView | Choosing a format group unchooses the others, except while the File Explorer is the parent pane, which takes several formats at once |
 | `space/guidance_panel/.context/guidance-panel-model.md`, StoryExplorerPane, StoryPlace | A step group selected in the explorer is kept on the Session by the steps' identities; a selection moves the explorer by identity through its `go`, never by name |

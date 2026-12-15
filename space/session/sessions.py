@@ -8,9 +8,10 @@ import time
 from functools import cached_property
 from pathlib import Path
 
+from harness.installation.data_class import data_field, language_adapter
 from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileUnreadable
 from harness.agent_tools import agent_tool, agent_toolset
-from harness.agent_tools.agent_tools import tool_subject
+from harness.agent_tools.agent_tools import noSessionLog, tool_subject
 from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.installation.files import command
 from harness.mcp.mcp_annotations import long_call, mcp
@@ -20,7 +21,7 @@ from space.session.files.file_manager import FileManager
 from space.session.fix_sending import BOARD_FILE, FixSending
 from space.session.session_saves import SERVED_SAVES, SessionSaves
 from harness.process.answer_reads import HeldForAnswer, ServedAnswers
-from space.session.open_sessions import OpenSessions
+from space.session.open_sessions import OpenSessions, UnknownSessionError
 from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundError
 from space.session.session_record import SESSION_FILE, SessionFields
 from space.session.branch_owners import BranchOwners, SessionClaims, WithheldBranches
@@ -33,6 +34,9 @@ BACKLOG_FOLDER = "_backlog"
 _SHARED_FOLDER_MARK = "_"
 # How often the held sessions are checked for a graph nobody asks for any more.
 SECONDS_BETWEEN_IDLE_SWEEPS = 60
+
+
+@language_adapter(language="typescript")
 @agent_toolset
 class Sessions:
     """The work sessions of one checkout: open ones in ``.sessions/{name}/``, closed ones in ``.sessions/_complete/``.
@@ -76,6 +80,19 @@ class Sessions:
         main clone, whichever checkout these sessions serve. A ticket's record stays on main, and its worktree's branch
         carries only the work."""
         return self.repo.main_clone.root / SESSIONS_FOLDER
+
+    @property
+    @data_field
+    def names(self) -> list[str]:
+        """The sessions a person can open: main, then the open work sessions in name order."""
+        return [MAIN_SESSION_NAME, *self.listing.open_names()]
+
+    @property
+    @data_field
+    def open_session(self) -> Session:
+        """The session open in this checkout for a call that names no chat, as a page's: the ticket whose own worktree
+        this is, else the one opened here last, else main."""
+        return self.opened.current("")
 
     @property
     def board_file(self) -> Path:
@@ -213,6 +230,29 @@ class Sessions:
         A chat in a ticket's own worktree always opens that ticket's session, whatever name it asks for, because the
         worktree holds only that ticket's work; the answer says so when it asked for another."""
         return self.opened.switch(name, workpath, create, call).instructions
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def show(self) -> Sessions:
+        """The sessions a person can open, by name, and the one open in this checkout, as a page draws them."""
+        return self
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def open(self, name: str, call: ToolCall | None = None) -> Sessions:
+        """Open the session called ``name`` in the page that asks, and answer the sessions of the checkout it works in:
+        its own worktree, else the repository's main clone, where it is open from then on for a call that names no chat.
+        The page names that checkout in every call it makes next, so each of them works on this session. It changes no
+        chat's session: a chat opens one with ``sessions.switch``. A name no open session has is refused, naming those
+        there are."""
+        if name not in self.names:
+            raise UnknownSessionError(name, self.names)
+        worktree = self.held.load(self.folder_of(name)).placed().checkout.own_worktree
+        there = SERVED_SESSIONS.of_project(worktree.root if worktree is not None else self.repo.main_clone.root)
+        there.opened.open(there.held.load(there.folder_of(name)), call.chat_id if call is not None else "")
+        return there
 
 
 class SessionsRead:

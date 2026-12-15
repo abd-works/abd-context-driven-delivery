@@ -1279,7 +1279,7 @@ Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, 
 
 # (E) Interact With Generated Content Using Guidance Panel
 
-The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).
+The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes ... we don't need windows or tabs"). The panel and every UI are one application, the master app, which keeps each UI in a folder of its own (2026-12-14, the person, in place of a separate app for each). It replaces the head each app draws for itself today (2026-12-07).
 
 The panel gathers the operations every UI shared, each written once: choosing the session, filtering every open pane by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and turning the other panes on and off. A choice made in the panel updates what every open pane shows: a change notifies each pane, which reads the state again from CDD, so nothing is sent between panes but the notice (2026-12-07, "messaging across should be a simple notify on change").
 
@@ -1653,7 +1653,7 @@ Every UI is a pane under the guidance panel; the person chooses which panes show
 
 ### (E) Show Every UI As A Pane
 
-Each UI is a pane below the guidance panel, housed in its own app and drawn without its own top bar, the session picker and filters each app shows when it is opened on its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
+Each UI is a pane below the guidance panel and a panel of one application, the master app (`space/guidance_panel/app`), which keeps each UI in a folder of its own (2026-12-14, the person: one application, the same master app for every UI, with the UIs as different panels in it). A pane is drawn without its own top bar, the session picker and filters each UI showed when it was an app of its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
 
 #### (S) Person --> Put Guidance Panel On Chat Bar
 

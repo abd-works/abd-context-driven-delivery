@@ -21,6 +21,10 @@ The work sessions of one checkout: open ones in `.sessions/{name}/`, closed ones
 + << composition >> held: HeldSessions
 + << composition >> answers: ServedAnswers
 + << composition >> file_manager: FileManager
++ names: list[str]
+	// the sessions a person can open: main, then the open work sessions
++ open_session: Session
+	// the one open in this checkout for a call that names no chat, as a page's
 ----
 + of_project(project: Path): Sessions
 	-> CallSessions.of_project
@@ -37,6 +41,11 @@ The work sessions of one checkout: open ones in `.sessions/{name}/`, closed ones
 + switch(name: str = '', workpath: Path | None = None, create: bool = False, call: ToolCall | None = None): str
 	// a name no session has is refused with UnknownSessionError unless create is true
 	-> OpenSessions.switch
++ show(): Sessions
+	// an MCP tool, sessions.show
++ open(name: str, call: ToolCall | None = None): Sessions
+	// an MCP tool, sessions.open: the page's, where switch is the chat's; answers the sessions of the checkout the session called name works in, with it open there
+	-> OpenSessions.open
 ---<<creates>>--> Name
 ---<<calls of_project on>>--> Repo
 ---<<creates>>--> Session
