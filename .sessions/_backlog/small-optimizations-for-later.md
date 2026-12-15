@@ -13,6 +13,9 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 
 **Rare cases of a file edited by hand, to triage later** (the person, 2026-12-15: hand edits are the exception, and AI can repair one)
 - A person's comments on a domain event's properties are erased by domain-event.set_payload, and an event listed with extra words beside its name keeps its old name or consumer after a change. Domain design pushes what already works; what is left stays here.
+- An old draw.io drawing saved over CDD's edits: the edits leave the drawing and nobody is told. The markdown keeps them, and rendering the drawing again should put it right (not run). tools/drawio_viewer/drawio_viewer.py line 160 writes the file without checking whether it changed since it was opened. 115 drawings could meet it; no record of it happening.
+- After a hand save of a code file, domain-class.new_member on its classes is refused until graph.refresh, and the message does not say so.
+- ooad-class.remove through the code file also takes out words a person just wrote in that class, without saying so. No record of it happening.
 
 **Calls over their limit but under 10 seconds** (server log, 2026-12-15)
 - graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
