@@ -40,6 +40,20 @@ class StoryFolders:
             found.update(self._files_below(os.path.normpath(os.path.join(tests, story_path))))
         return sorted(Path(file) for file in found)
 
+    def files_of_epic(self, epic_path: str, held: set[str]) -> list[Path]:
+        """Each file in the folder of the epic at epic_path, and in each folder below it that is no epic of held, the
+        paths of the epics and sub-epics the graph holds, nor below one: the files of the stories directly under the
+        epic, and of the sub-epics under it only story tests give."""
+        found: list[str] = []
+        for tests in self._tests:
+            found += self._files_of_epic(os.path.normpath(os.path.join(tests, epic_path)), epic_path, held)
+        return sorted(Path(file) for file in dict.fromkeys(found))
+
+    def _files_of_epic(self, folder: str, path: str, held: set[str]) -> list[str]:
+        listed = self._listing(folder)
+        below = ((each, f"{path}/{os.path.basename(each)}") for each in listed.folders)
+        return [*listed.files, *(file for each, under in below if under not in held for file in self._files_of_epic(each, under, held))]
+
     def _files_below(self, folder: str) -> list[str]:
         listed = self._listing(folder)
         return [*listed.files, *(file for below in listed.folders for file in self._files_below(below))]

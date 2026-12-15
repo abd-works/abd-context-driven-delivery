@@ -14,6 +14,7 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
+from harness.graph.names_in_text import NameInText
 from harness.graph.practice_reading import PracticeReading, files_read_under
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
@@ -43,6 +44,7 @@ from cdd_guidance.practices.stories.model.realization_links import RealizationLi
 from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
 from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
 from cdd_guidance.practices.stories.model.story_files_behind import StoryFilesBehind
+from cdd_guidance.practices.stories.model.story_tests_off_the_map import StoryTestsOffTheMap, story_names_in
 from cdd_guidance.practices.stories.model.story_part_files import MAP_TYPES, files_read_from
 from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
@@ -478,6 +480,18 @@ class StoriesReading(PracticeReading):
         if node.type != "Story":
             return super().files_behind(node)
         return StoryFilesBehind(self).of(node)
+
+    def files_viewed(self, node: Node, looked_up: dict | None = None) -> list[Path]:
+        """On a graph opened by names, an epic or sub-epic viewed reads too the story tests under its folder that hold a
+        story the map has none of (*StoryTestsOffTheMap*), which show nowhere else until something reads them."""
+        viewed = super().files_viewed(node, looked_up)
+        if node.type not in ("Epic", "SubEpic") or not self.graph.reads.opened_by_names:
+            return viewed
+        return [*viewed, *StoryTestsOffTheMap(self).of(node)]
+
+    def names_found_in(self, file: Path, text: str) -> list[NameInText]:
+        """The stories a story test in code names (``story_names_in``)."""
+        return story_names_in(self._story_files().reader_of(file), text)
 
     def map_folder(self, story: Node) -> Path:
         """The folder of the story map story was read from, whose ``story_tests`` sits in it or beside it, such as a
