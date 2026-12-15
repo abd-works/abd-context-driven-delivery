@@ -52,6 +52,16 @@ class OpenedSections(OpenedModel["StoryMap"]):
             self._refused_off_own_lines(str(refused))
         return self._save_text(owner, self._path, section.text, lambda in_graph: in_graph.section_read_again(owner.read_path, self._practice))
 
+    def _refuse_table_under_no_heading(self, scenario: StoryNode) -> None:
+        """Refuse an edit of the examples of scenario, an outline whose table stands under no Examples heading."""
+        # The markdown section's lines import the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.section_lines import SectionLines, SectionLinesRefused
+
+        try:
+            SectionLines(self._text_of(self._path), self._line_headed(scenario)).refuse_table_under_no_heading()
+        except SectionLinesRefused as refused:
+            self._refused_off_own_lines(str(refused))
+
     def naming_column(self, story: Story, example: str) -> str:
         """The column of story's own Examples table whose cell names example, one its scenarios share; empty when none
         does."""
