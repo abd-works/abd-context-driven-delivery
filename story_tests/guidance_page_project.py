@@ -14,7 +14,6 @@ from harness.agent_tools.agent_tools import ToolsetReference
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import ProjectToolsets
 from space.repo.mock_repo import MockGit
-from space.repo.repo import SERVED_CHECKOUTS
 from space.session.files.working_copy_files import WORKING_COPY_FILES
 from space.session.spec_support.throwaway_project import ThrowawayProject
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
@@ -90,9 +89,7 @@ class GuidancePageProject:
         """What the page open on checkout is answered when it calls tool."""
         served = ProjectToolsets(project=checkout)
         served.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
-        # A page waits a moment for git's answer to be asked again; each ask here is a moment later.
-        with patch("space.session.files.session_files.UNCOMMITTED_KEPT_SECONDS", 0):
-            return json.loads(json.dumps(served.invoke(tool, arguments or {}), default=data_of))
+        return json.loads(json.dumps(served.invoke(tool, arguments or {}), default=data_of))
 
     def epics_shown(self, checkout: Path) -> list[str]:
         """The epics in the Stories tree the Knowledge Graph draws of checkout."""
@@ -109,16 +106,10 @@ class GuidancePageProject:
         """checkout-flow's guidance selection, as a page opened now reads it."""
         return self.ask(self.repository, "session.guidance_selection", {"session": "checkout-flow"})
 
-    def guidance_after(self, drawn: dict) -> dict:
-        """What the page's waiting read answers once checkout-flow's guidance selection is another than drawn."""
-        return self.ask(self.repository, "session.guidance_selection_after", {"session": "checkout-flow", "version": drawn["version"], "changes_mark": drawn["changes_mark"]})
-
     def nodes_drawn(self) -> list[tuple[str, str]]:
         """The type and name of every node the Knowledge Graph app shows of checkout-flow with every row opened: the pane
         sends the graph the filter the selection answers."""
         guidance = self.guidance()
-        if guidance["node_filter"] is None:
-            return []
         wanted = {"practices": [practice["key"] for practice in guidance["practices"] if practice["is_selected"]], **guidance["node_filter"]}
         if not wanted["practices"]:
             return []
@@ -133,25 +124,10 @@ class GuidancePageProject:
         return shown
 
     def files_listed(self) -> list[str]:
-        """The files the File Explorer lists of checkout-flow, by path: the list it asks for, and the files of it that
-        it draws, are those the guidance selection says every pane shows."""
-        files_shown = self.guidance()["files_shown"]
+        """The files the File Explorer lists of checkout-flow, by path."""
         with patch.object(WORKING_COPY_FILES, "tracked_under", self._tracked_under):
-            if files_shown == "all":
-                files = self.ask(self.repository, "session.all_files", {"session": "checkout-flow"})
-            else:
-                files = self.ask(self.repository, "ticket.files_under_workpath", {"ticket": "checkout-flow", "linked": []})
-        return sorted(file["path"] for file in files if file["is_listed"] and (file["is_in_changes"] or files_shown != "changes"))
-
-    def commit(self) -> None:
-        """Every file of abd-cdd in a commit, so nothing has changed since it."""
-        SERVED_CHECKOUTS.at(self.repository).working_tree.commit([str(self.repository)], "Everything so far", untracked=True)
-
-    def write(self, path: str, text: str) -> None:
-        """What a chat writes in abd-cdd."""
-        file = self.repository / path
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(text, encoding="utf-8")
+            files = self.ask(self.repository, "ticket.files_under_workpath", {"ticket": "checkout-flow", "linked": []})
+        return sorted(file["path"] for file in files if file["is_listed"])
 
     def _tracked_under(self, folder: Path) -> list[str]:
         """The files git would list under folder, read from the disk, since git is held in memory here."""
