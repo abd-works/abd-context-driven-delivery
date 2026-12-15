@@ -26,6 +26,7 @@ from mamba import after, before, description, it
 
 from harness.process.launcher import LAUNCHER_ANSWER_SECONDS, LaunchedProcess, OutsideJobLauncher
 from harness.process.process import RunningProcess
+from harness.process.process_priority import ProcessPriority
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 REPO = Path(__file__).resolve().parents[2]
@@ -147,6 +148,7 @@ with description("a background start from a chat's Windows job that refuses brea
             self.job, self.starter, self.answer = _start_from_a_chat_job(self.launcher_folder, self.folder, command)
             self.started = RunningProcess(self.answer.get("pid", 0))
             self.inside_job = self.job.holds(self.started.pid) if self.started.alive else None
+            self.priority = ProcessPriority.of(self.started.pid)
             self.job.close()
             self.starter.wait(_WAIT_SECONDS)
 
@@ -162,6 +164,11 @@ with description("a background start from a chat's Windows job that refuses brea
 
     with it("should start the process outside the chat's job"):
         expect(not self.windows or self.inside_job is False).to(be_true)
+
+    # The cdd server stood still for 81 seconds on 2026-12-15, behind every other program for the processor, disk and memory.
+    with it("should start the process at the priority of a program a person starts"):
+        if self.windows:
+            expect(self.priority).to(equal(ProcessPriority.normal()))
 
     with it("should keep the started process running after the job killed its starter"):
         expect(not self.windows or (self.starter.returncode is not None and self.started.alive)).to(be_true)
