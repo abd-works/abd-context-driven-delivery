@@ -53,6 +53,7 @@ from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .givens_in_code import SaidGiven
 from .code_taken import CodeTaken, code_told
+from .givens_not_run import GivensNotRun
 from .scenario_code_taken import ScenarioCodeTaken
 from .story_calls import says_no_code
 from .story_test_left import StoryTestLeft
@@ -87,7 +88,7 @@ _STEP_NAME_LENGTH = 80
 # The name a change of an outline's row keeps of the scenario a story test ran the row as before the edit.
 _RUN = "run"
 # What a story map says with the answer of one edit alone, each a text its opened story map keeps under the name.
-_TOLD_WITH_ANSWER = ("text_left", "scenarios_left", "code_taken", "code_left")
+_TOLD_WITH_ANSWER = ("text_left", "scenarios_left", "code_taken", "code_left", "givens_not_run")
 # The line of a scenario, in its description or its note, that names the story tests it is tested by, and each file there.
 _TEST_LINE = "Test:"
 _TEST_FILE = re.compile(r"[\w./\\-]+\.\w+")
@@ -374,10 +375,18 @@ class StoryNode(PersistentNode, ABC):
     @property
     def told_with_answer(self) -> dict[str, list[str]]:
         """What the edit left out, or took out, for the person to act on, which its map says (``StoryMap`` ``text_left``,
-        ``scenarios_left``, ``code_taken``, ``code_left``): told for each edit of a batch, which answers the last edit's
+        ``scenarios_left``, ``code_taken``, ``code_left``, ``givens_not_run``): told for each edit of a batch, which answers the last edit's
         node alone."""
         opened = self.story_map.opened
         return {name: [left] for name in _TOLD_WITH_ANSWER if (left := getattr(opened, name))}
+
+    def for_chat(self, call: ToolCall) -> object:
+        """The node the call edited, as every edit sends a chat, with what the edit left out, left as it was, or took
+        out, for the person to act on (``told_with_answer``), which its map alone says: a chat sent the story was never
+        told of it. The map sent whole says it itself."""
+        edited = super().for_chat(call)
+        left = {name: text for name, (text,) in self.told_with_answer.items()}
+        return {**data_of(edited), **left} if left and not isinstance(edited, StoryMap) else edited
 
     @property
     def story_map(self) -> "StoryMap":
@@ -2072,8 +2081,13 @@ class Grounded(CodeHeld):
         shown = next((background for background in self.story_map.opened.grounds_of(self) if background.steps), None)
         if shown is not None:
             raise StoryMapEditRefused(self, "new_background", f"{self.name} already starts from a background called {shown.recorded_name}, and has one at most: add each given to that one with background.new_given")
-        self.story_map.opened.save_section(self, lambda lines: lines.background_put(called, said))
+        self._background_told(self.story_map.opened.save_section(self, lambda lines: lines.background_put(called, said)))
         return self.now()
+
+    def _background_told(self, saved: "StoryMap") -> "StoryMap":
+        """saved, the map an edit of this node's background left, its answer naming the story tests that do not run it."""
+        files = [place.file for _, place in self.story_map.opened.code_places_written(self)]
+        return saved.opened.givens_not_run_told(GivensNotRun(self.persisted_on.file_texts, self._source_root, files)) if files else saved
 
     def background_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Put the background change added first in this node's block in each story test of format
@@ -2327,7 +2341,7 @@ class Background(CodeHeld):
     def _save_in_its_section(self, change: Callable[[Any], None]) -> "StoryMap":
         """Save change, an edit of the lines its scenarios file writes it on (*BackgroundLines*)."""
         owner, opened = self.parent, self.story_map.opened
-        return opened.save_section(owner, lambda lines: change(lines.background_at(opened.line_of_background(self))))
+        return owner._background_told(opened.save_section(owner, lambda lines: change(lines.background_at(opened.line_of_background(self)))))
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the background's edit in the block of its story or scenario in each story test of format: taken out, or
@@ -3865,13 +3879,13 @@ class StoryMap(StoryNode, FormatAdapter):
         them is taken out (``Step.remove``), since it may set up that one; empty on every other answer."""
         return self.opened.code_left
 
-    def for_chat(self, call: ToolCall) -> object:
-        """The node the call edited, as every edit sends a chat, with what the edit left out, left as it was, or took out,
-        for the person to act on (``text_left``, ``scenarios_left``, ``code_taken``, ``code_left``), which only the map
-        says: a chat sent the story alone was never told of it."""
-        edited = super().for_chat(call)
-        left = {name: text for name in _TOLD_WITH_ANSWER if (text := getattr(self, name))}
-        return {**data_of(edited), **left} if left and edited is not self else edited
+    @property
+    @data_field
+    def givens_not_run(self) -> str:
+        """Each story test an edit of a background (``new_background``, ``new_given``, a given's ``rename``, ``remove`` or
+        ``new_continuation``) is written in whose project never runs that background, such as one whose own copy of
+        ``story_test.py`` is older than the template, with what to do about it; empty on every other answer."""
+        return self.opened.givens_not_run
 
     @mcp
     @agent_tool
