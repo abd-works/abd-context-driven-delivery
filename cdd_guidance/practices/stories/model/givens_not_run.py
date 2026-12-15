@@ -3,6 +3,7 @@ answer: such a given can fail and every scenario still passes, so nobody hears o
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator
 
@@ -10,6 +11,7 @@ from harness.graph.file_texts import FileChangedOutside
 
 from cdd_guidance.practices.stories.model.comment_background import CommentBackground
 from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, StoryCall, every_call, story_calls
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM
 from cdd_guidance.practices.stories.model.story_test_copy import TEMPLATE, CopyNotTried, CopyStopped, StoryTestCopy
 from cdd_guidance.practices.stories.model.story_test_trial import TRIED
 
@@ -17,6 +19,8 @@ if TYPE_CHECKING:
     from harness.graph.file_texts import FileTexts
 
 _PYTHON = ".py"
+# The call a browser story test sets each of its tests up in.
+_SET_UP = re.compile(r"\btest\.before(?:Each|All)\(")
 _COPY_AGAIN = f"Copy {TEMPLATE} over it, then put back what the project changed in it"
 _SAID_WITH = {"given": "given", "and": "and_", "but": "but_"}
 
@@ -36,6 +40,9 @@ class GivensNotRun:
     def _said_of(self, file: str) -> Iterator[str]:
         try:
             text = "\n".join(line.rstrip("\r\n") for line in self._texts.of(self._root / file))
+            if SCREEN_SPEC_STEM in file:
+                yield f"{file}: CDD writes no Background in a browser story test: make {_set_up_said(text)} do what the Background says now"
+                return
             calls = story_calls(text, file.endswith(_PYTHON))
         except (CodeNotRead, FileChangedOutside, OSError):
             return
@@ -69,6 +76,12 @@ class GivensNotRun:
                 f"{file}: the givens of {_backgrounds_on([line for at, line in enumerate(lines) if at in left_out])} never run, and one that fails goes unseen: {held}, the project's own copy of story_test.py, "
                 f"passes over them. {_COPY_AGAIN}"
             )
+
+
+def _set_up_said(text: str) -> str:
+    """Where text, a browser story test, sets its tests up."""
+    lines = [str(text.count("\n", 0, call.start()) + 1) for call in _SET_UP.finditer(text)]
+    return f"its set-up on line {' and '.join(lines)}" if lines else "each of its tests"
 
 
 class _StoryTestShape:

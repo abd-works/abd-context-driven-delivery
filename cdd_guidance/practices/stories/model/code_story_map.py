@@ -658,7 +658,8 @@ class EpicFolders:
 
     def read(self, path: str, content: str) -> None:
         """The stories of one story file go on the epic or sub-epic its folders name; a file outside the tests root,
-        or at its top, holds none.
+        or at its top, holds none, and one in a folder of its own name that writes no story and names no epic, such as a
+        person's notes where a story's test is to be, makes none.
 
         A story test that holds one story, in a folder named as the file is, is that story's own file, as the
         acceptance tests fidelity declares it: the folders above the story's are its epic and sub-epics. Any other
@@ -670,6 +671,8 @@ class EpicFolders:
         if not stem_slug:
             return
         story_file = self._map.story_file(path.replace("\\", "/"), content)
+        if not any(story.name for story in story_file.stories) and len(parts) > 2 and parts[-2] == stem_slug and not self._epic_name_in(story_file.text):
+            return
         self._take_stories(self._holder_of(parts, stem_slug, story_file), story_file)
 
     def _holder_of(self, parts: List[str], stem_slug: str, story_file: StoryFile) -> Epic:

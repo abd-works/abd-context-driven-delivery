@@ -11,6 +11,7 @@ from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, every_
 from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOLDER
 from cdd_guidance.practices.stories.model.story_test_kept import StoryTestKept
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
+from cdd_guidance.practices.stories.model.story_test_library import LIBRARY_IMPORT
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
@@ -19,10 +20,11 @@ if TYPE_CHECKING:
 
 class OwnStoryTest:
     """*OwnStoryTest* is the story test story has for itself as adapter, the story map of its code format, writes it.
-    scenarios_file is the scenarios file the story was opened from, named from the source root, whose ``story_tests``
-    the story test goes in; order is where the story comes on the story map (*StoryTree* ``order_of``)."""
+    scenarios_file is the scenarios file the story was opened from, named from root, the source root, whose
+    ``story_tests`` the story test goes in; order is where the story comes on the story map (*StoryTree* ``order_of``)."""
 
-    def __init__(self, adapter: type[CodeStoryMap], story: Story, scenarios_file: str, order: str) -> None:
+    def __init__(self, adapter: type[CodeStoryMap], story: Story, root: Path, scenarios_file: str, order: str) -> None:
+        self._root = root
         self._adapter = adapter
         self._story = story
         self._scenarios_file = scenarios_file
@@ -41,6 +43,7 @@ class OwnStoryTest:
         story.scenarios = [scenario for scenario in story.scenarios if scenario.name not in left]
         epic_folder = f"{root}/{self._story.read_path.rpartition('/')[0]}"
         top = self._story.read_path.partition("/")[0]
+        model.writing.import_library_of(self._root, f"{root}/{self._story.read_path}")
         return model.writing.story_file(StoryFilePlace(story.parent, [story], epic_folder, f"{root}/{top}/examples", self._order), None)
 
     def steps_with_code(self, path: Path, text: str) -> list[str]:
@@ -48,8 +51,7 @@ class OwnStoryTest:
         model = self._adapter()
         stories = model.story_file(path.as_posix(), text).stories
         steps = [step for story in stories for holder in (*story.scenarios, *story.backgrounds) for first in holder.steps for step in (first, *first.ands)]
-        # TypeScript and JavaScript mark a step nobody has written with a comment, which is read as its body.
-        return [step.text for step in steps if not step.body.is_empty and step.body.text.strip() != model.writing.placeholder]
+        return [step.text for step in steps if not step.body.is_empty]
 
     def refuse_lines_lost(self, path: Path, text: str) -> None:
         """Refuse the removal of text, the story test at path (*StoryTestLeft*), when it holds a line a person wrote: one
@@ -63,7 +65,7 @@ class OwnStoryTest:
         made = {line.strip() for line in self.written(set())[1].splitlines()}
         opened = {text.count("\n", 0, call.start) for call in calls}
         written = set(lines_with_code(lines))
-        given_up = [line for at, line in enumerate(lines) if at in opened or line.strip() in made or at not in written]
+        given_up = [line for at, line in enumerate(lines) if at in opened or line.strip() in made or at not in written or LIBRARY_IMPORT.search(line)]
         StoryTestKept(lines, [], is_python).refuse_lost(given_up, [call.said or "" for call in calls if call.verb == "scenario"])
 
     def other_stories(self, path: Path, text: str) -> list[str]:

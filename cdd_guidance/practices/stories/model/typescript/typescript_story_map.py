@@ -12,12 +12,12 @@ from cdd_guidance.practices.stories.model.typescript.nodes import TypeScriptEpic
 
 class TypeScriptStoryWriting(BraceStoryWriting):
     """How TypeScript writes stories: a story file imports the story-test helpers from the step library folder,
-    named from the workspace root (helpers), as a path alias resolves it."""
+    named from the workspace root (helpers), as a path alias resolves it, or as the project's own story tests do."""
 
     file_name_template = "{snake}_story.test.ts"
 
     def story_test_import(self, parent: str) -> str:
-        return f'import {{ background, scenario, story }} from "{self.helpers}";'
+        return f'import {{ background, scenario, story }} from "{self.library_import or self.helpers}";'
 
 
 class TypeScriptStoryMap(ScriptStoryMap):

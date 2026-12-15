@@ -13,6 +13,7 @@ import json
 import re
 import textwrap
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from cdd_guidance.practices.source_code import CodeLanguage, WrittenBlock, WrittenKey
@@ -174,6 +175,10 @@ class StoryWriting:
 
     def __init__(self, language: Optional[CodeLanguage]) -> None:
         self.language = language
+
+    def import_library_of(self, project: Path, folder: str) -> None:
+        """Have a story file written in folder, named from project's root, import the story-test helpers that project
+        keeps; a language whose story files import them by name alone has nothing to find."""
 
     heading_template: List[str] = []
     """The lines that open a new story file, from its epic's `name` and the file's `orders`."""

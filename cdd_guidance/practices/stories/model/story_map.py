@@ -2283,7 +2283,7 @@ class Grounded(CodeHeld):
 
     def _background_told(self, saved: "StoryMap") -> "StoryMap":
         """saved, the map an edit of this node's background left, its answer naming the story tests that do not run it."""
-        files = BackgroundInCode(self).files
+        files = BackgroundInCode(self).files + (self.story_map.opened.browser_tests_of(self) if isinstance(self, Story) else [])
         return saved.opened.givens_not_run_told(GivensNotRun(self.persisted_on.file_texts, self._source_root, files)) if files else saved
 
     def background_written_in_code(self, format: str, change: NodeChange) -> bool:

@@ -17,7 +17,7 @@ from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.old_path_folders import story_tests_beside
-from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOLDER
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, STORY_TESTS_FOLDER
 from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
 if TYPE_CHECKING:
@@ -64,12 +64,38 @@ class StoryNamesInCode:
 
     def named(self, path: str, name: str) -> bool:
         """Name the story at path name in the block of each of its scenarios that names it, each rendered through the
-        format's adapter; whether each was written. A story whose scenarios name it nowhere has nothing to write."""
-        return all([self._scenario_of(block).rendered_on(block.node, block.at, "story_renamed", {"name": name}) for block in self._naming(path)])
+        format's adapter, and in each browser story test's describe that holds them; whether each was written. A story
+        whose scenarios name it nowhere has nothing to write."""
+        return self._named_on_screen(path, name) and all([self._scenario_of(block).rendered_on(block.node, block.at, "story_renamed", {"name": name}) for block in self._naming(path)])
 
     def files_naming(self, path: str) -> list[str]:
         """Each story test, named from the source root, whose scenarios of the story at path name the story."""
         return list(dict.fromkeys(block.file for block in self._naming(path)))
+
+    def _named_on_screen(self, path: str, name: str) -> bool:
+        """Name the story at path name in each browser story test that holds its scenarios; whether each was written."""
+        renamed = {}
+        for file, lines in self._on_screen(path).items():
+            text = "".join(self._graph.file_texts.of(self._root / file))
+            renamed[file] = self._practice.formats.adapter_class(self._format)().story_file(file, text).story_renamed(lines, name)
+        if None in renamed.values():
+            return False
+        for file, text in renamed.items():
+            self._file_written(self._root / file, text)
+        return True
+
+    def browser_tests_of(self, path: str) -> list[str]:
+        """Each browser story test, named from the source root, that holds a scenario of the story at path."""
+        return list(self._on_screen(path))
+
+    def _on_screen(self, path: str) -> dict[str, set[int]]:
+        """Each browser story test that holds scenarios of the story at path, with the line of each. The graph places
+        the scenarios there and not the story, whose describe is the one they stand in."""
+        held: dict[str, set[int]] = {}
+        for block in self._scenario_blocks(path):
+            if SCREEN_SPEC_STEM in block.file:
+                held.setdefault(block.file, set()).add(block.line)
+        return held
 
     def last_naming(self, path: str, but: str) -> list[StoryTestBlock]:
         """The last block in each story test of a scenario of the story at path that names the story itself: what a new
@@ -223,6 +249,7 @@ class StoryNamesInCode:
         is that story's, and so is the story test."""
         in_graph = self._practice.reading.in_graph
         in_code = {node.path for node in in_graph.nodes("Story") if self._format in node.places}
+        in_code |= {node.path.rpartition("/")[0] for node in in_graph.nodes("Scenario") if self._format in node.places and SCREEN_SPEC_STEM in node.places[self._format].file}
         left = [(path, self._now(path)) for path in sorted(in_code) if self._in_markdown(path) is None]
         named = [(path, story, self._files_left(path)) for path, story in left if story is not None]
         return [LeftStoryName(path, story, files) for path, story, files in named if files]
@@ -231,7 +258,7 @@ class StoryNamesInCode:
         """Each story test, named from the source root, that names the story at path: in the story's own block, or in
         the block of one of its scenarios."""
         own = [place.file for _, place in self._own_blocks(path)]
-        return tuple(dict.fromkeys([*own, *self.files_naming(path)]))
+        return tuple(dict.fromkeys([*own, *self.files_naming(path), *self.browser_tests_of(path)]))
 
     def _own_blocks(self, path: str) -> list[tuple[Node, Location]]:
         """The story at path beside each place a story test writes a block of it at: where the graph places it, and each
@@ -261,13 +288,15 @@ class StoryNamesInCode:
 
     def _naming(self, path: str) -> list[StoryTestBlock]:
         """The block of each scenario directly under the story at path, in each story test, that names the story."""
-        in_graph = self._practice.reading.in_graph
-        texts = self._graph.file_texts
+        return [block for block in self._scenario_blocks(path) if self._written(self._scenario_of(block), block.node).story_named_in(block.text)]
+
+    def _scenario_blocks(self, path: str) -> list[StoryTestBlock]:
+        """The block of each scenario directly under the story at path, in each story test."""
+        in_graph, texts = self._practice.reading.in_graph, self._graph.file_texts
         scenarios = [node for node in in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == path]
         placed = [node for node in scenarios if node.places.get(self._format) is not None and node.places[self._format].line]
         again = [(node, place.file) for node in scenarios for place in self._practice.reading.written_again_at(node, self._format)]
-        blocks = [*(StoryTestBlock(node, texts, self._format, self._writing) for node in placed), *(StoryTestBlock(node, texts, self._format, self._writing, again_in=file) for node, file in again)]
-        return [block for block in blocks if self._written(self._scenario_of(block), block.node).story_named_in(block.text)]
+        return [*(StoryTestBlock(node, texts, self._format, self._writing) for node in placed), *(StoryTestBlock(node, texts, self._format, self._writing, again_in=file) for node, file in again)]
 
     def _scenario_of(self, block: StoryTestBlock) -> Scenario:
         """The scenario block writes, as the story map's kind of node, which renders its edits."""

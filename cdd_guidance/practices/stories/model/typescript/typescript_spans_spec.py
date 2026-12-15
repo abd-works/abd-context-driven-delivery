@@ -163,7 +163,7 @@ with description("the block a TypeScript story test writes a node as, rendered t
             Scenario("Add two books").rendered_on(node, node.places["typescript"], "step_put", {"step": Step("the cart holds both", StepType.THEN)})
 
         with it("should put the step's call in after its last step, one level in"):
-            put = ["    then('the cart holds both', () => {\n", "      // TODO: implement step\n", "    });\n"]
+            put = ["    then('the cart holds both', () => {\n", "      throw new Error(\"not implemented\");\n", "    });\n"]
             taken = LINES[18].replace("({ when })", "({ when, then })")
             expect(self.written()).to(equal("".join([*LINES[:18], taken, *LINES[19:22], *put, *LINES[22:]])))
 
@@ -176,7 +176,7 @@ with description("the block a TypeScript story test writes a node as, rendered t
             Scenario("Add one book").rendered_on(node, node.places["typescript"], "step_put", {"step": chained, "after": 6})
 
         with it("should end the chain on the new step's call, the closing before it no longer ending the statement"):
-            put = ["      .and('the cart is light', () => {\n", "        // TODO: implement step\n", "      });\n"]
+            put = ["      .and('the cart is light', () => {\n", "        throw new Error(\"not implemented\");\n", "      });\n"]
             expect(self.written()).to(equal("".join([*LINES[:15], "    })\n", *put, *LINES[16:]])))
 
     with context("of a story, rendered with a scenario put in"):

@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from pathlib import Path
 
+from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.markdown.format import Format
 from cdd_guidance.practices.stories.model.declared_names import BraceDeclaredNames
 from cdd_guidance.practices.stories.model.story_test_blocks import BraceBlock, depth_of, inside_long_texts
@@ -200,6 +201,13 @@ class BraceCodeLines(StoryTestLines):
     taken out as the edit says."""
 
     declared_names = BraceDeclaredNames
+
+    def _edited_on_screen(self, read: "BraceCodeLines", operation: str, arguments: Dict[str, Any]) -> None:
+        """Make operation's edit on read, read from a browser story test (*ScreenSpanAsRead*), which takes what renames,
+        moves or takes out; what puts something in is refused."""
+        if not read.span_as_read.edited(operation, arguments):
+            raise OwnLinesNotWritten(self, operation)
+
     # The block its span is: a call down to the line that closes it.
     block_class = BraceBlock
 

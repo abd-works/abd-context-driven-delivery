@@ -11,9 +11,11 @@ from cdd_guidance.practices.source_code import CodeLanguage
 from cdd_guidance.practices.stories.model.brace_spans import BraceCodeLines, BraceSpanAsRead, call_opened
 from cdd_guidance.practices.stories.model.brace_story_file import BraceStoryFile
 from cdd_guidance.practices.stories.model.code_story_map import CodeScenario, CodeStory, CodeStoryMap, StorySyntax, unescaped
+from cdd_guidance.practices.stories.model.screen_spec_spans import NAMED_CALL, STEP_CALL, ScreenSpanAsRead
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType, Story, actors_in
 from cdd_guidance.practices.stories.model.story_test_blocks import BraceBlockWithComments
+from cdd_guidance.practices.stories.model.story_test_library import StoryTestLibrary
 from cdd_guidance.practices.stories.model.story_test_spans import EXAMPLES_SAID
 from cdd_guidance.practices.stories.model.story_writing import StepClause, StoryFilePlace, StoryWriting, actor_lines, background_examples_line, example_names_of, scenario_examples_lines, story_description, story_notes_lines
 
@@ -107,6 +109,8 @@ class BraceSyntax(StorySyntax):
 _SYNTAX = BraceSyntax()
 # The step a brace-language step call opens, by the call's verb.
 _STEP_CALLS = {"given": ("Given", StepType.GIVEN), "when": ("When", StepType.WHEN), "then": ("Then", StepType.THEN), "but": ("But", StepType.THEN), ".and": ("And", StepType.THEN), ".but": ("But", StepType.THEN)}
+# The step a browser story test's call opens, by the first of its words.
+_STEPS_ON_SCREEN = {"given": StepType.GIVEN, "when": StepType.WHEN, "then": StepType.THEN, "and": StepType.THEN, "but": StepType.THEN}
 # A line of a story's doc comment that names the actor the story points from, and what comes before the name.
 _ACTOR_SAID = re.compile(r"^(?P<lead>\s*\*\s*)Actor:\s")
 
@@ -122,21 +126,35 @@ class BraceStep(BraceCodeLines, Step):
         opening = 1 if len(lines) > 1 and lines[1].strip().startswith(".") else 0
         found = call_opened(_SYNTAX.step_call, lines[opening:]) if lines else None
         if found is None or found.group("kw").lower() not in _STEP_CALLS:
-            return None
+            return self._read_on_screen(lines, writing)
         keyword, step_type = _STEP_CALLS[found.group("kw").lower()]
         read = type(self)(unescaped(found.group("text")), step_type)
         read.keyword = keyword
         read.span_as_read = BraceSpanAsRead.from_lines(lines, writing, opening)
         return read
 
+    def _read_on_screen(self, lines: List[str], writing: Any) -> Optional["BraceStep"]:
+        """The step a browser story test's call opens, its words beginning with its keyword; none for any other."""
+        span = ScreenSpanAsRead.opening_in(lines, writing, STEP_CALL, NAMED_CALL)
+        keyword, _, text = span.words.strip().partition(" ") if span is not None else ("", "", "")
+        if keyword.lower() not in _STEPS_ON_SCREEN:
+            return None
+        read = type(self)(text.strip(), _STEPS_ON_SCREEN[keyword.lower()])
+        read.keyword, read.span_as_read = keyword, span
+        return read
+
     def span_render(self, read: "BraceStep") -> List[str]:
         """Its span as read, its call's words as the writing writes the step."""
         span = read.span_as_read
+        if isinstance(span, ScreenSpanAsRead):
+            return span.rendered
         return span.edit_rendered(span.call_rendered(_SYNTAX.step_call, span.writing.step_block(read, "")[0]))
 
     def span_edited(self, read: "BraceStep", operation: str, arguments: Dict[str, Any]) -> None:
         """Make operation's edit on read: what it says and its keyword, which must keep it chained or not as it was; or
         its statement taken out, or its chained call out of the chain."""
+        if isinstance(read.span_as_read, ScreenSpanAsRead):
+            return self._edited_on_screen(read, operation, arguments)
         chained = read.continuation
         if operation == "step_said":
             read.keyword, read.text = arguments["keyword"], arguments["text"]
@@ -168,10 +186,19 @@ class BraceScenario(BraceCodeLines, CodeScenario):
         writing = adapter().writing
         found = call_opened(_SYNTAX.scenario_pattern, lines) if lines else None
         if found is None:
-            return None
+            return self._read_on_screen(lines, writing)
         read = type(self)(unescaped(found.group("name")))
         read.take_example_rows("\n".join(lines))
         read.span_as_read = BraceSpanAsRead.from_lines(lines, writing, 0, EXAMPLES_SAID, range(1, len(lines)))
+        return read
+
+    def _read_on_screen(self, lines: List[str], writing: Any) -> Optional["BraceScenario"]:
+        """The scenario a browser story test's call opens; none for any other."""
+        span = ScreenSpanAsRead.opening_in(lines, writing, NAMED_CALL)
+        if span is None:
+            return None
+        read = type(self)(span.words)
+        read.span_as_read = span
         return read
 
     def span_render(self, read: "BraceScenario") -> List[str]:
@@ -179,6 +206,8 @@ class BraceScenario(BraceCodeLines, CodeScenario):
         examples on as the writing writes its examples, put in first in its callback when none was found, and what the
         edit puts in, moves or takes out."""
         span = read.span_as_read
+        if isinstance(span, ScreenSpanAsRead):
+            return span.rendered
         lines = span.call_rendered(_SYNTAX.scenario_pattern, span.writing.scenario_block(read, "")[0])
         return span.edit_rendered(span.marked_rendered(lines, scenario_examples_lines(read), span.opened))
 
@@ -187,6 +216,8 @@ class BraceScenario(BraceCodeLines, CodeScenario):
         a step put in after the part that holds after, else after its last step, or chained onto the statement that
         holds after; its parts moved; or its block taken out."""
         span = read.span_as_read
+        if isinstance(span, ScreenSpanAsRead):
+            return self._edited_on_screen(read, operation, arguments)
         if operation == "rename":
             read.name = arguments["name"]
         elif operation == "examples_written":
@@ -274,7 +305,6 @@ class BraceStoryWriting(StoryWriting):
     statement_end = ";"
     story_closing = ["});"]
     no_scenarios = ["  // TODO: add main-flow scenario"]
-    placeholder = "// TODO: implement step"
     scenario_opening = "{indent}scenario({name}, ({{ given, when, then }}) => {{"
     scenario_closing = "{indent}}});"
     step_opening = "{indent}{verb}({text}, {callback}"
@@ -286,9 +316,15 @@ class BraceStoryWriting(StoryWriting):
     chains_repeated_phase = True
 
     def __init__(self, language: CodeLanguage, helpers: str) -> None:
-        """helpers is the step library a story file imports, named from the workspace root without its extension."""
+        """helpers is the step library a story file imports, named from the workspace root without its extension;
+        library_import is how a story file of a project that holds its own is to import that one, once known."""
         super().__init__(language)
+        self.placeholder = language.unfinished
         self.helpers = helpers
+        self.library_import = ""
+
+    def import_library_of(self, project: Path, folder: str) -> None:
+        self.library_import = StoryTestLibrary(project, Path(self.file_name_template).suffix).imported_from(folder)
 
     def file_header(self, place: StoryFilePlace) -> List[str]:
         names = example_names_of(place.stories)
