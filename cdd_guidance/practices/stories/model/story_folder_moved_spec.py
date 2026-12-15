@@ -36,7 +36,7 @@ with description("story files moved to the folder an epic's new path names"):
 
     with context("moved one level deeper, under another epic's sub-epic"):
         with before.each:
-            self.moved = StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/basket/fill-cart", ".md", FileTexts())
+            self.moved = StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/basket/fill-cart", FileTexts())
             self.pairs = self.moved.moved()
 
         with it("should rewrite each relative link to reach from the new folder what it reached from the old one"):
@@ -60,7 +60,7 @@ with description("story files moved to the folder an epic's new path names"):
 
     with context("moved to a folder of the same depth"):
         with before.each:
-            self.moved = StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/fill-cart", ".md", FileTexts())
+            self.moved = StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/fill-cart", FileTexts())
             self.moved.moved()
 
         with it("should rewrite only the link that reached another sub-epic's folder"):
@@ -70,7 +70,7 @@ with description("story files moved to the folder an epic's new path names"):
         with before.each:
             self.test = 'import { scenario, story } from "../../story-test";\nimport { cart } from "./cart-examples";\nimport { pay } from "../pay/pay-steps";\n'
             (self.story_tests / "sell/fill-cart/fill_cart_story.test.ts").write_text(self.test, encoding="utf-8")
-            StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/basket/fill-cart", ".ts", FileTexts()).moved()
+            StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/basket/fill-cart", FileTexts()).moved()
 
         with it("should import each module by a path reaching it from the new folder, one the move took beside it as it was"):
             expect((self.story_tests / "shop/basket/fill-cart/fill_cart_story.test.ts").read_text(encoding="utf-8")).to(equal(self.test.replace(
@@ -85,7 +85,7 @@ with description("story files moved to the folder an epic's new path names"):
 
         with context("that the move took to the new folder"):
             with before.each:
-                StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/basket/fill-cart", ".md", FileTexts()).moved()
+                StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/basket/fill-cart", FileTexts()).moved()
                 self.text, self.rewritten = links_to_moved_files(self.links, self.map_folder, self.story_tests / "sell/fill-cart", self.story_tests / "shop/basket/fill-cart")
 
             with it("should lead each link to a moved file to its new place, its anchor kept"):
