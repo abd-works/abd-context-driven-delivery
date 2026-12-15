@@ -369,7 +369,7 @@ describe('List Every File In Session Folders', () => {
     const page = new FilesPage(new FakeFilesServer(), linkTo('release-2', LINK))
     openedInPanel(page)()
     await settled()
-    page.showScope('everything')
+    page.showScope('all')
     await settled()
     return page
   }
@@ -394,7 +394,7 @@ describe('List Every File In Session Folders', () => {
       const stop = openedInPanel(page)
       const view = render(createElement(FileExplorerPane, { page, look: LOOK }))
       await settled()
-      page.showScope('everything')
+      page.showScope('all')
       page.fileBar.show('list')
       await settled()
       const drawn = [...view.container.querySelectorAll('button.file-entry')].map(entry => entry.getAttribute('title'))
@@ -407,7 +407,7 @@ describe('List Every File In Session Folders', () => {
   describe('that the Person leaves for All session files', () => {
     it('should list again only the files the selection lists', async () => {
       const page = await everything()
-      page.showScope('all')
+      page.showScope('session')
       await settled()
       expect(page.fileBar.entries.map(entry => entry.path)).toEqual(['.context/story-map.md', 'docs/notes.md'])
     })

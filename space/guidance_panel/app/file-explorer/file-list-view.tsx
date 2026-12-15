@@ -80,11 +80,11 @@ function PublishedFileView({ page, entry, published }: { page: FilesPage; entry:
 export function FileListView({ page }: { page: FilesPage }) {
   const state = useFilesState(page)
   // All files is a read of its own, quicker than working out which files the selection lists, so it waits for no other.
-  if (state.isListing && state.scope !== 'everything') return <p className="files-note">Reading the files…</p>
+  if (state.isListing && state.scope !== 'all') return <p className="files-note">Reading the files…</p>
   // The graph view shows its own read, its step and any failure, so a list still being filtered never stands in its place.
   if (state.filtering && state.fileBar.view !== 'graph') return <p className="files-note files-filtering" role="status">Filtering by {state.filtering}…</p>
   // All files lists the session's folders whatever the selection lists, so a selection of no file hides none of them.
-  if (state.scope !== 'everything' && !state.entries.length) return <p className="files-note">{page.emptyReason}</p>
+  if (state.scope !== 'all' && !state.entries.length) return <p className="files-note">{page.emptyReason}</p>
   if (state.fileBar.view === 'graph') return <FilesGraphView page={page} />
   if (page.fileBar.isReadingEveryFile) return <p className="files-note" role="status">Reading every file in the session's folders…</p>
   if (!page.fileBar.entries.length) return <p className="files-note">The branch changed none of these files.</p>

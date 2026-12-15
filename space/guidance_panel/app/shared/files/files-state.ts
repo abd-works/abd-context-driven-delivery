@@ -38,8 +38,10 @@ export type FilesGraphState = {
 
 export const NO_GRAPH: FilesGraphState = { trees: null, readFor: '', branches: {}, openNodes: [], selected: [], log: [], isReading: false, problem: '' }
 
-// Which files the page lists: every file in the session's folders, every file the selection lists, or the session's own work.
-export type FilesScope = 'everything' | 'all' | 'session'
+// Which files the page lists, as the session's guidance selection keeps it (files_shown) for every pane: all, every file
+// in the session's folders; session, every file of the stages, practices and formats on; changes, those changed since
+// the last commit.
+export type FilesScope = GuidanceSelectionData['files_shown']
 
 // What the page draws: the session's practices with their toggles, the files its link names, the one open, and what went wrong. The open file is the session's
 // answer itself (text, comments, folds, violations, changes), never a copy kept beside it.
@@ -112,7 +114,7 @@ export const FILE_BAR_WIDTH = { narrowest: 160, usual: 288, widest: 900 }
 export const NO_FILES: FilesState = {
   guidance: null,
   place: '',
-  scope: 'all',
+  scope: 'session',
   everyFile: null,
   violations: null,
   workpathFiles: null,

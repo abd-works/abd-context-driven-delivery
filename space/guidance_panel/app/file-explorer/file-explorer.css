@@ -68,10 +68,6 @@
 .files-ui a.file-entry.is-published { display: block; color: var(--select); text-decoration: none; padding: 2px var(--space-xs); }
 .files-ui a.file-entry.is-published:hover { text-decoration: underline; }
 .files-ui .reads-toggles { display: flex; gap: var(--space-2xs); align-self: center; }
-.files-ui .scope-toggles { display: flex; gap: var(--space-2xs); align-self: center; margin-left: auto; }
-.files-ui .scope-count { font-size: 0.65em; margin-left: 1px; }
-.files-ui .scope-toggle { white-space: nowrap; padding: 1px 8px; border-radius: var(--radius-sm); color: var(--accent); border-color: var(--border); }
-.files-ui .scope-toggle.is-shown { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* A node's rules in the graph view, marked as the Graph app marks them: passing, broken, or left to the agent's
    judgement; a node that breaks one of them is marked in the tree. */
 .files-ui .graph-tree .rule-status.passing { color: var(--success); }
@@ -91,10 +87,9 @@
 .file-explorer .files-kind { color: var(--text); font-weight: 700; white-space: nowrap; }
 .file-explorer .files-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-explorer .files-head-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); padding-top: var(--space-2xs); font-size: var(--text-xs); }
-.file-explorer :is(.scope-toggle, .file-bar-view, .theme-toggle, .format-alignment-button, .format-alignment-close) { padding: 1px var(--space-2xs); border-color: transparent; border-radius: 0; background: transparent; color: var(--muted); }
-.file-explorer :is(.scope-toggle, .file-bar-view, .theme-toggle, .format-alignment-button):hover { color: var(--text); }
-.file-explorer .scope-toggles { gap: 0; margin-left: 0; }
-.file-explorer :is(.scope-toggle.is-shown, .file-bar-view[aria-pressed='true']) { border-color: transparent transparent var(--accent); border-bottom-width: 2px; background: transparent; color: var(--text); font-weight: 600; }
+.file-explorer :is(.file-bar-view, .theme-toggle, .format-alignment-button, .format-alignment-close) { padding: 1px var(--space-2xs); border-color: transparent; border-radius: 0; background: transparent; color: var(--muted); }
+.file-explorer :is(.file-bar-view, .theme-toggle, .format-alignment-button):hover { color: var(--text); }
+.file-explorer .file-bar-view[aria-pressed='true'] { border-color: transparent transparent var(--accent); border-bottom-width: 2px; background: transparent; color: var(--text); font-weight: 600; }
 .file-explorer .file-entry.is-open { border-color: transparent; background: color-mix(in srgb, var(--select) 12%, transparent); }
 .file-explorer .sends-directly { display: inline-flex; align-items: center; gap: var(--space-2xs); }
 .file-explorer .theme-toggle { margin-left: auto; }

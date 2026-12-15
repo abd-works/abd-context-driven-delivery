@@ -343,7 +343,7 @@ describe('Review All Session Files Or This Session', () => {
   describe('that lists All files', () => {
     it('should leave out a file of no fidelity while a practice is selected', async () => {
       const page = await discovery()
-      page.showScope('everything')
+      page.showScope('all')
       await settled()
       expect(page.fileBar.entries.map(each => each.path)).toEqual(['.context/stories-story-map.md', '.context/story-flow.md'])
     })
@@ -353,7 +353,7 @@ describe('Review All Session Files Or This Session', () => {
       server.stages = ['discovery']
       server.workpathFiles = WORKPATH_FILES
       const { page, stop } = await following(server)
-      page.showScope('everything')
+      page.showScope('all')
       await settled()
       server.toggle('practice', 'stories')
       await settled()
@@ -365,33 +365,33 @@ describe('Review All Session Files Or This Session', () => {
   describe('that has All session files pressed', () => {
     it('should list every file under the root of the stages and practices selected', async () => {
       const page = await discovery()
-      page.showScope('all')
+      page.showScope('session')
       expect(page.fileBar.entries.map(each => each.path)).toEqual(expect.arrayContaining(['.context/stories-story-map.md', '.context/story-flow.md']))
     })
 
     it('should leave out a file of a stage not selected', async () => {
       const page = await discovery()
-      page.showScope('all')
+      page.showScope('session')
       expect(page.fileBar.entries.map(each => each.path)).not.toContain('specs/checkout.md')
     })
 
     it('should leave out a file of no fidelity while a practice is selected', async () => {
       const page = await discovery()
-      page.showScope('all')
+      page.showScope('session')
       expect(page.fileBar.entries.map(each => each.path)).not.toContain('notes/plain.txt')
     })
 
     describe('with no practice selected', () => {
       it('should list the files of every practice and of no fidelity', async () => {
         const page = await discovery([], [])
-        page.showScope('all')
+        page.showScope('session')
         expect(page.fileBar.entries.map(each => each.path)).toEqual(expect.arrayContaining(['.context/stories-story-map.md', '.context/ddd-bounded-context.md', 'notes/plain.txt', 'src/order.py']))
       })
     })
 
     it('should list only the files in the formats selected', async () => {
       const page = await discovery(['markdown'])
-      page.showScope('all')
+      page.showScope('session')
       expect(page.fileBar.entries.map(each => each.path)).toEqual(['.context/stories-story-map.md', '.context/ddd-bounded-context.md', '.context/story-flow.md'])
     })
   })
@@ -399,7 +399,7 @@ describe('Review All Session Files Or This Session', () => {
   describe('that lists This session', () => {
     it('should list only the files the branch changed', async () => {
       const page = await discovery()
-      page.showScope('session')
+      page.showScope('changes')
       expect(page.fileBar.entries.map(each => each.path)).toEqual(['.context/story-flow.md'])
     })
   })
@@ -418,14 +418,14 @@ describe('Review All Session Files Or This Session', () => {
     describe('that has All session files pressed again', () => {
       it('should list the file under its new name', async () => {
         const page = await renamed()
-        page.showScope('all')
+        page.showScope('session')
         await settled()
         expect(page.fileBar.entries.map(each => each.path)).toContain('src/basket.py')
       })
 
       it('should list its old name no longer', async () => {
         const page = await renamed()
-        page.showScope('all')
+        page.showScope('session')
         await settled()
         expect(page.fileBar.entries.map(each => each.path)).not.toContain('src/order.py')
       })

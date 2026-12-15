@@ -58,7 +58,7 @@ async function pageWithOrderOpen(server: CddApi = new FakeFilesServer()): Promis
   const page = new FilesPage(server, linkTo('checkout-flow', `?file=${ORDER}`))
   openedInPanel(page)()
   await new Promise(resolve => setTimeout(resolve, 0))
-  page.showScope('session')
+  page.showScope('changes')
   await new Promise(resolve => setTimeout(resolve, 0))
   return page
 }
@@ -194,11 +194,6 @@ describe('List This Session Or All Session Files', () => {
         const page = await onlyOrderChanged()
         expect(page.fileBar.tree.folders.map(folder => folder.name)).toEqual(['src/checkout'])
       })
-
-      it('should count the one changed file on its button', async () => {
-        const page = await onlyOrderChanged()
-        expect(page.fileBar.sessionWorkCount).toBe(1)
-      })
     })
   })
 
@@ -215,38 +210,33 @@ describe('List This Session Or All Session Files', () => {
         const page = await plainFolder()
         expect(page.fileBar.entries.map(each => each.path)).toEqual([STORY_MAP, ORDER, SKETCH])
       })
-
-      it('should count them on its button', async () => {
-        const page = await plainFolder()
-        expect(page.fileBar.sessionWorkCount).toBe(3)
-      })
     })
   })
 
   // The page draws what session.all_files decides, which lists every file whatever is selected (the person, 2026-12-05).
   it('should list in All files only the files the session says it shows', () => {
     const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
-    page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP), { ...entry('package.json'), is_listed: false }] }))
+    page.store.change(() => ({ scope: 'all', everyFile: [entry(STORY_MAP), { ...entry('package.json'), is_listed: false }] }))
     expect(page.fileBar.entries.map(each => each.path)).toEqual([STORY_MAP])
   })
 
   // Mockup saw All files say the branch changed none of the files while the session's 8,203 files were on their way (2026-12-11).
   it('should be reading every file in All files until the session answers', () => {
     const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
-    page.store.change(() => ({ scope: 'everything', everyFile: null }))
+    page.store.change(() => ({ scope: 'all', everyFile: null }))
     expect(page.fileBar.isReadingEveryFile).toBe(true)
   })
 
   it('should stop reading every file in All files once the session answers', () => {
     const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
-    page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP)] }))
+    page.store.change(() => ({ scope: 'all', everyFile: [entry(STORY_MAP)] }))
     expect(page.fileBar.isReadingEveryFile).toBe(false)
   })
 
   it('should keep a published design canvas in This session, which opens at its link', () => {
     const canvas = { path: 'design-canvas/version-1/project/canvas.json', exists: true, is_changed: false, link: 'https://claude.ai/artifact/canvas', published_kind: 'design canvas' } as FileEntryData
     const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
-    page.store.change(() => ({ scope: 'session', entries: [canvas, entry(CART)] }))
+    page.store.change(() => ({ scope: 'changes', entries: [canvas, entry(CART)] }))
     expect(page.fileBar.entries).toEqual([canvas])
   })
 })
@@ -275,7 +265,7 @@ describe('folder tree of the files', () => {
     const page = new FilesPage(new NestedFilesServer(), linkTo('checkout-flow', `?file=src/checkout/order.py`))
     openedInPanel(page)()
     await new Promise(resolve => setTimeout(resolve, 0))
-    page.showScope('session')
+    page.showScope('changes')
     await new Promise(resolve => setTimeout(resolve, 0))
     page.fileBar.toggleFolder(folderShown(page, 'src/checkout')!)
     page.fileBar.show('folders')
@@ -296,7 +286,7 @@ describe('Keep Folders Open In Files App', () => {
   // A page listing a tree of top folders, .sessions and design, each holding folders of its own.
   function pageListing(paths: string[]): FilesPage {
     const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
-    page.store.change(() => ({ scope: 'all', entries: paths.map(path => entry(path)) }))
+    page.store.change(() => ({ scope: 'session', entries: paths.map(path => entry(path)) }))
     return page
   }
   const isOpenAt = (page: FilesPage, path: string): boolean => page.fileBar.isOpen(folderShown(page, path)!)
@@ -347,7 +337,7 @@ describe('Keep Folders Open In Files App', () => {
       const opened = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
       openedInPanel(opened)()
       await new Promise(resolve => setTimeout(resolve, 0))
-      expect(opened.state.scope).toBe('all')
+      expect(opened.state.scope).toBe('session')
     })
 
     it('should mark each folder holding a changed file, at any depth, and no other', () => {

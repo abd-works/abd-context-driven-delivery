@@ -269,13 +269,13 @@ export class FilesPage {
     }
   }
 
-  // This session lists the files the branch changed; All session files lists every file of the fidelities listed, older
-  // work included. The stages, practices and formats selected filter both. Each press reads the files again, so one
+  // Lists the files the guidance panel chose to show (GuidanceSelector.accept): Changes, those changed since the last
+  // commit; Session files, every file of the fidelities listed, older work included, the stages, practices and formats
+  // selected filtering both; All files, every file in the session's folders. Each choice reads the files again, so one
   // renamed, added or deleted on disk since the page opened is listed as it is now.
-  // All files lists every file in the session's folders the selection shows, read again on each press.
   showScope(scope: FilesScope): void {
     this.store.change(() => ({ scope }))
-    if (scope === 'everything') return void this.readEveryFile()
+    if (scope === 'all') return void this.readEveryFile()
     if (!this.state.isListing) void this.listAgain()
   }
 
@@ -305,7 +305,7 @@ export class FilesPage {
       this.stopRefreshing()
       this.store.change(() => ({ openPath: '', file: null }))
     }
-    await (this.state.scope === 'everything' ? this.readEveryFile() : this.listAgain())
+    await (this.state.scope === 'all' ? this.readEveryFile() : this.listAgain())
   }
 
   // What the violations displayed say when no rule is broken in the file or folder; empty otherwise.
@@ -333,7 +333,7 @@ export class FilesPage {
       this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling ticket.fidelity_files', { kind: 'session_workpath' })
     }
     await this.readWorkpathFiles()
-    if (this.state.scope === 'everything') await this.listEveryFileAgain()
+    if (this.state.scope === 'all') await this.listEveryFileAgain()
   }
 
   // Why the list is empty: the formats chosen leave out files it would list, as the session says of each file it left out

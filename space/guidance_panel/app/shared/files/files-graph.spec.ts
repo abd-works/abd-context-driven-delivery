@@ -268,7 +268,7 @@ async function opened(server = new FakeFilesServer()): Promise<{ page: FilesPage
   const page = new FilesPage(server, linkTo('checkout-flow', LINK))
   const stop = openedInPanel(page)
   await settled()
-  page.showScope('all')
+  page.showScope('session')
   await settled()
   return { page, server, stop }
 }
@@ -364,7 +364,7 @@ describe('Filter Graph Like The File List', () => {
   describe('with Clean Engineering on and the Changed button turned on', () => {
     it('should keep Ticket in the Clean Engineering tree but not Board, since board.py is unchanged on the branch', async () => {
       const { page, stop } = await showingGraph()
-      page.showScope('session')
+      page.showScope('changes')
       await settled()
       stop()
       expect(namesBelow(page, 'Clean Engineering')).toEqual(['Ticket'])
@@ -392,7 +392,7 @@ describe('Read Open Nodes Again For A Switched Scope', () => {
       await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
       await page.graph.toggle(entryNamed(page, 'Ticket'))
       const ticket = entryNamed(page, 'Ticket').node.node_id
-      page.showScope('session')
+      page.showScope('changes')
       await settled()
       stop()
       const readForChanged = server.posted('/graph-branch').filter(post => (post.body.paths as string[]).join() === [STORY_MAP, TICKET_CODE].join())
@@ -524,7 +524,7 @@ describe('Show File Explorer And Content Viewer As Panes', () => {
       const page = new FilesPage(server, linkTo('checkout-flow', LINK), showViewer)
       const stop = openedInPanel(page)
       await settled()
-      page.showScope('all')
+      page.showScope('session')
       page.fileBar.show('graph')
       await settled()
       for (const name of ['Clean Engineering', 'Ticket']) await page.graph.toggle(entryNamed(page, name))

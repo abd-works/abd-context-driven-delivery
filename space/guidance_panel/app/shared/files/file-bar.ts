@@ -105,19 +105,14 @@ export class FileBar {
   // In All files, every file in the session's folders, as the session lists them whatever is selected.
   get entries(): FileEntryData[] {
     const { entries, scope, everyFile } = this.store.state
-    if (scope === 'everything') return (everyFile ?? []).filter(entry => entry.is_listed)
-    return scope === 'session' ? entries.filter(entry => entry.is_in_changes || entry.link) : entries
+    if (scope === 'all') return (everyFile ?? []).filter(entry => entry.is_listed)
+    return scope === 'changes' ? entries.filter(entry => entry.is_in_changes || entry.link) : entries
   }
 
   // All files is pressed and the session has not yet answered its files, so the bar is still reading them.
   get isReadingEveryFile(): boolean {
     const { scope, everyFile } = this.store.state
-    return scope === 'everything' && everyFile === null
-  }
-
-  // How many of the files the page lists are the session's own work, as the session says, for the This session button.
-  get sessionWorkCount(): number {
-    return this.store.state.entries.filter(entry => entry.is_in_changes).length
+    return scope === 'all' && everyFile === null
   }
 
   // The folder tree of the files the bar lists.

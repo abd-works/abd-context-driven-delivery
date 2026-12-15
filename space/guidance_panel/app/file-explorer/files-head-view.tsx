@@ -4,25 +4,6 @@ import type { FilesPage } from '../shared/files/files-page'
 import { useFilesState } from '../shared/files/use-files-state'
 import type { PageLook } from '../shared/page-look'
 
-// Which files the page lists, first of the filters along the top and orange while selected, as the stages are: every
-// file under the session's workpath, or the ones this session's branch changed, with how many.
-export function ScopeTogglesView({ page }: { page: FilesPage }) {
-  const { scope } = useFilesState(page)
-  return (
-    <div className="scope-toggles" role="group" aria-label="Files listed">
-      <button type="button" className={`scope-toggle ${scope === 'everything' ? 'is-shown' : ''}`} aria-pressed={scope === 'everything'} aria-label="All files" title="All files: every file and folder in the session's folders, whatever stages, practices and formats are selected" onClick={() => page.showScope('everything')}>
-        All files
-      </button>
-      <button type="button" className={`scope-toggle ${scope === 'all' ? 'is-shown' : ''}`} aria-pressed={scope === 'all'} aria-label="All session files" title="All session files: every file of the stages, practices and formats selected, older work included" onClick={() => page.showScope('all')}>
-        ▤
-      </button>
-      <button type="button" className={`scope-toggle ${scope === 'session' ? 'is-shown' : ''}`} aria-pressed={scope === 'session'} aria-label="This session" title={`This session: the ${page.fileBar.sessionWorkCount} files of this session's own work (those its branch changed, or in a folder with no git, those its fidelities declare), among those its stages, practices and formats select`} onClick={() => page.showScope('session')}>
-        Δ<sup className="scope-count">{page.fileBar.sessionWorkCount}</sup>
-      </button>
-    </div>
-  )
-}
-
 // What the open file is read with, each on its own and both off by default, so browsing never reads a graph: Rules shows
 // its folds and its own broken rules, the file read alone; Cross-file the rules only the whole working copy finds,
 // linking files and practices, which takes far longer.

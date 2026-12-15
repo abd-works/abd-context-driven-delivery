@@ -7,7 +7,7 @@ import '../shared/files/files.css'
 import './file-explorer.css'
 import { FileBarButtonsView, FileListView } from './file-list-view'
 import { FileMenuView } from './file-menu-view'
-import { LookToggleView, ReadsTogglesView, ScopeTogglesView, SendsDirectlyView } from './files-head-view'
+import { LookToggleView, ReadsTogglesView, SendsDirectlyView } from './files-head-view'
 import { FormatAlignmentView } from './format-alignment-view'
 import { ViolationsPanelView } from './violations-view'
 
@@ -42,7 +42,6 @@ function FileExplorerHeadView({ page, look }: { page: FilesPage; look: PageLook 
         </span>
       </div>
       <div className="files-head-controls">
-        <ScopeTogglesView page={page} />
         <ReadsTogglesView page={page} />
         <SendsDirectlyView page={page} />
         <LookToggleView look={look} />

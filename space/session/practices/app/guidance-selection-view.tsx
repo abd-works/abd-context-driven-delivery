@@ -1,11 +1,12 @@
 import type { GuidanceSelectionData } from '@cdd/space/session/session'
 
+import { FilesShownView } from './files-shown-view'
 import { FormatGroupView } from './format-group-view'
 import { PracticeSelectionView } from './practice-selection-view'
 import { StageSelectionView } from './stage-selection-view'
 
 // The part of the selection a press toggles, as Session.toggle_guidance names it.
-export type SelectionPart = 'stage' | 'practice' | 'format'
+export type SelectionPart = 'stage' | 'practice' | 'format' | 'files'
 
 type GuidanceSelectionViewProps = {
   selection: GuidanceSelectionData | null
@@ -13,7 +14,7 @@ type GuidanceSelectionViewProps = {
 }
 
 // The session's guidance selection: its stages, then its practices, then the format groups the fidelities they cover
-// offer. Each group is hidden while it has nothing to show.
+// offer, each group hidden while it has nothing to show, then which files every pane shows.
 export function GuidanceSelectionView({ selection, onToggle }: GuidanceSelectionViewProps) {
   if (!selection) return null
   return (
@@ -33,6 +34,7 @@ export function GuidanceSelectionView({ selection, onToggle }: GuidanceSelection
           {selection.formats.map(format => <FormatGroupView key={format.label} format={format} onToggle={() => onToggle('format', format.label)} />)}
         </div>
       )}
+      <FilesShownView selection={selection} onShow={name => onToggle('files', name)} />
     </>
   )
 }

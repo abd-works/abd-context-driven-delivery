@@ -24,6 +24,11 @@
 .practice-toggle.is-off { opacity: 0.5; }
 .guidance-panel .format-toggle { padding: 1px var(--space-xs); font-family: var(--font-mono); color: var(--muted); }
 .guidance-panel .format-toggle.is-chosen { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* Which files every pane shows, beside the formats: one of the three is always chosen. */
+.files-shown-toggles { display: flex; gap: var(--space-2xs); }
+.guidance-panel .files-shown-toggle { padding: 1px var(--space-xs); color: var(--muted); white-space: nowrap; }
+.guidance-panel .files-shown-toggle.is-chosen { background: var(--accent); border-color: var(--accent); color: #fff; }
+.guidance-panel .files-shown-count { font-size: 0.75em; margin-left: 2px; }
 
 .guidance-panel-bar { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--border-sub); }
 .pane-toggles { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 var(--space-xs); }

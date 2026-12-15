@@ -60,7 +60,7 @@ class GuidancePageServer {
   graphFilters: Record<string, Record<string, string[]> | null> = { main: { types: ['Epic'] }, 'graph-fixes': { types: ['Epic', 'Story'] } };
   panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind), is_parent: false }));
   // The checkout each call named, beside its path.
-  readonly calls: { path: string; project: string | null }[] = [];
+  readonly calls: { path: string; project: string | null; body: Record<string, unknown> }[] = [];
   // What a test holds back until it lets it answer, by path, and what it makes fail.
   readonly held = new Map<string, Promise<void>>();
   readonly failing = new Map<string, string>();
@@ -68,7 +68,7 @@ class GuidancePageServer {
   readonly fetch = async (url: string, init?: RequestInit): Promise<Response> => {
     const path = url.replace('/api', '');
     const project = new Headers(init?.headers).get('X-CDD-Project');
-    this.calls.push({ path, project });
+    this.calls.push({ path, project, body: JSON.parse(String(init?.body ?? '{}')) });
     await this.held.get(path);
     const failure = this.failing.get(path);
     if (failure) return Response.json({ error: failure }, { status: 500 });
@@ -81,13 +81,16 @@ class GuidancePageServer {
     if (path === '/sessions/open') return { names, open_session: this.sessions[String(body.name)] };
     if (/^\/ticket\/.+\/(overlay-choices|choose-overlays)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: ((body.overlays as string[]) ?? ['cdd_architecture']).includes(pattern) }));
     if (path === '/pane-layout/show') return { panes: this.panes };
+    // The project's windows (harness/windows): synchronized, with no window driving, as the hub starts.
+    if (path === '/windows/since') return [];
+    if (path.startsWith('/windows/')) return { is_on: true, parent: '', version: 0, windows: [] };
     const pane = /^\/pane\/(.+)\/turn-on$/.exec(path);
     if (pane) return this.panes.find(({ kind }) => kind === pane[1]) && { ...this.panes.find(({ kind }) => kind === pane[1]), is_on: body.is_on };
     const name = /^\/session\/(.+)\/(.+)$/.exec(path);
     if (name?.[2] === 'guidance-selection') return this.selections[name[1]];
     if (name?.[2] === 'toggle-guidance') {
       this.graphFilters[name[1]] = { types: ['Epic', 'Story', 'Scenario'], written_in: ['story-map.md'] };
-      return { ...selection(99, ['stories', 'clean_engineering', 'ux']) };
+      return { ...selection(99, ['stories', 'clean_engineering', 'ux']), files_shown: body.part === 'files' ? body.name : 'session' };
     }
     if (name?.[2] === 'graph-filter') return this.graphFilters[name[1]];
     // The waiting read of the selection answers only once it changes, which nothing here does.
@@ -206,6 +209,22 @@ describe('the guidance panel of a session with Stories on', () => {
   });
 });
 
+// Which files every pane shows is chosen in the panel (the person, 2026-12-15: "belongs in the panel anyway").
+describe('the guidance panel choosing which files every pane shows', () => {
+  it('should show Session files chosen beside the formats, with how many files changed on Changes', async () => {
+    await openPage();
+    await screen.findByRole('group', { name: 'Files shown' });
+    expect([pressed('Files shown'), within(panel()).getByRole('button', { name: /^Changes/ }).textContent]).toEqual([['Session files'], 'Changes0']);
+  });
+
+  it('should ask the session to show the changes in every pane when Changes is pressed', async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByRole('button', { name: /^Changes/ }));
+    await waitFor(() => expect(pressed('Files shown')).toEqual(['Changes0']));
+    expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'files', name: 'changes' }]);
+  });
+});
+
 describe('the guidance page with the File Explorer and the Content Viewer on', () => {
   const explorer = () => screen.getByRole('region', { name: 'File Explorer' });
   const viewer = () => screen.getByRole('region', { name: 'Content Viewer' });
@@ -217,6 +236,13 @@ describe('the guidance page with the File Explorer and the Content Viewer on', (
     await screen.findByTestId('graph');
     await userEvent.click(await within(explorer()).findByRole('button', { name: 'List' }));
   }
+
+  it('should draw no choice of the files listed in the File Explorer, and list every file once All files is pressed in the panel', async () => {
+    await openAsList();
+    expect(within(explorer()).queryByRole('group', { name: 'Files listed' })).toBeNull();
+    await userEvent.click(within(panel()).getByRole('button', { name: 'All files' }));
+    await waitFor(() => expect(asked('/all-files').length).toBeGreaterThan(0));
+  });
 
   it("should list the session's files in the File Explorer and open none", async () => {
     await openAsList();
@@ -266,7 +292,7 @@ describe('the guidance page with the File Explorer and the Content Viewer on', (
   it('should list every file while the files of the selection are still being worked out', async () => {
     server.held.set('/ticket/graph-fixes/files-under-workpath', new Promise(() => undefined));
     await openAsList();
-    await userEvent.click(within(explorer()).getByRole('button', { name: 'All files' }));
+    await userEvent.click(within(panel()).getByRole('button', { name: 'All files' }));
     expect(await within(explorer()).findByTitle('docs/cart.md')).toBeTruthy();
   });
 
