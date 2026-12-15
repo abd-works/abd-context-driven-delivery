@@ -26,6 +26,8 @@ _DRAWING_RUN = "drawing a drawing after an edit's answer, the graph let go"
 
 # Whether this thread is drawing the drawings waiting after edits' answers, so it may let go of the graph while it renders.
 _DRAWING_AFTER_ANSWERS: ContextVar[bool] = ContextVar("drawing_after_answers", default=False)
+# The chat whose call asked for what this thread draws, empty when a page or nothing did; none while it draws nothing.
+_DRAWN_FOR: ContextVar[str | None] = ContextVar("drawn_for", default=None)
 
 
 class DrawingsAwaitedInsideATurn(RuntimeError):
@@ -55,12 +57,15 @@ class WritesAfterAnswer:
     A write that fails is logged and the writes after it are still made (``_made``), so ``write_waiting`` does not raise
     it: the chat hears of it through the graph's *WriteFailuresTold*, which the node's write after the
     answer tells before the failure reaches this log (``PersistentNode._drawn_unchanging``), its change waiting in the
-    change log for ``graph.synch`` (card 875265a2c6b8)."""
+    change log for ``graph.synch`` (card 875265a2c6b8). By then no call of that chat is being answered, so each drawing
+    is kept with the chat its edit came from (``drawn_for``): what it has to say went to whichever chat the checkout was
+    assigned to, or to the server's log alone (card 9b99bbcde8f2)."""
 
     def __init__(self, log: ChangeLog) -> None:
         self._log = log
-        self._drawings: deque[Callable[[], None]] = deque()
-        self._drawings_behind: deque[Callable[[], bool]] = deque()
+        # Each with the chat whose call asked for it (``_asking``).
+        self._drawings: deque[tuple[str, Callable[[], None]]] = deque()
+        self._drawings_behind: deque[tuple[str, Callable[[], bool]]] = deque()
         # Held by the one thread drawing the drawings waiting, taken before the change log's turn.
         self._drawing = threading.Lock()
 
@@ -69,7 +74,7 @@ class WritesAfterAnswer:
         (``CallsBeingAnswered.once_answered``) and the change log's turn is free. An edit may work on after it is logged
         and its turn is over: an aggregate's rename moves the folder of its code then, and a thread started at once wrote
         halfway through the move (card d8a4494eed73)."""
-        self._drawings.append(drawn)
+        self._drawings.append((self._asking(), drawn))
         CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._drawn_after_answers, name="drawings written after an edit's answer", daemon=True).start)
 
     def add_drawings_behind(self, drawn: list[Callable[[], bool]]) -> None:
@@ -78,7 +83,8 @@ class WritesAfterAnswer:
         edit, those made later too, so no edit's drawing waits for one that catches up."""
         if not drawn:
             return
-        self._drawings_behind.extend(drawn)
+        asking = self._asking()
+        self._drawings_behind.extend((asking, each) for each in drawn)
         CALLS_BEING_ANSWERED.once_answered(threading.Thread(target=self._drawn_after_answers, name="drawings written after a graph's load", daemon=True).start)
 
     def write_waiting(self) -> None:
@@ -89,6 +95,19 @@ class WritesAfterAnswer:
         if self._log.holds_turn:
             raise DrawingsAwaitedInsideATurn(self._log.file)
         self._draw_waiting()
+
+    @staticmethod
+    def _asking() -> str:
+        """The chat whose call is being answered; empty for a page's call, or none."""
+        call = CALLS_BEING_ANSWERED.current
+        return call.chat_id if call is not None else ""
+
+    @staticmethod
+    def drawn_for() -> str | None:
+        """The chat whose edit, or load of the graph, asked for what this thread draws now, whichever call it is drawn
+        in: another chat's call may draw every drawing waiting (``write_waiting``). Empty when a page's did; none while
+        this thread draws none."""
+        return _DRAWN_FOR.get()
 
     @staticmethod
     def draws_after_answers() -> bool:
@@ -132,31 +151,34 @@ class WritesAfterAnswer:
             while True:
                 with self._log.taking_turns:
                     if self._drawings:
-                        self._made(self._drawings.popleft())
+                        self._made(*self._drawings.popleft())
                     elif self._drawings_behind:
-                        self._made(self._next_drawn_behind)
+                        self._made(self._drawings_behind[0][0], self._next_drawn_behind)
                     else:
                         return
 
     def _next_drawn_behind(self) -> None:
         """Draw the next drawing behind; what draws it is kept for as long as it says another one waits, and let go of
         when it raises."""
-        draw = self._drawings_behind.popleft()
+        asking, draw = self._drawings_behind.popleft()
         if draw():
-            self._drawings_behind.appendleft(draw)
+            self._drawings_behind.appendleft((asking, draw))
 
-    def _made(self, write: Callable[[], None]) -> None:
-        """Make write, logging one that fails, with its error, so the writes after it are still made: this thread is the
+    def _made(self, asking: str, write: Callable[[], None]) -> None:
+        """Make write, which the chat asking asked for (``drawn_for``), logging one that fails, with its error, so the writes after it are still made: this thread is the
         last that could catch it, and one failure ended it with every later drawing left waiting (card 5503fe95fede).
         The node's write has told the chat of it already (*WriteFailuresTold*,
         ``PersistentNode._drawn_unchanging``). A write of a graph its holder let go of meanwhile stops with
         *GraphLetGo*, logged naming the graph: its change waits in the log for the graph the holder makes next."""
+        drawn_for = _DRAWN_FOR.set(asking)
         try:
             write()
         except GraphLetGo as let_go:
             _LOG.warning("A write after an edit's answer stopped: %s", let_go)
         except Exception:  # noqa: BLE001 - the thread writing after edits' answers logs what no caller is left to catch.
             _LOG.exception("A write after an edit's answer failed; the writes after it are still made")
+        finally:
+            _DRAWN_FOR.reset(drawn_for)
 
 
 class WritesAfterAnswerOfLogs:

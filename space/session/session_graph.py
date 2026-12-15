@@ -20,6 +20,7 @@ from harness.chat.chat import Chat, ChatNotConnectedError, Chats
 from harness.graph.drawings_in_git import DrawingsInGit
 from harness.graph.graph import Graph
 from harness.graph.write_failures import FailedWrite, HandEdit, PutBackOn, WriteFailuresLogged, WriteFailuresTold
+from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.violation import Violation
@@ -274,10 +275,12 @@ class SessionGraph(WriteFailuresTold):
         self._told(said, "Free space on the drive; nothing needs calling again.")
 
     def _told(self, failure: str, context: str, chat: str = "") -> None:
-        """failure sent to chat when it is given, else to the chat the call came from, else the session's chat, as a
-        page's failure is shown on its chat bar; the server's log keeps it when no chat is live."""
-        call = CALLS_BEING_ANSWERED.current
-        chat = chat or (call.chat_id if call is not None else "") or self._session.checkout.assigned_chat
+        """failure sent to chat when it is given, else to the chat whose edit is being drawn after its answer, else to the
+        chat the call came from, else the session's chat, as a page's failure is shown on its chat bar; the server's log
+        keeps it when no chat is live."""
+        call, drawn_for = CALLS_BEING_ANSWERED.current, WritesAfterAnswer.drawn_for()
+        asking = drawn_for if drawn_for is not None else call.chat_id if call is not None else ""
+        chat = chat or asking or self._session.checkout.assigned_chat
         try:
             if not chat:
                 raise ChatNotConnectedError(chat)

@@ -19,7 +19,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be, be_below, be_none, contain, equal, expect, raise_error
+from expects import be, be_below, be_none, contain, contain_only, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -30,6 +30,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat
+from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import answers_a_chat
@@ -38,6 +39,8 @@ from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphLetGo, GraphReads
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.saved_graph import GraphChanges
+from harness.graph.write_failures import FailedWrite, HandEdit, PutBackOn
+from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.cells_placed import CellsPlaced
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
@@ -1051,3 +1054,37 @@ with description("a session's graph"):
 
         with it("should tell the person to free space, with nothing to call again"):
             expect(json.loads(self.sent[0].text)["context"]).to(equal("Free space on the drive; nothing needs calling again."))
+
+    # Card 9b99bbcde8f2: no call is being answered once an edit's drawing is written, so what the draw had to say went to
+    # the chat the checkout was assigned to, or to the server's log alone.
+    with context("drawing a chat's edit after its answer, in another chat's call"):
+        with before.all:
+            home = ExampleHome()
+            session = _session_with_code()
+            chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
+            change = NodeChange("", "sell-books", ".context/story-map.md", "rename", {}, position=4)
+            told = [lambda: session.session_graph.places_put_back(PutBackOn("story-map.drawio", ("'Add Book' stood elsewhere.",))),
+                    lambda: session.session_graph.hand_edit(HandEdit(change, "story-map.drawio", "drawio", "")),
+                    lambda: session.session_graph.failed(FailedWrite(change, "drawio", "story-map.drawio", "it is read only"))]
+            try:
+                with patch.dict(os.environ, {"CDD_CHATS_FOLDER": str(chats_folder)}), patch.object(CALLS_BEING_ANSWERED, "once_answered", lambda follow: None):
+                    asking = {}
+                    for name in ("chat-editing", "chat-rendering"):
+                        Chat(chats_folder / name).check_in(folder=str(session.checkout.root))
+                        asking[name] = ToolCall(request=ToolRequest(chat=ChatPointer(name)))
+                    writes = WritesAfterAnswer(ChangeLog(None))
+                    with CALLS_BEING_ANSWERED.answering(asking["chat-editing"]):
+                        for each in told:
+                            writes.add(each)
+                    with CALLS_BEING_ANSWERED.answering(asking["chat-rendering"]):
+                        writes.write_waiting()
+                    self.sent = {name: [json.loads(message.text)["failure"] for message in Chat(chats_folder / name).messages()] for name in asking}
+            finally:
+                shutil.rmtree(chats_folder, ignore_errors=True)
+                home.close()
+
+        with it("should tell the chat that made the edit which places were put back, that the drawing was changed by hand, and that it was not written"):
+            expect(self.sent["chat-editing"]).to(contain_only(contain("stood elsewhere"), contain("was changed by hand"), contain("it is read only")))
+
+        with it("should tell the other chat nothing"):
+            expect(self.sent["chat-rendering"]).to(equal([]))
