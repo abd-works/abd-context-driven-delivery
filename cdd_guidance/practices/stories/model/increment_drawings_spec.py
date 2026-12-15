@@ -8,13 +8,16 @@ import xml.etree.ElementTree as ET
 from expects import be_empty, equal, expect
 from mamba import after, before, description, it
 
+from cdd_guidance.practices.stories.model.diagram_story_map import DiagramIncrement
 from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import (
     BARE_STORY, EDIT_TARGET_SECONDS, FILES, FIRST, MAP, OTHER_STORY, PAYING, SECOND, SLICE, STORY, Shop,
 )
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
+from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap
 from cdd_guidance.practices.stories.stories import Stories
 from harness.drawio import DrawioFile
+from harness.guidance.practice_formats import Written
 from harness.whiteboard import Whiteboard
 from space.session.sessions import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -113,6 +116,60 @@ class DrawnSlice:
         }
 
 
+SMALL_MAP = """# (E) Sell Books
+## (E) Fill Cart
+### (S) Customer --> Add Book
+### (S) Customer --> Change Quantity
+## (E) Check Out
+### (S) Customer --> Pay For Cart
+"""
+# The lanes and cards of SMALL_MAP's two increments by the ids and places the version of 0d4b1aadb drew them at, the last
+# before a lane card was keyed by its increment, then moved by a person: the second lane with its cards, and one card in
+# each lane.
+DRAWN_EARLIER = {
+    DrawIOStoryMap: {
+        "inc-lane/walking-skeleton/bg": (-140, 265), "inc-lane/walking-skeleton": (-140, 265),
+        "inc-lane/walking-skeleton/add-book": (26, 275 + 7), "inc-lane/walking-skeleton/pay-for-cart": (144, 275),
+        "inc-lane/quantities/bg": (-140, 340 + 90), "inc-lane/quantities": (-140, 340 + 90),
+        "inc-lane/quantities/change-quantity": (26, 350 + 90), "inc-lane/quantities/add-book": (82, 350 + 90 + 7),
+    },
+    WhiteboardStoryMap: {
+        "lane.86fff44e92": (20, 279), "increment.86fff44e92": (44, 303), "story.user.564efd7fdb": (256, 303 + 7), "story.user.731a0418a4": (620, 303),
+        "lane.054923adcc": (20, 503 + 90), "increment.054923adcc": (44, 527 + 90), "story.user.56ff56399c": (256, 527 + 90), "story.user.d244dec174": (432, 527 + 90 + 7),
+    },
+}
+
+
+def _drawn_slice(adapter: type, previous: str = "") -> str:
+    """SMALL_MAP's thin slice drawn by adapter over previous, one story delivered in both of its increments."""
+    story_map = adapter().copy_of(MarkdownStoryMap().parse(SMALL_MAP))
+    add_book, change_quantity, pay = story_map.descendants.stories()
+    story_map.increments.append(DiagramIncrement("Walking Skeleton", 1, [add_book, pay]))
+    story_map.increments.append(DiagramIncrement("Quantities", 2, [change_quantity, add_book]))
+    return story_map.render_thin_slice(Written(previous=previous))
+
+
+def _placed(drawn: str, places: dict) -> str:
+    """drawn, a draw.io drawing or a board, each cell places names moved where it says."""
+    if drawn.startswith("{"):
+        board = json.loads(drawn)
+        for name, (x, y) in places.items():
+            board["elements"][name].update(x=x, y=y)
+        return json.dumps(board)
+    document = ET.fromstring(drawn)
+    boxes = {cell.get("id"): cell.find("mxGeometry") for cell in document.iter("mxCell")}
+    for name, (x, y) in places.items():
+        boxes[name].attrib.update(x=str(x), y=str(y))
+    return ET.tostring(document, encoding="unicode")
+
+
+def _places(drawn: str) -> dict:
+    """Where each lane, its label and its cards stand in drawn, by id."""
+    if drawn.startswith("{"):
+        return {name: (each["x"], each["y"]) for name, each in json.loads(drawn)["elements"].items() if name.split(".")[0] in ("lane", "increment", "story")}
+    return {cell.id: (cell.box.x, cell.box.y) for cell in DrawioFile.from_text(drawn).whole.cells if cell.id.startswith("inc-lane/")}
+
+
 def _inside(box, lane) -> bool:
     return lane.y <= box.y and box.y + box.h <= lane.y + lane.h
 
@@ -177,3 +234,8 @@ with description("the drawings of a thin slice, its increments edited through th
 
     with it("should list an increment's stories in its order, across its columns, when the draw.io drawing is read"):
         expect(self.read).to(equal(["Pay For Cart", "Change Quantity", "Add Book To Cart"]))
+
+
+with description("the drawings of a thin slice written before a lane card was keyed by its increment, two of its cards moved by a person"):
+    with it("should keep every lane and card where it stood when it is drawn again"):
+        expect({adapter: _places(_drawn_slice(adapter, _placed(_drawn_slice(adapter), places))) for adapter, places in DRAWN_EARLIER.items()}).to(equal(DRAWN_EARLIER))
