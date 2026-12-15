@@ -125,6 +125,18 @@ class WrittenLinks:
         allowed = " or a ".join(NODE_TYPE_TABLES.label_of(node_type) for node_type in self._types(node)) or "node of no type"
         return f"the {kind.practice.key} schema links {self.relation} to a {allowed}, and {path} is a {found[0].type_label}"
 
+    def refused_as_second(self, node: PersistentNode, path: str) -> str:
+        """Why a link to the node at path cannot be written beside those node writes: its schema lets the relation lead
+        to one node, and it leads to another; it gives the call that puts the new one in its place. Empty when it can."""
+        held = self.held_by(node)
+        if not held or path in [LinkText(link).path for link in held] or not self.leads_to_one(node._graph_node):
+            return ""
+        call = {"file": node.file, "read_path": node.read_path, "relation": self.relation, "old": LinkText(held[0]).path, "new": path}
+        return (
+            f"its {self.relation} leads to {', '.join(held)} already, and the {node._graph_node.practice.key} schema lets it lead to one node; "
+            f"to put this one in its place, relink it: {published_tool(type(node), 'relink')} {json.dumps(call, ensure_ascii=False)}"
+        )
+
     def _types(self, node: PersistentNode) -> tuple[str, ...]:
         kind = node._graph_node
         return kind.schema.linked_types(kind.type, self.relation)
@@ -190,29 +202,13 @@ class LinkEdit:
             raise RelationNotEditable(self._node, self._relation)
         if self._taken_out and self._path_out not in self._paths(self._links.held_by(self._node)):
             raise LinkNotHeld(self._node, self._relation, self._taken_out)
-        why = (self._links.refused(self._node, self._put_in.path) or self._refused_as_second()) if self._put_in.path else ""
+        path = self._put_in.path
+        why = self._links.refused(self._node, path) if path else ""
+        if not why and path and not self._taken_out:
+            why = self._links.refused_as_second(self._node, path)
         if why:
             raise LinkNotWritable(self._node, self._relation, self._put_in.written, why)
         return self
-
-    def _refused_as_second(self) -> str:
-        """Why the link put in cannot be written beside those the node writes: its schema lets the relation lead to one
-        node, and it leads to another; it gives the call that puts the new one in its place. Empty when it can, and for
-        one put in another's place."""
-        node = self._node._graph_node
-        held = self._links.held_by(self._node)
-        if self._taken_out or not held or self._put_in.path in self._paths(held) or not self._links.leads_to_one(node):
-            return ""
-        return (
-            f"its {self._relation} leads to {', '.join(held)} already, and the {node.practice.key} schema lets it lead to one node; "
-            f"to put this one in its place, relink it: {self._relink_of(LinkText(held[0]).path)}"
-        )
-
-    def _relink_of(self, held: str) -> str:
-        """The call of the node's tool that puts the link put in, in the place of the one to the node at held."""
-        node = self._node
-        arguments = {"file": node.file, "read_path": node.read_path, "relation": self._relation, "old": held, "new": self._put_in.path}
-        return f"{published_tool(type(node), 'relink')} {json.dumps(arguments, ensure_ascii=False)}"
 
     def made_on(self, links: list[str]) -> list[str]:
         """links, those a source writes, as the edit leaves them."""

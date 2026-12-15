@@ -149,13 +149,18 @@ class AssociatedEntities(BlockLinks):
             read.member_put_on(read.member_of(f"+ << {_ASSOCIATION} >> {variable_of(change.into)}: {change.into}"))
 
 
-class AnsweredRoot(BlockLinks):
-    """The one root a repository keeps or a factory creates, which an operation of it answers. Its operation is added
-    with the link, named for what the block does with the root, such as ``load(orderId: OrderId): Order``."""
+class OperationLinks(BlockLinks):
+    """The links an operation of the block writes, by what it answers or takes; operation is how the block declares one
+    when it has none to write a link in."""
 
     def __init__(self, relation: str, operation: str) -> None:
         super().__init__(relation)
         self._operation = operation
+
+
+class AnsweredRoot(OperationLinks):
+    """The one root a repository keeps or a factory creates, which an operation of it answers. Its operation is added
+    with the link, named for what the block does with the root, such as ``load(orderId: OrderId): Order``."""
 
     def named_on(self, card: Any) -> str:
         return " ".join(each.return_type or "" for each in card.operations)
@@ -187,13 +192,9 @@ class KeptRoot(AnsweredRoot):
         return "" if other is aggregate else f"a repository keeps the root of its own aggregate, {aggregate.path}; move the repository to {other.path} instead"
 
 
-class TakenObjects(BlockLinks):
+class TakenObjects(OperationLinks):
     """What the operations of a block take as a parameter: the domain object a specification judges, or the root of
     each aggregate a domain service works on."""
-
-    def __init__(self, relation: str, operation: str) -> None:
-        super().__init__(relation)
-        self._operation = operation
 
     def named_on(self, card: Any) -> str:
         return " ".join(parameter.type_hint or "" for operation in card.operations for parameter in operation.parameters)
