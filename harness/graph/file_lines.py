@@ -237,6 +237,49 @@ def text_at(path: Path, encoding: str = "utf-8", errors: str | None = None) -> s
         return _decoded(path, encoding, "replace")
 
 
+def searched_text(path: Path) -> str:
+    """The text of the file at path to search in, as ``text_at`` gives it, a byte that is not UTF-8 replaced, and read
+    from disk once while a block of *SearchedTexts* runs. Use it to find which files an edit is about, never to make
+    nodes of: the graph hears only of what ``text_at`` reads."""
+    kept = _SEARCHED.get()
+    if kept is None or text_waiting(path) is not None:
+        return text_at(path, errors="replace")
+    if path not in kept:
+        kept[path] = text_at(path, errors="replace")
+    return kept[path]
+
+
+class SearchedTexts:
+    """While the edits of one batch are made (``with SearchedTexts():``), the texts they search are kept
+    (``searched_text``) until the graph writes the file (``wrote``): each edit of a member searches every code file for
+    who calls it, and opening these 3,000 files again for each took 21 s of the 44 s a batch of 16 edits took, and
+    asking each for its time alone 14 s (card 33c0429ed024). What a person saves while the batch runs is so searched as
+    it was when the batch began, as it is for one edit; no write goes over it, since a write compares the file itself
+    (*FileTexts*). The texts are dropped as the block ends, since together they take tens of megabytes. A block inside
+    another shares its texts."""
+
+    def __init__(self) -> None:
+        self._token: Token | None = None
+
+    def __enter__(self) -> SearchedTexts:
+        if _SEARCHED.get() is None:
+            self._token = _SEARCHED.set({})
+        return self
+
+    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
+        if self._token is not None:
+            _SEARCHED.reset(self._token)
+            self._token = None
+
+    @staticmethod
+    def wrote(path: Path) -> None:
+        """Have the file at path, which the graph wrote, be read again by the next search; found by its name, since a
+        search may name it by another path to the same file."""
+        kept = _SEARCHED.get()
+        for each in [each for each in kept or () if each.name == path.name]:
+            del kept[each]
+
+
 def _decoded(path: Path, encoding: str, errors: str) -> str:
     waiting = text_waiting(path)
     return io.StringIO(_read_from_disk(path).decode(encoding, errors), newline=None).read() if waiting is None else read_as_text(waiting, encoding, errors)
@@ -275,6 +318,7 @@ class PathKind(Enum):
 
 _READ: ContextVar[dict[str, tuple[PathKind, list[str]]] | None] = ContextVar("harness_graph_file_lines", default=None)
 _DOCUMENTS: ContextVar[dict[str, MarkdownText] | None] = ContextVar("harness_graph_file_documents", default=None)
+_SEARCHED: ContextVar[dict[Path, str] | None] = ContextVar("harness_graph_texts_searched", default=None)
 _NOT_UTF8: ContextVar[dict[str, FileNotUtf8] | None] = ContextVar("harness_graph_files_not_utf8", default=None)
 
 

@@ -14,7 +14,7 @@ from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames,
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.source_code import STAR, ClassReference, ImportRoots, ScriptImports, files_importing, module_name
 from harness.annotations.name import Name
-from harness.graph.file_lines import text_at
+from harness.graph.file_lines import searched_text
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph_sources import GraphSources
 from harness.graph.skipped_folders import WALKS, scanned_files
@@ -484,7 +484,7 @@ class ClassReferences:
 
     def text_of(self, path: Path) -> str:
         if path not in self._searched:
-            self._searched[path] = text_at(path, errors="replace")
+            self._searched[path] = searched_text(path)
         return self._searched[path]
 
     def has_read(self, path: Path) -> bool:

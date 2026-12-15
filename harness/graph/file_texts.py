@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from harness.graph.edit_in_log import LOSSLESS, same_text, with_endings_of
-from harness.graph.file_lines import bytes_at, bytes_on_disk, long_path
+from harness.graph.file_lines import SearchedTexts, bytes_at, bytes_on_disk, long_path
 from harness.process.file_swap import FileSwap, take_away
 from harness.process.texts_waiting import text_waiting
 from harness.process.whole_path import whole_path
@@ -356,6 +356,7 @@ class FileTexts:
         data = text.encode("utf-8", LOSSLESS)
         if not tried_once or _stamp(resolved) is None or bytes_on_disk(resolved) != data:
             swap.write_bytes(data)
+            SearchedTexts.wrote(resolved)
 
     def write_waiting(self, path: Path, text: str) -> None:
         """Write text, which the file at path waited for, now, tried once; fails as the system refuses it."""

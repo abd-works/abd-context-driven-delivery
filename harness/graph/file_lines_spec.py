@@ -8,8 +8,9 @@ from mamba import after, before, context, description, it
 
 from harness.graph import file_lines
 from harness.graph.file_lines import (
-    WINDOWS_PATH_LIMIT, BuildReads, FileLines, FileNotUtf8, LongPathsSetting, LongPathsSwitchedOff, PathKind, extended_length_form, plain_form,
+    WINDOWS_PATH_LIMIT, BuildReads, FileLines, FileNotUtf8, LongPathsSetting, LongPathsSwitchedOff, PathKind, SearchedTexts, extended_length_form, plain_form, searched_text,
 )
+from harness.graph.file_texts import FileTexts
 from harness.graph.graph import Source
 from harness.graph.location import Location
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -257,3 +258,35 @@ with description("a folder the working copy's walk lists") as self:
     with context("with a folder the walker leaves out"):
         with it("should not enter it"):
             expect(self.first).to(equal([(".", []), ("shop", ["cart.py"])]))
+
+
+with description("the text of a file that many edits made one after another search") as self:
+    with before.each:
+        self.file = Path(SPEC_FOLDERS.made()) / "desk.py"
+        self.file.write_text("one = 1\n", encoding="utf-8")
+        self.read = []
+        on_disk = file_lines.bytes_on_disk
+        self.disk = patch.object(file_lines, "bytes_on_disk", lambda path: self.read.append(path) or on_disk(path))
+        self.disk.start()
+
+    with after.each:
+        self.disk.stop()
+
+    with it("should be read from disk once for all of them"):
+        with SearchedTexts():
+            expect([searched_text(self.file), searched_text(self.file)]).to(equal(["one = 1\n"] * 2))
+        expect(self.read).to(equal([self.file]))
+
+    with it("should be read again once one of them wrote the file"):
+        texts = FileTexts()
+        with SearchedTexts():
+            searched_text(self.file)
+            texts.of(self.file)
+            texts.write(self.file, ["two = 2\n"])
+            expect(searched_text(self.file)).to(equal("two = 2\n"))
+
+    with it("should be dropped as they end"):
+        with SearchedTexts():
+            searched_text(self.file)
+        searched_text(self.file)
+        expect(self.read).to(equal([self.file] * 2))
