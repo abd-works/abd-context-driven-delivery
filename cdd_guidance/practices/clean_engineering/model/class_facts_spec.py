@@ -4,10 +4,12 @@ line as a person wrote it, and leaves the knowledge graph holding what a read of
 
 import importlib
 import sys
+from typing import Any
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
+from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FILES, FactsEdited, ShopOnGraph, refusal_of, refused_with
 
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
@@ -249,6 +251,49 @@ with description("a member whose types its class's file does not have"):
         with it("should be refused, naming the files on the way round, with every file as it was"):
             expect((str(self.refused), self.is_as_it_was)).to(equal((
                 "Clerk cannot be given the name _LIMIT: shop/order.py, which gives it, loads desk/clerk.py (shop/order.py, desk/clerk.py), so neither file would load once desk/clerk.py imports it", True)))
+
+_RULE, _RULE_FILE, _RULE_CARD = "till/rule", "till/rule.py", "till/.context/till-model.md"
+# A class whose operation takes a number, beside two that hold one and one operation each.
+_RETYPED = {
+    "till/line.py": "class Line:\n    def __init__(self, n: int) -> None:\n        self.n = n\n\n\nclass Coin:\n    def __init__(self, n: int) -> None:\n        self.n = n\n",
+    _RULE_FILE: "from till.line import Coin, Line\n\n\nclass Rule:\n    def holds(self, line: int) -> int:\n        return line\n",
+    _RULE_CARD: "# Till\n\n**module:** till\n\n## Rule\n\n+ holds(line: int): int\n",
+}
+
+
+def _retyped_from(file: str) -> tuple[list, list]:
+    """What the graph holds of Rule, an operation of it given a parameter and a return of other classes, one after
+    another, by its tool named by file, once the file is read again, and what a fresh read of the files gives."""
+    shop = ShopOnGraph(_RETYPED)
+    for declaration in ("holds(line: Line): Line", "holds(coin: Coin): int"):
+        shop.edited(OoadClass, _RULE, file, "edit_member", {"member": f"{_RULE}/holds", "declaration": declaration})
+    graph = shop.practice.reading.graph
+    graph.reads.refresh([str(shop.root / _RULE_FILE)], apart=False, checks=False)
+    held = [_compared(practice) for practice in (graph.practices.named("clean_engineering"), shop.read())]
+    shop.removed()
+    return held[0], held[1]
+
+
+def _compared(practice: Any) -> list:
+    """The data bags Rule takes, and each node it, its members and their parameters lead to, by the kind of edge."""
+    in_graph = practice.reading.in_graph
+    rule = next(node for node in in_graph.nodes_at_path(_RULE) if node.type == "OoadClass")
+    written = [node for node in in_graph.nodes() if node.source is not None and node.source.file == _RULE_FILE and node.type != "File"]
+    return [rule.get_fact("data_bags_taken"), sorted((edge.kind, edge.parent.name, edge.child.path) for node in written for edge in in_graph.edge_index.leaving(node))]
+
+
+with description("an operation given a parameter of another class"):
+    with before.all:
+        self.from_code, self.from_card = _retyped_from(_RULE_FILE), _retyped_from(_RULE_CARD)
+
+    with it("should tell the data its class takes, and what it leads to, as a fresh read of the code tells them"):
+        held, fresh = self.from_code
+        expect((fresh[0], held)).to(equal((["Coin"], fresh)))
+
+    with it("should tell them so when its card named the edit"):
+        held, fresh = self.from_card
+        expect((fresh[0], held)).to(equal((["Coin"], fresh)))
+
 
 with description("an edit of a member a class cannot take"):
     with before.all:

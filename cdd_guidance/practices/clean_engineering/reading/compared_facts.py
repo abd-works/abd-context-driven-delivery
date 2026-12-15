@@ -43,7 +43,8 @@ if TYPE_CHECKING:
 
 # The fact the practice's root keeps of the parts left to the next read that runs the rules, by name, saved with the
 # graph so a check after a restart runs them: only a rule reads what they find, and the first body changed by hand after
-# a start compared it with every body of the practice, 0.24 s of 0.62 s for 2,200 operations (card 5dcbb392c0a9).
+# a start compared it with every body of the practice, 0.24 s of 0.62 s for 2,200 operations (card 5dcbb392c0a9). So are
+# those an edit of a class changed what they read of (``ComparedFacts.left_after``), for the next read of any kind.
 PARTS_WAITING = "compared_facts_waiting"
 
 
@@ -62,27 +63,7 @@ class ComparedFacts:
 
     def record(self) -> None:
         report_progress("clean_engineering · compared facts")
-        in_graph = self._reading.in_graph
-        parts: list[tuple[type, Callable[[], object]]] = [
-            (FolderImportCycles, lambda: FolderImportCycles(in_graph)),
-            (ModuleImports, lambda: ModuleImports(in_graph)),
-            (SiblingFanOut, lambda: SiblingFanOut(in_graph)),
-            (ModuleExposure, lambda: ModuleExposure(in_graph, self.classes, PublicRoutes(registered_in_this_process()))),
-            (ServicesTakingDataBags, lambda: ServicesTakingDataBags(self.classes)),
-            (CopiedModels, lambda: CopiedModels(self.classes)),
-            (PassThroughClasses, lambda: PassThroughClasses(self.classes)),
-            (DomainExtensions, lambda: DomainExtensions(self.classes)),
-            (BuiltCollaborators, lambda: BuiltCollaborators(self.classes)),
-            (BodyCopies, lambda: BodyCopies(in_graph, self._kept_operations(BodyCopies), change is None)),
-            (FailureMessages, lambda: FailureMessages(in_graph, self.classes)),
-            (DependenciesToOwn, lambda: DependenciesToOwn(self.classes)),
-            (SameBodies, lambda: SameBodies(in_graph, self._kept_operations(SameBodies), change is None)),
-            (HandedDownParameters, lambda: HandedDownParameters(in_graph, self._kept_operations(HandedDownParameters, HANDS_DOWN), change is None)),
-            (ParameterEveryOperationTakes, lambda: ParameterEveryOperationTakes(self.classes)),
-            (SecondRegistries, lambda: SecondRegistries(in_graph, self.classes)),
-            (VerbsForOneTarget, lambda: VerbsForOneTarget(self.operations)),
-            (CardDrift, lambda: CardDrift(in_graph)),
-        ]
+        parts = self._parts(lambda: change)
         refreshed = self._reading.graph.build.change_so_far(self._reading.practice)
         change = self._change({fact for part, _made in parts for fact in part.reads.writes})
         waiting = self._waiting()
@@ -98,6 +79,39 @@ class ComparedFacts:
             written |= self._recorded(part, made, change, written, part.__name__ in waiting)
             waiting.discard(part.__name__)
         self._keep_waiting(waiting)
+
+    def left_after(self, edited: "ChangeSoFar") -> None:
+        """Leave to the next read each part that reads what edited, an edit of a class made on the graph itself, changed,
+        or that wrote a fact the edit took off a node: that read finds the nodes as the edit left them, so nothing
+        else tells it they changed (*EditedClasses*)."""
+        reads = {part.__name__: part.reads for part, _made in self._parts(lambda: edited)}
+        written = {fact for each in reads.values() for fact in each.writes}
+        taken_off, edited.facts = edited.facts & written, edited.facts - written
+        self._keep_waiting(self._waiting() | {name for name, each in reads.items() if each.writes & taken_off or each.reached_by(edited, set())})
+
+    def _parts(self, change: "Callable[[], ChangeSoFar | None]") -> list[tuple[type, Callable[[], object]]]:
+        """Each part, in the order they are recorded, with how it is made for the read change says what changed in."""
+        in_graph = self._reading.in_graph
+        return [
+            (FolderImportCycles, lambda: FolderImportCycles(in_graph)),
+            (ModuleImports, lambda: ModuleImports(in_graph)),
+            (SiblingFanOut, lambda: SiblingFanOut(in_graph)),
+            (ModuleExposure, lambda: ModuleExposure(in_graph, self.classes, PublicRoutes(registered_in_this_process()))),
+            (ServicesTakingDataBags, lambda: ServicesTakingDataBags(self.classes)),
+            (CopiedModels, lambda: CopiedModels(self.classes)),
+            (PassThroughClasses, lambda: PassThroughClasses(self.classes)),
+            (DomainExtensions, lambda: DomainExtensions(self.classes)),
+            (BuiltCollaborators, lambda: BuiltCollaborators(self.classes)),
+            (BodyCopies, lambda: BodyCopies(in_graph, self._kept_operations(BodyCopies), change() is None)),
+            (FailureMessages, lambda: FailureMessages(in_graph, self.classes)),
+            (DependenciesToOwn, lambda: DependenciesToOwn(self.classes)),
+            (SameBodies, lambda: SameBodies(in_graph, self._kept_operations(SameBodies), change() is None)),
+            (HandedDownParameters, lambda: HandedDownParameters(in_graph, self._kept_operations(HandedDownParameters, HANDS_DOWN), change() is None)),
+            (ParameterEveryOperationTakes, lambda: ParameterEveryOperationTakes(self.classes)),
+            (SecondRegistries, lambda: SecondRegistries(in_graph, self.classes)),
+            (VerbsForOneTarget, lambda: VerbsForOneTarget(self.operations)),
+            (CardDrift, lambda: CardDrift(in_graph)),
+        ]
 
     def _recorded(self, part: type, made: "Callable[[], object]", change: "ChangeSoFar | None", written: set[str], waited: bool) -> frozenset[str]:
         """Run part, on the classes read again alone when nothing else it reads changed, when what it reads changed or

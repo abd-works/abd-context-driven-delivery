@@ -374,6 +374,28 @@ with description("a class's description, written on its card and as its code's d
             expect(self.project.text(_MODEL)).to(equal("# tools\n\n## Queue\n\nEvery card a chat queued, in order.\n\n------\n----\n+ show(): Queue\n\n## GivenAnswer\n\nAn answer to send.\n"))
 
 
+# Session's robot added members to ReadFromPath, which only space/session's model markdown declares, and was answered
+# read-from-path, its folder lost: the edit reads the card again, and the answer stood on the node that read replaced
+# (card e8ba6f4fecb3).
+with description("a member added by a chat's agent to a class only its card declares"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+        self.project = _ToolsProject()
+        self.answered = [
+            self.project.chat_call("ooad-class.new_member", file=_MODEL, read_path=_GIVEN_ANSWER, declaration=declaration)
+            for declaration in ("GivenAnswer(text: str)", "is_sent(): bool", "{property} highest: int")
+        ]
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
+    with it("should answer the class at the path its tools name it by"):
+        expect([answer["read_path"] for answer in self.answered]).to(equal([_GIVEN_ANSWER] * 3))
+
+
 with description("a class added just after a class card of a module's model markdown"):
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()

@@ -28,6 +28,8 @@ _CLEAN_ENGINEERING = "clean_engineering"
 _IS_A = "isA"
 # The kinds of node whose own code the practice reads for what it calls.
 _MEMBERS = ("Operation", "Property")
+# The kinds of edge a read of a member's own declaration records from it: its parameters, and the classes its types name.
+_DECLARED = frozenset({"hasParameter", "hasType", "returns"})
 # BDD's node for a spec file, and the fact of what the file imports, which no folder keeps, since a spec is no production
 # code.
 _SPEC = "Spec"
@@ -49,7 +51,9 @@ class CallNotTold(ValueError):
 class KeptCalls:
     """The edges between members, a class's members, and the code that calls them or that they call, every practice's,
     which a read of the members again from their file would drop with them (``MovedInGraph.parts_read_again``), so a
-    member renamed after any other edit of its class would leave its callers naming the old one."""
+    member renamed after any other edit of its class would leave its callers naming the old one. The edges a member's
+    own declaration gives it are not kept: the read records them as the declaration now reads, and the old ones led to
+    a parameter or a type the edit took away (card e8ba6f4fecb3)."""
 
     def __init__(self, persisted_on: Any, members: "list[Node]") -> None:
         held = {id(member): member.name for member in members}
@@ -58,7 +62,7 @@ class KeptCalls:
             index = practice.reading.in_graph.edge_index
             for edge in dict.fromkeys(edge for member in members for edge in (*index.reaching(member), *index.leaving(member))):
                 # A direct edge hangs a node under another, which the read of the members records again.
-                if edge.display == "relationship":
+                if edge.display == "relationship" and not (edge.kind in _DECLARED and id(edge.parent) in held):
                     self._edges.append((practice.reading.graph.edges, edge, held.get(id(edge.parent), ""), held.get(id(edge.child), "")))
 
     def given_to(self, members: "list[Node]", renamed: dict[str, str]) -> None:

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterable, List, Optional
+from typing import Any, Iterable, Iterator, List, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -751,7 +752,41 @@ class OoadClass(OoadNode):
         (``rendered_at``), or, with the code's format not active, from the card alone (``_card_member_edited``), the
         class warning that its code then differs (``_card_compared_with_code``); so is a member the code declares no
         longer, which no read of the code takes off the graph (issue #230). Any other edit gives its node the fact a read
-        of the span gives it."""
+        of the span gives it. The facts that compare the class with others are worked out again by the next read
+        (``_compared_again``)."""
+        with self._compared_again(operation, arguments):
+            self._edit_taken(moved, operation, arguments)
+
+    @contextmanager
+    def _compared_again(self, operation: str, arguments: dict) -> Iterator[None]:
+        """Have the next read work out again each fact that compares this class, or the one a member moves to, with the
+        others, as operation changes them on the graph (*ComparedFacts* ``left_after``); a part or a link edit has the
+        graph read its files itself."""
+        if operation in PART_EDITS or operation in LINK_EDITS:
+            yield
+            return
+        with self._compared_again_with(arguments["to"] if operation == "move_member_to" else ""):
+            yield
+
+    @contextmanager
+    def _compared_again_with(self, other: str = "") -> Iterator[None]:
+        """Have the next read work out again each fact that compares this class, and the one at other, a path, when
+        named, with the others, when what changes within the block reaches what the fact is read from."""
+        # The readings read this model, so they are imported once it is.
+        from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
+        from cdd_guidance.practices.clean_engineering.reading.edited_classes import EditedClasses
+
+        reading = self._graph_node.practice.reading
+        if not isinstance(reading.in_graph.root, Node) or reading.practice.key != "clean_engineering":
+            yield
+            return
+        edited = EditedClasses(reading.in_graph, [path for path in (self._graph_node.path, other) if path])
+        yield
+        change = edited.changed()
+        if change is not None:
+            ComparedFacts(reading).left_after(change)
+
+    def _edit_taken(self, moved: Any, operation: str, arguments: dict) -> None:
         node = self._graph_node
         if operation in PART_EDITS or (operation in LINK_EDITS and self._links_read_from_file(arguments)):
             self._read_from_files_again([self.change_file])
@@ -822,6 +857,10 @@ class OoadClass(OoadNode):
         (``_members_read_again``), and a member added on the card taken from the code with its line on the card
         (``_card_member_coded``); from the class's card, the line of a member its code took or declares again, or
         one moved there (``_member_carded``); and from either, the class a member moved to (``MemberEdits.target_taken``)."""
+        with self._compared_again(operation, arguments):
+            self._render_taken(place, operation, arguments)
+
+    def _render_taken(self, place: Location, operation: str, arguments: dict) -> None:
         node = self._graph_node
         is_code = place.file == node.source.file
         if operation in LINK_EDITS and not self._links_read_from_file(arguments):
@@ -891,7 +930,11 @@ class OoadClass(OoadNode):
         the code holds them (``MovedInGraph.parts_read_again``): each member keeps the places other files give it, such
         as its line on the class's card, under the name the edit gives it (``NodeChange.named_before``), so the class
         code declares a block of another practice as takes the edit too, and the calls other code makes of it
-        (*KeptCalls*)."""
+        (*KeptCalls*). A block of another practice has its class read again so too, past ``span_taken``."""
+        with self._compared_again_with():
+            self._members_taken_from_code(moved, arguments)
+
+    def _members_taken_from_code(self, moved: Any, arguments: dict) -> None:
         node = self._graph_node
         renamed = {arguments["named_before"]["member"]: self._renamed_to(arguments)} if self._renamed_to(arguments) else {}
         elsewhere = {renamed.get(member.name, member.name): member.other_places for member in self._code_members()}
@@ -942,12 +985,15 @@ class OoadClass(OoadNode):
 
     def read_again_from_span(self, moved: Any) -> None:
         """Have the knowledge graph read this class again from the span just rendered, under its parent, the practice's
-        root when none, as a read of the file now holds it (``MovedInGraph.read_again``); refused when the file begins no
-        class where the class began."""
+        root when none, as a read of the file now holds it (``MovedInGraph.read_again``), and stand on the node it read;
+        refused when the file begins no class where the class began."""
         node = self._graph_node
         in_graph = node.practice.reading.in_graph
-        if not moved.read_again(node, in_graph.edge_index.direct_parent(node) or in_graph.root):
+        parent, line = in_graph.edge_index.direct_parent(node) or in_graph.root, node.source.start_line
+        if not moved.read_again(node, parent):
             raise OwnLinesNotWritten(self, "read_again")
+        # This class stands on the node the read put in the place of the one it dropped, whose path is its name alone.
+        self._stands_on = next(each for each in in_graph.edge_index.direct_children(parent) if each.source is not None and (each.source.file, each.source.start_line) == (self.change_file, line))
 
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property

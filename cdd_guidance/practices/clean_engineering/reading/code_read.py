@@ -592,13 +592,15 @@ class ClassNodes:
         return node
 
     def link_member(self, cls: "Node", member: "Node") -> None:
-        """Link member, a property or operation of cls just added, to the classes its type names, as ``link_types``
-        links every member once a read added every class."""
+        """Link member, a property or operation of cls just added, and each parameter it takes, to the classes its type
+        names, as ``link_types`` links every member once a read added every class."""
         if member.type == "Property":
             self._link_property(cls, member)
             return
         for other in self._classes_named_in(member.get_fact("return_type"), member.source.file):
             self._graph.edges.relate("returns", member, other, self._return_named_on(member))
+        for edge in self._graph.edges.from_parent("hasParameter", member):
+            self._link_parameter(edge.child)
 
     def _return_named_on(self, operation: "Node") -> dict:
         """The line operation's code writes its return type on, which a rename of a class the type names writes its
