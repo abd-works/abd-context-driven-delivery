@@ -89,9 +89,10 @@ class CodeProject:
         answered = self.server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True)))
         return json.loads(json.dumps(answered, default=data_of))
 
-    def lines_changed(self, file: str) -> list[tuple[str, str]]:
-        """Each line of file that differs from what it was written with, as it was and as it is."""
-        now = (self.root / file).read_text(encoding="utf-8").splitlines()
+    def lines_changed(self, file: str, moved_to: str = "") -> list[tuple[str, str]]:
+        """Each line of file that differs from what it was written with, as it was and as it is, read at moved_to once an
+        edit moved it there."""
+        now = (self.root / (moved_to or file)).read_text(encoding="utf-8").splitlines()
         return [(before, after) for before, after in zip(self.files[file].splitlines(), now) if before != after]
 
     def members_held(self, path: str) -> list[tuple]:
@@ -147,6 +148,9 @@ class CodeProject:
 
 
 TS_STORY_TEST = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.ts"
+# Where each story test stands once its story Add Book is renamed Add Title: the folder gives its path.
+STORY_TEST_RENAMED = STORY_TEST.replace("/add-book/", "/add-title/")
+TS_STORY_TEST_RENAMED = TS_STORY_TEST.replace("/add-book/", "/add-title/")
 # The TypeScript story test of Add Book, its two scenarios parted by a blank line.
 TS_STORY_TEST_TEXT = '''import { scenario, story } from "../../../story-test";
 
@@ -245,10 +249,10 @@ with story("Write Node Edit To Code"):
             # Agent -> story.rename -> PersistentNode.persist(change) -> Story.code_edit_written("python", change)
             #   -> StoryNode.rendered_in_code -> PythonStory.span_edited -> StoryTestBlock.rendered_over -> ChangeLog.passed("python")
             self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
-        with then("story_tests/sell-books/fill-cart/add-book/add_book_story.test.py holds the new name on the story's own lines, kept in the folder of its old path"):
-            expect(self.project.lines_changed(STORY_TEST)).to(equal([("# Story: Add Book", "# Story: Add Title"), ('with story("Add Book"):', 'with story("Add Title"):')]))
+        with then("story_tests/sell-books/fill-cart/add-book/add_book_story.test.py holds the new name on the story's own lines, in the folder of its new path"):
+            expect(self.project.lines_changed(STORY_TEST, moved_to=STORY_TEST_RENAMED)).to(equal([("# Story: Add Book", "# Story: Add Title"), ('with story("Add Book"):', 'with story("Add Title"):')]))
         with and_("every other line of the story test is as it was"):
-            expect(len((self.project.root / STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(STORY_TEST_TEXT.splitlines())))
+            expect(len((self.project.root / STORY_TEST_RENAMED).read_text(encoding="utf-8").splitlines())).to(equal(len(STORY_TEST_TEXT.splitlines())))
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
 
@@ -262,9 +266,9 @@ with story("Write Node Edit To Code"):
             #   -> OpenedStoryMap.code_places_of -> BraceStory.span_edited -> StoryTestBlock.rendered_over -> ChangeLog.passed("typescript")
             self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
         with then("the story test holds Story: Add Title on its doc comment and story('Add Title', () => { in place of its call"):
-            expect(self.project.lines_changed(TS_STORY_TEST)).to(equal([(" * Story: Add Book", " * Story: Add Title"), ('story("Add Book", () => {', "story('Add Title', () => {")]))
+            expect(self.project.lines_changed(TS_STORY_TEST, moved_to=TS_STORY_TEST_RENAMED)).to(equal([(" * Story: Add Book", " * Story: Add Title"), ('story("Add Book", () => {', "story('Add Title', () => {")]))
         with and_("every other line of the story test is as it was"):
-            expect(len((self.project.root / TS_STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(TS_STORY_TEST_TEXT.splitlines())))
+            expect(len((self.project.root / TS_STORY_TEST_RENAMED).read_text(encoding="utf-8").splitlines())).to(equal(len(TS_STORY_TEST_TEXT.splitlines())))
         with and_("the typescript format has passed the edit in the Change Log"):
             expect(self.project.passed("typescript")).to(equal(self.project.last_change))
 

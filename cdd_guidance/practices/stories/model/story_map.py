@@ -25,7 +25,7 @@ from harness.graph.model_node import ModelNode
 from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.field_text import FieldText
-from harness.graph.node_links import LinkText, RelationNotEditable, WrittenLinks
+from harness.graph.node_links import JoinedLinks, LinkEdit, LinkText
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
@@ -36,7 +36,7 @@ from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file, map_files_beside, story_path_in
-from cdd_guidance.practices.stories.model.term_links import term_targets
+from cdd_guidance.practices.stories.model.term_links import ModelLinks, term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
 from .estimate_line import as_estimate
@@ -538,32 +538,33 @@ class StoryNode(PersistentNode, ABC):
         raise StoryMapEditRefused(self, "edit_field", f"a {self.semantic_type()} has no way to save its {field}")
 
     def linked(self, relation: str, target: str) -> "StoryNode":
-        """Link this node to target by relation, one its kind declares (``editable_links``); answer it. Another is
-        refused (*RelationNotEditable*), as each edit of a link is, saying what writes it."""
-        self._refuse_relation(relation)
+        """Link this node to target by relation, one its kind declares (``editable_links``); answer it. Each edit of a
+        link is checked first, as every practice's is (*LinkEdit* ``checked``)."""
+        self._link_checked(relation, "", target)
         self._link_saved(relation, "", target)
         return self.now()
 
     def unlinked(self, relation: str, target: str) -> "StoryNode":
         """Take the link of relation to target off this node; answer it."""
-        self._refuse_relation(relation)
+        self._link_checked(relation, target, "")
         self._link_saved(relation, target, "")
         return self.now()
 
     def relinked(self, relation: str, old: str, new: str) -> "StoryNode":
         """Link this node by relation to new in the place of old; answer it."""
-        self._refuse_relation(relation)
+        self._link_checked(relation, old, new)
         self._link_saved(relation, old, new)
         return self.now()
 
-    def _refuse_relation(self, relation: str) -> None:
-        if relation not in self.editable_links:
-            raise RelationNotEditable(self, relation)
+    def _link_checked(self, relation: str, taken_out: str, put_in: str) -> None:
+        """Refuse the edit of relation that takes taken_out out and puts put_in in, either of them empty, where the
+        knowledge graph's node of this one cannot have it (*LinkEdit* ``checked``)."""
+        LinkEdit(type(self).named(self.name).standing_on(self.story_map.opened.node_in_graph(self)), relation, taken_out, put_in).checked()
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
         """Save the link of relation taken out and the one put in, either of them empty, where the node's line writes it;
         refused for a kind that says not how."""
-        raise StoryMapEditRefused(self, "link", f"a {self.semantic_type()} writes no {relation} link")
+        raise NotImplementedError(f"a {self.semantic_type()} declares {relation} as a link and says not how it is written")
 
     def now(self) -> "StoryNode":
         """This node as the knowledge graph holds it once an edit of it was saved, on its story map shown again."""
@@ -1087,6 +1088,14 @@ class CodeHeld(StoryNode, CodeReadWith):
 FIXTURE_FACT = "fixture"
 
 
+class CellLinks(JoinedLinks):
+    """*CellLinks* are the links the cells of an example's row write to other examples. A link to the example itself
+    relates it to nothing, so none is written."""
+
+    def refused(self, node: PersistentNode, path: str) -> str:
+        return super().refused(node, path) or ("it is this example itself" if path == node._graph_node.path else "")
+
+
 @language_adapter(language="typescript")
 @agent_toolset
 class Example(StoryNode):
@@ -1104,7 +1113,7 @@ class Example(StoryNode):
         "description_text": "an example is one line of its table, which holds no description",
         "retrievedUsing": "derived: the operation the example's code in its examples module calls to fetch it, which that code changes",
     }
-    editable_links = {"demonstrates": WrittenLinks("demonstrates", "heading_links", "demonstratedThrough"), "refersTo": WrittenLinks("refersTo", "example_links")}
+    editable_links = {"demonstrates": ModelLinks("demonstrates", ""), "refersTo": CellLinks("refersTo", "")}
     tool_details = {
         "link": "demonstrates leads to the class its table holds the examples of, linked by the heading of the table's group, else by its "
                 "first column's header, so every example of the table is linked alike, to one class; give the path alone to link all the "
@@ -1275,10 +1284,7 @@ class Example(StoryNode):
             led_out, led_in = (opened.target_of(link.path) if link.path else "" for link in (out, into))
             opened.save_section(self.scope, lambda lines: lines.table_linked(self.name, led_out, led_in, into.words))
             return
-        named = opened.example_at(into.path) if put_in else None
-        if put_in and (named is None or into.path == self.read_path):
-            raise StoryMapEditRefused(self, "link", f"{into.path} is this example itself" if named is not None else f"no example is at {into.path}")
-        words = into.words or (named.name if named is not None and not taken_out else "")
+        words = into.words or (opened.example_at(into.path).name if put_in and not taken_out else "")
         opened.save_section(self.scope, lambda lines: lines.cell_linked(self.name, f"#{out.path}" if taken_out else "", f"#{into.path}" if put_in else "", words))
 
     @mcp
@@ -1514,7 +1520,7 @@ class Increment(StoryNode):
     _semantic_type_name = "Increment"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"stories": "add_story"}
-    editable_links = {"retires": WrittenLinks("retires", "retires")}
+    editable_links = {"retires": JoinedLinks("retires", "")}
     facts_not_edited = {
         "belongsTo": "an increment sits under its story map, the only one",
         "decomposedInto": "an increment lists stories (stories), it holds no nodes under it",
@@ -1619,8 +1625,6 @@ class Increment(StoryNode):
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
         out, into = (self.story_map.part_with(LinkText(written).path) if written else None for written in (taken_out, put_in))
-        if out is not None and not any(each is out for each in self.retires):
-            raise StoryMapEditRefused(self, "unlink", f"it does not retire {out.name}")
         kept = [into if each is out else each for each in self.retires if each is not out or into is not None]
         self.retires = [*kept, *([into] if into is not None and not any(each is into for each in kept) else [])]
         self.story_map.opened.save_retires(self, out, into)
@@ -1667,7 +1671,7 @@ class Step(CodeHeld):
         "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
         "then.observes": "derived: read from the examples its step test checks",
     }
-    editable_links = {"names": WrittenLinks("names", "linked_terms")}
+    editable_links = {"names": ModelLinks("names", "")}
     tool_details = {
         "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already, code marks and a column's name; they are underlined and linked to the class's heading in its model document.",
     }

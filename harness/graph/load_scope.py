@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -15,8 +16,22 @@ _REFRESH_SKIPPED_FOLDERS = SKIPPED_FOLDERS - {".context"}
 
 def lies_under(path: Path, folders: Iterable[Path]) -> bool:
     """Whether path is one of folders or lies under one; every path does when there are none."""
-    named = list(folders)
-    return not named or any(folder == path or folder in path.parents for folder in named)
+    return bool(those_under([path], folders))
+
+
+def those_under(paths: Iterable[Path], folders: Iterable[Path]) -> list[Path]:
+    """Those of paths that are one of folders, each absolute, or lie under one; each of them when there are none. Told by
+    the names alone: a path's parents are each a path built again at every question, which for a project of 3,000 files,
+    asked a dozen times by one edit, took longer than the edit."""
+    named = tuple(_as_folder(folder) for folder in folders)
+    return [path for path in paths if not named or _as_folder(path).startswith(named)]
+
+
+def _as_folder(path: Path) -> str:
+    """The name of path as a folder, its separator last, so `shop` holds no `shopping`, and in lower case on Windows,
+    where two paths that differ only in case are one, as two paths compare."""
+    name = str(path).lower() if os.name == "nt" else str(path)
+    return name.rstrip(os.sep) + os.sep
 
 
 class LoadScope:

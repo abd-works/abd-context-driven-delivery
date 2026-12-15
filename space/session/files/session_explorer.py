@@ -9,7 +9,6 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource
-from harness.graph.graph_reads import FILES_OPENED_AT_ONCE
 from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.mcp.mcp_annotations import long_call, mcp
 from space.session.files.file_range import Range
@@ -45,7 +44,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ExplorerTrees([])
-        rebuilt = self.session_graph.current(call, self._opened(paths))
+        rebuilt = self.session_graph.current(call, self.paths.paths_named(paths))
         return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt)
 
     @mcp
@@ -56,7 +55,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return None
-        self.session_graph.current(None, self._opened(paths))
+        self.session_graph.current(None, self.paths.paths_named(paths))
         return self.graph.explorer_branch(node_id, viewed)
 
     @mcp
@@ -75,7 +74,7 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths), node_filter)
         if viewed is None:
             return ""
-        self.session_graph.current(call, self._opened(paths))
+        self.session_graph.current(call, self.paths.paths_named(paths))
         chosen: FilterRequest = {**viewed, "rules": [rule]} if rule else viewed
         return self.graph.fix_prompt(chosen, node_id)
 
@@ -87,15 +86,9 @@ class SessionExplorer:
         viewed = self.session_graph.viewed(self.paths.in_project(paths))
         if viewed is None:
             return []
-        self.session_graph.current(None, self._opened(paths))
+        self.session_graph.current(None, self.paths.paths_named(paths))
         spans = NodeSpans(self.graph, viewed, self.work_root).collect(node_id).spans
         return [self.file(self.paths.from_project(path)).range(start, end) for path, (start, end) in spans.items()]
-
-    def _opened(self, paths: list[str]) -> list[Path]:
-        """The files at paths a view of them opens, the first ``FILES_OPENED_AT_ONCE`` the graph has not read yet: the
-        graph reads them, and the rest stay not read yet until a view opens them."""
-        reads = self.graph.reads
-        return [path for path in self.paths.paths_named(paths) if path.is_file() and not reads.has_read(path)][:FILES_OPENED_AT_ONCE]
 
     @mcp
     @agent_tool
