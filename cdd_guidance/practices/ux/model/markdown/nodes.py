@@ -84,6 +84,27 @@ class MarkdownUxMap(UxMap):
         context.scope = scope
         return "\n".join(context._with_scope(text.splitlines())) + "\n"
 
+    def context_written(self, text: str, invariants: List[str], notes: List[str]) -> str:
+        """text, the context file's, with invariants as the bullets under its Invariants heading and notes as those under
+        its Notes heading, in the place of the bullets the file held there; every other line kept, so a plain line a
+        person wrote stays where it is."""
+        lines = self._items_replaced(text.splitlines(), _INVARIANTS, invariants)
+        return "\n".join(self._items_replaced(lines, _NOTES, notes)) + "\n"
+
+    def _items_replaced(self, lines: List[str], heading: str, items: List[str]) -> List[str]:
+        """lines with items as the bullets under heading, put where its first bullet was; with no bullet there, after
+        what it holds (``_with_items``)."""
+        at = next((index for index, line in enumerate(lines) if line.strip() == f"{_SECTION}{heading}"), -1)
+        if at < 0:
+            return self._with_items(lines, heading, items)
+        following = next((index for index in range(at + 1, len(lines)) if lines[index].startswith(_SECTION)), len(lines))
+        bullets = [index for index in range(at + 1, following) if lines[index].lstrip().startswith(_ITEM)]
+        if not bullets:
+            return self._with_items(lines, heading, items)
+        kept = [line for index, line in enumerate(lines[:following]) if index not in bullets[1:]]
+        first = bullets[0]
+        return [*kept[:first], *(f"{_ITEM}{item}" for item in items), *kept[first + 1:], *lines[following:]]
+
     def _written_onto(self, previous: str, held: UxMap) -> str:
         """previous, the context file's text, with what this map holds and held, the map read from that text, lacks."""
         lines = previous.splitlines()

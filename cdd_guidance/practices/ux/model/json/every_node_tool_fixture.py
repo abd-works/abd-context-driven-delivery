@@ -35,6 +35,7 @@ TOOLSETS = (
     "cdd_guidance.practices.ux.model.nodes:Transition",
     "cdd_guidance.practices.ux.model.nodes:ContentType",
     "cdd_guidance.practices.ux.model.nodes:NavComponent",
+    "cdd_guidance.practices.ux.model.nodes:UxContext",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )
@@ -64,7 +65,7 @@ FILES = {
         "  *And* the books are sorted by title\n*When* the Customer picks Dune\n*Then* Dune is shown\n"
         "\n#### Scenario: Sort the books\n\n*Given* a Customer\n*When* the Customer sorts by title\n*Then* the books are sorted\n"
     ),
-    MAP_FILE: JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [
+    MAP_FILE: JsonUxMap().parse(json.dumps({"name": "Shop", "context": {"notes": ["Cart opens from every screen"], "invariants": ["Tabs share chrome"]}, "screens": [
         {
             "name": "Book List", "story_keys": [f"[Browse Book List](#{BROWSE})"], "scenario_keys": [SCENARIO_LINK],
             "step_keys": [OPENS], "state": {"page": "home"},
@@ -100,6 +101,7 @@ OPEN = f"{BOOKS}/open"
 REFRESH, SORTING = "shop/refresh-list", "shop/sort-list"
 BOOK, REVIEW = "shop/book", "shop/review"
 TOP_NAV, FOOTER = "shop/top-nav", "shop/footer"
+CONTEXT = "shop/context"
 PICKED, BACK, OPENED = f"{OPEN}/the-customer-picks-dune", f"{OPEN}/the-customer-goes-back", f"{LIST}/the-customer-opens-the-list"
 
 
@@ -185,6 +187,9 @@ CALLS = (
     ("nav-component.link", {**at(TOP_NAV), "relation": "destinations", "target": LIST}),
     ("nav-component.move_before", {**at(FOOTER), "other": at(TOP_NAV)}),
     ("nav-component.remove", at(FOOTER)),
+    ("ux-context.edit_field", {**at(CONTEXT), "field": "notes", "text": '["Search is on every page"]'}),
+    ("ux-context.remove", at(CONTEXT)),
+    ("ux-context.rename", {**at(CONTEXT), "name": "Shop Notes"}),
     ("ux-map.relink_stale_step", {**at("shop"), "place": "step-2"}),
 )
 # The tool that relinks a stale step link needs a map kept as the knowledge graph's slice whose link is stale: its call

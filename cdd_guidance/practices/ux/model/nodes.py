@@ -22,7 +22,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LinkText, links_relinked
 from harness.markdown.format import Format
 from harness.graph.node_add import NodeAdd
-from harness.graph.persistent_node import PersistentNode, persisted
+from harness.graph.persistent_node import DRAWN_FORMATS, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
 
@@ -1276,13 +1276,64 @@ class NavComponent(UxComponent):
         return self.removed()
 
 
+# The edits of a map's context its context file, ux-context.md, writes: it holds the context's notes and invariants, and
+# not its name.
+_CONTEXT_FILE_EDITS = ("edit_field",)
+
+
+@agent_toolset
 class UxContext(UxNode):
-    """Optional notes - invariants / thinking not on screens."""
+    """The map's one context: the notes its screens are designed around and the invariants every screen keeps, drawn on
+    none of them. A map makes its context with itself, and every read of a map makes one, so a context is never added
+    to a map or moved to another; ``remove`` empties it."""
 
     _semantic_type_name = "UxContext"
+    DEFAULT_NAME = "context"
     graph_facts = ("notes", "invariants")
+    editable_fields = {"notes": list, "invariants": list}
+    facts_not_edited = {"belongsTo": "a map makes its one context with itself, so a context is never moved to another map"}
+    tool_details = {
+        "edit_field": "notes are what the map's screens are designed around, such as ``[\"Cart opens from every screen\"]``; invariants "
+                      "are what every screen keeps true, such as ``[\"Tab states are separate screens\"]``.",
+    }
 
-    def __init__(self, name: str = "context", sequential_order: int = 0, graph: Optional[Graph] = None) -> None:
+    def __init__(self, name: str = DEFAULT_NAME, sequential_order: int = 0, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.notes: List[str] = []
         self.invariants: List[str] = []
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its context as, such as the JSON document's."""
+        return adapter.context_type
+
+    @mcp
+    @agent_tool
+    def remove(self) -> UxContext:
+        """Take every note and invariant out of this context, each list written empty as its field edit writes it
+        (``edit_field``), and answer it. The map keeps its one context, which every read of the map makes, so the
+        context stays on the map and the knowledge graph, empty, and the change log keeps two field edits, not a
+        removal."""
+        for field in self.editable_fields:
+            self.edit_field(field, "[]")
+        return self
+
+    def lines_written_in(self, format: str, change: Any) -> bool:
+        """Write change in format as every UX node does, but in a drawing, which leaves the context out, as the
+        fidelity's ``leaves_out`` says: an edit of the context writes nothing there."""
+        if format in DRAWN_FORMATS:
+            return True
+        return super().lines_written_in(format, change)
+
+    def keeps_drawn_before(self, operation: str) -> bool:
+        """No edit of the context keeps what a drawing drew before it, since no drawing draws the context."""
+        return False
+
+    def _context_written_in(self, format: str, change: Any) -> bool:
+        """Write a field edit on the bullets of the map's context file (``_context_file_written``): the context's
+        invariants and notes as the knowledge graph now holds them; a rename writes nothing there, which holds no name."""
+        if change.operation not in _CONTEXT_FILE_EDITS:
+            return True
+        node = self._graph_node
+        invariants, notes = list(node.get_fact("invariants") or []), list(node.get_fact("notes") or [])
+        return self._context_file_written(format, lambda adapter, text: adapter.context_written(text, invariants, notes))

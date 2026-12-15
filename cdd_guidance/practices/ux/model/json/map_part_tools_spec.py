@@ -12,7 +12,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonControl, JsonNavComponent, JsonRegion, JsonScreen, JsonTransition, JsonUxMap
+from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonControl, JsonNavComponent, JsonRegion, JsonScreen, JsonTransition, JsonUxContext, JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import InteractionNotFound
 from harness.graph.field_text import FieldTextUnreadable
 from harness.graph.graph import Graph
@@ -46,7 +46,7 @@ _FILES = {
     ),
 }
 _MAP_FILE = "shop/ux.json"
-_MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [
+_MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "context": {"notes": ["Cart opens from every screen"], "invariants": ["Tabs share chrome"]}, "screens": [
     {"name": "Book List", "story_keys": [_STORY_LINK], "scenario_keys": [_PICK_LINK], "state": {"page": "home"},
      "interactions": [{"name": "open the list", "pair": {"when": _OPENS, "thens": [_LISTED]}, "state": {"page": "list"}}],
      "regions": [
@@ -100,6 +100,10 @@ class _Shop:
     @property
     def nav_components(self) -> list[dict]:
         return json.loads(self.text)["nav_components"]
+
+    @property
+    def context(self) -> dict:
+        return json.loads(self.text)["context"]
 
     def destinations(self, name: str) -> list[str]:
         """The paths of the screens the nav component called name leads to, by its destinations edges."""
@@ -569,3 +573,37 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should take it off the graph"):
             expect([node.name for node in self.shop.ux.nodes("NavComponent")]).to(equal(["Footer"]))
+
+    with context("the map's context renamed"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonUxContext, "UxContext", "context"), "rename", "Shop Notes")
+        with it("should write its new name in its record"):
+            expect(self.shop.context["name"]).to(equal("Shop Notes"))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("the map's context's notes and invariants edited"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonUxContext, "UxContext", "context"), "edit_field", "notes", '["Cart opens from every screen", "Search is on every page"]')
+            _call(self.shop.tool(JsonUxContext, "UxContext", "context"), "edit_field", "invariants", '["Prices show in one currency"]')
+        with it("should write them in its record"):
+            written = self.shop.context
+            expect((written["notes"], written["invariants"])).to(equal((["Cart opens from every screen", "Search is on every page"], ["Prices show in one currency"])))
+
+        with it("should give its node them on the graph"):
+            node = self.shop.node("UxContext", "context")
+            expect((node.get_fact("notes"), node.get_fact("invariants"))).to(equal((["Cart opens from every screen", "Search is on every page"], ["Prices show in one currency"])))
+
+    with context("the map's context removed"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonUxContext, "UxContext", "context"), "remove")
+        with it("should take its notes and invariants out of its record"):
+            expect((self.shop.context["notes"], self.shop.context["invariants"])).to(equal(([], [])))
+
+        with it("should keep the map's one context on the graph, holding none of them"):
+            node = self.shop.node("UxContext", "context")
+            expect((node.get_fact("notes"), node.get_fact("invariants"))).to(equal(([], [])))

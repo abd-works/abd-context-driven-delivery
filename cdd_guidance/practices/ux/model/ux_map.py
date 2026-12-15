@@ -50,6 +50,8 @@ class UxMap(UxNode, FormatAdapter):
                        "theme": str, "theme_tokens": str, "prototype_screen": dict, "production_views": dict}
     child_kinds = {"Screen": {"layout": str}, "Transition": {"trigger": str, "nav_type": str}, "ContentType": {"hierarchy": str},
                    "NavComponent": {"ux_type": str}}
+    facts_not_edited = {"context": "a map makes its one context with itself, which every read of the map makes; its notes and invariants "
+                                   "are edited on the context (``ux-context.edit_field``)"}
     tool_details = {
         "edit_field": "The scope is the markdown links to the epics or the increment the story canvas draws, such as ``[Shop](#shop)``; "
                       "position_settings, the settings kept as a screen's position though their values are text or numbers; story_references and "
@@ -67,6 +69,7 @@ class UxMap(UxNode, FormatAdapter):
     transition_type: type[Transition] = Transition
     content_type_type: type[ContentType] = ContentType
     nav_component_type: type[NavComponent] = NavComponent
+    context_type: type[UxContext] = UxContext
     interaction_type: type[Interaction] = Interaction
     """The node types this format's map is made of; a format that writes a node its own way names its subclass here,
     and every reader and copy of the map makes its nodes through them."""
@@ -160,7 +163,7 @@ class UxMap(UxNode, FormatAdapter):
         self.transitions = Transitions(self)
         self.content_types = ContentTypes(self)
         self.nav_components = NavComponents(self)
-        self.context = UxContext()
+        self.context = self.context_type()
         self.attach(self.context, "context")
 
     def join(self, practice: PracticeGuidance) -> None:
@@ -203,6 +206,7 @@ class UxMap(UxNode, FormatAdapter):
         self.production_views = dict(source.production_views)
         self.story_references = source.story_references.as_list()
         self.object_references = source.object_references.as_list()
+        self.context.name = source.context.name
         self.context.notes = list(source.context.notes)
         self.context.invariants = list(source.context.invariants)
 
@@ -372,7 +376,7 @@ class UxMap(UxNode, FormatAdapter):
 
     def _take_fields_lacked(self, held: "UxMap") -> None:
         """Each fact of the map's own held holds that this map lacks: its name, scope, position settings, theme, theme
-        tokens, prototype screen, production views, references, notes and invariants."""
+        tokens, prototype screen, production views, references, and its context's name, notes and invariants."""
         self.name = held.name if self.name == UNNAMED else self.name
         self.scope = self.scope or held.scope
         self.position_settings = self.position_settings or list(held.position_settings)
@@ -382,6 +386,7 @@ class UxMap(UxNode, FormatAdapter):
         self.production_views = self.production_views or dict(held.production_views)
         self.story_references = self.story_references.as_list() or held.story_references.as_list()
         self.object_references = self.object_references.as_list() or held.object_references.as_list()
+        self.context.name = held.context.name if self.context.name == UxContext.DEFAULT_NAME else self.context.name
         self.context.notes = self.context.notes or list(held.context.notes)
         self.context.invariants = self.context.invariants or list(held.context.invariants)
 

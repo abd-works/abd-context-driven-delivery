@@ -391,6 +391,7 @@ class FollowedMap:
         for name in _CANVAS_FACTS:
             setattr(ux_map, name, node.get_fact(name) or ({} if name not in ("theme", "theme_tokens") else ""))
         for context in self._children("context", node):
+            ux_map.context.name = context.name
             ux_map.context.notes = list(context.get_fact("notes") or [])
             ux_map.context.invariants = list(context.get_fact("invariants") or [])
         screen_nodes = self._children("screens", node)

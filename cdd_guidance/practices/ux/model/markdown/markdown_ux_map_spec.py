@@ -46,3 +46,15 @@ with description("a UX map's context written as markdown"):
 
         with it("should read each line as a note"):
             expect(self.parsed.context.notes).to(equal(["Cart opens from every screen", "Tabs share chrome"]))
+
+    with context("that a context file is written with the context's invariants and notes"):
+        with before.each:
+            held = "# UX context\n\nScope: Place New Order\n\n## Invariants\n- Tabs share chrome\n\n## Notes\n- Cart opens from every screen\n\nAsk the shop about returns\n"
+            self.written = MarkdownUxMap.create().context_written(held, ["Prices show in one currency"], ["Search is on every page", "Cart opens from every screen"])
+
+        with it("should write the invariants and notes in place of those the file held"):
+            parsed = MarkdownUxMap.create().parse(self.written).context
+            expect((parsed.invariants, parsed.notes[:2])).to(equal((["Prices show in one currency"], ["Search is on every page", "Cart opens from every screen"])))
+
+        with it("should keep every other line of the file"):
+            expect(self.written.splitlines()).to(contain("# UX context", "Scope: Place New Order", "Ask the shop about returns"))

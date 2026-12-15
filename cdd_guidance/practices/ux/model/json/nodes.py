@@ -42,6 +42,7 @@ from cdd_guidance.practices.ux.model.nodes import (
     ServesStories,
     StoryDemoControl,
     Transition,
+    UxContext,
     screen_reference,
     when_path_of,
 )
@@ -756,9 +757,31 @@ class JsonNavComponent(JsonRecordNode, NavComponent):
         return _named({"ux_type": self.ux_type, "destinations": [screen_reference(screen) for screen in self.destinations]}, self)
 
 
+class JsonUxContext(JsonRecordNode, UxContext):
+    """The map's context as the JSON document writes it: one record, the map's ``context``, of its name, notes and
+    invariants. The knowledge graph places it on the whole document, as it places the map, so an edit of it reads the
+    document and writes only the lines of the context's record the edit changed."""
+
+    @classmethod
+    def from_record(cls, record: dict[str, Any]) -> "JsonUxContext":
+        context = cls(record.get("name") or cls.DEFAULT_NAME)
+        context.notes = list(record.get("notes", []))
+        context.invariants = list(record.get("invariants", []))
+        return context
+
+    def as_record(self) -> dict[str, Any]:
+        return _named({"notes": list(self.notes), "invariants": list(self.invariants)}, self)
+
+    def _record_in(self, read: Any) -> Any:
+        """Its record as read, the whole document read as a map, holds it: the map's context."""
+        return read.context if isinstance(read, UxMap) else None
+
+
 class JsonUxMap(JsonRecordNode, UxMap):
     document_suffixes = (".json",)
     not_a_map_failures = (json.JSONDecodeError,)
+
+    context_type = JsonUxContext
 
     def stale_step_relinked(self, link: str, place: str) -> "JsonUxMap":
         """Relink link, a stale step link of the map kept as the knowledge graph's slice, to the step at place on the
@@ -812,9 +835,8 @@ class JsonUxMap(JsonRecordNode, UxMap):
             self.production_views = dict(document.get("production_views") or {})
             self.story_references = document.get("story_references", [])
             self.object_references = document.get("object_references", [])
-            context = document.get("context") or {}
-            self.context.notes = list(context.get("notes", []))
-            self.context.invariants = list(context.get("invariants", []))
+            context = self.context_type.from_record(document.get("context") or {})
+            self.context.name, self.context.notes, self.context.invariants = context.name, context.notes, context.invariants
             screens = document.get("screens", [])
             for index, record in enumerate(screens):
                 self.append_screen(self.screen_type.from_record(record, index, self))
@@ -859,7 +881,7 @@ class JsonUxMap(JsonRecordNode, UxMap):
             "scope": self.scope,
             "story_references": self.story_references.as_list(),
             "object_references": self.object_references.as_list(),
-            "context": _named({"notes": list(self.context.notes), "invariants": list(self.context.invariants)}, self.context),
+            "context": self.context.as_record(),
             "position_settings": list(self.position_settings),
             "theme": self.theme,
             **({"theme_tokens": self.theme_tokens} if self.theme_tokens else {}),

@@ -328,6 +328,8 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ------
 + notes: list[str]
 + invariants: list[str]
+----
++ remove(): UxContext
 
 ## UxComponentCollection
 
