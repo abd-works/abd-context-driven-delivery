@@ -176,13 +176,23 @@ with description("the calls of test files kept across a refresh that reads again
             total = next(member for member in self.called if member.name == "total")
             expect(self.reading.in_graph.node(total.node_id)).to(be(total))
 
-    with context("whose change rewrites the member the test file calls"):
+    with context("whose change rewrites the body of the member the test file calls"):
         with before.all:
             self.called = self.refreshed_with(_CART_TOTAL_CHANGED)
 
-        with it("should walk the test file again"):
-            expect(self.walked).to(contain("tests/cart_spec.py"))
+        with it("should not walk the test file again, since a body changes none of what the file calls"):
+            expect(self.walked).not_to(contain("tests/cart_spec.py"))
 
         with it("should find the member it calls among the nodes read again"):
             total = next(member for member in self.called if member.name == "total")
             expect(self.reading.in_graph.node(total.node_id)).to(be(total))
+
+    with context("whose change removes the member the test file calls"):
+        with before.all:
+            self.called = self.refreshed_with("class Cart:\n    def count(self) -> int:\n        return 1\n")
+
+        with it("should walk the test file again"):
+            expect(self.walked).to(contain("tests/cart_spec.py"))
+
+        with it("should call no member of that name now"):
+            expect([member.name for member in self.called]).not_to(contain("total"))
