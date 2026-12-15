@@ -2,7 +2,7 @@
 
 The person, 2026-12-15: small optimizations go here, such as tests that only just miss their limits and waits right after a server restart. "Not that we won't do it, but I want the important stuff done first." Start this only when the important work is done.
 
-What belongs here: an overrun that stops nobody's work. What does not: anything that loses or wrongly shows a person's content, and a wait of 30 seconds or more on a server that has been running a while. Those are fixed at once.
+What belongs here: an overrun that stops nobody's work. What does not: anything that loses or wrongly shows a person's content, and a wait of 10 seconds or more in common use on a server that has been running a while. Those are fixed at once.
 
 **Only after a restart, or on the first read of a repository**
 - The first check of a whole repository takes about 3.5 minutes.
@@ -11,11 +11,9 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 **The board while a worktree is being removed**
 - board.show failed with PermissionError on a story test file of a worktree another chat was removing (2026-12-15, C:\dev\abd-cdd-kanban-planning-practice, read from space/kanban/ticket.py, _has_files). Opening the board again once the worktree is gone works. Wanted: the board opens anyway and leaves out the file it cannot read.
 
-**Calls over their limit but under 30 seconds** (server log, 2026-12-15)
-- graph.batch of 2 to 18 edits: 2 to 15 seconds, limits 1 and 3 seconds.
-- graph.refresh of 5 files: 28.8 seconds, limit 9 seconds.
+**Calls over their limit but under 10 seconds** (server log, 2026-12-15)
+- graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
 - ooad-class.rename of a class named in 16 files: 7.5 seconds, limit 5 seconds.
-- A named-file check with 250 changed files: 9 to 19 seconds.
 
 **Memory**
 - The server holds 500 to 970 MB for each open repository, limit 500 MB.
