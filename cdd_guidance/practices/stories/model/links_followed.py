@@ -134,7 +134,7 @@ class LinksFollowed:
             return save()
         moved = self.moves()
         links = _LinksRewritten(moved, self.renames(moved), self._held_by)
-        linking = self._nodes_linking(moved)
+        linking = self._nodes_linking_as_on_disk(moved)
         saved = save()
         rewritten = [path for path in linking if self._rewritten(path, links)]
         if moved:
@@ -160,6 +160,24 @@ class LinksFollowed:
             return
         for practice in self._session.graph.practices.held.values():
             practice.reading.linked_edited(paths)
+
+    def _nodes_linking_as_on_disk(self, moved: Dict[str, str]) -> Dict[Path, List["Node"]]:
+        """Each file linking a node at a path in moved, with its nodes that link one (``_nodes_linking``), once each of
+        those files that changed outside since the graph read it is read again, before anything is saved, so its links
+        are rewritten on the file as it is and the change made outside is kept. Unread, such a file is refused as a hand
+        edit when its links are rewritten, though it may hold no link to change, and the edit, saved by then, was told to
+        wait in the change log (issue #256)."""
+        linking = self._nodes_linking(moved)
+        behind = [path for path in linking if self._changed_since_read(path)]
+        if not behind:
+            return linking
+        self._session.session_graph.read_again(behind)
+        return self._nodes_linking(moved)
+
+    def _changed_since_read(self, path: Path) -> bool:
+        """Whether the file at path no longer holds what the graph's read of it holds, as after a hand edit."""
+        manifest = self._session.graph.manifest
+        return manifest is not None and manifest.file_key.changed_since_read(path)
 
     def _nodes_linking(self, moved: Dict[str, str]) -> Dict[Path, List["Node"]]:
         """Each file another practice read a node from that links a node at a path in moved, or under one, with the

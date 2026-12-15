@@ -254,6 +254,37 @@ with description("a link from a UX map to a story map's node") as self:
         with it("should have the graph's interaction name its steps at their new paths"):
             expect(self.project.ux_facts("Interaction")[0]["step_pair"]["when"]).to(equal(f"[List Books › List every book › the **Customer** opens the book list](#{self.renamed}/list-every-book/step-2)"))
 
+    # Issue #256: a story rename saved the story map, then read each file linking a node it moved through the text the
+    # graph kept of it, and a file changed outside since the graph read it, whose text the graph had never kept, refused
+    # the read as a hand edit of the whole file: the rename was told to wait in the change log though the story map
+    # already held it.
+    with description("that a Stories tool renames the story it names, once the UX map was changed outside since the graph read it"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("story-map.show", file=MAP_FILE)
+            graph = self.project.session_graph.graph
+            graph.reads.refresh([str(self.project.root / UX_FILE)], apart=False, checks=False)
+            ux = self.project.root / UX_FILE
+            ux.write_text(ux.read_text(encoding="utf-8").replace('"name": "Shelf"', '"name": "Shelves"'), encoding="utf-8")
+            # The server holds none of the text the graph read the UX map from, as a server holds none of a file whose
+            # nodes it took from the graph's saved file, which is how the scenarios file of the issue stood.
+            graph.files_waiting._read.clear()
+            try:
+                self.project.call("story.rename", file=MAP_FILE, read_path=STORY, name="List Books")
+                self.failure = ""
+            except Exception as failed:  # noqa: BLE001 - the spec names whatever the rename raised
+                self.failure = f"{type(failed).__name__}: {failed}"
+            self.renamed = "sell-books/browse-books/list-books"
+
+        with it("should rename the story without telling a hand edit"):
+            expect(self.failure).to(equal(""))
+
+        with it("should name the story's new path in the UX map"):
+            expect(self.project.links[0]).to(equal(self.renamed))
+
+        with it("should keep what was changed in the UX map outside the graph"):
+            expect([screen["name"] for screen in json.loads((self.project.root / UX_FILE).read_text(encoding="utf-8"))["screens"]]).to(equal(["Book list", "Shelves"]))
+
     # Theme 5: a Then added under a When, or taken off it, changed which Thens the When has, and no Stories tool paired
     # the interaction again, so every later pair set and render met a pair that left out a Then.
     with description("that a Stories tool adds a Then to the scenario whose When it pairs"):
