@@ -218,7 +218,7 @@ class OpenedModel(ABC, Generic[Model]):
         model the edit was made on does not hold that change, so writing it would undo it. The node that persists the
         edit tells the chat the hand edit, and the change waits in the log for graph.synch."""
         graph = self._session.graph
-        if graph.manifest is not None and graph.manifest.file_key.changed_since_read(self._path) and not graph.files_waiting.edited_as_read(self._path, None):
+        if graph.manifest is not None and graph.manifest.file_key.changed_since_read(self._path) and not graph.files_waiting.edited_as_read(self._path, graph.file_texts.kept_text(self._path)):
             raise FileChangedOutside(self._path, [], text_at(self._path).splitlines(keepends=True))
 
     @property
