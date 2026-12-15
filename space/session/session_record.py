@@ -79,8 +79,8 @@ class _BranchField(_Field[str]):
 
 
 class FidelityFields:
-    """What session.json keeps for one fidelity of a practice: the formats chosen for it (none before anyone chose), the
-    folders it writes under when it has its own, and the file name chosen for each format of a single-file output."""
+    """What session.json keeps for one fidelity of a practice: whether it is selected, the formats chosen for it (none
+    before anyone chose), and the file name chosen for each format of a single-file output."""
 
     def __init__(self, raw: dict) -> None:
         self._raw = raw
@@ -93,6 +93,14 @@ class FidelityFields:
     @formats.setter
     def formats(self, chosen: list[str]) -> None:
         self._raw["formats"] = list(chosen)
+
+    @property
+    def is_selected(self) -> bool:
+        return bool(self._raw.get("selected", False))
+
+    @is_selected.setter
+    def is_selected(self, is_selected: bool) -> None:
+        self._raw["selected"] = is_selected
 
     @property
     def file_names(self) -> dict[str, str]:

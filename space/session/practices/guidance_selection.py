@@ -1,4 +1,4 @@
-"""Guidance selection — the stages, practices, and formats a session's work shows and acts on.
+"""Guidance selection — the stages, practices, fidelities, and formats a session's work shows and acts on.
 
 The chat bar's stage buttons, practice dots, and format chips, and the Files app's toggles, are all one selection the
 session holds (``session.guidance``): which stages are selected, which practices the session works on, and which formats
@@ -22,8 +22,9 @@ from harness.process.answer_reads import HeldForAnswer
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
-    from space.session.practices.practice_session_output import PracticeSessionOutput
+    from space.session.practices.practice_session_output import FidelitySessionOutput, PracticeSessionOutput
     from space.session.session import Session
+    from space.session.session_record import SessionFields
 
 # How long a page's waiting read of the guidance selection waits for a change before answering it unchanged, and how
 # often it looks for a change another process wrote.
@@ -107,6 +108,12 @@ class PracticeSelection:
     @data_field
     def is_selected(self) -> bool:
         return self._output.enabled
+
+    @property
+    @data_field
+    def fidelity_outputs(self) -> list[FidelitySessionOutput]:
+        """What each of its fidelities has in the session, each selected or not."""
+        return self._output.fidelity_outputs
 
 
 class FormatGroup:
@@ -233,9 +240,9 @@ class GuidanceSelection:
     @property
     @data_field
     def fidelities(self) -> list[str]:
-        """The fidelities the stages and practices selected translate to, by slug, in stage order: what the dots stand
-        for, what an action runs on, and whose files a page lists. A filter with nothing selected filters nothing, so no
-        stage selected means every stage, and no practice selected every practice."""
+        """The fidelities selected, of the stages and practices selected, by slug, in stage order: what an action runs
+        on, and whose files a page lists. A filter with nothing selected filters nothing, so no fidelity selected means
+        every one of those stages and practices, no stage selected every stage, and no practice selected every practice."""
         return [fidelity.slug for fidelity in self.covered]
 
     @property
@@ -247,7 +254,20 @@ class GuidanceSelection:
 
     @property
     def covered(self) -> list[FidelityGuidance]:
-        return self._of_practices_in(self._chosen_stages or [stage.name for stage in STAGES])
+        offered = self._of_practices_in(self._chosen_stages or [stage.name for stage in STAGES])
+        return [fidelity for fidelity in offered if fidelity.session_output.is_selected] or offered
+
+    def covers_stage(self, stage: str) -> bool:
+        """Whether the fidelities of stage show: it is selected, or no stage is, which shows every stage."""
+        chosen = self._chosen_stages
+        return not chosen or stage in chosen
+
+    def choose_stage_beside(self, fields: SessionFields, stage: str) -> None:
+        """Have fields, as a held change of session.json reads them, choose stage beside the stages chosen there. With
+        none chosen every stage shows already, so it stays so, saved as the person's choice."""
+        self._session.record.read_again()
+        chosen = self._chosen_stages or []
+        fields.guidance.stages = [name for name in STAGES.names if name in chosen or name == stage] if chosen else []
 
     @property
     def fidelities_of_practices(self) -> list[str]:

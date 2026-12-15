@@ -48,7 +48,11 @@ Where one fidelity writes in one session: its output paths by format, the files 
 ------
 + << association >> practice: PracticeSessionOutput
 + << association >> fidelity: FidelityGuidance
++ title: str
++ stage: str
 + is_enabled: bool
++ is_selected: bool
+	// selected by a person, while its stage shows: a stage turned off takes its fidelities out until it is chosen again
 + << association >> rules: RulesCollection
 	// the fidelity's own rules, as its guidance holds them
 + reports_folder: Path
@@ -61,7 +65,8 @@ Where one fidelity writes in one session: its output paths by format, the files 
 ----
 + load(session: str, practice: str, fidelity: str, call: ToolCall): FidelitySessionOutput
 + select(is_selected: bool): FidelitySessionOutput
-	// an MCP tool, fidelity-session-output.select: the fidelity shown in every window; selecting a fidelity of a stage not chosen chooses its stage too
+	// an MCP tool, fidelity-session-output.select: while any fidelity shown is selected, the commands, files and checks are of those alone, and with none selected of every one; selecting a fidelity of a stage not chosen chooses its stage too, and with no stage chosen, which shows every stage, none is
+	-> GuidanceSelection.choose_stage_beside
 	-> GuidanceSelection.changed
 + choose_format(format: str, is_chosen: bool): FidelitySessionOutput
 + choose_formats(names: list[str], is_chosen: bool): FidelitySessionOutput
@@ -88,6 +93,9 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 + fidelities: list[str]
 + covered_stages: list[str]
 + commands: dict[str, str]
++ covers_stage(stage: str): bool
++ choose_stage_beside(fields: SessionFields, stage: str): None
+	// inside the held change of session.json that selects a fidelity of that stage
 
 // Telling the Session
 + changed(): None

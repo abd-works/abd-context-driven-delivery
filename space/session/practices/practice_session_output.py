@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance, GuidanceCollection, PracticeGuidance
     from harness.graph.practice_files import PracticeFiles
     from space.session.session import Session
-    from space.session.session_record import FidelityFields, PracticeFields
+    from space.session.session_record import FidelityFields, PracticeFields, SessionFields
 
 _OUTPUT_PATTERN_MARKS = {"*", "{"}
 # The extensions of a code format that writes more than one kind of file; any other writes its format's own extension.
@@ -270,6 +270,42 @@ class FidelitySessionOutput:
     def name(self) -> str:
         """The fidelity's name in its practice, such as story_map."""
         return self._fidelity.name
+
+    @property
+    @data_field
+    def title(self) -> str:
+        """The fidelity's title for a view with little room, such as Story map, which its button shows."""
+        return self._fidelity.short_title
+
+    @property
+    @data_field
+    def stage(self) -> str:
+        """The stage of the approach it is in, such as discovery, which its button stands under."""
+        return self._fidelity.stage
+
+    @property
+    @data_field
+    def is_selected(self) -> bool:
+        """Whether a person selected this fidelity and its stage shows: turning its stage off leaves it out of the
+        selection until the stage is chosen again."""
+        return self.fields.is_selected and self._session.guidance.covers_stage(self.stage)
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def select(self, is_selected: bool) -> FidelitySessionOutput:
+        """Select this fidelity beside those selected, or no longer, saved in its session.json, for every open UI: while
+        any fidelity shown is selected, the actions, the files and the checks work on those selected alone. Selecting a
+        fidelity of a stage not chosen chooses its stage too. Nothing is sent to the chat."""
+
+        def selected(fields: SessionFields) -> None:
+            fields.practice(self.practice_name).fidelity(self.name).is_selected = is_selected
+            if is_selected:
+                self._session.guidance.choose_stage_beside(fields, self.stage)
+
+        self._session.record.update(selected, f"{self.practice_name} {self.name} {'selected' if is_selected else 'no longer selected'}")
+        self._session.guidance.changed()
+        return self
 
     @property
     @data_field

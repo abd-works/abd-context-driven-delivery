@@ -14,6 +14,7 @@ from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import ProjectToolsets
 from space.repo.mock_repo import MockGit
 from space.session.spec_support.throwaway_project import ThrowawayProject
+import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
 REPO = "abd-cdd"
@@ -25,9 +26,13 @@ STORY_MAP = ".context/story-map.md"
 EPICS = {MAIN: "Sell Books", GRAPH_FIXES: "Fix Graph"}
 # The practices graph-fixes works on, of the five a session has.
 PRACTICES_ON = {"stories": True, "clean_engineering": True, "ux": False, "ddd": False, "bdd": False}
+# The session of the ticket checkout-flow, which stands in Discovery with Stories and DDD on, as a path from abd-cdd.
+CHECKOUT_FLOW = ".sessions/checkout-flow/session.json"
+CHECKOUT_FLOW_PRACTICES = {"stories": True, "ddd": True, "clean_engineering": False, "ux": False, "bdd": False}
 TOOLSETS = (
     "space.session.sessions:Sessions",
     "space.session.session:Session",
+    "space.session.practices.practice_session_output:FidelitySessionOutput",
     "harness.panes.panes:PaneLayout",
     "harness.panes.panes:Pane",
     "harness.graph.graph:Graph",
@@ -50,6 +55,16 @@ def write_graph_fixes(repository: Path, worktree: Path) -> None:
     record = {"name": GRAPH_FIXES, "title": GRAPH_FIXES, "branch": GRAPH_FIXES, "worktree": str(worktree), "practices": practices, "guidance": {"version": 41, "stages": ["specification"]}}
     (folder / "session.json").write_text(json.dumps(record), encoding="utf-8")
     (folder / "session.log").write_text("", encoding="utf-8")
+
+
+def write_checkout_flow(repository: Path) -> None:
+    """The record of the session checkout-flow, which works in repository itself, with only the stage Discovery chosen
+    and no fidelity selected."""
+    file = repository / CHECKOUT_FLOW
+    file.parent.mkdir(parents=True)
+    practices = {key: {"enabled": is_on} for key, is_on in CHECKOUT_FLOW_PRACTICES.items()}
+    record = {"name": "checkout-flow", "title": "Checkout flow", "practices": practices, "guidance": {"version": 1, "stages": ["discovery"]}}
+    file.write_text(json.dumps(record), encoding="utf-8")
 
 
 class GuidancePageProject:
