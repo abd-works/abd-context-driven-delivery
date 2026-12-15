@@ -80,6 +80,8 @@ Test: `space/kanban/app/src/kanban/ticket/areas-client.spec.ts`.
 
 #### Scenario: Ask the ticket's chat to work out its areas
 
+Test: `space/kanban/app/src/kanban/ticket/areas-client.spec.ts`.
+
 *Given* checkout-flow's session has no primary area of change  
   *And* a chat works on checkout-flow  
 *When* the Person asks checkout-flow's chat to set up its areas  
