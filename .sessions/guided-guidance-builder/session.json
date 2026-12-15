@@ -2,5 +2,7 @@
   "name": "guided-guidance-builder",
   "title": "Guided Guidance Builder",
   "scope": "feature",
-  "workpath": "cdd_guidance/builders"
+  "workpath": "cdd_guidance/builders",
+  "branch": "guided-guidance-builder",
+  "worktree": "C:\\dev\\abd-cdd-guided-guidance-builder"
 }
