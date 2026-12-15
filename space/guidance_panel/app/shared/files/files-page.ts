@@ -163,10 +163,10 @@ export class FilesPage {
     }
   }
 
-  // Reads the open files again whenever the file view's filters change, such as a practice turned off or a connector
-  // left out of the graph view's node filter: which callouts each holds for them is the session's answer. While the
-  // graph view reads the session's graph, the files wait for it, since what a step invokes and observes comes from that
-  // graph; they are read once its trees arrive. Answers what stops it.
+  // Reads the open files and the nodes chosen again whenever the guidance selection changes, such as a stage turned on
+  // or a practice turned off: which callouts each holds for it is the session's answer. While the graph view reads the
+  // session's graph, the files wait for it, since what a step invokes and observes comes from that graph; they are read
+  // once its trees arrive. Answers what stops it.
   private followFilters(): () => void {
     let readFor = this.callouts.readFor
     let trees = this.state.graph.trees

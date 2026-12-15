@@ -904,8 +904,8 @@ describe('Browse Files Without Reading Rules', () => {
   })
 })
 
-// Which callouts a file holds is the session's answer for the file view's filters (session.file paths and node_filter):
-// the page sends them with each read and reads its open files again when one changes.
+// Which callouts a file holds is the session's answer for its guidance selection (session.file follows_selection): the
+// page asks it with each read and reads its open files again when the selection changes.
 describe("Show The Callouts The File View's Filters Select", () => {
   const lastRead = (server: FakeFilesServer) => server.posted('/file').at(-1)?.body
 
@@ -918,40 +918,31 @@ describe("Show The Callouts The File View's Filters Select", () => {
     return { page, server, stop }
   }
 
-  describe('with a file open and the files of both practices listed', () => {
-    it('should send the files listed with the read of the open file', async () => {
-      const { page, server, stop } = await opened()
+  describe('with a file open', () => {
+    it('should read it following the guidance selection, sending no list of files', async () => {
+      const { server, stop } = await opened()
       stop()
-      expect(lastRead(server)?.paths).toEqual(paths(page))
+      expect([lastRead(server)?.follows_selection, lastRead(server)?.paths]).toEqual([true, undefined])
     })
   })
 
   describe('that has DDD turned off', () => {
-    it("should read the open file again with the files then listed, DDD's left out", async () => {
-      const { page, server, stop } = await opened()
+    it('should read the open file again', async () => {
+      const { server, stop } = await opened()
+      const readsBefore = server.posted('/file').length
       server.toggle('practice', 'ddd')
       await settled()
       stop()
-      expect([lastRead(server)?.paths, paths(page)].map(listed => (listed as string[]).includes('.context/ddd-bounded-context.md'))).toEqual([false, false])
+      expect(server.posted('/file').length).toBeGreaterThan(readsBefore)
     })
   })
 
-  describe("that has observes left out of the graph view's connectors", () => {
-    it('should read the open file again with the node filter chosen', async () => {
-      const { page, server, stop } = await opened()
-      page.graph.chooseConnectors(['invokes'])
-      await settled()
-      stop()
-      expect(lastRead(server)?.node_filter).toEqual({ relationships: ['invokes'] })
-    })
-  })
-
-  describe('that has the graph view reading the graph for a connector left out', () => {
-    // The graph view's read as the page's state holds it: under way with the connector chosen, then its trees arrived.
+  describe('that has the graph view reading the graph as the selection changes', () => {
+    // The graph view's read as the page's state holds it: under way as the selection moved, then its trees arrived.
     async function reading(): Promise<{ page: FilesPage; server: FakeFilesServer; readsBefore: number; stop: () => void }> {
       const { page, server, stop } = await opened()
       const readsBefore = server.posted('/file').length
-      page.store.change(({ graph }) => ({ graph: { ...graph, isReading: true, connectors: ['invokes'] } }))
+      page.store.change(({ graph, guidance }) => ({ graph: { ...graph, isReading: true }, guidance: guidance && { ...guidance, version: guidance.version + 1 } }))
       await settled()
       return { page, server, readsBefore, stop }
     }
@@ -967,7 +958,7 @@ describe("Show The Callouts The File View's Filters Select", () => {
       page.store.change(({ graph }) => ({ graph: { ...graph, isReading: false, trees: [] } }))
       await settled()
       stop()
-      expect(server.posted('/file').slice(readsBefore).map(post => post.body.node_filter)).toEqual([{ relationships: ['invokes'] }])
+      expect(server.posted('/file').length).toBeGreaterThan(readsBefore)
     })
   })
 })

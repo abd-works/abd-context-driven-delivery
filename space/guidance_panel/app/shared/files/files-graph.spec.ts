@@ -651,6 +651,17 @@ describe('Show File Explorer And Content Viewer As Panes', () => {
       expect([page.state.nodes, page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([[], TICKET_CODE, [{ start: 460, end: 465 }]])
     })
 
+    // The person, 2026-12-15: "when adding a specification only the KG refreshed the content viewer stayed the same".
+    it('should read it again when the guidance selection changes, though the files listed stay the same', async () => {
+      const { page, server, stop } = await showingActivate()
+      const reads = () => server.posted('/file').filter(post => post.body.path === TICKET_CODE).length
+      const before = reads()
+      server.update({})
+      await settled()
+      stop()
+      expect([reads() > before, partsOf(page)]).toEqual([true, [ACTIVATE_PART]])
+    })
+
     it('should show the whole of story-map.md, and mark no node, when the Person presses story-map.md in the file list', async () => {
       const { page, stop } = await showingActivate()
       await page.open(STORY_MAP)
