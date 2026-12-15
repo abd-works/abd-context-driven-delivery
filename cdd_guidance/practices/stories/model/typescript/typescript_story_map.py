@@ -23,7 +23,7 @@ class TypeScriptStoryWriting(BraceStoryWriting):
 class TypeScriptStoryMap(ScriptStoryMap):
     LEAF_EXTENSION = ".ts"
     story_file_suffixes = script_story_file_suffixes(LEAF_EXTENSION)
-    seed_file = Path(__file__).resolve().parent / "seeds" / "story-test.ts"
+    seed_file = Path(__file__).resolve().parents[2] / "templates" / "ts" / "story-test.ts"
     epic_class = TypeScriptEpic
     language = TYPESCRIPT
     writing_class = TypeScriptStoryWriting

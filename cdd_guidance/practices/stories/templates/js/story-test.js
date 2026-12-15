@@ -7,18 +7,26 @@
  * ```
  */
 
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import { beforeAll, beforeEach, describe, it } from "vitest";
 
 export function story(name, build) {
+  if (inBackground) {
+    inBackground.push(() => story(name, build));
+    return;
+  }
   describe(name, build);
 }
 
-/** Active `background('each')` layers — outer index runs before inner. */
-const eachBackgroundStack = [];
+/** Whether the scenario now starting has yet to run its givens: each background's run before its own, once for it. */
+let scenarioStarts = false;
 
-function snapshotEachBackgroundLayers() {
-  return eachBackgroundStack.map((layer) => [...layer]);
-}
+/** The stories, scenarios and backgrounds written inside the background being written, declared once its givens are
+ * known; null outside one. */
+let inBackground = null;
+
+/** The givens of the scenario whose steps are being written, which a background written among them adds to; null
+ * outside one. */
+let scenarioGivens = null;
 
 function makeStep(push) {
   const step = (label, fn) => {
@@ -47,28 +55,34 @@ export function scenarioShared(name, shared, extend) {
 }
 
 export function scenario(name, build) {
-  const eachLayers = snapshotEachBackgroundLayers();
-
+  if (inBackground) {
+    inBackground.push(() => scenario(name, build));
+    return;
+  }
   describe(name, () => {
     const givens = [];
     const whens = [];
     const thens = [];
 
-    build({
-      given: makeStep((_label, fn) => givens.push(fn)),
-      when: makeStep((_label, fn) => whens.push(fn)),
-      then: makeThenStep((entry) => thens.push(entry)),
-    });
+    scenarioGivens = givens;
+    try {
+      build({
+        given: makeStep((_label, fn) => givens.push(fn)),
+        when: makeStep((_label, fn) => whens.push(fn)),
+        then: makeThenStep((entry) => thens.push(entry)),
+      });
+    } finally {
+      scenarioGivens = null;
+    }
 
-    let setupDone = false;
+    beforeAll(() => {
+      scenarioStarts = true;
+    });
     beforeEach(async () => {
-      if (setupDone) return;
-      setupDone = true;
-      for (const layer of eachLayers) {
-        for (const g of layer) await g();
-      }
+      if (!scenarioStarts) return;
       for (const g of givens) await g();
       for (const w of whens) await w();
+      scenarioStarts = false;
     });
 
     thens.forEach(({ step, fn }) => {
@@ -132,38 +146,58 @@ export function createStorySuite() {
 }
 
 /**
- * Background — Given steps shared by every `scenario` (and nested `background`) written inside `build`.
+ * Background: Given steps shared by scenarios, written either beside them, for every scenario of the story it is in, or
+ * around them, for the scenarios inside its callback alone.
  *
- * - `background('all', …)` (default) — `beforeAll`: runs once for all scenarios in this block. Use for expensive,
- *   read-only setup (seed catalog, stub flags).
- * - `background('each', …)` — runs once at the start of each child scenario (in that scenario's first `beforeEach`,
- *   not before every `it`, so chained `then`/`and` assertions still share the same `when` outcome). Use for fresh
- *   browser sandboxes and other mutable preconditions.
+ * - `background(…)`, `background("each", …)`, or any name of its own (`background("signedIn", …)`): its givens run once
+ *   before each scenario"s own, not before every `it`, so chained `then` / `and` assertions still share one `when`.
+ * - `background("all", …)`: its givens run once for all its scenarios. Use it for expensive, read-only setup (a seeded
+ *   catalog, stub flags), never for state a scenario changes.
  *
- * Nested backgrounds cascade: an outer `all` runs once through `beforeAll`; each `each` layer registered while a
- * scenario is declared is replayed when that scenario's hook runs.
+ * Backgrounds add up, the outer one"s givens first. One written among a scenario"s own steps runs before the givens
+ * after it, for that scenario alone.
  */
 export function background(scopeOrBuild, maybeBuild) {
-  const scope = typeof scopeOrBuild === "string" ? scopeOrBuild : "all";
+  const scope = typeof scopeOrBuild === "string" ? scopeOrBuild : "each";
   const build = typeof scopeOrBuild === "string" ? maybeBuild : scopeOrBuild;
 
-  if (scope === "each") {
-    describe("Background (each scenario)", () => {
-      const givens = [];
-      eachBackgroundStack.push(givens);
-      build({ given: makeStep((_label, fn) => givens.push(fn)) });
-      afterAll(() => {
-        eachBackgroundStack.pop();
-      });
-    });
+  const ofScenario = scenarioGivens;
+  if (ofScenario) {
+    build({ given: makeStep((_label, fn) => ofScenario.push(fn)) });
     return;
   }
-
-  describe("Background", () => {
-    const givens = [];
+  if (inBackground) {
+    inBackground.push(() => background(scope, build));
+    return;
+  }
+  const givens = [];
+  const written = [];
+  inBackground = written;
+  try {
     build({ given: makeStep((_label, fn) => givens.push(fn)) });
-    beforeAll(async () => {
-      for (const g of givens) await g();
-    });
+  } finally {
+    inBackground = null;
+  }
+  if (written.length === 0) {
+    runsBefore(scope, givens);
+    return;
+  }
+  describe("Background", () => {
+    runsBefore(scope, givens);
+    for (const declare of written) declare();
+  });
+}
+
+/** Run givens for the scenarios of the block being written: once for them all, or before each one's own. */
+function runsBefore(scope, givens) {
+  const run = async () => {
+    for (const g of givens) await g();
+  };
+  if (scope === "all") {
+    beforeAll(run);
+    return;
+  }
+  beforeEach(async () => {
+    if (scenarioStarts) await run();
   });
 }
