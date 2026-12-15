@@ -76,9 +76,11 @@ class ModuleMove:
 
     def made(self, read_with: Sequence[Path] = ()) -> None:
         """Move each file of the folder, write each other file the move changes, take the emptied folder away, and have
-        the graph read them all again, with read_with, what the module at its new place is found by. A write that fails is taken back by the edit that made the move, which puts every
-        file it wrote as it was (*FilesOfEdit*)."""
+        the graph read them all again, with read_with, what the module at its new place is found by. A write that fails is
+        taken back by the edit that made the move, which puts every file it wrote as it was and reads the folders again
+        (*FilesOfEdit*): a code file is written at its very end, once the graph has read the module at its new place."""
         texts, moved, folders = self._graph.file_texts, self._files, self._folders
+        texts.note_folders([self._root / each for each in dict.fromkeys([*folders, *map(self._folder.there, folders)])])
         changed = [file for file, text in self._after.items() if not self._folder.holds(file) and text != self._held[file]]
         try:
             for file in moved:
