@@ -24,21 +24,21 @@ _LOG = logging.getLogger(__name__)
 
 FINDINGS_FILE_NAME = "found.jsonl"
 # The shape of the file; one of another shape is left unread.
-_VERSION = 3
+_VERSION = 4
+# How many lines the file may hold for each file it keeps findings of before it is written again with the last of each.
+_LINES_FOR_EACH_FILE = 2
 
 
 class FileFindings(NamedTuple):
     """What the rules of one practice found in one file, or in a folder a node stands for, such as a module's: the file as
     it was read then, whether the practice read any node from it, whether a rule is broken in one, and, as JSON, the ids
-    of the nodes that passed and every violation of the others. The JSON is read only for a file that is opened. An
-    older one is of a check before the last, kept since the last left a rule of the file to run again, and read while
-    other files held something else. uses says what else the findings stand on (*FileUses*)."""
+    of the nodes that passed and every violation of the others. The JSON is read only for a file that is opened. uses
+    says what else the findings stand on (*FileUses*)."""
 
     state: FileState
     has_nodes: bool
     is_broken: bool
     found: str
-    is_older: bool = False
     uses: FileUses = FileUses()
 
     @classmethod
@@ -47,9 +47,9 @@ class FileFindings(NamedTuple):
         found = {"passed": [node.node_id for node in nodes if not node.violations], "violations": [data_of(violation) for node in broken for violation in node.violations]}
         return cls(state, has_nodes, bool(broken), json.dumps(found), uses=uses)
 
-    def line(self, practice: str, file: str, is_older: bool) -> str:
+    def line(self, practice: str, file: str) -> str:
         """The line that keeps it in the file, for practice and file, its path from the project."""
-        return json.dumps([practice, file, self.state.record, self.has_nodes, self.is_broken, is_older, self.uses.record]) + "\t" + self.found
+        return json.dumps([practice, file, self.state.record, self.has_nodes, self.is_broken, self.uses.record]) + "\t" + self.found
 
     @property
     def by_node(self) -> dict[str, list[Violation]]:
@@ -95,8 +95,12 @@ class KeptFindings:
         self._path = path
         self._project = project
         self._made_by = made_by
-        # Every file the last check read, as it read it; none when nothing is kept.
+        # Every file the checks read, each as the last that judged it read it; none when nothing is kept.
         self.files: FileKey | None = None
+        # The rules the file on disk says made what it keeps, how many lines of findings it holds, and of which files.
+        self._rules: dict[str, str] | None = None
+        self._lines = 0
+        self._kept: set[tuple[str, str]] = set()
         self._held = self._read()
 
     def of(self, practice: str, file: str) -> FileFindings | None:
@@ -105,48 +109,62 @@ class KeptFindings:
     def all_of(self, practice: str) -> dict[str, FileFindings]:
         return dict(self._held.get(practice, {}))
 
-    def clear(self) -> None:
-        """Hold nothing any more, as once a check of this process judged every file (``drop``)."""
-        self._held.clear()
-
     def drop(self, practice: str, files: Iterable[str]) -> None:
-        """Hold nothing of files any more, which a check of this process judged; the file on disk keeps them until the next
-        ``write``."""
+        """Hold nothing of files any more, which a check of this process judged; the file on disk keeps them until a line
+        of each that check adds."""
         held = self._held.get(practice, {})
         for file in files:
             held.pop(file, None)
 
-    def write(self, judged: dict[str, dict[str, FileFindings]], files: FileKey) -> None:
-        """Keep judged, by practice and file, and files, every one the check read, with what is held of every other file,
-        for the next server."""
-        made_by = self._made_by()
-        is_same = self.files is not None and files.holds_same_as(self.files)
-        lines = [json.dumps({"version": _VERSION, "rules": made_by, "files": files.record})]
-        for practice in made_by:
-            held = {file: each._replace(is_older=each.is_older or not is_same) for file, each in self._held.get(practice, {}).items()}
-            for file, each in {**held, **judged.get(practice, {})}.items():
-                lines.append(each.line(practice, file, each.is_older))
-        try:
-            FileSwap(self._path).write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
-        except OSError as refused:
-            _LOG.warning("what the whole check found is kept in this server alone: %s", refused)
-
     def add(self, judged: dict[str, dict[str, FileFindings]], files: FileKey) -> None:
         """Add judged, what a check that named files found in them, by practice and file, to the end of the file kept,
-        so a server killed before it stops keeps it: a read takes the last line of each file. A file not written yet is
-        started with the line that says which rules made what it keeps, and files, every one the check has read."""
-        lines = [each.line(practice, file, False) for practice, files in judged.items() for file, each in files.items()]
+        so a server killed before it stops keeps it: a read takes the last line of each file. The file is written again,
+        each file's last line kept and the line that says which rules made them and files, every one the checks read,
+        put first, when it is not there yet, when other rules made it, or once it holds more than
+        ``_LINES_FOR_EACH_FILE`` lines for each file it keeps, so it does not grow for ever as checks add to it."""
+        lines = {(practice, file): each.line(practice, file) for practice, by_file in judged.items() for file, each in by_file.items()}
         if not lines:
             return
-        if not self._path.is_file():
-            self.files = files
-            lines.insert(0, json.dumps({"version": _VERSION, "rules": self._made_by(), "files": files.record}))
+        made_by = self._made_by()
+        self._lines += len(lines)
+        self._kept |= set(lines)
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
+            if self._rules != made_by or not self._path.is_file() or self._lines > _LINES_FOR_EACH_FILE * len(self._kept):
+                self._written_again(lines, files, made_by)
+                return
             with open(self._path, "a", encoding="utf-8") as kept:
-                kept.write("\n".join(lines) + "\n")
+                kept.write("\n".join(lines.values()) + "\n")
         except OSError as refused:
             _LOG.warning("what a check of named files found is kept in this server alone: %s", refused)
+
+    def _written_again(self, lines: dict[tuple[str, str], str], files: FileKey, made_by: dict[str, str]) -> None:
+        """Write the file again with the last line of each file it keeps whose practice's rules are still made_by, then
+        lines, under a first line that says made_by and every file the checks read, as each was last read."""
+        kept = {key: line for key, line in self._lines_on_disk().items() if self._rules is not None and self._rules.get(key[0]) == made_by.get(key[0])}
+        kept.update(lines)
+        states = {**(self.files.record["files"] if self.files is not None else {}), **files.record["files"]}
+        self.files = FileKey.from_record(self._project, {**files.record, "files": states})
+        first = json.dumps({"version": _VERSION, "rules": made_by, "files": self.files.record})
+        FileSwap(self._path).write_bytes(("\n".join([first, *kept.values()]) + "\n").encode("utf-8"))
+        self._rules, self._lines, self._kept = made_by, len(kept), set(kept)
+
+    def _lines_on_disk(self) -> dict[tuple[str, str], str]:
+        """The last line of each file the file on disk keeps findings of, by practice and file; none when it is not there,
+        and those before where it is cut short."""
+        found: dict[tuple[str, str], str] = {}
+        try:
+            with open(self._path, encoding="utf-8") as kept:
+                next(kept, None)
+                for line in kept:
+                    said, _, rest = line.rstrip("\n").partition("\t")
+                    if not rest.endswith("}"):
+                        break
+                    practice, file = json.loads(said)[:2]
+                    found[practice, file] = line.rstrip("\n")
+        except (OSError, ValueError) as unreadable:
+            _LOG.warning("%s cannot be read whole, so it is written again with what it holds before: %s", self._path, unreadable)
+        return found
 
     def _read(self) -> dict[str, dict[str, FileFindings]]:
         held: dict[str, dict[str, FileFindings]] = {}
@@ -158,15 +176,18 @@ class KeptFindings:
                 self.files = FileKey.from_record(self._project, written["files"])
                 stands = {practice for practice, rules in self._made_by().items() if written["rules"].get(practice) == rules}
                 # Each file as the last check that judged it read it, since the checks after the first add lines only.
+                self._rules = written["rules"]
                 states = dict(written["files"]["files"])
                 for line in kept:
                     said, _, found = line.rstrip("\n").partition("\t")
-                    practice, file, state, has_nodes, is_broken, is_older, uses = json.loads(said)
+                    practice, file, state, has_nodes, is_broken, uses = json.loads(said)
                     if not found.endswith("}"):
                         raise ValueError(f"it is cut short at what was found in {file}")
                     states[file] = state
+                    self._lines += 1
+                    self._kept.add((practice, file))
                     if practice in stands:
-                        held.setdefault(practice, {})[file] = FileFindings(FileState.from_record(state), has_nodes, is_broken, found, is_older, FileUses.from_record(uses))
+                        held.setdefault(practice, {})[file] = FileFindings(FileState.from_record(state), has_nodes, is_broken, found, FileUses.from_record(uses))
                 self.files = FileKey.from_record(self._project, {**written["files"], "files": states})
         except FileNotFoundError:
             return held

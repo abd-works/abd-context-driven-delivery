@@ -287,7 +287,7 @@ class WholeCheck:
                 if found is not None:
                     self._tell(node, found, FoundByCheck(self._since.of(practice) if covered else frozenset(), frozenset() if covered else live.checks_left, folder))
                 elif (found := earlier.of(node, file)) is not None:
-                    self._tell(node, found, FoundByCheck(folder=folder, is_older=live is not None or earlier.is_older(file)))
+                    self._tell(node, found, FoundByCheck(folder=folder, is_older=live is not None))
                 elif is_held and node.node_id in self._told:
                     self._untell(node)
 
@@ -530,11 +530,6 @@ class _EarlierFindings:
         if file not in self._by_file:
             self._by_file[file] = self._found_in(file)
         return self._by_file[file].get(node.node_id)
-
-    def is_older(self, file: Path) -> bool:
-        """Whether what is kept of file is of a check before the last."""
-        kept = self._kept.of(self._practice, self._read.name_of(file))
-        return kept is not None and kept.is_older
 
     def _found_in(self, file: Path) -> dict[str, list[Violation]]:
         name = self._read.name_of(file)
