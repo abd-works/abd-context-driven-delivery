@@ -162,7 +162,9 @@ class ClassLinkedInCode(ClassInCode):
     """The block linked by links as change leaves it: what its operations take declared again, with the import of each
     type they then name, and the operation added that takes the first. Taking a class out is refused while the block's
     code still uses it (*AggregateRuleBroken*), since that code would read what it is handed no more, or another
-    object in its place. Each line that calls an operation declared again is a person's to change (``left_alone``)."""
+    object in its place. An operation its class declares in a way no edit can write, such as an arrow function it holds
+    as a property, stays as it is, with no second one beside it. That one, and each line that calls an operation declared
+    again, is a person's to change (``left_alone``)."""
 
     def __init__(self, block: Node, links: BlockLinks, change: LinkChange) -> None:
         super().__init__(block)
@@ -170,6 +172,8 @@ class ClassLinkedInCode(ClassInCode):
         self._change = change
         # The operations the edit declares again.
         self._declared_again: list[str] = []
+        # The operation the edit would write and leaves instead, since the class declares it unread, said with its line.
+        self._unread = ""
         if self._class is not None and change.out:
             self._refused_while_used()
 
@@ -209,14 +213,29 @@ class ClassLinkedInCode(ClassInCode):
     def _written(self) -> None:
         lines, read = self._read_as_declared()
         heads = {each.name: _parameters_of(each) for each in read.operations}
+        self._unread = self._declared_unread(lines, read)
+        if self._unread:
+            return
         members = MembersInCode(read, lines.text)
         members.written_over(lines, self._edit, TypeImports(self._class, self._format, lines.place))
         self._declared_again = [each.name for each in read.operations if heads.get(each.name, "") not in ("", _parameters_of(each))]
 
+    def _declared_unread(self, lines: CodeLines, read: CodeClass) -> str:
+        """The line of the operation the edit would write, the card's that takes the class put in or one it adds, when read, the
+        class on lines, declares it in a way its language's adapter does not read (``MembersInCode.unread_for``), said for a person."""
+        unread = MembersInCode(read, lines.text).unread_for(self._edit, self._change.taken_by) if self._change.into else None
+        if unread is None:
+            return ""
+        name, line = unread
+        return f"{lines.place.file} line {lines.place.line + line - 1}: {name} stays as it was, since it is not declared as a method an edit can write; change it there as its card now says"
+
     @property
     def left_alone(self) -> list[str]:
-        """Each parameter of an operation the edit declared again that its card does not show, with the line it is kept
-        on, and each line of code that calls such an operation with what it took before."""
+        """The operation the edit could not write; else each parameter of an operation it declared again that its card
+        does not show, with the line it is kept on, and each line of code that calls such an operation with what it took
+        before."""
+        if self._unread:
+            return [self._unread]
         if not self._declared_again:
             return []
         return [*self._kept_unshown, *self._still_calling]

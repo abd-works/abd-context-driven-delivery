@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any, Callable
 
 from cdd_guidance.practices.clean_engineering.model import Operation, Property
 from cdd_guidance.practices.clean_engineering.model.member_declaration import DeclaredParameter, MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines
+from cdd_guidance.practices.ddd.model.one_name import is_one_name
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.code_class_model import CodeClass
     from cdd_guidance.practices.clean_engineering.model.code_lines import CodeLines
     from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
+
+# The head of a member a class gives a value, `checkOut = (order: Order) => {`, or of a generic operation, `checkOut<T>(`.
+_MEMBER_HEAD = re.compile(
+    r"(?P<indent>[ \t]*)(?:(?:public|private|protected|static|readonly|override|declare|async)\s+)*(?P<name>#?[A-Za-z_$][\w$]*)[?!]?\s*(?:=(?!=)|:|<.*>\s*\()"
+)
 
 
 class MembersInCode:
@@ -44,6 +51,29 @@ class MembersInCode:
         written."""
         told, needed = imports.told(list(lines.text), self.edited(edit), logged)
         return lines.rendered_over(lines.text, told) and imports.put_in(needed)
+
+    def unread_for(self, edit: Callable[[CodeClass], None], taken_by: str = "") -> tuple[str, int] | None:
+        """The operation edit would write, the one called taken_by or one it adds to the class, when the class declares
+        it unread (``declared_unread``); none when edit can write it."""
+        edited = self._read.span_read(self._lines, type(self._read.declared_in))
+        edit(edited)
+        added = [each.name for each in edited.operations if not any(each.name == held.name for held in self._read.operations)]
+        return next((found for name in (taken_by, *added) if name and (found := self.declared_unread(name))), None)
+
+    def declared_unread(self, name: str) -> tuple[str, int] | None:
+        """The member that declares the operation called name in a way its language's adapter reads no operation in, such
+        as TypeScript's `checkOut = (order: Order) => {` or `checkOut<T>(order: Order) {`: as the class calls it, with
+        its line, counted from the class's first; none when the class has none, or has it as an operation. A name in
+        the other case, such as check_out for checkOut, is the same name."""
+        if any(is_one_name(each.name, name) for each in self._read.operations):
+            return None
+        body = self._lines[(self._read.line or 1):-1]
+        level = min((len(line) - len(line.lstrip()) for line in body if line.strip()), default=0)
+        for at, line in enumerate(self._lines, start=1):
+            head = _MEMBER_HEAD.match(line)
+            if head is not None and len(head["indent"]) == level and is_one_name(head["name"], name):
+                return head["name"], at
+        return None
 
     @property
     def _members(self) -> list[Any]:

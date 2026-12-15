@@ -881,6 +881,9 @@ class DomainClass(DomainNode, OoadClass):
             return self._member_rendered_in_code(lambda: super(DomainClass, self)._span_rendered(format, place, operation, arguments, logged))
         if not is_own or not Format(format).is_code:
             return super()._span_rendered(format, place, operation, arguments, logged)
+        if operation in LINK_EDITS and self._is_written_whole:
+            # Written with the card already (*ClassLinkedInCode*), but for what it left for a person and told.
+            return True
         return self._own_edit_rendered(format, place, operation, arguments, logged)
 
     def _own_edit_rendered(self, format: str, place: "Location | None", operation: str, arguments: dict, logged: bool) -> bool:
@@ -984,9 +987,11 @@ class DomainClass(DomainNode, OoadClass):
         the block the names of its properties there, which a block read from code keeps as a fact of its own."""
         node, declared = self._graph_node, self._declared_class
         taken = MovedInGraph(declared.practice.reading.in_graph, declared.source.file)
-        OoadClass.from_graph_node(declared, declared.practice)._members_read_again(taken, {"named_before": {"member": ""}, **arguments})
+        declared_class = OoadClass.from_graph_node(declared, declared.practice)
+        declared_class._members_read_again(taken, {"named_before": {"member": ""}, **arguments})
         if node.has_fact("property_names"):
-            node.set_fact("property_names", sorted(declared.get_fact("held_fields") or {}))
+            # The properties the class declares, not each field its constructor assigns, as a read of the code keeps them.
+            node.set_fact("property_names", sorted(member.name for member in declared_class._code_members() if member.type == "Property"))
 
     # The edits to a member a card holds; a block with no card holds its members on the class code declares it as.
     _members_edits = ("remove_member", "rename_member", "edit_member", "move_member_before", "move_member_to")

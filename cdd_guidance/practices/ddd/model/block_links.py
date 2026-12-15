@@ -13,6 +13,7 @@ from harness.graph.node_links import WrittenLinks
 
 from cdd_guidance.practices.clean_engineering.model import Property
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.one_name import is_one_name
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -261,7 +262,7 @@ class TakenObjects(OperationLinks):
         public ones that takes something, else the first; none when it has none. A helper of its own, or one that only
         tells something, is handed nothing."""
         public = [each for each in read.operations if not read.is_constructor(each) and not each.is_private and not each.name.startswith(("_", "#"))]
-        called = [each for each in public if Name(each.name).kebab.replace("-", "") == Name(name).kebab.replace("-", "")]
+        called = [each for each in public if is_one_name(each.name, name)]
         return next(iter([*called, *(each for each in public if each.parameters), *public]), None)
 
 
