@@ -15,7 +15,7 @@ class StoryFolder:
     them is read. Stories of one sub-epic share its folder, and one file may write several of them."""
 
     def __init__(self, root: Path, story_path: str) -> None:
-        """The folder of the story at story_path, on the map the project folder root holds."""
+        """The folder of the story at story_path, on the map the folder root holds."""
         self._root = root
         self._path = story_path
 

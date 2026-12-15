@@ -10,6 +10,7 @@ from cdd_guidance.actions.render.render_order import WorkerRender
 from cdd_guidance.actions.render.render_result import AnsweredContent, RenderResult, SavedCode, SavedFile
 from cdd_guidance.actions.render.source_files import SourceFiles
 from cdd_guidance.actions.render.stamped_files import StampedFiles
+from cdd_guidance.practices.stories.model.row_anchor import RowAnchor
 from harness.guidance_actions import GuidanceArg, GuidanceAction, WorkedGuidance
 from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
@@ -259,9 +260,10 @@ class Render(GuidanceAction):
         return f"The board was published from {relative}, which {fidelity.slug} draws. Change {folder}{source or 'the file it is drawn from'}."
 
     def _canvas_drawn_from(self, board: str, canvas: CanvasVersion, anchor: str) -> str:
-        """The answer for a comment on a design canvas version: what its anchor names on the knowledge graph, read with
-        the whole working copy, the file of each, and the screens that show it; worked from now on at the Stories
-        fidelity that writes it. The graph is first made current, so a scenarios file changed on disk since it was read
+        """The answer for a comment on a design canvas version: what its anchor names on the knowledge graph, the file of
+        each, and the screens that show it; worked from now on at the Stories fidelity that writes it. The files that
+        hold what is at the paths the anchor writes are read first, since a graph opened by names holds a story's
+        scenarios and steps only once its files are read (``GraphReads.open_path``). The graph is first made current, so a scenarios file changed on disk since it was read
         is read again and the answer names its lines and words as they are now (wren-06); while another call is changing
         a graph that already holds the whole working copy, it is read as it is, so the answer never waits behind that
         call's validate (#137)."""
@@ -270,6 +272,8 @@ class Render(GuidanceAction):
         self.session.session_graph.current(self.call)
         work_root = self.session.work_root
         stories = self._stories_fidelities()
+        for path in RowAnchor(anchor).paths if stories else []:
+            self.graph.reads.open_path("stories", path)
         comment, answer = self.graph.reads.read_whole(lambda graph: self._answered(CanvasComment(canvas, anchor, graph, work_root, stories)))
         fidelity = self._stories_fidelity(comment.fidelity)
         if fidelity is not None:

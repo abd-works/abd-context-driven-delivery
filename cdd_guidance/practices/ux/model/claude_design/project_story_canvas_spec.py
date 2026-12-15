@@ -174,6 +174,35 @@ def graph_of(root: Path) -> Graph:
     return graph
 
 
+# A step of the scenario names the class its term links, whose card the canvas opens.
+_LINKED_SCENARIOS = SCENARIOS.replace('the order holds the "Ace" plan', 'the ++[order](../../../orders/.context/orders-model.md#order)++ holds the "Ace" plan')
+_ORDERS_MODEL = "# orders\n\n## Order\n\nThe order of one customer.\n\n------\n----\n+ hold(plan: str)\n"
+
+
+# Card 300fb6bcbc31: the session's graph holds the story map alone until a story is opened, and this repository's canvas,
+# 113 stories, would have been drawn with none of its 398 scenarios and no class.
+with description("a project's story canvas rendered from a graph opened by names, which has read no scenarios file") as self:
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-canvas-")).resolve()
+        write(self.root, ".context/story-map.md", STORY_MAP)
+        write(self.root, "story_tests/place-order/order-plan/order_plan_story.test.md", _LINKED_SCENARIOS)
+        write(self.root, "orders/.context/orders-model.md", _ORDERS_MODEL)
+        write(self.root, "ux/ux.json", json.dumps(UX_MAP, indent=2))
+        self.graph = Graph()
+        self.graph.reads.open_names(self.root)
+        rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+        self.project = rendered.version.folder / "project"
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should draw each story in scope with its scenarios"):
+        expect([len(scenario.groups) for scenario in CanvasExplorer(self.project).scenarios()]).to(equal([2]))
+
+    with it("should open the class a step's term links"):
+        expect((self.project / "graph.js").read_text(encoding="utf-8")).to(contain("The order of one customer."))
+
+
 with description("a project's story canvas rendered in one call") as self:
     with before.all:
         self.root = Path(SPEC_FOLDERS.made(prefix="story-canvas-")).resolve()

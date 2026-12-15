@@ -103,6 +103,14 @@ def _inferred_story_name(lines: List[str], path: Path) -> str:
     return strip_markup(found.group(1)) if found else _named_by_place(path)
 
 
+def stories_headed(text: str, path: Path) -> list[tuple[int, str]]:
+    """Each story the scenarios file at path, holding text, writes, with the line of its heading, counted from 1: every
+    story heading, else the one story the file's scenarios belong to, at its first line."""
+    lines = text.splitlines()
+    headed = [(number, strip_markup(match.group(1))) for number, line in enumerate(lines, start=1) for match in [_STORY_HEADING.match(line)] if match]
+    return headed or [(1, _inferred_story_name(lines, path))]
+
+
 def _first_match(pattern: re.Pattern, lines: List[str]) -> Optional[re.Match]:
     return next((match for line in lines for match in [pattern.match(line)] if match), None)
 

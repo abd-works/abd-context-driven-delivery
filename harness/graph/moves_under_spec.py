@@ -250,7 +250,7 @@ with description("the drawing beside the file of a node moved under another pare
         self.on.drawn("domain-model.drawio")
         self.line, basket = self.on.card("ordering/order/order-line"), self.on.aggregate("ordering/basket")
         # A person placed the cell of a node that stays.
-        self.placed = re.sub(r'(id="ordering-custom-order--note"[^>]*>\s*<mxGeometry x=")[^"]*', r"\g<1>395", self.on.drawing)
+        self.placed = re.sub(r'(id="ordering-custom-order--note"[^>]*>\s*(?:<mxCell[^>]*>\s*)?<mxGeometry x=")[^"]*', r"\g<1>395", self.on.drawing)
         self.on.graph.render_stamps.write((self.on.root / _MODEL).with_suffix(".drawio"), self.placed)
         self.change = self.line._with_places_kept(NodeChange("DomainClass", "ordering/order/order-line", _MODEL, "move_under", {"parent": "ordering/basket"}))
         self.line.moved_under(basket)
@@ -264,7 +264,7 @@ with description("the drawing beside the file of a node moved under another pare
 
     with it("should keep each other node's cell where the person placed it"):
         self.line.lines_written_in("drawio", self.change)
-        expect(self.on.drawing).to(match(r'(?s).*id="ordering-custom-order--note"[^>]*>\s*<mxGeometry x="395"'))
+        expect(self.on.drawing).to(match(r'(?s).*id="ordering-custom-order--note"[^>]*>\s*(?:<mxCell[^>]*>\s*)?<mxGeometry x="395"'))
 
     with it("should be drawn again for a change that kept nothing of it"):
         expect(self.line.lines_written_in("drawio", NodeChange("DomainClass", "ordering/order/order-line", _MODEL, "move_under", {"parent": "ordering/basket"}))).to(equal(True))

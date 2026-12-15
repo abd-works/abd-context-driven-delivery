@@ -138,7 +138,7 @@ class DrawnAgain:
         if parts is not None and (self._stamps.draws(self._drawing, held, parts) or self._part_drawn_alone(formats, drawn, held, parts)):
             return
         apart = self._rendered_apart(formats, drawn, graph, held, held)
-        rendered = apart[0] if apart is not None else formats.render(RenderRequest(self._format, previous=held, drawn=drawn))
+        rendered = apart[0] if apart is not None else formats.render(self._asked(drawn, held))
         self._kept_onto(held, rendered, held, parts)
 
     def _part_drawn_alone(self, formats: Any, drawn: object, held: str, parts: tuple[DrawnPart, ...]) -> bool:
@@ -183,7 +183,7 @@ class DrawnAgain:
             return None
         with WritesAfterAnswer.graph_let_go(graph):
             with DrawnPaths.gathering() as said:
-                rendered = apart.render(RenderRequest(self._format, previous=onto, drawn=drawn))
+                rendered = apart.render(self._asked(drawn, onto))
         return (rendered, said) if self._held == held else None
 
     def _kept_onto(self, before: str, rendered: Any, held: str, parts: tuple[DrawnPart, ...] | None = None) -> None:
@@ -361,8 +361,14 @@ class DrawnAgain:
             rendered, keys = apart
         else:
             with DrawnPaths.gathering() as keys:
-                rendered = formats.render(RenderRequest(self._format, previous=onto, drawn=drawn))
+                rendered = formats.render(self._asked(drawn, onto))
         return DrawnIds(self._format).keyed(str(rendered.content), keys), rendered
+
+    def _asked(self, drawn: object, onto: str) -> RenderRequest:
+        """The render of drawn onto onto, the drawing's text, in the folder the drawing is in: an adapter writes each
+        cell's link as a path from it, and draws no link when no folder is named, so a render that names none takes
+        every link off the drawing (card 300fb6bcbc31)."""
+        return RenderRequest(self._format, previous=onto, drawn=drawn, folder=str(self._drawing.parent))
 
     @property
     def _held(self) -> str:

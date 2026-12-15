@@ -470,7 +470,13 @@ class StoriesReading(PracticeReading):
         if node.type != "Story":
             return super().files_behind(node)
         story_files = self._story_files()
-        return [path for path in StoryFolder(self.root, node.path).files() if self._reads_as_a_story_file(path, story_files)]
+        return [path for path in StoryFolder(self._map_folder(node), node.path).files() if self._reads_as_a_story_file(path, story_files)]
+
+    def _map_folder(self, story: Node) -> Path:
+        """The folder of the story map story was read from, whose ``story_tests`` sits in it or beside it, such as a
+        module's own; the practice's folder for a story no map writes."""
+        file = story.source.file if story.source is not None else ""
+        return (self.root / file).parent if is_story_map_file(file) else self.root
 
     def files_toward_each(self, paths: Iterable[str]) -> list[Path]:
         """What ``GraphReads.files_toward`` answers for each of paths together, each file once: every node on the way to

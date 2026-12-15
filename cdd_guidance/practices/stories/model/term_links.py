@@ -40,6 +40,12 @@ def term_targets(notes: str) -> dict[str, str]:
     return {label.strip(): target for label, target in _NOTED_TERM.findall(notes)}
 
 
+def documents_linked_in(scenarios_file: Path) -> list[Path]:
+    """The model documents the links of scenarios_file lead to, each once, in the order it first links them."""
+    written = long_path(scenarios_file).read_text(encoding="utf-8")
+    return list(dict.fromkeys((scenarios_file.parent / found.group("file")).resolve() for found in _TERM_LINK.finditer(written)))
+
+
 class TermLink(NamedTuple):
     """One domain term a step links to a heading of a model document: the term as the link writes it, the document,
     the heading's anchor, and the path of the example linked straight after it; empty when none is."""

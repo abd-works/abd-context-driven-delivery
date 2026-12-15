@@ -350,6 +350,7 @@ class ProjectStoryCanvas:
         there; with none handed, the screens the UX map names (``configured_screens``). Stops with *FixturesNotBuilt*
         before anything is read or rendered when the fixtures cannot be built."""
         self.fixtures.check()
+        StoryCanvasGraph(self.graph, self.ux_map().scope).open_files_drawn()
         ux_map = self.ux_map()
         story_graph = self._scoped_graph(ux_map)
         story_map = story_graph.drawn_on(StoryMap())

@@ -46,7 +46,7 @@ def _changed_in_drawing(shop: ShopOfTwoModules, change) -> None:
     """The drawing as a person saves it once change is made to the cell of the voucher, which no edit here touches."""
     drawing = ET.fromstring(shop.text(_DRAWING))
     cells = drawing.find(".//root")
-    change(cells, next(cell for cell in cells if "Voucher" in cell.get("value", "")))
+    change(cells, next(cell for cell in cells if "Voucher" in cell.get("label", "")))
     (shop.root / _DRAWING).write_text(ET.tostring(drawing, encoding="unicode"), encoding="utf-8")
 
 
@@ -135,8 +135,8 @@ with description("a model's drawing a person changed by hand"):
 # graph.synch drew the drawing again over each of these, though its refusal had told the person to call it.
 with description("a class's box a person changed by hand on a model's drawing, graph.synch called with an edit of another class waiting"):
     with before.all:
-        self.words = _kept_by_a_synch(lambda cells, voucher: voucher.set("value", voucher.get("value").replace("show(", "shown by hand(")))
-        self.colour = _kept_by_a_synch(lambda cells, voucher: voucher.set("style", f"{voucher.get('style')}fillColor=#ff0000;"))
+        self.words = _kept_by_a_synch(lambda cells, voucher: voucher.set("label", voucher.get("label").replace("show(", "shown by hand(")))
+        self.colour = _kept_by_a_synch(lambda cells, voucher: voucher.find("mxCell").set("style", f"{voucher.find('mxCell').get('style')}fillColor=#ff0000;"))
         self.taken_off = _kept_by_a_synch(lambda cells, voucher: cells.remove(voucher))
 
     with it("should keep the words the person wrote in it"):
