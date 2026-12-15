@@ -14,7 +14,7 @@ from mamba import after, before, context, description, it
 
 from files_app_browser import DESIGN_REVIEW, SHOWN_MILLISECONDS, FilesStack
 
-# Seed: checkout-flow's branch changed space/kanban/ticket.py, so space/kanban, a top folder of its All files, holds a
+# Seed: checkout-flow's branch changed space/kanban/ticket.py, so space/kanban, a top folder of its Session files, holds a
 # changed file.
 CHANGED_FOLDER = "space/kanban"
 # design-review's All files tree, as the seeded project lays it out for its selection, every practice on: design is its
@@ -62,7 +62,7 @@ with description("Story: Keep Folders Open In Files App") as self:
     with after.all:
         self.stack.close()
 
-    with context("Scenario: Open on All files, changed work in orange"):
+    with context("Scenario: Open on Session files, changed work in orange"):
         with before.all:
             self.page = self.stack.open("checkout-flow")
             folder(self.page, CHANGED_FOLDER).wait_for(timeout=SHOWN_MILLISECONDS)
@@ -70,8 +70,8 @@ with description("Story: Keep Folders Open In Files App") as self:
         with after.all:
             self.page.close()
 
-        with it("Then All files is the scope shown"):
-            expect(self.page.get_by_role("button", name="All files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
+        with it("Then Session files are shown, those of the chosen practices, stages, fidelities and formats"):
+            expect(self.page.get_by_role("button", name="All session files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
 
         with it("And a top folder holding a changed file shows in orange"):
             expect(shown_colour(self.page, f'ul.file-tree button.file-folder.is-changed[title="{CHANGED_FOLDER}"]')).to(equal(ORANGE))

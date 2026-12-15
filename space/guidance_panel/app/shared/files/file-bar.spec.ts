@@ -246,7 +246,7 @@ describe('List This Session Or All Session Files', () => {
   it('should keep a published design canvas in This session, which opens at its link', () => {
     const canvas = { path: 'design-canvas/version-1/project/canvas.json', exists: true, is_changed: false, link: 'https://claude.ai/artifact/canvas', published_kind: 'design canvas' } as FileEntryData
     const page = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
-    page.store.change(() => ({ entries: [canvas, entry(CART)] }))
+    page.store.change(() => ({ scope: 'session', entries: [canvas, entry(CART)] }))
     expect(page.fileBar.entries).toEqual([canvas])
   })
 })
@@ -343,11 +343,11 @@ describe('Keep Folders Open In Files App', () => {
       })
     })
 
-    it('should open on All files', async () => {
+    it('should open on Session files, those of the chosen stages, practices and formats', async () => {
       const opened = new FilesPage(new FakeFilesServer(), linkTo('checkout-flow'))
       openedInPanel(opened)()
       await new Promise(resolve => setTimeout(resolve, 0))
-      expect(opened.state.scope).toBe('everything')
+      expect(opened.state.scope).toBe('all')
     })
 
     it('should mark each folder holding a changed file, at any depth, and no other', () => {

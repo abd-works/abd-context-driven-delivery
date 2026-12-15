@@ -296,6 +296,7 @@ describe('the guidance page with the File Explorer and the Content Viewer on', (
   it('should list every file while the files of the selection are still being worked out', async () => {
     server.held.set('/ticket/graph-fixes/files-under-workpath', new Promise(() => undefined));
     await openAsList();
+    await userEvent.click(within(explorer()).getByRole('button', { name: 'All files' }));
     expect(await within(explorer()).findByTitle('docs/cart.md')).toBeTruthy();
   });
 

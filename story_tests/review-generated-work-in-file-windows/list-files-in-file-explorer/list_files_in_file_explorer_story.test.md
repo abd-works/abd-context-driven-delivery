@@ -20,11 +20,11 @@ Map: [story-map.md](../../../.context/story-map.md#e-filter-files-in-files-app).
 
 Requested (the person, 2026-12-02): "we should only open top level folders by default - and remember open and closed state of folders when changing the filter"; "when you open a folder reveal its immediate children not the whole tree expanded". Seen live on pml-web's main session the same day: All files opened all 515 of its folders, and opening one showed every folder under it open. Browser test: `keep-folders-open-in-files-app.story.ui_e2e_spec.py`; unit: `space/guidance_panel/app/shared/files/file-bar.spec.ts`.
 
-#### Scenario: Open on All files, changed work in orange
+#### Scenario: Open on Session files, changed work in orange
 
 *Given* the branch of ticket checkout-flow changed *space/kanban/ticket.py*
 *When* the Person opens the Files app on checkout-flow
-*Then* All files is the scope shown
+*Then* Session files are shown, those of the chosen practices, stages, fidelities and formats
 *And* *space/kanban*, the top folder holding the changed file, shows in orange
 
 #### Scenario: Show only the top folders, each closed, as the tree shows

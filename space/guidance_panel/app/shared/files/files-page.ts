@@ -110,8 +110,6 @@ export class FilesPage {
   start(): () => void {
     this.fileBar.restoreWidth()
     void this.list()
-    // The page opens on All files, every file in the session's folders.
-    this.showScope('everything')
     void this.readPlace()
     void this.foldKeys.read()
     void this.fixSending.read()

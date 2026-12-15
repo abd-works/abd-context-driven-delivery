@@ -104,7 +104,7 @@ export const FILE_BAR_WIDTH = { narrowest: 160, usual: 288, widest: 900 }
 export const NO_FILES: FilesState = {
   guidance: null,
   place: '',
-  scope: 'session',
+  scope: 'all',
   everyFile: null,
   violations: null,
   workpathFiles: null,
