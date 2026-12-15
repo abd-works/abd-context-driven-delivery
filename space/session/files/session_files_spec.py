@@ -245,40 +245,6 @@ with description("session.write_file") as self:
             expect((self.folder / "debug" / "session.json").read_text(encoding="utf-8")).to(equal("{}"))
 
 
-with description("the files of a session's folder, as the Files app lists them") as self:
-    with before.each:
-        self.project = ThrowawayProject()
-        self.folder = self.project.root / ".sessions" / "checkout-flow"
-        self.folder.mkdir(parents=True)
-        (self.folder / "session.json").write_text(json.dumps({"name": "checkout-flow"}), encoding="utf-8")
-        (self.folder / "session.log").write_text("", encoding="utf-8")
-        self.session = Sessions(self.project.root).named("checkout-flow")
-        self.listed = lambda: [Path(entry.path).name for entry in self.session.folder_files()]
-
-    with after.each:
-        OPEN_PROJECTS.close_all()
-
-    with context("after a change held its session.json"):
-        with before.each:
-            self.session.add_tag("urgent")
-
-        with it("should leave a lock file beside the record"):
-            expect((self.folder / "session.json.lock").is_file()).to(equal(True))
-
-        with it("should list the record and the log, and not the lock file"):
-            expect(self.listed()).to(equal(["session.json", "session.log"]))
-
-    with context("with the text a killed writer staged beside its session.json"):
-        with it("should not list the staged text"):
-            (self.folder / "session.json.4242.1.tmp").write_text("{", encoding="utf-8")
-            expect(self.listed()).to(equal(["session.json", "session.log"]))
-
-    with context("with a person's own file whose name ends as a lock file's does"):
-        with it("should list it"):
-            (self.folder / "notes.lock").write_text("", encoding="utf-8")
-            expect(self.listed()).to(equal(["notes.lock", "session.json", "session.log"]))
-
-
 class _KeptListing:
     """A working copy's listing as WORKING_COPY_FILES keeps it: the same list on every search until files change."""
 

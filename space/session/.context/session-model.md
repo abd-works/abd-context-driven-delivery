@@ -289,10 +289,6 @@ The *SelectionPath* is the node a person is on and the path taken to reach it, s
 Mixed into *Session*: the published tools that list, read, and write a session's files and put a file into a chat's context, each asking its *SessionFiles*. A toolset publishes the tools its class's bases declare under its own name, so they stay `session.*`.
 ------
 ----
-+ folder_files(): list[FileEntry]
-	-> SessionFiles.in_folder
-+ workpath_files(): list[FileEntry]
-	-> SessionFiles.in_workpath
 + read_file(path: str = ''): FileText
 	-> SessionFiles.read
 + write_file(path: str, text: str): FileText

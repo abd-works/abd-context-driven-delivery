@@ -187,8 +187,6 @@ class CddTools:
                     "show",
                     "file",
                     "read_file",
-                    "folder_files",
-                    "workpath_files",
                     "all_files",
                     "guidance_selection",
                     "guidance_selection_after",

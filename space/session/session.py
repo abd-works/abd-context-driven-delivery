@@ -95,22 +95,6 @@ class SessionFileTools:
 
     session_files: SessionFiles
 
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def folder_files(self) -> list[FileEntry]:
-        """List every file in this session's record folder and work folder, each with its path from the project: its session.json, log, handoffs, kept notes, and validation reports; each listed, and in Changes when it changed since the last commit."""
-        listing = self.guidance.listing([])
-        return [listing.of_folder(entry) for entry in self.session_files.in_folder()]
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def workpath_files(self) -> list[FileEntry]:
-        """List every file directly in the folder this session works in, each with its path from the project, as the board's details open it from the workpath; each listed, and in Changes when it changed since the last commit."""
-        listing = self.guidance.listing([])
-        return [listing.of_folder(entry) for entry in self.session_files.in_workpath()]
-
     @long_call
     @mcp
     @agent_tool

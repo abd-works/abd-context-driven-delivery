@@ -152,13 +152,13 @@ Requested (the person, 2026-11-12: "make this super simple - clicking on a sessi
 *Given* the [session](../../../../space/kanban/.context/kanban-model.md#session) button shows [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) checkout-flow's own session
 *But* not main, and not expanded
 *When* the Person opens checkout-flow's session from its session button
-*Then* the file view shows .sessions/checkout-flow
+*Then* the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on
 
 #### Scenario: Open the workpath folder from the details
 
 *Given* the session of ticket checkout-flow works in the workpath harness/.context
 *When* the Person opens checkout-flow's workpath from its details
-*Then* the Files app lists the entries of harness/.context
+*Then* the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on
 *But* the root chooser does not open
 
 ## Story: Browse Ticket Folder
@@ -169,7 +169,7 @@ Requested (the person, 2026-11-12: "make this super simple - clicking on a sessi
 
 *Given* checkout-flow's Discovery files are tests/a.md, tests/deep/b.md, and src/c.ts  
 *When* the Person browses checkout-flow's Discovery files  
-*Then* the Files app groups a.md and deep/b.md under tests/ and c.ts under src/
+*Then* the File Explorer groups a.md and deep/b.md under tests/ and c.ts under src/
 
 #### Scenario: Browse the ticket's session folder
 
@@ -177,4 +177,4 @@ Requested (the person, 2026-11-12: "make this super simple - clicking on a sessi
 
 *Given* checkout-flow's [session](../../../.context/kanban-model.md#session) folder holds its log and validation-reports/stories-story-map-20261101T100000.md  
 *When* the Person browses checkout-flow's session folder  
-*Then* the Files app lists .sessions/checkout-flow/validation-reports/stories-story-map-20261101T100000.md under its folder
+*Then* the File Explorer lists .sessions/checkout-flow/validation-reports/stories-story-map-20261101T100000.md under its folder

@@ -52,7 +52,7 @@ test.describe('View Fidelity Files', () => {
 
 test.describe('Open Session Files From Details', () => {
   test.describe('Open the session folder from the session button', () => {
-    test('Then the Files app opens on .sessions/checkout-flow', async ({ page }) => {
+    test("Then the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on", async ({ page }) => {
       const links = await openedBoard(page)
       await page.locator('.details-bar').getByRole('button', { name: 'checkout-flow', exact: true }).click()
       await expect.poll(async () => (await links()).map(link => link.session)).toEqual(['checkout-flow'])
@@ -65,7 +65,7 @@ test.describe('Open Session Files From Details', () => {
     test.beforeEach(() => writeInto(NOTE, '# A note in the workpath\n'))
     test.afterEach(() => rmSync(NOTE, { force: true }))
 
-    test("Then the Files app opens on the folder checkout-flow's session works in", async ({ page }) => {
+    test("Then the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on", async ({ page }) => {
       const links = await openedBoard(page)
       await page.locator('.details-bar').getByTitle('Browse the folder the session works in').click()
       await expect.poll(async () => (await links()).map(link => link.session)).toEqual(['checkout-flow'])

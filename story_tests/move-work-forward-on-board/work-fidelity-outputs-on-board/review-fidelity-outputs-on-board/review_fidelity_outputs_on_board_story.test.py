@@ -112,14 +112,14 @@ with story("Open Session Files From Details"):
             pass
         with when("the Person opens checkout-flow's session from its session button"):
             pass
-        with then("the file view shows .sessions/checkout-flow"):
+        with then("the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on"):
             pass
     with scenario("Open the workpath folder from the details"):
         with given("the session of ticket checkout-flow works in the workpath harness/.context"):
             pass
         with when("the Person opens checkout-flow's workpath from its details"):
             pass
-        with then("the Files app lists the entries of harness/.context"):
+        with then("the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on"):
             pass
         with but_("the root chooser does not open"):
             pass

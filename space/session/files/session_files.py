@@ -173,22 +173,6 @@ class SessionFiles:
         folders = (self._session.record_folder, self._session.work_folder)
         return tuple(dict.fromkeys(folder for folder in folders if folder is not None))
 
-    def in_folder(self) -> list[FileEntry]:
-        """Every file in the session's record folder and its work folder, each with its path from the project. What a
-        change to session.json leaves beside it, its lock file and a killed writer's staged text, is no file of the
-        session's work, so it is left out."""
-        repo = self._session.repo
-        record = self._session.record
-        files = sorted(path for folder in self._own_folders if folder.is_dir() for path in _files_below(folder) if not record.is_left_beside(path))
-        return [FileEntry(repo.path_from_top(path), True) for path in files]
-
-    def in_workpath(self) -> list[FileEntry]:
-        """Every file directly in the folder the session works in, each with its path from the project; its folders
-        are left out, so a workpath of the whole repository lists only the repository's top files."""
-        repo = self._session.repo
-        files = sorted(path for path in self._session.work_root.iterdir() if path.is_file())
-        return [FileEntry(repo.path_from_top(path), True) for path in files]
-
     def under_root(self) -> list[FileEntry]:
         """Every file under the folder the session works in, its folders included, each with its path from the project
         and whether the session's branch changed it: in a repository the files git tracks or would track there, so what

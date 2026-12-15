@@ -18,14 +18,14 @@ with story("Browse Ticket Folder"):
         with when("the Person browses checkout-flow's Discovery files"):
             # Person -> Ticket.files(Discovery's enabled fidelities)
             pass
-        with then("the Files app groups a.md and deep/b.md under tests/ and c.ts under src/"):
+        with then("the File Explorer groups a.md and deep/b.md under tests/ and c.ts under src/"):
             pass
     with scenario("Browse the ticket's session folder"):
         # Evidence: observed: side-panel-client.spec 'Browse Ticket's Session Folder' — 'should list every file in the session folder', 'should show them as folders'; kanban_tools_spec 'with files in its session folder'.
         with given("checkout-flow's [session](../../../.context/kanban-model.md#session) folder holds its log and validation-reports/stories-story-map-20261101T100000.md"):
             pass
         with when("the Person browses checkout-flow's session folder"):
-            # Person -> Ticket.session -> Session.folder_files()
+            # Person -> Ticket.session -> Session.all_files()
             pass
-        with then("the Files app lists .sessions/checkout-flow/validation-reports/stories-story-map-20261101T100000.md under its folder"):
+        with then("the File Explorer lists .sessions/checkout-flow/validation-reports/stories-story-map-20261101T100000.md under its folder"):
             pass
