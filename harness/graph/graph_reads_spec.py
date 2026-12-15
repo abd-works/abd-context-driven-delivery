@@ -1180,6 +1180,44 @@ with description("a graph opened again by a chat's call, two of its files change
         expect(self.put_off).to(equal(["till.py"]))
 
 
+def opened_by_names(folder: Path) -> Graph:
+    """A clean engineering graph opened by names on a shop of one class a file, its module card the only file read."""
+    for path in [FIRST, *WAITING]:
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(f"class {Path(path).stem.capitalize()}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+    (folder / SHOP_CARD).parent.mkdir(parents=True, exist_ok=True)
+    (folder / SHOP_CARD).write_text("# Shop\n\n## Purpose\n\nSells things.\n", encoding="utf-8")
+    graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+    graph.reads.open_names(folder)
+    return graph
+
+
+# Card 68a06042552d (issue #238): on a graph opened by names, a story change replayed from the Change Log loaded the
+# story map, whose view made the session's graph current again from inside the replay and read every file it shows,
+# 27 s of a node edit's 1 s.
+with description("a graph opened by names, replaying its Change Log as a node edit loads it") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="replayed-by-names-"))
+        graph = opened_by_names(self.folder)
+        graph.files_behind_on_log = lambda: {"clean_engineering": [self.folder / FIRST]}
+        build = counted(graph)
+        self.builds_while_replaying = None
+
+        def replayed() -> None:
+            before = build.runs
+            graph.reads.current(False, ["clean_engineering"], [self.folder / WAITING[0]])
+            self.builds_while_replaying = build.runs - before
+
+        graph.replayed_from_log = replayed
+        graph.reads.current(False, ["clean_engineering"], [self.folder / FIRST])
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should read nothing while the replay runs"):
+        expect(self.builds_while_replaying).to(equal(0))
+
+
 class NestedBuilds:
     """A graph's builds, each noted with how many builds were running when it began, and the files other calls changed
     while the first ran, as an edit made beside a worker's build notes them (``read_again_after_build``)."""

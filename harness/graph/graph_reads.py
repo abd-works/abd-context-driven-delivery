@@ -713,7 +713,11 @@ class GraphReads:
         """Make a graph opened by names current, in this process: once for each practice, read again each file it has
         read that changed since, and the files of names added since, such as a new module card; opened by names again
         when the practices or overlays it was read for changed, saying why. Then read files, the files of the nodes a
-        call asks for, that it has not read yet."""
+        call asks for, that it has not read yet. A node the Change Log's replay loads reads nothing, as ``_made_current``
+        says: the replay runs against the graph made current before it, and a story change replayed loaded the story
+        map, whose files read then took 27 s of a node edit's 1 s (card 68a06042552d)."""
+        if self._replaying_on is threading.current_thread():
+            return None
         with self.taken():
             graph = self._graph
             folder = graph.scope.folder
