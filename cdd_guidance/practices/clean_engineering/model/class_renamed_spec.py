@@ -188,7 +188,7 @@ _JUDGED = {
     "work/.context/work-model.md": "# work\n\n## Job\n\n------\n+ price: int\n\n## Wide : Job\n\n## Judge\n\n------\n+ last: Job\n+ all: list[Job]\n----\n+ isFit(job: Job, jobs: list[Job]): Job\n",
 }
 # The cards alone, the class renamed on its own card, which no code declares.
-_CARDED = {"work/.context/work-model.md": _JUDGED["work/.context/work-model.md"].replace("(job: ", "(one: ").replace("## Job\n\n------\n+ price: int\n", "## Job\n")}
+_CARDED = {"work/.context/work-model.md": _JUDGED["work/.context/work-model.md"].replace("(job: ", "(one: ").replace("+ price: int\n", "+ price: int\n----\n+ raise(share: int): int\n")}
 
 
 with description("a class renamed that cards of classes no code declares extend, hold and take as a parameter"):
@@ -202,3 +202,6 @@ with description("a class renamed that cards of classes no code declares extend,
 
     with it("should leave the graph holding what a read of the cards gives"):
         expect(self.held).to(equal(self.read))
+
+    with it("should hold the property and the operation of a class only a card declares under its new name"):
+        expect([path for path, *_ in self.held["carded alone"] if path.startswith(("job/", "task/"))]).to(equal(["task/price", "task/raise"]))

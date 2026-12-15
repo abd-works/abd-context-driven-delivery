@@ -503,8 +503,8 @@ class Node:
         return kept[2] if held_paths is not None and kept[0] == held_paths.generation else None
 
     def forget_paths(self) -> None:
-        """Forget the path kept for the node and for every node its direct edges hang under it, whose paths start with
-        the node's, so each is worked out again when next asked."""
+        """Forget the path kept for the node and for every node placed under it (``EdgeIndex.placed_children``), whose
+        paths start with the node's, so each is worked out again when next asked."""
         waiting, seen = [self], set()
         while waiting:
             node = waiting.pop()
@@ -515,7 +515,7 @@ class Node:
             if node.__dict__.get("practice") is not None:
                 if kept is not None:
                     node.practice.reading.in_graph.node_changed(node, kept[2])
-                waiting.extend(node.graph.edges.direct_children(node))
+                waiting.extend(node.graph.edges.placed_children(node))
 
     def local_name_by(self, schema: PracticeSchema | None) -> str:
         """What names the node among its siblings: the kebab case of its name (``place-order``), else, when schema says
@@ -2494,6 +2494,10 @@ class GraphEdges:
     def direct_children(self, parent: Node) -> list[Node]:
         """The nodes the direct edges of the parent's practice hang under parent, of every kind."""
         return self._graph.practices.part_of(parent.practice).edge_index.direct_children(parent)
+
+    def placed_children(self, parent: Node) -> list[Node]:
+        """The nodes the edges of the parent's practice may place under parent (``EdgeIndex.placed_children``)."""
+        return self._graph.practices.part_of(parent.practice).edge_index.placed_children(parent)
 
     def direct_edge(self, child: Node) -> Edge | None:
         """The direct edge of the child's practice that hangs the child under its parent; none when none does."""
