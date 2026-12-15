@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.one_name import named_twice
 from cdd_guidance.practices.ddd.model.stereotypes import kind_named_by
 
 if TYPE_CHECKING:
@@ -14,6 +16,13 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
     from cdd_guidance.practices.ddd.model.nodes import Aggregate
     from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
+
+
+def refused_when_twice(edit: str, payload: list[Any]) -> None:
+    """Refuse edit when two properties of payload, what an event is to carry, are of one name (*AggregateRuleBroken*)."""
+    twice = named_twice(payload)
+    if twice is not None:
+        raise AggregateRuleBroken(edit, f"the payload names {twice[0].name} twice, `{twice[0].name}: {twice[0].type_hint}` and `{twice[1].name}: {twice[1].type_hint}`; name each property once")
 
 
 class PublishedEvent:
