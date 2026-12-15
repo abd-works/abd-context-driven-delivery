@@ -63,10 +63,10 @@ with description("the stamps of a project's drawings, kept on disk"):
             self.next.write(self.drawing, "drawn by the second")
             expect(self.first.changed_by_hand(self.drawing)).to(be_false)
 
-    with context("of a drawing deleted, then taken as it is by a synch"):
+    with context("of a drawing deleted, then let go of by a synch"):
         with it("should keep no stamp of it for the next server"):
             self.drawing.unlink()
-            self.first.taken_as_they_are()
+            self.first.let_go_of_deleted()
             expect(_server(self.root).kept()).to(equal({}))
 
     with context("whose checkout is moved to another folder, its session's folder with it"):

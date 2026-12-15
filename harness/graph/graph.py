@@ -2619,12 +2619,11 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def synch(self, call: ToolCall | None = None) -> FormatsSynched:
-        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
+        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. A drawing changed by hand is left as it is, its changes waiting: make the hand edit in the model through the node tools, then render the drawing again, and call this again. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 
-        # A drawing changed by hand is taken as it is, as its refusal told the chat, so each change is drawn on it.
-        self.render_stamps.taken_as_they_are()
+        self.render_stamps.let_go_of_deleted()
         call = call or CALLS_BEING_ANSWERED.current or ToolCall()
         # A file changed by hand is read again for a change only while a call is answered, which a script's synch is not.
         with CALLS_BEING_ANSWERED.answering(call):

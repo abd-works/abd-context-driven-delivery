@@ -234,9 +234,9 @@ class SessionGraph(WriteFailuresTold):
         self._told(failure.said, f"Fix the cause, then call graph.synch to write every change {failure.format} missed.")
 
     def hand_edit(self, edit: HandEdit) -> None:
-        """Tell the chat that a file was edited by hand and was not written over, with the difference, so it applies the
-        hand edit through the node tools or calls graph.synch, which takes the file as it is and writes the change on it."""
-        self._told(edit.said, f"Call graph.synch to keep the hand edit and write the change on top of it, or make the hand edit through the node tools. The hand edit:\n{edit.difference}")
+        """Tell the chat that a file was edited by hand and was not written over, with the difference, and what to do so the
+        change is written (``HandEdit.way_out``)."""
+        self._told(edit.said, f"{edit.way_out}. The hand edit:\n{edit.difference}" if edit.difference else edit.way_out)
 
     def no_space(self, said: str) -> None:
         """Tell the chat that the graph's reads in the background could not write a file for lack of space, so the

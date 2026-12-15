@@ -191,7 +191,7 @@ class SavedStamps:
     project: Path
     stamps: dict[Path, RenderStamp]
     whole: bool = True
-    # The drawings the graph let go of before it restored any, deleted from disk (``RenderStamps.taken_as_they_are``):
+    # The drawings the graph let go of before it restored any, deleted from disk (``RenderStamps.let_go_of_deleted``):
     # a save that is not whole drops the file's stamp of each, never taking back a stamp the graph let go.
     let_go: frozenset[Path] = frozenset()
 
@@ -257,7 +257,7 @@ class SavedStamps:
 class RenderStamps:
     """*RenderStamps* keep, for each render-format file the graph wrote, only its *RenderStamp*. A file with no stamp
     has not been written by the graph, so it is read over as it is; a file whose stamp no longer matches was changed by
-    hand, and a write of it is refused until a synch takes it as it is (``taken_as_they_are``). With a folder to keep
+    hand, and a write of it is refused until it is rendered again (``stamp``). With a folder to keep
     them in (kept_in), each is written there as it is taken and let go, and what another server of the folder wrote
     there since is read before any is asked for."""
 
@@ -485,22 +485,18 @@ class RenderStamps:
             stamp = self._stamps.get(resolved)
         return stamp is not None and not stamp.matches(resolved)
 
-    def taken_as_they_are(self) -> list[Path]:
-        """Take each file changed by hand since the graph wrote it as it is now, stamped from its text, so the next write
-        draws over the hand edit, keeping a person's layout, rather than refusing it; answer those files. A synch calls
-        it once the person has brought what they changed into the current format, as a write refused tells them to."""
+    def let_go_of_deleted(self) -> list[Path]:
+        """Let go of the stamp of each drawing deleted since the graph wrote it, so one a person makes in its place is
+        not refused as a hand edit of it; answer those files. A synch calls it. A drawing changed by hand keeps its
+        stamp, so it stays refused until a render of it is stamped (``stamp``): drawing over it would undo the words and
+        the colours a person changed and bring back what they took off."""
         with self._guard:
             self._read_kept()
-            stamped = list(self._stamps.items())
-        taken = [file for file, stamp in stamped if not stamp.matches(file)]
-        for file in taken:
-            if long_path(file).is_file():
-                self.stamp(file, _read(file))
-            else:
-                with self._guard:
-                    self._hold(file, None)
-                    self._revision += 1
-        return taken
+            gone = [file for file in self._stamps if not long_path(file).is_file()]
+            for file in gone:
+                self._hold(file, None)
+                self._revision += 1
+        return gone
 
 
 def _top_hashes(parts: Sequence[Any]) -> tuple[tuple[str, bytes], ...]:

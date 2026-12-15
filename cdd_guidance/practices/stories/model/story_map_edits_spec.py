@@ -1223,9 +1223,10 @@ with description("a story map edited through its tools") as self:
             # The shared project's log holds the edits of the contexts before, which the whiteboard, chosen just now,
             # never had to write: it starts in step with the log.
             graph = ToolCall({}, self.project.root).session.graph
-            # The boards a context before drew, written over by hand just now, are taken as they are, as graph.synch
-            # takes a hand edit, so the graph draws on them rather than refuse them (CDR 0006).
-            graph.render_stamps.taken_as_they_are()
+            # The boards a context before drew, emptied just now, are stamped as a render stamps what it saves, so the
+            # graph draws on them rather than refuse them (CDR 0006).
+            for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
+                graph.render_stamps.stamp(self.project.root / drawing, '{"elements": {}}')
             for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
                 graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
@@ -1252,9 +1253,10 @@ with description("a story map edited through its tools") as self:
             for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
                 self.project.write(drawing, '{"elements": {}}')
             graph = ToolCall({}, self.project.root).session.graph
-            # The boards a context before drew, written over by hand just now, are taken as they are, as graph.synch
-            # takes a hand edit, so the graph draws on them rather than refuse them (CDR 0006).
-            graph.render_stamps.taken_as_they_are()
+            # The boards a context before drew, emptied just now, are stamped as a render stamps what it saves, so the
+            # graph draws on them rather than refuse them (CDR 0006).
+            for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
+                graph.render_stamps.stamp(self.project.root / drawing, '{"elements": {}}')
             for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
                 graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
@@ -1280,7 +1282,7 @@ with description("a story map edited through its tools") as self:
             self.project.choose("claude_artifact", True)
             self.project.write(".context/story-map.whiteboard", '{"elements": {}}')
             graph = ToolCall({}, self.project.root).session.graph
-            graph.render_stamps.taken_as_they_are()
+            graph.render_stamps.stamp(self.project.root / ".context/story-map.whiteboard", '{"elements": {}}')
             for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
                 graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from harness.graph.change_log import NodeChange
 from harness.graph.file_texts import FileChangedOutside
+from harness.markdown.format import Format
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -68,7 +69,8 @@ class HandEditConflict(FailedWrite):
 @dataclass(frozen=True)
 class HandEdit:
     """A file of a format changed by hand since the graph kept its text, refused a write so the hand edit is not lost:
-    the file, the format, and the difference between the text the graph kept and the file now."""
+    the file, the format, and the difference between the text the graph kept and the file now, empty for a drawing,
+    whose text the graph keeps none of."""
 
     change: NodeChange
     file: str
@@ -78,12 +80,27 @@ class HandEdit:
     @classmethod
     def of(cls, change: NodeChange, refused: FileChangedOutside, format: str) -> "HandEdit":
         """The hand edit a write refused, the difference read from the text kept and the file now."""
+        if Format(format).is_drawing_board_or_page:
+            return cls(change, str(refused.path), format, "")
         difference = "".join(difflib.unified_diff(refused.kept, refused.now, fromfile=f"{refused.path} (kept)", tofile=f"{refused.path} (now)"))
         return cls(change, str(refused.path), format, difference)
 
     @property
     def said(self) -> str:
-        return f"{self.file} was changed by hand since the graph kept its text, so {self.format} did not write change {self.change.position} ({self.change.operation} on {self.change.node_path}) over it"
+        refused = f"{self.format} did not write change {self.change.position} ({self.change.operation} on {self.change.node_path}) over it"
+        if Format(self.format).is_drawing_board_or_page:
+            return f"{self.file} was changed by hand since the graph drew it, so {refused}. {self.way_out}"
+        return f"{self.file} was changed by hand since the graph kept its text, so {refused}"
+
+    @property
+    def way_out(self) -> str:
+        """What a person does so the change is written. A synch takes no drawing as it is: a render draws each box and
+        arrow the model has in the model's words, so it would undo the words and colours a person changed and bring back
+        what they took off."""
+        if Format(self.format).is_drawing_board_or_page:
+            return (f"Make what was changed in the model, through the node tools, then draw {self.file} again with render.render and call graph.synch. "
+                    "A box or an arrow moved or added by hand stays; words, colours and boxes taken off are drawn as the model has them")
+        return "Call graph.synch to keep the hand edit and write the change on top of it, or make the hand edit through the node tools"
 
 
 class WriteFailuresTold(ABC):

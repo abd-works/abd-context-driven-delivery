@@ -85,9 +85,9 @@ with description("a drawing the graph drew from its model") as self:
             DrawnAgain(self.stamps, self.drawing, _DRAWIO).before(self.formats, self.graph, self.file, self.root, "m/order")
             expect(self.formats.drawn_onto[-1]).to(equal(self.edited))
 
-        with context("then taken as it is by a synch"):
+        with context("then rendered again, as the Render action stamps it"):
             with before.each:
-                self.stamps.taken_as_they_are()
+                self.stamps.stamp(self.drawing, self.stamps.as_it_is(self.drawing))
                 DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift"))), [self.file])
 
             with it("should draw the model over it"):
@@ -161,10 +161,10 @@ with description("a drawing drawn again from the model the graph holds") as self
         self.graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
         self.again = DrawnAgain(self.stamps, self.drawing, _DRAWIO)
         self.again.drawn_from_graph(self.formats, self.graph, [self.file])
-        # A person's note beside the cells a render draws, which no node draws, taken as it is by a synch.
+        # A person's note beside the cells a render draws, which no node draws, on a drawing rendered since.
         text = self.drawing.read_text(encoding="utf-8").replace("</root>", '<mxCell id="note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell></root>')
         self.drawing.write_text(text, encoding="utf-8")
-        self.stamps.taken_as_they_are()
+        self.stamps.stamp(self.drawing, self.stamps.as_it_is(self.drawing))
 
     with after.each:
         made = getattr(self, "made", None)
@@ -379,14 +379,14 @@ with description("a drawing of a practice that says the parts its drawings show"
         again.drawn_from_graph(formats, graph, [self.file])
         note = '<mxCell id="note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell></root>'
         self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("</root>", note), encoding="utf-8")
-        stamps.taken_as_they_are()
+        stamps.stamp(self.drawing, stamps.as_it_is(self.drawing))
         # Drawn again over the note, so the drawing is as a render writes it.
         again.drawn_from_graph(formats, graph, [self.file])
         kept = again.before(formats, graph, self.file, self.root, "m/order")
         counted = formats.nodes_drawn
         if moved:
             self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace('x="440"', 'x="700"'), encoding="utf-8")
-            stamps.taken_as_they_are()
+            stamps.stamp(self.drawing, stamps.as_it_is(self.drawing))
         graph.model = after
         again.renamed(formats, graph, [self.file], kept, now)
         # How many nodes the renders of the rename drew, once the drawing was found as it stood before it.
@@ -491,7 +491,7 @@ class _EditsOfADrawing:
         stamp = os.stat(self.drawing).st_mtime_ns
         self.drawing.write_text(text[:geometry] + str(x) + text[end:], encoding="utf-8")
         os.utime(self.drawing, ns=(stamp, stamp))
-        self.stamps.taken_as_they_are()
+        self.stamps.stamp(self.drawing, self.stamps.as_it_is(self.drawing))
         self._again().drawn_from_graph(self.formats, self.graph, [self.file])
 
     def x_of(self, cell: str) -> str:

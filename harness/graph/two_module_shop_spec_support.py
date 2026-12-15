@@ -5,6 +5,7 @@ import json
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.explorer import FormatsSynched
 from harness.graph.persistent_node import CALLS_BEING_ANSWERED
 from harness.mcp.mcp_server import ProjectToolsets
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -53,10 +54,10 @@ class ShopOfTwoModules:
     def call(self, tool: str, **arguments):
         return self._server.invoke(tool, arguments)
 
-    def synched(self) -> None:
-        """graph.synch called as the cdd server calls it, while the call is being answered."""
+    def synched(self) -> FormatsSynched:
+        """graph.synch called as the cdd server calls it, while the call is being answered; its answer."""
         with CALLS_BEING_ANSWERED.answering(ToolCall({}, self.root)):
-            self.call("graph.synch")
+            return self.call("graph.synch")
 
     def new_member(self, file: str, path: str, declaration: str) -> None:
         self.call("ooad-class.new_member", file=file, read_path=path, declaration=declaration)
