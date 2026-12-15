@@ -35,9 +35,16 @@ class HeldLink(NamedTuple):
     target: str
     holder: Node
 
-    def taken_out(self, call: ToolCall) -> None:
-        """Take the link out through its holder's ``unlink`` edit, the holder loaded as its tools load it."""
-        self.kind.load(self.file, self.path, call=call).unlink(relation=self.relation, target=self.target)
+    def taken_out(self, call: ToolCall, graph: Graph) -> None:
+        """Take the link out through its holder's ``unlink`` edit, the holder loaded as its tools load it, on graph, the
+        graph of the node removed: by call when graph is the graph of the session call works in, as for every node
+        tool; else as graph holds it (``PersistentNode.held_on``), since loaded by call a removal on a graph of its own
+        wrote its links on the session's, and a removal refused could not put them back."""
+        if call.session.session_graph.graph is graph:
+            holder = self.kind.load(self.file, self.path, call=call)
+        else:
+            holder = self.kind.held_on(graph, self.file, self.path)
+        holder.unlink(relation=self.relation, target=self.target)
 
     @property
     def is_held(self) -> bool:
@@ -87,7 +94,7 @@ class LinksToRemoved:
         with TAKING_OUT_LINKS_TO_REMOVED.taking_out():
             for link in held:
                 try:
-                    link.taken_out(call)
+                    link.taken_out(call, self._graph)
                 except LookupError as not_loaded:
                     left.append((link, not_loaded))
         return left

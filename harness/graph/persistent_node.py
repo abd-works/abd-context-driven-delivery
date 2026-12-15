@@ -432,6 +432,16 @@ class PersistentNode(ModelNode):
             return cls._held_at(held, file, read_path, graph.graph)
 
     @classmethod
+    def held_on(cls, graph: Graph, file: str, read_path: str) -> PersistentNode:
+        """The node at read_path read from file, named from the folder its practice is read from, as graph, a graph no
+        session holds, holds it now: for an edit made there on the nodes of one graph, as a removal takes out the links
+        to its node (*LinksToRemoved*). A node tool loads its node through the session's graph (``load``)."""
+        practice = graph.practices.of(cls.practice_class)
+        held = whole_path(Path(practice.reading.in_graph.source_root) / file)
+        with graph.reads.unchanging([practice.key]):
+            return cls._held_at(held, file, read_path, graph)
+
+    @classmethod
     def _refused_before_waiting(cls, held: Path, file: str, read_path: str, graph: Graph, key: str) -> None:
         """Refuse read_path at once (*PersistentNodeNotFound*) when the graph as it holds it now, taken without its
         reads, holds no node of this kind there in held but holds others in it, and holds what a read would find
