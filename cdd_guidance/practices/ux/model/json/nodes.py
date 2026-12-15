@@ -59,7 +59,7 @@ _STRING = re.compile(r'"(?:\\.|[^"\\])*"')
 _INDENT = 2
 # The list of its holder's record a new record of each kind is put in.
 _HELD_IN = {"Screen": "screens", "Region": "regions", "Control": "controls", "StoryDemoControl": "controls",
-            "Interaction": "interactions", "Transition": "transitions"}
+            "Interaction": "interactions", "Transition": "transitions", "ContentType": "content_types"}
 # The operation of a record that puts a whole record of each kind a part moves as last among its kind (``moved_under``).
 _APPENDED_BY = {"Region": "append_region", "Control": "append_control", "StoryDemoControl": "append_control", "Interaction": "append_interaction"}
 

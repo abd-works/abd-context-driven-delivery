@@ -48,7 +48,7 @@ class UxMap(UxNode, FormatAdapter):
     schema_types = ("map",)
     editable_fields = {"scope": str, "position_settings": list, "story_references": list, "object_references": list,
                        "theme": str, "theme_tokens": str, "prototype_screen": dict, "production_views": dict}
-    child_kinds = {"Screen": {"layout": str}, "Transition": {"trigger": str, "nav_type": str}}
+    child_kinds = {"Screen": {"layout": str}, "Transition": {"trigger": str, "nav_type": str}, "ContentType": {"hierarchy": str}}
     tool_details = {
         "edit_field": "The scope is the markdown links to the epics or the increment the story canvas draws, such as ``[Shop](#shop)``; "
                       "position_settings, the settings kept as a screen's position though their values are text or numbers; story_references and "

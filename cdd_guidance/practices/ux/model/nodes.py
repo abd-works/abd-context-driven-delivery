@@ -1206,14 +1206,38 @@ class Transition(UxComponent):
         return self.removed()
 
 
+@agent_toolset
 class ContentType(UxComponent):
+    """A kind of content the map's screens show, such as a book or a review: where it stands among the others
+    (*hierarchy*) and what a user does with it (*key_actions*)."""
+
     _semantic_type_name = "ContentType"
     graph_facts = ("hierarchy", "key_actions")
+    editable_fields = {"hierarchy": str, "key_actions": list}
+    tool_details = {
+        "edit_field": "hierarchy is where it stands among the map's content, such as ``Book > Review``; key_actions are what a user "
+                      "does with it, such as ``[\"open\", \"buy\"]``.",
+    }
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.hierarchy = ""
         self.key_actions: List[str] = []
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: ContentType) -> ContentType:
+        """Move this content type to just before other, a content type of the same map, in its record, and answer it
+        (``moved_before``)."""
+        return self.moved_before(other)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> ContentType:
+        """Take this content type out of its map and off the knowledge graph, and answer it."""
+        return self.removed()
 
 
 class NavComponent(UxComponent):

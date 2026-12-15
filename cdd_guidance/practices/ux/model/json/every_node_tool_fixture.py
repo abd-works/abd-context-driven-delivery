@@ -33,6 +33,7 @@ TOOLSETS = (
     "cdd_guidance.practices.ux.model.nodes:Control",
     "cdd_guidance.practices.ux.model.nodes:Interaction",
     "cdd_guidance.practices.ux.model.nodes:Transition",
+    "cdd_guidance.practices.ux.model.nodes:ContentType",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )
@@ -79,6 +80,9 @@ FILES = {
     ], "transitions": [
         {"name": "Refresh List", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-list"}, "trigger": "refresh", "nav_type": "action"},
         {"name": "Sort List", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-list"}, "trigger": "sort", "nav_type": "action"},
+    ], "content_types": [
+        {"name": "Book", "hierarchy": "Shop > Book", "key_actions": ["open"]},
+        {"name": "Review", "hierarchy": "Book > Review", "key_actions": ["write"]},
     ]})).save(),
 }
 _SHOP_MAP = JsonUxMap().parse(FILES[MAP_FILE])
@@ -90,6 +94,7 @@ DETAILS = "shop/book-details"
 BOOKS = f"{LIST}/books"
 OPEN = f"{BOOKS}/open"
 REFRESH, SORTING = "shop/refresh-list", "shop/sort-list"
+BOOK, REVIEW = "shop/book", "shop/review"
 PICKED, BACK, OPENED = f"{OPEN}/the-customer-picks-dune", f"{OPEN}/the-customer-goes-back", f"{LIST}/the-customer-opens-the-list"
 
 
@@ -161,6 +166,12 @@ CALLS = (
     ("transition.relink", {**at(REFRESH), "relation": "from", "old": LIST, "new": DETAILS}),
     ("transition.move_before", {**at(SORTING), "other": at(REFRESH)}),
     ("transition.remove", at(SORTING)),
+    ("ux-map.new_content_type", {**at("shop"), "name": "Author", "hierarchy": "Book > Author"}),
+    ("content-type.rename", {**at(REVIEW), "name": "Book Review"}),
+    ("content-type.edit_field", {**at(BOOK), "field": "hierarchy", "text": "Catalogue > Book"}),
+    ("content-type.edit_field", {**at(BOOK), "field": "key_actions", "text": '["open", "buy"]'}),
+    ("content-type.move_before", {**at(REVIEW), "other": at(BOOK)}),
+    ("content-type.remove", at(BOOK)),
     ("ux-map.relink_stale_step", {**at("shop"), "place": "step-2"}),
 )
 # The tool that relinks a stale step link needs a map kept as the knowledge graph's slice whose link is stale: its call

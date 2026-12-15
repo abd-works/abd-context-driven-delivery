@@ -12,7 +12,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonTransition, JsonUxMap
+from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonControl, JsonRegion, JsonScreen, JsonTransition, JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import InteractionNotFound
 from harness.graph.field_text import FieldTextUnreadable
 from harness.graph.graph import Graph
@@ -59,6 +59,9 @@ _MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [
 ], "transitions": [
     {"name": "Open Details", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-details"}, "trigger": "open", "nav_type": "action"},
     {"name": "Back To List", "from_screen": {"path": "book-details"}, "to_screen": {"path": "book-list"}, "trigger": "back", "nav_type": "action"},
+], "content_types": [
+    {"name": "Book", "hierarchy": "Shop > Book", "key_actions": ["open"]},
+    {"name": "Review", "hierarchy": "Book > Review", "key_actions": ["write"]},
 ]})).save()
 
 
@@ -86,6 +89,10 @@ class _Shop:
     @property
     def transitions(self) -> list[dict]:
         return json.loads(self.text)["transitions"]
+
+    @property
+    def content_types(self) -> list[dict]:
+        return json.loads(self.text)["content_types"]
 
     def joined(self, name: str) -> list[tuple[str, str]]:
         """The paths of the screens the transition called name leaves from and goes to, by its from and to edges."""
@@ -116,7 +123,7 @@ class _Shop:
     def said(self) -> list:
         """Every node of the map, by its id, at its path and line, and the children of each in their order."""
         nodes = sorted((node.node_id, node.path, node.source.start_line) for node in self.ux.nodes() if node.source is not None)
-        kinds = ("regions", "controls", "interactions", "shows", "whenStep", "thenSteps", "belongsTo", "transitions", "from", "to")
+        kinds = ("regions", "controls", "interactions", "shows", "whenStep", "thenSteps", "belongsTo", "transitions", "from", "to", "contentTypes")
         edges = [(node.node_id, kind, [edge.child.path for edge in self.ux.edge_index.from_parent(kind, node)]) for node in self.ux.nodes() for kind in kinds]
         return [*nodes, *sorted(edge for edge in edges if edge[2])]
 
@@ -439,3 +446,53 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should take it off the graph"):
             expect([node.name for node in self.shop.ux.nodes("Transition")]).to(equal(["Back To List"]))
+
+    with context("a content type added to the map"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonUxMap, "UxMap", "Shop"), "new_content_type", "Author", "Book > Author")
+        with it("should write its record with its hierarchy after the map's content types"):
+            expect(self.shop.content_types[-1]).to(equal({"type": "ContentType", "name": "Author", "hierarchy": "Book > Author", "key_actions": []}))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("a content type renamed"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonContentType, "ContentType", "Review"), "rename", "Book Review")
+        with it("should write its new name in its record"):
+            expect([each["name"] for each in self.shop.content_types]).to(equal(["Book", "Book Review"]))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("a content type's hierarchy and key actions edited"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonContentType, "ContentType", "Book"), "edit_field", "hierarchy", "Catalogue > Book")
+            _call(self.shop.tool(JsonContentType, "ContentType", "Book"), "edit_field", "key_actions", '["open", "buy"]')
+        with it("should write them in its record"):
+            written = self.shop.content_types[0]
+            expect((written["hierarchy"], written["key_actions"])).to(equal(("Catalogue > Book", ["open", "buy"])))
+
+        with it("should give its node them on the graph"):
+            node = self.shop.node("ContentType", "Book")
+            expect((node.get_fact("hierarchy"), node.get_fact("key_actions"))).to(equal(("Catalogue > Book", ["open", "buy"])))
+
+    with context("a content type moved before another"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonContentType, "ContentType", "Review"), "move_before", self.shop.tool(JsonContentType, "ContentType", "Book"))
+        with it("should write it just before that content type"):
+            expect([each["name"] for each in self.shop.content_types]).to(equal(["Review", "Book"]))
+
+    with context("a content type removed"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonContentType, "ContentType", "Book"), "remove")
+        with it("should take its record out of the map"):
+            expect([each["name"] for each in self.shop.content_types]).to(equal(["Review"]))
+
+        with it("should take it off the graph"):
+            expect([node.name for node in self.shop.ux.nodes("ContentType")]).to(equal(["Review"]))

@@ -308,6 +308,9 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 ------
 + hierarchy: str
 + key_actions: list[str]
+----
++ move_before(other: ContentType): ContentType
++ remove(): ContentType
 
 ## NavComponent : UxComponent
 
