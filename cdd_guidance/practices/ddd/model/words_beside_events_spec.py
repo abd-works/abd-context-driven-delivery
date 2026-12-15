@@ -34,7 +34,7 @@ class _Edited:
     def __init__(self, text: str, tool: str, *arguments: object, other_code: dict[str, str] | None = None) -> None:
         shop = DomainOnGraph(text=text, other_code=other_code)
         answered = shop.edited(_EVENT, tool, *arguments)
-        self.text, self.words_taken_out, self.mentions_left = shop.text, answered.words_taken_out, answered.mentions_left
+        self.text, self.name, self.words_taken_out, self.mentions_left = shop.text, answered.name, answered.words_taken_out, answered.mentions_left
         shop.removed()
 
 
@@ -80,6 +80,9 @@ with description("the words a person wrote beside a domain event") as self:
 with description("the name of a domain event another domain model writes too") as self:
     with before.all:
         self.renamed, self.removed = _Edited(BOOKSHOP, "rename", _RENAMED, other_code={_BILLING: _BILLING_MODEL}), _Edited(BOOKSHOP, "remove", other_code={_BILLING: _BILLING_MODEL})
+
+    with it("should be the new one in the answer once the event is renamed"):
+        expect(self.renamed.name).to(equal(_RENAMED))
 
     with it("should have each line that writes it there named in the answer once the event is renamed"):
         expect(self.renamed.mentions_left).to(equal([f"{_BILLING} lines 8, 13: - OrderPlaced"]))
