@@ -4,7 +4,7 @@ same way, because writing the files alone takes seconds."""
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_above_or_equal, be_below, expect
+from expects import be_above_or_equal, be_below, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -44,8 +44,8 @@ with description("the board tools") as self:
             with it("should answer the first listing within its time budget, never waiting on a read of the graph"):
                 expect(self.first_seconds).to(be_below(WORKPATH_FILES_BUDGET_SECONDS))
 
-            with it("should put off reading the code the graph has not read, to decide after answering which is a domain's"):
-                expect(self.put_off).to(be_above_or_equal(WORKPATH_FILES_MODULES * WORKPATH_FILES_PER_MODULE))
+            with it("should put off no read of the code the graph has not read, which would hold the graph from the edits that wait on it"):
+                expect(self.put_off).to(equal(0))
 
             # The chat bar asks again on every change of the selection, so it is the answer asked again that is timed.
             with it("should answer again within its time budget, so other chats' calls on the server do not wait behind it"):

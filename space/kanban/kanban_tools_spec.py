@@ -1008,6 +1008,9 @@ with description("the board tools") as self:
                     for path, text in written.items():
                         (project.root / path).parent.mkdir(parents=True, exist_ok=True)
                         (project.root / path).write_text(text, encoding="utf-8")
+                    # DDD names its files from what the graph holds, and a listing reads none (f4479d191), so the code is
+                    # read first, as opening a file or an edit reads it.
+                    project.read_into_graph("sign-up", [path for path in written if path.endswith(".py")])
                     entries = project.call("ticket.files_under_workpath", ticket="sign-up", linked=["stories-story-map"])
                     return {entry["path"]: entry for entry in entries if entry["path"] in written}
 
@@ -1051,7 +1054,7 @@ with description("the board tools") as self:
                 with it("should name no DDD fidelity for code declaring no building block"):
                     expect([slug for slug in self.files_under_workpath["src/orders/chat_bar.py"]["fidelities"] if slug.startswith("ddd-")]).to(equal([]))
 
-                with it("should name DDD tactics for code declaring a building block in a domain"):
+                with it("should name DDD tactics for code the graph has read that declares a building block in a domain"):
                     expect(self.files_under_workpath["src/carts/carts.py"]["fidelities"]).to(contain("ddd-tactics"))
 
                 with it("should name no DDD fidelity for code that only fits a DDD file pattern"):
@@ -1065,8 +1068,8 @@ with description("the board tools") as self:
             with it("should list every file"):
                 expect(self.listed).to(be_above_or_equal(WORKPATH_FILES_MODULES * (2 * WORKPATH_FILES_PER_MODULE + 1)))
 
-            with it("should put off reading the code the graph has not read, to decide after answering which is a domain's"):
-                expect(self.put_off).to(be_above_or_equal(WORKPATH_FILES_MODULES * WORKPATH_FILES_PER_MODULE))
+            with it("should put off no read of the code the graph has not read, which would hold the graph from the edits that wait on it"):
+                expect(self.put_off).to(equal(0))
 
         with context("with a fidelity whose patterns find no file"):
             with it("should list no file for it, a pattern being no file"):
