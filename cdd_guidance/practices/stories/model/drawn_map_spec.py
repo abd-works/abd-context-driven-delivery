@@ -3,6 +3,7 @@ render of the whole map writes them, in every drawn format, for the story map an
 are found from only the part of the map that holds the removed node (card 2f5349326f11)."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, description, it
@@ -12,6 +13,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Stor
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.stories.stories_formats import EpicDrawnAlone, ThinSlicedMap
 from harness.annotations.name import Name
+from harness.catalog_generator.git_citation import GitCitation
 from harness.graph.drawn_again import DrawnAgain
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.spec_support import GraphOfModel
@@ -188,8 +190,12 @@ with description("an edit inside one epic at the top of a story map, in each dra
 with description("a removal of a story, a sub-epic and an epic, its cells found from the part of a story map that holds it, in each drawing") as self:
     with before.each:
         self.made = SPEC_FOLDERS.since()
+        # What git answers in a folder of no checkout, without starting it for each board drawn.
+        self.no_checkout = patch.object(GitCitation, "from_branch", return_value=None)
+        self.no_checkout.start()
 
     with after.each:
+        self.no_checkout.stop()
         made = getattr(self, "made", None)
         if made is not None:
             made.remove()

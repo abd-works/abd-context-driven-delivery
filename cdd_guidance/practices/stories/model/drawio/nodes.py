@@ -7,6 +7,7 @@ Two views:
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
@@ -30,11 +31,12 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks
 from harness.guidance.link_target import LinkTarget
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
+from cdd_guidance.practices.stories.model.story_map_places import HeldStoryMap, StoryMapDrawnAgain
 from cdd_guidance.practices.stories.model.thin_slice_places import ThinSlicePlaces
 from harness.annotations.name import Name
 from harness.graph.drawn_ids import DrawnPaths
 from harness.drawio import DrawioCell, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
-from harness.guidance.practice_formats import PartDrawnWhole, Written
+from harness.guidance.practice_formats import Written
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.whiteboard import Box
 
@@ -115,6 +117,20 @@ class DrawIOStory(LaidOutStory):
         if not self.actors:
             yield f"{parent_id}/{self.cell_slug}/actor"
 
+    @property
+    def drawn_id(self) -> str:
+        return f"{self.parent.cell_id}/{self.cell_slug}"
+
+    @property
+    def drawn_ids(self) -> List[str]:
+        return [str(vertex.cell_id) for vertex in self.cells(self.parent.cell_id)]
+
+    def reach_at(self, card: Box) -> Box:
+        above = self.actor_height + self.actor_gap
+        links = self.story_map.links
+        screens = len(links.screen_files(self)) if links is not None else 0
+        return Box(card.x, card.y - above, card.w, above + card.h + screens * (self.screen_height + self.screen_gap))
+
     def cells(self, parent_id: str) -> List["DrawIOStoryMap.Vertex"]:
         actor = self.actor
         cell_id = f"{parent_id}/{self.cell_slug}"
@@ -175,8 +191,20 @@ class DrawIOEpic(LaidOutEpic):
         return self.slug
 
     @property
+    def drawn_id(self) -> str:
+        return self.cell_id
+
+    @property
+    def estimate_id(self) -> str:
+        return f"{self.cell_id}/{'estimate' if isinstance(self.parent, Epic) else 'epic-estimate'}"
+
+    @property
     def bar_width(self) -> int:
         return self.width - self.tighten * 2
+
+    @property
+    def _bar_box(self) -> Box:
+        return self.placed_bar or Box(self.x, self.y, self.bar_width if isinstance(self.parent, Epic) else self.width, self.height)
 
     @property
     def style(self) -> str:
@@ -195,8 +223,8 @@ class DrawIOEpic(LaidOutEpic):
     def cells(self) -> List["DrawIOStoryMap.Vertex"]:
         if not isinstance(self.parent, Epic):
             return self._epic_cells()
-        drawn = [DrawIOStoryMap.Vertex.make(
-            self.cell_id, self.name, self.x, self.y, self.bar_width, self.bar_height, self.style,
+        drawn = [DrawIOStoryMap.Vertex.in_box(
+            self.cell_id, self.name, self._bar_box, self.style,
         ).linked(self)]
         for story in self.stories:
             drawn.extend(story.cells(self.cell_id))
@@ -210,35 +238,33 @@ class DrawIOEpic(LaidOutEpic):
         """The id of each cell an earlier render drew for a fact the epic, or an epic or a story under it, no longer has:
         an estimate, and a story's actors."""
         if not (self.estimate or "").strip():
-            yield f"{self.cell_id}/{'estimate' if isinstance(self.parent, Epic) else 'epic-estimate'}"
+            yield self.estimate_id
         for story in self.stories:
             yield from story.cells_taken_off(self.cell_id)
         for child in self.epics:
             yield from child.cells_taken_off()
 
-    def _estimate_cell(self) -> "DrawIOStoryMap.Vertex":
-        """A sub-epic's estimate, written on the story line after its last story and sub-epic."""
+    @property
+    def estimate_box(self) -> Box:
+        """Above its bar, or, for a sub-epic, on the story line after its last story and sub-epic."""
+        if not isinstance(self.parent, Epic):
+            return Box(self.x, self.estimate_row_y, min(_EPIC_ESTIMATE_MAX_WIDTH, self.width), self.estimate_height)
         filled = self.columns.filled()
-        estimate_x = self.x + self.tighten + filled * self.story_pitch + (self.estimate_gap if filled else 0)
-        return DrawIOStoryMap.Vertex.make(
-            f"{self.cell_id}/estimate", self.columns.estimate_label(), estimate_x, self._story_line_y(),
-            max(self.bar_width - (estimate_x - self.x) - self.tighten, _ESTIMATE_MIN_WIDTH),
-            DiagramStory.size, self.estimate_style,
-        )
+        left = self.x + self.tighten + filled * self.story_pitch + (self.estimate_gap if filled else 0)
+        return Box(left, self._story_line_y(), max(self.bar_width - (left - self.x) - self.tighten, _ESTIMATE_MIN_WIDTH), DiagramStory.size)
+
+    def _estimate_cell(self) -> "DrawIOStoryMap.Vertex":
+        style = self.estimate_style if isinstance(self.parent, Epic) else self.epic_estimate_style
+        return DrawIOStoryMap.Vertex.in_box(self.estimate_id, self.columns.estimate_label(), self.placed_estimate or self.estimate_box, style)
 
     def _epic_cells(self) -> List["DrawIOStoryMap.Vertex"]:
-        drawn = [DrawIOStoryMap.Vertex.make(
-            self.cell_id, self.name, self.x, self.y, self.width, self.height, self.style,
+        drawn = [DrawIOStoryMap.Vertex.in_box(
+            self.cell_id, self.name, self._bar_box, self.style,
         ).linked(self)]
         for story in self.stories:
             drawn.extend(story.cells(self.cell_id))
-        estimate = (self.estimate or "").strip()
-        if estimate:
-            label = self.columns.estimate_label()
-            drawn.append(DrawIOStoryMap.Vertex.make(
-                f"{self.cell_id}/epic-estimate", label, self.x, self.estimate_row_y,
-                min(_EPIC_ESTIMATE_MAX_WIDTH, self.width), self.estimate_height, self.epic_estimate_style,
-            ))
+        if (self.estimate or "").strip():
+            drawn.append(self._estimate_cell())
         for child in self.epics:
             drawn.extend(child.cells())
         return drawn
@@ -248,6 +274,8 @@ class DrawIOEpic(LaidOutEpic):
 
 class _PlacedCell(DiagramStoryCell):
     """One vertex of a story map diagram as it sits on screen: its role from the style, its bar depth, and its box."""
+
+    DRAWN_ROLES = ("epic", "subepic", "story", "actor", "estimate")
 
     def __init__(self, cell: DrawioCell) -> None:
         super().__init__()
@@ -313,16 +341,15 @@ class _KeptPlaces:
         kept._places = {cell.id: cell.geometry for cell in drawn.cells if cell.id and cell.geometry}
         return kept
 
-    def without(self, epics: Set[str]) -> "_KeptPlaces":
-        """These places but those of every cell drawn under one of epics, the cell ids of top epics, which are laid
-        out afresh."""
+    def without(self, cells: Collection[str]) -> "_KeptPlaces":
+        """These places but those of cells, by their ids, which are placed anew."""
         kept = _KeptPlaces()
         kept._places = self._places
-        kept._dropped = set(epics)
+        kept._dropped = frozenset(cells)
         return kept
 
-    # The top epics whose cells are laid out afresh, by their cell id now.
-    _dropped: Set[str] = frozenset()
+    # The ids of the cells placed anew.
+    _dropped: frozenset[str] = frozenset()
 
     def box_of(self, cell_id: str) -> Optional[Box]:
         """The box the cell named cell_id stood in; none for a cell the drawing did not hold."""
@@ -337,7 +364,7 @@ class _KeptPlaces:
 
     def keeps(self, cell_id: str) -> bool:
         """Whether the cell named cell_id stands where the drawing held it, rather than where it is laid out."""
-        return self.holds(cell_id) and cell_id.split("/")[0] not in self._dropped
+        return self.holds(cell_id) and cell_id not in self._dropped
 
     def thin_slice(self) -> KeptSlice:
         """The headers, lanes and story cards a thin slice drawing held."""
@@ -400,6 +427,10 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
             vertex.height = height
             vertex.style = style
             return vertex
+
+        @classmethod
+        def in_box(cls, cell_id: str, label: str, box: Box, style: str) -> "DrawIOStoryMap.Vertex":
+            return cls.make(cell_id, label, box.x, box.y, box.w, box.h, style)
 
         def linked(self, node) -> "DrawIOStoryMap.Vertex":
             """Draw this cell for *node*, so it can carry that node's links."""
@@ -477,28 +508,36 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         # An actor or an estimate taken out leaves no cell to draw, and the save would put its old one back.
         for cell_id in (cell_id for epic in drawn.drawn_epics for cell_id in epic.cells_taken_off() if drawn.kept_places.holds(cell_id)):
             RewrittenLines.note(cell_id)
-        return drawn.save()
+        if not written.previous:
+            return drawn.save()
+        held = self.held_in(str(written.previous))
+        return StoryMapDrawnAgain(drawn, held).text() if held.cells else drawn.save()
+
+    @classmethod
+    def held_in(cls, text: str) -> HeldStoryMap:
+        """The story map the drawing text holds, as a render drawn over it finds it; an empty one for text that is no
+        draw.io file."""
+        try:
+            vertices = [cell for cell in DrawioFile.from_text(text).whole.cells if cell.is_vertex and cell.box is not None]
+        except UnreadableDrawio:
+            vertices = []
+        cells = {cell.id: placed for cell in vertices if (placed := _PlacedCell(cell)).role in _PlacedCell.DRAWN_ROLES}
+        return HeldStoryMap(cells, {cell.id: cell.box for cell in vertices}, lambda: cls.held_in(cls().parse(text).save()))
 
     # Where the cells of the drawing this one replaces stood; none while the map is drawn afresh.
     kept_places: Optional[_KeptPlaces] = None
 
     def save(self) -> str:
-        """Draw this story map; each cell links where the links of the folder it was placed in say, and stands where
-        the drawing it replaces had it, while the drawing still reads back as this map. A drawing is read by where its
-        cards sit, so a card kept where it stood when the map held it under another sub-epic, in another order, or
-        below another actor would read back as that older map (quill-04), and a card new to the map may be laid out over
-        one kept: each top epic the kept places would read back otherwise, or overlay so, is laid out afresh, and the whole map is when that still reads back otherwise."""
-        if self.kept_places is None:
-            return self._drawn_with(None)[0]
-        drawn, misplaced = self._drawn_with(self.kept_places)
-        if not misplaced:
-            return drawn
-        drawn, misplaced = self._drawn_with(self.kept_places.without(misplaced))
-        if not misplaced:
-            return drawn
-        if self.alone:
-            raise PartDrawnWhole(f"the epic at {self.alone} reads back otherwise once laid out afresh")
+        """Draw this story map, laid out with no drawing before it; each cell links where the links of the folder it was
+        placed in say."""
         return self._drawn_with(None)[0]
+
+    def drawn_keeping(self, fresh: Collection[str]) -> Tuple[str, List[Epic]]:
+        drawn, misplaced = self._drawn_with((self.kept_places or _KeptPlaces()).without(fresh))
+        return drawn, [epic for epic in self.drawn_epics if epic.cell_id in misplaced]
+
+    def element_ids(self, epics: List[Epic]) -> frozenset[str]:
+        return frozenset(str(vertex.cell_id) for epic in epics for vertex in epic.cells())
 
     def _drawn_with(self, kept: Optional[_KeptPlaces]) -> Tuple[str, Set[str]]:
         """This story map drawn with each cell where kept places it, with the cell id of each top epic that has to be

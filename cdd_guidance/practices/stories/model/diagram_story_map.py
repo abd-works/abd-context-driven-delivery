@@ -6,7 +6,7 @@ import math
 import re
 from collections.abc import Collection
 from functools import cached_property
-from typing import Any, Callable, Dict, List, NamedTuple, Optional
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType, actors_in
 from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
@@ -138,6 +138,10 @@ class DiagramStoryCell:
     @property
     def story_type(self) -> StoryType:
         return StoryType.from_mark(self.kind or None)
+
+    @property
+    def box(self) -> Box:
+        return Box(self.x, self.y, self.width, self.height)
 
     def spans(self, across: float) -> bool:
         return self.x <= across < self.x + self.width
@@ -276,9 +280,28 @@ class LaidOutStory(DiagramStory):
     the epic each taking one pitch. Every drawn format places its stories this way, with its own pitch and padding."""
 
     column_pad = 0
+    placed: Optional[Box] = None
+    """Where the card goes on a drawing people laid out that does not hold it in its place (*StoryMapPlaces*); none where
+    it is laid out."""
+
+    @property
+    def drawn_id(self) -> str:
+        """The id the story's card has on a drawing of its format."""
+        raise NotImplementedError(f"{type(self).__name__} must name its card")
+
+    @property
+    def drawn_ids(self) -> List[str]:
+        """The id of each element the story is drawn as: its card, its actor and its screens."""
+        raise NotImplementedError(f"{type(self).__name__} must name what it is drawn as")
+
+    def reach_at(self, card: Box) -> Box:
+        """The room the story takes with its card at card: what its format draws above and below it too."""
+        raise NotImplementedError(f"{type(self).__name__} must say the room it takes")
 
     @property
     def x(self) -> int:
+        if self.placed is not None:
+            return self.placed.x
         parent = self.parent
         if not isinstance(parent, Epic):
             return 0
@@ -286,12 +309,31 @@ class LaidOutStory(DiagramStory):
 
     @property
     def y(self) -> int:
-        return self._story_line_y()
+        return self.placed.y if self.placed is not None else self._story_line_y()
 
 
 class LaidOutEpic(DiagramEpic):
     """An epic bar in a drawn map: as wide as the story columns it spans at its format's story pitch, a sub-epic one
     bar lower for each level it is nested. Every drawn format places its bars this way, with its own pitch."""
+
+    placed_bar: Optional[Box] = None
+    placed_estimate: Optional[Box] = None
+    """Where its bar and its estimate go on a drawing people laid out (*StoryMapPlaces*); none where they are laid out."""
+
+    @property
+    def drawn_id(self) -> str:
+        """The id the epic's bar has on a drawing of its format."""
+        raise NotImplementedError(f"{type(self).__name__} must name its bar")
+
+    @property
+    def estimate_id(self) -> str:
+        """The id the epic's estimate has on a drawing of its format."""
+        raise NotImplementedError(f"{type(self).__name__} must name its estimate")
+
+    @property
+    def estimate_box(self) -> Box:
+        """Where the epic's estimate is laid out."""
+        raise NotImplementedError(f"{type(self).__name__} must lay out its estimate")
 
     @property
     def width(self) -> int:
@@ -326,6 +368,16 @@ class DiagramStoryMap(StoryMap):
     # The path of the one epic at the top of the map a render draws alone, each of its cells placed where a render of
     # the whole map places it (``StoriesFormats.part_drawn_alone``); empty when the whole map is drawn.
     alone = ""
+
+    def drawn_keeping(self, fresh: Collection[str]) -> Tuple[str, List[Epic]]:
+        """This map drawn over the drawing it replaces, each element that held where it stood but those fresh names, with
+        the top epics that has to place again: each it reads back otherwise, or one of whose new cards stands over
+        another."""
+        raise NotImplementedError(f"{type(self).__name__} must draw itself over a drawing")
+
+    def element_ids(self, epics: List[Epic]) -> frozenset[str]:
+        """The id of every element epics are drawn as."""
+        raise NotImplementedError(f"{type(self).__name__} must name what epics are drawn as")
 
     @property
     def drawn_epics(self) -> List[Epic]:
