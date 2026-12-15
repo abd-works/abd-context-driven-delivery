@@ -11,7 +11,7 @@ from mamba import after, before, context, description, it
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import Graph
 from harness.graph.location import Location
-from harness.graph.node_lines import NodeLines
+from harness.graph.node_lines import LinesNotHeld, NodeLines
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -97,6 +97,36 @@ with description("the lines a node of the graph is written on"):
 
         with it("should move every node below it up"):
             expect(self.nodes["Close Board"].source.start_line).to(equal(10))
+
+    # Card 6cbc4231c3a7: an example's row its writer could not find gave the span (0, 0), and taking it out wrote the
+    # whole file into the middle of itself, since line 0 cut the file one line short of its end and kept it all again.
+    with context("taken out at a span that holds no line of the file"):
+        with before.each:
+            self.refused = None
+            try:
+                NodeLines(self.nodes["Draw Columns"], self.graph.file_texts, Location(_MAP_FILE, 0, 0)).take_out()
+            except LinesNotHeld as refusal:
+                self.refused = str(refusal)
+
+        with it("should refuse, naming the node, its file and the span"):
+            expect(self.refused).to(equal(f"no line of {_MAP_FILE} holds Draw Columns: its lines 0 to 0 are not lines of the file, so nothing is written"))
+
+        with it("should leave the file as it was"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP))
+
+    with context("written over at a span that runs past the file's last line"):
+        with before.each:
+            self.refused = None
+            try:
+                NodeLines(self.nodes["Draw Columns"], self.graph.file_texts, Location(_MAP_FILE, 11, 40)).write_over(["### (S) Board Pane --> Draw Lanes"])
+            except LinesNotHeld as refusal:
+                self.refused = str(refusal)
+
+        with it("should refuse, naming the node, its file and the span"):
+            expect(self.refused).to(equal(f"no line of {_MAP_FILE} holds Draw Columns: its lines 11 to 40 are not lines of the file, so nothing is written"))
+
+        with it("should leave the file as it was"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP))
 
     with context("taken out above a heading a fact of its practice keeps"):
         with before.each:

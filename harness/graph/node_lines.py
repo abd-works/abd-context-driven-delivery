@@ -20,6 +20,19 @@ if TYPE_CHECKING:
 _SECTIONS_FACT = "sections"
 
 
+class LinesNotHeld(Exception):
+    """A node's lines were to be written over or taken out at a span that holds no line of its file, such as the span
+    (0, 0) a writer answers when it cannot find the node's row; nothing is written. It names the node, the file and the
+    span, so the writer that gave the span is found."""
+
+    def __init__(self, node: Node, file: str, start: int, end: int) -> None:
+        super().__init__(f"no line of {file} holds {node.name}: its lines {start} to {end} are not lines of the file, so nothing is written")
+        self.node = node
+        self.file = file
+        self.start = start
+        self.end = end
+
+
 class NodeLines:
     """*NodeLines* are the lines node is written on in its file: the span the node names (``node.written_span``, its
     source's first to last line unless its format says more, such as a markdown heading's description under it), in
@@ -187,6 +200,8 @@ class NodeLines:
         """Lines start to end taken out and block, those lines as the move writes them, put just before line target,
         every node between moved with them."""
         lines = self._file_lines
+        self._refuse_unheld(start, end, len(lines))
+        self._refuse_unheld(target, target - 1, len(lines))
         rest = lines[:start - 1] + lines[end:]
         place = target - 1 if target < start else target - 1 - len(block)
         self._write(rest[:place] + block + rest[place:], _block_moved(start, end, target))
@@ -224,11 +239,20 @@ class NodeLines:
         return [line.rstrip("\r\n") for line in self._file_lines]
 
     def _replace(self, start: int, end: int, lines: list[str]) -> None:
-        """Lines start to end replaced by lines, each given the file's line ending."""
+        """Lines start to end replaced by lines, each given the file's line ending; refused (*LinesNotHeld*) when start to
+        end are not lines of the file, or the place just after its last line to put lines in, since slicing the file at
+        line 0 or past its end writes the file again inside itself."""
         ending = self._texts.new_line(self._path)
         held = self._file_lines
+        self._refuse_unheld(start, end, len(held))
         self._write(held[:start - 1] + [f"{line}{ending}" for line in lines] + held[end:], _replaced(start, end, len(lines)))
         self._put = (start, len(lines)) if end == start - 1 and lines else None
+
+    def _refuse_unheld(self, start: int, end: int, last: int) -> None:
+        """Refuse (*LinesNotHeld*) start to end unless they are lines 1 to last of the file, or no line at all just
+        before line start, where lines are put in, as far down as just after the last."""
+        if start < 1 or end < start - 1 or end > last:
+            raise LinesNotHeld(self._node, self._file, start, end)
 
     def _write(self, lines: list[str], line_after: Callable[[int], int]) -> None:
         """Write lines as the file, then move the graph's nodes read from it as line_after moves a line. The moves are
