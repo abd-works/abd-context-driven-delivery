@@ -27,6 +27,7 @@ from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType, actors_in
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, Step, StepType, Scenario
+from cdd_guidance.practices.stories.model.estimate_line import estimate_line
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
@@ -526,8 +527,8 @@ class MarkdownEpic(OutlinedNode, Epic):
         description, its estimate (after its stories for a sub-epic) unless its lines as read hold it where the person
         wrote it, its stories, then its sub-epics one level deeper."""
         lines = _outlined(self, f"{'#' * min(level, _DEEPEST_HEADING)} (E) {strip_backticks(self.name)}")
-        held = self.outline is not None and self.outline.estimate_under
-        estimate = [f"* {self.estimate}"] if self.estimate and not held else []
+        held = self.outline is not None and self.outline.estimate_at is not None
+        estimate = [estimate_line(self.estimate)] if self.estimate and not held else []
         stories = [line for story in self.stories for line in story.outline_lines(level + 1, links)]
         lines.extend([*estimate, *stories] if level == 1 else [*stories, *estimate])
         lines.extend(line for child in self.epics for line in child.outline_lines(level + 1, links))

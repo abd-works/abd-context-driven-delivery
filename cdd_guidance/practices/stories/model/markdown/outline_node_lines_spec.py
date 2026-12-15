@@ -21,7 +21,7 @@ _STORY_MAP = (
     "\n"
     "# (E) Move Work On Board\n"
     "\n"
-    "* 3 increments\n"
+    "* approx 3 increments\n"
     "\n"
     "## (E) Display Board\n"
     "\n"
@@ -140,7 +140,7 @@ with description("the heading and description an outline story map writes a node
             Epic("Move Work On Board").rendered_on(self.nodes["Move Work On Board"], None, "edit_description", {"description": "Work moves across the board."})
 
         with it("should keep the estimate line and write the paragraph after it"):
-            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("* 3 increments\n\n", "* 3 increments\n\nWork moves across the board.\n\n")))
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("* approx 3 increments\n\n", "* approx 3 increments\n\nWork moves across the board.\n\n")))
 
     with context("of an epic taken out with every node under it"):
         with before.each:

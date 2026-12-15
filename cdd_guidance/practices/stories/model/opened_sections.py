@@ -204,10 +204,10 @@ class OpenedSections(OpenedModel["StoryMap"]):
     def save_stories_ordered(self, increment: Increment) -> StoryMap:
         """Save the stories increment delivers, changed or put in another order, on its bullets of the thin slice; a
         story another increment delivered is taken off that one."""
-        names = [story.name for story in increment.stories]
+        names, known = [story.name for story in increment.stories], set(self._model.descendants.stories_by_name())
         return self._save_increment_section(
             increment,
-            lambda lines: lines.ordered(increment, names),
+            lambda lines: lines.ordered(increment, names, known),
             lambda in_graph, node: in_graph.delivers(node, [story.read_path for story in increment.stories]),
         )
 
@@ -244,10 +244,12 @@ class OpenedSections(OpenedModel["StoryMap"]):
         held = [self._session.paths.path_named(file) for file in getattr(story, "scenarios_file_paths", [])]
         return next((type(self)(path, self._session) for path in held if not is_story_map_file(path) and path.resolve() != self._path), None)
 
-    def _slice_written(self, change: Callable[[DeliveredLines], str | None]) -> tuple[Path, Callable[[], bool]] | None:
+    def _slice_written(self, change: Callable[[DeliveredLines], str | None], named: bool = False) -> tuple[Path, Callable[[], bool]] | None:
         """The thin slice beside the file, and the write of the text change makes of it, through the lines the knowledge
         graph keeps of the file (*NodeLines* ``rewrite_file`` on its File node), so the graph's nodes read from it below
-        the change move with it, answering whether change made one; none when the file keeps no thin slice."""
+        the change move with it, answering whether change made one; none when the file keeps no thin slice. What change
+        takes out of a story's bullet is kept for the edit's answer (``text_taken``): each line that says more than the
+        story's name, or, when named, each line."""
         # The thin slice's markdown imports the story map's module, which imports this one.
         from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
 
@@ -256,9 +258,12 @@ class OpenedSections(OpenedModel["StoryMap"]):
             return None
 
         def write() -> bool:
-            text = change(DeliveredLines(self._text_of(path)))
+            lines = DeliveredLines(self._text_of(path))
+            text = change(lines)
             if text is None:
                 return False
+            taken = [f"line {number}, `{line.strip()}`" for number, line in (lines.taken if named else lines.words_taken)]
+            self.text_taken = f"{self._session.paths.from_project(path)}: {'; '.join(taken)}" if taken else ""
             self._file_rewritten(path, text)
             return True
 

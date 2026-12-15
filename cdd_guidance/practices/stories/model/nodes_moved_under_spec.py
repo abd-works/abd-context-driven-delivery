@@ -17,10 +17,10 @@ PARTED = {MAP: FILES[MAP].replace("### (S) Customer --> Add Book To Cart\n### (S
 class Moved:
     """A Bookshop, the knowledge graph of which is read, after the node at path was moved under parent."""
 
-    def __init__(self, path: str, parent: str, files: dict = {}) -> None:
+    def __init__(self, path: str, parent: str, files: dict = {}, tool: str = "story.move_under") -> None:
         self.shop = Shop({**FILES, **files})
         self.shop.said_by_the_graph()
-        self.answer = self.shop.answer("story.move_under", file=MAP, read_path=path, parent={"file": MAP, "read_path": parent})
+        self.answer = self.shop.answer(tool, file=MAP, read_path=path, parent={"file": MAP, "read_path": parent})
         self.failed = [failed for format in ("drawio", "claude_artifact", "python", "typescript", "javascript") if (failed := self.shop.graph.changes.failure_of(format))]
         self.said = self.shop.said_by_the_graph()
         self.read_again = Shop.read_again_from(self.shop).said_by_the_graph()
@@ -92,3 +92,18 @@ with description("a story moved under another epic") as self:
         with it("should stand last there, one level higher"):
             expect(self.moved.map).to(contain("## (E) Return Books\n## (S) Customer --> Empty Cart"))
             expect(self.moved.said).to(equal(self.moved.read_again))
+
+
+with description("the last sub-epic of a story map, moved under the one above it") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.moved = Moved(NO_STORIES, ONE_STORY, {MAP: f"{FILES[MAP].rstrip()}\n\nBack in a month.\n\n## Questions\n\n* Who pays?\n"}, "epic.move_under")
+
+    with after.all:
+        self.made.remove()
+
+    with it("should stay where it is written, one level lower, with a section after the map where it was"):
+        expect(self.moved.map).to(contain("## (E) Check Out\n\n### (S) Customer --> Pay For Cart\n\n### (E) Return Books\n\nBack in a month.\n\n## Questions\n\n* Who pays?\n"))
+
+    with it("should be on the graph as a fresh read of the files gives it"):
+        expect(self.moved.said).to(equal(self.moved.read_again))

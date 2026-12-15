@@ -39,6 +39,7 @@ from cdd_guidance.practices.stories.model.story_map_files import is_story_map_fi
 from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
+from .estimate_line import as_estimate
 from .name_facts import NameFacts, repeats_later, shared_opening
 from .node_links import NodeLinks
 from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
@@ -100,7 +101,7 @@ _LINKING = "linking "
 # The edits of the columns of an examples table.
 _COLUMN_EDITS = ("new_column", "rename_column", "move_column", "remove_column")
 # What a story map says with the answer of one edit alone, each a text its opened story map keeps under the name.
-_TOLD_WITH_ANSWER = ("text_left", "scenarios_left", "code_taken", "code_left", "givens_not_run")
+_TOLD_WITH_ANSWER = ("text_left", "scenarios_left", "code_taken", "code_left", "givens_not_run", "text_taken")
 # The line of a scenario, in its description or its note, that names the story tests it is tested by, and each file there.
 _TEST_LINE = "Test:"
 _TEST_FILE = re.compile(r"[\w./\\-]+\.\w+")
@@ -387,7 +388,7 @@ class StoryNode(PersistentNode, ABC):
     @property
     def told_with_answer(self) -> dict[str, list[str]]:
         """What the edit left out, or took out, for the person to act on, which its map says (``StoryMap`` ``text_left``,
-        ``scenarios_left``, ``code_taken``, ``code_left``, ``givens_not_run``): told for each edit of a batch, which answers the last edit's
+        ``scenarios_left``, ``code_taken``, ``code_left``, ``givens_not_run``, ``text_taken``): told for each edit of a batch, which answers the last edit's
         node alone."""
         opened = self.story_map.opened
         return {name: [left] for name in _TOLD_WITH_ANSWER if (left := getattr(opened, name))}
@@ -3727,6 +3728,9 @@ class Epic(CodeHeld):
     fact_tools = {"decomposedInto": "new_story"}
     facts_not_edited = {"uses": "derived: the home modules of what its stories demonstrate and invoke"}
     editable_fields = {"estimate": str}
+    tool_details = {
+        "edit_field": "An estimate is kept on a line of its own that opens with approx, such as `* approx 4-5 more stories`, which tells it from a person's bullets: 3 sprints is written approx 3 sprints.",
+    }
     story_class = Story
     """The story class this format's epics hold; an epic copied into this format makes its stories of it, and its
     story map makes a new story of it."""
@@ -3832,7 +3836,7 @@ class Epic(CodeHeld):
         return self.story_map.opened.save_story_tests_moved(self, old_path)
 
     def _field_saved(self, field: str, value: Any) -> None:
-        self.estimate = value.strip()
+        self.estimate = as_estimate(value)
         self.story_map.opened.save_estimated(self)
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
@@ -4189,6 +4193,13 @@ class StoryMap(StoryNode, FormatAdapter):
         ``new_continuation``) is written in whose project never runs that background, such as one whose own copy of
         ``story_test.py`` is older than the template, with what to do about it; empty on every other answer."""
         return self.opened.givens_not_run
+
+    @property
+    @data_field
+    def text_taken(self) -> str:
+        """Each bullet of the thin slice a removed story (``remove``) took out with it; and, of a story an increment
+        delivers or retires no more, what its bullet said besides its name; empty on every other answer."""
+        return self.opened.text_taken
 
     @mcp
     @agent_tool

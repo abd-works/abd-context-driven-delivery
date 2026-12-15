@@ -22,12 +22,12 @@ with description("one epic or story an outline story map's lines write, read alo
 
     with context("from an epic's heading and the estimate under it"):
         with it("should be the epic, its estimate read"):
-            read = read_node(MarkdownStoryMap(), ["# (E) Move Work On Board", "", "* 3 increments", ""])
-            expect((isinstance(read, Epic), read.name, read.estimate)).to(equal((True, "Move Work On Board", "3 increments")))
+            read = read_node(MarkdownStoryMap(), ["# (E) Move Work On Board", "", "* approx 3 increments", ""])
+            expect((isinstance(read, Epic), read.name, read.estimate)).to(equal((True, "Move Work On Board", "approx 3 increments")))
 
         with it("should say its estimate is written under its heading"):
-            read = read_node(MarkdownStoryMap(), ["# (E) Move Work On Board", "", "* 3 increments", ""])
-            expect(read.outline.estimate_under).to(be_true)
+            read = read_node(MarkdownStoryMap(), ["# (E) Move Work On Board", "", "* approx 3 increments", ""])
+            expect(read.outline.estimate_at).not_to(be_none)
 
     with context("from lines whose first line heads nothing"):
         with it("should read none"):
@@ -38,11 +38,11 @@ with description("a sub-epic of an outline story map whose estimate is written a
     with context("read with the whole map"):
         with it("should estimate the sub-epic"):
             read = read_map(MarkdownStoryMap(), _SUB_EPIC_ESTIMATED_AFTER_STORIES.splitlines(), "story-map.md")
-            expect(read.epics[0].epics[0].estimate).to(equal("2 increments"))
+            expect(read.epics[0].epics[0].estimate).to(equal("approx 2 increments"))
 
         with it("should not say the estimate is written under the sub-epic's heading"):
             read = read_map(MarkdownStoryMap(), _SUB_EPIC_ESTIMATED_AFTER_STORIES.splitlines(), "story-map.md")
-            expect(read.epics[0].epics[0].outline.estimate_under).to(be_false)
+            expect(read.epics[0].epics[0].outline.estimate_at).to(be_none)
 
         with it("should keep the estimate line out of the last story's description"):
             read = read_map(MarkdownStoryMap(), _SUB_EPIC_ESTIMATED_AFTER_STORIES.splitlines(), "story-map.md")
@@ -58,5 +58,5 @@ _SUB_EPIC_ESTIMATED_AFTER_STORIES = (
     "\n"
     "### (S) Person --> Close Board\n"
     "\n"
-    "* 2 increments\n"
+    "* approx 2 increments\n"
 )

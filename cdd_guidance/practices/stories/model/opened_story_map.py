@@ -136,6 +136,8 @@ class OpenedStoryMap(OpenedSections):
         # The Backgrounds of the story tests a Background's edit is written in that nothing runs, as its answer says it
         # (``givens_not_run_told``).
         self._givens_not_run: GivensNotRun | None = None
+        # The bullets of the thin slice an edit took out, as its answer says it (``_slice_written``).
+        self.text_taken = ""
 
     @property
     def keeps_increments(self) -> bool:
@@ -179,21 +181,20 @@ class OpenedStoryMap(OpenedSections):
         own lines in each markdown file the knowledge graph read a node of its path from, and at each heading a
         scenarios file writes it under (``StoriesReading.headings_of``) (*StoryNode* ``rendered_on``), every other line
         left as it was, and each bullet of the thin slice naming it when an increment
-        delivers it, and having the graph call those nodes by it (*MovedInGraph* ``renamed``). Answer the map as it then
+        delivers or retires it, and having the graph call those nodes by it (*MovedInGraph* ``renamed``). Answer the map as it then
         holds it. The folder of story files its old path names stays where it is, and its node warns of it once every
         format wrote the rename (``folders_disagree``). A scenario no scenarios file writes is renamed in the story test
-        it is named by (``_save_renamed_in_code``). Refused when the graph holds no node of its path, or an increment
-        retires it."""
+        it is named by (``_save_renamed_in_code``). Refused when the graph holds no node of its path."""
         nodes = self._nodes_on_own_lines(part)
         if not nodes and part.semantic_type() == "Scenario" and self._code_format.is_code:
             return self._save_renamed_in_code(part)
-        if not nodes or any(part in increment.retires for increment in self._model.increments):
+        if not nodes:
             self._refused_off_own_lines()
         old = nodes[0].name
-        delivered = any(part in increment.stories for increment in self._model.increments)
+        on_slice = any(part in (*increment.stories, *increment.retires) for increment in self._model.increments)
         renamed = {"name": part.name}
         headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "rename", renamed)) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
-        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings, EditKind.RENAME))
+        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if on_slice else None, headings, EditKind.RENAME))
 
     @property
     def _code_format(self) -> Format:
@@ -241,22 +242,6 @@ class OpenedStoryMap(OpenedSections):
         (*DeliveredLines* ``renamed``), answering whether it held such a bullet; none when the file keeps no thin
         slice."""
         return self._slice_written(lambda lines: lines.renamed(old, new))
-
-    def _slice_undelivered(self, delivered: list[tuple[str, Increment]]) -> tuple[Path, Callable[[], bool]] | None:
-        """The thin slice beside the file, and the write of it with the bullet of each story named in delivered taken
-        out of the increment delivered names with it (*DeliveredLines* ``undelivered``), answering whether it writes
-        each such increment once; none when the file keeps no thin slice."""
-        # The thin slice's markdown imports the story map's module, which imports this one.
-        from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
-
-        def undelivered(lines: DeliveredLines) -> str | None:
-            text = lines.undelivered(*delivered[0])
-            for story, increment in delivered[1:]:
-                text = DeliveredLines(text).undelivered(story, increment) if text is not None else None
-            # A story removed from the map leaves no blank lines at the end of the thin slice, as its render left none.
-            return text.rstrip("\r\n") + "\n" if text is not None else None
-
-        return self._slice_written(undelivered)
 
     def save_described(self, part: StoryNode) -> StoryMap:
         """Save the description edit of part, made on the map last shown, by rendering it through the markdown adapter
@@ -1012,8 +997,8 @@ class OpenedStoryMap(OpenedSections):
     def save_removed(self, removed: StoryNode) -> StoryMap:
         """Save the removal of removed, and every node under it, made on the map last shown, by taking out the lines it
         and they are written on in this file (*OutlineNodeLines* ``taken_out_with_under``), every other line left as it
-        was, and the bullet of each story removed out of the increments of the thin slice that delivered it
-        (*DeliveredLines* ``undelivered``), and having the knowledge graph drop those nodes (*MovedInGraph*
+        was, and the bullet of each story removed out of the increments of the thin slice that delivered or retired it
+        (*DeliveredLines* ``removed``), and having the knowledge graph drop those nodes (*MovedInGraph*
         ``removed``); answer the map as it then holds it. A story's scenarios file is left as it was: what a person
         wrote of the story there is theirs to keep or delete. A scenario removed from its scenarios file has its own lines
         taken out there (*ScenarioNodeLines* ``taken_out``), and a step, or a step chained onto one, its own lines
@@ -1051,13 +1036,13 @@ class OpenedStoryMap(OpenedSections):
 
     def _save_removed_from_map(self, removed: StoryNode, nodes: list[Node]) -> StoryMap:
         """Take out the lines removed and every node under it are written on in the story map, and each removed story's
-        bullet out of the increments of the thin slice that delivered it; refused (``_refused_off_own_lines``) when the thin slice
+        bullet out of the increments of the thin slice that delivered or retired it, which the answer names (``text_taken``); refused (``_refused_off_own_lines``) when the thin slice
         cannot be written."""
         changes = NodeChanges(self._parts_shown, self._model)
-        delivered = [(story.name, increment) for increment in self._model.increments for story in increment.stories if story.read_path in changes.removed]
+        on_slice = {story.name for increment in self._model.increments for story in (*increment.stories, *increment.retires) if story.read_path in changes.removed}
         changes.made_on_increments(self._model)
-        also = self._slice_undelivered(delivered) if delivered else None
-        if delivered and also is None:
+        also = self._slice_written(lambda lines: lines.removed(on_slice), named=True) if on_slice else None
+        if on_slice and also is None:
             self._refused_off_own_lines()
         return self._save_on_own_lines(LinesEdit(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.read_path), also, kind=EditKind.REMOVAL))
 
@@ -1710,7 +1695,10 @@ class OpenedStoryMap(OpenedSections):
         return self._kept_for_next_call(self._made_from_graph())
 
     def _kept_for_next_call(self, shown: StoryMap) -> StoryMap:
-        """shown, the map an edit saved, kept for the next call that opens the file (*MapsKeptAfterEdits*)."""
+        """shown, the map an edit saved, kept for the next call that opens the file (*MapsKeptAfterEdits*); not kept when
+        the edit's answer says what it took out (``text_taken``), which the next answer would say again."""
+        if self.text_taken:
+            return shown
         self._kept_after_save = True
         MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
         return shown
@@ -1890,6 +1878,7 @@ class UnopenedStoryMap:
     scenarios_left = ""
     code_taken = ""
     code_left = ""
+    text_taken = ""
     keeps_increments = False
 
     def __init__(self, story_map: StoryMap) -> None:

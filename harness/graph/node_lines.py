@@ -200,12 +200,12 @@ class NodeLines:
 
     def _move_block(self, start: int, end: int, target: int, block: list[str]) -> None:
         """Lines start to end taken out and block, those lines as the move writes them, put just before line target,
-        every node between moved with them."""
+        every node between moved with them; where they are when target is their first line."""
         lines = self._file_lines
         self._refuse_unheld(start, end, len(lines))
         self._refuse_unheld(target, target - 1, len(lines))
         rest = lines[:start - 1] + lines[end:]
-        place = target - 1 if target < start else target - 1 - len(block)
+        place = target - 1 if target <= start else target - 1 - len(block)
         self._write(rest[:place] + block + rest[place:], _block_moved(start, end, target))
 
     @property
@@ -388,7 +388,7 @@ def _block_moved(start: int, end: int, target: int) -> Callable[[int], int]:
 
     def line_after(line: int) -> int:
         if start <= line <= end:
-            return line - start + (target if target < start else target - size)
+            return line - start + (target if target <= start else target - size)
         if target < start and target <= line < start:
             return line + size
         if target > end and end < line < target:

@@ -10,7 +10,9 @@ from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 from harness.annotations.name import Name
 from harness.graph.node_links import LinkText
 
+from cdd_guidance.practices.stories.model.estimate_line import estimate_line, estimate_on
 from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
+from cdd_guidance.practices.stories.model.markdown.map_reading import closes_estimates, heads_epic, heads_outline
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, STEP_OPENED, TABLE_LINE, strip_markup, table_cells, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN, ends_story_notes, heading_of
 from cdd_guidance.practices.stories.model.markdown.scenario_parts import ExamplesTable
@@ -32,9 +34,6 @@ _FENCE = "```"
 _REALIZATION = re.compile(r"^\s*```\s*(?:realization|call-graph)?\s*$", re.IGNORECASE)
 # The line that opens and closes a file's front matter.
 _FRONT_MATTER = "---"
-_EPIC_HEADING = re.compile(r"^#{1,6}\s+\(E\)")
-_OUTLINE_HEADING = re.compile(r"^#{1,6}\s+\((?:E|S(?::\w+)?)\)")
-_ESTIMATE = re.compile(r"^\s*\*\s+\S")
 
 
 class ColumnsNamed(NamedTuple):
@@ -663,8 +662,9 @@ class SectionLines:
 
 
 class EpicLines:
-    """*EpicLines* are the lines of a story map, and those an epic's estimate is written on among them: its ``* approx ...``
-    line, wherever it stands from the epic's heading, at line heading counted from 1, to the next epic's."""
+    """*EpicLines* are the lines of a story map, and the one an epic's estimate is written on among them: its ``* approx
+    ...`` line, as a read of the map finds it (*OutlineMapReading*), from the epic's heading, at line heading counted from
+    1, to the next epic's or to a section of the person's own (``closes_estimates``)."""
 
     def __init__(self, text: str, heading: int) -> None:
         self._ending = "\r\n" if "\r\n" in text else "\n"
@@ -678,19 +678,19 @@ class EpicLines:
     def estimated(self, estimate: str) -> None:
         """Write estimate over the epic's estimate line, else on a line of its own after what is said under its heading;
         take the line out when estimate is empty."""
-        end = next((at for at in range(self.heading + 1, len(self.lines)) if _EPIC_HEADING.match(self.lines[at])), len(self.lines))
-        written = next((at for at in range(self.heading + 1, end) if _ESTIMATE.match(self.lines[at])), None)
+        end = next((at for at in range(self.heading + 1, len(self.lines)) if heads_epic(self.lines[at]) or closes_estimates(self.lines[at])), len(self.lines))
+        written = next((at for at in range(self.heading + 1, end) if estimate_on(self.lines[at])), None)
         if written is not None:
-            self.lines[written:written + 1] = [f"* {estimate}"] if estimate else []
+            self.lines[written:written + 1] = [estimate_line(estimate)] if estimate else []
             if not estimate and not self.lines[written - 1].strip() and written < len(self.lines) and not self.lines[written].strip():
                 del self.lines[written]
             return
         if not estimate:
             return
-        at = next((each for each in range(self.heading + 1, end) if _OUTLINE_HEADING.match(self.lines[each])), end)
+        at = next((each for each in range(self.heading + 1, end) if heads_outline(self.lines[each])), end)
         while at > self.heading + 1 and not self.lines[at - 1].strip():
             at -= 1
-        self.lines[at:at] = ["", f"* {estimate}", *([""] if at < len(self.lines) and self.lines[at].strip() else [])]
+        self.lines[at:at] = ["", estimate_line(estimate), *([""] if at < len(self.lines) and self.lines[at].strip() else [])]
 
 
 def with_front_matter(text: str, front_matter: str) -> str:

@@ -52,11 +52,13 @@ class NodeChanges:
         self.made_on_increments(story_map)
 
     def made_on_increments(self, story_map: StoryMap) -> None:
-        """Take each story the edit removed off the increments of story_map that delivered it."""
+        """Take each story the edit removed off the increments of story_map that delivered or retired it."""
         for increment in story_map.increments:
             kept = [story for story in increment.stories if story.read_path not in self.removed]
             if len(kept) != len(increment.stories):
                 increment.stories = kept
+            if any(story.read_path in self.removed for story in increment.retires):
+                increment.retires = [story for story in increment.retires if story.read_path not in self.removed]
 
 
 def said(part) -> tuple:

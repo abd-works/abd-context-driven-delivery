@@ -262,7 +262,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 ------
 ----
 + estimate_label(): str
-	// "* {estimate}". Load strips the star and any HTML
+	// "* {estimate}". Load strips the star and any HTML. The markdown line opens with approx (*EpicLines*)
 + has_estimate(): bool
 + span(): int
 + diagram_span(): int
@@ -644,6 +644,29 @@ A story's or a scenario's Background on the lines of its block in a story test, 
 	// the block's lines as the edit leaves them
 + code_taken(operation, arguments): list[tuple[int, str]]
 	// the code people wrote that the edit would take out, each line with its place
+
+## EpicLines (markdown/section_lines.py)
+
+The lines of a story map an epic's estimate is written among. An estimate is the line the sketch template writes, `* approx 4-5 more stories` (`estimate_line.py`): a `* ` bullet that says anything else is the person's own, read and edited as their words. The read (*OutlineMapReading*) and the edit look for it in the same lines: from the epic's heading to its first sub-epic, or to a heading or a rule of the person's own.
+
++ estimated(estimate: str): None
+	// over the estimate's line, else on a line of its own after what is said under the epic's heading; taken out when empty
+
+## DeliveredLines (markdown/thin_slice.py)
+
+The text of a thin slice with the bullets of the stories an increment delivers and retires changed, every other bullet and line as written. A bullet is its line and the lines set in under it; it moves with them when its story moves to another place or increment, and one that names no story of the map stays where it stands.
+
+------
++ taken: list[tuple[int, str]]
+	// the lines of the bullets the edit took out, which its answer names (`text_taken`): all of them for a story removed from its map, else those that say more than the story's name
+----
++ delivered(story, increment), undelivered(story, increment): str | None
++ ordered(increment, stories, known): str | None
++ retired(increment, taken, put): str | None
++ renamed(story, name): str | None
+	// in the bullets of the stories delivered and of those retired
++ removed(stories): str | None
+	// out of both, the label above the stories retired with its last
 
 ## BackgroundInCode
 
