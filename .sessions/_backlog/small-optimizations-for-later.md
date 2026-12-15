@@ -12,12 +12,17 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 - board.show failed with PermissionError on a story test file of a worktree another chat was removing (2026-12-15, C:\dev\abd-cdd-kanban-planning-practice, read from space/kanban/ticket.py, _has_files). Opening the board again once the worktree is gone works. Wanted: the board opens anyway and leaves out the file it cannot read.
 
 **Rare cases of a file edited by hand, to triage later** (the person, 2026-12-15: hand edits are the exception, and AI can repair one)
-- A person's own `* approx ...` bullet under an epic is written over by the epic's estimate.
 - A person's comments on a domain event's properties are erased by domain-event.set_payload, and an event listed with extra words beside its name keeps its old name or consumer after a change. Domain design pushes what already works; what is left stays here.
 
 **Calls over their limit but under 10 seconds** (server log, 2026-12-15)
 - graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
 - ooad-class.rename of a class named in 16 files: 7.5 seconds, limit 5 seconds.
+
+**Move common graph logic out of the practices and into the knowledge graph** (the person, 2026-12-15: put on the Backlog; larger than the rest of this list)
+- Remembering what things were called before an edit is common graph logic. Today the graph keeps the old name of the node edited, and asks each practice for the others (`names_before_edit` in harness/graph/persistent_node.py), which answers nothing unless the practice fills it in. A forgotten case then fails without saying so. Wanted: the graph takes the picture from before every edit itself, and a practice only says how its format writes a name.
+- A file changed by hand on the same words as an edit is handled three ways: Class tools wait and tell the person once, Stories refuses, DDD refuses and names no way out. Wanted: one way, in the graph.
+- The check after a write that names each line still holding the old name exists for domain events only (EventMentions, cdd_guidance/practices/ddd/model/event_mentions.py). Wanted: in the graph, for every kind.
+- By a pattern search, not by reading each function, about 17% of the practices' function lines (8,700 of 50,000) handle graph nodes, places or file lines: Stories 17%, Clean Engineering 14%, DDD 31%, UX 14%, BDD 26%. Some of it belongs to the practices.
 
 **Memory**
 - The server holds 500 to 970 MB for each open repository, limit 500 MB.
