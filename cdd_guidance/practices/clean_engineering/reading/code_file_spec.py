@@ -620,3 +620,40 @@ with description("a code index read again") as self:
 
         with it("should keep the other names the file imports from outside the code"):
             expect(self.outside()).to(contain("json"))
+
+    # Card 60652a0c2601, from the review of 525fa4fadece: the assignments a class's operations write to its fields are
+    # read once per index and kept for every field asked of it, and an index made again reads the file's text anew.
+    with context("whose class's constructor assigns two fields with no type hint"):
+        with before.all:
+            counter = self.folder / "shop" / "counter.py"
+            assigns = lambda second: f"from shop.cart import Cart\nfrom shop.till import Till\n\n\nclass Counter:\n    def __init__(self) -> None:\n        self.till = Till()\n        self.cart = {second}()\n"
+            counter.write_text(assigns("Cart"), encoding="utf-8")
+            self.graph.refresh([str(counter)])
+            holder = lambda: self.index.classes_named("Counter")[0]
+            typed = lambda name: self.index.answers.field_of(holder(), name).of.name
+            # The refresh typed every field as it linked the types, so the fields are asked of answers made anew.
+            self.index.answers = MemberAnswers(self.index)
+            self.till = typed("till")
+            spans = self.index.span_of
+            asked: list = []
+            self.index.span_of = lambda member, *rest: asked.append(member.name) or spans(member, *rest)
+            try:
+                self.cart = typed("cart")
+            finally:
+                del self.index.span_of
+            self.asked_again = [name for name in asked if name == "__init__"]
+            counter.write_text(assigns("Till"), encoding="utf-8")
+            self.graph.refresh([str(counter)])
+            self.cart_changed = typed("cart")
+
+        with it("should type the first field asked by what the constructor assigns it"):
+            expect(self.till).to(equal("Till"))
+
+        with it("should type the second field by what the constructor assigns it"):
+            expect(self.cart).to(equal("Cart"))
+
+        with it("should read the second field from the assignments kept, reading the constructor's code no more"):
+            expect(self.asked_again).to(equal([]))
+
+        with it("should read the field again from the changed file once a refresh makes the index again"):
+            expect(self.cart_changed).to(equal("Till"))
