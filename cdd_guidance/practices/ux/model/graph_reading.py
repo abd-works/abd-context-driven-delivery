@@ -668,7 +668,7 @@ class UxMapsRead:
 
 def _pair_links(interaction: Node) -> list[str]:
     """Each link of the When→Then pair interaction writes, its When first; none for any other node, or one that writes none."""
-    written = interaction.get_fact("pair") or {}
+    written = (interaction.get_fact("pair") if interaction.has_fact("pair") else None) or {}
     return [written.get("when", ""), *written.get("thens", [])] if written else []
 
 
@@ -716,19 +716,27 @@ class _ServedStoryLinks(_LinksAcrossPractices):
     def files_linked(self, node: Node) -> list[Path]:
         """The story files that hold what node and every part under it link to: the stories and scenarios each serves, and
         the steps of each interaction's pair, those that wait in a map kept as the graph's slice among them (*SliceLinks*
-        ``waiting_edges``). None while the graph reads no Stories."""
+        ``waiting_edges``). None while the graph reads no Stories. A part under node is asked only the links it writes
+        itself: one that writes none would answer node's own again (``Node.get_fact``), and the Guidance page's 456
+        parts read its 315 links 287,000 times for each look-up of it (card 4a59321f0013)."""
         if self._story_tree is None:
             return []
         paths, waited, parts = [], [], [node]
         while parts:
             part = parts.pop()
             parts.extend(self._reading.in_graph.edge_index.direct_children(part))
-            written = [*(link for links in SERVED_LINKS for link in part.get_fact(links.fact) or []), *_pair_links(part)]
-            paths.extend(LinkText(link).path for link in written if LinkText(link).is_link)
+            read = [LinkText(link) for link in self._links_written_by(part, inherited=part is node)]
+            paths.extend(link.path for link in read if link.is_link)
             if part.source is not None:
                 slice_read = SliceLinkRead(self._graph, part.source.file)
                 waited.extend(slice_read.file_not_read(edge["child"]) for edge in SliceLinks.of_file(self._graph, part.source.file).waiting_of(part.node_id))
         return [*self._story_tree.stories.files_toward_each(paths), *(file for file in dict.fromkeys(waited) if file is not None)]
+
+    def _links_written_by(self, part: Node, inherited: bool) -> list[str]:
+        """Each story, scenario and step link part writes: with inherited, the stories and scenarios the nearest node
+        above it links when it links none itself (``Node.get_fact``), else its own alone."""
+        served = [link for links in SERVED_LINKS if inherited or part.has_fact(links.fact) for link in part.get_fact(links.fact) or []]
+        return [*served, *_pair_links(part)]
 
     def without_path_kept(self, node: Node) -> None:
         """Keep on node each link it writes that names no path, a finding the read reports instead of stopping on it;

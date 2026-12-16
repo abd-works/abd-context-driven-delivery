@@ -21,7 +21,9 @@ import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, PairFit  # noqa: E402
-from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNREACHED_LINKS_FACT  # noqa: E402
+from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNREACHED_LINKS_FACT, _ServedStoryLinks  # noqa: E402
+from cdd_guidance.practices.ux.model.json import every_node_tool_fixture as tool_shop  # noqa: E402
+from harness.graph import node_links  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _STORY_MAP = (
@@ -657,3 +659,27 @@ with description("a UX map read into the graph") as self:
                 "[key](#epic/story/scenario) (screen.relink, relation shows_scenarios), or take it out (screen.unlink).",
                 "Screen 'Shelf' shows Browse Book List, which names no path: write it as a markdown link to the story's path, "
                 "[key](#epic/story) (screen.relink, relation shows), or take it out (screen.unlink)."])))
+
+    # Card 4a59321f0013: the Guidance page's screen writes 315 story and scenario links and holds 456 parts, most writing
+    # none of their own, and each part read its screen's links again as its own (Node.get_fact goes up to an ancestor):
+    # every edit's look-up of the screen parsed 287,000 links, and a story's rename that relinks it waited 7 to 12 s.
+    with context("from a project whose screen's regions and controls mostly write no link of their own"):
+        with before.all:
+            graph = tool_shop.graph_read_from(tool_shop.FILES)
+            reading = graph.practices.named("ux").reading
+            screen = reading.in_graph.nodes_at_path(tool_shop.LIST)[0]
+            parsed, read = [], node_links.LinkText.__init__
+
+            def counted(link, written):
+                parsed.append(written)
+                read(link, written)
+
+            with patch.object(node_links.LinkText, "__init__", counted):
+                _ServedStoryLinks(reading).files_linked(screen)
+            self.parsed = Counter(parsed)
+
+        with it("should read every link the screen and its parts write"):
+            expect(list(self.parsed)).to(contain(tool_shop.SCENARIO_LINK, tool_shop.OPENS, tool_shop.SHOWN))
+
+        with it("should read each link once for each part that writes it, the screen and its Open control the scenario"):
+            expect(self.parsed).to(equal(Counter({tool_shop.SCENARIO_LINK: 2, f"[Browse Book List](#{tool_shop.BROWSE})": 1, tool_shop.OPENS: 1, tool_shop.LISTED: 1, tool_shop.SORTED: 1, tool_shop.PICKS: 1, tool_shop.SHOWN: 1})))
