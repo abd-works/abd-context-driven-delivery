@@ -52,7 +52,7 @@ class _SlicedShop:
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8")
         # The nested map read once and written back as the graph's slice, as a render writes it.
-        (self.root / _MAP_FILE).write_text(UxGraphSlice(self._read()).text_of("ux.json"), encoding="utf-8")
+        (self.root / _MAP_FILE).write_text(UxGraphSlice(self._read()).text_of("ux/ux.json"), encoding="utf-8")
         self.graph = self._read()
 
     def _read(self) -> Graph:
@@ -78,7 +78,7 @@ class _SlicedShop:
         from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonUxContext
 
         made = {"UxMap": JsonUxMap, "UxContext": JsonUxContext, "Screen": JsonScreen, "Region": JsonRegion, "Control": JsonControl}[kind]
-        return made.from_graph_node(self.node(kind, name), self.graph.practices.named("ux"), "ux.json")
+        return made.from_graph_node(self.node(kind, name), self.graph.practices.named("ux"), "ux/ux.json")
 
     @property
     def context_held(self) -> list[tuple]:

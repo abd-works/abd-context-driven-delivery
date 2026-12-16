@@ -264,6 +264,9 @@ class GraphReads:
                 # Opened by names before anything is read, so this read, as every later one, reads only what is named.
                 self.opened_by_names = True
                 if not self._restored_by_names(folder, files):
+                    # A saved graph it could not use opened the graph on folder again, holding no node: named again.
+                    graph.scope = LoadScope(folder, files, over_whole=True)
+                    self.opened_by_names = True
                     manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
                     graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
                     graph.manifest = manifest
@@ -642,6 +645,19 @@ class GraphReads:
         self._read_changed(check)
         self._names_held_again()
         return None
+
+    def _read_changed(self, check: ManifestCheck) -> None:
+        """Read again the files check found changed, added, or removed, in one refresh whose save, with the manifest
+        check made, is put off; with none, keep that manifest, whose times are the files' now, and read nothing. No rule
+        runs on them: making the graph current is for showing it, and a validate runs the rules when a person asks, so
+        a restart onto a few changed files does not hold the graph for the minutes the rules take."""
+        files = check.files.files_to_read
+        if not files:
+            self._graph.manifest = check.manifest
+            return
+        project = check.manifest.project
+        self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, checks=False, links_after=self._links_after(False)), check.manifest)
+        self._owed_links_after_answer()
 
     def _names_held_again(self) -> None:
         """Hold the names the listed files of each practice give in their text as they are now

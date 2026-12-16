@@ -40,7 +40,7 @@ _UX_MAP = {"name": "Shelf", "screens": [{
 }]}
 # Both steps reworded in their places.
 _REWORDED = _SCENARIOS.replace("opens the book list", "opens the shelf").replace("every book is listed", "all the books are listed")
-_SCREEN_ID = "ux:Screen:ux.json:Book Shelf"
+_SCREEN_ID = "ux:Screen:ux/ux.json:Book Shelf"
 
 
 def _write(root: Path, relative: str, text: str) -> None:
@@ -72,7 +72,7 @@ class _OldSlice:
         graph = _graph_of(self.root)
         self.old_when = _step(graph, "when the Customer opens the book list").node_id
         self.old_then = _step(graph, "then every book is listed").node_id
-        written = UxGraphSlice(graph).of_file("ux.json")
+        written = UxGraphSlice(graph).of_file("ux/ux.json")
         edges = written["practices"]["ux"]["edges"]
         for edge in edges:
             if edge["kind"] == "whenStep":
@@ -103,7 +103,7 @@ class _OldSlice:
 
     @property
     def tool_map(self) -> JsonUxMap:
-        return JsonUxMap.from_graph_node(self.map_node, self.graph.practices.named("ux"), "ux.json")
+        return JsonUxMap.from_graph_node(self.map_node, self.graph.practices.named("ux"), "ux/ux.json")
 
     def relink(self, link: str, place: str = "") -> None:
         tool = self.tool_map
@@ -111,7 +111,7 @@ class _OldSlice:
 
     def paired_again(self) -> None:
         """Give the shelf's interaction its reworded pair through its screen's own tool."""
-        screen = JsonScreen.from_graph_node(self.graph.node(_SCREEN_ID), self.graph.practices.named("ux"), "ux.json")
+        screen = JsonScreen.from_graph_node(self.graph.node(_SCREEN_ID), self.graph.practices.named("ux"), "ux/ux.json")
         inspect.unwrap(type(screen).set_interaction_pair)(screen, "open the list", f"[{_KEY}the Customer opens the shelf](#{_PATH}/list-every-book/step-2)",
                                                           [f"[{_KEY}all the books are listed](#{_PATH}/list-every-book/step-3)"], {"page": "list"})
 
@@ -141,7 +141,7 @@ with description("a UX map kept as the graph's slice whose step links name steps
             expect(" ".join(self.old.findings())).to(contain("ux-map.relink_stale_step", "keeps no place"))
 
         with it("should write back the interaction's Then, matched by its place though the read linked none of its pair, beside its stale When"):
-            written = UxGraphSlice(self.old.graph).of_file("ux.json")["practices"]["ux"]["edges"]
+            written = UxGraphSlice(self.old.graph).of_file("ux/ux.json")["practices"]["ux"]["edges"]
             expect([edge["child"] for edge in written if edge["kind"] == "thenSteps"]).to(equal([self.old.new_then]))
 
     with context("whose stale When is relinked to step-2 of its scenario"):

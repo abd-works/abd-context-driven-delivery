@@ -58,20 +58,25 @@ class LoadScope:
     @classmethod
     def of_paths(cls, folder: Path, paths: Iterable[str], skipped: frozenset[str] = frozenset()) -> LoadScope:
         """The files at paths under folder, each absolute or from folder: a folder stands for the source files under
-        it, and a path outside folder, or inside a folder named in skipped, is left out."""
+        it, those in each ``.context`` below it too, where a practice keeps the files the top of its hierarchy is read
+        from (story maps, module cards, model documents), and a path outside folder, or inside a folder named in skipped,
+        is left out. Named folder itself, the scope stands on the whole working copy (``over_whole``), as a whole read
+        did, so links across practices are judged."""
         root = whole_path(folder)
         named: list[Path] = []
+        whole = False
         for item in paths or []:
             path = whole_path(Path(item) if Path(item).is_absolute() else folder / item)
             if path != root and root not in path.parents:
                 continue
             if skipped.intersection(path.relative_to(root).parts):
                 continue
+            whole = whole or path == root
             # A folder is named as well as its files, so a refresh drops the nodes of a file no longer under it.
             named.append(path)
             if path.is_dir():
-                named.extend(whole_path(file) for file in scanned_files(path))
-        return cls(folder, named)
+                named.extend(whole_path(file) for file in scanned_files(path, entering_context=True))
+        return cls(folder, named, over_whole=whole)
 
     def refreshing(self, paths: Iterable[str]) -> LoadScope:
         """The scope a refresh of paths reads in this scope's folder: the files at paths, outside the folders no practice

@@ -74,7 +74,7 @@ with description("an outline's step whose whole text is an example column, shown
         _write(root, ".context/story-map.md", _STORY_MAP)
         _write(root, _STORY_FILE, _SCENARIOS)
         _write(root, "ux/ux.json", json.dumps(_UX_MAP, indent=2) + "\n")
-        _write(root, "ux/ux.json", UxGraphSlice(_graph_of(root)).text_of("ux.json"))
+        _write(root, "ux/ux.json", UxGraphSlice(_graph_of(root)).text_of("ux/ux.json"))
         self.graph = _graph_of(root)
         self.step = next(node for node in self.graph.practices.named("stories").reading.in_graph.nodes() if node.name == "and {nudge}")
         # The explorer tree hangs the step under the group of Thens the interaction carries out, as a rebuild of the
@@ -83,7 +83,7 @@ with description("an outline's step whose whole text is an example column, shown
         shown = next(child for child in interaction.children if child.is_group and child.name == "thenSteps")
         self.step.tree.leave()
         self.step.tree.populate(shown)
-        self.copy = ClaudeDesignUxMap.create().copy_of(UxGraphSlice(self.graph).ux_map_of("ux.json"))
+        self.copy = ClaudeDesignUxMap.create().copy_of(UxGraphSlice(self.graph).ux_map_of("ux/ux.json"))
 
     with after.all:
         self._folder.cleanup()

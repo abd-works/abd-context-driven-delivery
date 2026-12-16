@@ -69,10 +69,10 @@ class _Shop:
             self._kept_as_slice()
 
     def _kept_as_slice(self) -> None:
-        held = UxGraphSlice(self.graph).of_file("ux.json")
+        held = UxGraphSlice(self.graph).of_file("ux/ux.json")
         edges = held["practices"]["ux"]["edges"]
         pair = {edge["facts"]["step_path"][0]: edge["child"] for edge in edges if edge["kind"] in ("whenStep", "thenSteps")}
-        edges += [{"parent": "ux:Screen:ux.json:pay-and-subscribe", "child": pair[path], "kind": "showsSteps", "order": 7,
+        edges += [{"parent": "ux:Screen:ux/ux.json:pay-and-subscribe", "child": pair[path], "kind": "showsSteps", "order": 7,
                    "display": "relationship", "facts": {"state": [state]}}
                   for path, state in ((f"{_DONE}/step-2", '{"start": "payment"}'), (f"{_DONE}/step-3/step-1", '{"start": "done"}'))]
         self.write("ux/ux.json", json.dumps(held, indent=2, ensure_ascii=False) + "\n")
@@ -98,7 +98,7 @@ class _Shop:
         return next(node for node in self.graph.practices.named("ux").reading.in_graph.nodes() if node.name == name and node.type in ("Screen", "Control"))
 
     def tool(self, kind: type, name: str):
-        return kind.from_graph_node(self.node(name), self.graph.practices.named("ux"), "ux.json")
+        return kind.from_graph_node(self.node(name), self.graph.practices.named("ux"), "ux/ux.json")
 
     def call(self, kind: type, name: str, operation: str, *arguments):
         """operation of the node called name, as its tool makes it, unlogged."""
@@ -145,7 +145,7 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
 
         with it("should write the link as the slice keeps every link to a step, named from the Stories folder, with its step's path"):
             expect(self.shop.edge_at(f"{_DONE}/step-3")).to(equal({
-                "parent": "ux:Screen:ux.json:pay-and-subscribe",
+                "parent": "ux:Screen:ux/ux.json:pay-and-subscribe",
                 "child": next(edge["child"] for edge in json.loads(self.shop.text)["practices"]["ux"]["edges"]
                               if edge["kind"] == "thenSteps" and edge["facts"]["step_path"] == [f"{_DONE}/step-3"]),
                 "kind": "showsSteps", "order": 7, "display": "relationship", "facts": {"step_path": [f"{_DONE}/step-3"]}}))
@@ -177,10 +177,10 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
             expect(self.shop.shown_steps()).to(equal(["step-2", "step-3", "step-3/step-1"]))
 
         with it("should keep no link of the map stale"):
-            expect(SliceLinks.of_file(self.shop.graph, "ux.json").stale).to(equal([]))
+            expect(SliceLinks.of_file(self.shop.graph, "ux/ux.json").stale).to(equal([]))
 
         with it("should write the file the same from what the read holds"):
-            expect(UxGraphSlice(self.shop.graph).text_of("ux.json")).to(equal(self.written))
+            expect(UxGraphSlice(self.shop.graph).text_of("ux/ux.json")).to(equal(self.written))
 
     with context("whose added Then is taken out again"):
         with before.all:
@@ -248,7 +248,7 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
             self.shop.write("ux/ux.json", json.dumps(held, indent=2, ensure_ascii=False) + "\n")
             self.shop.write(_STORY_FILE, _SCENARIOS.replace("the placed product order stays", "the first order stays"))
             self.shop.read_again()
-            self.stale = SliceLinks.of_file(self.shop.graph, "ux.json").stale
+            self.stale = SliceLinks.of_file(self.shop.graph, "ux/ux.json").stale
             self.shop.call(JsonScreen, _SCREEN, "unlink", "showsSteps", self.old)
 
         with after.all:
@@ -261,7 +261,7 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
             expect([edge["child"] for edge in self.shop.edges()]).not_to(contain(self.old))
 
         with it("should keep no link of the map stale"):
-            expect(SliceLinks.of_file(self.shop.graph, "ux.json").stale).to(equal([]))
+            expect(SliceLinks.of_file(self.shop.graph, "ux/ux.json").stale).to(equal([]))
 
         with it("should keep the step it still shows"):
             expect(self.shop.shown_steps()).to(equal(["step-2"]))
@@ -324,20 +324,20 @@ with description("a step added to a screen of a map kept as the graph's slice, i
         self.shop.close()
 
     with it("should be left out by the drawing, the board and the mockup's page, which hold no step on its own"):
-        added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "link", {"relation": "showsSteps", "target": _REJECTED}, node_name=_SCREEN)
+        added = NodeChange("ux", self.screen._graph_node.path, "ux/ux.json", "link", {"relation": "showsSteps", "target": _REJECTED}, node_name=_SCREEN)
         expect([self.screen.edit_left_out_by(format, added) for format in ("drawio", "claude_artifact", "html")]).to(equal([True, True, True]))
 
     with it("should not be left out when it is a scenario, which they draw"):
-        added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "link", {"relation": "shows_scenarios", "target": _DONE}, node_name=_SCREEN)
+        added = NodeChange("ux", self.screen._graph_node.path, "ux/ux.json", "link", {"relation": "shows_scenarios", "target": _DONE}, node_name=_SCREEN)
         expect(self.screen.edit_left_out_by("drawio", added)).to(equal(False))
 
 with description("a map kept as the graph's slice, drawn as the nested map every other format is written from"):
     with before.all:
         self.shop = _Shop()
-        self.paired = UxGraphSlice(self.shop.graph).ux_map_of("ux.json").unwritten_links
+        self.paired = UxGraphSlice(self.shop.graph).ux_map_of("ux/ux.json").unwritten_links
         self.shop.call(JsonScreen, _SCREEN, "link", "showsSteps", _REJECTED)
         self.shop.call(JsonControl, _BUTTON, "remove_interaction", "pays again")
-        self.unpaired = UxGraphSlice(self.shop.graph).ux_map_of("ux.json").unwritten_links
+        self.unpaired = UxGraphSlice(self.shop.graph).ux_map_of("ux/ux.json").unwritten_links
 
     with after.all:
         self.shop.close()

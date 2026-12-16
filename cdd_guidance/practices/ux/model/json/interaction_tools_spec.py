@@ -16,6 +16,7 @@ from cdd_guidance.practices.ux.model.nodes import (Control, Interaction, Interac
 from cdd_guidance.practices.ux.rules import BY_SLUG
 from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange
 from harness.graph.graph import Graph
+from harness.graph.spec_support import reopened_from_save  # noqa: E402
 from harness.graph.node_links import LinkNotHeld, LinkNotWritable
 from harness.graph.node_rename import NodeNotRenamable
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -73,13 +74,12 @@ class _Shop:
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8")
         self.text_before = self.text
-        self.graph = Graph()
-        self.graph.load_files(str(self.root), list(("ux", "stories")), ["."])
         if reopened:
             # A restarted server opens the graph from its save, which holds each node as a plain node of the graph.
-            self.graph.save_json()
+            self.graph = reopened_from_save(self.root)
+        else:
             self.graph = Graph()
-            self.graph.reads.open_saved(self.root)
+            self.graph.load_files(str(self.root), list(("ux", "stories")), ["."])
         self.ux = self.graph.practices.named("ux").reading.in_graph
 
     @property

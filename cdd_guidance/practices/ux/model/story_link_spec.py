@@ -11,6 +11,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from harness.graph.graph import Graph
+from harness.graph.spec_support import reopened_from_save
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, Story, StoryMap
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
@@ -143,13 +144,11 @@ with description("a screen that shows stories"):
     with context("with a story map read from markdown story tests, on a graph opened again from its save"):
         with before.all:
             self.bookshop = BookshopCopy()
-            self.bookshop.graph.save_json()
+            self.reopened = reopened_from_save(self.bookshop.folder)
             self.scenario = self.bookshop.node("Scenario", "Add a book in stock")
             fresh = Screen("Catalog", 0, graph=self.bookshop.graph)
             fresh.show_scenario(self.scenario)
             self.link = fresh.shows_scenarios[0]
-            self.reopened = Graph()
-            self.reopened.reads.open_saved(self.bookshop.folder)
             self.screen = Screen("Catalog", 0, graph=self.reopened)
             self.screen.show_scenario(self.link)
 

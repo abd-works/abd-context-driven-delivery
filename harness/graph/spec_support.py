@@ -1,7 +1,8 @@
 """Spec support for the graph: counting the graphs code makes, so a spec can say an operation reads no graph back
 and builds none of its own; and the state a build leaves each practice in, so a spec can say two graphs hold the same
 nodes, edges, and violations, and name each one that differs; and a practice's formats that draw a small model in
-draw.io, so a spec can draw a drawing again (*DrawnAgain*) without a practice."""
+draw.io, so a spec can draw a drawing again (*DrawnAgain*) without a practice; and a graph opened again from its save
+the one way a graph is opened (*reopened_from_save*)."""
 
 from __future__ import annotations
 
@@ -23,6 +24,20 @@ from harness.whiteboard import Box
 
 # What a practice's state lists, each sorted, so two states compare entry by entry.
 _LISTED = ("nodes", "edges", "violations")
+
+
+def reopened_from_save(folder: Path | str) -> Graph:
+    """The graph of folder as a restarted server opens it: a graph opened the one way, by names (``load_json``), with
+    every file under folder that a practice reads opened, as views opening its nodes read them, then saved; and a new
+    graph opened again from that save, holding each node as the save keeps it."""
+    folder = Path(folder)
+    saved = Graph()
+    saved.load_json(folder)
+    saved.reads.open_files(sorted(path for path in folder.rglob("*") if path.is_file() and ".git" not in path.parts))
+    saved.save_json()
+    reopened = Graph()
+    reopened.load_json(folder)
+    return reopened
 
 
 class GraphsMade:
