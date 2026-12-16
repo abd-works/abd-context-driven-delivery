@@ -1809,6 +1809,22 @@ class Module(FolderNode):
         folder = file.removesuffix(f"/.context/{CARD_NAME}")
         return None if folder == file else folder
 
+    @classmethod
+    def not_found_because(cls, file: str, read_path: str, in_graph: Any) -> str:
+        """Why a model document, file, holds no Module at read_path: a module's section in it is prose, and the graph
+        reads a Module from its module card alone, so name that card, or, for a path no folder with a card is at, the
+        card of the module whose code the path is in (card 171c6d1d8bae). Empty for any other file."""
+        if not file.endswith(MODEL_DOCUMENT_ENDING):
+            return ""
+        path = "/".join(Name(part).kebab for part in read_path.strip("/").split("/"))
+        cards = {node.path: node.places["markdown"].file for node in in_graph.nodes() if cls.loads_type(node.type) and "markdown" in node.places}
+        prose = "a module's section in a model document is prose, not the Module"
+        if path in cards:
+            return f"{prose}: the graph reads the Module {path} from its module card alone, {cards[path]}, so name it by that card"
+        nowhere = f"{prose}, and no folder at {read_path} has a module card, so no module is there"
+        holding = max((module for module in cards if path.startswith(f"{module}/")), key=len, default=None)
+        return nowhere if holding is None else f"{nowhere}; its code is the module {holding}'s, whose card is {cards[holding]}: write it there"
+
     @mcp
     @agent_tool
     @persisted

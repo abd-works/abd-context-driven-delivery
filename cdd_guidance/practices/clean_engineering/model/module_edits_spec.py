@@ -654,3 +654,26 @@ with description("a module taken away"):
 
     with it("is refused while it holds another module"):
         expect(self.refused["shop/ledger"]).to(contain("it holds shop/ledger/audit"))
+
+
+# Card 171c6d1d8bae: module.edit_field on the '# space/session/fix_sending' section of guidance-panel-model.md answered only
+# that the graph reads no Module there. A module's section in a model document is prose, not the Module: the graph reads a
+# Module from its module card alone, so the refusal says so and names the card to edit.
+_LEDGER_MODEL = "shop/ledger/.context/ledger-model.md"
+
+
+with description("a module named by its section in a model document"):
+    with before.all:
+        project = EditedProject({**_SHOP, _LEDGER_MODEL: _SHOP[_LEDGER_MODEL] + "\n# shop/till/drawer\n\nThe drawer the ledger reads.\n"})
+        self.refused = {path: project.refusal("module.edit_field", file=_LEDGER_MODEL, read_path=path, field="seam", text="Book") for path in ("shop/ledger", "shop/till/drawer")}
+
+    with after.all:
+        projects_closed()
+
+    with context("that has a module card of its own"):
+        with it("is refused, saying the section is prose and naming the module's card"):
+            expect(self.refused["shop/ledger"]).to(contain(f"a module's section in a model document is prose, not the Module: the graph reads the Module shop/ledger from its module card alone, shop/ledger/{_CARD}"))
+
+    with context("that names code of another module, with no module card of its own"):
+        with it("is refused, saying no module is there and naming the card of the module whose code it is"):
+            expect(self.refused["shop/till/drawer"]).to(contain(f"no folder at shop/till/drawer has a module card, so no module is there; its code is the module shop/till's, whose card is shop/till/{_CARD}"))

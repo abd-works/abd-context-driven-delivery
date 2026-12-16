@@ -214,10 +214,12 @@ class PersistentNodeNotFound(LookupError):
     other names than the graph does, so one that names a node by those is told so. A node the graph holds at path but
     written in other files, written_in, is named with them: the graph keeps one file of each format a node is written in,
     so a class carded in two model documents is held in one of them, and a tool that names it by the other is told which
-    files to name it by (card 001bfc807fd2), where the classes of file alone made the class look unread."""
+    files to name it by (card 001bfc807fd2), where the classes of file alone made the class look unread. because, when
+    the kind knows why file holds no such node, says it in place of those files, as a module's section in a model
+    document, which is prose and no Module (card 171c6d1d8bae)."""
 
-    def __init__(self, file: str, path: str, kind: type, held_at: list[str] | None = None, waits: bool = False, written_in: list[str] | None = None) -> None:
-        elsewhere = f"; the graph holds the {kind.__name__} at {path!r} written in {' and '.join(written_in)}, one file of each format, so name it by one of those" if written_in else ""
+    def __init__(self, file: str, path: str, kind: type, held_at: list[str] | None = None, waits: bool = False, written_in: list[str] | None = None, because: str = "") -> None:
+        elsewhere = f": {because}" if because else f"; the graph holds the {kind.__name__} at {path!r} written in {' and '.join(written_in)}, one file of each format, so name it by one of those" if written_in else ""
         held = f"; the {kind.__name__} nodes written in {file} are at: {', '.join(held_at)}" if held_at else ""
         waiting = f". {file} still waits to be written with an edit, so name a node as that edit left it, not as the file has it" if waits else ""
         super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it{elsewhere}{held}{waiting}")
@@ -546,8 +548,15 @@ class PersistentNode(ModelNode):
         if found is None:
             held_at = sorted({node.path for node in in_graph.nodes() if cls.loads_type(node.type) and _written_in(node, read_from)})
             written_in = list(dict.fromkeys(place.file for node in at_path for _, place in node.all_places if place.file))
-            raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held), written_in=written_in)
+            because = cls.not_found_because(read_from, read_path, in_graph)
+            raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held), written_in=written_in, because=because)
         return cls._standing_on_held(found, read_from)
+
+    @classmethod
+    def not_found_because(cls, file: str, read_path: str, in_graph: Any) -> str:
+        """Why file, by its path from the project, holds no node of this kind at read_path, when the kind knows it, such
+        as a module named by its section in a model document; empty when it does not."""
+        return ""
 
     @classmethod
     def _standing_on_held(cls, found: Node, read_from: str) -> PersistentNode:
