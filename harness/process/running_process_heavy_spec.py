@@ -1,5 +1,6 @@
 """Specs for asking whether a process is still running, of a process that has exited. Heavy: starts a Python process and
 waits for it to end."""
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -43,3 +44,14 @@ with description("a running process"):
                 expect(datetime.now(timezone.utc) - RunningProcess(child.pid).started_at < timedelta(minutes=1)).to(equal(True))
             finally:
                 child.kill()
+
+    # An app server is told apart from another project's server of a script of the same name by the folder it runs in.
+    with context("that was started in a folder"):
+        with it("should name that folder as the one it works in"):
+            folder = Path(sys.executable).parent
+            child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"], cwd=folder)
+            try:
+                expect(os.path.normcase(RunningProcess(child.pid).working_folder)).to(equal(os.path.normcase(str(folder))))
+            finally:
+                child.kill()
+                child.wait()

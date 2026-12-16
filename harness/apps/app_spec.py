@@ -234,6 +234,10 @@ class LoggedLines(logging.Handler):
         self.lines.append(record.getMessage())
 
 
+# The board's script lies below its server's folder, as board_app.py names it.
+BOARD_SCRIPT = "packages/session-board/serve.ts"
+
+
 def served_copy(prefix: str) -> Path:
     """A copy of this checkout's code a lane serves, holding the board's script, in a spec folder."""
     served = Path(SPEC_FOLDERS.made(prefix=prefix))
@@ -528,6 +532,77 @@ with description("an app's server"):
             with it("should start it again in the folder it runs in, by its script's name alone"):
                 self.server.start()
                 expect(self.server.starts).to(equal(1))
+
+            with it("should say in the log that it stopped the server by its script's name alone"):
+                logged = LoggedLines()
+                logging.getLogger("harness.apps.app").addHandler(logged)
+                try:
+                    self.server.start()
+                finally:
+                    logging.getLogger("harness.apps.app").removeHandler(logged)
+                expect(logged.lines).to(contain_exactly(contain("name alone", "8778", "node serve.js --port 8778")))
+
+        # The board's old server held its port after a repin: its script, packages/session-board/serve.ts, lies below
+        # its folder, and the check compared the folder above the script with the server's (review of card b5d0dbb514f7).
+        with context("whose script lies below its folder, as the board's does"):
+            with before.each:
+                self.board = Path(SPEC_FOLDERS.made(prefix="board-"))
+                self.server = StartedHere(self.ports, self.clock, NodeScript(self.board, BOARD_SCRIPT))
+                self.other_project = Path(SPEC_FOLDERS.made(prefix="other-board-"))
+
+            with it("should start again its own server nobody wrote down, named from the folder it works in"):
+                self.ports.listen(8778, 7777, f"node --import tsx {BOARD_SCRIPT}", str(self.board))
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
+
+            with it("should start again its own server nobody wrote down, named by its whole path"):
+                self.ports.listen(8778, 7777, f"node --import tsx {self.board / BOARD_SCRIPT}")
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
+
+            with it("should leave another project's server of that script running, named from the folder it works in"):
+                self.ports.listen(8778, 7777, f"node --import tsx {BOARD_SCRIPT}", str(self.other_project))
+                self.server.start()
+                expect(self.server.starts).to(equal(0))
+
+            with it("should leave another project's server of that script running, named by its whole path"):
+                self.ports.listen(8778, 7777, f"node --import tsx {self.other_project / BOARD_SCRIPT}")
+                self.server.start()
+                expect(self.server.starts).to(equal(0))
+
+            with context("in this checkout, with a server nobody wrote down left in a build its lane has left"):
+                with before.each:
+                    self.lane = ServingLane(served_copy("served-board-"))
+                    self.server = StartedHere(self.ports, self.clock, NodeScript(CHECKOUT / "space" / "kanban" / "app", BOARD_SCRIPT), self.lane)
+                    self.left = self.lane.home.folder / "runtime-0123456789ab" / "space" / "kanban" / "app"
+
+                with it("should start it again, named from the folder it works in"):
+                    self.ports.listen(8778, 7777, f"node --import tsx {BOARD_SCRIPT}", str(self.left))
+                    self.server.start()
+                    expect(self.server.starts).to(equal(1))
+
+                with it("should start it again, named by its whole path"):
+                    self.ports.listen(8778, 7777, f"node --import tsx {self.left / BOARD_SCRIPT}")
+                    self.server.start()
+                    expect(self.server.starts).to(equal(1))
+
+        # A folder with a space in it is quoted on the command line, and split at the space it named two other paths.
+        with context("whose folder has a space in it"):
+            with before.each:
+                self.spaced = Path(SPEC_FOLDERS.made(prefix="spaced-")) / "my app"
+                self.spaced.mkdir()
+                self.server = StartedHere(self.ports, self.clock, NodeScript(self.spaced, "serve.js"))
+                self.other_project = Path(SPEC_FOLDERS.made(prefix="spaced-other-")) / "other app"
+
+            with it("should start again its own server nobody wrote down, named by its quoted whole path"):
+                self.ports.listen(8778, 7777, f'node "{self.spaced / "serve.js"}" --port 8778')
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
+
+            with it("should leave another project's server running, named by its quoted whole path"):
+                self.ports.listen(8778, 7777, f'node "{self.other_project / "serve.js"}" --port 8778')
+                self.server.start()
+                expect(self.server.starts).to(equal(0))
 
         # A program that is not this app, holding its port, is somebody else's: stopping it could end their work.
         with context("and that another program nobody wrote down starting answers on its port"):

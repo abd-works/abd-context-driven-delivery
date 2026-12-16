@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import shlex
 import shutil
 import signal
 import socket
@@ -157,6 +158,16 @@ class AppServerStartsUnreadable(JsonFileUnreadable):
                 "next app.open starts each app server again and writes it anew")
 
 
+
+
+def _command_parts(command_line: str) -> list[str]:
+    """The parts of command_line, written with forward slashes, a quoted part kept whole, such as a folder with a space
+    in it; split at each space when its quotes do not pair."""
+    written = command_line.replace("\\", "/")
+    try:
+        return shlex.split(written)
+    except ValueError:
+        return written.replace('"', " ").split()
 
 class AppServerBusy(LockFileHeld):
     """Another opener of the app server on a port held it past the wait (HOLD_SECONDS), so this one neither probed nor
@@ -355,18 +366,19 @@ class AppServer:
         recorded = self._starts.folder_of(self.ports[0], listening)
         if recorded is not None:
             return recorded != self.folder
-        if self._runs_own_script(listening):
+        if self._runs_own_script(port, listening):
             return True
         _LOG.warning("left running on port %s, as it is not the server of %s: %s", port, self.folder, listening.command_line or f"process {listening.pid}")
         return False
 
-    def _runs_own_script(self, listening: RunningProcess) -> bool:
-        """Whether listening runs this server's script from one of its own folders (``_is_own_folder``): the script its
+    def _runs_own_script(self, port: int, listening: RunningProcess) -> bool:
+        """Whether listening runs this server's script from one of its own folders (``_is_own_script``): the script its
         command line names by a whole path, or else as named from the folder the process works in. Another project
         holds a script of the same name, such as the Graph app's start.ts, and its server is not this one's. Only when
-        the system does not say which folder the process works in is the script's name taken alone."""
+        the system does not say which folder the process works in is the script's name taken alone, and the log says
+        so, since a server of that name from another project is then stopped too."""
         script = self._script.script.replace("\\", "/")
-        named = [part for part in listening.command_line.replace("\\", "/").replace('"', " ").split() if part == script or part.endswith(f"/{script}")]
+        named = [part for part in _command_parts(listening.command_line) if part == script or part.endswith(f"/{script}")]
         working = listening.working_folder
         for part in named:
             if Path(part).is_absolute():
@@ -374,25 +386,28 @@ class AppServer:
             elif working:
                 ran = Path(working) / part
             else:
+                _LOG.warning("stopping the server on port %s by its script's name alone, as the folder process %s works in "
+                             "cannot be read: %s", port, listening.pid, listening.command_line)
                 return True
-            if self._is_own_folder(ran.parent):
+            if self._is_own_script(ran):
                 return True
         return False
 
-    def _is_own_folder(self, folder: Path) -> bool:
-        """Whether folder is one this server's script runs in: the one it starts it in, the checkout's, or the same
-        folder in a build of its lane (``runtime-<commit>`` in its lane's home), such as one a pin has left."""
+    def _is_own_script(self, ran: Path) -> bool:
+        """Whether ran is this server's script in one of its own folders: the one it starts it in, the checkout's, or
+        the same folder in a build of its lane (``runtime-<commit>`` in its lane's home), such as one a pin has left. A
+        script below its folder, as the board's packages/session-board/serve.ts is, is compared whole."""
         def said(path: Path) -> str:
             return os.path.normcase(os.path.abspath(path))
 
-        seen = said(folder)
-        if seen in {said(self._script.folder), said(self._checkout_script.folder)}:
+        seen = said(ran)
+        if seen in {said(self._script.folder / self._script.script), said(self._checkout_script.folder / self._checkout_script.script)}:
             return True
         checkout_folder = self._checkout_script.folder.resolve()
         if not checkout_folder.is_relative_to(CHECKOUT):
             return False
-        inside = checkout_folder.relative_to(CHECKOUT)
-        if not inside.parts or len(Path(seen).parents) < len(inside.parts):
+        inside = checkout_folder.relative_to(CHECKOUT) / self._checkout_script.script
+        if len(Path(seen).parents) < len(inside.parts):
             return False
         build = Path(seen).parents[len(inside.parts) - 1]
         return (said(build / inside) == seen and build.name.startswith(BUILD_PREFIX)
