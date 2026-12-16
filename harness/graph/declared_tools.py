@@ -161,7 +161,7 @@ class DeclaredTools:
                           f"Add {_with_article(called)} called name to this {self._called}{with_fields}: just before the node this {self._called} holds at "
                           "the path before, or last when before is empty, in each format that writes it and on the knowledge graph; answer "
                           f"the {self._called} (``PersistentNode.added``). A name it already holds, or a before it does not hold, is refused "
-                          "before any line is written (*NodeNotAddable*).",
+                          "before any line is written (*NodeAddRefused*).",
                           defaults={"before": "", **{field: "" if held is str else None for field, held in fields.items()}})
 
     def _tool(self, tool: Callable[..., Any], takes: dict[str, Any], described: str, defaults: Mapping[str, Any] | None = None) -> Callable[..., Any]:

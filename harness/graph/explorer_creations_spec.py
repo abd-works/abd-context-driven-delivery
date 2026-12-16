@@ -8,7 +8,7 @@ import json
 import re
 
 from expects import equal, expect
-from mamba import after, before, description, it
+from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, CONTEXT_FILES, DOCUMENT
@@ -87,8 +87,17 @@ with description("a top-level node made from what its practice's root offers, se
     with after.all:
         self.made.remove()
 
-    with it("should make each node the person names, refusing none"):
-        expect([_refusal(answer) for answer in self.answers]).to(equal(["", "", "", ""]))
+    with it("should make the epic the person names"):
+        expect(self.answers[0]["failed"]).to(equal(False))
+
+    with it("should make the increment the person names"):
+        expect(self.answers[1]["failed"]).to(equal(False))
+
+    with it("should make the bounded context the person names"):
+        expect(self.answers[2]["failed"]).to(equal(False))
+
+    with it("should make the screen the person names"):
+        expect(self.answers[3]["failed"]).to(equal(False))
 
     with it("should show the new epic last on the Story Map"):
         expect([child["label"] for child in _child(self.stories, "Story Map")["children"]]).to(equal(["Sell Books", "Gift Books"]))
@@ -128,39 +137,101 @@ with description("a new bounded context offered where the tree lists the context
         expect(_headings(self.text)).to(equal(["# Domain Model", "## Ordering | custom", "## Catalogue", "## Shipping", "## Event Map"]))
 
 
+# Each name sent for each node kind: one its holder has, the same in other capitals and spacing, none, and punctuation
+# only, which gives no name a path could be made of.
+_NAMES = {
+    "Epic": ("Sell Books", "  sell   BOOKS ", " ", "!?."),
+    "Increment": ("Walking Skeleton", "WALKING  skeleton", " ", "--"),
+    "Bounded Context": ("Ordering", "  ORDERING ", " ", "#!"),
+    "Screen": ("Book List", "book   LIST", " ", "..."),
+}
+
+
 with description("a top-level node offered under a name its holder already has, or none") as self:
     with before.all:
         self.made = SPEC_FOLDERS.since()
         self.project = BoardsProject(TWO_DOCUMENTS, shown_first=MAP, toolsets=_TOOLSETS)
         stories, ddd, ux = (_tree(self.project, practice) for practice in ("stories", "ddd", "ux"))
-        offered = [_offered(_child(stories, "Story Map"), "Epic"), _offered(_child(stories, "Increments"), "Increment"), _offered(ddd, "Bounded Context"), _offered(ux, "Screen")]
-        held = ["Sell Books", "Walking Skeleton", "Ordering", "Book List"]
-        self.held = [_refusal(_sent(self.project, creation, name)) for creation, name in zip(offered, held)]
-        self.blank = [_refusal(_sent(self.project, creation, " ")) for creation in offered]
+        offered = {"Epic": _offered(_child(stories, "Story Map"), "Epic"), "Increment": _offered(_child(stories, "Increments"), "Increment"), "Bounded Context": _offered(ddd, "Bounded Context"), "Screen": _offered(ux, "Screen")}
+        changes = len(self.project.changes)
+        self.refused = {kind: [_refusal(_sent(self.project, offered[kind], name)) for name in names] for kind, names in _NAMES.items()}
+        self.changes_kept = len(self.project.changes) - changes
         self.texts = {file: self.project.text_of(file) for file in (MAP, SLICE, DOCUMENT, OTHER, UX_MAP)}
 
     with after.all:
         self.made.remove()
 
-    with it("should refuse an epic of a name the story map holds, saying so in plain words"):
-        expect(self.held[0]).to(equal("new_epic on the story map refused: the story map already holds an epic called Sell Books: the knowledge graph names an epic by its path, so a second one there would be read as the first"))
+    with context("an epic"):
+        with it("should be refused under a name the story map holds, in plain words"):
+            expect(self.refused["Epic"][0]).to(equal("the story map already holds an epic called Sell Books"))
 
-    with it("should refuse an increment of a name the story map holds, saying so in plain words"):
-        expect(self.held[1]).to(equal("new_increment on the story map refused: the story map already holds an increment called Walking Skeleton"))
+        with it("should be refused under that name in other capitals and spacing"):
+            expect(self.refused["Epic"][1]).to(equal("the story map already holds an epic called Sell Books"))
 
-    with it("should refuse a bounded context of a name the domain holds, saying so in plain words"):
-        expect(self.held[2]).to(equal("cannot add a bounded context called Ordering after Catalogue: the domain model already holds a bounded context called Ordering"))
+        with it("should be refused with no name, saying it needs one"):
+            expect(self.refused["Epic"][2]).to(equal("an epic needs a name"))
 
-    with it("should refuse a screen of a name the map holds, saying so in plain words"):
-        expect(self.held[3]).to(equal("cannot add a screen called Book List under Shop: Shop already holds a screen called Book List"))
+        with it("should be refused with a name of punctuation only, saying it needs one"):
+            expect(self.refused["Epic"][3]).to(equal("an epic needs a name"))
 
-    with it("should refuse each node given no name, saying it needs one"):
-        expect(self.blank).to(equal([
-            "new_epic on the story map refused: an epic needs a name",
-            "new_increment on the story map refused: an increment needs a name",
-            "cannot add a bounded context after Catalogue: it needs a name",
-            "cannot add a screen under Shop: it needs a name",
-        ]))
+    with context("an increment"):
+        with it("should be refused under a name the story map holds, in plain words"):
+            expect(self.refused["Increment"][0]).to(equal("the story map already holds an increment called Walking Skeleton"))
+
+        with it("should be refused under that name in other capitals and spacing"):
+            expect(self.refused["Increment"][1]).to(equal("the story map already holds an increment called Walking Skeleton"))
+
+        with it("should be refused with no name, saying it needs one"):
+            expect(self.refused["Increment"][2]).to(equal("an increment needs a name"))
+
+        with it("should be refused with a name of punctuation only, saying it needs one"):
+            expect(self.refused["Increment"][3]).to(equal("an increment needs a name"))
+
+    with context("a bounded context"):
+        with it("should be refused under a name the domain model holds, in plain words"):
+            expect(self.refused["Bounded Context"][0]).to(equal("cannot add a bounded context called Ordering after Catalogue: the domain model already holds a bounded context called Ordering"))
+
+        with it("should be refused under that name in other capitals and spacing"):
+            expect(self.refused["Bounded Context"][1]).to(equal("cannot add a bounded context called ORDERING after Catalogue: the domain model already holds a bounded context called Ordering"))
+
+        with it("should be refused with no name, saying it needs one"):
+            expect(self.refused["Bounded Context"][2]).to(equal("cannot add a bounded context after Catalogue: it needs a name"))
+
+        with it("should be refused with a name of punctuation only, saying it needs one"):
+            expect(self.refused["Bounded Context"][3]).to(equal("cannot add a bounded context after Catalogue: it needs a name"))
+
+    with context("a screen"):
+        with it("should be refused under a name the map holds, in plain words"):
+            expect(self.refused["Screen"][0]).to(equal("cannot add a screen called Book List under Shop: Shop already holds a screen called Book List"))
+
+        with it("should be refused under that name in other capitals and spacing"):
+            expect(self.refused["Screen"][1]).to(equal("cannot add a screen called book LIST under Shop: Shop already holds a screen called Book List"))
+
+        with it("should be refused with no name, saying it needs one"):
+            expect(self.refused["Screen"][2]).to(equal("cannot add a screen under Shop: it needs a name"))
+
+        with it("should be refused with a name of punctuation only, saying it needs one"):
+            expect(self.refused["Screen"][3]).to(equal("cannot add a screen under Shop: it needs a name"))
 
     with it("should leave every file as it was"):
         expect(self.texts).to(equal({file: TWO_DOCUMENTS[file] for file in self.texts}))
+
+    with it("should keep no change in the change log"):
+        expect(self.changes_kept).to(equal(0))
+
+
+with description("a top-level node sent for a node the graph no longer holds") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.project = BoardsProject(TWO_DOCUMENTS, shown_first=MAP, toolsets=_TOOLSETS)
+        creation = _offered(_tree(self.project, "ddd"), "Bounded Context")
+        self.answer = _sent(self.project, {**creation, "arguments": {**creation["arguments"], "read_path": "returns"}}, "Shipping")
+
+    with after.all:
+        self.made.remove()
+
+    with it("should answer the failure by its kind, for the failure pane"):
+        expect(self.answer["edits"][0]["failure"].split(":")[0]).to(equal("PersistentNodeNotFound"))
+
+    with it("should answer no refusal, since the failure is not one meant for the person"):
+        expect(self.answer["edits"][0]["refusal"]).to(equal(""))

@@ -15,7 +15,7 @@ from harness.graph.field_text import FieldNotEditable, FieldTextUnreadable
 from cdd_guidance.practices.ux.ux import Ux
 from harness.graph.change_log import NodeChange
 from harness.graph.edge import NAMED_ON_FACT
-from harness.graph.node_add import NodeNotAddable
+from harness.graph.node_add import NodeAddRefused
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.graph.rule_fixture import RuleFixture
 
@@ -324,7 +324,7 @@ with description("a node of a UX map edited in its JSON document"):
             self.map = _EditedMap()
 
         with it("should be refused, since the two would have one path"):
-            expect(lambda: self.map.node("Region", "product list").added("Control", "Browse")).to(raise_error(NodeNotAddable))
+            expect(lambda: self.map.node("Region", "product list").added("Control", "Browse")).to(raise_error(NodeAddRefused))
 
         with it("should leave the file as it was"):
             expect(self.map.lines).to(equal(_LINES))

@@ -47,7 +47,12 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
 
   // What the graph answers a batch whose one edit it refused: the failure named by its kind, and its refusal in words.
   function refusedWith(refusal: string) {
-    return { failed: true, edits: [{ tool: 'story-map.new_epic', position: 0, failure: `StoryMapEditRefused: ${refusal}`, refusal, told: {} }] };
+    return { failed: true, edits: [{ tool: 'story-map.new_epic', position: 0, failure: `NodeNameRefused: ${refusal}`, refusal, told: {} }] };
+  }
+
+  // What the graph answers a batch whose one edit failed with no refusal meant for the person.
+  function failedWith(failure: string) {
+    return { failed: true, edits: [{ tool: 'story-map.new_epic', position: 0, failure, refusal: '', told: {} }] };
   }
 
   const settled = () => new Promise((done) => setTimeout(done));
@@ -71,12 +76,29 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
   describe('with a name the graph refuses', () => {
     afterEach(() => vi.restoreAllMocks());
 
-    it('should show the refusal in the words the graph says it, without the kind of failure', async () => {
-      const failed = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
-      const refusal = 'new_epic on the story map refused: the story map already holds an epic called Sell Books';
-      created('Sell Books', 'Enter', refusedWith(refusal));
+    it('should show the refusal beside the +, in the words the graph says it', async () => {
+      vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      created('Sell Books', 'Enter', refusedWith('the story map already holds an epic called Sell Books'));
       await settled();
-      expect((failed.mock.calls[0]?.[0] as Error | undefined)?.message).toBe(refusal);
+      expect(screen.getByRole('status').textContent).toBe('the story map already holds an epic called Sell Books');
+    });
+
+    it('should send nothing to the failure pane, since a refusal is no failure', async () => {
+      const failed = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      created('Sell Books', 'Enter', refusedWith('the story map already holds an epic called Sell Books'));
+      await settled();
+      expect(failed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with an edit that failed with no refusal meant for the person', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('should send the failure, by its kind, to the failure pane', async () => {
+      const failed = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      created('Gift Books', 'Enter', failedWith('PersistentNodeNotFound: no StoryMap at .context/story-map.md'));
+      await settled();
+      expect((failed.mock.calls[0]?.[0] as Error | undefined)?.message).toBe('PersistentNodeNotFound: no StoryMap at .context/story-map.md');
     });
   });
 
@@ -85,16 +107,16 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
 
     it('should send the blank name, so the graph says what is missing', async () => {
       vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
-      const { posted } = created('  ', 'Enter', refusedWith('new_epic on the story map refused: an epic needs a name'));
+      const { posted } = created('  ', 'Enter', refusedWith('an epic needs a name'));
       await settled();
       expect(posted).toEqual([{ path: '/graph/batch', body: { edits: [{ tool: 'story-map.new_epic', arguments: { file: MAP, name: '' } }] } }]);
     });
 
     it('should show the refusal that the epic needs a name', async () => {
-      const failed = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
-      created('  ', 'Enter', refusedWith('new_epic on the story map refused: an epic needs a name'));
+      vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      created('  ', 'Enter', refusedWith('an epic needs a name'));
       await settled();
-      expect((failed.mock.calls[0]?.[0] as Error | undefined)?.message).toBe('new_epic on the story map refused: an epic needs a name');
+      expect(screen.getByRole('status').textContent).toBe('an epic needs a name');
     });
   });
 

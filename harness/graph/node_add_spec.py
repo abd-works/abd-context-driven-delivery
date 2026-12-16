@@ -8,7 +8,7 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ddd.model.nodes import BoundedContext
 from harness.graph.declared_kinds_spec_support import FileOnGraph
-from harness.graph.node_add import NodeNotAddable
+from harness.graph.node_add import NodeAddRefused
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 
 _ORDERING = "# Domain Model\n\n## Ordering | custom\n\n### Order\n\nAn order keeps its lines.\n\n### Basket\n\nWhat is not paid yet.\n\n"
@@ -37,7 +37,7 @@ def _refusal(edit) -> str:
     """What the refusal edit raises says."""
     try:
         edit()
-    except NodeNotAddable as refused:
+    except NodeAddRefused as refused:
         return str(refused)
     return ""
 

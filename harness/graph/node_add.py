@@ -13,13 +13,14 @@ if TYPE_CHECKING:
     from harness.graph.persistent_node import PersistentNode
 
 
-class NodeNotAddable(ValueError):
+class NodeAddRefused(ValueError):
     """A node is added where its graph cannot hold it: under a parent its practice's schema puts no node of its kind
     under, or whose kind adds none, with no name or one the parent already holds, before a node the parent does not
-    hold, or with a field an add of its kind does not take; the refusal says which, and what can be added."""
+    hold, or with a field an add of its kind does not take; the refusal says which, and what can be added, in plain words
+    meant for the person, as every failure whose kind ends in Refused is (``EditAnswered.refusal``)."""
 
     def __init__(self, parent: PersistentNode, kind: str, name: str, why: str, place: str = "") -> None:
-        called = f" called {name.strip()}" if name.strip() else ""
+        called = f" called {' '.join(name.split())}" if Name(name).kebab else ""
         super().__init__(f"cannot add {Name(kind).one_of_kind}{called} {place or f'under {parent._graph_node.name}'}: {why}")
         self.parent = parent
         self.kind = kind
@@ -28,7 +29,7 @@ class NodeNotAddable(ValueError):
 class NodeAdd:
     """*NodeAdd* is one new node of kind, a type of the practice's schema, called name and with fields, put under
     parent, which may hold no node yet: just before the child of parent at the path before, or last when before is
-    empty. An add the graph cannot hold is refused (*NodeNotAddable*), so no line is written for it."""
+    empty. An add the graph cannot hold is refused (*NodeAddRefused*), so no line is written for it."""
 
     def __init__(self, parent: PersistentNode, kind: str, name: str, before: str = "", fields: Mapping[str, Any] | None = None) -> None:
         self._parent = parent
@@ -53,18 +54,18 @@ class NodeAdd:
         return next((child for child in self._children if child.path == self._before), None) if self._before else None
 
     def checked(self) -> NodeAdd:
-        """This add, refused when the graph cannot hold it (*NodeNotAddable*)."""
+        """This add, refused when the graph cannot hold it (*NodeAddRefused*)."""
         why = self._refused_for_kind() or self._refused_for_fields() or self._refused_for_name() or self._refused_for_place()
         if why:
-            raise NodeNotAddable(self._parent, self.kind, self.name, why)
+            raise NodeAddRefused(self._parent, self.kind, self.name, why)
         return self
 
     def named_apart(self) -> NodeAdd:
-        """This add, refused when it has no name or one parent already holds (*NodeNotAddable*): the one check of an add
+        """This add, refused when it has no name or one parent already holds (*NodeAddRefused*): the one check of an add
         its kind makes through a tool of its own, such as a screen's interaction, whose other checks are its own."""
         why = self._refused_for_name()
         if why:
-            raise NodeNotAddable(self._parent, self.kind, self.name, why)
+            raise NodeAddRefused(self._parent, self.kind, self.name, why)
         return self
 
     @property

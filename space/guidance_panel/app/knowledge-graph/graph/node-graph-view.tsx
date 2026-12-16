@@ -50,25 +50,31 @@ export function NodeGraphView({ node, editing, creations = [] }: { node: NodeDat
 // the nodes the graph answers can be created there (the entry's creations, such as a new Epic), asks for the name, and
 // sends the node tool the graph names for it, with its arguments and the name, through graph.batch (the person,
 // 2026-12-16: "we need to be able to create top level nodes e.g. Story Map needs a create Epic, DDD a bounded context").
+// A refusal meant for the person, such as a name the map already holds, is shown beside the + until the next try; any
+// other failure goes to the failure pane, named by its kind.
 function NodeCreationsView({ node, editing, creations }: { node: NodeData; editing: NodeEditing; creations: NodeCreationData[] }) {
   const [adding, setAdding] = useState('');
+  const [refusal, setRefusal] = useState('');
   const create = async (creation: NodeCreationData, name: string) => {
     try {
       const answer = await new GraphClientGenerated(editing.api).batch([{ tool: creation.tool, arguments: { ...creation.arguments, name } }]);
-      const refused = answer?.failed ? answer.edits.find((each) => each.failure)?.refusal : '';
-      if (refused) throw new Error(refused);
+      const failed = answer?.failed ? answer.edits.find((each) => each.failure) : undefined;
+      if (failed?.refusal) return setRefusal(failed.refusal);
+      if (failed) throw new Error(failed.failure);
       await editing.onEdited();
     } catch (error) {
       failures.failWith(error, `add ${creation.label} ${name} to ${node.name}`);
     }
   };
+  const choose = (label: string) => { setRefusal(''); setAdding(label); };
   return (
     <span className="node-edits" data-testid="node-edits">
       {adding ? (
         <NameInput initial="" label={`New ${adding}`} onCancel={() => setAdding('')} onDone={(name) => { const creation = creations.find((each) => each.label === adding); setAdding(''); if (creation) void create(creation, name); }} />
       ) : (
-        <NodeAddView name={node.name} labels={creations.map((each) => each.label)} onChoose={setAdding} />
+        <NodeAddView name={node.name} labels={creations.map((each) => each.label)} onChoose={choose} />
       )}
+      {refusal ? <span className="node-refusal" role="status">{refusal}</span> : null}
     </span>
   );
 }

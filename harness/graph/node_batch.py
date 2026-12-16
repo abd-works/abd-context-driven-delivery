@@ -26,6 +26,13 @@ class NoServerToAnswer(LookupError):
         super().__init__("graph.batch answers its edits through the cdd server, and this call names no server to answer them")
 
 
+def _meant_for_the_person(failure: Exception) -> str:
+    """What failure says when it is a refusal meant for the person, one whose kind ends in Refused, as CddConnection
+    reads a tool's refusal in its text (``NodeAddRefused``, ``NodeNameRefused``); empty for any other failure, which
+    goes to the failure pane by its kind."""
+    return str(failure) if type(failure).__name__.endswith("Refused") else ""
+
+
 class EditAnswered:
     """What one edit of a batch did: the tool it called, and the change-log position its change was kept at, or the
     failure that stopped the batch at it. Its tool's answer is kept, and the batch answers only the last edit's, since
@@ -75,8 +82,9 @@ class EditAnswered:
     @property
     @data_field
     def refusal(self) -> str:
-        """What the failure that stopped the batch at this edit said, in its own words without its kind, as a page shows
-        the person why the edit was not made; blank for one that succeeded."""
+        """What the refusal that stopped the batch at this edit said, in its own words without its kind, as a page shows
+        the person why the edit was not made; blank for one that succeeded, and for a failure that is no refusal meant
+        for the person (``_meant_for_the_person``), which ``failure`` names by its kind."""
         return self._refusal
 
     @property
@@ -280,7 +288,7 @@ class NodeBatch:
             request = ToolRequest(self._call.request.chat, tool, host, self._call.request.answers_a_chat, self._call.request.from_a_view)
             answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
         except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
-            return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}", refusal=str(failure))
+            return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}", refusal=_meant_for_the_person(failure))
         edited = self._call.edited
         # Taken as the edit is made, since a later edit of the same node leaves it telling its own.
         told = edited.told_with_answer if isinstance(edited, PersistentNode) else None

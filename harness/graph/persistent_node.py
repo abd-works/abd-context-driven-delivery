@@ -1070,7 +1070,7 @@ class PersistentNode(ModelNode):
         (``child_kinds``), called name and with fields, under this node, which need hold no node yet: just before the
         child at the path before, or last when before is empty. Its lines are written in this node's file and the
         knowledge graph takes it as a read of them gives it (``child_written``); answer this node. An add the graph
-        cannot hold is refused before any line is written (*NodeNotAddable*, *NodeAdd*). A kind that declares the type
+        cannot hold is refused before any line is written (*NodeAddRefused*, *NodeAdd*). A kind that declares the type
         gets the tool, ``new_<type>`` (*DeclaredTools*)."""
         self._added = self.child_written(NodeAdd(self, kind, name, before, fields).checked())
         return self

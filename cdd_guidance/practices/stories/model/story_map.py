@@ -44,7 +44,7 @@ from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBl
 from .estimate_line import as_estimate
 from .name_facts import NameFacts, repeats_later, shared_opening
 from .node_links import NodeLinks
-from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
+from .opened_story_map import NodeNameRefused, OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
 from .shown_maps import SHOWN_MAPS
 from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from .step_terms import StepTerms, TermNotInStep
@@ -4773,25 +4773,25 @@ class StoryMap(StoryNode, FormatAdapter):
             raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
 
     def refuse_epic_named(self, name: str, holder: "StoryNode", operation: str) -> None:
-        """Refuse operation on holder, this map or one of its epics, with StoryMapEditRefused when holder already holds
-        an epic whose name gives the same path as name: the knowledge graph names an epic by its path, so a second one
-        there would be read as the first, and its stories would land under it."""
+        """Refuse operation on holder, this map or one of its epics, in plain words (*NodeNameRefused*) when name gives
+        no path, or the path of an epic holder already holds: the knowledge graph names an epic by its path, so a second
+        one there would be read as the first, and its stories would land under it."""
         kind = "an epic" if holder is self else "a sub-epic"
         if not Name(name).kebab:
-            raise StoryMapEditRefused(holder, operation, f"{kind} needs a name")
+            raise NodeNameRefused(holder, operation, f"{kind} needs a name")
         held = next((epic for epic in holder.epics if Name(epic.name).kebab == Name(name).kebab), None)
         if held is None:
             return
-        raise StoryMapEditRefused(holder, operation, f"{holder.said_name} already holds {kind} called {held.name}: the knowledge graph names an epic by its path, so a second one there would be read as the first")
+        raise NodeNameRefused(holder, operation, f"{holder.said_name} already holds {kind} called {held.name}")
 
     def refuse_increment_named(self, name: str) -> None:
-        """Refuse a new increment called name with StoryMapEditRefused when it has no name, or one whose path an
+        """Refuse a new increment called name in plain words (*NodeNameRefused*) when it gives no path, or one an
         increment of this map has already: the knowledge graph names an increment by its path, as it does an epic."""
         if not Name(name).kebab:
-            raise StoryMapEditRefused(self, "new_increment", "an increment needs a name")
+            raise NodeNameRefused(self, "new_increment", "an increment needs a name")
         held = next((increment for increment in self.increments if Name(increment.name).kebab == Name(name).kebab), None)
         if held is not None:
-            raise StoryMapEditRefused(self, "new_increment", f"{self.said_name} already holds an increment called {held.name}")
+            raise NodeNameRefused(self, "new_increment", f"{self.said_name} already holds an increment called {held.name}")
 
     def part_with(self, read_path: str) -> StoryNode:
         """The part of this map the knowledge graph held at read_path when the map was shown, the map itself for its

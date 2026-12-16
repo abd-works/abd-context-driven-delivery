@@ -88,6 +88,18 @@ class StoryMapEditRefused(Exception):
         self.reason = reason
 
 
+class NodeNameRefused(StoryMapEditRefused):
+    """A new epic or increment refused for its name, one its holder already has or none, said in the plain words the
+    person reads beside the + that asked for it, with no tool named, such as "the story map already holds an epic
+    called Sell Books" or "an increment needs a name"."""
+
+    def __init__(self, node: StoryNode, operation: str, reason: str) -> None:
+        Exception.__init__(self, reason)
+        self.node = node
+        self.operation = operation
+        self.reason = reason
+
+
 class OpenedStoryMap(OpenedSections):
     """*OpenedStoryMap* is where one story map was opened in a session (*OpenedModel*), whose knowledge graph builds the
     map the Story UI and an agent edit (``shown``). An edit is saved on the own lines of the nodes it changes, as an

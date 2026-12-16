@@ -19,7 +19,7 @@ from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
 from harness.graph.file_lines import text_at
 from harness.graph.moved_in_graph import MovedInGraph
-from harness.graph.node_add import NodeAdd, NodeNotAddable
+from harness.graph.node_add import NodeAdd, NodeAddRefused
 from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
 from harness.graph.location import Location
 from harness.graph.node_move import NodeMove
@@ -1365,14 +1365,14 @@ class BoundedContext(SectionNode, Module):
         return self
 
     def _refuse_beside(self, parent: Any, beside: list[Any], name: str) -> None:
-        """Refuse a context called name after this one, in plain words (*NodeNotAddable*): one with no name, or a name a
+        """Refuse a context called name after this one, in plain words (*NodeAddRefused*): one with no name, or a name a
         context beside it has, held by parent, the context around them or the top of the domain model."""
         called = Name(name).kebab
         taken = next((each for each in beside if called and each.local_name == called), None)
         holder = "the domain model" if parent is self._graph_node.practice.reading.in_graph.root else parent.name
         why = "it needs a name" if not called else f"{holder} already holds a bounded context called {taken.name}" if taken is not None else ""
         if why:
-            raise NodeNotAddable(self, "BoundedContext", name, why, place=f"after {self._graph_node.name}")
+            raise NodeAddRefused(self, "BoundedContext", name, why, place=f"after {self._graph_node.name}")
 
     @mcp
     @agent_tool
@@ -1380,7 +1380,7 @@ class BoundedContext(SectionNode, Module):
     def new_context_after(self, name: str, owner: str = "", description: str = "") -> BoundedContext:
         """Add a bounded context called name, kept by owner and described by description, after this one, under the
         context that holds this one when one does; answer this context. A name already held there is refused before any
-        line is written (*NodeNotAddable*)."""
+        line is written (*NodeAddRefused*)."""
         node = self._graph_node
         parent = self.persisted_on.edges.direct_parent(node)
         beside = self.persisted_on.edges.direct_children(parent)
