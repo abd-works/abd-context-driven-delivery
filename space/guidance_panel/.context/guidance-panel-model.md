@@ -413,7 +413,9 @@ The *PracticeSessionOutputClientGenerated* is the browser's PracticeSessionOutpu
 
 ## PracticeSessionOutputView
 
-The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSessionOutput holds it: its dot in its colour, which turns the practice on and off, then one RulesCollectionView for its shared rules and one for each of its fidelities' own.
+The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSessionOutput holds it: its dot in its colour, which turns the practice on and off, then on the same chip the count of its rules' violations in the session's live graph, which lists under the chip one RulesCollectionView for its shared rules and one for each of its fidelities' own (the person, 2026-12-16: "violation counts don't need practice based boxes, stick them on the practice list already there"). No box of rules stands apart from the practice list.
+
+Built (2026-12-16, card 6799abd3a896): `space/session/practices/app/practice-selection-view.tsx` draws the chip and `practice-rules-view.tsx` (*PracticeRulesView*) its count and the collections it lists, each chip wrapped together in `GuidanceSelectionView`.
 
 + PracticeSessionOutputView(practice: PracticeSessionOutputClientGenerated)
 ------
@@ -493,7 +495,7 @@ The *RulesCollectionClientGenerated* is the browser's RulesCollection, written b
 
 The *RulesCollectionView* draws one collection of rules as the RulesCollection holds it: the Rules switch, which turns the whole collection on or off, its violation count, and one RuleView for each of its rules. It composes `RulesCollectionViewGenerated` and replaces its `rules` field with the list of RuleViews. The count opens the collection's practice and fidelity's report in the right panel, beside the panes.
 
-Built (2026-12-15, card 0ef25ef78b5f): `harness/guidance/app/rules-collection-view.tsx` draws each collection as the session's guidance selection holds it (`GuidanceSelectionData.rules`), inside `GuidanceSelectionView` beside the formats, with Cross-file after the collections. Its switch and each RuleView's go through `Session.toggle_guidance` (parts `rules`, `rule` and `cross_file`), as the stage, practice and format switches do, which the session keeps in session.json (`SessionRulesChosen`); RulesCollectionClientGenerated and RuleClientGenerated are not generated yet, so moving every switch to its own object's tool is one change for all of them. The count is `RulesCollection.violation_count`, from the session's live graph.
+Built (2026-12-15, card 0ef25ef78b5f): `harness/guidance/app/rules-collection-view.tsx` draws each collection as the session's guidance selection holds it (`GuidanceSelectionData.rules`), listed under its practice's chip by the chip's count of violations (`PracticeRulesView`, 2026-12-16), with Cross-file on the panel's line after the files shown. Its switch and each RuleView's go through `Session.toggle_guidance` (parts `rules`, `rule` and `cross_file`), as the stage, practice and format switches do, which the session keeps in session.json (`SessionRulesChosen`); RulesCollectionClientGenerated and RuleClientGenerated are not generated yet, so moving every switch to its own object's tool is one change for all of them. The count is `RulesCollection.violation_count`, from the session's live graph.
 
 + RulesCollectionView(rules: RulesCollectionClientGenerated, rightPanel: RightPanel)
 ------

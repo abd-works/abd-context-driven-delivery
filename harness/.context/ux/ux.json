@@ -383,6 +383,18 @@
           "controls": [
             {
               "type": "Control",
+              "name": "Edit node",
+              "control_type": "button",
+              "label": "\u270e",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
               "name": "Node fields",
               "control_type": "form",
               "label": "Properties",
@@ -412,7 +424,20 @@
           "name": "Guidance panel",
           "area": "panel",
           "view": "guidance-page/GuidancePanelView.dc.html",
-          "controls": []
+          "controls": [
+            {
+              "type": "Control",
+              "name": "Practice violation count",
+              "control_type": "button",
+              "label": "the practice's count of violations, on its chip",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            }
+          ]
         },
         {
           "type": "Region",

@@ -55,12 +55,7 @@ body{margin:0}
 <button type="button" title="{{shown.tip}}" style="{{shown.style}}">{{shown.label}}<sup>{{shown.count}}</sup></button>
 </sc-for>
 </span>
-<span role="group" aria-label="Rules" style="display: flex; gap: 4px; margin-left: 8px">
-<sc-for list="{{rules}}" as="collection" hint-placeholder-count="2">
-<button type="button" title="{{collection.tip}}" style="{{collection.style}}">{{collection.label}}<sup>{{collection.count}}</sup></button>
-</sc-for>
-<button type="button" title="{{crossFileTip}}" style="{{crossFileStyle}}">Cross-file</button>
-</span>
+<button type="button" title="{{crossFileTip}}" style="{{crossFileStyle}} margin-left: 8px">Cross-file</button>
 </div>
 <sc-if value="{{hasGit}}" hint-placeholder-val="{{false}}">
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 12px 8px">
@@ -83,7 +78,7 @@ body{margin:0}
 <span style="flex-grow: 1"></span>
 <span style="display: flex; align-items: center; gap: 4px" aria-label="Practices">
 <sc-for list="{{practices}}" as="practice" hint-placeholder-count="5">
-<button type="button" onClick="{{practice.flip}}" onDoubleClick="{{practice.toggle}}" title="{{practice.tip}}" style="{{practice.style}}"><span style="{{practice.dotStyle}}"></span>{{practice.name}}</button>
+<button type="button" onClick="{{practice.flip}}" onDoubleClick="{{practice.toggle}}" title="{{practice.tip}}" style="{{practice.style}}"><span style="{{practice.dotStyle}}"></span>{{practice.name}}</button><button type="button" title="{{practice.countTip}}" style="{{practice.countStyle}}">{{practice.count}}</button>
 </sc-for>
 <sc-for list="{{patterns}}" as="pattern" hint-placeholder-count="2"><button type="button" onClick="{{pattern.flip}}" aria-pressed="{{pattern.on}}" title="{{pattern.tip}}" style="{{pattern.style}}">{{pattern.name}}</button></sc-for>
 <button type="button" title="Turn on the pattern kept in a folder" style="border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; color: #9B9BA8">Add folder…</button>
@@ -146,6 +141,12 @@ class Component extends DCLogic {
         mark: !s.practices[name] ? '–' : s.practiceOn[name] ? '◉' : '○',
         tip: !s.practices[name] ? 'disabled: double-click to enable' : (s.practiceOn[name] ? 'on' : 'off') + ': click to turn ' + (s.practiceOn[name] ? 'off' : 'on') + ', double-click to disable',
         dotStyle: 'display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; ' + (s.practices[name] && s.practiceOn[name] ? 'background: ' + colors[name] + ';' : 'border: 1px solid ' + (s.practices[name] ? colors[name] : BRAND.border) + ';'),
+        // the count of the practice's rule violations in the live graph, on its chip, which lists its rules under it: each
+        // fidelity's switch, count and rule switches (the person, 2026-12-16: "violation counts don't need practice based
+        // boxes, stick them on the practice list already there")
+        count: String(((ui.practiceCounts || { Stories: 2 })[name]) || 0),
+        countTip: String(((ui.practiceCounts || { Stories: 2 })[name]) || 0) + ' violations of the ' + name + ' rules: press to list them, each fidelity\'s with its switch and count',
+        countStyle: 'border: 0; background: transparent; padding: 0 3px; font-size: 11px; color: ' + (((ui.practiceCounts || { Stories: 2 })[name]) ? '#EF4444; font-weight: 600;' : BRAND.muted + ';'),
         style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? ('color: ' + BRAND.muted + '; opacity: 0.5; text-decoration: line-through;') : s.practiceOn[name] ? ('color: ' + BRAND.text + ';') : ('color: ' + BRAND.muted + ';')),
       })),
       // the patterns laid over the session's graph, beside its practices
@@ -216,13 +217,8 @@ class Component extends DCLogic {
       filesShown: [['all', 'All files', "Every file in the session's folders"], ['session', 'Session files', 'The files of the stages, practices and formats chosen'], ['changes', 'Changes', 'The files changed since the last commit']].map(([key, label, tip]) => ({
         label, tip, count: key === 'changes' ? String(ui.changeCount == null ? 0 : ui.changeCount) : '',
         style: pill((ui.filesShown || 'session') === key, BRAND.accent) + ' font-size: 11px;' })),
-      // The session's one choice of rules, which every pane reads (GuidanceSelection.rules, is_cross_file): a
-      // RulesCollectionView for each practice's shared rules and each fidelity's own, with its count of violations in the
-      // live graph, and Cross-file beside them, all off as the page opens. The File Explorer's head has no rules control.
-      rules: (ui.rules || [{ label: 'Stories', count: 0 }, { label: 'Story map', count: 2 }]).map(c => ({
-        label: c.label, count: String(c.count || 0),
-        tip: c.label + ' rules: ' + (c.on ? 'shown in every pane, press to hide them' : 'hidden, press to show them in every pane'),
-        style: pill(!!c.on, BRAND.accent) + ' font-size: 11px;' })),
+      // Cross-file, on the panel's line; each practice's rules are listed under its chip by its count (practices above).
+      // The File Explorer's head has no rules control.
       crossFileTip: "Cross-file: the rules that link files and practices, beside each file's own; the graph reads the whole working copy first, which takes far longer",
       crossFileStyle: pill(!!ui.crossFile, BRAND.accent) + ' font-size: 11px;',
       hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, BRAND.accent) + ' font-size: 11px;' })),
