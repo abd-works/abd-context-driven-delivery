@@ -112,6 +112,9 @@ class GuidancePageServer {
   // The project's windows hub (harness/windows): each pane's window with its sync, the first to join the parent, one
   // parent at most.
   windows: { window: string; kind: string; title: string; sync: string }[] = [];
+  // The kind of the page's window the hub lists the parent once it joins; null, the first window to join, as the hub
+  // makes it; an empty name, none of them, as while a window of another page drives.
+  parentKind: string | null = null;
   readonly held = new Map<string, Promise<void>>();
   readonly failing = new Map<string, string>();
 
@@ -128,12 +131,17 @@ class GuidancePageServer {
   private hub(path: string, body: Record<string, unknown>): unknown {
     const window = String(body.window ?? '');
     const kept = this.windows.find((each) => each.window === window);
-    if (path === '/windows/join' && !kept) this.windows.push({ window, kind: String(body.kind), title: String(body.title), sync: this.windows.some((each) => each.sync === 'parent') ? 'child' : 'parent' });
+    if (path === '/windows/join' && !kept) this.windows.push({ window, kind: String(body.kind), title: String(body.title), sync: this.syncOnJoining(String(body.kind)) });
     if (path === '/windows/choose-sync' && kept) {
       if (body.sync === 'parent') for (const each of this.windows) if (each.sync === 'parent') each.sync = 'child';
       kept.sync = String(body.sync);
     }
     return { version: 0, windows: this.windows.map((each) => ({ ...each })) };
+  }
+
+  private syncOnJoining(kind: string): string {
+    if (this.parentKind !== null) return kind === this.parentKind ? 'parent' : 'child';
+    return this.windows.some((each) => each.sync === 'parent') ? 'child' : 'parent';
   }
 
   private async answer(path: string, body: Record<string, unknown>, project: string | null): Promise<unknown> {
@@ -146,8 +154,12 @@ class GuidancePageServer {
     // The project's windows (harness/windows): synchronized, with no window driving, as the hub starts.
     if (path === '/windows/since') return [];
     if (path.startsWith('/windows/')) return this.hub(path, body);
+    // The pane layout keeps a pane turned on or off for the next read of the panes (PaneLayout.keep).
     const pane = /^\/pane\/(.+)\/turn-on$/.exec(path);
-    if (pane) return this.panes.find(({ kind }) => kind === pane[1]) && { ...this.panes.find(({ kind }) => kind === pane[1]), is_on: body.is_on };
+    if (pane) {
+      this.panes = this.panes.map((each) => (each.kind === pane[1] ? { ...each, is_on: Boolean(body.is_on) } : each));
+      return this.panes.find(({ kind }) => kind === pane[1]);
+    }
     // One pane is the parent at most: making one the parent makes the one before a child (PaneLayout.lead_with).
     const parent = /^\/pane\/(.+)\/make-parent$/.exec(path);
     if (parent) {
@@ -815,11 +827,16 @@ describe('the guidance panel choosing formats', () => {
   const formatPresses = () => server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body);
   const pressCode = async () => {
     await openPage();
+    // The layout marks the pane the hub lists the parent, once the page's windows have joined it.
+    await waitFor(() => expect(server.panes.filter((pane) => pane.is_parent).map((pane) => pane.kind)).toEqual(server.parentKind ? [server.parentKind] : []));
+    await waitFor(() => expect(server.calls.filter(({ path }) => path === '/windows/join').length).toBeGreaterThan(1));
     await userEvent.click(await within(panel()).findByTitle(/^code:/));
     await waitFor(() => expect(formatPresses()).toHaveLength(1));
   };
 
   beforeEach(() => {
+    // A window of another page drives, so no pane is the parent until a test makes one so, as the hub lists it.
+    server.parentKind = '';
     for (const each of Object.values(server.selections)) {
       each.formats = [
         { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true, is_master: true },
@@ -862,13 +879,13 @@ describe('the guidance panel choosing formats', () => {
   });
 
   it('should choose a format beside the others while the File Explorer is the parent', async () => {
-    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'file-explorer' }));
+    server.parentKind = 'file-explorer';
     await pressCode();
     expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: false }]);
   });
 
   it('should choose a format alone while the Knowledge Graph app is the parent', async () => {
-    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
+    server.parentKind = 'knowledge-graph';
     await pressCode();
     expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]);
   });
@@ -950,6 +967,33 @@ describe("each pane's header", () => {
     await turnSync('Knowledge Graph', 'Parent');
     await turnSync('Knowledge Graph', 'Child');
     await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/make-parent')).map(({ path, body }) => [path, body]).at(-1)).toEqual(['/pane/knowledge-graph/make-parent', { is_parent: false }]));
+  });
+
+  // From the review of card 36356da691fc: the hub hands the parent on when a parent window closes, and the pane marked
+  // Parent must be the window the others follow, so the hub's answer alone sets the layout's parent.
+  it('should mark the pane the hub handed the parent to as the parent', async () => {
+    await openPage();
+    for (const title of PANE_TITLES) await syncToggle(title);
+    server.windows = server.windows.map((each) => ({ ...each, sync: each.kind === 'file-explorer' ? 'parent' : 'child' }));
+    await waitFor(() => expect(server.panes.filter((pane) => pane.is_parent).map((pane) => pane.kind)).toEqual(['file-explorer']), { timeout: 3_000 });
+  });
+
+  it('should leave the layout to the hub when a toggle is pressed, asking only the hub', async () => {
+    await openPage();
+    for (const title of PANE_TITLES) await syncToggle(title);
+    await waitFor(() => expect(server.panes.find((pane) => pane.kind === 'knowledge-graph')?.is_parent).toBe(true));
+    const before = server.calls.filter(({ path }) => path.endsWith('/make-parent')).length;
+    await userEvent.click(await syncToggle('Node Editor'));
+    await waitFor(async () => expect((await syncToggle('Node Editor')).textContent).toBe('Off'));
+    expect(server.calls.filter(({ path }) => path.endsWith('/make-parent')).length).toBe(before);
+  });
+
+  it('should keep the windows of panes that are off out of the hub, so none of them can become the parent', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_on: pane.kind === 'knowledge-graph' || pane.kind === 'file-explorer' }));
+    await openPage();
+    await syncToggle('Knowledge Graph');
+    await syncToggle('File Explorer');
+    expect(server.windows.map((each) => each.kind).sort()).toEqual(['file-explorer', 'knowledge-graph']);
   });
 
   // The person, 2026-12-16, of the actions floating in dark boxes over the headers: "are u druk or unfiniehed". The

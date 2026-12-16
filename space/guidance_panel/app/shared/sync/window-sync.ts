@@ -41,6 +41,7 @@ export class WindowSync {
   private last: WindowsData | null = null;
   private hasJoined = false;
   private isStarted = false;
+  private isAnswering = true;
   private readonly listeners = new Set<() => void>();
   private readonly followers = { selection: [] as Follower<SyncedSelection>[] };
 
@@ -63,6 +64,12 @@ export class WindowSync {
   // How this window is synchronized, as the hub last answered; null until the hub lists it.
   get sync(): WindowSyncChoice | null {
     return this.syncOf(this.id);
+  }
+
+  // Whether the hub answered the last ask: while it does not, as while the cdd server restarts, the window shows how it
+  // was synchronized last and offers no change.
+  get isReachable(): boolean {
+    return this.isAnswering;
   }
 
   // Whether a person turned this window off, so it neither drives nor follows: a Content Viewer or Node Editor off keeps
@@ -143,11 +150,28 @@ export class WindowSync {
   }
 
   private async answered(asked: Promise<WindowsClientGenerated | null>): Promise<WindowsData | null> {
-    const answer = await asked;
+    let answer: WindowsClientGenerated | null;
+    try {
+      answer = await asked;
+    } catch (cause) {
+      this.answering(false);
+      throw cause;
+    }
     if (!answer) return null;
     this.last = answer.toJSON();
-    for (const listener of this.listeners) listener();
+    this.isAnswering = true;
+    this.changed();
     return this.last;
+  }
+
+  private answering(isAnswering: boolean): void {
+    if (this.isAnswering === isAnswering) return;
+    this.isAnswering = isAnswering;
+    this.changed();
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) listener();
   }
 
   private say(topic: string, payload: unknown): void {

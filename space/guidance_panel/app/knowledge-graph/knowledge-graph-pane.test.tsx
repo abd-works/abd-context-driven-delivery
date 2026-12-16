@@ -1733,7 +1733,7 @@ describe('a Stories node in the Knowledge Graph', () => {
     const user = userEvent.setup();
     answerStoriesToEdit();
     await openStories(user);
-    expect([screen.getByTestId('node-editor').textContent, screen.getByTestId('node-editor').querySelectorAll('input, textarea, select').length]).toEqual(['Choose a node in any pane, or press Edit on one, to edit it here.', 0]);
+    expect([screen.getByTestId('node-editor').querySelector('.node-editor-note')?.textContent, screen.getByTestId('node-editor').querySelectorAll('input, textarea, select').length]).toEqual(['Choose a node in any pane, or press Edit on one, to edit it here.', 0]);
   });
 
   it('should draw no editor above the tree of the Knowledge Graph', async () => {

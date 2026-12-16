@@ -1,4 +1,4 @@
-import { useMemo, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, type KeyboardEvent } from 'react'
 
 import type { FilesPage } from '../shared/files/files-page'
 import { isDrawio, isWhiteboard } from '../shared/files/files-paths'
@@ -19,6 +19,8 @@ const FOLD_ALL = 'editor.foldAll'
 // else. What went wrong shows in the page's failure pane (FailuresPaneView), never here.
 export function ContentViewerPane({ page }: { page: FilesPage }) {
   const chords = useMemo(() => new ChordPresses(), [])
+  // The Content Viewer's window joins the others while this pane shows, and leaves once it is turned off.
+  useEffect(() => page.viewerSync.start(), [page])
   // Fold All's key, Ctrl+M Ctrl+0 as Cursor binds it, opens and closes the callouts of the pages drawn rendered (the
   // person, 2026-12-16: "ctrl m + 0 no longer toggling expand and collapse callouts"); in a source view Monaco folds.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

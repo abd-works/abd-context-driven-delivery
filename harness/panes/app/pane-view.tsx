@@ -5,11 +5,11 @@ import type { PaneData } from '@cdd/harness/panes/pane'
 import { PaneHeadContext } from './pane-actions'
 
 // One pane: its title, then the actions the UI it shows puts beside it (PaneActions), its Parent, Child and Off toggle
-// first, and the button that turns it off, above the UI. The pane's toggle makes it the parent the others follow, or
-// a parent no longer, through onMakeParent.
+// first, and the button that turns it off, above the UI. The UI marks the pane the parent the others follow, or a
+// parent no longer, through onMakeParent, as the windows hub lists its window.
 export function PaneView({ pane, onMakeParent, onTurnOff, children }: { pane: PaneData; onMakeParent: (isParent: boolean) => void; onTurnOff: () => void; children: ReactNode }) {
   const [actions, setActions] = useState<HTMLElement | null>(null)
-  const head = useMemo(() => ({ actions, makeParent: onMakeParent }), [actions, onMakeParent])
+  const head = useMemo(() => ({ actions, isParent: pane.is_parent, makeParent: onMakeParent }), [actions, pane.is_parent, onMakeParent])
   return (
     <section className="pane" aria-label={pane.title}>
       <header className="pane-head">

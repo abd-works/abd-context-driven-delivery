@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { ChosenNodes } from '../shared/files/chosen-nodes';
 import type { WindowSync } from '../shared/sync/window-sync';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
@@ -16,6 +16,8 @@ const CHOOSE_ONE = 'Choose a node in any pane, or press Edit on one, to edit it 
 // has every tree read its nodes again (ChosenNodes.changedByEdit).
 export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: WindowSync }) {
   useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state);
+  // The Node Editor's window joins the others while this pane shows, and leaves once it is turned off.
+  useEffect(() => sync.start(), [sync]);
   const { edited } = nodes;
   return (
     <section className="node-editor-pane" data-testid="node-editor" aria-label="Node Editor">

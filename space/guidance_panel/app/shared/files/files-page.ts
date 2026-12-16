@@ -142,13 +142,14 @@ export class FilesPage {
   }
 
   // Joins the project's windows and follows the one driving this page: a selection shows the nodes it names, or opens the
-  // first file it names.
+  // first file it names. The Content Viewer's and the Node Editor's windows join from their panes, only while each pane
+  // shows, so a pane turned off never takes the parent nobody sees (ContentViewerPane, NodeEditorPane).
   private followWindows(): () => void {
     const stopSelection = this.sync.onSelection((selection, window) => (isPaneOfThisPage(window) ? undefined : this.followSelection(selection)))
-    const leaving = [this.sync.start(), this.viewerSync.start(), this.editorSync.start()]
+    const leave = this.sync.start()
     return () => {
       stopSelection()
-      for (const leave of leaving) leave()
+      leave()
     }
   }
 

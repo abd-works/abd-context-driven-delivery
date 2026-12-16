@@ -1,7 +1,9 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CddApi } from '@cdd/cdd-shared';
+import { PaneHeadContext } from '@panes-app/pane-actions';
 
 import { WindowSync } from './window-sync';
 import { WindowSyncBar } from './WindowSyncBar';
@@ -13,8 +15,10 @@ const THIS_WINDOW = 'knowledge-graph-1';
 class FakeHub implements CddApi {
   syncs: Record<string, string> = { [THIS_WINDOW]: 'parent', 'file-explorer-1': 'child' };
   chosen: Record<string, unknown>[] = [];
+  isDown = false;
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+    if (this.isDown) throw new Error('The cdd server is not connected');
     if (path === '/windows/since') return [] as Result;
     if (path === '/windows/choose-sync') {
       this.chosen.push(body);
@@ -26,14 +30,31 @@ class FakeHub implements CddApi {
   }
 }
 
+// The pane the bar sits in, as PaneView gives it: whether the page's layout marks it the parent, and each time the bar
+// made it the parent or a parent no longer (pane.make_parent).
+function InPane({ made, children }: { made: boolean[]; children: ReactNode }) {
+  const [isParent, setIsParent] = useState(false);
+  const makeParent = (parent: boolean) => {
+    made.push(parent);
+    setIsParent(parent);
+  };
+  return <PaneHeadContext.Provider value={{ actions: null, isParent, makeParent }}>{children}</PaneHeadContext.Provider>;
+}
+
 describe('the window sync bar', () => {
   let hub: FakeHub;
   let sync: WindowSync;
+  let made: boolean[];
 
   beforeEach(async () => {
     hub = new FakeHub();
+    made = [];
     sync = new WindowSync(hub, 'knowledge-graph', 'Knowledge Graph', () => undefined, THIS_WINDOW);
-    render(<WindowSyncBar sync={sync} />);
+    render(
+      <InPane made={made}>
+        <WindowSyncBar sync={sync} />
+      </InPane>,
+    );
     await act(() => sync.followNow());
   });
 
@@ -56,6 +77,48 @@ describe('the window sync bar', () => {
     expect([screen.queryAllByRole('checkbox').length, screen.queryAllByRole('combobox').length]).toEqual([0, 0]);
   });
 
+  // From the review of card 36356da691fc: the hub's answer alone says which pane is the parent, so the pane marked
+  // Parent is always the window the others follow, a hand-over the hub made included.
+  it("should mark its pane the parent once the hub lists this window the parent", () => {
+    expect(made).toEqual([true]);
+  });
+
+  describe('with the parent handed to another window by the hub', () => {
+    beforeEach(async () => {
+      hub.syncs = { [THIS_WINDOW]: 'child', 'file-explorer-1': 'parent' };
+      await act(() => sync.followNow());
+    });
+
+    it('should mark its pane a parent no longer', () => {
+      expect(made).toEqual([true, false]);
+    });
+
+    it('should show this window following the parent', () => {
+      expect(toggle().textContent).toBe('Child');
+    });
+  });
+
+  describe('with the hub not reached', () => {
+    beforeEach(async () => {
+      hub.isDown = true;
+      await act(() => sync.followNow().catch(() => undefined));
+    });
+
+    it('should still show how this window was synchronized last', () => {
+      expect(toggle().textContent).toBe('Parent');
+    });
+
+    it('should draw the toggle disabled', () => {
+      expect((toggle() as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('should draw it enabled again once the hub answers', async () => {
+      hub.isDown = false;
+      await act(() => sync.followNow());
+      expect((toggle() as HTMLButtonElement).disabled).toBe(false);
+    });
+  });
+
   describe('with the toggle pressed once', () => {
     beforeEach(async () => {
       await userEvent.setup().click(toggle());
@@ -71,6 +134,10 @@ describe('the window sync bar', () => {
 
     it('should no longer drive the others', () => {
       expect(sync.drives(THIS_WINDOW)).toBe(false);
+    });
+
+    it("should mark its pane a parent no longer from the hub's answer", () => {
+      expect(made).toEqual([true, false]);
     });
   });
 
@@ -93,5 +160,19 @@ describe('the window sync bar', () => {
       await userEvent.setup().click(toggle());
       expect(toggle().textContent).toBe('Parent');
     });
+  });
+});
+
+describe('the window sync bar of a window the hub never answered', () => {
+  afterEach(cleanup);
+
+  it('should draw the toggle disabled, saying the windows cannot be reached', async () => {
+    const hub = new FakeHub();
+    hub.isDown = true;
+    const sync = new WindowSync(hub, 'knowledge-graph', 'Knowledge Graph', () => undefined, THIS_WINDOW);
+    render(<WindowSyncBar sync={sync} />);
+    await act(() => sync.followNow().catch(() => undefined));
+    const toggle = screen.getByRole('button', { name: /^Sync this window/ }) as HTMLButtonElement;
+    expect([toggle.disabled, toggle.title]).toEqual([true, 'The other windows cannot be reached']);
   });
 });
