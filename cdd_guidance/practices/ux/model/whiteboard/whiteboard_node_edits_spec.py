@@ -13,6 +13,7 @@ from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap
 from cdd_guidance.practices.ux.ux import Ux
 from harness.graph.change_log import NodeChange
+from harness.graph.links_to_moved import LinksToMoved
 from harness.graph.rule_fixture import RuleFixture
 from harness.whiteboard import Whiteboard
 
@@ -93,8 +94,12 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
         with before.all:
             self.map = _DrawnMap()
             screen = self.map.node("Screen", "Cart")
+            # The transition's interaction is led to the screen's new path by its own relink, as the rename tool leads it.
+            links = LinksToMoved(screen)
+            held = links.held
             change = self.map.kept(screen, "rename", {"name": "Basket"})
             inspect.unwrap(Screen.rename)(screen, "Basket")
+            links.led_on(held, change)
             self.written = self.map.drawn(screen, change)
 
         with it("should be drawn"):
