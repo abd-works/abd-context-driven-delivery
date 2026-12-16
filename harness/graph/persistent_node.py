@@ -782,6 +782,12 @@ class PersistentNode(ModelNode):
         return {**self.editable_links, **self.links_written_elsewhere, **self._links_schema_writes}
 
     @property
+    def linked_relations(self) -> Mapping[str, WrittenLinks]:
+        """The relations of ``link_fields`` its own ``link`` and ``relink`` tools put links of in: all but those whose
+        links another tool puts in (``WrittenLinks.put_in_by``), such as an interaction's When→Then pair."""
+        return {relation: links for relation, links in self.link_fields.items() if relation not in self.links_written_elsewhere and not links.put_in_by}
+
+    @property
     def _links_schema_writes(self) -> dict[str, WrittenLinks]:
         """Each relation the ``written:`` block of its type's schema, or of a type its ``is:`` chain reaches, says how its
         files write (``PracticeSchema.written_links``), with that writer; none for a node no practice of the graph

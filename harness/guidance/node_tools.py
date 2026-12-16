@@ -9,6 +9,7 @@ from harness.annotations.name import Name
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
+    from harness.guidance.schema import Schema
 
 # The format a node tool writes a model file in: the story map and each scenarios file are markdown, while a drawing
 # or a story test's code is written by a render or by hand.
@@ -25,6 +26,17 @@ def published_tool(node_class: type, tool: str) -> str:
     return f"{Name(getattr(toolset, 'domain_slug', None) or toolset.__name__).kebab}.{tool}"
 
 
+def edited_types(node_class: type) -> tuple[str, ...]:
+    """The schema keys of the types node_class's tools edit as its own: those it names (``schema_types``), such as
+    ``class`` for ``OoadClass``, else its own name and each of its base classes', camel cased, such as ``story`` and
+    ``storyNode`` for ``Story``."""
+    named = getattr(node_class, "schema_types", None)
+    if named is not None:
+        return tuple(named)
+    names = [getattr(node_class, "domain_slug", None) or "", *(base.__name__ for base in node_class.__mro__)]
+    return tuple(dict.fromkeys(Name(name).camel for name in names if name))
+
+
 class PracticeNodeTools:
     """The ``@agent_tool`` operations of the ``@agent_toolset`` node classes whose ``practice_class`` is one practice, as
     ``StoryNode.practice_class = Stories`` ties the Stories node toolsets to Stories. They are read from the annotations,
@@ -33,6 +45,11 @@ class PracticeNodeTools:
 
     def __init__(self, practice: PracticeGuidance) -> None:
         self._practice = practice
+
+    @property
+    def schema(self) -> Schema:
+        """The practice's schema, which says how its node classes' types are written."""
+        return self._practice.schema
 
     def of_fidelity(self, fidelity: str) -> list[str]:
         """The published name of each node tool that changes a node type fidelity creates, such as ``epic.new_story``
@@ -83,14 +100,8 @@ class PracticeNodeTools:
         return ""
 
     def edited_types(self, node_class: type) -> tuple[str, ...]:
-        """The schema keys of the types node_class's tools edit as its own: those it names (``schema_types``), such as
-        ``class`` for ``OoadClass``, else its own name and each of its base classes', camel cased, such as ``story`` and
-        ``storyNode`` for ``Story``."""
-        named = getattr(node_class, "schema_types", None)
-        if named is not None:
-            return tuple(named)
-        names = [getattr(node_class, "domain_slug", None) or "", *(base.__name__ for base in node_class.__mro__)]
-        return tuple(dict.fromkeys(Name(name).camel for name in names if name))
+        """The schema keys of the types node_class's tools edit as its own (``edited_types``)."""
+        return edited_types(node_class)
 
     def toolset_classes(self) -> list[type]:
         """Every node class of the practice annotated ``@agent_toolset``, in the order they are declared."""

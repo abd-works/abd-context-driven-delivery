@@ -69,11 +69,11 @@ class LinkText:
 
 class RelationNotEditable(NotEditable):
     """A link edit names a relation this kind of node does not write as links: one the graph works out from the source,
-    or one it has no tool for yet; or it puts in a link another of its tools writes (``links_written_elsewhere``), which
+    or one it has no tool for yet; or it puts in a link another of its tools writes (``WrittenLinks.put_in_by``), which
     an edit may only take out; the refusal says which, so the caller knows what to call."""
 
     part = "relation"
-    parts_named_in = "editable_links"
+    parts_named_in = "linked_relations"
 
 
 class LinkNotHeld(ValueError):
@@ -126,6 +126,10 @@ class WrittenLinks:
         self.relation = relation
         self.fact = fact
         self.back = back
+
+    # The tool that puts its links in, when another than the node's own ``link`` and ``relink`` does, such as a screen's
+    # set_interaction_pair for an interaction's When→Then pair: its link edits may only take them out.
+    put_in_by = ""
 
     def held_by(self, node: PersistentNode) -> list[str]:
         """Each link of the relation node's source writes, as the knowledge graph holds it."""
@@ -346,7 +350,7 @@ class LinkEdit:
         the node's type no link of it (*LinkNotWritable*), it writes no
         link the edit takes out (*LinkNotHeld*), it writes several the edit could mean (*SeveralLinksHeld*), it leaves the node with none of a relation the schema requires
         (*LinkRequired*), or the one it puts in leads where the relation cannot (*LinkNotWritable*)."""
-        if self._relation not in self._node.link_fields or (self._put_in.path and self._relation not in self._node.editable_links):
+        if self._relation not in self._node.link_fields or (self._put_in.path and self._relation not in self._node.linked_relations):
             raise RelationNotEditable(self._node, self._relation)
         if why := self._refused_of_type():
             raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, why)

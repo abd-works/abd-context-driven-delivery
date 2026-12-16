@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from functools import cached_property
 from typing import TYPE_CHECKING
 
+from harness.graph.node_links import WrittenLinks, links_written_as
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.graph.schema_edges import SchemaKey
 
@@ -111,7 +112,14 @@ class DeclaredLinks:
     @cached_property
     def _backs_written(self) -> frozenset[str]:
         """Every relation a writer of any practice's kinds records back on the node it links to."""
-        return frozenset(links.back for practice in self._practices for kind in _kinds_of(practice) for links in _writers_of(kind).values() if links.back)
+        kinds = (links for practice in self._practices for kind in _kinds_of(practice) for links in _writers_of(kind).values())
+        return frozenset(links.back for links in (*kinds, *self._schema_writers) if links.back)
+
+    @property
+    def _schema_writers(self) -> list[WrittenLinks]:
+        """The writer of each relationship the ``written:`` blocks of any practice's schema name."""
+        return [links_written_as(relation, written, practice.reading.writers_named)
+                for practice in self._practices for kind in practice.schema.types.values() for relation, written in kind.written.items()]
 
     def _family(self, practice: PracticeGuidance, key: str) -> set[str]:
         """key, each type its ``is:`` chain names in practice, and each type whose chain reaches key: a link to a When is

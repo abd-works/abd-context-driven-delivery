@@ -3,8 +3,10 @@ under it and the kinds it moves under, with no tool written by hand (card beaf06
 
 import inspect
 
-from expects import be, contain, equal, expect, have_keys
+from expects import be, contain, equal, expect, have_key, have_keys
 from mamba import before, context, description, it
+
+from cdd_guidance.practices.bdd.model.nodes import Description, Observation
 
 from harness.agent_tools.agent_tools import ToolsetMembers
 from harness.agent_tools.parameter_schema import ParameterSchema
@@ -94,6 +96,17 @@ with description("a kind of persistent node that declares what is edited of it")
 
         with it("should name the kind of node it moves among and the kind that holds them"):
             expect(Shelf.move_before.__doc__).to(contain("just before other, a shelf of the same bookcase"))
+
+
+with description("a kind of persistent node whose links its practice's schema declares"):
+    with it("should declare no links of its own"):
+        expect(vars(Description)).not_to(have_key("editable_links"))
+
+    with it("should have a tool to link, unlink and relink each"):
+        expect({"link", "unlink", "relink"} - ToolsetMembers.of(Observation).tool_names).to(equal(set()))
+
+    with it("should name the relation its type's written block declares"):
+        expect(Description.link.__doc__).to(contain("by relation, one of alignsWith"))
 
 
 with description("a kind of persistent node that declares nothing edited"):

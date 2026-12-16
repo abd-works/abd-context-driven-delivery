@@ -35,7 +35,7 @@ from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.source_code import ClassReference, ScriptImports
 from cdd_guidance.practices.source_code.test_files import TestFileName
 from cdd_guidance.practices.stories.stories import Stories
-from cdd_guidance.practices.bdd.model.block_links import ALIGNS_WITH, BLOCK_LINKS
+from cdd_guidance.practices.bdd.model.block_links import ALIGNS_WITH, BLOCK_LINKS, BlockLinks, ClassLinks
 from cdd_guidance.practices.bdd.model.realization import RealizationSpec
 from cdd_guidance.practices.bdd.model.spec_source import is_bdd_realization
 from cdd_guidance.practices.bdd.model.specs_named_in_text import spec_names_in
@@ -91,6 +91,9 @@ class BddNodeTypes(PracticeNodeTypes):
 class BddGraphReading(HoldsProjectTestCode, PracticeReading):
     """How BDD takes part in the graph: it reads each spec file's describe tree, after Clean Engineering's code and the
     stories, then links each observation to the code it drives, and each block to the nodes its links name."""
+
+    # The writers the BDD schema's ``written:`` blocks name, for a block's links on the lines under its opening line.
+    link_writers = (ClassLinks, BlockLinks)
 
     reads_after = (CleanEngineering, Stories)
     # Read again only because Clean Engineering was, it follows the calls between its nodes from what each observation

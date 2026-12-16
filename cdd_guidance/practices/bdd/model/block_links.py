@@ -9,6 +9,7 @@ import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
+from harness.annotations.name import Name
 from harness.graph.node_links import LinkText, WrittenLinks
 
 if TYPE_CHECKING:
@@ -21,13 +22,14 @@ _COMMENT = r"(?:(?:#|//)\s*)?"
 
 
 class BlockLinks(WrittenLinks):
-    """*BlockLinks* is how a kind of block writes its links of relation: each on a line of its own that says words and
-    the link, kept in the fact the block's reader gives them."""
+    """*BlockLinks* is how a kind of block writes its links of relation: each on a line of its own that says the
+    relation's words, such as ``aligns with`` for ``alignsWith``, and the link, kept in the fact the block's reader gives
+    them. The BDD schema's ``written:`` blocks name it for each relation (``BddGraphReading.link_writers``)."""
 
-    def __init__(self, relation: str, fact: str, words: str) -> None:
+    def __init__(self, relation: str, fact: str) -> None:
         super().__init__(relation, fact)
-        self.words = words
-        self._line = re.compile(rf"^\s*{_COMMENT}{words}:\s*(\[[^\]]+\]\(#[^)\s#]+\))\s*$")
+        self.words = Name(relation).kebab.replace("-", " ")
+        self._line = re.compile(rf"^\s*{_COMMENT}{self.words}:\s*(\[[^\]]+\]\(#[^)\s#]+\))\s*$")
 
     def line_of(self, link: str) -> str:
         """The line link is written on, with no comment sign."""
@@ -74,8 +76,9 @@ class ClassLinks(BlockLinks):
             node._graph_node.practice.reading.align_by_name(node._graph_node)
 
 
-ALIGNS_WITH = ClassLinks("alignsWith", "class_links", "aligns with")
-SPECIFIES = BlockLinks("specifies", "scenario_links", "specifies")
+# How a spec's readers read each relation, as the BDD schema's written: blocks write it.
+ALIGNS_WITH = ClassLinks("alignsWith", "class_links")
+SPECIFIES = BlockLinks("specifies", "scenario_links")
 BLOCK_LINKS = (ALIGNS_WITH, SPECIFIES)
 
 

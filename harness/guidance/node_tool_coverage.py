@@ -3,8 +3,9 @@ tool makes (*NodeToolCoverage*), as each node class answers for the types it edi
 from __future__ import annotations
 
 import copy
+import re
 from collections import ChainMap
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from functools import cached_property
 from typing import TYPE_CHECKING
 
@@ -31,6 +32,8 @@ _SETTING_VERBS = ("set_", "edit_", "change_")
 _ADDING_VERBS = ("new_", "add_")
 # The tool that edits any fact of a kind's ``editable_fields``.
 _EDIT_FIELD = "edit_field"
+# The field a ``written:`` line names, alone or in the brackets of its writer.
+_WRITTEN_FIELD = re.compile(r"^(?:[A-Z]\w*\()?(\w*)\)?$")
 # The tool that makes each edit of a link of a kind's ``editable_links``.
 _LINK_TOOLS = {ADDED: "link", CHANGED: "relink", REMOVED: "unlink"}
 
@@ -46,7 +49,7 @@ class KindTools:
         self.part_types = tuple(getattr(node_class, "part_types", ()))
         self._tools = frozenset(tools.tools_of(node_class))
         self._fields = getattr(node_class, "editable_fields", {})
-        self._links = tuple(getattr(node_class, "editable_links", {}).values())
+        self._links = {**_written_facts(tools.schema.types, self.own_types), **{links.relation: links.fact for links in getattr(node_class, "editable_links", {}).values()}}
         self._named: ChainMap[str, str] = self._marks_of(node_class, "fact_tools")
         self._left: ChainMap[str, str] = self._marks_of(node_class, "facts_not_edited")
 
@@ -83,7 +86,7 @@ class KindTools:
         holds them too."""
         if self.tool_changing(key, fact):
             return True
-        holds_links = key in self.own_types and not self.tool_named(key, fact) and any(fact == links.fact for links in self._links)
+        holds_links = key in self.own_types and not self.tool_named(key, fact) and fact in self._links.values()
         return holds_links and self._tools.issuperset(_LINK_TOOLS.values())
 
     def tool_changing(self, key: str, fact: str) -> str:
@@ -109,7 +112,7 @@ class KindTools:
         """Which of adding, changing and removing a link of relation no tool makes."""
         named = self.tool_named(key, relation)
         if not named:
-            if key in self.own_types and any(relation == links.relation for links in self._links):
+            if key in self.own_types and relation in self._links:
                 return [edit for edit, tool in _LINK_TOOLS.items() if tool not in self._tools]
             return [] if self.changes(key, relation) else list(_LINK_TOOLS)
         if not self._has(named):
@@ -135,6 +138,21 @@ class KindTools:
     def removes(self, key: str, names: Iterable[str]) -> bool:
         """Whether a tool removes a node of the type key: ``remove``, or ``remove_member`` for a part called a member."""
         return "remove" in self._tools if key in self.own_types else any(f"remove_{name}" in self._tools for name in names)
+
+
+def _written_facts(types: Mapping[str, SchemaType], keys: Iterable[str]) -> dict[str, str]:
+    """Each relationship the ``written:`` blocks of the types keys name, and of each type their ``is:`` chains reach,
+    say how the files write as links, with the fact that holds them: the field a line names, alone or in its writer's
+    brackets (``DomainTermLinks(domain_terms)``)."""
+    found: dict[str, str] = {}
+    for key in keys:
+        seen: set[str] = set()
+        while key in types and key not in seen:
+            seen.add(key)
+            for relation, written in types[key].written.items():
+                found.setdefault(relation, _WRITTEN_FIELD.match(written).group(1))
+            key = types[key].supertype
+    return found
 
 
 class NodeToolCoverage:
