@@ -1,0 +1,263 @@
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests").parent))
+
+from expects import be_below, contain, equal, expect
+
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import DRAWIO, EPIC, FILES, MAP, ONE_BOOK, OTHER_STORY, SCENARIOS, SESSION, STORY, TOOLSETS
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.chat_pointer import ChatPointer
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.graph.refused_writes_spec_support import writes_refused
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
+from harness.installation.data_class import data_of
+from harness.mcp.mcp_server import McpHost, ProjectToolsets
+from space.session.spec_support.throwaway_project import ThrowawayProject
+from story_test import and_, background, but_, given, scenario, story, then, when
+
+# The Knowledge Graph app's edits are proven in node-graph-view.test.tsx: each entry calls its node's generated client,
+# whose route makes the node tool's call. The steps here make those calls as the app's server makes them, for the chat
+# that opened the page, on the Bookshop the Stories practice's own edit specs share (edited_bookshop.py), its story map
+# active in markdown and drawio. Every pane reads what these answer: the Knowledge Graph's tree reads session.graph_trees
+# and session.graph_branch, the Story Editor reads story-map.show every two seconds.
+
+FILL_CART = f"{EPIC}/fill-cart"
+CHECK_OUT = f"{EPIC}/check-out"
+SESSION_NAME = "shop"
+CHAT = "knowledge-graph-chat"
+# The longest an edit and the tree read after it may take, as the scenario's Then sets it.
+SHOWN_WITHIN_SECONDS = 1.0
+# The steps of the scenario Add one book as the tree draws them, each after its keyword.
+ONE_BOOK_STEPS = ["given the **Customer** has an empty Cart", "when the Customer adds Tiny Tales", "then the Cart total is 5"]
+
+
+class _ChatSentTo:
+    """The chat that opened the page, faked where the session reaches it (Chat.load): each message it is sent, kept."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict] = []
+
+    def send(self, kind: str, text: str) -> None:
+        self.sent.append({"kind": kind, **json.loads(text)})
+
+
+class KnowledgeGraphPage:
+    """The Bookshop served by the cdd server's toolsets, as the Knowledge Graph app's server reaches it, with its session
+    open, the story map active in markdown and drawio, and the story map read once, as a page shows it before an edit."""
+
+    def __init__(self) -> None:
+        self.root = ThrowawayProject().root
+        (self.root / ".git").mkdir()
+        for file, text in {SESSION: json.dumps({"name": SESSION_NAME}), **FILES}.items():
+            (self.root / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / file).write_text(text, encoding="utf-8")
+        server = ProjectToolsets(project=self.root)
+        server.start([ToolsetReference.parsed(text) for text in (*TOOLSETS, "space.session.session:Session")])
+        self._host = McpHost(server)
+        self.chat = _ChatSentTo()
+        self.refused = ""
+        self.answer: dict = {}
+        self._chat_reached = patch("space.session.session_graph.Chat.load", return_value=self.chat)
+        self._chat_reached.start()
+        self.answered("sessions.switch", name=SESSION_NAME, create=True)
+        for format in ("markdown", "drawio"):
+            self.answered("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity="story_map", format=format, is_chosen=True)
+        self.story_editor()
+        self.tree()
+
+    def leave(self) -> None:
+        self._chat_reached.stop()
+
+    def answered(self, tool: str, **arguments: object):
+        """What the cdd server answers tool for the chat as a view calls it, its writes after the answer made."""
+        call = ToolCall(arguments, self.root, ToolRequest(ChatPointer(CHAT), tool, self._host, answers_a_chat=True, from_a_view=True))
+        answer = self._host.answer_for_chat(call, None)
+        WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
+        return json.loads(json.dumps(answer, default=data_of))
+
+    def edited(self, tool: str, read_path: str, file: str = MAP, **arguments: object):
+        """An edit an entry of the tree makes through its node's generated client, and the tree read again after it, as
+        the app reads it once the edit answers; the seconds both took. A refusal is kept (refused), as the page shows it.
+        """
+        started = time.perf_counter()
+        try:
+            self.answer = self.answered(tool, file=file, read_path=read_path, **arguments)
+        except Exception as refused:  # noqa: BLE001 - the page shows any refusal (failures.failWith), so the steps read it
+            self.refused = f"{type(refused).__name__}: {refused}"
+        self.shown = self.tree()
+        self.seconds = time.perf_counter() - started
+        return self.answer
+
+    def tree(self) -> list[tuple[str, ...]]:
+        """Every entry of the Stories tree the Knowledge Graph app draws of the story map and the scenarios file, each
+        opened, by the names from its root down to it, in the order drawn."""
+        paths = [MAP, SCENARIOS]
+        trees = self.answered("session.graph_trees", session=SESSION_NAME, paths=paths, node_filter={"practices": ["stories"]})["trees"]
+        shown, closed = [], [(entry, ()) for entry in trees]
+        while closed:
+            entry, above = closed.pop(0)
+            if entry["children_left_out"]:
+                entry = self.answered("session.graph_branch", session=SESSION_NAME, node_id=entry["node"]["node_id"], paths=paths, node_filter={"practices": ["stories"]})
+            named = (*above, entry["node"]["name"])
+            shown.append(named)
+            closed[0:0] = [(child, named) for child in entry["children"]]
+        return shown
+
+    def under(self, name: str) -> list[str]:
+        """The names of the entries the tree, read after the last edit, draws right under the entry called name."""
+        return [shown[-1] for shown in self.shown if len(shown) > 1 and shown[-2] == name]
+
+    def names(self) -> list[str]:
+        """The name of every entry the tree, read after the last edit, draws."""
+        return [shown[-1] for shown in self.shown]
+
+    def story_editor(self) -> str:
+        """What the Story Editor reads of the story map, as it reads it every two seconds."""
+        return json.dumps(self.answered("story-map.show", file=MAP))
+
+    def text(self, file: str) -> str:
+        return (self.root / file).read_text(encoding="utf-8")
+
+    def edited_by_hand(self, file: str, old: str, new: str) -> None:
+        """file with old replaced by new, as another editor saves it."""
+        (self.root / file).write_text(self.text(file).replace(old, new), encoding="utf-8")
+
+# Epic: Edit Nodes In Practice Windows
+# Orders: 0.9.3.1
+
+# Story: Edit Node In Practice Explorer
+# Actor: Person
+# ^ ---
+# ^ fidelity: [specification]
+# ^ artifact: [story-scenarios]
+# ^ format: md
+# ^ section: body
+# ^ ---
+# | The base edits every node of every practice shares, made on the node's entry in a pane's hierarchy: rename in place, move before a sibling, move under another parent, and remove.
+# |
+# | ### Domain terms
+# |
+# | - [model node](../../../harness/graph/.context/graph-model.md#modelnode--node): the base edits every practice node shares: rename, change a field, delete, move before, add under.
+# | - [pane](../../../harness/panes/.context/panes-model.md#pane): one UI under the guidance panel, such as the Knowledge Graph Explorer or the Story Editor; every pane reads its trees again when the session changes.
+# | - change log: the record each base edit is appended to before the node changes and writes its own lines in every format the session keeps active ([change-log-persistence-model.md](../../../harness/graph/.context/change-log-persistence-model.md)).
+# | - hand edit: a change made to a format's file outside the node tools, found when the node's write is refused because the file changed since its text was kept.
+# |
+# | ### Evidence
+# |
+# | | Source | Note |
+# | |--------|------|
+# | | `.context/main-sketch.md`, NodeGraphView | the tree's structural edits on each entry: rename in place, remove (`node.delete`), drag (`node.moveBefore`), drop (`parent.addUnder`); the domain operation only, nothing kept in the page; every pane reads again on `Session.after` |
+# | | `.context/main-sketch.md`, ModelNode (generic node editor) | the base edits stay: rename, change field, delete, move before, add under; every UI edit goes through these and the practice's tools, never a file write |
+# | | The person, 2026-12-09 | "all edit operations on UI need to use these operations, eg KG and Story Editor, Story Explorer should support add/remove/etc" |
+# | | The person, 2026-12-09 (single node edit) | one node edit is appended to the change log and shows in the view the person used within one second; every other format is written after the answer |
+# | | `harness/graph/.context/change-log-persistence-model.md`, HandEdit, FailedWrite | a write refused because the file changed by hand is sent to the chat as a hand edit; a write that fails in one format is told to the chat with the change, format, file and error |
+# | | `.context/thin-slice.md`, Increment 1 | the story is in Decoupled And Synchronized UIs |
+with story("Edit Node In Practice Explorer"):
+    with scenario("A node renamed in place is renamed in every pane and format"):
+        with given("the Knowledge Graph Explorer and the Story Editor show the epic *Sell Books* of a story map the size of this repository's"):
+            self.page = KnowledgeGraphPage()
+            self.page.shown = self.page.tree()
+            expect(("Sell Books" in self.page.names(), "Sell Books" in self.page.story_editor())).to(equal((True, True)))
+        with when("the Person renames *Sell Books* to *Sell Books Online* on its entry in the Knowledge Graph Explorer"):
+            # epic = graph.node(SelectionPath(stories, Sell Books))
+            # epic.rename("Sell Books Online")
+            #   -> changeLog.append(rename)
+            self.page.edited("epic.rename", EPIC, name="Sell Books Online")
+        with then("the Knowledge Graph Explorer shows the epic *Sell Books Online* within one second of the rename"):
+            expect(("Sell Books Online" in self.page.names(), "Sell Books" in self.page.names())).to(equal((True, False)))
+            expect(self.page.seconds).to(be_below(SHOWN_WITHIN_SECONDS))
+        with and_("the Story Editor shows *Sell Books Online*"):
+            expect(self.page.story_editor()).to(contain("Sell Books Online"))
+        with and_("the story map and its drawing hold *Sell Books Online* in place of *Sell Books* once they are written after the answer"):
+            expect(("# (E) Sell Books Online" in self.page.text(MAP), "Sell Books Online" in self.page.text(DRAWIO))).to(equal((True, True)))
+            expect(self.page.text(MAP)).not_to(contain("# (E) Sell Books\n"))
+            self.page.leave()
+    with scenario("A node dragged before a sibling moves there"):
+        with given("the sub-epic *Fill Cart* holds the stories *Add Book To Cart* then *Change Quantity*"):
+            self.page = KnowledgeGraphPage()
+            self.page.shown = self.page.tree()
+            expect(self.page.under("Fill Cart")[:2]).to(equal(["Add Book To Cart", "Change Quantity"]))
+        with when("the Person drags *Change Quantity* before *Add Book To Cart* in the Knowledge Graph Explorer"):
+            # story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
+            # sibling = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart))
+            # story.move_before(sibling)
+            self.page.edited("story.move_before", OTHER_STORY, other={"file": MAP, "read_path": STORY})
+        with then("every pane lists *Change Quantity* first under *Fill Cart*"):
+            expect(self.page.under("Fill Cart")[:2]).to(equal(["Change Quantity", "Add Book To Cart"]))
+            editor = self.page.story_editor()
+            expect(editor.index("Change Quantity")).to(be_below(editor.index("Add Book To Cart")))
+        with and_("the story map holds *Change Quantity* before *Add Book To Cart*"):
+            expect(self.page.text(MAP).index("Change Quantity")).to(be_below(self.page.text(MAP).index("Add Book To Cart")))
+            self.page.leave()
+    with scenario("A node dropped on another parent moves under it"):
+        with given("the sub-epics *Fill Cart* and *Check Out*, with *Change Quantity* under *Fill Cart*"):
+            self.page = KnowledgeGraphPage()
+            self.page.shown = self.page.tree()
+            expect(("Change Quantity" in self.page.under("Fill Cart"), "Change Quantity" in self.page.under("Check Out"))).to(equal((True, False)))
+        with when("the Person drops *Change Quantity* on *Check Out* in the Knowledge Graph Explorer"):
+            # story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
+            # parent = graph.node(SelectionPath(stories, Ship Books))
+            # story.add_under(parent)
+            self.page.edited("story.move_under", OTHER_STORY, parent={"file": MAP, "read_path": CHECK_OUT})
+        with then("every pane shows *Change Quantity* under *Check Out*"):
+            expect(self.page.under("Check Out")).to(contain("Change Quantity"))
+            check_out = self.page.text(MAP).split("## (E) Check Out")[1].split("## (E)")[0]
+            expect(check_out).to(contain("Change Quantity"))
+        with but_("not under *Fill Cart*"):
+            expect(self.page.under("Fill Cart")).not_to(contain("Change Quantity"))
+            fill_cart = self.page.text(MAP).split("## (E) Fill Cart")[1].split("## (E)")[0]
+            expect(fill_cart).not_to(contain("Change Quantity"))
+            self.page.leave()
+    with scenario("A node removed goes with every node under it"):
+        with given("the story *Add Book To Cart* holds the scenario *Add one book* with its steps"):
+            self.page = KnowledgeGraphPage()
+            self.page.shown = self.page.tree()
+            expect(self.page.under("Add one book")[:3]).to(equal(ONE_BOOK_STEPS))
+        with when("the Person removes *Add one book* from its entry in the Knowledge Graph Explorer"):
+            # scenario = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+            # scenario.delete()
+            self.page.edited("scenario.remove", ONE_BOOK, file=SCENARIOS)
+        with then("no pane shows *Add one book* or its steps"):
+            expect([name for name in ("Add one book", *ONE_BOOK_STEPS[1:]) if name in self.page.names()]).to(equal([]))
+        with and_("the scenarios file of *Add Book To Cart* no longer holds them"):
+            expect(("Scenario: Add one book" in self.page.text(SCENARIOS), "the Customer adds Tiny Tales" in self.page.text(SCENARIOS))).to(equal((False, False)))
+            self.page.leave()
+    with scenario("An edit to a file changed by hand since it was read goes to the chat as a hand edit"):
+        with given("the story map was changed by hand since the graph kept its text"):
+            self.page = KnowledgeGraphPage()
+            self.page.edited_by_hand(MAP, "# (E) Sell Books\n", "# (E) Sell Used Books\n")
+        with when("the Person renames the epic *Sell Books* to *Sell Books Online* in the Knowledge Graph Explorer"):
+            # epic = graph.node(SelectionPath(stories, Sell Books))
+            # epic.rename("Sell Books Online")
+            #   -> NodeLines.write refused: FileChangedOutside -> WriteFailuresTold.hand_edit(HandEdit(story-map.md, markdown, difference))
+            self.page.edited("epic.rename", EPIC, name="Sell Books Online")
+        with then("the chat that opened the session is told of the hand edit to the story map, with its difference from the kept text"):
+            told = [each for each in self.page.chat.sent if MAP in each["failure"]]
+            expect([(each["kind"], "changed by hand" in each["failure"], "+# (E) Sell Used Books" in each["context"]) for each in told]).to(equal([("failure", True, True)]))
+        with but_("the story map keeps the hand edit, not overwritten by the rename"):
+            expect(("# (E) Sell Used Books" in self.page.text(MAP), "Sell Books Online" in self.page.text(MAP))).to(equal((True, False)))
+            self.page.leave()
+    with scenario("A write that fails in one format is told to the chat"):
+        with given("the session keeps the story map active in markdown and drawio"):
+            self.page = KnowledgeGraphPage()
+        with but_("the story map's drawio file cannot be written"):
+            self.refused = writes_refused(self.page.root / DRAWIO)
+            self.refused.__enter__()
+        with when("the Person renames the epic *Sell Books* to *Sell Books Online* in the Knowledge Graph Explorer"):
+            # epic = graph.node(SelectionPath(stories, Sell Books))
+            # epic.rename("Sell Books Online")
+            #   -> drawio write fails -> WriteFailuresTold.failed(FailedWrite(rename, drawio, story-map.drawio, error))
+            self.page.edited("epic.rename", EPIC, name="Sell Books Online")
+            self.refused.__exit__(None, None, None)
+        with then("the chat is told the rename, the drawio format, the file and the error"):
+            told = [each["failure"] for each in self.page.chat.sent if Path(DRAWIO).name in each["failure"]]
+            expect([("rename on sell-books" in said, said.startswith("drawio could not write"), str(self.page.root / DRAWIO) in said, "No space left on device" in said) for said in told]).to(equal([(True, True, True, True)]))
+        with and_("the panes and the story map's markdown show *Sell Books Online*"):
+            expect(("Sell Books Online" in self.page.names(), "# (E) Sell Books Online" in self.page.text(MAP))).to(equal((True, True)))
+            self.page.leave()
