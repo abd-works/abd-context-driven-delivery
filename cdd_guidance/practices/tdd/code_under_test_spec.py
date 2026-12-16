@@ -109,3 +109,19 @@ with description("what the tests reach in the code under test, through a refresh
 
         with it("should hold whether a test reaches each operation as a fresh read does"):
             expect(self.refreshed.reached).to(equal(self.refreshed.fresh))
+
+
+# Card ff16edb05e9a: a test file's walk reads only its code outside its own functions, which Clean Engineering's read
+# walked already, so what a test function calls is reached through its own links.
+_CART_TEST = "from shop.cart import Cart\n\n\ndef test_count():\n    Cart().count()\n"
+
+with description("what a test file's own test functions reach in the code under test") as self:
+    with before.all:
+        reading = RuleFixture(CleanEngineering, {"shop/cart.py": _CART, "shop/cart_test.py": _CART_TEST}, beside=(Bdd,)).practice.reading
+        self.reached = dict(_reached(reading))
+
+    with it("should hold the operation a test function calls as reached by a test"):
+        expect(self.reached["count"]).to(equal(True))
+
+    with it("should hold the operation no test calls as reached by none"):
+        expect(self.reached["total"]).to(equal(False))

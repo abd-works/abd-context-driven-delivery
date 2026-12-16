@@ -459,6 +459,35 @@ class WalkedTestFile:
         return self._text == text
 
 
+class OperationLines:
+    """The lines of each file the operations Clean Engineering holds of it are written on, by the file's path, worked
+    out the first time a file is asked about. A test file's walk reads only its code outside them: Clean Engineering's
+    read walked each operation's code to link its calls, and the code under test follows each operation of test code
+    through those links (``CodeUnderTest._reached``), so walking it again with the whole file took 18% of the walk of
+    harness/graph's 177 test files (card ff16edb05e9a)."""
+
+    def __init__(self, in_graph) -> None:
+        self._in_graph = in_graph
+        self._by_file: dict[str, set[int]] | None = None
+
+    def code_outside(self, file: str, code: str) -> str:
+        """code, the code of file, with each line an operation the graph holds of file is written on left empty, so
+        every other line stays the line it was."""
+        lines = self._of(file)
+        if not lines:
+            return code
+        return "".join("\n" if number in lines and line.endswith("\n") else ("" if number in lines else line) for number, line in enumerate(code.splitlines(keepends=True), start=1))
+
+    def _of(self, file: str) -> set[int]:
+        if self._by_file is None:
+            self._by_file = {}
+            for operation in self._in_graph.nodes("Operation"):
+                source = operation.source
+                if source is not None and source.file and source.start_line and source.end_line:
+                    self._by_file.setdefault(source.file, set()).update(range(source.start_line, source.end_line + 1))
+        return self._by_file.get(file, set())
+
+
 class TestFileCalls:
     """The members each test file's code calls, kept from one read of a graph to the refreshes after it, and with the
     graph's saved file on Clean Engineering's root (``test_file_calls``): walking the code of every test file again on
@@ -482,6 +511,7 @@ class TestFileCalls:
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
         named = self._names_held(clean_reading)
+        operations = OperationLines(in_graph)
         walked: dict[str, WalkedTestFile] = {}
         for file, text in texts.items():
             if not is_code_file(file):
@@ -492,7 +522,7 @@ class TestFileCalls:
             if kept is not None:
                 kept = kept.found_again(in_graph, held)
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
-                reach = clean_reading.code_index.file(file).reach_of(CodeSpan(CodeSpan.code_of(text)))
+                reach = clean_reading.code_index.file(file).reach_of(CodeSpan(operations.code_outside(file, CodeSpan.code_of(text))))
                 members = list(dict.fromkeys(reach.members))
                 kept = WalkedTestFile.from_walk(text, members, reach.looked_up_unreached(members))
             walked[file] = kept

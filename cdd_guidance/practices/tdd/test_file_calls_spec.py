@@ -5,7 +5,7 @@ file writing its name (card 2f5349326f11)."""
 
 from unittest.mock import patch
 
-from expects import be, contain, equal, expect
+from expects import be, contain, equal, expect, have_len
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
@@ -16,8 +16,8 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 _CART = "class Cart:\n    def total(self) -> int:\n        return 1\n"
 _SHELF = "class Shelf:\n    def count(self) -> int:\n        return 2\n"
 _SHELF_TOTALLED = _SHELF + "\n    def total(self) -> int:\n        return 3\n"
-_CART_SPEC = "from shop.cart import Cart\n\n\ndef check():\n    Cart().total()\n"
-_SHELF_SPEC = "from shop.shelf import Shelf\n\n\ndef check():\n    Shelf().total()\n"
+_CART_SPEC = "from shop.cart import Cart\n\nCart().total()\n"
+_SHELF_SPEC = "from shop.shelf import Shelf\n\nShelf().total()\n"
 _TESTS = {"tests/cart_spec.py": _CART_SPEC, "tests/shelf_spec.py": _SHELF_SPEC}
 
 
@@ -45,6 +45,31 @@ with description("the calls of test files kept across a refresh in which a class
         expect([(member.get_fact("owner"), member.name) for member in self.called].count(("Cart", "total"))).to(equal(1))
 
 
+# Card ff16edb05e9a: reading harness/graph by Clean Engineering walked the whole text of each of its 177 test files, 2.3 s
+# of the TDD overlay's 3.0 s, though Clean Engineering's read had walked each function those files declare already, and
+# the code under test follows each one's calls from its node (``CodeUnderTest._reached``). A test file's walk reads only
+# the code outside the functions the graph holds of it, such as a spec's blocks.
+_MIXED_SPEC = "from shop.cart import Cart\nfrom shop.shelf import Shelf\n\nShelf().count()\n\n\ndef check():\n    Cart().total()\n"
+
+with description("the calls of a test file that declares functions of its own") as self:
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, "tests/mixed_spec.py": _MIXED_SPEC})
+        reading = self.fixture.practice.reading
+        self.spans: list[str] = []
+        reach_of = type(reading.code_index.file("tests/mixed_spec.py")).reach_of
+        with patch.object(type(reading.code_index.file("tests/mixed_spec.py")), "reach_of", lambda file, span: (self.spans.append(span.text), reach_of(file, span))[1]):
+            self.called = TestFileCalls().called(reading, {"tests/mixed_spec.py": _MIXED_SPEC})
+
+    with it("should walk the code outside its functions"):
+        expect([span for span in self.spans if "Shelf().count()" in span]).to(have_len(1))
+
+    with it("should not walk the code of its functions again"):
+        expect([span for span in self.spans if "total" in span]).to(equal([]))
+
+    with it("should find what the code outside its functions calls"):
+        expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+
 # Card 62a0e1cfa506: the first check after a cdd server starts walked the code of every test file again, 1,207 of them
 # in this repository and about 15 s, because no saved graph kept what each calls. Clean Engineering's root keeps them
 # with the graph, by each test file's text, so a graph opened from its saved file walks only the test files changed since.
@@ -65,7 +90,7 @@ with description("the calls of test files kept with the saved graph, taken back 
         walk = reading.code_index.file
         self.calls = TestFileCalls()
         with patch.object(reading.code_index, "file", lambda file: (self.walked.append(file), walk(file))[1]):
-            self.called = self.calls.called(reading, {**_TESTS, "tests/shelf_spec.py": _SHELF_SPEC + "    Shelf().count()\n"})
+            self.called = self.calls.called(reading, {**_TESTS, "tests/shelf_spec.py": _SHELF_SPEC + "Shelf().count()\n"})
 
     with it("should not walk again the test file whose text is as it was saved"):
         expect(self.walked).not_to(contain("tests/cart_spec.py"))
@@ -84,7 +109,7 @@ with description("the calls of test files kept with the saved graph, taken back 
 # this repository's, yet the first refresh with the rules walked the code of every one of its 1,207 test files, 16 s of
 # a 22 s after-edit check and 10 s of a story map's drawing. A test file whose words name nothing the graph holds of
 # the code reaches none of it, so it is walked only once something it names is read.
-_TOOL_SPEC = "from kit.tool import Tool\n\n\ndef check():\n    Tool().use()\n"
+_TOOL_SPEC = "from kit.tool import Tool\n\nTool().use()\n"
 _TOOL = "class Tool:\n    def use(self) -> int:\n        return 4\n"
 
 with description("the calls of test files, in a graph that holds only some of the code") as self:
@@ -209,7 +234,7 @@ _BASKET = "class Basket:\n    def first(self) -> int:\n        return 1\n"
 _CRATE = "class Crate:\n    def first(self) -> int:\n        return 2\n"
 _STORE_BASKET = "from shop.basket import Basket\n\n\nclass Store:\n    def items(self) -> Basket:\n        return Basket()\n"
 _STORE_CRATE = "from shop.crate import Crate\n\n\nclass Store:\n    def items(self) -> Crate:\n        return Crate()\n"
-_STORE_SPEC = "from shop.store import Store\n\n\ndef check():\n    Store().items().first()\n"
+_STORE_SPEC = "from shop.store import Store\n\nStore().items().first()\n"
 _STORE_SOURCES = {"shop/basket.py": _BASKET, "shop/crate.py": _CRATE, "shop/store.py": _STORE_BASKET, "tests/store_spec.py": _STORE_SPEC}
 _CART_TOTAL_CALLS_COUNT = "class Cart:\n    def total(self) -> int:\n        return self.count()\n\n    def count(self) -> int:\n        return 1\n"
 
