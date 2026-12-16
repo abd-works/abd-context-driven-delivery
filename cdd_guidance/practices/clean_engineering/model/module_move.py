@@ -161,6 +161,10 @@ class ModuleMove:
             raise self._refusal(f"Python has a module called {self.to} of its own, which the folder would stand in front of")
 
     def _refused_by_its_files(self) -> None:
+        # An earlier edit of a batch holds its writes until the batch ends, and the graph keeps what they say without
+        # reading the files again, as a class rename keeps its new name: written now, a file of the module it wrote reads
+        # on disk as the graph holds it, as the move's own writes would write it first.
+        self._graph.file_texts.write_held()
         for folder, folders, _ in walk(self._root / self._left):
             kept = next((name for name in folders if name in _NOT_MOVED), None)
             if kept:
