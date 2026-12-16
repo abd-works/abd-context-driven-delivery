@@ -1,0 +1,3 @@
+# Second card places: stale after removal; restart round trip
+
+From the review of card 001bfc807fd2 (d9378476d). (1) Nothing removes a stale second place ('markdown#2') when the second card is removed by hand and re-read, or when a class is removed; not_written_in is called only from member removal (base_class_model.py:1145); with #2 and #3, #3 keeps its number. (2) No example proves 'markdown#2' places survive a restart through saved_graph.py. (3) e2e_review/e2e_story_tree.py:174,182 reads places only. Also from fc5bca368981 (586a519b0): comments still naming the deleted graph worker in graph_temp_folders.py:1,4, practice_formats.py:669, throwaway_project.py:183, scripts/test.ps1:8.
