@@ -1415,6 +1415,7 @@ class OoadClass(OoadNode):
     }
     facts_not_edited = {
         "demonstratedThrough": "derived: read from the story tests and specs that link the class",
+        "namedBy": "derived: read from the steps whose links name the class, each made by step.link",
         # Each link below is worked out from a name the class's declaration writes, which set_bases, new_relationship
         # and edit_member edit: a removal of the class named takes the link with it, and a read leads it there again
         # only when a class of that name is held again.

@@ -480,6 +480,9 @@ class Aggregate(SectionNode, Module):
     """Knows its root entity and its integrations. The entity loads invariant objects."""
 
     _semantic_type_name = "Aggregate"
+    # The building blocks its section writes, each added by its own tool, such as new_entity or new_value_object, and taken
+    # out by that block's remove.
+    facts_not_edited = {"participants": "derived: the building blocks written in its section, each added by its new_ tool and taken out by its remove"}
     # What the aggregate keeps true, the paragraphs under its heading, which the graph saves and a description edit writes.
     graph_facts = (*Module.graph_facts, "description")
 
@@ -1172,8 +1175,9 @@ class ContextMapping(DomainNode):
     editable_fields = {field: str for field in Integration.FIELDS}
     document_edits = frozenset({"edit_field"})
     tool_details = {"edit_field": "The pattern is how the two contexts agree, such as `customer-supplier`; crosses is what passes between them, and integration the call that passes it."}
-    # The aggregates it joins are the ones its integration is written under and links to.
-    fact_tools = {"local": "aggregate.link", "remote": "aggregate.relink"}
+    # The aggregates it joins are the ones its integration is written under and links to; the mapping itself is that
+    # integration, in the bounded context of its local aggregate, which aggregate.link adds and aggregate.unlink takes out.
+    fact_tools = {"local": "aggregate.link", "remote": "aggregate.relink", "belongsTo": "aggregate.link"}
     # Its two sides are worked out from the integration the local aggregate writes, which goes with that aggregate's
     # section and is taken out of it with the remote one, or from the words of a `Local → Remote` line.
     facts_not_edited = dict.fromkeys(("local", "remote"), "derived: read from the integration or the line that names its two aggregates")

@@ -2556,6 +2556,7 @@ class Background(CodeHeld):
     fact_tools = {"decomposedInto": "new_given"}
     facts_not_edited = {
         "given": "derived: the Given steps written under it, which step.rename, step.new_continuation and step.remove change",
+        "steps": "derived: the Given steps written under it, as its given list holds them",
         "belongsTo": "a background is written under the story or scenario it was added to; add it there instead",
         "sequential_order": "a background stands above the steps or scenarios that start from it",
         "description_text": "a background says only what is given",

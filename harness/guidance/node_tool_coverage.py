@@ -132,12 +132,21 @@ class KindTools:
         ``belongsTo``, such as a class's ``move_to`` another file, else ``move_under``, or ``move_member_to`` for a part
         called a member; one that only moves it before another under the same parent does not."""
         if key in self.own_types:
-            return (self.tool_named(key, _PARENT) or "move_under") in self._tools
+            return self._has(self.tool_named(key, _PARENT) or "move_under")
         return any(f"move_{name}{place}" in self._tools for name in names for place in ("", "_to", "_under"))
 
     def removes(self, key: str, names: Iterable[str]) -> bool:
-        """Whether a tool removes a node of the type key: ``remove``, or ``remove_member`` for a part called a member."""
-        return "remove" in self._tools if key in self.own_types else any(f"remove_{name}" in self._tools for name in names)
+        """Whether a tool removes a node of the type key: ``remove``, or ``remove_member`` for a part called a member, or
+        the published tools of another toolset its ``belongsTo`` names (``placed_elsewhere``)."""
+        if key in self.own_types:
+            return "remove" in self._tools or self.placed_elsewhere(key)
+        return any(f"remove_{name}" in self._tools for name in names)
+
+    def placed_elsewhere(self, key: str) -> bool:
+        """Whether another toolset's published tools add, move and remove a node of the type key, as the class names
+        one for its ``belongsTo``: a context mapping is the integration its local aggregate writes, which
+        ``aggregate.link`` adds and ``aggregate.unlink`` takes out, as a link named that way makes every edit of a link."""
+        return key in self.own_types and "." in self.tool_named(key, _PARENT)
 
 
 class NodeToolCoverage:
@@ -259,7 +268,7 @@ class NodeToolCoverage:
         lists = [each.name for each in self._types[parent].relationships if child in each.references and each.name != _PARENT]
         if any(holder.leaves(parent, each) or _added_by(holder.tool_named(parent, each)) for each in lists) or holder.adds(self._names_of(child)):
             return True
-        return any(_added_by(each.tool_named(child, _PARENT)) for each in self._editing(child))
+        return any(_added_by(each.tool_named(child, _PARENT)) or each.placed_elsewhere(child) for each in self._editing(child))
 
     def _names_of(self, key: str) -> list[str]:
         """What a tool may call a node of the type key: its type, and each node class that edits it as its own."""

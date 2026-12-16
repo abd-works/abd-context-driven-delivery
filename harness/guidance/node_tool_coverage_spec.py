@@ -41,6 +41,10 @@ loan:
   fidelity: plan
   text: string
   belongsTo: shelf
+
+stamp:
+  fidelity: plan
+  belongsTo: shelf
 """
 
 
@@ -143,6 +147,14 @@ class Shelf(_LibraryNode):
         return title
 
 
+@agent_toolset
+class Stamp(_LibraryNode):
+    """A stamp a shelf's link tools put on it and take off, as a context mapping is the integration its local aggregate's
+    link tools write."""
+
+    fact_tools = {"belongsTo": "shelf.link"}
+
+
 class _School:
     """A practice that extends the library's, whose desks are shelves."""
 
@@ -219,6 +231,10 @@ with description("the node tool coverage of a practice") as self:
         with it("should find the move covered by that tool, and ask for it once the tool is gone"):
             moved = "shelf.belongsTo moved on Shelf"
             expect((moved in _missing(), moved in _missing_without("send_to", "shelf.belongsTo"))).to(equal((False, True)))
+
+    with context("whose node class names another toolset's published tool for its place"):
+        with it("should find its add, its move and its removal covered by that toolset"):
+            expect([each for each in _missing() if each.startswith("stamp.belongsTo")]).to(equal([]))
 
     with context("whose node class has no tool for a relation"):
         with it("should ask for each edit of a link, of the node class that lacks it"):
