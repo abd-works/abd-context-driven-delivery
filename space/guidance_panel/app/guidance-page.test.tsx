@@ -83,6 +83,8 @@ class GuidancePageServer {
   rulesOn: string[] = [];
   isCrossFile = false;
   presses = 0;
+  // The page's waiting reads of a session's selection, each answered once the selection changes elsewhere.
+  waitingReads: { session: string; answered: (selection: GuidanceSelectionData) => void }[] = [];
   panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind), is_parent: false }));
   // The checkout each call named, beside its path.
   readonly calls: { path: string; project: string | null; body: Record<string, unknown> }[] = [];
@@ -129,15 +131,33 @@ class GuidancePageServer {
       return { ...selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile), files_shown: body.part === 'files' ? body.name : 'session' };
     }
     if (name?.[2] === 'graph-filter') return this.graphFilters[name[1]];
-    // The waiting read of the selection answers only once it changes, which nothing here does.
-    if (name?.[2] === 'guidance-selection-after') return new Promise(() => undefined);
+    // The waiting read of the selection answers once the selection changes elsewhere (changedElsewhere).
+    if (name?.[2] === 'guidance-selection-after') {
+      const session = name[1];
+      return new Promise((answered) => this.waitingReads.push({ session, answered }));
+    }
     if (name?.[2] === 'show') return this.sessions[name[1]];
     if (name?.[2] === 'all-files') return FILES[name[1]];
     if (name?.[2] === 'file') return opened(String(body.path));
     if (name?.[2] === 'graph-members') return [];
     const ticket = /^\/ticket\/(.+)\/files-under-workpath$/.exec(path);
-    if (ticket) return FILES[ticket[1]];
+    if (ticket) return this.filesUnder(ticket[1]);
     return {};
+  }
+
+  // The files under a session's workpath, its code among them while the code format is chosen.
+  private filesUnder(session: string): ReturnType<typeof listed>[] {
+    const isCodeChosen = this.selections[session]?.formats.some((group) => group.label === 'code' && group.is_chosen);
+    return [...(FILES[session] ?? []), ...(isCodeChosen ? [{ ...listed('src/cart.py'), format: 'python' }] : [])];
+  }
+
+  // A press made elsewhere, such as on the chat bar: the session's selection changes, and every waiting read of it answers.
+  changedElsewhere(session: string, change: (selection: GuidanceSelectionData) => GuidanceSelectionData): void {
+    const changed = change(this.selections[session]!);
+    this.selections[session] = changed;
+    const answering = this.waitingReads.filter((read) => read.session === session);
+    this.waitingReads = this.waitingReads.filter((read) => read.session !== session);
+    for (const read of answering) read.answered(changed);
   }
 
   private fixSending(operation: string, body: Record<string, unknown>): FixSendingData {
@@ -643,6 +663,23 @@ describe('the guidance panel choosing formats', () => {
     server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
     await pressCode();
     expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]);
+  });
+
+  it('should show within a second a format chosen on the chat bar, in the panel and in the File Explorer, with no press on the page', async () => {
+    const explorer = () => screen.getByRole('region', { name: 'File Explorer' });
+    await openPage();
+    await screen.findByTestId('graph');
+    await userEvent.click(await within(explorer()).findByRole('button', { name: 'List' }));
+    await within(explorer()).findByTitle('docs/cart.md');
+    await waitFor(() => expect(server.waitingReads.length).toBeGreaterThan(0));
+    expect([within(panel()).getByTitle(/^code:/).getAttribute('aria-pressed'), within(explorer()).queryByTitle('src/cart.py') !== null]).toEqual(['false', false]);
+    const pressedAt = Date.now();
+    server.changedElsewhere('graph-fixes', (selection) => ({ ...selection, version: selection.version + 1, formats: selection.formats.map((group) => ({ ...group, is_chosen: true })) }));
+    await waitFor(
+      () => expect([within(panel()).getByTitle(/^code:/).getAttribute('aria-pressed'), within(explorer()).queryByTitle('src/cart.py') !== null]).toEqual(['true', true]),
+      { timeout: 1_000 },
+    );
+    expect(Date.now() - pressedAt).toBeLessThan(1_000);
   });
 
   it('should choose a format alone once Parent is pressed on the Knowledge Graph pane', async () => {
