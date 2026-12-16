@@ -157,10 +157,6 @@ class _GraphKept:
     def active_fidelity_formats(self) -> list[FidelityFormat]:
         return [FidelityFormat("cart", "model", format) for format in self.active_formats]
 
-    def formats_chosen(self, fidelity) -> list[str]:
-        """The formats chosen for fidelity, as its own session chose them: no checkout shares this graph."""
-        return list(fidelity.session_output.chosen_formats)
-
     def refuse_left_in(self, change, format) -> None:
         if self.left_in_file:
             raise NodeLeftAsItWas(change, self.left_in_file)

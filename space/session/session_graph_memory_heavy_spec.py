@@ -82,6 +82,9 @@ class _SessionsOfTheRepository:
         self.nodes = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
         self.with_one_mb = self.server.kept()
         graph.save_json()
+        # What the server keeps once the graph is saved: the save's own buffers leave arenas behind that a second
+        # session's objects are not, so the second session is counted from here (card 40207a047912).
+        self.saved_mb = self.server.kept()
 
     def _second_asking(self, root: Path) -> None:
         self.sessions.switch(_SESSIONS[1], root, create=True)
@@ -133,7 +136,7 @@ with description("a cdd server's memory on this repository's graph") as self:
         expect(self.run.is_one_graph).to(be(True))
 
     with it("should add under 20 MB for a second session of the same folder, its filter and its own objects alone"):
-        expect(self.run.with_two_mb - self.run.with_one_mb).to(be_below(_SECOND_SESSION_BUDGET_MB))
+        expect(self.run.with_two_mb - self.run.saved_mb).to(be_below(_SECOND_SESSION_BUDGET_MB))
 
     with it("should free the checkout's one graph restored from its saved file once the idle sweep lets it go, no session asking for it, keeping under 5% of the objects it held"):
         expect(self.run.let_go_objects_kept_share).to(be_below(_LET_GO_OBJECTS_KEPT_SHARE))

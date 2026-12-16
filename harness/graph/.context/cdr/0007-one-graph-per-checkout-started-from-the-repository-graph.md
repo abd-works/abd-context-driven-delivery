@@ -132,9 +132,11 @@ change log of its own, while the saved graph it shared recorded a position in wh
   (`SessionGraph.graph`); a second session adds its own objects and its filter, never a graph. A session working in a
   folder of its own keeps a graph rooted there until that, too, is a filter.
 - **What differs by session is asked of the calling session.** The graph keeps no session's choices. The practices
-  switched on (*SwitchedOn*), the areas (*NarrowedBy*) and the formats chosen for each fidelity (*FormatsChosen*,
-  read through `Graph.formats_chosen` wherever the graph and its nodes read `fidelity.session_output.chosen_formats`
-  today) are asked of the session the call being answered is for, the main session when no call is answered. A view a
+  switched on (*SwitchedOn*), the areas (*NarrowedBy*) and the formats chosen for each fidelity (*SessionOutputs*:
+  each of the main session's practices asks it, `PracticeGuidance.outputs_asked_of`, so `fidelity.session_output`
+  answers the calling session's own output wherever it is read, the graph's and its nodes' formats, a ticket's chips
+  and a validate's reports alike) are asked of the session the call being answered is for, else of the session that
+  last asked for the graph, as a spec or a script asks in process, else of the main session. A view a
   session draws reads its own session's switches and areas (`SessionGraph.viewed`), whichever call asks for it. The
   overlays applied are those the sessions holding the graph chose, together.
 - **Told to the sessions.** *CheckoutGraph* is the *WriteFailuresTold* and *MovesTold* of every graph of its checkout:

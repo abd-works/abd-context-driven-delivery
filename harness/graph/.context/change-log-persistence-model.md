@@ -55,7 +55,6 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 	// one build for each file, its text read and its nodes replaced in one hold of the graph, let go between files while a call waits
 	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).text_of(path)
 + load_practice_roots(call: ToolCall | None = None): GraphLoaded
-+ formats_chosen(fidelity: FidelityGuidance): list[str]
 
 // Keeping Changes
 + << composition >> changes: ChangeLog

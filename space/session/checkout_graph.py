@@ -24,6 +24,7 @@ from space.work_state import SESSIONS_FOLDER
 if TYPE_CHECKING:
     from harness.graph.edits_taken_out import EditsTakenOutTold
     from harness.guidance.guidance import FidelityGuidance
+    from space.session.practices.practice_session_output import FidelitySessionOutput
     from space.session.sessions import Sessions
 
 
@@ -56,6 +57,9 @@ class CheckoutGraph(WriteFailuresTold):
         self._forgotten = 0
         # When any session last asked for the graph, so one nobody asks for is let go (``let_go_when_idle``).
         self._asked_at = time.monotonic()
+        # The session that last asked for the graph, which what is read or written outside any call answered, as a
+        # spec or a script asks in process, is for: the main session until one asks (``asked_by``).
+        self._last_asked_by: Session | None = None
 
     # Making the Graph
 
@@ -81,6 +85,11 @@ class CheckoutGraph(WriteFailuresTold):
                     if forgotten == self._forgotten:
                         self._graph, self._made_with = made, practices
                         return made
+
+    def asked_by(self, session: Session) -> Graph:
+        """The graph, asked for by session, which what is read or written outside any call answered is then for."""
+        self._last_asked_by = session
+        return self.graph
 
     @property
     def made(self) -> Graph | None:
@@ -125,7 +134,8 @@ class CheckoutGraph(WriteFailuresTold):
         graph = Graph(output.guidance for output in practices.values())
         graph.practices.switched_on_by = self
         graph.practices.narrowed_by = self
-        graph.practices.formats_chosen_by = self
+        for output in practices.values():
+            output.guidance.outputs_asked_of = self
         graph.kept_in = graph.saved_in = self.folder
         graph.failures_told = self
         graph.moves_told = self
@@ -150,14 +160,16 @@ class CheckoutGraph(WriteFailuresTold):
         """The node paths of every area the calling session holds, by practice key (*NarrowedBy*)."""
         return self._calling.filter.shown_areas
 
-    def chosen_formats(self, fidelity: FidelityGuidance) -> list[str]:
-        """The formats the calling session chose for fidelity, one of the graph's practices' (*FormatsChosen*): its own
-        output of that practice wraps the same practice, so it answers for the very fidelity."""
+    def session_output_of(self, fidelity: FidelityGuidance) -> FidelitySessionOutput | None:
+        """What fidelity, of one of the graph's practices, has in the calling session (*SessionOutputs*): the formats it
+        chose, its folders and its reports. None for the main session, whose output the practice works in, and for a
+        session holding another instance of the practice."""
+        calling = self._calling
+        if calling is self.main:
+            return None
         practice = fidelity.practice_guidance
-        output = self._calling.session_practices.every.get(practice.key) if practice is not None else None
-        if output is None or output.guidance is not practice:
-            return list(fidelity.session_output.chosen_formats)
-        return list(output.of_fidelity(fidelity).chosen_formats)
+        output = calling.session_practices.every.get(practice.key) if practice is not None else None
+        return output.of_fidelity(fidelity) if output is not None and output.guidance is practice else None
 
     def overlay(self) -> None:
         """Lay on the graph, when it is made, the overlays every session holding it chose, together; a graph made later
@@ -175,7 +187,8 @@ class CheckoutGraph(WriteFailuresTold):
     @property
     def _calling(self) -> Session:
         """The session the call being answered is for: the one whose chat's edit this thread draws after its answer, else
-        the call's own; the main session when no call is answered, or the call's session holds another graph."""
+        the call's own; outside any call, the session that last asked for the graph, else main; the main session when
+        that session holds another graph."""
         drawn_for = WritesAfterAnswer.drawn_for()
         call = CALLS_BEING_ANSWERED.current
         if drawn_for is not None:
@@ -183,8 +196,12 @@ class CheckoutGraph(WriteFailuresTold):
         elif call is not None and call.project is not None:
             session = call.session
         else:
+            session = self._last_asked_by
+            if session is None:
+                return self.main
+        if session is None or session.session_graph.checkout_graph is not self:
             return self.main
-        return session if session is not None and session.session_graph.checkout_graph is self else self.main
+        return session
 
     # Telling the Sessions
 

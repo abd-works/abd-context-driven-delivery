@@ -404,7 +404,7 @@ class PersistentNode(ModelNode):
     @property
     def formats_active(self) -> list[str]:
         """The formats active for the node: those chosen in the session for the fidelities its file is written at."""
-        return list(dict.fromkeys(format for fidelity in self.fidelities_writing for format in self.persisted_on.formats_chosen(fidelity)))
+        return list(dict.fromkeys(format for fidelity in self.fidelities_writing for format in fidelity.session_output.chosen_formats))
 
     @property
     def fidelities_writing(self) -> list[FidelityGuidance]:
@@ -435,7 +435,7 @@ class PersistentNode(ModelNode):
 
     def fidelity_formats_on(self, format: str) -> list[FidelityFormat]:
         """format as each fidelity that writes the node and has format switched on in the session writes it."""
-        return [FidelityFormat.of(fidelity, format) for fidelity in self.fidelities_writing if format in self.persisted_on.formats_chosen(fidelity)]
+        return [FidelityFormat.of(fidelity, format) for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats]
 
     def fidelities_writing_in(self, format: str) -> list[FidelityGuidance]:
         """The fidelities that write the node in format: the one its practice places the file at that the graph places
@@ -452,7 +452,7 @@ class PersistentNode(ModelNode):
         if place is None:
             return self.fidelities_writing
         at = node.practice.reading.fidelity_written_at(place.file)
-        placed = [fidelity for fidelity in self.fidelities_writing if fidelity.name == at and format in self.persisted_on.formats_chosen(fidelity)]
+        placed = [fidelity for fidelity in self.fidelities_writing if fidelity.name == at and format in fidelity.session_output.chosen_formats]
         return placed or self.fidelities_writing
 
     @property
@@ -1491,7 +1491,7 @@ class PersistentNode(ModelNode):
 
     def _on_for_its_own_fidelity(self, format: str) -> bool:
         """Whether format is on for a fidelity whose outputs name the node's own file, rather than only for others."""
-        return any(fidelity.declared.includes(self.change_file) for fidelity in self.fidelities_writing if format in self.persisted_on.formats_chosen(fidelity))
+        return any(fidelity.declared.includes(self.change_file) for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
 
     def references_renamed(self, format: str, old: str, new: str) -> None:
         """Write new in place of old on each line of format's files that other nodes' code names this node on, when
@@ -1608,7 +1608,7 @@ class PersistentNode(ModelNode):
         none when no such drawing is there, or when every fidelity format is chosen for renders it whole rather than
         drawing it again after an edit (*PracticeDrawings* ``draws_again``), as UX's mockup renders its Claude artifact, the design
         canvas, while the information architecture draws its whiteboard again (card 0aa0e956f4df)."""
-        chosen = [fidelity for fidelity in self.fidelities_writing if format in self.persisted_on.formats_chosen(fidelity)]
+        chosen = [fidelity for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats]
         drawing = [fidelity for fidelity in chosen if self._drawings.draws_again(fidelity, format)]
         return self._drawings.beside(file, format, drawing) if drawing or not chosen else None
 

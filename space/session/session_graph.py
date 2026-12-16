@@ -216,7 +216,7 @@ class SessionGraph(WriteFailuresTold):
         checkout."""
         checkout_graph = self.checkout_graph
         if checkout_graph is not None:
-            return checkout_graph.graph
+            return checkout_graph.asked_by(self._session)
         self._asked_at = time.monotonic()
         graph = self._graph
         if graph is not None:

@@ -78,6 +78,8 @@ One practice as a class plus its markdown: its identity, overview, shared rules,
 	// the slugs of its rules a person turned off in this session; the session's instance of the practice keeps them, and the session saves them with the practice's fields
 + domain_markdown_path: Path
 + scoped_markdown: str
++ outputs_asked_of: SessionOutputs | None
+	// the checkout's one graph, when the sessions of one checkout share the practice: each fidelity's session_output is then the calling session's
 ----
 + claims(file: Path): bool
 + claims_among(files: list[Path]): list[Path]

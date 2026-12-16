@@ -319,9 +319,9 @@ with description("a session's graph"):
             self.bench_graph = self.bench.session_graph.graph
             modules = _fidelity_named(self.desk, "modules")
             with CALLS_BEING_ANSWERED.answering(self.bench_call):
-                self.bench_formats = self.graph.formats_chosen(modules)
+                self.bench_formats = list(modules.session_output.chosen_formats)
             with CALLS_BEING_ANSWERED.answering(self.desk_call):
-                self.desk_formats = self.graph.formats_chosen(modules)
+                self.desk_formats = list(modules.session_output.chosen_formats)
             self.desk_shows = self.desk.session_graph.viewed([TICKET_FILE])["practices"]
             self.bench_shows = self.bench.session_graph.viewed([TICKET_FILE])["practices"]
             self.bench_reads_in = self.bench.practice("clean_engineering").guidance.reading.graph

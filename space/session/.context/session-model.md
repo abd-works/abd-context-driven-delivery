@@ -70,7 +70,7 @@ The work sessions of one checkout: open ones in `.sessions/{name}/`, closed ones
 The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 2026-12-16: "A session with named folders / files is now a filter on the repo graph; we don't create session specific graphs anymore"). Its *Sessions*, one for each checkout, make it once and keep it; every session working on the whole checkout holds it (`SessionGraph.graph`), so a second session of the same folder adds its own objects and its filter, never a second graph.
 
 - **Making the Graph.** Made once, with the practices of the checkout's main session, which always exists and works on the checkout's top, and opened there by names; saved, its change log kept and its drawings stamped in `.sessions/main` (`Graph.saved_in`, `Graph.kept_in`).
-- **Asking the Calling Session.** What differs from one session to another is asked of the session the call being answered is for (`Sessions.current(call)`), the main session when no call is answered: the practices switched on (*SwitchedOn*), the areas (*NarrowedBy*) and the formats chosen for each fidelity (*FormatsChosen*). A view a session draws reads its own session's switches and areas (`SessionGraph.viewed`).
+- **Asking the Calling Session.** What differs from one session to another is asked of the session the call being answered is for (`Sessions.current(call)`), else the session that last asked for the graph (`asked_by`), else the main session: the practices switched on (*SwitchedOn*), the areas (*NarrowedBy*) and what each fidelity has in the session, its formats chosen, folders and reports (*SessionOutputs*, which each of the main session's practices asks, `PracticeGuidance.outputs_asked_of`, so `fidelity.session_output` answers the calling session's own and a second session's choices never change main's). A view a session draws reads its own session's switches and areas (`SessionGraph.viewed`).
 - **Telling the Sessions.** It is the *WriteFailuresTold* and *MovesTold* of every graph of its checkout: a failure goes to the call's chat, else the checkout's chat; a rename or move of a story is followed in the idea file of every session of the checkout.
 - **Letting Go.** It keeps when any session last asked for it; the idle sweep lets it go once none has in `IDLE_GRAPH_SECONDS`, saving what its file does not hold yet, and the next ask restores it from its saved file.
 - **Carrying over a Session's Log.** As it is made, a log, its stamps and last drawings kept in the work folder of a session of the checkout before there was one graph are taken in: moved as they are when `.sessions/main` keeps none, so every position stays; else written through the graph by a synch and removed. A log that still waits on a hand edit is kept, and the chat told its file.
@@ -91,7 +91,8 @@ The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 20
 // Asking the Calling Session
 + working: list[str]
 + shown_areas: dict[str, list[str]]
-+ chosen_formats(fidelity: FidelityGuidance): list[str]
++ session_output_of(fidelity: FidelityGuidance): FidelitySessionOutput | None
++ asked_by(session: Session): Graph
 + overlay(): None
 
 // Telling the Sessions
