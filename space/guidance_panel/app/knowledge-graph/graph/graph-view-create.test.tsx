@@ -159,7 +159,9 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       fireEvent.keyDown(name, { key: 'Enter' });
       await settled();
       view.rerender(shown());
-      expect(document.querySelector('li[data-node-id="stories:Epic:.context:Gift Books"]')).not.toBeNull();
+      // Counted by every entry that shows the name, so a drawn entry left beside the real one fails it.
+      const shownAs = [...document.querySelectorAll('li[data-node-id]')].filter((each) => each.querySelector(':scope > .tree-row')?.textContent?.includes('Gift Books')).map((each) => (each as HTMLElement).dataset.nodeId);
+      expect(shownAs).toEqual(['stories:Epic:.context:Gift Books']);
     });
   });
 

@@ -71,7 +71,7 @@ export class ExplorerFilter implements EditSending {
   async show(): Promise<string> {
     this.state.hasRead.current = true;
     for (;;) {
-      const answersBefore = this.state.drawn.answers;
+      const started = this.state.drawn.reading();
       const asked = this.state.panelFilter.current;
       const { session, paths } = this.state.source.current;
       const wanted = JSON.parse(asked) as PanelFilter;
@@ -79,7 +79,7 @@ export class ExplorerFilter implements EditSending {
       const { trees, rebuiltBecause } = treesAnswered(answered);
       if (asked !== this.state.panelFilter.current || paths !== this.state.source.current.paths) continue;
       this.state.shown.current = wanted && { filter: wanted, paths };
-      this.state.drawn.read(new ExplorerTrees(trees), answersBefore);
+      this.state.drawn.read(new ExplorerTrees(trees), started);
       const waiting = answered?.files_waiting?.length ?? 0;
       return rebuiltBecause ? `The session's graph was read whole again: ${rebuiltBecause}` : waiting ? `${waiting} files are not read yet` : '';
     }
