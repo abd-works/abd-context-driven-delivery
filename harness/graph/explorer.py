@@ -475,21 +475,23 @@ class _LevelLabels:
 
     def __init__(self, node: Node) -> None:
         self._node = node
-        # Each place's labels by node id, and the edge that puts each of its entries there by the entry's node, by the
+        # Each place's labels by node id, and the edge that puts each of its entries there by the entry's node id, by the
         # place's id; none for the node itself, whose entries sit straight under it.
-        self._places: dict[int, tuple[dict[str, str], dict[int, Edge] | None]] = {}
+        self._places: dict[int, tuple[dict[str, str], dict[str, Edge] | None]] = {}
 
     def of(self, placed: _Placed) -> str:
         return self._at(placed.place)[0][placed.node.node_id]
 
     def edge_of(self, placed: _Placed) -> Edge | None:
+        """The edge that puts placed at its place, joined by the node's identity, as its label is; none at the node
+        itself, or for an entry no edge of the place's kind leads to from the node."""
         edges = self._at(placed.place)[1]
-        return None if edges is None else edges[id(placed.node)]
+        return None if edges is None else edges.get(placed.node.node_id)
 
-    def _at(self, place: Node) -> tuple[dict[str, str], dict[int, Edge] | None]:
+    def _at(self, place: Node) -> tuple[dict[str, str], dict[str, Edge] | None]:
         held = self._places.get(id(place))
         if held is None:
-            edges = None if place is self._node else {id(edge.child): edge for edge in self._node.graph.edges.from_parent(place.name, self._node)}
+            edges = None if place is self._node else {edge.child.node_id: edge for edge in self._node.graph.edges.from_parent(place.name, self._node)}
             held = self._places[id(place)] = (PlaceLabels(place).by_node_id(), edges)
         return held
 

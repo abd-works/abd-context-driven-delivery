@@ -1328,8 +1328,8 @@ class NodeTree:
                 written.append(child.tree.serialize(seen, node, path, labels[child.node_id]))
                 continue
             related = PlaceLabels(child).by_node_id()
-            edges = {id(edge.child): edge for edge in node.graph.edges.from_parent(child.name, node)}
-            written.extend(part.tree.serialize(seen, child, path, related[part.node_id]).placed_by(edges[id(part)]) for part in child.children)
+            edges = {edge.child.node_id: edge for edge in node.graph.edges.from_parent(child.name, node)}
+            written.extend(part.tree.serialize(seen, child, path, related[part.node_id]).placed_by(edges.get(part.node_id)) for part in child.children)
         return written
 
     def _shown_rules(self) -> list[GraphRule]:
@@ -2178,6 +2178,16 @@ class PracticeLoading:
             index.drop_edges(edges)
         for index, edge, now in led_from:
             index.record(edge.type, now, edge.child, edge.facts or None)
+        self._holders_placed_again(carried)
+
+    def _holders_placed_again(self, carried: list[CarriedEdge]) -> None:
+        """Have the tree of each other practice that held a carried edge placed again: its node lists the node an edge
+        led to under the group of the edge's kind, as a UX screen lists the stories it shows, and an edge led to the node
+        read again under the same identity is no change a refresh's reach sees, so the group listed the node as first
+        read, which no edge led to, and opening the screen in the Graph app failed (issue #261)."""
+        holders = {held.holder.key: held.holder for held in carried if held.holder is not self._part.practice}
+        if holders:
+            self._part.graph.practices.rebuild_trees(list(holders.values()))
 
     @property
     def carries(self) -> bool:

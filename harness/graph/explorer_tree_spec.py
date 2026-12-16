@@ -321,6 +321,43 @@ with description("a practice's explorer tree placed again after a part of a clas
         expect(_placed(self.part)).to(equal(_placed(self.whole)))
 
 
+def _screen_showing_a_story() -> tuple:
+    """A graph whose UX screen shows a story of the Stories practice, both trees placed: the graph, the screen, the
+    story, and the edge between them."""
+    graph = Graph()
+    ux = graph.practices.named("ux").reading.in_graph
+    stories = graph.practices.named("stories").reading.in_graph
+    screen = ux.add_file("Screen", "ux.json", "Guidance page")
+    graph.edges.link("owns", ux.root, screen)
+    story = stories.add_file("Story", "story-map.md", "Toggle Pane")
+    graph.edges.link("owns", stories.root, story)
+    graph.edges.relate("shows_stories", screen, story)
+    graph.practices.rebuild_trees()
+    graph.explorer_branch(screen.node_id)
+    return graph, screen, story, graph.edges.from_parent("shows_stories", screen)[0]
+
+
+# Issue #261: a refresh of a story file read the story again and led the edge a UX screen keeps into it to the story
+# read again (``PracticeLoading.carry_edges``), but placed again only the Stories tree: the screen's group still listed
+# the story as first read, which no edge led to any more, and opening the screen in the Graph app failed with a KeyError.
+with description("a node of one practice that shows a node of another, once a refresh read the node it shows again"):
+    with before.all:
+        graph, self.screen, story, edge = _screen_showing_a_story()
+        stories = graph.practices.named("stories")
+        stories.reading.in_graph.drop([story])
+        self.again = stories.reading.in_graph.add_file("Story", "story-map.md", "Toggle Pane")
+        stories.reading.in_graph.loading.carry(graph.practices.named("ux"), edge)
+        stories.reading.in_graph.loading.carry_edges()
+        graph.practices.rebuild_trees([stories])
+        self.shown = graph.explorer_branch(self.screen.node_id).children
+
+    with it("should list the node read again under the group of the edge that leads to it"):
+        expect([entry.node for entry in self.shown]).to(equal([self.again]))
+
+    with it("should carry the edge that leads to the node read again"):
+        expect([entry.edge.child for entry in self.shown]).to(equal([self.again]))
+
+
 # #216: graph.return_nodes, the first read of the explorer trees after the cdd server restored this repository's saved
 # graph, placed every practice's tree on the call's own thread, about 8 s of Python every other call waited behind. The
 # warm read places them in the background instead, a practice at a time, giving way to the calls beside it, and a call
