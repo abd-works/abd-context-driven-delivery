@@ -4,6 +4,7 @@ hand meanwhile told and left waiting. The server is faked at the MCP host the ca
 
 import os
 import shutil
+import typing
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +17,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileTexts
 from harness.graph.graph_practices import GraphPractices
-from harness.graph.node_batch import NodeBatch
+from harness.graph.node_batch import EditAnswered, NodeBatch
 from harness.graph.persistent_node import PersistentNode
 from harness.graph.refused_writes_spec_support import NoFilesWait, NothingTakenOut
 from harness.process.file_swap import FileSwap
@@ -456,3 +457,11 @@ with description("a batch of node edits made in one call"):
 
         with it("should keep no position"):
             expect((self.answer.first_position, self.answer.last_position, self.answer.answer)).to(equal((0, 0, None)))
+
+
+with description("an edit's answer, as the installer reads it to write the language adapters"):
+    with it("should name every type of its arguments, so its hints can be evaluated"):
+        expect(sorted(typing.get_type_hints(EditAnswered.__init__))).to(equal(["answer", "edited", "failure", "made", "position", "refusal", "return", "told", "tool"]))
+
+    with it("should name the type of the nodes it made"):
+        expect(str(typing.get_type_hints(EditAnswered.made.fget)["return"])).to(equal("list[harness.graph.explorer.MadeInTree]"))

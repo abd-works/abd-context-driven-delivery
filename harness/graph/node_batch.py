@@ -9,6 +9,7 @@ from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format
 
 from harness.graph.change_log import FidelityFormat, HeldPasses
+from harness.graph.explorer import MadeInTree
 from harness.graph.file_lines import SearchedTexts
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import edit_whole
@@ -17,7 +18,6 @@ from harness.graph.write_failures import FailedWrite, HandEdit
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
-    from harness.graph.explorer import MadeInTree
     from harness.graph.graph import Graph, Node
 
 
