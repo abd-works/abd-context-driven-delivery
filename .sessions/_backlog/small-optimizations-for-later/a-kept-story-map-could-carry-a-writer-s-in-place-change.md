@@ -1,0 +1,3 @@
+# A kept story map could carry a writer's in-place change
+
+From the review of card 33c0429ed024 (799734f41). A batch of story map edits now keeps the map for the next edit (OpenedStoryMap._taken_in_batch, kept_again, StoryMap.replayed_at) while handing a node of that map to another format's writer, such as the Python story test writer. If any writer changes that node in place, the kept map carries the change into the next edit. No writer was checked and nothing fails. Check the writers; if one changes the node, have replayed_at keep a copy. Also: story_map_edits_spec's "should keep none of the graph, so a collection frees it" fails when the new batch context runs without the fix; it passes with it, cause of the kept graph not found.
