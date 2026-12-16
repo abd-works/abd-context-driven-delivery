@@ -13,6 +13,9 @@ before it writes the file, whatever the adapter did:
   where the render put it.
 - **A whiteboard**: the same, for its elements, each with the size a person gave it when that is larger than the render's,
   as in a draw.io drawing.
+- **A Miro board**, an SVG page a render draws whole every time: each shape a person drew is put back after the render's,
+  one with no id named by its kind and words, and each shape an earlier render drew that this one does not is dropped
+  and named. A render's shape is told by its id, which a render works out from the node's place on the map.
 - **The document a drawing or board was drawn from**, which it keeps hidden (``KeepsDocumentInDrawing``,
   ``Whiteboard.DOCUMENT``): kept when the render keeps none, as a render of the model the graph holds keeps none when a
   node edit draws it (card 61dc55ac7e6a); a render that keeps one of its own, from the source, keeps its own. A node
@@ -34,10 +37,12 @@ told drawn again by its words: it is kept when the render drew at least half of 
 the file gives them, which is a format that keeps its names, and left out otherwise; a person's own, such as a sketch,
 is always kept. A cell or element the render names by its id as one it
 takes off (``Rendered.rewritten``), such as the actor of a story that has none now, is left out too, wherever a person
-moved it and whatever they wrote on it, and named as dropped. What is kept joins only what is in the file: a person's
+moved it and whatever they wrote on it, and named as dropped; except a person's card saying the words of a story drawn,
+which the read took off as a second card of it (*SecondCards*): a render deletes only what a render drew, so it stays,
+set apart below the map when it covers a card drawn, and the answer says where. What is kept joins only what is in the file: a person's
 arrow on a card left out goes to the one drawn again in its place. With none, its end stays where it was in a draw.io
-drawing; a board's arrow has no end but the element it names, so it is left out and named as dropped. Nothing else here asks who made a cell or a line: whether
-a person added it or an earlier render drew it plays no part.
+drawing; a board's arrow has no end but the element it names, so it is left out and named as dropped. Nothing else here
+asks who made a cell or a line.
 
 What is kept this way is named in the result, each line, cell or element by itself, with what the render wrote that the
 file did not hold, which may have replaced it: an agent decides each by reading it against what the source now holds.
@@ -45,7 +50,9 @@ file did not hold, which may have replaced it: an agent decides each by reading 
 
 from __future__ import annotations
 
+import copy
 import json
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import replace
 from pathlib import Path
@@ -54,7 +61,7 @@ from typing import Optional
 from harness.drawio.drawio import KeepsDocumentInDrawing
 from harness.guidance.kept_drawing import KeptDrawing
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
-from harness.guidance.second_cards import SecondCards
+from harness.guidance.second_cards import TAKEN_OFF, SecondCards, set_apart
 from harness.markdown.format import Format, SourceDocument
 from harness.whiteboard import Arrow, ElementId, Whiteboard
 
@@ -152,13 +159,20 @@ class KeptDocument:
         return replace(reshaped, text=drawing.keeping(reshaped.text, document))
 
     def _miro(self, existing: str, rendered: str) -> Reshaped:
-        """rendered as it is, a Miro board, which a render draws whole every time, with each shape of the board already
-        there that it does not draw named as dropped, with its kind, so nothing the file held leaves it unseen."""
+        """rendered, a Miro board, which a render draws whole every time, with each shape a person drew on the board
+        already there put back, a card saying a story's words set apart (*SecondCards*), and each shape an earlier render
+        drew that it does not draw again named as dropped, with its kind, so nothing the file held leaves it unseen."""
         held, drawn = _MiroShapes(existing), _MiroShapes(rendered)
-        gone = [name for name in held.words if name not in drawn.words]
-        second = SecondCards(held.words, drawn.words, gone)
-        dropped = [f"{name} '{held.words[name]}' ({held.roles[name]}), {second.why_taken_off(name)}" for name in gone]
-        return Reshaped(rendered, [], [], dropped=dropped)
+        gone = [key for key in held.drawn_by_a_render() if key not in drawn.words]
+        second = SecondCards(held.words, drawn.words, gone, held.boxes, drawn.boxes)
+        dropped = [f"{key} '{held.words[key]}' ({held.roles[key]}), {second.why_taken_off(key)}" for key in gone]
+        people = [key for key in held.drawn_by_a_person() if key not in drawn.words]
+        if not people:
+            return Reshaped(rendered, [], [], dropped=dropped)
+        kept = [held.kept_on(key, second, drawn) for key in people]
+        text = rendered.rstrip().removesuffix("</svg>").rstrip("\n") + "".join(f"\n  {held.written(key)}" for key in people) + "\n</svg>"
+        added = [f"{key} '{words}'" for key, words in drawn.words.items() if words and words not in held.words.values()]
+        return Reshaped(text, kept, added, dropped=dropped)
 
     def _are_mostly_drawn(self, held: dict, drawn: dict) -> bool:
         """Whether the render drew at least half of what the file holds under the names the file gives it: a format that
@@ -181,15 +195,17 @@ class KeptDocument:
         held = dict(before["elements"])
         again = self._drawn_again(held, drawn)
         keeps_names = self._are_mostly_drawn(held, drawn)
-        taken_off = [name for name in held if name in self._rewritten and name not in drawn]
-        second = SecondCards({name: str(element.get("text") or "") for name, element in held.items()}, {name: str(element.get("text") or "") for name, element in drawn.items()}, taken_off)
+        noted = [name for name in held if name in self._rewritten and name not in drawn]
+        second = SecondCards(_board_words(held), _board_words(drawn), noted, _board_boxes(held), _board_boxes(drawn))
+        # A second card of a story that a person drew stays: a render deletes only what a render drew.
+        taken_off = [name for name in noted if ElementId.read(name).is_given_by_a_render or not second.drawn_as(name)]
         only_in_file = [
             name for name in before.get("order", list(held))
             if name in held and name not in drawn and name not in taken_off and name not in again and (held[name].get("text") or keeps_names or not ElementId.read(name).is_given_by_a_render)
         ]
         placed = {} if self._layout_kept else {name: self._place_kept(held, drawn, name) for name in held if name in drawn}
         moved = {name: place for name, place in placed.items() if any(drawn[name].get(side) != at for side, at in place.items())}
-        dropped = [f"{name} '{held[name].get('text', '')}', {second.why_taken_off(name)}" for name in taken_off]
+        dropped = [f"{name} '{held[name].get('text', '')}'{_board_kind(name, second.why_taken_off(name))}, {second.why_taken_off(name)}" for name in taken_off]
         dropped += [f"{name} '{held[name].get('text', '')}', drawn again as {new}" for name, new in again.items() if name not in taken_off]
         if not only_in_file and not moved:
             return Reshaped(rendered, [], [], dropped=dropped)
@@ -197,10 +213,27 @@ class KeptDocument:
             drawn[name].update(place)
         only_in_file, gone = self._joined(held, drawn, only_in_file, again)
         dropped += gone
+        apart = self._set_apart_on_board(held, drawn, [name for name in only_in_file if name in self._rewritten], second)
         drawn.update({name: held[name] for name in only_in_file})
         after["order"] = [*after.get("order", []), *only_in_file]
-        kept = [f"{name} '{held[name].get('text', '')}'" for name in only_in_file]
+        kept = [f"{name} '{held[name].get('text', '')}'{apart.get(name, '')}" for name in only_in_file]
         return Reshaped(json.dumps(after), kept, self._placed_new(held, drawn) if kept else [], dropped=dropped)
+
+    def _set_apart_on_board(self, held: dict, drawn: dict, cards: list[str], second: SecondCards) -> dict[str, str]:
+        """What the answer adds for each of cards, a person's card saying a story's words that the read took off and the
+        board keeps: set apart below the map, held at its new place, when it covers an element drawn, else where it
+        stands."""
+        boxes, held_boxes = _board_boxes(drawn), _board_boxes(held)
+        said = {}
+        for name in cards:
+            box = held_boxes.get(name)
+            if box is None or not second.drawn_as(name):
+                continue
+            moved = set_apart(box, boxes.values())
+            if moved is not None:
+                held[name] = {**held[name], "x": moved[0], "y": moved[1]}
+            said[name] = f", {second.why_kept(name, moved or box, moved is not None)}"
+        return said
 
     def _document_kept(self, before: dict, after: dict) -> tuple[dict, str]:
         """after, a render that keeps no document, keeping the document before, the board as it was, keeps in its meta
@@ -243,11 +276,82 @@ class KeptDocument:
         return [f"{name} '{element.get('text')}'" for name, element in drawn.items() if element.get("text") and str(element.get("text")) not in before]
 
 
+def _board_words(elements: dict) -> dict[str, str]:
+    return {name: str(element.get("text") or "") for name, element in elements.items()}
+
+
+def _board_boxes(elements: dict) -> dict[str, tuple[float, float, float, float]]:
+    """Where each element of a board that stands somewhere stands, and how large it is."""
+    sides = (*_PLACE, *_SIZE)
+    return {name: tuple(float(element[side]) for side in sides) for name, element in elements.items() if all(isinstance(element.get(side), (int, float)) for side in sides)}
+
+
+def _board_kind(name: str, why: str) -> str:
+    """The kind of a board's card a render takes off, as a second card of a story, written after its words: its role
+    and what its id names before its key, ``(story:system)`` for ``story.system.0123456789``; nothing for another."""
+    if why == TAKEN_OFF:
+        return ""
+    element = ElementId.read(name)
+    return f" ({':'.join([element.role, *element.parts[:-1]])})"
+
+
 class _MiroShapes:
-    """The shapes of a Miro board, an SVG page, by id: the words each says (``data-content``) and its kind
-    (``data-role``)."""
+    """The shapes of a Miro board, an SVG page, each by its id, or, for one with none, by its place on the page: the words
+    each says (``data-content``, else its text), its kind (``data-role``) and where it stands. Each shape a render draws
+    has an id worked out from its node's place on the map (*MiroStory* ``drawn_id``, *MiroEpic* ``own_id``), or is the
+    thin slice's table; any other shape is a person's."""
 
     def __init__(self, text: str) -> None:
-        shapes = [element for element in ET.fromstring(text).iter() if element.get("id")]
-        self.words = {str(shape.get("id")): shape.get("data-content") or "" for shape in shapes}
-        self.roles = {str(shape.get("id")): shape.get("data-role") or "" for shape in shapes}
+        self._shapes = {_miro_key(index, shape): shape for index, shape in enumerate(ET.fromstring(text))}
+        self.words = {key: shape.get("data-content") or "".join(shape.itertext()).strip() for key, shape in self._shapes.items()}
+        self.roles = {key: shape.get("data-role") or "" for key, shape in self._shapes.items()}
+        self.boxes = {key: box for key, shape in self._shapes.items() if (box := _miro_box(shape)) is not None}
+
+    def drawn_by_a_render(self) -> list[str]:
+        return [key for key in self._shapes if _MIRO_RENDER_ID.fullmatch(key)]
+
+    def drawn_by_a_person(self) -> list[str]:
+        return [key for key in self._shapes if not _MIRO_RENDER_ID.fullmatch(key)]
+
+    def kept_on(self, key: str, second: SecondCards, drawn: "_MiroShapes") -> str:
+        """What the answer says of the shape called key, a person's, kept on the board drawn: its name and words, and for
+        a card saying the words of a story drawn, where it stands, set apart below the map when it covers a card drawn."""
+        shape = self._shapes[key]
+        named = key if shape.get("id") else f"a {_local(shape)} with no id"
+        said = f"{named} '{self.words[key]}'"
+        if not self.roles[key].startswith("story") or not second.drawn_as(key) or key not in self.boxes:
+            return said
+        moved = set_apart(self.boxes[key], drawn.boxes.values())
+        if moved is not None:
+            shape.set("x", f"{moved[0]:g}")
+            shape.set("y", f"{moved[1]:g}")
+        return f"{said}, {second.why_kept(key, moved or self.boxes[key], moved is not None)}"
+
+    def written(self, key: str) -> str:
+        """The shape called key as a line of the board, in the page's own namespace."""
+        shape = copy.deepcopy(self._shapes[key])
+        for each in shape.iter():
+            each.tag = _local(each)
+        shape.tail = None
+        return ET.tostring(shape, encoding="unicode")
+
+
+# The id a render gives a shape: an epic's bar, a sub-epic's under it, a story's card under its bar, and a card's actor,
+# each by its place and its name's slug; or the thin slice's table.
+_MIRO_RENDER_ID = re.compile(r"thin-slice-table|(?=.)(epic-\d+-[^/]+(/sub-\d+-[^/]+-d\d+)*)?(/story-\d+-[^/]+)?(/actor)?")
+
+
+def _miro_key(index: int, shape: ET.Element) -> str:
+    return shape.get("id") or f"<shape {index + 1} with no id>"
+
+
+def _local(shape: ET.Element) -> str:
+    return shape.tag.rpartition("}")[2]
+
+
+def _miro_box(shape: ET.Element) -> Optional[tuple[float, float, float, float]]:
+    """Where the shape stands and how large it is, for one that says both."""
+    try:
+        return tuple(float(shape.get(side) or "") for side in ("x", "y", "width", "height"))
+    except ValueError:
+        return None

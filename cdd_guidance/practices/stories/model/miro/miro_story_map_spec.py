@@ -24,7 +24,7 @@ from mamba import description, context, it, before
 from expects import equal, have_len, be_true, be_false, expect, raise_error, contain
 
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
-from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryType
+from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryType
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Written
 from harness.markdown.format import Format
@@ -51,10 +51,26 @@ def _with_second_card(text: str, own: str, second: str, below: bool, own_now: st
 
 
 def _render_answer(story_map: StoryMap, held: str) -> tuple:
-    """What a render of story_map over the board held names as dropped in its answer, and the board it saves."""
+    """What a render of story_map over the board held names as dropped in its answer, the board it saves, and what it
+    names as kept."""
     drawn = MiroStoryMap().render(MiroStoryMap().copy_of(story_map), Written(previous=held))
     saved = KeptDocument(Format("miro")).onto(held, drawn)
-    return saved.dropped, saved.text
+    return saved.dropped, saved.text, saved.kept
+
+
+def _with_shapes(text: str, *shapes: str) -> str:
+    """The board text with shapes, each a line of SVG, drawn on it after every shape it holds."""
+    return text.replace("\n</svg>", "".join(f"\n  {shape}" for shape in shapes) + "\n</svg>")
+
+
+def _place_of(text: str, shape: str) -> tuple:
+    """The x and y of the shape called shape on the board text."""
+    line = next(each for each in text.splitlines() if f'id="{shape}"' in each)
+    return tuple(float(re.search(rf' {side}="([^"]+)"', line).group(1)) for side in ("x", "y"))
+
+
+# The id an earlier render gave a card of Submit Payment, drawn third under Enter Payment then.
+_EARLIER = "epic-1-pay-bills/sub-1-enter-payment-d0/story-3-submit-payment"
 
 
 # ---------------------------------------------------------------------------
@@ -170,29 +186,90 @@ with description("a Miro Story Map (story-map fidelity)") as self:
     # From the reviews of cards bc3891711224 and 48f28c2d4c45: a second card of one story under its bar is told from the
     # story's own card by its id, never by which sits first, and a render over it, which draws the board afresh, names it
     # in its answer (what KeptDocument names as dropped, which the save makes the migrate entry of), with its kind.
-    with context("that holds, before a story's own card, a second card of it of another kind"):
+    with context("that holds, before a story's own card, a second card of it an earlier render drew, of another kind"):
         with before.each:
             self.drawn = MiroStoryMap().copy_of(round_trip_story_map())
             self.own = self.drawn.epics[0].epics[0].stories[0].drawn_id
-            self.held = _with_second_card(self.drawn.save(), self.own, "stray-card", below=False)
+            self.held = _with_second_card(self.drawn.save(), self.own, _EARLIER, below=False)
 
         with it("should read the story from its own card"):
             expect(outline(MiroStoryMap().parse(self.held), with_scenarios=False)).to(equal(outline(self.drawn, with_scenarios=False)))
 
         with it("should name the second card in a render's answer, with its kind and the card the story is drawn as"):
-            expect(_render_answer(self.drawn, self.held)[0]).to(equal([f"stray-card 'Submit Payment' (story:system), a second card of the story drawn as {self.own}, taken off by the render"]))
+            expect(_render_answer(self.drawn, self.held)[0]).to(equal([f"{_EARLIER} 'Submit Payment' (story:system), a second card of the story drawn as {self.own}, taken off by the render"]))
 
         with it("should leave the second card off the board a render saves"):
-            expect('id="stray-card"' in _render_answer(self.drawn, self.held)[1]).to(be_false)
+            expect(f'id="{_EARLIER}"' in _render_answer(self.drawn, self.held)[1]).to(be_false)
 
-    with context("that holds two cards of a story, neither under the story's id, as after its card was moved"):
+    with context("that holds two cards of a story an earlier render drew, neither under the story's id, as after its card was moved"):
         with before.each:
             self.drawn = MiroStoryMap().copy_of(round_trip_story_map())
             self.own = self.drawn.epics[0].epics[0].stories[0].drawn_id
-            self.held = _with_second_card(self.drawn.save(), self.own, "stray-card", below=True, own_now="moved-card")
+            self.moved = "epic-1-pay-bills/sub-1-enter-payment-d0/story-4-submit-payment"
+            self.held = _with_second_card(self.drawn.save(), self.own, _EARLIER, below=True, own_now=self.moved)
 
         with it("should name both cards in a render's answer"):
-            expect([said.split(" ")[0] for said in _render_answer(self.drawn, self.held)[0]]).to(equal(["moved-card", "stray-card"]))
+            expect([said.split(" ")[0] for said in _render_answer(self.drawn, self.held)[0]]).to(equal([self.moved, _EARLIER]))
+
+    # From the review of card e1ef3740206b (card 4700fe424d01): a render deletes only what a render drew. A Miro render
+    # draws the board afresh, so every shape a person added, which no render draws, is put back and named as kept, as a
+    # draw.io drawing and a whiteboard keep theirs; a person's card saying a story's words stays too, set apart.
+    with context("that is rendered over a board holding shapes a person drew, one of them with no id"):
+        with before.each:
+            self.drawn = MiroStoryMap().copy_of(round_trip_story_map())
+            held = _with_shapes(self.drawn.save(), '<rect id="sticky" x="500" y="20" width="80" height="40" data-content="Ask finance" />', '<text x="500" y="80">Check refunds</text>')
+            self.dropped, self.saved, self.kept = _render_answer(self.drawn, held)
+
+        with it("should keep both shapes on the board it saves"):
+            expect(['id="sticky"' in self.saved, ">Check refunds</text>" in self.saved]).to(equal([True, True]))
+
+        with it("should name both shapes as kept, the one with no id by its kind and words"):
+            expect(self.kept).to(equal(["sticky 'Ask finance'", "a text with no id 'Check refunds'"]))
+
+        with it("should drop nothing"):
+            expect(self.dropped).to(equal([]))
+
+    with context("that is rendered over a board an earlier render drew, of a map that has lost a story since"):
+        with before.each:
+            held = MiroStoryMap().copy_of(round_trip_story_map()).save()
+            smaller = round_trip_story_map()
+            smaller.epics[0].epics[1].stories.clear()
+            self.dropped, self.saved, self.kept = _render_answer(smaller, held)
+
+        with it("should drop the story's card and its actor, which the earlier render drew"):
+            expect([said.split(" ")[0] for said in self.dropped]).to(equal(["epic-1-pay-bills/sub-2-reconcile-ledger-d0/story-1-rebuild-ledger-index/actor", "epic-1-pay-bills/sub-2-reconcile-ledger-d0/story-1-rebuild-ledger-index"]))
+
+        with it("should keep nothing"):
+            expect(self.kept).to(equal([]))
+
+    with context("that is rendered over a board holding a person's card with a story's words over the story's own card"):
+        with before.each:
+            self.drawn = MiroStoryMap().copy_of(round_trip_story_map())
+            self.own = self.drawn.epics[0].epics[0].stories[0].drawn_id
+            held = _with_second_card(self.drawn.save(), self.own, "my-card", below=False)
+            self.dropped, self.saved, self.kept = _render_answer(self.drawn, held)
+
+        with it("should keep the card, set apart below the map, and say where"):
+            expect(self.kept).to(equal([f"my-card 'Submit Payment', a person's card with the words of the story drawn as {self.own}, set apart below the map at x=107, y=445"]))
+
+        with it("should stand the card where the answer says"):
+            expect(_place_of(self.saved, "my-card")).to(equal((107.0, 445.0)))
+
+        with it("should drop nothing"):
+            expect(self.dropped).to(equal([]))
+
+    # When two stories of the map say the same words, a second card is a second card of the one drawn nearest it.
+    with context("that is rendered over a board holding a second card of the one of two stories of the same words"):
+        with before.each:
+            story_map = round_trip_story_map()
+            story_map.epics[0].epics[1].stories.append(Story("Submit Payment", 2, StoryType.USER))
+            self.drawn = MiroStoryMap().copy_of(story_map)
+            self.own = self.drawn.epics[0].epics[1].stories[1].drawn_id
+            self.earlier = "epic-1-pay-bills/sub-2-reconcile-ledger-d0/story-3-submit-payment"
+            self.dropped = _render_answer(self.drawn, _with_second_card(self.drawn.save(), self.own, self.earlier, below=True))[0]
+
+        with it("should name the card of the story the second card sits beside"):
+            expect(self.dropped).to(equal([f"{self.earlier} 'Submit Payment' (story:system), a second card of the story drawn as {self.own}, taken off by the render"]))
 
     with context("that is not a valid Miro story map SVG"):
         with context("the parse"):

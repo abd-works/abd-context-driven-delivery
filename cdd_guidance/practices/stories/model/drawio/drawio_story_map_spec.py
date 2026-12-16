@@ -63,11 +63,16 @@ def _overlap(one: tuple, other: tuple) -> bool:
 
 
 def _render_answer(story_map: StoryMap, held: str) -> tuple:
-    """What a render of story_map over the drawing held names as dropped in its answer, and the drawing it saves."""
+    """What a render of story_map over the drawing held names as dropped in its answer, the drawing it saves, and what
+    it names as kept."""
     with RewrittenLines.gathering() as taken_off:
         drawn = DrawIOStoryMap().render(DrawIOStoryMap().copy_of(story_map), Written(previous=held))
     saved = KeptDocument(Format("drawio"), rewritten=tuple(taken_off)).onto(held, drawn)
-    return saved.dropped, saved.text
+    return saved.dropped, saved.text, saved.kept
+
+
+# An id of the form the draw.io editor gives the cells a person draws.
+_PERSONS_CARD = "AbCdEfGhIjKlMnOpQrSt-1"
 
 
 def first_slug(story_map: StoryMap) -> str:
@@ -227,6 +232,38 @@ with description("a DrawIO Story Map") as self:
 
         with it("should name, in a render's answer, the card it took off, the card the story was read from, and the card it is drawn as"):
             expect(_render_answer(self.drawn, self.held)[0]).to(contain(f"stray-card 'Submit Payment' (story:system), a second card of the story read from moved-card and drawn as {self.own}, taken off by the render"))
+
+    # From the review of card e1ef3740206b (card 4700fe424d01): a render deletes only what a render drew. A person's card
+    # saying a story's words, under an id the draw.io editor gave it, is kept, set apart below the map, and the answer
+    # says where.
+    with context("that is rendered over a drawing holding a person's card with a story's words over the story's own card"):
+        with before.each:
+            self.drawn = DrawIOStoryMap().copy_of(round_trip_story_map())
+            self.own = self.drawn.epics[0].epics[0].stories[0].drawn_id
+            self.dropped, self.saved, self.kept = _render_answer(self.drawn, _with_second_card(self.drawn.save(), self.own, _PERSONS_CARD, below=False))
+
+        with it("should keep the card, set apart below the map, and say where"):
+            expect(self.kept).to(equal([f"{_PERSONS_CARD} 'Submit Payment', a person's card with the words of the story drawn as {self.own}, set apart below the map at x=85, y=435"]))
+
+        with it("should stand the card where the answer says"):
+            expect(_box_of(self.saved, _PERSONS_CARD)[:2]).to(equal((85.0, 435.0)))
+
+        with it("should drop nothing"):
+            expect(self.dropped).to(equal([]))
+
+    # When two stories of the map say the same words, a second card is a second card of the one drawn nearest it.
+    with context("that is rendered over a drawing holding a second card of the one of two stories of the same words"):
+        with before.each:
+            story_map = round_trip_story_map()
+            story = Story("Submit Payment", 2, StoryType.USER)
+            story.actors = ["Customer"]
+            story_map.epics[0].epics[1].stories.append(story)
+            self.drawn = DrawIOStoryMap().copy_of(story_map)
+            self.own = self.drawn.epics[0].epics[1].stories[1].drawn_id
+            self.dropped = _render_answer(self.drawn, _with_second_card(self.drawn.save(), self.own, "stray-card", below=True))[0]
+
+        with it("should name the card of the story the second card sits beside"):
+            expect(self.dropped).to(equal([f"stray-card 'Submit Payment' (story:system), a second card of the story drawn as {self.own}, taken off by the render"]))
 
     # From the review of card 48f28c2d4c45: a renamed only epic's new bar takes the place of the old one, and the old bar,
     # with a cell of the person's beside it, moves aside, as the save of a render that placed the drawing's cells keeps them.

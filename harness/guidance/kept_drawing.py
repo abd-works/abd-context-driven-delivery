@@ -34,7 +34,7 @@ from functools import cached_property
 from typing import Dict, List, Optional, Tuple
 
 from harness.guidance.practice_formats import Reshaped
-from harness.guidance.second_cards import TAKEN_OFF, SecondCards
+from harness.guidance.second_cards import TAKEN_OFF, SecondCards, set_apart
 
 # The two cells every draw.io page holds, which no one draws.
 _PAGE_CELLS = frozenset({"0", "1"})
@@ -338,17 +338,37 @@ class _PageKept:
             else:
                 own_cells[name] = copy.deepcopy(cell)
                 self._drawn.root.append(own_cells[name])
-                self.kept.append(f"{cell.get('id')} '{words}'")
         if not self._layout_kept:
             self._keep_places()
-        # Once each cell both draw stands where the file had it, since a cell kept is measured from its container.
+        # Once each cell both draw stands where the file had it, since a cell kept is measured from its container; the
+        # cards the render drew are told from the cells kept first.
+        drawn_boxes = self._boxes_of(self._drawn, list(self._drawn.cells))
+        second = self._second_cards
         self._drawn.cells.update(own_cells)
         for name in sorted(own_cells, key=self._held.depth):
             self._rejoined.rejoin(name)
+        for name in own_cells:
+            apart = self._set_apart(name, drawn_boxes, second) if name in self._taken_off else ""
+            self.kept.append(f"{self._by_name[name].get('id')} '{_words_of(self._by_name[name])}'{apart}")
+
+    def _set_apart(self, name: str, drawn_boxes: List[Tuple[float, float, float, float]], second: SecondCards) -> str:
+        """What the answer adds for the cell called name, a person's card saying a story's words that the read took off
+        and the page keeps: set apart below the map when it covers a cell the render drew, else where it stands."""
+        if not second.drawn_as(name) or self._drawn.geometry(name) is None:
+            return ""
+        box = (*self._drawn.corner(name), *self._drawn.size(name))
+        moved = set_apart(box, drawn_boxes)
+        if moved is not None:
+            self._drawn.place(name, moved[:2], moved[2:])
+        return f", {second.why_kept(name, moved or box, moved is not None)}"
+
+    def _boxes_of(self, page: _Page, names: List[str]) -> List[Tuple[float, float, float, float]]:
+        return [(*page.corner(name), *page.size(name)) for name in names if page.geometry(name) is not None]
 
     def _left_out(self, name: str) -> str:
-        """Why the cell called name, one only the file holds, is not put back on the page; empty when it is."""
-        if name in self._taken_off:
+        """Why the cell called name, one only the file holds, is not put back on the page; empty when it is. A card the
+        read took off that a person drew stays: a render deletes only what a render drew."""
+        if name in self._taken_off and not is_drawn_by_a_person(name):
             return self._second_cards.why_taken_off(name)
         if is_drawn_by_a_person(name) or self._joins_cells_that_stay(name):
             return ""
@@ -360,9 +380,14 @@ class _PageKept:
 
     @cached_property
     def _second_cards(self) -> SecondCards:
-        """The cards of the page with their words, held and drawn, to tell a second card of a story the render takes off."""
+        """The cards of the page with their words and where each stands, held and drawn, to tell a second card of a story
+        the render takes off."""
         held = {name: _words_of(cell) for name, cell in self._by_name.items()}
-        return SecondCards(held, {name: _words_of(cell) for name, cell in self._drawn.cells.items()}, self._taken_off)
+        drawn = {name: _words_of(cell) for name, cell in self._drawn.cells.items()}
+        return SecondCards(held, drawn, self._taken_off, self._placed_on(self._held, held), self._placed_on(self._drawn, drawn))
+
+    def _placed_on(self, page: _Page, names: Dict[str, str]) -> Dict[str, Tuple[float, float, float, float]]:
+        return {name: (*page.corner(name), *page.size(name)) for name in names if page.geometry(name) is not None}
 
     def _joins_cells_that_stay(self, name: str) -> bool:
         """Whether the cell called name is an arrow between two cells that stay on the page under their own names, with no

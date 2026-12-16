@@ -142,7 +142,7 @@ with description("a story map drawn on a Claude whiteboard") as self:
             self.dropped, self.drawn = _render_answer(self.story_map, self.held)
 
         with it("should name the second card in its answer, with its kind and the card the story is drawn as"):
-            expect(self.dropped).to(equal([f"story.system.0123456789 '{self.own.text}', a second card of the story drawn as {self.own.id}, taken off by the render"]))
+            expect(self.dropped).to(equal([f"story.system.0123456789 '{self.own.text}' (story:system), a second card of the story drawn as {self.own.id}, taken off by the render"]))
 
         with it("should leave the second card off the board"):
             expect(Whiteboard.from_text(self.drawn).element("story.system.0123456789")).to(equal(None))
@@ -161,7 +161,44 @@ with description("a story map drawn on a Claude whiteboard") as self:
             self.dropped, _ = _render_answer(self.story_map, board.save())
 
         with it("should name the card it took off, the card the story was read from, and the card it is drawn as"):
-            expect(self.dropped[0]).to(equal(f"story.system.0123456789 '{self.own.text}', a second card of the story read from {self.read.id} and drawn as {self.own.id}, taken off by the render"))
+            expect(self.dropped[0]).to(equal(f"story.system.0123456789 '{self.own.text}' (story:system), a second card of the story read from {self.read.id} and drawn as {self.own.id}, taken off by the render"))
+
+    # From the review of card e1ef3740206b (card 4700fe424d01): a render deletes only what a render drew. A person's card
+    # saying a story's words, under its id of the person's, is kept, set apart below the map, and the answer says where.
+    with context("that is rendered over a board holding a person's card with a story's words over the story's own card"):
+        with before.each:
+            board = self.story_map.board()
+            self.own = self.story_map.epics[0].epics[0].stories[0].board_elements()[0]
+            board.add(replace(self.own, id=ElementId("story", "user", "mine"), box=replace(self.own.box, y=self.own.box.y - 1)))
+            with RewrittenLines.gathering() as taken_off:
+                drawn = WhiteboardStoryMap().render(WhiteboardStoryMap().copy_of(round_trip_story_map()), Written(previous=board.save()))
+            self.saved = KeptDocument(Format("claude_artifact"), rewritten=tuple(taken_off)).onto(board.save(), drawn)
+
+        with it("should keep the card, set apart below the map, and say where"):
+            expect(self.saved.kept).to(equal([f"story.user.mine '{self.own.text}', a person's card with the words of the story drawn as {self.own.id}, set apart below the map at x={self.own.box.x:g}, y=472"]))
+
+        with it("should stand the card where the answer says"):
+            card = Whiteboard.from_text(self.saved.text).element("story.user.mine")
+            expect((card.box.x, card.box.y)).to(equal((self.own.box.x, 472)))
+
+        with it("should drop nothing"):
+            expect(self.saved.dropped).to(equal([]))
+
+    # When two stories of the map say the same words, a second card is a second card of the one drawn nearest it.
+    with context("that is rendered over a board holding a second card of the one of two stories of the same words"):
+        with before.each:
+            story_map = round_trip_story_map()
+            story = Story("Submit Payment", 2, StoryType.USER)
+            story.actors = ["Customer"]
+            story_map.epics[0].epics[1].stories.append(story)
+            drawn = WhiteboardStoryMap().copy_of(story_map)
+            board = drawn.board()
+            self.own = drawn.epics[0].epics[1].stories[1].board_elements()[0]
+            board.add(replace(self.own, id=ElementId("story", "system", "0123456789"), box=replace(self.own.box, y=self.own.box.y + 1)))
+            self.dropped, _ = _render_answer(drawn, board.save())
+
+        with it("should name the card of the story the second card sits beside"):
+            expect(self.dropped).to(equal([f"story.system.0123456789 '{self.own.text}' (story:system), a second card of the story drawn as {self.own.id}, taken off by the render"]))
 
     # Found on card 48f28c2d4c45: a new bar with no bar before it, after it or over it, as the one epic of a map renamed,
     # had no place to start from, and the render failed on an AttributeError.
