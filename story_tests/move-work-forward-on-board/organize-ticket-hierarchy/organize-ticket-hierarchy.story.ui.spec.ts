@@ -200,12 +200,13 @@ test.describe('Place Parent At Leftmost Child Stage', () => {
     await expect(cardIn(page, 'Specification', 'checkout-flow')).toBeVisible({ timeout: 10_000 })
   })
 
-  test('Refuse to move a parent by hand', async ({ page }) => {
+  test('Move a parent into a stage with its children', async ({ page }) => {
     seedChild('confirm-order', 'Confirm order')
     await openWholeBoard(page)
     const specification = listOf(page, 'Specification')
     await specification.scrollIntoViewIfNeeded()
     await dragCard(page, card(page, 'checkout-flow'), specification)
-    await expect(cardIn(page, 'Discovery', 'checkout-flow')).toBeVisible()
+    await expect(cardIn(page, 'Specification', 'checkout-flow')).toBeVisible({ timeout: 10_000 })
+    await expect(cardIn(page, 'Specification', 'checkout-flow').locator('[data-child="confirm-order"]')).toBeVisible()
   })
 })
