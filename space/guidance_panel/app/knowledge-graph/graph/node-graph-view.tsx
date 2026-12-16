@@ -52,7 +52,8 @@ export function NodeGraphView({ node, editing }: { node: NodeData; editing: Node
 export type NodeDrop = 'before' | 'after' | 'inside';
 
 // What the tree knows round an entry that a drop after it needs: the next entry of its own type under the same parent,
-// which a node dropped after it goes before, and, when there is none, the parent, which takes it last of its kind.
+// which a node dropped after it goes before, and, when there is none, the parent, which takes it last of its kind where
+// it has a path to move under; an area of the tree, such as the Stories tree's Story Map, has none.
 export type NodeAround = { next?: NodeData | null; parent?: NodeData | null };
 
 // The share of an entry's height, at its top and at its bottom, where a drop goes beside it rather than inside.
@@ -64,9 +65,32 @@ type Dragged = NodePlace & { type: string };
 // entry could not otherwise tell whether it can take the node, or where.
 let draggedNow: Dragged | null = null;
 
+// The entry showing where the node dragged would go, told to show nothing once another entry shows it or the drag ends:
+// a browser tells the entry a drag left only when the pointer leaves it, never when the drag is ended by Escape or by a
+// drop outside the tree.
+let cueShownBy: ((drop: NodeDrop | null) => void) | null = null;
+
+function cueShown(show: (drop: NodeDrop | null) => void, drop: NodeDrop | null): void {
+  if (cueShownBy && cueShownBy !== show) cueShownBy(null);
+  show(drop);
+  cueShownBy = drop ? show : null;
+}
+
+function dragEnded(): void {
+  cueShownBy?.(null);
+  cueShownBy = null;
+  draggedNow = null;
+}
+
+// The place a node moved before other is at: beside other, under other's parent.
+function besidePlace(moved: Dragged, other: NodeData): NodePlace {
+  const parent = other.path.includes('/') ? `${other.path.slice(0, other.path.lastIndexOf('/'))}/` : '';
+  return { file: other.source?.file ?? '', read_path: `${parent}${moved.read_path.slice(moved.read_path.lastIndexOf('/') + 1)}` };
+}
 // The drag and drop that move an entry's node through its generated client: dropped near an entry's top edge it goes
 // before that node (moveBefore), near its bottom edge after it, which is before the next node of its kind (moveBefore)
-// or, when the entry is the last of its kind, last under the entry's parent (moveUnder); dropped in the middle of an
+// or, when the entry is the last of its kind, last under the entry's parent (moveUnder), or, where the parent has no path
+// to move under, before the entry and the entry then before it (moveBefore twice); dropped in the middle of an
 // entry of a type its practice lets it move under it goes there, last (moveUnder). Where the part of the entry it is
 // over takes no move, the nearest that does is taken. While it is dragged over, show is told where it would go. A node
 // whose client has no moveBefore, such as an outline example, is not dragged; an entry takes only a drop it can move.
@@ -75,24 +99,25 @@ export type NodeDragging = {
   onDragStart?: (event: DragEvent) => void;
   onDragEnd?: () => void;
   onDragOver?: (event: DragEvent) => void;
-  onDragLeave?: () => void;
+  onDragLeave?: (event: DragEvent) => void;
   onDrop?: (event: DragEvent) => void;
 };
 
 export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeAround = {}, show: (drop: NodeDrop | null) => void = () => undefined): NodeDragging {
   const views = editing.views.of(node);
-  if (!views) return {};
+  if (!views || !node.path) return {};
   // Each move a drop of dragged here could make; after is null where dragged is next already, so a drop there moves nothing.
   const moves = (dragged: Dragged): Partial<Record<NodeDrop, (() => Promise<unknown>) | null>> => {
     if (dragged.read_path === node.path || node.path.startsWith(`${dragged.read_path}/`)) return {};
     const moved = editing.views.ofType(dragged.type);
     const client = moved?.client(editing.api, dragged.file, dragged.read_path);
     const before = client?.moveBefore && dragged.type === node.type ? (other: NodeData) => () => client.moveBefore!(placeOf(other)) : null;
-    const under = (parent: NodeData | null | undefined) => (client?.moveUnder && parent && moved?.movesUnder?.includes(parent.type) ? () => client.moveUnder!(placeOf(parent)) : undefined);
+    const under = (parent: NodeData | null | undefined) => (client?.moveUnder && parent?.path && moved?.movesUnder?.includes(parent.type) ? () => client.moveUnder!(placeOf(parent)) : undefined);
     const next = around.next?.type === node.type ? around.next : null;
+    const last = before ? under(around.parent) ?? (() => client!.moveBefore!(placeOf(node)).then(() => views.client(editing.api, node.source?.file ?? '', node.path).moveBefore!(besidePlace(dragged, node)))) : undefined;
     return {
       before: before?.(node),
-      after: next ? (next.path === dragged.read_path ? null : before?.(next)) : before ? under(around.parent) : undefined,
+      after: next ? (next.path === dragged.read_path ? null : before?.(next)) : last,
       inside: under(node),
     };
   };
@@ -115,18 +140,20 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
         draggedNow = { ...placeOf(node), type: node.type };
         event.dataTransfer.setData(DRAGGED, JSON.stringify(draggedNow));
       },
-      onDragEnd: () => { draggedNow = null; },
+      onDragEnd: dragEnded,
     } : {}),
     onDragOver: (event: DragEvent) => {
       const found = event.dataTransfer.types.includes(DRAGGED) ? dropAt(event) : null;
-      show(found?.drop ?? null);
+      cueShown(show, found?.drop ?? null);
       if (found) event.preventDefault();
     },
-    onDragLeave: () => show(null),
+    // Leaving the entry for the arrow or the name inside it is still over the entry, so the cue stays.
+    onDragLeave: (event: DragEvent) => {
+      if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) cueShown(show, null);
+    },
     onDrop: (event: DragEvent) => {
-      show(null);
-      const found = dropAt(event);
-      draggedNow = null;
+      const found = event.dataTransfer.types.includes(DRAGGED) ? dropAt(event) : null;
+      dragEnded();
       if (!found) return;
       event.preventDefault();
       void found.move().then(editing.onEdited, (error) => failures.failWith(error, `move ${found.dragged.read_path}`));

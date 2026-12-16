@@ -100,6 +100,50 @@ describe('A tree entry of the Knowledge Graph', () => {
     });
   });
 
+  // From the review of card 625e2e930783: the last epic sits under the Story Map area, which has no path to move under.
+  describe('that shows the last epic, another epic dropped near its bottom edge', () => {
+    it('should move the dropped epic to the end, after it', async () => {
+      const posted = posts();
+      dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), editingThatKeeps(posted), 0.9, { parent: nodeOf('RootArea', '') });
+      await new Promise((settled) => setTimeout(settled, 0));
+      expect(posted).toEqual([
+        { path: moved('epic', 'one', 'move-before'), body: { other: { file: FILE, read_path: 'three' } } },
+        { path: moved('epic', 'three', 'move-before'), body: { other: { file: FILE, read_path: 'one' } } },
+      ]);
+    });
+
+    it('should show a line under the entry while the epic is dragged over it', () => {
+      expect(dragOver(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), EDITING, 0.9, { parent: nodeOf('RootArea', '') }).shown).toEqual(['after']);
+    });
+  });
+
+  describe('that shows an area of the tree, which has no path', () => {
+    it('should take no drop and show nothing', () => {
+      const posted = posts();
+      const over = dragOver(nodeOf('Epic', 'one'), nodeOf('Epic', ''), editingThatKeeps(posted), 0.5);
+      expect([over.takenOver, over.shown.filter(Boolean), over.drop(), posted]).toEqual([false, [], false, []]);
+    });
+  });
+
+  describe('that shows a drop whose drag carries no node of the tree, such as a file dragged in', () => {
+    it('should take no drop', () => {
+      const posted = posts();
+      nodeDragging(nodeOf('Epic', 'one'), EDITING).onDragStart?.({ dataTransfer: { setData: () => undefined } } as unknown as DragEvent);
+      const event = { dataTransfer: { types: ['Files'], getData: () => '' }, clientY: 110, currentTarget: { getBoundingClientRect: () => ({ top: 100, height: 20 }) }, preventDefault: () => undefined } as unknown as DragEvent;
+      let taken = false;
+      nodeDragging(nodeOf('Epic', 'three'), editingThatKeeps(posted)).onDrop?.({ ...event, preventDefault: () => { taken = true; } } as unknown as DragEvent);
+      expect([taken, posted]).toEqual([false, []]);
+    });
+  });
+
+  describe('that shows where a dragged epic would go, then the drag ends without a drop', () => {
+    it('should show nothing once the drag ends', () => {
+      const over = dragOver(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), EDITING, 0.1);
+      nodeDragging(nodeOf('Epic', 'one'), EDITING).onDragEnd?.();
+      expect(over.shown).toEqual(['before', null]);
+    });
+  });
+
   describe('that shows the last story of its sub-epic, another story dropped near its bottom edge', () => {
     it('should move the dropped story last under that sub-epic', () => {
       const posted = posts();

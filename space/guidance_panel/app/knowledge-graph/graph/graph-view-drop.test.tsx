@@ -1,0 +1,91 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, createEvent, fireEvent, render } from '@testing-library/react';
+import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
+import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
+import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { GraphView } from './GraphView';
+import { NodeGraphViews } from './node-graph-views';
+import type { NodeEditing } from './node-graph-view';
+
+const FILE = '.context/story-map.md';
+const EDITING: NodeEditing = { views: registerStoriesNodeViews(new NodeGraphViews()), api: { post: async () => null }, onEdited: async () => undefined };
+
+function epic(name: string): ExplorerEntryData {
+  const node = { node_id: `epic-${name}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: FILE, start_line: 1, end_line: 1 }, path: name.toLowerCase() } as NodeData;
+  return { node, label: name, children: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: 0, files_changed_since_check: 0, edge: null, children_left_out: 0 } as unknown as ExplorerEntryData;
+}
+
+// The row of the entry of the epic called name.
+function rowOf(name: string): HTMLElement {
+  return document.querySelector(`[data-node-id="epic-${name}"] > .tree-row`) as HTMLElement;
+}
+
+const carried = new Map<string, string>();
+const transfer = { setData: (kind: string, value: string) => carried.set(kind, value), getData: () => '', get types() { return [...carried.keys()]; } };
+
+// A drag event on target, as a browser sends it, depth down its row (jsdom lays nothing out, so a row's box is 0 high).
+function dragged(kind: 'dragStart' | 'dragOver' | 'dragLeave' | 'dragEnd', target: HTMLElement, depth = 0, relatedTarget: Element | null = null): void {
+  const event = createEvent[kind](target, { dataTransfer: transfer });
+  Object.defineProperty(event, 'clientY', { value: depth });
+  Object.defineProperty(event, 'relatedTarget', { value: relatedTarget });
+  fireEvent(target, event);
+}
+
+function cues(): Record<string, string> {
+  return Object.fromEntries(['One', 'Two', 'Three'].map((name) => [name, [...rowOf(name).classList].filter((each) => each.startsWith('is-drop')).join(' ')]));
+}
+
+describe('The Knowledge Graph tree, an epic dragged over another', () => {
+  afterEach(() => {
+    carried.clear();
+    cleanup();
+  });
+
+  function shown(): void {
+    render(<GraphView trees={new ExplorerTrees([epic('One'), epic('Two'), epic('Three')])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />);
+    dragged('dragStart', rowOf('One'));
+  }
+
+  describe('near the top edge of the third', () => {
+    it('should draw a line over the third entry alone', () => {
+      shown();
+      dragged('dragOver', rowOf('Three'), 0.1);
+      expect(cues()).toEqual({ One: '', Two: '', Three: 'is-drop-before' });
+    });
+  });
+
+  describe('in the middle of the third', () => {
+    it('should draw a dashed border round the third entry alone', () => {
+      shown();
+      dragged('dragOver', rowOf('Three'), 0.5);
+      expect(cues()).toEqual({ One: '', Two: '', Three: 'is-drop-over' });
+    });
+  });
+
+  describe('then over the name inside the third entry', () => {
+    it('should keep the line over the entry', () => {
+      shown();
+      dragged('dragOver', rowOf('Three'), 0.1);
+      dragged('dragLeave', rowOf('Three'), 0, rowOf('Three').querySelector('.node-name'));
+      expect(cues().Three).toBe('is-drop-before');
+    });
+  });
+
+  describe('then over the second, the third shown first', () => {
+    it('should move the cue to the second entry', () => {
+      shown();
+      dragged('dragOver', rowOf('Three'), 0.5);
+      dragged('dragOver', rowOf('Two'), 0.5);
+      expect(cues()).toEqual({ One: '', Two: 'is-drop-over', Three: '' });
+    });
+  });
+
+  describe('then the drag ends without a drop, as Escape or a drop outside the tree ends it', () => {
+    it('should draw no cue on any entry', () => {
+      shown();
+      dragged('dragOver', rowOf('Three'), 0.1);
+      dragged('dragEnd', rowOf('One'));
+      expect(cues()).toEqual({ One: '', Two: '', Three: '' });
+    });
+  });
+});
