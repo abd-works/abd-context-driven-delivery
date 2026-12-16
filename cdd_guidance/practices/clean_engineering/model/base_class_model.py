@@ -6,7 +6,7 @@ import json
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterable, Iterator, List, Optional
+from typing import Any, Iterable, Iterator, List, Optional, Sequence
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -92,12 +92,15 @@ class UnreadableSource(ValueError):
 
 class MemberNotOnClass(LookupError):
     """A member edit named, by its path, a property or operation the class does not hold, or its card or declaration
-    does not write; nothing is written."""
+    does not write; nothing is written. held names the path of each member the class holds, when the graph was asked,
+    so a caller who gave a member's name, or a path it no longer holds, sees the path to give (card 9e5b5dbe06a5)."""
 
-    def __init__(self, oclass: "OoadClass", member: str) -> None:
-        super().__init__(f"{oclass.name} holds no property or operation at {member!r}")
+    def __init__(self, oclass: "OoadClass", member: str, held: Sequence[str] = ()) -> None:
+        paths = f"; its properties and operations are at: {', '.join(held)}" if held else ""
+        super().__init__(f"{oclass.name} holds no property or operation at {member!r}{paths}")
         self.oclass = oclass
         self.member = member
+        self.held = list(held)
 
 
 class CardListsNoMembers(ValueError):
@@ -935,16 +938,20 @@ class OoadClass(OoadNode):
 
     def _member_at(self, path: str) -> Any:
         """The graph's node of the property or operation of this class at path; refused when it holds none there
-        (*MemberNotOnClass*)."""
+        (*MemberNotOnClass*), naming the path of each member it holds."""
         found = self._member_held(path)
         if found is None:
-            raise MemberNotOnClass(self, path)
+            raise MemberNotOnClass(self, path, [each.path for each in self._members_held()])
         return found
 
     def _member_held(self, path: str) -> Any:
         """The graph's node of the property or operation of this class at path; none when it holds none there."""
+        return next((each for each in self._members_held() if each.path == path), None)
+
+    def _members_held(self) -> list[Any]:
+        """The graph's node of each property and operation of this class."""
         node = self._graph_node
-        return next((edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation") and edge.child.path == path), None)
+        return [edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation")]
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a class: each edit its card and its declaration write is rendered through each
