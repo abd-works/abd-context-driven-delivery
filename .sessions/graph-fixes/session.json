@@ -10,7 +10,9 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "markdown"
+            "markdown",
+            "drawio",
+            "claude_artifact"
           ]
         },
         "scenarios": {
@@ -35,9 +37,9 @@
         },
         "model": {
           "formats": [
+            "markdown",
             "drawio",
-            "claude_artifact",
-            "markdown"
+            "claude_artifact"
           ]
         }
       }
@@ -47,11 +49,16 @@
     }
   },
   "guidance": {
-    "version": 58,
+    "version": 59,
     "stages": [
       "discovery",
       "specification"
-    ]
+    ],
+    "chips": {
+      "diagram": true,
+      "markdown": false,
+      "code": false
+    }
   },
   "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
   "overlays": [
