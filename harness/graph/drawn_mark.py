@@ -16,6 +16,12 @@ _MARK_NAME = "cddDrawn"
 _HASH_BYTES = 16
 
 
+def _as_git_keeps(text: str) -> str:
+    """text as git keeps it on every checkout: a line end git turns into two letters on Windows as one, and a
+    byte-order mark an editor put first left out."""
+    return text.removeprefix("\ufeff").replace("\r\n", "\n")
+
+
 def _line_end_of(text: str) -> str:
     """The line end text is saved with, so the line a mark takes is written as every other line of it is: two letters
     where its lines end in two, as git takes a file out on Windows."""
@@ -140,11 +146,17 @@ class DrawnMark:
         """The hash of unmarked as git keeps it on every checkout: a line end git turns into two letters on Windows
         counted as one, and a byte-order mark an editor put first left out, so a draw committed on one checkout keeps its
         mark on another."""
-        kept = unmarked.removeprefix("\ufeff").replace("\r\n", "\n")
-        return hashlib.blake2b(kept.encode("utf-8"), digest_size=_HASH_BYTES).hexdigest()
+        return hashlib.blake2b(_as_git_keeps(unmarked).encode("utf-8"), digest_size=_HASH_BYTES).hexdigest()
 
     @property
     def carries_a_mark(self) -> bool:
         """Whether the text carries a mark at all, holding or not: a drawing drawn before tools marked their draws carries
         none, and neither does one draw.io saved, which writes its top elements anew."""
         return self._place is not None and self._place.said(self._text) is not None
+
+    def draws_as(self, other: str) -> bool:
+        """Whether the text draws what other, another text of the same drawing, board or page, draws: the same once each
+        mark is left out and each line ends as git keeps it, since git takes a drawing out with Windows line ends on one
+        checkout and a render writes it with the file's own, so a drawing nobody touched still draws as the model does
+        (card 31469da3fb10)."""
+        return _as_git_keeps(self.unmarked) == _as_git_keeps(DrawnMark(other).unmarked)

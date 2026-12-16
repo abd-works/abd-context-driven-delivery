@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from cdd_guidance.actions.render.kept_line_ending import write_keeping_line_ending
 from harness.guidance.kept_document import KeptDocument
 from cdd_guidance.actions.render.render_result import DroppedCell, KeptMember, Migration, PlaceNotKept, SavedBoard, SavedFile, SavedFiles, UnjoinedNode
-from harness.guidance.practice_formats import Rendered
+from harness.guidance.practice_formats import Rendered, Reshaped
 from cdd_guidance.actions.render.rendered_code import RenderHasNoDeclaredPlace
 from harness.graph.drawn_places import DrawnPlaces
 from harness.graph.saved_graph import SavedGraph
@@ -186,11 +186,9 @@ class RenderedFile:
         no node of the file (``Rendered.unjoined``), and each card or bar whose place a person gave the render did not
         keep, as places, which keep where each was last drawn, tell it (*DrawnPlaces*); a render in no session has no
         such record."""
-        kept = KeptDocument(self.format, rendered.layout_kept, self.path, rewritten=rendered.rewritten).onto(self._before, str(rendered.content))
+        kept, text = self._kept_onto_before(rendered)
         on_a_board = self._is_board_file
         board = Whiteboard.board_in(self._before, self.path) if on_a_board else ""
-        text = Whiteboard.titled_for(kept.text, self.path) if on_a_board else kept.text
-        text = Whiteboard.published_to(text, board) if on_a_board else text
         self.path.parent.mkdir(parents=True, exist_ok=True)
         write_keeping_line_ending(self.path, text)
         put_back = (places or DrawnPlaces()).redrawn(self.path, self._before, text, rendered.placed)
@@ -210,4 +208,18 @@ class RenderedFile:
         when a board is kept, since that is what the board last had from it; the whole board for a new one."""
         before = Whiteboard.from_text(self._before) if board and self._before else None
         return Whiteboard.from_text(content).batches(before)
+
+    def written_text(self, rendered: Rendered) -> str:
+        """The text a save of rendered writes into the file (``save``), worked out without writing it: what a render
+        is compared with before it is let draw over a drawing no tool marked (card 31469da3fb10)."""
+        return self._kept_onto_before(rendered)[1]
+
+    def _kept_onto_before(self, rendered: Rendered) -> tuple[Reshaped, str]:
+        """rendered with what only the file already there held put back, and the text that is written: a whiteboard
+        titled after the file and keeping the board it was published to."""
+        kept = KeptDocument(self.format, rendered.layout_kept, self.path, rewritten=rendered.rewritten).onto(self._before, str(rendered.content))
+        if not self._is_board_file:
+            return kept, kept.text
+        titled = Whiteboard.titled_for(kept.text, self.path)
+        return kept, Whiteboard.published_to(titled, Whiteboard.board_in(self._before, self.path))
 

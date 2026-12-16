@@ -487,7 +487,7 @@ class DrawnAgain:
             # A drawing no tool could have drawn stays a hand edit, so the draw after the edit is refused and told.
             _LOGGER.warning("%s was not compared with its model's draw: %s", self._drawing, unread)
             return False
-        if DrawnMark(drawn_now).unmarked != DrawnMark(on_disk).unmarked:
+        if not DrawnMark(on_disk).draws_as(drawn_now):
             return False
         self._stamps.stamp(self._drawing, on_disk, self._by)
         return True

@@ -20,6 +20,7 @@ from harness.graph.drawn_mark import DrawnMark
 from harness.graph.drawn_places import DrawnPlaces
 from harness.installation.published_links import ArtifactAddress
 from itertools import chain
+import logging
 from pathlib import Path
 
 from harness.agent_tools.agent_tools import agent_instructions, agent_tool, agent_toolset, instructions, noSessionLog, tools
@@ -29,6 +30,7 @@ from harness.mcp.mcp_annotations import long_call, mcp
 from harness.design_canvas.versions import CanvasVersion
 from harness.whiteboard import Whiteboard
 
+_LOGGER = logging.getLogger(__name__)
 
 # The declarations of guidance that is no fidelity: none.
 _DECLARES_NOTHING = DeclaredOutputs({})
@@ -177,8 +179,10 @@ class Render(GuidanceAction):
             return AnsweredContent(worked.render_files(format, paths, source))
         if not isinstance(worked, FidelityGuidance):
             return saved.save(worked.render_files(format, paths, source, saved.previous))
-        self._refuse_over_hand_edit(worked, saved.path, replace)
-        return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous, saved.path)), self._drawn_places(worked))
+        drawn = self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous, saved.path))
+        if not replace:
+            self._refuse_over_hand_edit(worked, saved, drawn)
+        return saved.save(drawn, self._drawn_places(worked))
 
     def _drawn_places(self, worked: WorkedGuidance) -> DrawnPlaces | None:
         """Where CDD last drew the cells of each drawing of the session worked, a fidelity, works in; none in no session."""
@@ -427,19 +431,28 @@ class Render(GuidanceAction):
             return
         stamps.write(file, published)
 
-    def _refuse_over_hand_edit(self, worked: WorkedGuidance, file: Path, replace: bool) -> None:
-        """Refuse (*RenderOverHandEdit*), before anything is saved, a render of worked, a fidelity in a session, into file,
-        a drawing, a board or a page in a render format of it, that a person changed past its layout since a tool last
-        drew it, unless replace says to draw over it (card e2a3eca59432): the render keeps where a person moved a box and
-        the boxes they drew, and writes the model's words and colours over theirs (*RenderStamps*
-        ``changed_past_its_layout``). A file in the fidelity's current format is the graph's source, read rather than
-        drawn, and a render in no session has no stamps to tell a hand edit by."""
+    def _refuse_over_hand_edit(self, worked: WorkedGuidance, saved: RenderedFile, drawn: Rendered) -> None:
+        """Refuse (*RenderOverHandEdit*), before anything is saved, a render of worked, a fidelity in a session, into the
+        file saved writes, a drawing, a board or a page in a render format of it, that a person changed past its layout
+        since a tool last drew it (card e2a3eca59432): the render keeps where a person moved a box and the boxes they
+        drew, and writes the model's words and colours over theirs (*RenderStamps* ``changed_past_its_layout``). A file
+        in the fidelity's current format is the graph's source, read rather than drawn, and a render in no session has
+        no stamps to tell a hand edit by. A file no tool marked that the render, drawn, would write as it is, is a
+        tool's draw from before tools marked their draws, as *DrawnAgain* ``claimed`` takes it before a node edit; and
+        a file with no stamp whose checkout git did not answer for in time is not known to be changed, so the render
+        goes on and logs that (card 31469da3fb10)."""
         session = worked.practice_guidance.session if isinstance(worked, FidelityGuidance) else None
+        file = saved.path
         format = Format.from_extension(file.suffix)
-        if replace or session is None or not format.is_drawing_board_or_page:
-            return
-        if format in set(session.format_settings.current_of(worked).formats):
+        if session is None or not format.is_drawing_board_or_page or format in set(session.format_settings.current_of(worked).formats):
             return
         stamps = session.graph.render_stamps
-        if stamps.changed_past_its_layout(file):
-            raise RenderOverHandEdit(file, DrawnMark(stamps.as_it_is(file)).carries_a_mark)
+        if stamps.cannot_tell(file):
+            _LOGGER.warning("%s has no stamp and git did not answer what the checkout holds, so the render could not tell whether a person changed it, and drew over it", file)
+            return
+        if not stamps.changed_past_its_layout(file):
+            return
+        on_disk = DrawnMark(stamps.as_it_is(file))
+        if not on_disk.carries_a_mark and on_disk.draws_as(saved.written_text(drawn)):
+            return
+        raise RenderOverHandEdit(file, on_disk.carries_a_mark)

@@ -118,6 +118,13 @@ with description("a drawing the graph drew from its model") as self:
             self.again.claimed(self.formats, graph, [self.file])
             expect(self.formats.renders).to(equal(renders))
 
+    # Card 31469da3fb10: git takes a drawing out with Windows line ends, and a draw of the model ends its lines in one.
+    with context("as a tool drew it before tools marked their draws, taken out by git with Windows line ends"):
+        with it("should be taken for the tool's draw before an edit, while the model draws it as it is"):
+            old = DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.replace("\r\n", "\n").replace("\n", "\r\n")
+            _saved_by_hand(self.drawing, old)
+            expect(DrawnAgain(self.stamps, self.drawing, _DRAWIO).claimed(self.formats, self.graph, [self.file])).to(equal(True))
+
     with context("that a person changed by hand, as draw.io saves it with no mark"):
         with it("should not be taken for the tool's draw"):
             _saved_by_hand(self.drawing, DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.replace('value="Line"', 'value="Row"'))

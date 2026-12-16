@@ -718,6 +718,17 @@ class RenderStamps:
         except FileChangedOutside:
             return True
 
+    def cannot_tell(self, file: Path) -> bool:
+        """Whether nothing tells if a person changed the file: it has no stamp, and git has not answered what the
+        checkout holds as it is (``opened_on``), as when git did not answer in time. ``changed_by_hand`` counts such a
+        file as changed, so a node edit's draw keeps off it; a render the person asked for goes on (card 31469da3fb10)."""
+        resolved = whole_path(file)
+        with self._guard:
+            self._read_kept()
+            if resolved not in self._stamps:
+                self._stamp_unstamped()
+            return resolved not in self._stamps and self._in_git is not None and self._in_git.is_there and long_path(resolved).is_file()
+
 
 def _top_hashes(parts: Sequence[Any]) -> tuple[tuple[str, bytes], ...]:
     """parts, each a part of a model at its path, gathered in order by the part at the top of the model each is at or

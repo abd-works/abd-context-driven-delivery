@@ -35,6 +35,7 @@ from cdd_guidance.practices.stories.stories import Stories
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.agent_tools.recipe import RecipeLineFailed
 from harness.agent_tools.tool_call import ToolCall
+from harness.git.git import RepoConnectError
 from harness.graph.drawn_mark import DrawnMark
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph
@@ -855,6 +856,23 @@ def _refusal_of(render) -> Exception | None:
     return None
 
 
+class _DrawingsCommitted:
+    """The drawings of a checkout as git holds them, every one committed as it is (*DrawingsInGit*), with no git; or git
+    not answering in time."""
+
+    def __init__(self, drawings: list[Path], answers: bool = True) -> None:
+        self._drawings, self._answers = drawings, answers
+        self.is_there = True
+
+    def all(self) -> list[Path]:
+        if not self._answers:
+            raise RepoConnectError("Cannot connect git: git status exceeded 10 seconds.")
+        return [each.resolve() for each in self._drawings]
+
+    def uncommitted(self) -> list[Path]:
+        return []
+
+
 class _SessionProject:
     """A throwaway project whose .context holds the story map, and the Render action working in it: each example of a
     description is given one, and a context whose one render serves every example makes one of its own in before.all,
@@ -990,8 +1008,77 @@ with description("Render asked for a path, in a session") as self:
         with after.all:
             self.own.close()
 
-        with it("should say it carries no mark, and that a render that replaces it clears that"):
-            expect(str(self.refused)).to(contain("drawn before tools marked their draws", "replace=true"))
+        with it("should say it carries no mark"):
+            expect(str(self.refused)).to(contain("drawn before tools marked their draws"))
+
+        with it("should say a render that replaces it clears that"):
+            expect(str(self.refused)).to(contain("replace=true"))
+
+    # Card 31469da3fb10: in a checkout with no stamps, an old drawing nobody touched, which the model draws as it is, was
+    # refused as a hand edit, and every render of it was blocked.
+    with context("that is under the session's root, whose committed drawing a tool drew before tools marked their draws, as the model draws it now"):
+        with before.all:
+            self.drawn = _SessionProject()
+            self.drawn.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            untouched = DrawnMark((self.drawn.folder / "story-map.drawio").read_text(encoding="utf-8")).unmarked
+            self.own = _SessionProject()
+            self.drawing = self.own.folder / "story-map.drawio"
+            self.drawing.write_text(untouched, encoding="utf-8")
+            self.own.action.session.graph.render_stamps.opened_on(_DrawingsCommitted([self.drawing]))
+            self.refused = _refusal_of(lambda: self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown"))
+
+        with after.all:
+            self.drawn.close()
+            self.own.close()
+
+        with it("should draw over it without being told to replace it"):
+            expect(self.refused).to(equal(None))
+
+        with it("should mark it as a tool's draw of it"):
+            expect(DrawnMark(self.drawing.read_text(encoding="utf-8")).is_drawn_by_a_tool).to(equal(True))
+
+        with it("should find no hand edit in it once drawn"):
+            expect(self.own.action.session.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(False))
+
+    with context("that is under the session's root, whose committed drawing with no mark a person changed"):
+        with before.all:
+            self.drawn = _SessionProject()
+            self.drawn.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            edited = DrawnMark((self.drawn.folder / "story-map.drawio").read_text(encoding="utf-8")).unmarked.replace("Browse Product Catalog", "Browse The Catalog")
+            self.own = _SessionProject()
+            self.drawing = self.own.folder / "story-map.drawio"
+            self.drawing.write_text(edited, encoding="utf-8")
+            self.own.action.session.graph.render_stamps.opened_on(_DrawingsCommitted([self.drawing]))
+            self.refused = _refusal_of(lambda: self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown"))
+
+        with after.all:
+            self.drawn.close()
+            self.own.close()
+
+        with it("should still refuse to draw over it"):
+            expect(str(self.refused)).to(contain("replace=true"))
+
+    # Card 31469da3fb10: git not answering in time read every drawing with no stamp as a person's edit.
+    with context("that is under the session's root, whose drawing has no stamp and whose checkout git does not answer in time"):
+        with before.all:
+            self.drawn = _SessionProject()
+            self.drawn.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            self.own = _SessionProject()
+            self.drawing = self.own.folder / "story-map.drawio"
+            self.drawing.write_text((self.drawn.folder / "story-map.drawio").read_text(encoding="utf-8"), encoding="utf-8")
+            self.own.action.session.graph.render_stamps.opened_on(_DrawingsCommitted([self.drawing], answers=False))
+            with patch("cdd_guidance.actions.render.render._LOGGER") as self.logger:
+                self.refused = _refusal_of(lambda: self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown"))
+
+        with after.all:
+            self.drawn.close()
+            self.own.close()
+
+        with it("should draw over it"):
+            expect(self.refused).to(equal(None))
+
+        with it("should log that it could not tell whether a person changed it"):
+            expect(str(self.logger.warning.call_args)).to(contain("story-map.drawio"))
 
     # Card e2a3eca59432: a board is marked as a drawing is, and keeping its address in the file keeps it the tool's.
     with context("that is under the session's root, rendered to a whiteboard and published to its board"):
