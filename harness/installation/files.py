@@ -121,6 +121,15 @@ class FileInstallation(Installation):
         """The front matter that opens the file for tool at relative, with its parts and text; none by default."""
         return ""
 
+    def _first_sentence(self, text: str) -> str:
+        """The first complete sentence of text, shortened only at a whole word."""
+        flat = " ".join(text.split())
+        ending = re.search(r"[.!?](?=\s|$)", flat)
+        sentence = flat[: ending.end()] if ending else flat
+        if len(sentence) <= MOST_DESCRIPTION_CHARACTERS:
+            return sentence
+        return sentence[: MOST_DESCRIPTION_CHARACTERS - 1].rsplit(" ", 1)[0] + "…"
+
     def body(self, tool: AgentTool) -> str:
         """The body of the file for tool when it is not answered by a server: its instructions, expanded on the live
         toolset, or its docstring."""
@@ -360,10 +369,17 @@ class CommandInstallation(FileInstallation):
 
     destination = Command
 
+    def front_matter(self, tool: AgentTool, relative: Path, parts: list[str], text: str) -> str:
+        if self.layout.ide != "VS Code":
+            return ""
+        description = self._first_sentence(tool.toolset.overview or tool.docstring or relative.stem)
+        return f"---\ndescription: {description!r}\n---\n\n"
+
     def relative_path(self, tool: AgentTool) -> Path:
         name = self._installed_as(tool)
         stem = self._stem(name, Name(tool.deploy_name).kebab)
-        return Path(self.layout.commands_folder) / self._installed_folder(name) / f"{stem}.md"
+        suffix = ".prompt.md" if self.layout.ide == "VS Code" else ".md"
+        return Path(self.layout.commands_folder) / self._installed_folder(name) / f"{stem}{suffix}"
 
 
 class RulesInstallation(FileInstallation):

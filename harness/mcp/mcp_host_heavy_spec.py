@@ -20,6 +20,7 @@ from harness.agent_tools.parameter_schema import ParameterSchema
 from harness.installation.installer import Installer
 from harness.mcp._examples.parameter_types.parameter_types import ParameterTypes
 from harness.mcp.cdd_home import CddHome
+from harness.mcp.mcp_address import PROJECT_HEADER, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon
 from harness.mcp.mcp_server import ChatProtocol, McpHost, McpInstallation, NoLaneToRestart
 from harness.mcp.spec_support import UserHome
@@ -524,8 +525,10 @@ with description("an MCP host tool ping") as self:
         expect(self.host.dispatch("hosting-demo.increment", {"step": 1})).to(equal(1))
 
 
-def _user_level_installation(ide: str) -> McpInstallation:
-    installation = McpInstallation.into(InstallTarget(IdeLayout(ide), _REPO_ROOT / ".cursor"), RepositoryToolsets(_REPO_ROOT))
+def _user_level_installation(ide: str, target: Path | None = None) -> McpInstallation:
+    installation = McpInstallation.into(
+        InstallTarget(IdeLayout(ide), target or _REPO_ROOT / ".cursor"), RepositoryToolsets(_REPO_ROOT)
+    )
     installation.is_temporary = False
     for tool in SampleMcpOps().tools.values():
         installation.write(tool)
@@ -678,18 +681,80 @@ with description("an MCP install that deploys to the IDE's user-level config") a
 
     with context("for VS Code"):
         with before.each:
-            self.installation = _user_level_installation("VS Code")
-            self.installation.cdd_entry.write()
+            self.project = self.root / "repo"
+            self.project.mkdir()
+            self.installation = _user_level_installation("VS Code", self.project / ".github")
             self.config = self.root / "AppData" / "Roaming" / "Code" / "User" / "mcp.json"
             if sys.platform == "darwin":
                 self.config = self.root / "Library" / "Application Support" / "Code" / "User" / "mcp.json"
             elif sys.platform != "win32":
                 self.config = Path(os.environ.get("XDG_CONFIG_HOME") or self.root / ".config") / "Code" / "User" / "mcp.json"
+            self.config.parent.mkdir(parents=True)
+            self.config.write_text(
+                json.dumps(
+                    {
+                        "servers": {
+                            "cdd": {
+                                "type": "http",
+                                "url": self.installation.daemon.url,
+                                "headers": {"X-CDD-Project": "${workspaceFolder}"},
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            self.installation.cdd_entry.write()
 
         with it("should write the cdd server under servers in the user mcp.json"):
-            expect(self.installation.cdd_entry.path).to(equal(self.config))
-            servers = json.loads(self.config.read_text(encoding="utf-8"))["servers"]
-            expect(servers["cdd"]["headers"]).to(equal({"X-CDD-Project": "${workspaceFolder}"}))
+            expect(self.installation.cdd_entry.path).to(equal(self.project / ".vscode" / "mcp.json"))
+            expect(json.loads(self.config.read_text(encoding="utf-8"))).to(equal({"servers": {}}))
+
+        with it("should enable MCP and skills in VS Code Copilot settings"):
+            settings = json.loads(
+                (self.root / "AppData" / "Roaming" / "Code" / "User" / "settings.json").read_text(encoding="utf-8")
+            )
+            expect(
+                {
+                    key: settings[key]
+                    for key in (
+                        "chat.mcp.enabled",
+                        "chat.mcp.access",
+                        "chat.mcp.autostart",
+                        "chat.mcp.discovery.enabled",
+                        "chat.agentHost.mcpSkills.enabled",
+                        "chat.agentHost.experimental.mcpToolRouting",
+                        "chat.promptFilesLocations",
+                        "chat.agentSkillsLocations",
+                        "github.copilot.chat.skillTool.enabled",
+                    )
+                }
+            ).to(
+                equal(
+                    {
+                        "chat.mcp.enabled": True,
+                        "chat.mcp.access": "all",
+                        "chat.mcp.autostart": "newAndOutdated",
+                        "chat.mcp.discovery.enabled": True,
+                        "chat.agentHost.mcpSkills.enabled": True,
+                        "chat.agentHost.experimental.mcpToolRouting": True,
+                        "chat.promptFilesLocations": {".github/prompts": True},
+                        "chat.agentSkillsLocations": {".github/skills": True},
+                        "github.copilot.chat.skillTool.enabled": True,
+                    }
+                )
+            )
+
+        with it("should write the cdd server into the VS Code workspace MCP config"):
+            config = self.project / ".vscode" / "mcp.json"
+            servers = json.loads(config.read_text(encoding="utf-8"))["servers"]
+            expect(servers["cdd"]["url"]).to(equal(self.installation.daemon.url))
+            expect(servers["cdd"]["headers"]).to(equal({PROJECT_HEADER: str(self.project.resolve())}))
+
+        with it("should enable prompts and skills at workspace scope"):
+            settings = json.loads((self.project / ".vscode" / "settings.json").read_text(encoding="utf-8"))
+            expect(settings["chat.promptFilesLocations"]).to(equal({".github/prompts": True}))
+            expect(settings["chat.agentSkillsLocations"]).to(equal({".github/skills": True}))
 
     with context("into a temp install tree"):
         with before.each:

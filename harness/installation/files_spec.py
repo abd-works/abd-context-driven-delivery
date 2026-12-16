@@ -44,6 +44,23 @@ def _installed_command(installation: CommandInstallation) -> str:
 
 
 with description("an operation installed as a slash command"):
+    with context("installed for VS Code"):
+        with before.each:
+            self.folder = Path(SPEC_FOLDERS.made(prefix="files-spec-"))
+            self.installation = CommandInstallation.into(InstallTarget(IdeLayout("VS Code"), self.folder))
+
+        with after.each:
+            shutil.rmtree(self.folder, ignore_errors=True)
+
+        with it("should use the prompt extension VS Code discovers"):
+            self.installation.install(_Installs().tools["install"])
+            expect((self.folder / "prompts" / "install.prompt.md").is_file()).to(equal(True))
+
+        with it("should add the prompt description VS Code discovers"):
+            self.installation.install(_Installs().tools["install"])
+            text = (self.folder / "prompts" / "install.prompt.md").read_text(encoding="utf-8")
+            expect(text).to(contain("description: 'Install CDD.'"))
+
     with context("with instructions that fail when they are read"):
         with before.each:
             self.tool = _UnreadableInstructions().tools["instructions"]

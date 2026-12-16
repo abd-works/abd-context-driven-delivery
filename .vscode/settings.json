@@ -1,3 +1,16 @@
 {
-    "hediet.vscode-drawio.codeLinkActivated": true
+  "hediet.vscode-drawio.codeLinkActivated": true,
+  "chat.mcp.access": "all",
+  "chat.mcp.autostart": "newAndOutdated",
+  "chat.mcp.discovery.enabled": true,
+  "chat.agentHost.mcpSkills.enabled": true,
+  "chat.agentHost.experimental.mcpToolRouting": true,
+  "chat.promptFilesLocations": {
+    ".github/prompts": true
+  },
+  "chat.agentSkillsLocations": {
+    ".github/skills": true
+  },
+  "github.copilot.chat.skillTool.enabled": true,
+  "chat.mcp.enabled": true
 }

@@ -127,6 +127,8 @@ class CddEntry:
     def path(self) -> Path:
         """The IDE's user-level MCP config. A temp install tree keeps ``<ide>/mcp.json``
         (Claude Code: ``.mcp.json`` at the project root) so specs never touch the user's own."""
+        if self._layout.ide == "VS Code":
+            return self._project_root / ".vscode" / "mcp.json"
         if self.is_user_level:
             return self._layout.user_mcp_config
         if self._layout.is_claude_code:
@@ -146,6 +148,11 @@ class CddEntry:
             self._write_claude_plugin()
             return
         manifest = self._server_manifest()
+        if self._layout.ide == "VS Code":
+            self._enable_vscode_copilot()
+            self._write_vscode_project_entry()
+            self._drop_cdd_entry(self._layout.user_mcp_config, "user's", remove_when_empty=False)
+            return
         if self._has_cdd_entry(dest, manifest):
             self._installation.wrote(dest)
             return
@@ -153,6 +160,18 @@ class CddEntry:
             manifest = self._merged_with_other_servers(dest, manifest)
         self._ide_config(dest).write(manifest)
         self._installation.wrote(dest)
+
+    def _write_vscode_project_entry(self) -> None:
+        """Write the cdd server where this VS Code workspace discovers MCP servers."""
+        path = self._project_root / ".vscode" / "mcp.json"
+        server = {
+            "type": "http",
+            "url": self._installation.daemon.url,
+            "headers": {PROJECT_HEADER: str(self._project_root.resolve())},
+        }
+        manifest = self._merged_with_other_servers(path, {"servers": {"cdd": server}})
+        self._ide_config(path).write(manifest)
+        self._installation.wrote(path)
 
     def _write_claude_plugin(self) -> None:
         self._allow_cdd_tools(self._layout.user_settings_folder / "settings.json")
@@ -206,6 +225,33 @@ class CddEntry:
             return
         allow.append(CLAUDE_TOOLS_PERMISSION)
         settings_file.write(data)
+
+    def _enable_vscode_copilot(self) -> None:
+        """Enable the VS Code settings Copilot needs to discover and run CDD MCP tools and skills."""
+        settings = {
+            "chat.mcp.enabled": True,
+            "chat.mcp.access": "all",
+            "chat.mcp.autostart": "newAndOutdated",
+            "chat.mcp.discovery.enabled": True,
+            "chat.agentHost.mcpSkills.enabled": True,
+            "chat.agentHost.experimental.mcpToolRouting": True,
+            "chat.promptFilesLocations": {".github/prompts": True},
+            "chat.agentSkillsLocations": {".github/skills": True},
+            "github.copilot.chat.skillTool.enabled": True,
+        }
+        self._merge_vscode_settings(self._layout.user_settings_folder / "settings.json", settings)
+        self._merge_vscode_settings(self._project_root / ".vscode" / "settings.json", settings)
+
+    def _merge_vscode_settings(self, settings_path: Path, additions: dict[str, Any]) -> None:
+        """Merge CDD's Copilot settings into one IDE settings file without replacing the user's other settings."""
+        settings_file = self._ide_config(settings_path)
+        try:
+            settings = settings_file.read()
+        except McpConfigUnreadable as unreadable:
+            logger.warning("VS Code will not apply CDD Copilot settings automatically: %s", unreadable)
+            return
+        settings.update(additions)
+        settings_file.write(settings)
 
     def _drop_cdd_entry(self, config_path: Path, whose: str, *, remove_when_empty: bool) -> None:
         """A ``cdd`` entry in the project's ``.mcp.json`` outranks the cdd plugin in Claude Code, and a user-level one
