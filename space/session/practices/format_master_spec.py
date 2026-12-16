@@ -18,9 +18,10 @@ class _Fidelity:
     """One fidelity writing a drawing, prose and code, as a session's practice keeps it: the formats it offers and the
     ones chosen for it, each group's formats followed as a chip is pressed."""
 
-    def __init__(self) -> None:
+    def __init__(self, stage: str = "discovery", practice: str = "stories") -> None:
         self.name = "story_map"
-        self.practice_guidance = SimpleNamespace(key="stories")
+        self.stage = stage
+        self.practice_guidance = SimpleNamespace(key=practice)
         self.session_output = SimpleNamespace(
             offered_formats=["drawio", "markdown", "python"], chosen_formats=["drawio", "markdown", "python"],
             formats=SimpleNamespace(wanted_from=lambda in_group: list(in_group)),
@@ -59,13 +60,17 @@ class _Offering(GuidanceSelection):
     """A guidance selection covering one fidelity that offers OFFERED: the session's practices are the boundary, so the
     fidelity here is the formats it offers and keeps, with no files behind it."""
 
+    fidelity = _Fidelity()
+
     @property
     def covered(self):
-        return [_Fidelity()]
+        return [self.fidelity]
 
 
-def _selection(*chosen: str) -> GuidanceSelection:
-    return _Offering(SimpleNamespace(record=_Record({label: label in chosen for label in OFFERED})))
+def _selection(*chosen: str, stage: str = "discovery", practice: str = "stories") -> GuidanceSelection:
+    selection = _Offering(SimpleNamespace(record=_Record({label: label in chosen for label in OFFERED})))
+    selection.fidelity = _Fidelity(stage, practice)
+    return selection
 
 
 def _states(selection: GuidanceSelection) -> dict[str, str]:
@@ -74,12 +79,38 @@ def _states(selection: GuidanceSelection) -> dict[str, str]:
 
 
 with description("the master format of a session's guidance selection") as self:
+    # The person, 2026-12-16: "one note for master / discovery --> diagram / spec-> markdown (expect UX-> claude
+    # aritifact) / imple-> code / but setting master set master for all fidelities".
     with context("that no person made a master yet"):
-        with it("should make the prose format the master, as the format the others are rendered from"):
-            expect(_states(_selection("diagram", "markdown", "code"))).to(equal({"diagram": "on", "markdown": "master", "code": "on"}))
+        with it("should make the diagram the master at Discovery"):
+            expect(_states(_selection("diagram", "markdown", "code"))).to(equal({"diagram": "master", "markdown": "on", "code": "on"}))
 
-        with it("should make the first format chosen the master while no prose format is chosen"):
-            expect(_states(_selection("diagram", "code"))).to(equal({"diagram": "master", "markdown": "off", "code": "on"}))
+        with it("should make the markdown the master at Specification"):
+            expect(_states(_selection("diagram", "markdown", "code", stage="specification"))).to(equal({"diagram": "on", "markdown": "master", "code": "on"}))
+
+        with it("should make the diagram, UX's Claude artifact, the master at UX's Specification"):
+            expect(_states(_selection("diagram", "markdown", "code", stage="specification", practice="ux"))).to(equal({"diagram": "master", "markdown": "on", "code": "on"}))
+
+        with it("should make the code the master at Implementation"):
+            expect(_states(_selection("diagram", "markdown", "code", stage="implementation"))).to(equal({"diagram": "on", "markdown": "on", "code": "master"}))
+
+        with it("should make the markdown the master while the stage's own is not chosen"):
+            expect(_states(_selection("markdown", "code"))).to(equal({"diagram": "off", "markdown": "master", "code": "on"}))
+
+    # Format alignment renders a fidelity's other formats from the format this answers (cdd_guidance/align).
+    with context("asked which format a fidelity's formats are aligned from"):
+        with it("should answer the master a person made, at every fidelity"):
+            selection = _selection("diagram", "markdown", "code", stage="implementation")
+            selection.toggle("master", "markdown")
+            expect(selection.leading_group(_Fidelity("discovery"), ["diagram", "markdown"])).to(equal("markdown"))
+
+        with it("should answer the fidelity's stage's master while no person made one"):
+            expect(_selection("diagram", "markdown").leading_group(_Fidelity("discovery"), ["markdown", "diagram"])).to(equal("diagram"))
+
+        with it("should answer the stage's master while the master a person made is not among the fidelity's formats"):
+            selection = _selection("diagram", "markdown", "code")
+            selection.toggle("master", "code")
+            expect(selection.leading_group(_Fidelity("specification"), ["diagram", "markdown"])).to(equal("markdown"))
 
     with context("that has code made the master"):
         with before.each:
@@ -105,7 +136,7 @@ with description("the master format of a session's guidance selection") as self:
 
     with context("that has the master set off"):
         with before.each:
-            self.selection = _selection("diagram", "markdown", "code")
+            self.selection = _selection("diagram", "markdown", "code", stage="specification")
             self.selection.toggle("master", "code")
             self.selection.toggle("format", "code")
 

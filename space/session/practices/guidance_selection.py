@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import TYPE_CHECKING, Callable, ClassVar, Literal
+from typing import TYPE_CHECKING, Callable, ClassVar, Iterable, Literal
 
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.graph.schema_edges import SchemaKey
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.guidance.rule import RulesCollection
-from harness.guidance.stages import STAGES
+from harness.guidance.stages import DISCOVERY, HARDENING, IMPLEMENTATION, SPECIFICATION, STAGES
 from harness.installation.data_class import data_field
 from space.session.practices.file_listing import FileListing
 from harness.markdown.format import Format
@@ -39,8 +39,12 @@ _GUIDANCE_CHANGED = threading.Condition()
 # which files every pane shows, a collection of rules, one rule, or the rules only the whole working copy finds.
 SelectionPart = Literal["stage", "practice", "format", "master", "files", "rules", "rule", "cross_file"]
 SELECTION_PARTS = ("stage", "practice", "format", "master", "files", "rules", "rule", "cross_file")
-# The group of the prose formats: the master until a person makes another, as the formats are aligned from it.
-PROSE_GROUP = "markdown"
+# The format group a stage's fidelities are aligned from while no person made another the master (the person,
+# 2026-12-16: "discovery --> diagram / spec-> markdown (expect UX-> claude aritifact) / imple-> code"); a master a person
+# makes is the master of every fidelity.
+STAGE_MASTERS = {DISCOVERY: "diagram", SPECIFICATION: "markdown", IMPLEMENTATION: "code", HARDENING: "code"}
+# A practice whose stage is drawn first: UX's Specification, its mockup, is the Claude artifact, the design canvas.
+PRACTICE_STAGE_MASTERS = {("ux", SPECIFICATION): "diagram"}
 
 # Which files every pane shows, one of them at a time: every file in the session's folders, whatever else is chosen; those
 # of the chosen stages, practices, fidelities and formats; or of these, the ones changed since the last commit.
@@ -259,15 +263,22 @@ class GuidanceSelection:
         return groups
 
     def _master_among(self, groups: list[FormatGroup]) -> str:
-        """The label of the master of groups: the one a person made the master while it is chosen, else the prose group
-        while it is chosen, else the first chosen; none while no group is chosen."""
+        """The label of the master of groups, as the first fidelity covered is aligned from them; none while no group is
+        chosen."""
         chosen = [group.label for group in groups if group.is_chosen]
-        made = self._session.record.fields.guidance.master_format
-        if made in chosen:
-            return made
-        if PROSE_GROUP in chosen:
-            return PROSE_GROUP
-        return chosen[0] if chosen else ""
+        covered = self.covered
+        return self.leading_group(covered[0], chosen) if covered else ""
+
+    def leading_group(self, fidelity: FidelityGuidance, chosen: Iterable[str]) -> str:
+        """The format group fidelity's formats are aligned from, of the groups chosen for it: the master a person made,
+        the master of every fidelity; else its stage's master; else the first chosen in the order its files are shown
+        (``Format.FILE_ORDER``); none while no group is chosen. Format alignment and the format chips both ask it, so
+        the chip marked Master is the format the others are rendered from."""
+        offered = list(dict.fromkeys(chosen))
+        practice = fidelity.practice_guidance.key if fidelity.practice_guidance is not None else ""
+        stage_master = PRACTICE_STAGE_MASTERS.get((practice, fidelity.stage), STAGE_MASTERS.get(fidelity.stage, ""))
+        preferred = [self._session.record.fields.guidance.master_format, stage_master, *Format.FILE_ORDER]
+        return next((group for group in preferred if group and group in offered), offered[0] if offered else "")
 
     @property
     def formats_shown(self) -> list[str]:

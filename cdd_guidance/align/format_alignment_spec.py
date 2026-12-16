@@ -8,13 +8,16 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from types import SimpleNamespace
+
 from expects import be_false, be_true, contain, equal, expect
 from mamba import before, context, description, it
 
 from harness.graph.edge import Edge
 from harness.graph.saved_graph import SavedNode, SavedPractice
 from cdd_guidance.align.callout_alignment import PlacedNode
-from cdd_guidance.align.format_alignment import FORMAT_LACKS, MISSING_FILE, AlignedFile, AlignmentDiagnosis, AlignmentGap, GraphDifference, GraphReading
+from cdd_guidance.align.format_alignment import FORMAT_LACKS, MISSING_FILE, AlignedFile, AlignmentDiagnosis, AlignmentGap, GraphDifference, GraphReading, _FidelityAlignment
+from space.session.practices.guidance_selection import GuidanceSelection
 
 STORY_MAP = ".context/story-map.md"
 DRAWING = ".context/story-map.drawio"
@@ -133,3 +136,30 @@ with description("a node of the graph placed in its file") as self:
         with it("should not hold a scenario that starts after it ends"):
             story = PlacedNode(_node("story", "Story", "Submit Order", 9, 30), STORY_MAP)
             expect(story.holds(PlacedNode(_node("scenario", "Scenario", "Pack an order", 40, 50), STORY_MAP))).to(be_false)
+
+
+class _MasteredSession:
+    """A session whose guidance selection holds the master a person made, as session.json keeps it."""
+
+    def __init__(self, master: str) -> None:
+        self.record = SimpleNamespace(fields=SimpleNamespace(guidance=SimpleNamespace(master_format=master)))
+        self.guidance = GuidanceSelection(self)
+
+
+def _story_map_alignment(master: str = "", stage: str = "discovery") -> _FidelityAlignment:
+    """The alignment of a story map written in markdown and draw.io, in a session whose master is master."""
+    output = SimpleNamespace(chosen_formats=["markdown", "drawio"])
+    fidelity = SimpleNamespace(session_output=output, stage=stage, practice_guidance=SimpleNamespace(key="stories"))
+    return _FidelityAlignment(fidelity, _MasteredSession(master), None)
+
+
+# Card 19c7d566207b: alignment led from the markdown whatever the person made the master, so the Master chip misled.
+with description("the format a fidelity's formats are aligned from"):
+    with it("should be the master a person made"):
+        expect(_story_map_alignment("markdown").leading_format).to(equal("markdown"))
+
+    with it("should be the diagram at Discovery while no person made a master"):
+        expect(_story_map_alignment().leading_format).to(equal("drawio"))
+
+    with it("should be the markdown at Specification while no person made a master"):
+        expect(_story_map_alignment(stage="specification").leading_format).to(equal("markdown"))

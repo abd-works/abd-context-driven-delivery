@@ -70,6 +70,18 @@ with description("a session's record") as self:
 
     # CDR 0006 (card 28183cbcaed7): a Claude Whiteboard board and a Claude Design canvas are both one format,
     # claude_artifact, and the canvas group went with them.
+    # Card 19c7d566207b: the master format a person made is the master of every fidelity, kept once in session.json.
+    with context("whose guidance selection has no master format, as an older server wrote it"):
+        with it("should read no master format"):
+            expect(self.session.record.fields.guidance.master_format).to(equal(""))
+
+    with context("whose guidance selection has the diagram made the master"):
+        with before.each:
+            self.session.record.update(lambda fields: setattr(fields.guidance, "master_format", "diagram"), "guidance master diagram made")
+
+        with it("should read it back from session.json"):
+            expect(Sessions(self.project.root).named("refund-order").record.fields.guidance.master_format).to(equal("diagram"))
+
     with context("keeping the formats a Claude artifact replaced"):
         with before.each:
             self.file.write_text(json.dumps({"name": "refund-order", "practices": {

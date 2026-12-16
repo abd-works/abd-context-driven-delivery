@@ -8,9 +8,10 @@ then renders the format that lacks from the format that holds more.
 
 Which format is the source when two differ:
 
-- A chosen format with no file is rendered from the fidelity's leading format, the first of its chosen formats that
-  is written as a document (markdown), else the first chosen, when that file is there; else from the first chosen
-  format whose file is there.
+- A chosen format with no file is rendered from the fidelity's leading format, its chosen format of the master group
+  (``GuidanceSelection.leading_group``): the master a person made, the master of every fidelity, else its stage's
+  (Discovery the diagram, Specification the markdown, UX's the Claude artifact, Implementation the code), when that file
+  is there; else from the first chosen format whose file is there.
 - Two files that differ, where one holds every node and edge the other holds and more, are aligned from the one that
   holds more to the one that lacks, unless the one that lacks is the leading format: what another format holds and the
   source no longer holds is never written back into the source by a render. It is handed to the agent, which decides by
@@ -63,8 +64,6 @@ NOT_COMPARED = "not_compared"
 UNREADABLE_FORMAT = "unreadable_format"
 # The kinds of failure an alignment answers.
 RENDER_FAILED = "render_failed"
-# The format group written as a document, which the graph reads and so leads a comparison.
-_DOCUMENT_GROUP = "markdown"
 # What an agent does with what one file holds and the source no longer holds, the same pass a render's migrate gets.
 _DECIDE_LEFTOVER = (
     "Decide each by reading it against what the source now holds: moved or merged into something else, so place it "
@@ -353,9 +352,8 @@ class _FidelityAlignment:
 
     @property
     def _compared_formats(self) -> list[str]:
-        """The chosen formats a render saves, a document format first: the leading format, then the rest as chosen."""
-        saved = [name for name in self._output.chosen_formats if Format(name).group in SAVED_GROUPS]
-        return sorted(saved, key=lambda name: Format(name).group != _DOCUMENT_GROUP)
+        """The chosen formats a render saves, the leading format first, then the rest as chosen."""
+        return self._led([name for name in self._output.chosen_formats if Format(name).group in SAVED_GROUPS])
 
     def _documents(self) -> list[dict[str, Path]]:
         """Each document of the fidelity as the file every compared format writes it to, by format: the files the
@@ -453,10 +451,10 @@ class _FidelityAlignment:
 
     def _code_formats_missing(self) -> list[AlignmentGap]:
         """A chosen code format with no file, in a fidelity another chosen format already has a file of: aligned from
-        the first of those files, a document before a drawing. A format written as a folder of code for each module
+        the first of those files, the leading format's first. A format written as a folder of code for each module
         lists only what the session's branch changed, so it is not judged."""
         listed = self._output.written.files()
-        chosen = sorted(self._output.chosen_formats, key=lambda name: Format(name).group != _DOCUMENT_GROUP)
+        chosen = self._led(self._output.chosen_formats)
         there = [entry.path for name in chosen for entry in listed.get(name, []) if entry.exists]
         if not there:
             return []
@@ -471,6 +469,18 @@ class _FidelityAlignment:
 
     def _named(self, file: Path | str) -> str:
         return self._session.paths.from_project(file)
+
+    @property
+    def leading_format(self) -> str:
+        """The chosen format the others are rendered from: of the group the session's guidance selection leads this
+        fidelity from (``GuidanceSelection.leading_group``), the master a person made or the stage's own, so the chip
+        marked Master is the format alignment starts from. None while no format is chosen."""
+        return next(iter(self._led(self._output.chosen_formats)), "")
+
+    def _led(self, formats: list[str]) -> list[str]:
+        """formats with those of the leading group first, each group in the order given."""
+        leading = self._session.guidance.leading_group(self._fidelity, [Format(name).group for name in self._output.chosen_formats])
+        return sorted(formats, key=lambda name: Format(name).group != leading)
 
 
 class SessionAlignment:
