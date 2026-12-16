@@ -23,6 +23,12 @@ _RELATIONS = "declared_relations"
 _LINK_NAMED = "by its path, or by a markdown link to it, ``[Its name](#its/path)``"
 
 
+class LinkDeclaredTwice(TypeError):
+    """A kind of node declares in its own table (``editable_links``, ``links_written_elsewhere``) a relationship whose
+    links the ``written:`` block of its type in its practice's schema, or a pattern's, already declares: one of the two
+    would be read and the other forgotten, so the class is refused as it is declared."""
+
+
 class DeclaredTools:
     """*DeclaredTools* are the tools a kind of node, a class of persistent node, declares: ``edit_field`` for its
     ``editable_fields``, ``link``, ``unlink`` and ``relink`` for the links the ``written:`` blocks of its types in its
@@ -67,8 +73,14 @@ class DeclaredTools:
     @cached_property
     def _links(self) -> tuple[str, ...]:
         """The relations the kind's link tools edit: those the ``written:`` blocks of its types in its practice's schema
-        name (*KindSchema*), and those it declares itself (``editable_links``)."""
-        return tuple(dict.fromkeys((*KindSchema(self._kind).written(), *self._kind.editable_links)))
+        name (*KindSchema*), and those it declares itself (``editable_links``). A relation declared in both is refused
+        (*LinkDeclaredTwice*)."""
+        schema = KindSchema(self._kind).written()
+        twice = [relation for relation in (*self._kind.editable_links, *self._kind.links_written_elsewhere) if relation in schema]
+        if twice:
+            raise LinkDeclaredTwice(f"{self._kind.__name__} declares {', '.join(twice)} in its own table, which its practice's schema "
+                                    "declares in a written: block already: take it out of the table")
+        return tuple(dict.fromkeys((*schema, *self._kind.editable_links)))
 
     @property
     def _links_inherited(self) -> tuple[str, ...]:

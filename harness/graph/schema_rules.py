@@ -21,6 +21,7 @@ from harness.graph.schema_edges import SchemaKey
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.rule import RulesCollection
 from harness.guidance.schema import Schema, SchemaRelationship, SchemaType
+from harness.guidance.written_blocks import WrittenBlocks
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -129,16 +130,13 @@ class PracticeSchema:
     def written_links(self, node_type: str) -> dict[str, str]:
         """How the files of a node of node_type write each relationship as links, as the ``written:`` blocks of its
         type and of each type its ``is:`` chain reaches say (``SchemaType.written``), its own type's first: a Story Demo
-        control writes what a control writes, and its bound property besides."""
-        key, seen, found = SchemaKey.from_node_type(node_type).key, set(), {}
-        while key and key not in seen:
-            for schema in (self._base, *self._added.schemas):
-                if key in schema.types:
-                    for relation, written in schema.types[key].written.items():
-                        found.setdefault(relation, written)
-            seen.add(key)
-            key = self._local_supertypes.get(key, "")
-        return found
+        control writes what a control writes, and its bound property besides. The patterns applied to it are read with
+        the practice's own schema (*WrittenBlocks*)."""
+        return self._written_blocks.of(SchemaKey.from_node_type(node_type).key)
+
+    @cached_property
+    def _written_blocks(self) -> WrittenBlocks:
+        return WrittenBlocks(self.key, (self._base, *self._added.schemas))
 
     def holders_of(self, node_type: str) -> tuple[str, ...]:
         """The node types whose nodes hold a node of node_type under them: those its type, or the nearest type its
