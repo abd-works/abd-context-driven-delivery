@@ -45,6 +45,7 @@ _ADDED = "tools/added-in-budget"
 _RENAMED = "tools/renamed-in-budget"
 # The class the drawing draws the most arrows to and from, 23 of them: its rename draws those arrows again.
 _QUEUE = "tools/prompt-queue/queue"
+_CLEAN_ENGINEERING = "clean_engineering"
 _COPIED = ("tools", ".context/config.json")
 _TOOLSETS = (
     "space.session.sessions:Sessions",
@@ -90,6 +91,12 @@ class _ToolsProject:
         """The seconds a class called name took to be written after Echo, in every format."""
         return self.timed("ooad-class.new_class_after", file=_MODEL, read_path=_ECHO, name=name, description=f"{name}, added to be timed.")
 
+    def opened(self, read_path: str) -> None:
+        """Have the session's graph read the files the class at read_path is written in, as the calls a chat made before
+        it renames the class have: the first read of a file is left out of the budget for an edit (`mcp-fail-loud.md`),
+        and read in the rename of the class with the most arrows it took 1.0 s of it (card 70f94bcaf3b0)."""
+        ToolCall({}, self.root).session.graph.reads.open_path(_CLEAN_ENGINEERING, read_path)
+
     def renamed(self, path: str, name: str) -> float:
         """The seconds the class at path took to be called name, in every format."""
         return self.timed("ooad-class.rename", file=_MODEL, read_path=path, name=name)
@@ -117,6 +124,7 @@ with description("a class of a model document with a drawing beside it, edited b
         self.renamed_model = self.project.text_of(_MODEL)
         self.renamed_drawing = self.project.text_of(_DRAWING)
         self.remove_took = self.project.removed(_RENAMED)
+        self.project.opened(_QUEUE)
         self.queue_rename_took = self.project.renamed(_QUEUE, "ChatQueue")
         self.queue_drawing = self.project.text_of(_DRAWING)
         self.removed_model = self.project.text_of(_MODEL)
