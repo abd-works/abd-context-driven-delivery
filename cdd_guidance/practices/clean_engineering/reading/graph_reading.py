@@ -711,9 +711,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """The facts that write the class a member answers (``ANSWERING_FACTS``) when the read read again a member that
         answers or holds another class than before though those facts read as they did, as a member that writes no type
         whose `return` builds another class does: a practice whose code calls a member on what such a member answers is
-        read again for it (card a3160cd96bba)."""
-        relinked = self.relinked_files
-        return ANSWERING_FACTS if relinked is not None and relinked.declarations.retypes_members else frozenset()
+        read again for it (card a3160cd96bba). A whole read, such as the one after a folder of code is removed, changed
+        no declaration since a read before it (*RelinkedFiles* ``declarations`` none), so it names none."""
+        declarations = self.relinked_files.declarations if self.relinked_files is not None else None
+        return ANSWERING_FACTS if declarations is not None and declarations.retypes_members else frozenset()
 
     def _reached(self, member: Node) -> bool:
         """Whether code of any practice the graph holds calls or reads member: a step, a spec or a test as well as
