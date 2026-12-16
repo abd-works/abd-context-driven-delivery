@@ -433,9 +433,11 @@ class SessionFile:
     def violations(self) -> list[FileViolation]:
         """Each rule broken in this file, on the lines it names, one naming no line covering the first: with rules, those
         its own read finds and the session's last validate saved; with cross_file, those only the whole working copy
-        finds."""
+        finds. A violation a person accepted is left out, whichever of the session's folders its read named the file
+        from, as the panel's count leaves it out (*SessionGraph.violations_held*), so the two never disagree."""
         own = self._own_violations() if self._reads_rules else []
-        found = [violation for violation in self._unique([*own, *(self._cross_file_violations() if self._cross_file else [])]) if self._shown.shows_violation(violation)]
+        shown = [violation for violation in self._unique([*own, *(self._cross_file_violations() if self._cross_file else [])]) if self._shown.shows_violation(violation)]
+        found = self._session.accepted_violations.open_among(shown)
         return [FileViolation(violation, self.range(violation.line or 1, violation.end_line or violation.line or 1), self._guidance_stating(violation)) for violation in found]
 
     @property
