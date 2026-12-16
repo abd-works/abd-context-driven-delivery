@@ -65,8 +65,8 @@ epic.rename("Sell Books Online")
 
 #### Scenario: A node dragged before a sibling moves there
 
-*Given* the epic *Sell Books* holds the stories *Add Book To Cart* then *Gift Wrap A Book*
-*When* the Person drags *Gift Wrap A Book* before *Add Book To Cart* in the Knowledge Graph Explorer
+*Given* the sub-epic *Fill Cart* holds the stories *Add Book To Cart* then *Change Quantity*
+*When* the Person drags *Change Quantity* before *Add Book To Cart* in the Knowledge Graph Explorer
 
 ```realization
 story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
@@ -74,13 +74,13 @@ sibling = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart))
 story.move_before(sibling)
 ```
 
-*Then* every pane lists *Gift Wrap A Book* first under *Sell Books*
-*And* the story map holds *Gift Wrap A Book* before *Add Book To Cart*
+*Then* every pane lists *Change Quantity* first under *Fill Cart*
+*And* the story map holds *Change Quantity* before *Add Book To Cart*
 
 #### Scenario: A node dropped on another parent moves under it
 
-*Given* the epics *Sell Books* and *Ship Books*, with *Gift Wrap A Book* under *Sell Books*
-*When* the Person drops *Gift Wrap A Book* on *Ship Books* in the Knowledge Graph Explorer
+*Given* the sub-epics *Fill Cart* and *Check Out*, with *Change Quantity* under *Fill Cart*
+*When* the Person drops *Change Quantity* on *Check Out* in the Knowledge Graph Explorer
 
 ```realization
 story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
@@ -88,20 +88,20 @@ parent = graph.node(SelectionPath(stories, Ship Books))
 story.add_under(parent)
 ```
 
-*Then* every pane shows *Gift Wrap A Book* under *Ship Books*
-*But* not under *Sell Books*
+*Then* every pane shows *Change Quantity* under *Check Out*
+*But* not under *Fill Cart*
 
 #### Scenario: A node removed goes with every node under it
 
-*Given* the story *Add Book To Cart* holds the scenario *Add One Book* with its steps
-*When* the Person removes *Add One Book* from its entry in the Knowledge Graph Explorer
+*Given* the story *Add Book To Cart* holds the scenario *Add one book* with its steps
+*When* the Person removes *Add one book* from its entry in the Knowledge Graph Explorer
 
 ```realization
 scenario = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
 scenario.delete()
 ```
 
-*Then* no pane shows *Add One Book* or its steps
+*Then* no pane shows *Add one book* or its steps
 *And* the scenarios file of *Add Book To Cart* no longer holds them
 
 #### Scenario: An edit to a file changed by hand since it was read goes to the chat as a hand edit
