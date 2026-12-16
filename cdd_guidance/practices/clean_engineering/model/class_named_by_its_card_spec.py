@@ -829,6 +829,35 @@ with description("a member only the two cards of its class declare"):
         expect(self.member.place_in(_SENT).line).to(equal(8))
 
 
+# Card 1773026f777c: ooad-class.rename_member and edit_member of such a member, named by its card with code active, were
+# refused with "MemberNotOnClass: Parcel holds no property or operation at tools/post/parcel/send": the code has no line
+# of it to write, so it is left as it is, and every card that declares the member is written.
+_CARD_MEMBER_EDITS = {
+    "rename_member": ({"name": "post"}, "+ post(): None"),
+    "edit_member": ({"declaration": "send(to: str): None"}, "+ send(to: str): None"),
+}
+
+
+with description("a member only the two cards of its class declare, edited with its code active"):
+    with before.all:
+        self.written = {}
+        for tool, (arguments, _) in _CARD_MEMBER_EDITS.items():
+            project = _ToolsProject(("markdown", "python"), files=_CARD_MEMBER)
+            project.call(f"ooad-class.{tool}", file=_POST, read_path="tools/post/parcel", member="tools/post/parcel/send", **arguments)
+            project.settled()
+            self.written[tool] = {file: project.text(file) for file in _CARD_MEMBER}
+
+    with after.all:
+        _projects_closed()
+
+    with it("should write the member as edited on every card that declares it"):
+        wanted = {tool: [_CARD_MEMBER[card].replace("+ send(): None", line) for card in (_POST, _SENT)] for tool, (_, line) in _CARD_MEMBER_EDITS.items()}
+        expect({tool: [texts[card] for card in (_POST, _SENT)] for tool, texts in self.written.items()}).to(equal(wanted))
+
+    with it("should leave the code as it was"):
+        expect({tool: texts["tools/post/parcel.py"] for tool, texts in self.written.items()}).to(equal(dict.fromkeys(_CARD_MEMBER_EDITS, _CARD_MEMBER["tools/post/parcel.py"])))
+
+
 # Card e8ba6f4fecb3: a class renamed left every other card that named it typed by, and extending, a class that was gone.
 _LINES_CODE = "class OrderLine:\n    price: int\n\n\nclass Order:\n    lines: list[OrderLine]\n\n    def add(self, line: OrderLine) -> OrderLine:\n        return line\n"
 _NAMING_CARDS = {

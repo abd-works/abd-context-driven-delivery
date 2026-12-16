@@ -3,12 +3,13 @@ declares the class no longer writes the member, or writes it under its new name.
 as it is first written after its answer and as ``graph.synch`` replays it, so no later change waits behind it (issue
 #230: python could not write change 1920, the removal of choose_root from PracticeSessionOutput, whose code declared it
 no longer, and every later Clean Engineering change waited). A rename whose old and new names the code both lacks is
-still told as a failure, and a tool call naming a member the class never held is still refused."""
+written on the card alone, the code having nothing of it to write (card 1773026f777c), and a tool call naming a member
+the class never held is still refused."""
 
 import json
 from pathlib import Path
 
-from expects import be_empty, contain, equal, expect, have_len
+from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -163,16 +164,24 @@ with description("a member edit on a class's card, its code already as the edit 
         with it("should hold the member once, by its new name"):
             expect(self.shop.members()).to(equal(["record", "shut"]))
 
+    # Card 1773026f777c: a member only the card declares has nothing in the code to rename, so the rename is written on
+    # the card alone; it was told as a failed write, or refused when written in the call.
     with context("that renames a member the code declares by neither name"):
         with before.all:
             self.shop = _Shop()
-            _refusal(lambda: self.shop.edited("rename_member", "close", name="shut"))
+            self.refusal = _refusal(lambda: self.shop.edited("rename_member", "close", name="shut"))
 
-        with it("should leave the rename waiting for the code's format"):
-            expect(self.shop.waiting()).to(contain(("python", "rename_member")))
+        with it("should rename it on the card"):
+            expect((self.refusal, self.shop.text(_MODEL))).to(equal((None, _CARD.replace("close", "shut"))))
 
-        with it("should tell the failed write"):
-            expect(self.shop.failures.told).to(have_len(1))
+        with it("should leave the code as it was"):
+            expect(self.shop.text(_CODE)).to(equal(_CODE_TEXT))
+
+        with it("should leave no change waiting for a format"):
+            expect(self.shop.waiting()).to(be_empty)
+
+        with it("should tell no failed write"):
+            expect(self.shop.failures.told).to(be_empty)
 
     with context("that renames, through the code, a private member the card never wrote"):
         # Change 2101: Graph._synched_all renamed to synched_in_turn in the code, a member no card of Graph lists.

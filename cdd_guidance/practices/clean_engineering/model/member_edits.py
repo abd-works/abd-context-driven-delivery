@@ -28,6 +28,9 @@ if TYPE_CHECKING:
 
 # The kinds that make a property an operation of its own, rather than a value the class's instances show.
 _CALLED = ("static", "classmethod", "instance")
+# The edits of a member written in code only where the code declares it: a member only the class's cards declare is
+# taken off, renamed or declared again on the cards alone.
+_WRITTEN_WHERE_DECLARED = ("remove_member", "rename_member", "rename_override", "edit_member")
 
 
 class MemberEdits:
@@ -192,6 +195,8 @@ class MemberEdits:
         lines, members = held
         if logged and self._class.span_holds_edit(members.read, operation, arguments):
             return True
+        if operation in _WRITTEN_WHERE_DECLARED and self._declared_by_no_name(members, arguments):
+            return True
         if operation == "new_member":
             self.refused_if_held(members.read, arguments["declaration"], members)
             written = members.added(self._class.member_of(arguments["declaration"]), MemberDeclaration.read(arguments["declaration"]).kind)
@@ -215,6 +220,13 @@ class MemberEdits:
         imports = TypeImports(self._class, format, place)
         told, needed = imports.told(list(lines.text), written, logged, given)
         return lines.rendered_over(lines.text, told) and imports.put_in(needed)
+
+    def _declared_by_no_name(self, members: MemberLines, arguments: dict[str, Any]) -> bool:
+        """Whether the code neither declares nor assigns the member an edit names, by the name it had before the edit or
+        the one the edit gives it, as code declares no member only the class's cards declare: the edit has nothing to
+        write there, so the code is left as it is (card 1773026f777c)."""
+        names = [name for name in (arguments["named_before"]["member"], self._class._renamed_to(arguments)) if name]
+        return not any(members.holds(name) or members.assigns(name) for name in names)
 
     @staticmethod
     def _is_only_assigned(members: MemberLines, arguments: dict[str, Any]) -> bool:

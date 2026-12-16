@@ -963,7 +963,8 @@ class OoadClass(OoadNode):
         name alone (``names_written``). A member is found by the
         local name the graph gives it, so one its format spells otherwise, `lastEntry` for `last_entry`, is still
         written. A rename whose old and new names read both lacks is held by a card, which lists no private member and so
-        has nothing of it to write (``span_is_card``), and by no code, which should declare the member. Code that names
+        has nothing of it to write (``span_is_card``); code that writes neither is not held, but has nothing of it to write
+        either, and is left as it is (*MemberEdits*). Code that names
         no concept has none to edit, as most code whose card gathers its members has not: only the first concepts of a
         class, which name the concept of every member (``new_concept`` with rest), are written there, and only when the
         code declares a member they name and another (``ClassParts.takes_first_concepts``): code that sets the
