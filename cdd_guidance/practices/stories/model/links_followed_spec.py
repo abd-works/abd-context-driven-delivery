@@ -324,6 +324,15 @@ with description("a link from a UX map to a story map's node") as self:
             interaction = self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")[0]
             expect([edge.kind for edge in interaction.practice.reading.in_graph.edge_index.leaving(interaction) if edge.kind in ("when", "thens")]).to(equal([]))
 
+    with description("that a Stories tool removes the Given before the When and Then it pairs"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("story-map.show", file=SCENARIOS_FILE)
+            self.project.call("step.remove", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-1")
+
+        with it("should pair the When and the Then at the places they moved up to"):
+            expect(self.project.pair).to(equal({"when": f"{SCENARIO}/step-1", "thens": [f"{SCENARIO}/step-2"]}))
+
     with after.all:
         made = getattr(self, "made_describe", None)
         if made is not None:

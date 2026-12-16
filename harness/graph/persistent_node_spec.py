@@ -87,7 +87,10 @@ WHITEBOARD = FidelityFormat("cart", "model", "claude_artifact")
 
 
 class _Reads:
-    """The graph's reading of files: each file read again into it, and what reading one changes."""
+    """The graph's reading of files: each file read again into it, and what reading one changes. It reads every file
+    whole, never by names."""
+
+    opened_by_names = False
 
     def __init__(self) -> None:
         self.refreshed: list[list[str]] = []
@@ -118,6 +121,8 @@ class _Practices:
 
     def __init__(self) -> None:
         self.at_paths: dict[str, list] = {}
+        # The practices read into the graph, whose nodes may link the node an edit renames or moves: none.
+        self.opened: dict[str, object] = {}
 
     def of(self, kind: type) -> SimpleNamespace:
         return SimpleNamespace(reading=SimpleNamespace(in_graph=SimpleNamespace(nodes_at_path=lambda path: list(self.at_paths.get(path, [])))))

@@ -76,6 +76,11 @@ class LinksReaching:
         self._graph: Graph = node.persisted_on
 
     @property
+    def graph(self) -> Graph:
+        """The knowledge graph the edit is made on."""
+        return self._graph
+
+    @property
     def reaching(self) -> list[ReachingLink]:
         """Each link, once: an edge that reaches the node or one under it from a node outside them, which is not the edge
         that places that node under its parent, of a relation the holder's kind writes as links. On a graph opened by
@@ -98,14 +103,14 @@ class LinksReaching:
         return list(found.values())
 
     def taken_in(self) -> list[Node]:
-        """The node and every node under it, each once, as the knowledge graph holds them; none when the graph holds no
-        node for it."""
-        start = self._held_node()
-        if start is None:
+        """The nodes the edit takes in (``starts``) and every node under them, each once, as the knowledge graph holds
+        them; none when the graph holds no node for the one edited."""
+        starts = self.starts()
+        if not starts:
             return []
-        index = start.practice.reading.in_graph.edge_index
+        index = starts[0].practice.reading.in_graph.edge_index
         found: dict[int, Node] = {}
-        pending = [start]
+        pending = list(starts)
         while pending:
             node = pending.pop()
             if id(node) in found:
@@ -113,6 +118,12 @@ class LinksReaching:
             found[id(node)] = node
             pending.extend(index.direct_children(node))
         return list(found.values())
+
+    def starts(self) -> list[Node]:
+        """The nodes whose paths the edit changes, or takes out, above any under them: the node edited, as the knowledge
+        graph holds it."""
+        start = self._held_node()
+        return [start] if start is not None else []
 
     def _held_node(self) -> Node | None:
         """The node of the knowledge graph the edit is made on: the one the node stands on, or, for a node of a model

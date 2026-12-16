@@ -62,7 +62,7 @@ class LinksToRemoved(LinksReaching):
         (``PersistentNode.named_elsewhere``) leaves a link; any other stops the removal."""
         call = CALLS_BEING_ANSWERED.current or ToolCall({}, Path(self._graph.scope.folder))
         left = []
-        with TAKING_OUT_LINKS_TO_REMOVED.taking_out():
+        with TAKING_OUT_LINKS_TO_REMOVED.editing():
             for link in held:
                 try:
                     link.taken_out(call, self._graph)

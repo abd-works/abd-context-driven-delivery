@@ -36,7 +36,7 @@ from harness.graph.removal_places import RemovalPlaces
 from harness.graph.held_still import HeldStill
 from harness.graph.removal_written import RemovalWritten
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
-from harness.graph.links_to_moved import LinksToMoved
+from harness.graph.links_to_moved import LinksToMoved, LinksToRenumbered
 from harness.graph.links_to_removed import LinksToRemoved
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd
@@ -94,9 +94,12 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
             said = {name: _said(value) for name, value in handed.items()}
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+            renumbered = _renumbering(node, edit.__name__, handed)
             if edit.__name__ == _REMOVE:
-                return _with_links_to_removed_taken_out(node, persisted)
-            return _with_links_led_on(node, persisted) if edit.__name__ in _MOVES else persisted()
+                return _with_links_to_removed_taken_out(node, (lambda: _with_links_led_on(renumbered, persisted)) if renumbered else persisted)
+            if edit.__name__ in _MOVES:
+                return _with_links_led_on(LinksToMoved(node), persisted)
+            return _with_links_led_on(renumbered, persisted) if renumbered else persisted()
 
     return logged
 
@@ -116,15 +119,26 @@ def _with_links_to_removed_taken_out(node: PersistentNode, removal: Callable[[],
         return answer
 
 
-def _with_links_led_on(node: PersistentNode, move: Callable[[], Answer]) -> Answer:
-    """What move, node's rename or move, answers, once every link that reaches node or a node under it from a node the
-    move leaves where it is is led to its new path, each by its holder's own relink edit (*LinksToMoved*). The links and
-    the move are one edit: when the move or a relink fails, every file is put back as it was (*FilesOfEdit*)."""
-    links = LinksToMoved(node)
+def _renumbering(node: PersistentNode, edit: str, handed: dict[str, Any]) -> LinksToRenumbered | None:
+    """For edit, a move before another sibling or a removal of node, whose path is its place among its siblings, as a
+    step's ``step-2`` (``path_names_it``), the links reaching the siblings it gives other places (*LinksToRenumbered*);
+    none for any other edit or kind."""
+    if type(node).path_names_it or edit not in (_MOVE_BEFORE, _REMOVE):
+        return None
+    other = handed.get("other")
+    return LinksToRenumbered(node, other if isinstance(other, PersistentNode) else None)
+
+
+def _with_links_led_on(links: LinksToMoved, move: Callable[[], Answer]) -> Answer:
+    """What move, a rename, a move or a removal, answers, once every link that reaches a node whose path it changes, or
+    a node under it, from a node it leaves where it is, is led to its new path, each by its holder's own relink edit
+    (links, *LinksToMoved*). The links and the move are one edit: when the move or a relink fails, every file is put
+    back as it was (*FilesOfEdit*)."""
     held = links.held
     if not held:
         return move()
-    with FilesOfEdit(node.persisted_on).or_taken_back(), node.persisted_on.changes.appended_here() as appended:
+    graph = links.graph
+    with FilesOfEdit(graph).or_taken_back(), graph.changes.appended_here() as appended:
         answer = move()
         links.led_on(held, appended[0])
         return answer
@@ -165,6 +179,9 @@ _RENAME = "rename"
 # The edits that give a node, and every node under it, another path: each link to one of them is led to its new path
 # (*LinksToMoved*).
 _MOVES = (_RENAME, "move_under", "move_to")
+# The edit that moves a node before a sibling, which gives the siblings between their places new paths when a node's
+# path is its place (*LinksToRenumbered*).
+_MOVE_BEFORE = "move_before"
 # The edit that takes a node and every node under it out, with every link that reaches one of them (*LinksToRemoved*).
 _REMOVE = "remove"
 # The one fact each edit every kind of node has changes, as a format's adapter names the facts it leaves out.

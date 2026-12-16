@@ -26,25 +26,30 @@ if TYPE_CHECKING:
 
 # A link a format writes to a node: its words, and the node's path after ``#``.
 _WRITTEN = re.compile(r"^\[(?P<words>[^\]]+)\]\(#(?P<path>[^)\s#]+)\)$")
+# What stands between the names of a link's words that name several levels of its path, as ``Story › Scenario``.
+LEVEL_SEPARATOR = " › "
 # The edits of a node's links, as its tools and the change log name them, each with the argument that names the link it
 # takes out and the one that names the link it writes.
 LINK_EDITS = {"link": ("", "target"), "unlink": ("target", ""), "relink": ("old", "new")}
 
 
-class LinksToRemovedTakenOut:
-    """Whether the links being taken out lead to a node an edit is removing (*LinksToRemoved*): such a link is taken
-    out even when it is the last of a relation the schema requires, since nothing is left to lead it to, and the rule
-    that requires it then says so of its holder."""
+class LinksReachingEdited:
+    """Whether the links being edited reach a node another edit is making away with: one it is removing, whose links
+    are taken out (*LinksToRemoved*) even when one is the last of a relation the schema requires, since nothing is left
+    to lead it to, and the rule that requires it then says so of its holder; or one it is renaming or moving, whose
+    links are led to its new path (*LinksToMoved*) even when another tool of the holder puts them in, as an
+    interaction's screen sets its When→Then pair, since the link stays the one that tool put in, at the node's new
+    path."""
 
-    def __init__(self) -> None:
-        self._held = ContextVar("taking_out_links_to_removed", default=False)
+    def __init__(self, name: str) -> None:
+        self._held = ContextVar(name, default=False)
 
     @property
-    def is_taking_out(self) -> bool:
+    def is_editing(self) -> bool:
         return self._held.get()
 
     @contextmanager
-    def taking_out(self) -> Iterator[None]:
+    def editing(self) -> Iterator[None]:
         token = self._held.set(True)
         try:
             yield
@@ -52,7 +57,8 @@ class LinksToRemovedTakenOut:
             self._held.reset(token)
 
 
-TAKING_OUT_LINKS_TO_REMOVED = LinksToRemovedTakenOut()
+TAKING_OUT_LINKS_TO_REMOVED = LinksReachingEdited("taking_out_links_to_removed")
+LEADING_LINKS_TO_MOVED = LinksReachingEdited("leading_links_to_moved")
 
 
 class LinkText:
@@ -66,6 +72,24 @@ class LinkText:
         self.words = found.group("words").strip() if found is not None else ""
         # What it names: the path its target holds; its own text when it is no link to a path, as a key written alone.
         self.path = found.group("path") if found is not None else self.written
+
+    def led_to(self, path: str, names_before: list[str], names_now: list[str]) -> str:
+        """This link led to path, the path an edit gave the node it names: a link to a path alone, the path; a link with
+        words, those words naming path, each of the last levels they name (``LEVEL_SEPARATOR``, its last name the node
+        itself) given the name the node at that level has now where they named it by the one it had (names_before and
+        names_now, the node's name and those above it, the node's first), as ``[List Books › List every book](#...)``
+        names a scenario and its story, so a rename or a move to another parent leaves no label naming the node as it
+        was."""
+        if not self.is_link:
+            return path
+        names = self.words.split(LEVEL_SEPARATOR)
+        for level, (before, now) in enumerate(zip(names_before, names_now)):
+            at = len(names) - 1 - level
+            if at < 0:
+                break
+            if names[at] == before:
+                names[at] = now
+        return f"[{LEVEL_SEPARATOR.join(names)}](#{path})"
 
 
 class RelationNotEditable(NotEditable):
@@ -360,7 +384,8 @@ class LinkEdit:
         (*LinkRequired*), or the one it puts in leads where the relation cannot (*LinkNotWritable*)."""
         if self._relation not in self._node.link_fields and self._relation in KindSchema(type(self._node)).written():
             raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, self._refused_of_type())
-        if self._relation not in self._node.link_fields or (self._put_in.path and self._relation not in self._node.linked_relations):
+        put_in_by_another = self._put_in.path and self._relation not in self._node.linked_relations and not LEADING_LINKS_TO_MOVED.is_editing
+        if self._relation not in self._node.link_fields or put_in_by_another:
             raise RelationNotEditable(self._node, self._relation)
         named = self._links.held_named(self._node, self._taken_out) if self._taken_out else []
         if self._taken_out and not named:
@@ -368,7 +393,7 @@ class LinkEdit:
         if len(named) > 1 and self._links.are_told_by_words:
             raise SeveralLinksHeld(self._node, self._relation, self._taken_out, named)
         path = self._put_in.path
-        if self._taken_out and not path and not TAKING_OUT_LINKS_TO_REMOVED.is_taking_out and (why := self._links.refused_as_last(self._node, self._path_out)):
+        if self._taken_out and not path and not TAKING_OUT_LINKS_TO_REMOVED.is_editing and (why := self._links.refused_as_last(self._node, self._path_out)):
             raise LinkRequired(self._node, self._relation, self._taken_out, why)
         why = self._links.refused(self._node, path) if path else ""
         if not why and path and not self._taken_out:

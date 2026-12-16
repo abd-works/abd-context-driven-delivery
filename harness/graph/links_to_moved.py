@@ -2,36 +2,46 @@
 reaches one of them from a node the edit leaves where it is, in any practice, is led to the new path by its holder's own
 ``relink`` edit, in the same edit (the person, 2026-12-15: "every crud; move, rename etc needs to work like above",
 "EVERY SCHEMA, DON'T BE SPECIFIC TO UX"): a BDD describe's link to the class it describes, a UX screen's domain term,
-a UX screen's link to a story. The links are found as a removal finds those it takes out (*LinksReaching*)."""
+a UX screen's link to a story, a UX interaction's links to the steps of the When→Then pair it carries out. A link's
+words that name the node and the levels above it are given each renamed level's new name. A node whose path is its
+place among its siblings, as a step's ``step-2``, gives the siblings after it other paths when it is moved before one
+or taken out, and the links to those are led on too (*LinksToRenumbered*). The links are found as a removal finds those
+it takes out (*LinksReaching*)."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.graph.links_reaching import LinksReaching, ReachingLink
+from harness.graph.node_links import LEADING_LINKS_TO_MOVED, LinkText
 
 if TYPE_CHECKING:
     from harness.graph.change_log import NodeChange
-    from harness.graph.graph import Graph
+    from harness.graph.graph import Graph, Node
+    from harness.graph.persistent_node import PersistentNode
 
 
 class MovedLink(NamedTuple):
     """One link a rename or a move leads on: the link reaching the node (*ReachingLink*), the link as its holder wrote it
-    before the edit, and the path of the node it led to then."""
+    before the edit, the path of the node it led to then, and the names of that node and of those above it then, the
+    node's first."""
 
     reaching: ReachingLink
     written: str
     path: str
+    names: list[str]
 
     def led_on(self, call: ToolCall, graph: Graph, now: str) -> None:
-        """Have the holder lead the link to now, the path the edit gave its node, through its ``relink`` edit, when the
-        edit changed the path and left the link as its holder wrote it: a link the edit wrote itself, such as a class's
-        name in another class's declaration, and one the holder writes in words of its own that the graph joins
-        (*JoinedLinks*), are no longer held by those words, and are left as they are, as is a holder the graph holds no
-        more where it was. The holder is loaded only for a link it still holds."""
+        """Have the holder lead the link to now, the path the edit gave its node, through its ``relink`` edit, its words
+        naming each level the edit renamed by its new name (``LinkText.led_to``), when the edit changed the path and left
+        the link as its holder wrote it: a link the edit wrote itself, such as a class's name in another class's
+        declaration, and one the holder writes in words of its own that the graph joins (*JoinedLinks*), are no longer
+        held by those words, and are left as they are, as is a holder the graph holds no more where it was. The holder
+        is loaded only for a link it still holds."""
         if now == self.path:
             return
         standing = self.reaching.standing
@@ -41,7 +51,8 @@ class MovedLink(NamedTuple):
         held = links.held_named(standing, self.written)
         if not held or all(links.path_of(standing, link) == now for link in held):
             return
-        self.reaching.holder_loaded(call, graph).relink(relation=self.reaching.relation, old=self.written, new=now)
+        led = LinkText(self.written).led_to(now, self.names, names_at(self.reaching.target, now))
+        self.reaching.holder_loaded(call, graph).relink(relation=self.reaching.relation, old=self.written, new=led)
 
 
 class LinksToMoved(LinksReaching):
@@ -51,17 +62,19 @@ class LinksToMoved(LinksReaching):
 
     @property
     def held(self) -> list[MovedLink]:
-        """Each link to lead on, with the link its holder writes now."""
-        return [MovedLink(each, each.written, each.target.path) for each in self.reaching]
+        """Each link to lead on, with the link its holder writes now and the names its node's path gives now."""
+        return [MovedLink(each, each.written, each.target.path, names_at(each.target, each.target.path)) for each in self.reaching]
 
     def led_on(self, held: list[MovedLink], change: NodeChange) -> None:
         """Lead each link of held to its node's new path once change, the rename or the move, is made: an edit of its
-        own in the change log written in every format. Each holder is loaded just before its edit, as an earlier edit may
-        have read its file again."""
+        own in the change log written in every format, which may lead a link another tool of its holder puts in, as an
+        interaction's screen sets its When→Then pair (``LEADING_LINKS_TO_MOVED``). Each holder is loaded just before its
+        edit, as an earlier edit may have read its file again."""
         call = CALLS_BEING_ANSWERED.current or ToolCall({}, Path(self._graph.scope.folder))
         now_at = self._paths_after(change)
-        for link in held:
-            link.led_on(call, self._graph, now_at(link.path))
+        with LEADING_LINKS_TO_MOVED.editing():
+            for link in held:
+                link.led_on(call, self._graph, now_at(link.path))
 
     def _paths_after(self, change: NodeChange) -> Callable[[str], str]:
         """The path a node at a path is at once change is made: the path change gives the node it moved, the file it
@@ -77,3 +90,81 @@ class LinksToMoved(LinksReaching):
             return head + path[len(changed):]
 
         return after
+
+
+class LinksToRenumbered(LinksToMoved):
+    """*LinksToRenumbered* are the links that reach the siblings whose paths a move before another sibling, or a
+    removal, of a node whose path is its place among them changes, as a step's ``step-2`` (``path_names_it``), and the
+    nodes under them: each sibling after the place the node left or took is at the path its new place gives, and the
+    links to it are led there (``led_on``) as a rename's are. The node is moved before the sibling other, or, with none,
+    taken out."""
+
+    def __init__(self, node: PersistentNode, other: PersistentNode | None) -> None:
+        super().__init__(node)
+        held = self._held_node()
+        before = [each.path for each in LinksReaching(other).starts()] if other is not None else []
+        knows_place = held is not None and (other is None or bool(before))
+        self._renumbered = self._places_given(held, before[0] if before else None) if knows_place else {}
+
+    def starts(self) -> list[Node]:
+        """Each sibling whose place the edit changes, as the knowledge graph holds it."""
+        held = self._held_node()
+        return [node for node in self._siblings(held) if node.path in self._renumbered] if held is not None else []
+
+    def _places_given(self, held: Node, before: str | None) -> dict[str, str]:
+        """The path each sibling of held whose place the edit changes is at once it is made, by the one it is at now:
+        the siblings in their order, held taken out and, when before names a sibling, put in just before it, each given
+        the path of the place it then stands at."""
+        order = self._siblings(held)
+        paths = [node.path for node in order]
+        after = [node for node in order if node is not held]
+        if before is not None:
+            at = next((index for index, node in enumerate(after) if node.path == before), len(after))
+            after.insert(at, held)
+        return {node.path: paths[index] for index, node in enumerate(after) if node.path != paths[index]}
+
+    def _siblings(self, held: Node) -> list[Node]:
+        """held and the nodes its parent holds in its file at paths of the same shape, their places alone told apart
+        (``step-1``, ``step-2``), in the order their places give."""
+        in_graph = held.practice.reading.in_graph
+        parent = in_graph.edge_index.direct_parent(held)
+        if parent is None:
+            return [held]
+        file = held.source.file if held.source is not None else None
+        shape = _shape(held.path)
+        siblings = [child for child in in_graph.edge_index.direct_children(parent) if child.source is not None and child.source.file == file and _shape(child.path) == shape]
+        return sorted(siblings, key=lambda node: _place_key(node.path))
+
+    def _paths_after(self, change: NodeChange) -> Callable[[str], str]:
+        """The path a node at a path is at once the edit is made: under a sibling the edit gave another place, that
+        place's path followed by the levels under it."""
+        renumbered = self._renumbered
+
+        def after(path: str) -> str:
+            above = max((old for old in renumbered if path == old or path.startswith(f"{old}/")), key=len, default="")
+            return renumbered[above] + path[len(above):] if above else path
+
+        return after
+
+
+def _shape(path: str) -> list[str]:
+    """The last level of path with its numbers left out, as ``step-`` for ``step-2``."""
+    return [part for part in _place_key(path) if isinstance(part, str)]
+
+
+def _place_key(path: str) -> list[int | str]:
+    """The last level of path, its numbers read as numbers, so ``step-10`` comes after ``step-9``."""
+    leaf = path.rpartition("/")[2]
+    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", leaf)]
+
+
+def names_at(node: Node, path: str) -> list[str]:
+    """The names of the nodes node's practice holds at path and at each level above it, the one at path first; a level
+    the practice holds no node at has no name."""
+    in_graph = node.practice.reading.in_graph
+    levels = path.split("/")
+    names = []
+    for depth in range(len(levels), 0, -1):
+        held = in_graph.nodes_at_path("/".join(levels[:depth]))
+        names.append(held[0].name if held else "")
+    return names
