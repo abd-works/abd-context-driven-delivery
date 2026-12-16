@@ -43,3 +43,8 @@ From the person on 2026-12-15: the cards of this run need no human review. Put n
 - The cdd server restart, plugin reload and install: the lead's alone. The server serves this worktree's code as it was started; a fix that needs the server to serve it is named in your report, and the lead restarts once for many.
 - Heavy and e2e specs: none run by a robot; name them in your report.
 - The browser pane: the lead's.
+
+## Decide for yourself
+
+- The person, 2026-12-16: "do not block on any decisions you have the architecture guidance robot instructions; USE those! the specs and the models". Never stop to ask and never leave a choice open on a card. Decide from this brief, the cdd-architecture and practice rules, the module's `.context` (module-context, domain-context, cdr), the class models and the specs, and name in your report which source decided it.
+- Stop only before lost work, something that cannot be undone, or a merge to main. No merge to main without the person's word.
