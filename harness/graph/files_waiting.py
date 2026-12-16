@@ -3,6 +3,7 @@ as one another program holds open (card 9e638dacde0f)."""
 
 from __future__ import annotations
 
+import difflib
 import os
 import threading
 import zlib
@@ -371,10 +372,21 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         if why.startswith(_OTHER_BRANCH):
             return FileWaits(*told, "Nothing needs calling again.", "It is read as it is on disk until that branch is back, and written there then")
         way_out = _WAYS_OUT.get(next((each for each in (_OUTSIDE, _TOGETHER) if why.startswith(each)), why), "Close the program that has it open; nothing needs calling again.")
+        by_hand = self._changed_by_hand(file, edit) if why.startswith(_OUTSIDE) else ""
+        way_out = f"{_undoing(way_out, edit)} The hand edit:\n{by_hand}" if by_hand else _undoing(way_out, edit)
         with_it = sorted({each for each, edits in self._files.items() for one in edits if one.waits.get(each) == f"{_TOGETHER} {file}"})
         if with_it:
-            return FileWaits(*told, _undoing(way_out, edit), f"{FileWaits.read_as}. These code files are written together with it, and say what they said before the edit until then: {', '.join(with_it)}")
-        return FileWaits(*told, _undoing(way_out, edit))
+            return FileWaits(*told, way_out, f"{FileWaits.read_as}. These code files are written together with it, and say what they said before the edit until then: {', '.join(with_it)}", by_hand)
+        return FileWaits(*told, way_out, hand_edit=by_hand)
+
+    def _changed_by_hand(self, file: str, edit: EditInLog) -> str:
+        """What was changed by hand in file since the graph read it, as a unified difference from the text the first edit
+        it waits for found there to the text on disk now; empty when either is not known."""
+        first = next(iter(self._files.get(file, ())), edit)
+        found, now = next((write.before for write in first.writes if write.file == file), None), text_on_disk(self._on_disk(file))
+        if found is None or now is None:
+            return ""
+        return "".join(difflib.unified_diff(found.splitlines(keepends=True), now.splitlines(keepends=True), fromfile=f"{file} (read)", tofile=f"{file} (now)"))
 
     ## the files as the log names them
 

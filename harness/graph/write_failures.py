@@ -92,11 +92,15 @@ class FileWaits(FailedWrite):
     way_out: str = ""
     # What the file is read as until it is written.
     read_as: str = "Every screen shows the edit, and the file is written before the next edit or by graph.synch once it can be"
+    # What was changed by hand in the file since the graph read it, where the edit wrote too, as a difference; empty for a
+    # file that waits for anything else.
+    hand_edit: str = ""
 
     @property
     def said(self) -> str:
         made = f"change {self.change.position} ({self.change.operation} on {self.change.node_path})" if self.change is not None else "its last text"
-        return f"{self.file} waits to be written with {made}: {self.error.rstrip(".")}. {self.read_as}"
+        waits = f"{self.file} was changed by hand since the graph read it, so it waits to be written with {made}" if self.hand_edit else f"{self.file} waits to be written with {made}"
+        return f"{waits}: {self.error.rstrip(".")}. {self.read_as}"
 
 
 @dataclass(frozen=True)
