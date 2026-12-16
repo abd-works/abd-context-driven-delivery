@@ -260,25 +260,27 @@ class GraphReads:
         with self.taken():
             with WALKS.walked_once():
                 files = sorted({whole_path(path) for practice in graph.practices.chosen for path in practice.reading.files_of_names()})
-                graph.scope = LoadScope(folder, files, over_whole=True)
-                # Opened by names before anything is read, so this read, as every later one, reads only what is named.
-                self.opened_by_names = True
+                self._named_on(folder, files)
                 if not self._restored_by_names(folder, files):
-                    # A saved graph it could not use opened the graph on folder again, holding no node: named again.
-                    graph.scope = LoadScope(folder, files, over_whole=True)
-                    self.opened_by_names = True
                     manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
                     graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
                     graph.manifest = manifest
             self._stale_because = None
             self._folders_named = self._folders_held()
 
+    def _named_on(self, folder: Path, names: list[Path]) -> None:
+        """Have the graph, open on folder, stand on the whole working copy opened by names, naming names, the files
+        holding the hierarchy: set before anything is read, so the first read, as every later one, reads only what is
+        named."""
+        self._graph.scope = LoadScope(folder, names, over_whole=True)
+        self.opened_by_names = True
+
     def _restored_by_names(self, folder: Path, names: list[Path]) -> bool:
         """Hold the graph saved for folder when it holds the practices chosen, on the same roots, with the same overlays,
         and keeps the manifest of what it read under the graph key a read makes now; then read again the files of names,
         those holding the hierarchy, that changed, were added or are gone since, and forget the nodes of every other file
         changed since, which is read again when a node of it is opened. Whether the saved graph was held: when it was
-        not, the graph is open on folder again holding no node."""
+        not, the graph is open on folder again by names (``_named_on``), holding no node."""
         graph = self._graph
         chosen, overlays = graph.practices.roots_by_key, list(graph.overlays)
         held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
@@ -292,7 +294,9 @@ class GraphReads:
         check = saved.manifest.check(GraphSources(graph).key, self._candidates_of(saved.manifest, names)) if saved.manifest is not None and saved.holds(chosen, overlays) and saved.overlays == overlays else None
         if check is None or check.manifest is None:
             graph.overlays = overlays
+            # The saved graph's nodes let go: open on folder again holding no node, still opened by names on names.
             self.open(folder)
+            self._named_on(folder, names)
             self._keep_stamps_of(saved.rendered)
             return False
         self._take_manifest_of(saved)
@@ -562,7 +566,7 @@ class GraphReads:
                 return None
             self._choose_every_practice(folder)
             rebuilt = self._opened_again_if_stale()
-            if rebuilt is None and (graph.manifest is None or practices is None or not self.holds_checked(practices)):
+            if rebuilt is None and (graph.manifest is None or practices is None or not self.holds_whole_read):
                 rebuilt = self._names_read_again(folder)
             elif rebuilt is None:
                 self._named_read_again_if_changed(files or [])
@@ -1272,11 +1276,6 @@ class GraphReads:
             with self.taken():
                 self._made_current_by_names(practices, files)
 
-    def holds_checked(self, practices: list[str]) -> bool:
-        """Whether the graph holds the whole working copy as read (``holds_whole_read``), so loading a node of practices
-        reads no file but the files of the node."""
-        return self.holds_whole_read
-
     def _read_named(self, progress: str) -> int:
         """Build each chosen practice from only the files the graph's scope names, as they are now, and run its rules on
         them, telling the caller progress first; answer how many files were read."""
@@ -1380,11 +1379,15 @@ class GraphReads:
 
     def _named_read_again_stale(self, scope: LoadScope, task: BuildTask) -> GraphLoaded:
         """Read again every file the stale graph, not opened by names, was named, with those of scope, instead of
-        refreshing the files in scope alone, saying why, then write the nodes read from the files task checks."""
+        refreshing the files in scope alone, saying why, then write the nodes read from the files task checks. A graph
+        named no file, which stands on its whole folder, reads it all again: naming only scope's files dropped every
+        other file's nodes (the review of card 4a228d61e170)."""
         graph = self._graph
         rebuilt = self._stale_because
         report_progress(rebuilt.progress)
-        graph.scope = scope
+        named = graph.scope.named
+        if named is not None:
+            graph.scope = graph.scope.also_naming(file for file in scope.named or [] if file not in set(named))
         read = self._read_named(rebuilt.progress)
         self._stale_because = None
         if task.checked is not None:

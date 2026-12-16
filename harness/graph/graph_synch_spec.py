@@ -175,7 +175,8 @@ class _ReadsSeen:
         self.free_while_read.append(_is_free(self._changes.taking_turns))
         self.made_current.append((practices, [file.as_posix() for file in files]))
 
-    def holds_checked(self, practices: list[str]) -> bool:
+    @property
+    def holds_whole_read(self) -> bool:
         return bool(self.made_current)
 
     def refresh(self, files: list[str], checks: bool) -> None:

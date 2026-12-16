@@ -23,8 +23,11 @@ class _FailingRefresh:
     """A graph's build that records each step it is asked to run and fails a refresh, as a read that meets a file it
     cannot read does, until it is told the next refresh works."""
 
-    def __init__(self) -> None:
+    def __init__(self, graph: Graph | None = None) -> None:
+        self._graph = graph
         self.steps: list[BuildStep] = []
+        # The files the graph's scope named at each step, by their names from its folder.
+        self.named: list[list[str]] = []
         self.refresh_fails = True
         # The changes counted, each step run counted as one, as a real build changes what the graph holds.
         self.revision = 0
@@ -36,6 +39,9 @@ class _FailingRefresh:
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         self.revision += 1
         self.steps.append(task.step)
+        if self._graph is not None:
+            scope = self._graph.scope
+            self.named.append(sorted(Path(file).relative_to(scope.folder.resolve()).as_posix() for file in scope.named or []))
         if task.step == BuildStep.REFRESH and self.refresh_fails:
             raise ValueError("the heading cannot be read")
 
@@ -97,7 +103,7 @@ def _graph_whose_refresh_failed(folder: Path) -> tuple[Graph, _FailingRefresh]:
     graph.reads.open(folder)
     # As load_files leaves it: naming the files it read.
     graph.scope = LoadScope(folder, [folder / "src" / "cart.py"])
-    build = graph.build = _FailingRefresh()
+    build = graph.build = _FailingRefresh(graph)
     try:
         graph.refresh(["src/cart.py"])
     except ValueError:
@@ -144,6 +150,10 @@ with description("a graph whose refresh failed"):
 
         with it("should read every file it was named again, with the file named, instead of only the file named"):
             expect(self.build.steps).to(equal([BuildStep.REFRESH, BuildStep.READ]))
+
+        # The review of card 4a228d61e170: the read named only the refreshed file, so every other file's nodes went.
+        with it("should name in that read the file it was named and the file refreshed"):
+            expect(self.build.named[-1]).to(equal(["src/cart.py", "src/till.py"]))
 
         with it("should say why in its answer"):
             expect(self.refreshed.rebuilt_because).to(contain("the last refresh failed"))
