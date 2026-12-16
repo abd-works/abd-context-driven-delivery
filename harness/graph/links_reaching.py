@@ -71,6 +71,16 @@ class ReachingLink(NamedTuple):
             return self.kind.load(self.file, self.path, call=call)
         return self.kind.held_on(graph, self.file, self.path)
 
+    def holder_named_by_tools(self, call: ToolCall, graph: Graph) -> PersistentNode:
+        """The holder, loaded as ``holder_loaded`` loads it, but by call named by the file its tools name it by
+        (``PersistentNode.file_named_by_tools``), which for a Stories increment read from the thin slice is its story
+        map's: a rename or a move leads its link there, where a removal leaves it to the removal itself, which takes the
+        story's bullets out of the thin slice and says so (``PersistentNode.named_elsewhere``)."""
+        standing = self.standing
+        if standing is not None and call.session.session_graph.graph is graph:
+            return self.kind.load(standing.file_named_by_tools, self.path, call=call)
+        return self.holder_loaded(call, graph)
+
 
 class LinksReaching:
     """*LinksReaching* are the links that reach node, which a node tool is about to edit, or a node under it, from nodes

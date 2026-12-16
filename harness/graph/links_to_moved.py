@@ -48,7 +48,7 @@ class MovedLink(NamedTuple):
         if standing is None:
             return
         led = LinkText(self.written).led_to(now, self.names, names_at(self.reaching.target, now))
-        holder = self._left_behind(standing, now, led, lambda: self.reaching.holder_loaded(call, graph))
+        holder = self._left_behind(standing, now, led, lambda: self.reaching.holder_named_by_tools(call, graph))
         if holder is not None:
             holder.relink(relation=self.reaching.relation, old=self.written, new=led)
 
