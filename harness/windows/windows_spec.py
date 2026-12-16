@@ -150,6 +150,58 @@ with describe(Windows):
             self.windows.leave("explorer-1")
             expect(syncs(self.windows)).to(equal([("viewer-1", CHILD), ("graph-1", PARENT)]))
 
+    # Card d3f8c9ab4cb8: a window a person had made the parent, then demoted by another's Parent choice, kept the mark of a
+    # person's choice, so with two windows no window was the parent once the new parent closed.
+    with describe("a parent a person chose, made a child by another window made the parent"):
+        with before.each:
+            self.pair = Windows(self.clock)
+            self.pair.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            self.pair.join("explorer-1", "file-explorer", "File Explorer")
+            self.pair.choose_sync("graph-1", PARENT)
+            self.pair.choose_sync("explorer-1", PARENT)
+
+        with it("should take the parent again when the new parent leaves"):
+            self.pair.leave("explorer-1")
+            expect(syncs(self.pair)).to(equal([("graph-1", PARENT)]))
+
+    with describe("a window turned off and on again, made a child by another window made the parent"):
+        with it("should take the parent again when the new parent leaves"):
+            pair = Windows(self.clock)
+            pair.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            pair.join("explorer-1", "file-explorer", "File Explorer")
+            pair.choose_sync("graph-1", OFF)
+            pair.choose_sync("graph-1", PARENT)
+            pair.choose_sync("explorer-1", PARENT)
+            pair.leave("explorer-1")
+            expect(syncs(pair)).to(equal([("graph-1", PARENT)]))
+
+    # A page orders the hub's answers by their version, so an answer that left the hub before a change never draws over it.
+    with describe("the version of the windows"):
+        with it("should grow when a sync is chosen"):
+            before_choice = self.windows.version
+            self.windows.choose_sync("graph-1", PARENT)
+            expect(self.windows.version > before_choice).to(equal(True))
+
+        with it("should grow when a window joins"):
+            before_joining = self.windows.version
+            self.windows.join("story-1", "practice-explorer", "Story Explorer")
+            expect(self.windows.version > before_joining).to(equal(True))
+
+        with it("should grow when the parent leaves and hands the parent on"):
+            before_leaving = self.windows.version
+            self.windows.leave("explorer-1")
+            expect(self.windows.version > before_leaving).to(equal(True))
+
+        with it("should stay as it was when a window joins again to say it is still open"):
+            before_joining = self.windows.version
+            self.windows.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            expect(self.windows.version).to(equal(before_joining))
+
+    with describe("the windows as answered"):
+        with it("should be copies a caller cannot change the hub through"):
+            self.windows.windows[0].sync = OFF
+            expect(syncs(self.windows)[0]).to(equal(("explorer-1", PARENT)))
+
     with describe("a window that joins again under another title"):
         with it("should show the title and kind it joined with last"):
             self.windows.join("graph-1", "practice-explorer", "Story Explorer")

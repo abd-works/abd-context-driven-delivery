@@ -138,3 +138,48 @@ describe('a window joining its project', () => {
     });
   });
 });
+
+// The hub as a slow network answers it: each ask waits until the test answers it, in any order, with the windows the
+// hub held when it took the ask.
+class SlowHub implements CddApi {
+  private readonly asked: { path: string; answer: (result: unknown) => void }[] = [];
+
+  post<Result>(path: string): Promise<Result | null> {
+    return new Promise((resolve) => this.asked.push({ path, answer: (result) => resolve(result as Result) }));
+  }
+
+  answer(path: string, version: number, sync: string): void {
+    const asked = this.asked.find((each) => each.path === path)!;
+    this.asked.splice(this.asked.indexOf(asked), 1);
+    asked.answer({ version, windows: [{ window: 'graph-1', kind: 'knowledge-graph', title: 'Knowledge Graph', sync }] });
+  }
+}
+
+// Card d3f8c9ab4cb8: an answer that left the hub before a person's choice, and arrived after it, drew the window as it
+// was before, so the Parent mark flipped back until the next ask.
+describe("a window the hub's answers reach out of order", () => {
+  it('should keep the newer answer when an older one arrives after it', async () => {
+    const hub = new SlowHub();
+    const sync = new WindowSync(hub, 'knowledge-graph', 'Knowledge Graph', () => undefined, 'graph-1');
+    const joined = sync.followNow();
+    const chosen = sync.chooseSync('parent');
+    hub.answer('/windows/choose-sync', 6, 'parent');
+    await chosen;
+    hub.answer('/windows/join', 5, 'child');
+    await joined;
+    expect(sync.sync).toBe('parent');
+  });
+
+  // A cdd server started again numbers its windows from none, so an older version asked after the last answer is news.
+  it('should take an answer of an older version asked after the last answer arrived', async () => {
+    const hub = new SlowHub();
+    const sync = new WindowSync(hub, 'knowledge-graph', 'Knowledge Graph', () => undefined, 'graph-1');
+    const chosen = sync.chooseSync('parent');
+    hub.answer('/windows/choose-sync', 6, 'parent');
+    await chosen;
+    const joined = sync.followNow();
+    hub.answer('/windows/join', 1, 'child');
+    await joined;
+    expect(sync.sync).toBe('child');
+  });
+});

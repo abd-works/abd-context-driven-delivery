@@ -74,8 +74,9 @@ class OpenWindow:
         self._title = title
         self.sync = sync
         self.seen = seen
-        # Whether a person chose this window's sync since it joined: a window a person made a child or turned off
-        # never takes the parent by a hand-over, only by a person's choice.
+        # Whether a person made this window a child or turned it off since it joined: such a window never takes the
+        # parent by a hand-over, only by a person's choice. A window a person made the parent, or one made a child
+        # because another was made the parent, may take it again.
         self._is_chosen = False
 
     @property
@@ -111,14 +112,27 @@ class OpenWindow:
         self.seen = seen
 
     def chosen_as(self, sync: str) -> None:
-        """Synchronize the window as a person chose."""
+        """Synchronize the window as a person chose: one made a child or turned off keeps the parent only a person gives
+        it; one made the parent may take it again by a hand-over once another is made the parent."""
         self.sync = sync
-        self._is_chosen = True
+        self._is_chosen = sync != PARENT
 
     def can_inherit(self) -> bool:
         """Whether a hand-over may make this window the parent: a child that joined as one, never a window a person
         made a child or turned off."""
         return self.sync == CHILD and not self._is_chosen
+
+    def made_child(self) -> None:
+        """The parent made a child because a person made another window the parent: no person chose this for it, so it
+        may take the parent again by a hand-over."""
+        self.sync = CHILD
+        self._is_chosen = False
+
+    def copied(self) -> OpenWindow:
+        """The window as it is now, apart from the hub, so a caller reading the windows cannot change them."""
+        copy = OpenWindow(self._window, self._kind, self._title, self._sync, self.seen)
+        copy._is_chosen = self._is_chosen
+        return copy
 
 
 class WindowMessage:
@@ -184,15 +198,16 @@ class Windows:
     @property
     @data_field
     def version(self) -> int:
-        """The number of the latest message, which a window passes to since to read only what came after it."""
+        """The number of the latest message or change of the windows: a window passes it to since to read only what
+        came after it, and a page draws no answer older than the one it drew last."""
         return self._version
 
     @property
     @data_field
     def windows(self) -> list[OpenWindow]:
-        """The windows open, in the order they joined."""
+        """The windows open, in the order they joined, as copies: the hub alone changes them."""
         with self._lock:
-            return list(self._open().values())
+            return [each.copied() for each in self._open().values()]
 
     @mcp
     @agent_tool
@@ -210,6 +225,7 @@ class Windows:
                 kept.joined_again(kind, title, self._clock())
                 return self
             opened[window] = OpenWindow(window, kind, title, self._sync_on_joining(window), self._clock())
+            self._changed()
             return self
 
     @mcp
@@ -270,10 +286,11 @@ class Windows:
             if sync == PARENT:
                 self._left_parent = self._handed_to = ""
                 if former is not None:
-                    former.sync = CHILD
+                    former.made_child()
             chosen.chosen_as(sync)
             if former is chosen and sync != PARENT:
                 self._hand_parent_on()
+            self._changed()
             return self
 
     def _follows(self, asking: OpenWindow, message: WindowMessage) -> bool:
@@ -291,14 +308,17 @@ class Windows:
             return PARENT
         if window != self._left_parent or parent.window != self._handed_to:
             return CHILD
-        parent.sync = CHILD
+        parent.made_child()
         self._left_parent = self._handed_to = ""
         return PARENT
 
     def _forget(self, window: str) -> None:
         """Drop window from the windows open; a parent among them hands the parent on."""
         closed = self._windows.pop(window, None)
-        if closed is None or closed.sync != PARENT:
+        if closed is None:
+            return
+        self._changed()
+        if closed.sync != PARENT:
             return
         self._left_parent = window
         self._hand_parent_on()
@@ -324,6 +344,11 @@ class Windows:
         for closed in [name for name, each in self._windows.items() if now - each.seen > WINDOW_CLOSED_AFTER_SECONDS]:
             self._forget(closed)
         return self._windows
+
+    def _changed(self) -> None:
+        """A window joined, left or was synchronized anew: the version grows, so a page drops an answer that left the
+        hub before the change and arrives after it."""
+        self._version += 1
 
 
 class OpenProjects:

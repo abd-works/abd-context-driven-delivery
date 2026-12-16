@@ -39,6 +39,8 @@ export class WindowSync {
   private failedFollows = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private last: WindowsData | null = null;
+  // How many of the hub's answers this window has drawn, so an answer can tell whether another arrived while it was asked.
+  private answersDrawn = 0;
   private hasJoined = false;
   private isStarted = false;
   private isAnswering = true;
@@ -149,7 +151,11 @@ export class WindowSync {
     return listed ? (listed.sync as WindowSyncChoice) : null;
   }
 
+  // Draws the hub's answer, unless another answer of a newer version arrived while it was asked: asks overtake each
+  // other on the way, and the older answer would draw the window as it was before, as the Parent mark flipping back. An
+  // older version asked after the last answer arrived is drawn, since a cdd server started again numbers from none.
   private async answered(asked: Promise<WindowsClientGenerated | null>): Promise<WindowsData | null> {
+    const drawnWhenAsked = this.answersDrawn;
     let answer: WindowsClientGenerated | null;
     try {
       answer = await asked;
@@ -158,8 +164,14 @@ export class WindowSync {
       throw cause;
     }
     if (!answer) return null;
-    this.last = answer.toJSON();
+    const answered = answer.toJSON();
+    if (this.last && drawnWhenAsked !== this.answersDrawn && answered.version < this.last.version) {
+      this.answering(true);
+      return this.last;
+    }
     this.isAnswering = true;
+    this.last = answered;
+    this.answersDrawn += 1;
     this.changed();
     return this.last;
   }
