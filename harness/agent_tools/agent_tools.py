@@ -57,6 +57,16 @@ class CallNamesNoProject(Exception):
         self.tool = tool
 
 
+class ObjectNamedByTooFewFields(LookupError):
+    """A tool argument named by one string, where its class names an object by several fields, in a call that gives no
+    argument for a field before the last, which the object would take from it."""
+
+    def __init__(self, argument: str, fields: list[str], missing: list[str]) -> None:
+        super().__init__(f"{argument} names its object by {', '.join(fields)}: give it as an object of those fields, or call with {', '.join(missing)}")
+        self.argument = argument
+        self.missing = missing
+
+
 class AgentToolValidationError(Exception):
     """An ``@agent_instructions`` recipe that is wrong as its class is defined, named by the class and the recipe it
     is on, and by its line when the failure has one."""
@@ -915,9 +925,9 @@ class _OperationOnSubject:
         for name, load_other in self._named_objects.items():
             named = arguments.get(name)
             if isinstance(named, (str, dict)):
-                arguments[name] = self._object_named(load_other, named, arguments, from_call)
+                arguments[name] = self._object_named(name, load_other, named, arguments, from_call)
 
-    def _object_named(self, load_other: Callable[..., Any], named: str | dict[str, Any], arguments: dict[str, Any], from_call: dict[str, Any]) -> Any:
+    def _object_named(self, argument: str, load_other: Callable[..., Any], named: str | dict[str, Any], arguments: dict[str, Any], from_call: dict[str, Any]) -> Any:
         """The object a call names by its identity, loaded as its own tools load it: by its one identity field, or by
         each of the fields a class named by several sends it by, such as a story node's file and identity; none when
         the call names none. A class named by several fields and named by one string, as a chat names a story's parent
@@ -926,14 +936,18 @@ class _OperationOnSubject:
         if not named:
             return None
         wanted = TakesFromCall.names_on(load_other)
-        fields = named if isinstance(named, dict) else self._fields_of_one_name(_identity_fields(load_other), named, arguments)
+        fields = named if isinstance(named, dict) else self._fields_of_one_name(argument, _identity_fields(load_other), named, arguments)
         return load_other(**fields, **{name: value for name, value in from_call.items() if name in wanted})
 
-    def _fields_of_one_name(self, fields: list[str], named: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    def _fields_of_one_name(self, argument: str, fields: list[str], named: str, arguments: dict[str, Any]) -> dict[str, Any]:
         """The fields one string names an object by: the string as the last, and each one before it the subject's
-        argument of its name, where the call gives one."""
+        argument of its name; refused naming the fields when the call gives no argument for one of them
+        (*ObjectNamedByTooFewFields*)."""
         *before, own = fields
-        return {**{field: arguments[field] for field in before if field in arguments}, own: named}
+        missing = [field for field in before if field not in arguments]
+        if missing:
+            raise ObjectNamedByTooFewFields(argument, fields, missing)
+        return {**{field: arguments[field] for field in before}, own: named}
 
     def _publish(self, on_subject: ClassMember) -> None:
         """Give the tool the signature a caller reads: the loader's arguments, then the operation's own, with each

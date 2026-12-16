@@ -44,7 +44,7 @@ from harness.agent_tools._examples.super_delegation.super_delegation_demo import
     ExplicitSuperChild,
     SuperBase,
 )
-from harness.agent_tools.agent_tools import AgentToolSet, ToolsetMembers, ToolsetReference, agent_tool as _tool, tool_subject, tools, instructions
+from harness.agent_tools.agent_tools import AgentToolSet, ObjectNamedByTooFewFields, ToolsetMembers, ToolsetReference, agent_tool as _tool, tool_subject, tools, instructions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 Car = ToolsetReference.parsed("cdd_guidance.practices._examples.car.car:Car").toolset_class
@@ -1443,6 +1443,23 @@ class Bin:
 
 
 @agent_toolset
+class Lid:
+    """A lid named by its label alone, fitted on a bin, which its shelf and label name."""
+
+    def __init__(self, label: str) -> None:
+        self.label = label
+
+    @classmethod
+    @tool_subject
+    def load(cls, lid: str) -> "Lid":
+        return cls(lid)
+
+    @_tool
+    def fit_on(self, other: "Bin | None" = None) -> str:
+        return f"{self.label} on {other.label if other else 'nothing'}"
+
+
+@agent_toolset
 class Drawer:
     """A drawer of a cabinet its loader opens for the call, as a story node's loader opens its story map: two drawers one
     call names are in the one cabinet the call opened."""
@@ -1561,6 +1578,10 @@ with description("a domain class whose constructor takes collaborators"):
 
         with it("should take the other bin named by its label alone as one on the shelf the call names"):
             expect(self.stack_on.invoke({"shelf": "a", "bin": "bin-1", "other": "bin-2"})).to(equal("bin-1 on bin-2 of a"))
+
+        with it("should refuse a bin named by its label alone where the call names no shelf, naming the fields"):
+            fit_on = ToolsetReference.of(Lid).made().tools["fit_on"]
+            expect(lambda: fit_on.invoke({"lid": "lid-1", "other": "bin-2"})).to(raise_error(ObjectNamedByTooFewFields, "other names its object by shelf, bin: give it as an object of those fields, or call with shelf"))
 
         with it("should hand it no bin when the other is left out"):
             expect(self.stack_on.invoke({"shelf": "a", "bin": "bin-1"})).to(equal("bin-1 on the floor"))
