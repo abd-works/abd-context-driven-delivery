@@ -1889,7 +1889,7 @@ Observed: the Force reload button at the top right of the Graph app rebuilds the
 
 ### (S) Agent --> Load Graph For Repo
 
-Observed: `graph.load_working_copy` opens each practice on its source root in a repo folder and builds the explorer tree for every practice asked for (`graph.py` `Graph.load_working_copy`, `graph_spec.py` "loaded from the account credentials working copy").
+Observed: `graph.load_files` opens each practice on its source root in a repo folder, reads the files it is given (`.` for the whole folder) and builds the explorer tree for every practice asked for (`graph.py` `Graph.load_files`, `graph_spec.py` "loaded from the account credentials working copy"); a session's graph is opened from its saved json by names (`Graph.load_json`), and `graph.load_practice_roots` reads each practice the Graph app shows from its session roots.
 
 ### (S) Agent --> Load Only Edited Files
 

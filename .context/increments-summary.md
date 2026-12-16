@@ -427,7 +427,7 @@ Each lesson has the same parts: **What you do**, **What you get** (the benefit),
   - In the Graph app, expand practice trees, follow relationships, open a node's source, and filter by practice, node type, connector or violations only.
   - Hover over a broken rule, jump to the line, and copy a correction prompt.
 - *What you get:* you can click through from outcome to story to class to code, and cross-practice problems show on the exact node and line. Graph rules also report inside `/validate`, and the graph is refreshed after each action that writes files.
-- *Under the hood:* `harness/graph` (`graph.load_working_copy`, `return_nodes`, `explorer_trees`, `save_json`), with each practice's `PracticeReading`.
+- *Under the hood:* `harness/graph` (`Graph.load_json`, `graph.load_files`, `graph.load_practice_roots`, `return_nodes`, `explorer_trees`, `save_json`), with each practice's `PracticeReading`.
 
 **Lesson 21. Publish the catalog and your project's approach**
 - *What you do:* run `catalog.generate_catalog`, `catalog.generate_project_approach` and `catalog.apply_brand`.
