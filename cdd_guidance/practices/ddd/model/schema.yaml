@@ -16,13 +16,12 @@ boundedContext:
   - name: string
   - belongsTo?: boundedContext
   - [boundedContext | aggregate]
-  - mappedTo:
-    [
-      - contextMapping:
-          - local: aggregate
-          - remote: aggregate
-          - pattern: "shared kernel" | "customer-supplier" | "published language" | "conformist" | "separate ways"
-    ]
+  - mappedTo?: [contextMapping]
+  - contextMapping:
+      - belongsTo: boundedContext
+      - local: aggregate
+      - remote: aggregate
+      - pattern: "shared kernel" | "customer-supplier" | "published language" | "conformist" | "separate ways"
 aggregate:
   - fidelity: bounded_context
   - is: module
@@ -31,10 +30,7 @@ aggregate:
   - root: entityRoot
   - written:
       - mappedTo: MappedAggregates(mappedTo)
-  - participants:
-    [
-      entity | valueObject | class | repository | domainEvent | domainService | factory | specification
-    ]
+  - participants: [entity | valueObject | class | repository | domainEvent | domainService | factory | specification]
   - entityRoot:
       - fidelity: model
       - is: entity

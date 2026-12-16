@@ -52,7 +52,7 @@ package:
   fidelity: modules
   id: dotPath
   name: string
-  belongsTo: module
+  belongsTo: module | package
   participants: [class | package | module]
   where:
     - id is the module id, then this package name, joined by dots
@@ -77,13 +77,14 @@ class:
   fidelity: model
   id: dotPath
   name: string
-  belongsTo: module
+  belongsTo: module | package
   stereotypes?: [string]
   description?: string
   baseClass?: class
   dependsOn?: [class]
   relationships?: [relationship]
   demonstratedThrough?: [example | observation]
+  namedBy?: [step]
   participants?: [operation | property]
   concepts?: [concept]
   where:

@@ -93,10 +93,10 @@ scenario:
   examples?: [example]
   invokes?: [operation | property]
   specifiedBy?: [observation]
-  shownOn?: [screen]
+  shownOn?: [screen | control]
   where:
     - steps match given+ (when then+)+
-    - shownOn is the screen whose shows_scenarios holds this scenario; with none, the scenario shows its story's screen
+    - shownOn is each screen and control whose shows_scenarios holds this scenario; with none, the scenario shows its story's screen
     - outline when two or more examples run through the same steps
     - examples cover every domain concept the steps name
     - invokes is the union of invokes on these steps
@@ -143,7 +143,9 @@ given:
   fidelity: scenarios
   is: step
   invokes?: [operation | property]
+  observes?: [example]
   where:
+    - observes is the examples its own text names
     - a realization's invokes are the model operations its calls name, matched through the step's domain-term links
   rules:
     - code-steps-invoke-code
@@ -155,7 +157,9 @@ when:
   fidelity: scenarios
   is: step
   invokes?: [operation | property]
+  observes?: [example]
   where:
+    - observes is the examples its own text names
     - invokes is required only of a When backed by code, a story test's or a realization's (code-steps-invoke-code)
     - a realization's invokes are the model operations its calls name, matched through the step's domain-term links
   rules:
@@ -167,8 +171,10 @@ when:
 then:
   fidelity: scenarios
   is: step
+  invokes?: [operation | property]
   observes?: [example]
   where:
+    - invokes is the model operations and properties its test calls to check the outcome
     - observes is the examples its own text names and those the Givens of its scenario and of its story's Background name; an example of a markdown scenarios file is observed only by the steps of that file
     - observes is required only where a model is written for the story's area of the map (then-observes-an-example)
   rules:
@@ -183,6 +189,7 @@ background:
   is: given
   named_by: name
   given: [given]
+  steps?: [given]
   belongsTo: [story | scenario]
   where:
     - present only when more than one scenario shares the state

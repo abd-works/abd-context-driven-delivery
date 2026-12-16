@@ -1734,6 +1734,8 @@ class Step(CodeHeld):
     }
     facts_not_edited = {
         "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
+        "then.invokes": "derived: read from the code its step test calls",
+        "given.observes": "derived: read from the examples its text names", "when.observes": "derived: read from the examples its text names",
         "then.observes": "derived: read from the examples its step test checks",
         "description_text": "a step says only what its line says",
         "belongsTo": "a step stays in its scenario: take it out with step.remove and add it to the other with scenario.new_step or step.new_continuation",
