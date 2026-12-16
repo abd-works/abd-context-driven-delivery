@@ -168,7 +168,7 @@ def project_canvas(root: Path, graph: Graph, fixtures) -> ProjectStoryCanvas:
 def graph_of(root: Path) -> Graph:
     """The knowledge graph of the project's story map, scenarios and UX map, as the session's graph reads them."""
     graph = Graph()
-    graph.load_working_copy(str(root), {"stories": str(root / "tests"), "ux": str(root / "ux")}, force=True)
+    graph.load_files(str(root), ["stories", "ux"], [str(root / "tests"), str(root / "ux")])
     return graph
 
 
@@ -715,7 +715,7 @@ def _step_link(key: str, place: int) -> str:
 
 
 # An outline row's own state is kept by the row's node id, never by its name.
-_UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_story.test.md:a plan no longer sold"
+_UNSOLD_ROW = "stories:Example:tests/story_tests/place-order/order-plan/order_plan_story.test.md:a plan no longer sold"
 # The screen opens on the plans; the first order's pair runs on the plans page with Ace's sheet open, and the second's
 # opens the order with its cart; the outline's pair opens the order, and its unsold row stays on the plans with an error.
 # The scenario no interaction carries out keeps no positions.
@@ -822,7 +822,7 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
         write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
         nested = graph_of(self.root)
         self.nested_screens = project_canvas(self.root, nested, RecordedFixtures()).story_screens(order_screen())
-        write(self.root, "ux/ux.json", UxGraphSlice(nested).text_of("ux.json"))
+        write(self.root, "ux/ux.json", UxGraphSlice(nested).text_of("ux/ux.json"))
         self.graph = graph_of(self.root)
         canvas = project_canvas(self.root, self.graph, RecordedFixtures())
         self.screens = canvas.story_screens(order_screen())
@@ -866,7 +866,7 @@ with description("a project's story canvas whose ux.json pairs steps reworded si
         write(self.root, scenarios, PLACED_SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
         nested = graph_of(self.root)
-        sliced = UxGraphSlice(nested).of_file("ux.json")
+        sliced = UxGraphSlice(nested).of_file("ux/ux.json")
         edges = sliced["practices"]["ux"]["edges"]
         self.old = next(edge["child"] for edge in edges if edge["kind"] == "whenStep" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
         write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
@@ -915,7 +915,7 @@ with description("a project's story screen whose ux.json links its steps by ids 
         stateless = {**PLACED_UX_MAP, "screens": [{**PLACED_UX_MAP["screens"][0], "state": {},
                                                    "interactions": PLACED_UX_MAP["screens"][0]["interactions"][:2]}]}
         write(self.root, "ux/ux.json", json.dumps(stateless, indent=2))
-        sliced = UxGraphSlice(graph_of(self.root)).of_file("ux.json")
+        sliced = UxGraphSlice(graph_of(self.root)).of_file("ux/ux.json")
         edges = sliced["practices"]["ux"]["edges"]
         sliced["practices"]["ux"]["edges"] = [_marked_link(edge) if edge["kind"] in ("whenStep", "thenSteps") else edge for edge in edges]
         self.stale = sum(1 for edge in edges if edge["kind"] in ("whenStep", "thenSteps"))
@@ -960,7 +960,7 @@ with description("a project's story canvas whose ux.json pairs steps only a stor
                                               "thens": [f"[{voice}the cart holds Ace](#place-order/order-plan/customer-orders-by-voice/step-3)"]}}
         screen = {**PLACED_UX_MAP["screens"][0], "interactions": [*PLACED_UX_MAP["screens"][0]["interactions"], spoken]}
         write(self.root, "ux/ux.json", json.dumps({**PLACED_UX_MAP, "screens": [screen, *PLACED_UX_MAP["screens"][1:]]}, indent=2))
-        write(self.root, "ux/ux.json", UxGraphSlice(graph_of(self.root)).text_of("ux.json"))
+        write(self.root, "ux/ux.json", UxGraphSlice(graph_of(self.root)).text_of("ux/ux.json"))
         canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
         self.rendered = canvas.render({"order-plan": canvas.story_screens(order_screen())["order-plan"]})
 
@@ -1063,7 +1063,7 @@ with description("a project's story canvas configured on a UX map kept as the gr
         self.root = configured_root("cdd-story-configured-slice-", CONFIGURED_UX_MAP)
         nested = graph_of(self.root)
         self.nested = project_canvas(self.root, nested, RecordedFixtures()).configured_screens()
-        write(self.root, "ux/ux.json", UxGraphSlice(nested).text_of("ux.json"))
+        write(self.root, "ux/ux.json", UxGraphSlice(nested).text_of("ux/ux.json"))
         self.screens = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).configured_screens()
 
     with after.all:
@@ -1082,7 +1082,7 @@ with description("a screen image on the UX map the knowledge graph reads") as se
         self.root = configured_root("cdd-story-image-", imaged)
         graph = graph_of(self.root)
         self.screen = next(node for node in graph.practices.named("ux").reading.in_graph.nodes("Screen") if node.name == "order-plan")
-        write(self.root, "ux/ux.json", UxGraphSlice(graph).text_of("ux.json"))
+        write(self.root, "ux/ux.json", UxGraphSlice(graph).text_of("ux/ux.json"))
         self.sliced = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).ux_map()
 
     with after.all:

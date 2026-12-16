@@ -1,9 +1,7 @@
-"""A graph is read whole again, and says why, whenever what it holds cannot be trusted (CDR 0005 §5). A refresh that
-fails marks the graph stale: it holds neither the old graph nor the new one for sure, so the next read of it, a load,
-a refresh, or a validate holding it whole, rebuilds the whole graph from the working copy and never serves the old or a
-partial graph. A load whose saved graph cannot be used reads the working copy and names the reason. A graph opened by
-names is opened by names again instead, and reads nothing whole: the nodes opened since are read again as they are
-opened (card e483c43b84bf)."""
+"""A graph whose refresh failed holds neither the old graph nor the new one for sure, so it is marked stale and the next
+read of it opens it again (CDR 0005 §5): a graph opened by names is opened by names again, and reads nothing whole, the
+nodes opened since read again as they are opened (card e483c43b84bf); a graph that read only the files it was named
+reads every one of them again with those of the next refresh."""
 
 import shutil
 from pathlib import Path
@@ -97,8 +95,8 @@ def _names_graph_whose_refresh_failed(folder: Path) -> tuple[Graph, _BuildsInPro
 def _graph_whose_refresh_failed(folder: Path) -> tuple[Graph, _FailingRefresh]:
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open(folder)
-    # As a load leaves it: standing on the whole working copy.
-    graph.scope = LoadScope(folder)
+    # As load_files leaves it: naming the files it read.
+    graph.scope = LoadScope(folder, [folder / "src" / "cart.py"])
     build = graph.build = _FailingRefresh()
     try:
         graph.refresh(["src/cart.py"])
@@ -138,30 +136,13 @@ with description("a graph whose refresh failed"):
         with it("should be marked stale, naming the failure"):
             expect(self.graph.reads.stale_because.reason).to(contain("the last refresh failed: the heading cannot be read"))
 
-    with context("that is loaded next"):
-        with before.all:
-            self.graph, self.build = _graph_whose_refresh_failed(self.folder)
-            self.loaded, self.messages = _reported(lambda: self.graph.reads.load(False))
-
-        with it("should read the whole working copy, never the saved graph"):
-            expect(self.build.steps).to(equal([BuildStep.REFRESH, BuildStep.READ]))
-
-        with it("should report that it opens the graph again, and why"):
-            expect(self.messages).to(contain("Opening the graph again: the last refresh failed: the heading cannot be read"))
-
-        with it("should say why in its answer"):
-            expect(self.loaded.rebuilt_because).to(contain("the last refresh failed"))
-
-        with it("should no longer be stale"):
-            expect(self.graph.reads.stale_because).to(be_none)
-
     with context("that is refreshed next"):
         with before.all:
             self.graph, self.build = _graph_whose_refresh_failed(self.folder)
             self.build.refresh_fails = False
             self.refreshed, self.messages = _reported(lambda: self.graph.refresh(["src/till.py"]))
 
-        with it("should read the whole working copy instead of only the files named"):
+        with it("should read every file it was named again, with the file named, instead of only the file named"):
             expect(self.build.steps).to(equal([BuildStep.REFRESH, BuildStep.READ]))
 
         with it("should say why in its answer"):
@@ -169,18 +150,6 @@ with description("a graph whose refresh failed"):
 
         with it("should no longer be stale"):
             expect(self.graph.reads.stale_because).to(be_none)
-
-    with context("that a validate asks to hold whole"):
-        with before.all:
-            self.graph, self.build = _graph_whose_refresh_failed(self.folder)
-            _reported(lambda: self.graph.reads.hold_whole())
-
-        with it("should read the whole working copy, though its scope already covered it"):
-            expect(self.build.steps).to(equal([BuildStep.REFRESH, BuildStep.READ]))
-
-        with it("should no longer be stale"):
-            expect(self.graph.reads.stale_because).to(be_none)
-
 
 with description("a graph whose refresh worked"):
     with before.all:
@@ -199,45 +168,6 @@ with description("a graph whose refresh worked"):
 
     with it("should read only the files named"):
         expect(self.build.steps).to(equal([BuildStep.REFRESH]))
-
-
-with description("a load whose saved graph cannot be used"):
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="unsaved-graph-"))
-        self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
-        self.graph.reads.open(self.folder)
-        self.build = self.graph.build = _FailingRefresh()
-        self.loaded, self.messages = _reported(lambda: self.graph.reads.load(False))
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    with it("should read the whole working copy"):
-        expect(self.build.steps).to(equal([BuildStep.READ]))
-
-    with it("should report that it opens the graph again, and why"):
-        expect(self.messages).to(contain("Opening the graph again: no graph is saved yet"))
-
-    with it("should say why in its answer"):
-        expect(self.loaded.message).to(equal("Loaded the working copies. Opened the graph again: no graph is saved yet."))
-
-
-with description("a load asked to read the working copy again"):
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="forced-graph-"))
-        self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
-        self.graph.reads.open(self.folder)
-        self.build = self.graph.build = _FailingRefresh()
-        self.loaded, self.messages = _reported(lambda: self.graph.reads.load(True))
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    with it("should read the whole working copy"):
-        expect(self.build.steps).to(equal([BuildStep.READ]))
-
-    with it("should name no reason to rebuild, since the caller asked for it"):
-        expect(self.loaded.rebuilt_because).to(equal(""))
 
 
 with description("a graph opened by names whose refresh failed"):
@@ -287,14 +217,3 @@ with description("a graph opened by names whose refresh failed"):
 
         with it("should still be opened by names"):
             expect(self.graph.reads.opened_by_names).to(equal(True))
-
-    with context("that a caller reads whole next"):
-        with before.all:
-            self.graph, self.builds = _names_graph_whose_refresh_failed(self.folder / "read-whole")
-            self.graph.reads.read_whole(lambda graph: None)
-
-        with it("should open by names again and read no whole working copy"):
-            expect([task.step for task in self.builds.tasks]).to(equal([BuildStep.NAMES]))
-
-        with it("should no longer be stale"):
-            expect(self.graph.reads.stale_because).to(be_none)

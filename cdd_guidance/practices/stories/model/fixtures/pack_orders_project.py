@@ -414,7 +414,7 @@ class StoryTestProject:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in _PRACTICES}, force=True)
+        self.graph.load_files(str(self.root), list(_PRACTICES), ["."])
         self.stories = self.graph.practices.named("stories").reading.in_graph
 
     ## where the story files sit

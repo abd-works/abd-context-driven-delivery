@@ -92,12 +92,12 @@ class BookshopWorkingCopy(BookshopProject):
             path = self.root / file
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
-        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in practices}, force=True)
+        self.graph.load_files(str(self.root), list(practices), ["."])
 
     def read_whole(self) -> Graph:
         """Another graph, a whole read of the project's files as they are now, from nothing."""
         graph = Graph()
-        graph.load_working_copy(str(self.root), {key: str(self.root) for key in PRACTICES}, force=True)
+        graph.load_files(str(self.root), list(PRACTICES), ["."])
         return graph
 
     def findings(self, rule: str) -> list[str]:

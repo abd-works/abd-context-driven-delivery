@@ -243,7 +243,7 @@ def _examples_of_files_writing(project: BookshopWorkingCopy, names: tuple) -> se
 def _whole_read(project: BookshopWorkingCopy) -> dict:
     """The state a whole read of project's files as they are now leaves, from nothing."""
     graph = Graph()
-    graph.load_working_copy(str(project.root), {key: str(project.root) for key in PRACTICES}, force=True)
+    graph.load_files(str(project.root), list(PRACTICES), ["."])
     return graph_state(graph)
 
 

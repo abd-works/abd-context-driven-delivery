@@ -32,7 +32,7 @@ with description("a session whose Stories folders are tests, in a project that a
         self.graph = Graph()
         self.stories = self.graph.practices.of(Stories)
         self.stories.work_in(SessionFolders(self.root / "tests" / ".context", [self.root / "tests"]))
-        self.graph.load_working_copy(str(self.root), {self.stories.key: str(self.root)}, force=True)
+        self.graph.load_files(str(self.root), [self.stories.key], ["."])
         self.nodes = self.stories.reading.in_graph.nodes()
 
     with after.all:

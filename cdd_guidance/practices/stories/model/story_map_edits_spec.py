@@ -567,9 +567,16 @@ def _subject(part: dict) -> dict:
 
 
 def _built_again(project: StoryMapProject) -> None:
-    """Have the session's knowledge graph read its whole working copy again, from nothing, as a full rebuild does; the
-    change log is kept."""
-    ToolCall({}, project.root).session.graph.reads.load(True)
+    """Have the session's knowledge graph read again from nothing, as a full reload does: its saved graph let go, it is
+    opened by names, every file of the project opened, and every rule run on them; the change log is kept."""
+    graph = ToolCall({}, project.root).session.graph
+    graph.reads.saving.wait_until_saved()
+    graph.saved_file.path.unlink(missing_ok=True)
+    folder = Path(graph.scope.folder)
+    graph.reads.open_names(folder)
+    graph.reads.open_files(sorted(path for path in folder.rglob("*") if path.is_file() and ".git" not in path.parts and ".sessions" not in path.parts))
+    while graph.reads.run_rules_batch_not_yet_run():
+        pass
 
 
 def _name_facts(project: StoryMapProject) -> dict[tuple[str, str], dict]:

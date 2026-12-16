@@ -107,7 +107,7 @@ with description("a project's markdown story files beside a shared story file in
         self.graph = Graph()
         stories = self.graph.practices.named("stories")
         stories.fidelities.current = stories.fidelities.entries["scenarios"]
-        self.graph.load_working_copy(str(root), {"stories": "."}, force=True)
+        self.graph.load_files(str(root), ["stories"], ["."])
         checked = root / "checked.json"
         self.graph.reads.refreshed([_DISPLAY_PLANS], checked)
         self.checked = SavedGraph.from_file(checked).practices["stories"]

@@ -19,7 +19,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_file_written import GraphFileWritten
-from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
+from harness.graph.graph_manifest import GraphManifest, GraphManifestUnreadable
 from harness.graph.render_stamps import RenderStampsUnreadable, SavedStamps
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
@@ -884,7 +884,9 @@ class SavedGraphFile:
 
     def _restored(self, reading: Path, taker: SavedRecordsTaker) -> SavedGraph:
         """The saved graph the copy at reading holds, its records handed to taker; ``SavedGraphUnusable`` naming why
-        when it cannot be used."""
+        when it cannot be used, with the render stamps a graph saved in another shape keeps, as ``kept_for`` gives them,
+        so a graph opened by names after an upgrade still lists the drawings a render wrote (card 9fc3aeeed014). The file
+        is read whole for them only then, once an upgrade."""
         try:
             return self._rooted(SavedGraphRecords(reading).restored_into(taker))
         except GraphManifestUnreadable as unreadable:
@@ -892,9 +894,18 @@ class SavedGraphFile:
         except RenderStampsUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's render stamps cannot be read: {unreadable}")) from unreadable
         except SavedGraphOutdated as outdated:
-            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}"), self._rendered_of_outdated_at(reading)) from outdated
         except ValueError as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
+
+    def _rendered_of_outdated_at(self, reading: Path) -> SavedStamps | None:
+        """The render stamps the saved graph of another shape copied at reading keeps (``_rendered_of_outdated``); none
+        when the copy cannot be read as one document."""
+        try:
+            document = json.loads(reading.read_bytes())
+        except (OSError, ValueError):
+            return None
+        return self._rendered_of_outdated(document) if isinstance(document, dict) else None
 
     def _copied(self) -> tuple[bytes, tuple[int, int] | None]:
         """The file's bytes and its time and size, read while this holder has the file; ``SavedGraphUnusable`` when no
@@ -1002,28 +1013,6 @@ class SavedGraphFile:
 
     def _stamp(self) -> tuple[int, int] | None:
         return file_stamp(self.path)
-
-    def holding(self, practice_roots: dict[str, Path], overlays: list[str]) -> SavedGraph:
-        """The saved graph, when it holds these practices, each on the same root, and these overlays;
-        ``SavedGraphUnusable`` naming each difference when it does not. It is not checked against the files: a file
-        changed since reaches the graph only when an action refreshes it."""
-        saved = self.read()
-        reasons = saved.differences_from(practice_roots, overlays)
-        if reasons:
-            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
-        return saved
-
-    def kept_for(self, graph_key: GraphKey) -> SavedGraph:
-        """The saved graph, when the manifest it keeps was made under graph_key: the same shape, code, practices, roots
-        and overlays. ``SavedGraphUnusable`` when it keeps no manifest, or names each difference when the keys differ."""
-        saved = self.read()
-        if saved.manifest is None:
-            raise SavedGraphUnusable(self.path, GraphRebuilt("the saved graph keeps no manifest of the files it was made from"), saved.rendered)
-        reasons = graph_key.differences_from(saved.manifest.graph_key)
-        if reasons:
-            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
-        return saved
-
 
 def _on_demand(node: Node) -> bool:
     """Whether node is of a type its practice loads only when asked for."""

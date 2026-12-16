@@ -11,6 +11,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from harness.graph.graph import Graph
+from harness.graph.spec_support import reopened_from_save
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, Story, StoryMap
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
@@ -54,7 +55,7 @@ class BookshopCopy:
         self.folder = Path(SPEC_FOLDERS.made())
         copy_tree(_BOOKSHOP, self.folder, dirs_exist_ok=True)
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.folder), {"stories": "."})
+        self.graph.load_files(str(self.folder), ["stories"], ["."])
 
     def node(self, node_type: str, name: str):
         return next(node for node in self.graph.practices.named("stories").reading.in_graph.nodes(node_type) if node.name == name)
@@ -143,13 +144,11 @@ with description("a screen that shows stories"):
     with context("with a story map read from markdown story tests, on a graph opened again from its save"):
         with before.all:
             self.bookshop = BookshopCopy()
-            self.bookshop.graph.save_json()
+            self.reopened = reopened_from_save(self.bookshop.folder)
             self.scenario = self.bookshop.node("Scenario", "Add a book in stock")
             fresh = Screen("Catalog", 0, graph=self.bookshop.graph)
             fresh.show_scenario(self.scenario)
             self.link = fresh.shows_scenarios[0]
-            self.reopened = Graph()
-            self.reopened.reads.open_saved(self.bookshop.folder)
             self.screen = Screen("Catalog", 0, graph=self.reopened)
             self.screen.show_scenario(self.link)
 
@@ -257,7 +256,7 @@ with description("a screen showing stories read from the story map and a story t
         self.working_copy = Path(SPEC_FOLDERS.made())
         copy_tree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.working_copy), {"stories": "."})
+        self.graph.load_files(str(self.working_copy), ["stories"], ["."])
         reading = self.graph.practices.named("stories").reading
         tree = reading.story_tree
         story = next(node for node in reading.in_graph.nodes("Story") if node.name == "Add Book To Cart")

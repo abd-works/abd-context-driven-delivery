@@ -10,8 +10,8 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices and TDD wi
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.tdd import graph_overlay
-from harness.graph.graph import Graph
 from harness.graph.rule_fixture import RuleFixture
+from harness.graph.spec_support import reopened_from_save
 
 _CART = "class Cart:\n    def total(self) -> int:\n        return 1\n\n    def count(self) -> int:\n        return 2\n"
 _CART_SPEC = "from mamba import description, it\nfrom shop.cart import Cart\n\nwith description('a cart'):\n    with it('should total'):\n        Cart().total()\n"
@@ -29,9 +29,7 @@ class _Refreshed:
         graph = fixture.practice.reading.graph
         if opened_again:
             # As a restarted cdd server opens the graph its last run saved, having worked out nothing yet.
-            graph.save_json()
-            graph = Graph()
-            graph.reads.open_saved(fixture.root)
+            graph = reopened_from_save(fixture.root)
         (fixture.root / file).write_text(text, encoding="utf-8")
         worked_out: list[int] = []
         record = graph_overlay.CodeUnderTest.record

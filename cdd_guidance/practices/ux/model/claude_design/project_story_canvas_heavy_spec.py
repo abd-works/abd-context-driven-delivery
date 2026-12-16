@@ -90,7 +90,7 @@ with description("a LERN project's story canvas rendered in one call, for real")
         screen = StoryScreen(title="Order Plan", story="Order Plan",
                              markup=WrittenMarkup(head="", body="<main><p>Catalog {{ catalog.plan }}</p><p>Plan {{ order.plan }}</p></main>"), positions={"sc-ordace": [{"page": "plans"}, {"page": "order"}]})
         graph = Graph()
-        graph.load_working_copy(str(root), {"stories": str(root / "tests"), "ux": str(root / "ux")}, force=True)
+        graph.load_files(str(root), ["stories", "ux"], [str(root / "tests"), str(root / "ux")])
         canvas = ProjectStoryCanvas(project_root=root, ux_root=root / "ux", stories_root=root / "tests" / ".context", graph=graph,
                                     fixtures=LernDomainDriven().canvas_fixtures(root))
         self.rendered = canvas.render({"order-plan": screen})

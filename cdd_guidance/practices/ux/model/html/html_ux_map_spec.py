@@ -159,14 +159,13 @@ with description("a UX map written as an HTML mockup"):
     with context("with a story map and story tests read from markdown, on a graph opened again from its save"):
         with before.all:
             from harness.graph.graph import Graph
+            from harness.graph.spec_support import reopened_from_save
 
             self.working_copy = Path(SPEC_FOLDERS.made())
             copy_tree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
             fresh = Graph()
-            fresh.load_working_copy(str(self.working_copy), {"stories": "."})
-            fresh.save_json()
-            reopened = Graph()
-            reopened.reads.open_saved(self.working_copy)
+            fresh.load_files(str(self.working_copy), ["stories"], ["."])
+            reopened = reopened_from_save(self.working_copy)
             self.fresh_tree = explorer_tree_in(render_showing_first_story(fresh))
             self.reopened_tree = explorer_tree_in(render_showing_first_story(reopened))
 

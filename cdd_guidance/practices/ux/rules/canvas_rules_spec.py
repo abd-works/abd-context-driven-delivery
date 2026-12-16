@@ -77,11 +77,13 @@ with description("a screen checked against the every-scenario-has-a-state rule")
                                         "the Customer adds one more line (its interaction's act is 'none')"))
 
     with context("on the graph a restarted server or a worker build opens from its save, holding plain nodes"):
-        with it("should still reach the shown story's scenarios through the graph's links and name the When no interaction carries"):
+        with before.all:
             written = {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}})}
-            found = canvas.CanvasExample(written).violations_on_its_save(EveryScenarioHasAState())
-            expect(found).to(have_len(1))
-            expect(found[0]).to(contain("Add Line To Cart › Add one more line"))
+            self.found_on_save = canvas.CanvasExample(written).violations_on_its_save(EveryScenarioHasAState())
+
+        with it("should still reach the shown story's scenarios through the graph's links and name the When no interaction carries"):
+            expect(self.found_on_save).to(have_len(1))
+            expect(self.found_on_save[0]).to(contain("Add Line To Cart › Add one more line"))
 
 
 def _in_scope(shown: str = "", scope: str = canvas.SCOPE, saved: bool = False) -> list[str]:
@@ -121,8 +123,11 @@ with description("a UX map checked against the every-scenario-in-scope-reaches-a
             expect(_in_scope(scope="[Gone](#gone)")[0]).to(contain("The UX map's scope links #gone, which names no epic and no increment"))
 
     with context("on the graph opened from its save, holding plain nodes"):
+        with before.all:
+            self.in_scope_on_save = _in_scope(saved=True)
+
         with it("should name each scenario of the story no screen shows"):
-            expect(_in_scope(saved=True)).to(equal(_unshown(*canvas.SCENARIOS)))
+            expect(self.in_scope_on_save).to(equal(_unshown(*canvas.SCENARIOS)))
 
 
 def _reached(shown_scenario: str = "") -> list[str]:

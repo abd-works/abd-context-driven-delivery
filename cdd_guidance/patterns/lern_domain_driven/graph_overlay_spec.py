@@ -34,7 +34,7 @@ with description("the LERN overlay's story test files on the graph") as self:
         })
         self.graph = Graph()
         roots = {name: str(self.root) for name in ("stories", "ddd")}
-        self.graph.load_working_copy(str(self.root), roots, database=str(self.root), overlays=["lern_domain_driven"], force=True)
+        self.graph.load_files(str(self.root), list(roots), list(dict.fromkeys(roots.values())), overlays=["lern_domain_driven"])
         self.stories = self.graph.practices.named("stories").reading.in_graph
 
     with after.all:

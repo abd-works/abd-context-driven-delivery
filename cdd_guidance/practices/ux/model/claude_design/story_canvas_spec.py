@@ -353,7 +353,7 @@ with description("a Claude Design story map") as self:
                 (self.root / file).parent.mkdir(parents=True, exist_ok=True)
                 (self.root / file).write_text(text, encoding="utf-8")
             graph = Graph()
-            graph.load_working_copy(str(self.root), {"stories": str(self.root), "ux": str(self.root)}, force=True)
+            graph.load_files(str(self.root), ["stories", "ux"], ["."])
             self.explorer = GraphCanvas.of_graph(graph).files()["project/screens/explorer.dc.html"]
             self.tree = _tree_of(self.explorer)
 

@@ -70,7 +70,7 @@ with description("an overlaid graph of a few of this repository's code files, on
             shutil.copyfile(_REPOSITORY / path, target)
         (self.root / ".git").mkdir()
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {practice: str(self.root) for practice in _PRACTICES}, database=str(self.root), overlays=_OVERLAYS, force=True)
+        self.graph.load_files(str(self.root), list(_PRACTICES), ["."], overlays=_OVERLAYS)
         self.timed = _OverlaysTimed(self.graph)
         changed = self.root / _CHANGED
         changed.write_text(changed.read_text(encoding="utf-8") + "\n# changed for the overlay budget\n", encoding="utf-8")

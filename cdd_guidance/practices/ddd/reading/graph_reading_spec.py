@@ -18,6 +18,7 @@ from cdd_guidance.practices.ddd.rules import BY_SLUG  # noqa: E402
 from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.rule_fixture import RuleFixture, SchemaRuleRun  # noqa: E402
 from harness.graph.schema_conformance import FRAMEWORK_RULES  # noqa: E402
+from harness.graph.spec_support import reopened_from_save
 
 _SALES = {
     "src/.context/bounded-context.md": "# Sales\n\nMappings:\n- Sales · [cart](../cart) → Billing · [invoice](../invoice)\n",
@@ -115,9 +116,7 @@ with description("DDD's reading of a working copy into the graph"):
 
         with context("that is opened again from its saved graph"):
             with before.all:
-                self.graph.save_json()
-                self.reopened = Graph()
-                self.reopened.reads.open_saved(self.fixture.root)
+                self.reopened = reopened_from_save(self.fixture.root)
 
             with it("should hold the mappings the build that saved it held"):
                 expect(mappings_of(self.reopened)).to(equal(mappings_of(self.graph)))
@@ -264,9 +263,7 @@ with description("DDD's reading of a working copy into the graph"):
     with context("whose saved graph is opened again, then refreshed after the file one of its roots calls into is renamed"):
         with before.all:
             built = RuleFixture(Ddd, _CART_CALLS_INVOICE)
-            built.practice.reading.graph.save_json()
-            self.reopened = Graph()
-            self.reopened.reads.open_saved(built.root)
+            self.reopened = reopened_from_save(built.root)
             self.facts_before = dict(cart_root(self.reopened).facts)
             (built.root / "src/invoice/invoice.ts").rename(built.root / "src/invoice/bill.ts")
             # What the refresh's reach noted, asked as its build finishes: the build lets go of the reach once it is
@@ -305,9 +302,7 @@ with description("DDD's reading of a building block whose class a Clean Engineer
 
     with context("that is opened again from its saved graph"):
         with before.all:
-            self.fixture.practice.reading.graph.save_json()
-            self.reopened = Graph()
-            self.reopened.reads.open_saved(self.fixture.root)
+            self.reopened = reopened_from_save(self.fixture.root)
 
         with it("should place the block in its code only"):
             expect([place.file for place in cart_root(self.reopened).places.values()]).to(equal(["src/cart/cart.ts"]))

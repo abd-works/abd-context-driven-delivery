@@ -88,7 +88,7 @@ with description("the repository's report of where its model and its code disagr
         with before.all:
             graph = Graph()
             self.database = SPEC_FOLDERS.made(prefix="fidelity-")
-            graph.load_working_copy(str(_REPO), {"clean_engineering": "."}, database=self.database, force=True)
+            graph.load_files(str(_REPO), ["clean_engineering"], ["."])
             in_graph = graph.practices.named("clean_engineering").reading.in_graph
             self.classes = list(in_graph.nodes("OoadClass"))
             differences = FidelityDifferences(in_graph)
