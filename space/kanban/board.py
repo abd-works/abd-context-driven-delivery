@@ -208,8 +208,9 @@ class Board:
         return list(self._stages)
 
     def stage(self, name: str) -> Stage:
-        """The stage called name, such as Discovery; refuses any other column with ``NotAStageError``."""
-        found = next((stage for stage in self._stages if stage.name == name), None)
+        """The stage called name, such as Discovery, in any capitals, as a person or an agent types it; refuses any
+        other column with ``NotAStageError``."""
+        found = next((stage for stage in self._stages if stage.name.casefold() == name.casefold()), None)
         if found is None:
             raise NotAStageError(name)
         return found

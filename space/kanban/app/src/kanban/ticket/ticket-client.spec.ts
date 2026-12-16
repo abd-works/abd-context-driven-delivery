@@ -89,12 +89,13 @@ describe('Display Child Tickets In Parent', () => {
     expect(page.board.ticketAt('Discovery/confirm-order')?.name).toBe('confirm-order')
   })
 
-  // A parent moves only with its children, so no stage's list lights for it, nor a card in another stage.
-  it("should let a parent be dropped on no stage's list, nor above a card in another stage", async () => {
+  // A parent dropped on a stage moves there with its open children (card 65f1510b86a4), so every stage's list lights
+  // for it, and a card in another stage.
+  it("should let a parent be dropped on another stage's list, and above a card in another stage", async () => {
     writeChild('confirm-order')
     const { page } = await board.page()
     const parent = ticketOn(page, ACTIVE).drops
-    expect([parent.acceptsInStage('Specification', false), parent.canDropAbove(ticketOn(page, 'almost-shipped'))]).toEqual([false, false])
+    expect([parent.acceptsInStage('Specification', false), parent.canDropAbove(ticketOn(page, 'almost-shipped'))]).toEqual([true, true])
   })
 
   it("should let a stacked child be dropped on another stage's list, and not on its own", async () => {

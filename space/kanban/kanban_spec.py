@@ -906,6 +906,15 @@ with description("a ticket") as self:
         with it("should be open again, in progress in that stage"):
             expect((self.moved.column.name, self.moved.is_done)).to(equal(("Specification", False)))
 
+    # Card 65f1510b86a4: ticket.move_to(stage="implementation") was refused with NotAStageError.
+    with context("that a person moves into a stage named in other capitals"):
+        with before.each:
+            self.root, board = board_with([GENERATE_STORY_MAP])
+            self.moved = board.placement.ticket("pet-visits").move_to("implementation")
+
+        with it("should be in that stage"):
+            expect(self.moved.column.name).to(equal("Implementation"))
+
     # (S) Person --> Choose Ticket Practices
     with context("with every practice but Stories turned off"):
         with before.each:
@@ -930,8 +939,9 @@ with description("a ticket") as self:
         with it("should take every column as a place to drop it, in the board's order"):
             expect(self.ticket.drop_targets).to(equal(["Backlog", "Discovery", "Specification", "Implementation", "Hardening", "Complete"]))
 
-        with it("should leave every stage out of its parent's places to drop it, since a parent moves only with its children"):
-            expect(self.ticket.parent.drop_targets).to(equal(["Backlog"]))
+        # A parent dropped on a stage moves there with its children (card 65f1510b86a4); it waits for them to close.
+        with it("should take every stage as a place to drop its parent, which moves there with its children"):
+            expect(self.ticket.parent.drop_targets).to(equal(["Backlog", "Discovery", "Specification", "Implementation", "Hardening"]))
 
     # (S) Person --> Close Active Session
     with context("that has been closed"):
@@ -964,6 +974,26 @@ with description("a ticket") as self:
             refusal_of(lambda: self.parent.close())
             refusal_of(lambda: self.parent.move_before(self.closed_other))
             expect((self.root / "pawplace" / "session.json").is_file()).to(be_true)
+
+        # Card 65f1510b86a4: the person moved graph-fixes to Implementation and no tool could, even once each child had
+        # been moved there by hand.
+        with context("that a person moves into a stage"):
+            with before.each:
+                self.moved = self.parent.move_to("Implementation")
+
+            with it("should show in that stage"):
+                expect(self.moved.board.placement.ticket("pawplace").column.name).to(equal("Implementation"))
+
+            with it("should take its open child there with it"):
+                expect(self.moved.board.placement.ticket("pet-visits").column.name).to(equal("Implementation"))
+
+        with context("that a person drops into its own child's stage's Done"):
+            with before.each:
+                self.moved = self.parent.move_to("Discovery", done=True)
+
+            with it("should take its open child into Done with it"):
+                child = self.moved.board.placement.ticket("pet-visits")
+                expect((child.column.name, child.is_done)).to(equal(("Discovery", True)))
 
         with context("once its child has closed"):
             with before.each:

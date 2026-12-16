@@ -8,8 +8,8 @@ export class TicketDrops {
     private readonly page: BoardPage,
   ) {}
 
-  // Python says which columns take the ticket: the Backlog always, a stage unless it is a parent, which moves only with
-  // its children, and Complete only as it allows.
+  // Python says which columns take the ticket: the Backlog always, every stage, a parent taking its open children
+  // with it, and Complete only as it allows.
   canDropOn(column: string): boolean {
     return this.ticket.dropTargets.includes(column)
   }

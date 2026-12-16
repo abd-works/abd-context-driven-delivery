@@ -267,14 +267,14 @@ class TicketMoveTools:
     @agent_tool
     @noSessionLog
     def move_to(self, stage: str, done: bool = False) -> Ticket | BacklogItem:
-        """Move ticket straight into stage's In progress, or its Done when done is true, whatever its work; dragging a card does this. Out of Complete it reopens first. Into the Backlog, from any column, it becomes a backlog item that keeps its whole folder, and its children go with it, each an item of its own. Into a stage, a ticket with children moves only with them, so it is refused."""
+        """Move ticket straight into stage's In progress, or its Done when done is true, whatever its work; dragging a card does this. Out of Complete it reopens first. Into the Backlog, from any column, it becomes a backlog item that keeps its whole folder, and its children go with it, each an item of its own. Into a stage, a ticket with children takes each open child there with it, in this one call. stage is matched in any capitals, such as implementation."""
         return self.moves.move_to(stage, done).in_answer()
 
     @mcp
     @agent_tool
     @noSessionLog
     def move_before(self, other: Ticket) -> Ticket:
-        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes with its work left as it is, which a ticket with an open child is refused. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children moves only with them, so a move to another column is refused. A child stacked inside its parent's card is no card of its own, so a drop of it, or above it, is refused with CardNotInColumnError before anything moves."""
+        """Move ticket just above other, as dragging it there does. Where other is in another column, or in its stage's other list, ticket goes there first: into other's stage, In progress or Done as other is, and beside a closed ticket it closes with its work left as it is, which a ticket with an open child is refused. The column keeps that order, in .sessions/_board.json. Committed on main and pushed. A ticket with children takes each open child with it into another stage. A child stacked inside its parent's card is no card of its own, so a drop of it, or above it, is refused with CardNotInColumnError before anything moves."""
         for card in (self, other):
             if card.is_stacked:
                 raise CardNotInColumnError(card.key, other.column.name)
@@ -645,13 +645,13 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @data_field
     def drop_targets(self) -> list[str]:
         """The columns a person can drop it on, in the board's order, so the page lights only a list the drop lands in.
-        The Backlog takes any ticket, which keeps its whole folder there. Every stage takes a ticket with no children; a
-        parent moves only with its children, so no stage takes it. Complete takes any ticket not closed yet, from
+        The Backlog takes any ticket, which keeps its whole folder there. Every stage takes any ticket, a parent with
+        its open children, which move there with it. Complete takes any ticket not closed yet, from
         whatever stage it reached: an open one through its Close dialog, because closing it asks what to do with its
         work, and one not opened at once; a parent waits for its children to close first."""
         if self.is_main:
             return []
-        stages = [] if self.children else [stage.name for stage in self._board.stages]
+        stages = [stage.name for stage in self._board.stages]
         closes = not self.is_closed and not self.tree.waits_for_children
         return [BACKLOG_COLUMN, *stages, *([COMPLETE_COLUMN] if closes else [])]
 
@@ -974,8 +974,9 @@ class PracticeProgress:
 
 class TicketMoves:
     """*TicketMoves* are the moves a person makes with one ticket: Move next and Move previous, where each puts a ticket
-    that stays on a stage, and a drag straight into a stage or the Backlog. A parent moves only with its children, so
-    each move refuses one; each move is a mark in the ticket's *StageMarks*."""
+    that stays on a stage, and a drag straight into a stage or the Backlog. A parent moves only with its children: a drag
+    takes its open children with it, and Move next and Move previous refuse it; each move is a mark in the ticket's
+    *StageMarks*."""
 
     def __init__(self, ticket: Ticket) -> None:
         self._ticket = ticket
@@ -1043,14 +1044,13 @@ class TicketMoves:
         return ticket.board.placement.ticket_of(ticket.session.folder.reopen())
 
     def move_to(self, stage: str, done: bool) -> Ticket | BacklogItem:
-        """Straight into stage's In progress, or its Done when done; out of Complete it reopens first; into the Backlog
-        it becomes a backlog item that keeps its whole folder."""
+        """Straight into stage's In progress, or its Done when done, the stage named in any capitals; out of Complete
+        it reopens first; into the Backlog it becomes a backlog item that keeps its whole folder. A parent takes each of
+        its open children there with it, since it shows in the stage of its child furthest back."""
         ticket = self._ticket
-        if stage == BACKLOG_COLUMN:
+        if stage.casefold() == BACKLOG_COLUMN.casefold():
             return ticket.to_backlog()
-        ticket.tree.refuse_moving_a_parent()
-        target = ticket.board.stage(stage)
-        return self.reopened().marks.place(target, StageMark.DONE if done else StageMark.IN_PROGRESS)
+        return self._placed_with_children(ticket.board.stage(stage), done)
 
     def move_beside(self, other: Ticket) -> Ticket:
         """Into the column and list other is in, so the ticket can be placed next to it: itself where it is there
@@ -1061,8 +1061,16 @@ class TicketMoves:
             return ticket if ticket.is_closed else ticket.close([])
         if not ticket.is_closed and ticket.column is other.column and ticket.is_done == other.is_done:
             return ticket
-        ticket.tree.refuse_moving_a_parent()
-        return self.reopened().marks.place(other.column, StageMark.DONE if other.is_done else StageMark.IN_PROGRESS)
+        return self._placed_with_children(other.column, other.is_done)
+
+    def _placed_with_children(self, stage: Stage, done: bool) -> Ticket:
+        """The ticket in stage's In progress, or its Done when done, with each of its open children moved there first,
+        and theirs: a parent shows in the stage of its child furthest back, so it moves only with them, in one move,
+        as a drag of the parent asks (card 65f1510b86a4)."""
+        for child in self._ticket.children:
+            if not child.is_closed:
+                child.moves.move_to(stage.name, done)
+        return self.reopened().marks.place(stage, StageMark.DONE if done else StageMark.IN_PROGRESS)
 
 
 class TicketWork:
