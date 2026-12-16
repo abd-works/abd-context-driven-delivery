@@ -16,7 +16,7 @@ from harness.graph.graph import Graph
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_rules_collection import GraphRule
 from harness.graph.graph_sources import GraphSources
-from harness.graph.rules_code import RULES_CODE
+from harness.graph.rules_code import RULES_OF_PRACTICES
 from harness.graph.rules_not_run import RULES_MADE_BY_FACT
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedNode, SavedPractice
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
@@ -111,8 +111,8 @@ def _written(saved: SavedGraph, folder: Path, overlays: tuple[str, ...] = ()) ->
     graph.reads.open(folder)
     # A save names each overlay as the graph holds it, by its folder.
     saved.overlays = list(graph.overlays)
-    for practice in saved.practices.values():
-        practice.root_facts[RULES_MADE_BY_FACT] = RULES_CODE.with_choices_of(folder)
+    for key, practice in saved.practices.items():
+        practice.root_facts[RULES_MADE_BY_FACT] = RULES_OF_PRACTICES.with_choices_of(folder, key, frozenset(graph.practices.opened))
     saved.with_manifest(GraphManifest.made(folder, GraphSources(graph).key, [])).written_at(folder / GRAPH_FILE_NAME)
 
 
