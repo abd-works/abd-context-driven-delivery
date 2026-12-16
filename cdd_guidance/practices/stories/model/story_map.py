@@ -284,8 +284,10 @@ class PathsUnderNearest:
 
     @classmethod
     def of(cls, read_path: str, held: List[str]) -> "PathsUnderNearest":
-        """The paths of held right under the deepest parent of read_path that held holds, or under the map's top."""
-        known = set(held)
+        """The paths of held right under the deepest parent of read_path that held holds, or under the map's top. A
+        parent no node stands at but that paths of held lie under counts too, as increments, which every increment's
+        path lies under, so an increment not found names the increments, not the epics at the map's top."""
+        known = {"/".join(path.split("/")[:count]) for path in held for count in range(1, path.count("/") + 2)}
         segments = read_path.split("/")[:-1]
         parent = next(("/".join(segments[:count]) for count in range(len(segments), 0, -1) if "/".join(segments[:count]) in known), "")
         depth = parent.count("/") + 2 if parent else 1

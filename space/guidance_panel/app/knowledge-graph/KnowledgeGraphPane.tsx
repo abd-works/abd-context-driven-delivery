@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
@@ -29,11 +29,10 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
   const filter = useExplorerFilter(status, nodeFilter, { session, paths });
   const graph = useGraphLoad(filter, status, practicesOn === null || patternsOn === null ? null : `${practicesOn};${patternsOn}`);
   const following = useWindowFollowing(filter, nodes);
-  // An edit in the Node Editor changes the graph, so the tree is read again.
-  const { edits } = useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state);
-  useEffect(() => {
-    if (edits) void filter.showAgain();
-  }, [edits]);
+  // The Node Editor's edits are sent as the tree's own are while this pane shows: drawn on the tree at once, with
+  // Saving and Saved, then the tree read again (ChosenNodes.sendEditsThrough).
+  const sending = sentAndShown(filter, nodes);
+  useEffect(() => nodes.sendEditsThrough(sending));
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
@@ -46,7 +45,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <SavingView saving={filter.saving} />
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending: sentAndShown(filter, nodes), edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync) }} />
+        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync) }} />
       </div>
     </div>
   );

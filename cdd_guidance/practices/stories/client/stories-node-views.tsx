@@ -55,6 +55,7 @@ function saying(view: ReactNode): ReactNode {
 // sub-epic, a scenario under a story).
 export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews {
   const epic = {
+    tools: 'epic',
     client: EpicClientGenerated.named,
     whole: (api: CddApi, node: NodeData) => saying(<EpicViewGenerated client={new EpicClientGenerated(api, known<EpicData>(node))} fields={leftOut('descriptionText', 'epics', 'stories')} operations={onlyWithoutValues()} />),
     children: [
@@ -65,6 +66,7 @@ export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews 
   };
   return views
     .register('StoryMap', {
+      tools: 'story-map',
       client: (api, file) => StoryMapClientGenerated.named(api, file),
       whole: (api, node) => saying(<StoryMapViewGenerated client={new StoryMapClientGenerated(api, known<StoryMapData>(node))} fields={leftOut('descriptionText', 'formats', 'formatStates', 'refusal', 'textLeft', 'scenariosLeft', 'codeTaken', 'codeLeft')} operations={onlyWithoutValues('show', 'openInSession')} />),
       children: [
@@ -75,28 +77,33 @@ export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews 
     .register('Epic', epic)
     .register('SubEpic', epic)
     .register('Story', {
+      tools: 'story',
       client: StoryClientGenerated.named,
       whole: (api, node) => saying(<StoryViewGenerated client={new StoryClientGenerated(api, known<StoryData>(node))} fields={leftOut('descriptionText', 'scenarios', 'storyType', 'actor', 'acceptanceTests', 'scenariosFiles')} operations={onlyWithoutValues('writeMissingScenarios')} />),
       children: [{ label: 'Scenario', tool: 'story.new_scenario' }],
       movesUnder: ['Epic', 'SubEpic'],
     })
     .register('Scenario', {
+      tools: 'scenario',
       client: ScenarioClientGenerated.named,
       whole: (api, node) => saying(<ScenarioViewGenerated client={new ScenarioClientGenerated(api, known<ScenarioData>(node))} fields={leftOut('descriptionText', 'steps', 'examples')} operations={onlyWithoutValues('makeOutline', 'makePlain')} />),
       children: [],
       movesUnder: ['Story'],
     })
     .register('Step', {
+      tools: 'step',
       client: StepClientGenerated.named,
       whole: (api, node) => saying(<StepViewGenerated client={new StepClientGenerated(api, known<StepData>(node))} fields={leftOut('descriptionText', 'text', 'ands', 'keyword')} operations={onlyWithoutValues()} />),
       children: [],
     })
     .register('Example', {
+      tools: 'example',
       client: ExampleClientGenerated.named,
       whole: (api, node) => saying(<ExampleViewGenerated client={new ExampleClientGenerated(api, known<ExampleData>(node))} fields={leftOut('descriptionText', 'row', 'namedByItsPlace')} operations={onlyWithoutValues()} />),
       children: [],
     })
     .register('Increment', {
+      tools: 'increment',
       client: IncrementClientGenerated.named,
       whole: (api, node) => saying(<IncrementViewGenerated client={new IncrementClientGenerated(api, known<IncrementData>(node))} fields={leftOut('descriptionText', 'stories')} operations={onlyWithoutValues()} />),
       children: [],

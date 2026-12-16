@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react'
 import { GraphClientGenerated, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { RangeData, SessionFileData } from '@cdd/space/session/session'
 
+import type { EditSending } from '../graph/drawn-edits'
+
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
 import type { SyncedSelection, WindowSync } from '../sync/window-sync'
 import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
@@ -39,6 +41,7 @@ const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
 export class ChosenNodes {
   private readonly graph: GraphClientGenerated
   private timer: ReturnType<typeof setTimeout> | null = null
+  private treeSending: EditSending | null = null
 
   // showViewer turns the Content Viewer on when it is off, so a node pressed always shows; showEditor turns the Node
   // Editor on, as Edit on a node does.
@@ -83,10 +86,30 @@ export class ChosenNodes {
     this.showEditor()
   }
 
-  // An edit the Node Editor made: every tree reads its nodes again (edits), and the chosen nodes their lines.
-  async changedByEdit(): Promise<void> {
-    this.store.change(({ edits }) => ({ edits: edits + 1 }))
-    await this.readAgain()
+  // How the Node Editor sends an edit: through the Knowledge Graph's, while its pane shows a tree to draw the edit on at
+  // once and to say Saving and Saved over, else sent and, once it answers, the chosen nodes read again.
+  get sending(): EditSending {
+    return this.treeSending ?? { sent: async (_drawing, send) => { const answer = await send(); await this.readAgain(); return answer } }
+  }
+
+  // The Knowledge Graph pane sends the Node Editor's edits through sending while it shows; the call answered stops it.
+  sendEditsThrough(sending: EditSending): () => void {
+    this.treeSending = sending
+    return () => {
+      if (this.treeSending === sending) this.treeSending = null
+    }
+  }
+
+  // The node nodeId as an edit changed it, such as a rename, which gives it another name, id and path: the Node Editor
+  // edits it as it is now, and the chosen and pressed nodes take its new id, so the next edit names it where it is
+  // (GitHub #271: a second rename from the Node Editor named the old path).
+  nodeChanged(nodeId: string, node: NodeData): void {
+    const now = (id: string) => (id === nodeId ? node.node_id : id)
+    this.store.change(({ edited, nodes, pressed }) => ({
+      edited: edited?.nodeId === nodeId ? { nodeId: node.node_id, name: node.name, node } : edited,
+      nodes: nodes.map(each => (each.nodeId === nodeId ? { ...each, nodeId: node.node_id, name: node.name } : each)),
+      pressed: Object.fromEntries(Object.entries(pressed).map(([window, nodeIds]) => [window, nodeIds.map(now)])),
+    }))
   }
 
   // Chooses the node pressed, alone or, with also, after those already chosen, and shows it.

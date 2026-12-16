@@ -80,7 +80,7 @@ describe('A tree entry of the Knowledge Graph', () => {
       fireEvent.change(screen.getByLabelText('Rename'), { target: { value: 'First Gift' } });
       fireEvent.keyDown(screen.getByLabelText('Rename'), { key: 'Enter' });
       await new Promise((settled) => setTimeout(settled, 0));
-      expect(posted.map((each) => each.path)).toEqual([atIncrement('first-sale', 'rename')]);
+      expect(posted).toEqual([{ path: '/graph/batch', body: { edits: [{ tool: 'increment.rename', arguments: { file: MAP, read_path: 'first-sale', name: 'First Gift' } }] } }]);
     });
   });
 

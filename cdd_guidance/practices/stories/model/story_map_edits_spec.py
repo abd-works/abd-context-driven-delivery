@@ -1727,6 +1727,16 @@ with description("a story map edited through its tools") as self:
         with it("should show its increments in order"):
             expect([increment["name"] for increment in self.shown["increments"]]).to(equal(["Built Today", "Integrate Practice Content Editor Apps", "Maybe Later"]))
 
+        # Card 8b9213ee7496: an increment the map does not hold was refused naming the epics, which no increment path
+        # is under.
+        with context("that renames an increment the map does not hold"):
+            with before.all:
+                project = _sliced_project()
+                self.renaming = _failure(lambda: project.call("increment.rename", file=MAP_FILE, read_path="increments/nosuch", name="Anything"))
+
+            with it("should name the increments the map holds"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain("under increments the map holds increments/built-today, increments/integrate-practice-content-editor-apps, increments/maybe-later")))
+
         with it("should show each increment's description, its outcome and slicing notes"):
             expect(self.shown["increments"][1]["description_text"]).to(contain("**Outcome:** the board and the chat bar open the Story UI editor"))
 

@@ -90,6 +90,12 @@ export class ExplorerTrees {
     return new ExplorerTrees(changed(this.entries, nodeId, (held) => ({ ...held, label: name, node: { ...held.node, name } })), this.firstRead);
   }
 
+  // These trees with entry in place of the entry of nodeId, wherever it sits, as the graph answered a node an edit
+  // changed (EditAnswered.changed): a rename gives the node another id and path, which its next edit names.
+  withReplaced(nodeId: string, entry: ExplorerEntryData): ExplorerTrees {
+    return new ExplorerTrees(changed(this.entries, nodeId, () => entry), this.firstRead);
+  }
+
   #changedUnder(under: string, change: (held: ExplorerEntryData) => ExplorerEntryData): ExplorerTrees {
     return new ExplorerTrees(changed(this.entries, under, change), this.firstRead);
   }

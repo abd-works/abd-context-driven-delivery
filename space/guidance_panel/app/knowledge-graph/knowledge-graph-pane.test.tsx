@@ -1234,6 +1234,11 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
   if (operation === 'progress') {
     return [];
   }
+  if (operation === 'batch') {
+    // Each edit made, placing nothing, as graph.batch answers an edit whose node the tree does not show.
+    const edits = (body.edits as { tool: string }[]).map(({ tool }) => ({ tool, position: 1, failure: '', refusal: '', told: {}, made: [], changed: [] }));
+    return { edits, answer: null, failed: false, files_written: [], files_waiting: [], formats_written: [], first_position: 1, last_position: 1 };
+  }
   return 'ok';
 }
 
@@ -1554,6 +1559,45 @@ describe('the Knowledge Graph with a branch open', () => {
     expect([screen.queryByText('lines in a function: 62, limit 50, past the limit'), screen.queryByText('code still keeps total in src/old'), screen.queryByText('limit-operation-parameters')].map(Boolean)).toEqual([true, true, true]);
   });
 
+  // From the review of card bb0bf9742c04: a branch read is dropped when the trees were read with another filter
+  // since it started, as well as when it started before the trees shown now.
+  it('should leave out the children of a branch read with the filter the trees had before, answering after the trees were read with another', async () => {
+    const user = userEvent.setup();
+    const code = { formats: ['code'] };
+    const isCode = (body: Record<string, unknown>) => JSON.stringify(body.node_filter) === JSON.stringify(code);
+    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" paths={['src']} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await expand(user, 'clean_engineering');
+    let treesRead = () => undefined as void;
+    answeredInstead.set('graph_trees', (body) => (isCode(body) ? new Promise((done) => (treesRead = () => done(answer('graph_trees', body)))) : answer('graph_trees', body)));
+    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} nodeFilter={JSON.stringify(code)} />);
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees').at(-1)?.body.node_filter).toEqual(code));
+    let staleRead = () => undefined as void;
+    const stale = sent({ type: 'Module', name: 'account', node_id: 'module-1', children: [{ type: 'OoadClass', name: 'OldFilterOnly', node_id: 'class-old', children: [] }], children_left_out: 0 });
+    // The branch the tree asks again with the new filter is still being read when the old one answers.
+    answeredInstead.set('graph_branch', (body) => new Promise((done) => (isCode(body) ? undefined : (staleRead = () => done(stale)))));
+    await user.click(screen.getByRole('button', { name: 'Expand account' }));
+    await act(async () => treesRead());
+    await act(async () => staleRead());
+    await act(async () => new Promise((settled) => setTimeout(settled, 0)));
+    expect(screen.queryByText('OldFilterOnly')).toBeNull();
+  });
+
+  it('should draw both branches opened together, each answering after the other was asked', async () => {
+    const user = userEvent.setup();
+    render(<PanesOfPage practicesOn="clean_engineering" paths={['src']} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await expand(user, 'clean_engineering');
+    await expand(user, 'ddd');
+    const answers: (() => void)[] = [];
+    answeredInstead.set('graph_branch', (body) => new Promise((done) => answers.push(() => done(answer('graph_branch', body)))));
+    await user.click(screen.getByRole('button', { name: 'Expand account' }));
+    await user.click(screen.getByRole('button', { name: 'Expand bounded context' }));
+    await act(async () => answers.forEach((each) => each()));
+    await act(async () => new Promise((settled) => setTimeout(settled, 0)));
+    expect([screen.queryByText('AccountCredentials') !== null, screen.queryByText('customer') !== null]).toEqual([true, true]);
+  });
+
   it('should keep the branch open when the guidance panel changes the formats shown', async () => {
     const { rerender } = await openAccount();
     rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} nodeFilter={JSON.stringify({ formats: ['code'] })} />);
@@ -1705,6 +1749,32 @@ function answerStoriesToEdit() {
   answeredInstead.set('graph_branch', (body) => branches.get(String(body.node_id)));
 }
 
+// Types name in the Node Editor's Rename field and presses Enter.
+async function renameInEditor(user: UserEvent, name: string) {
+  const field = within(await screen.findByTestId('node-editor')).getByRole('textbox', { name: 'Rename' });
+  await user.clear(field);
+  await user.type(field, `${name}{Enter}`);
+}
+
+// graph.batch answering each rename as the graph does: the node it changed where the tree shows it now, under its new
+// name, id and path (EditAnswered.changed).
+function answerRenamesAsChanged() {
+  answeredInstead.set('batch', (body) => {
+    const edits = (body.edits as { tool: string; arguments: Record<string, string> }[]).map(({ tool, arguments: { file, read_path, name } }) => {
+      const path = [...read_path.split('/').slice(0, -1), name.toLowerCase().replace(/ /g, '-')].join('/');
+      const node = { node_id: `epic:${path}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file, start_line: 1, end_line: 1 }, path, file_named_by_tools: file };
+      const entry = { node, label: name, children: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: 0, creations: [] };
+      return { tool, position: 1, failure: '', refusal: '', told: {}, made: [], changed: [{ entry, under: 'stories', after: '' }] };
+    });
+    return { edits, answer: null, failed: false, files_written: [], files_waiting: [], formats_written: [], first_position: 1, last_position: 1 };
+  });
+}
+
+// The renames sent through graph.batch, in order.
+function renamesSent(): { tool: string; arguments: Record<string, string> }[] {
+  return calls.filter((call) => call.operation === 'batch').flatMap((call) => call.body.edits as { tool: string; arguments: Record<string, string> }[]).filter((edit) => edit.tool.endsWith('.rename'));
+}
+
 describe('a Stories node in the Knowledge Graph', () => {
   it('should show in the Node Editor once it is chosen, as the node chosen last', async () => {
     const user = userEvent.setup();
@@ -1735,17 +1805,49 @@ describe('a Stories node in the Knowledge Graph', () => {
     expect([buttons.filter((button) => button.textContent === '✎').map((button) => button.getAttribute('aria-label')), buttons.some((button) => button.textContent === 'Edit')]).toEqual([['Edit Onboard'], false]);
   });
 
-  it('should rename the node from Rename in the Node Editor, and the tree reads it again', async () => {
+  it("should rename the node through graph.batch with its own rename tool, and the tree reads it again", async () => {
     const user = userEvent.setup();
     answerStoriesToEdit();
+    answerRenamesAsChanged();
     await openStories(user);
     await user.click(screen.getByText('Onboard'));
-    const editor = await screen.findByTestId('node-editor');
     const treesRead = calls.filter((call) => call.operation === 'graph_trees').length;
-    const name = within(editor).getByRole('textbox', { name: 'Rename' });
-    await user.clear(name);
-    await user.type(name, 'Join{Enter}');
-    await waitFor(() => expect([calls.find((call) => call.operation === 'rename')?.body.name, calls.filter((call) => call.operation === 'graph_trees').length > treesRead]).toEqual(['Join', true]));
+    await renameInEditor(user, 'Join');
+    await waitFor(() => expect([renamesSent(), calls.filter((call) => call.operation === 'graph_trees').length > treesRead]).toEqual([[{ tool: 'epic.rename', arguments: { file: '.context/story-map.md', read_path: 'onboard', name: 'Join' } }], true]));
+  });
+
+  // GitHub #271: the Node Editor kept the node as it was before its rename, so a second rename named the old path.
+  it('should name the new path when the node is renamed a second time from the Node Editor', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    answerRenamesAsChanged();
+    await openStories(user);
+    await user.click(screen.getByText('Onboard'));
+    await renameInEditor(user, 'Join');
+    await waitFor(() => expect(within(screen.getByTestId('node-editor')).getByRole('heading').textContent).toBe('Edit Join'));
+    await renameInEditor(user, 'Enroll');
+    await waitFor(() => expect(renamesSent().map((edit) => edit.arguments.read_path)).toEqual(['onboard', 'join']));
+  });
+
+  it('should draw the new name on the tree at once, before the graph answers', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    answeredInstead.set('batch', () => new Promise(() => undefined));
+    await openStories(user);
+    await user.click(screen.getByText('Onboard'));
+    await renameInEditor(user, 'Join');
+    const tree = screen.getByTestId('node-editor').closest('body')!.querySelector('.explore-knowledge-graph') as HTMLElement;
+    await waitFor(() => expect([within(tree).queryByText('Join') !== null, screen.getByTestId('edit-saving').textContent]).toEqual([true, 'Saving…']));
+  });
+
+  it('should say Saved once the rename answers', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    answerRenamesAsChanged();
+    await openStories(user);
+    await user.click(screen.getByText('Onboard'));
+    await renameInEditor(user, 'Join');
+    await waitFor(() => expect(screen.getByTestId('edit-saving').textContent).toBe('Saved'));
   });
 
   it('should leave the Node Editor saying to choose a node until one is chosen', async () => {

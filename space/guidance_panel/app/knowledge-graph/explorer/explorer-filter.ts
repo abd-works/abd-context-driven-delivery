@@ -99,15 +99,16 @@ export class ExplorerFilter implements EditSending {
     }
   }
 
-  // The entries a closed entry left out, read with the filter the trees were read with, put in its place. An answer
-  // that started before the trees shown now were read is dropped (DrawnEdits.readInto): the tree asks again for each
-  // open entry of the new ones.
+  // The entries a closed entry left out, read with the filter the trees were read with, put in its place. An answer is
+  // dropped when it started before the trees shown now were read (DrawnEdits.readInto), or when the trees were read
+  // with another filter or files since, though it started after that read did: it holds the old filter's children.
+  // The tree asks again for each open entry of the new trees.
   async openBranch(nodeId: string): Promise<void> {
     try {
       const started = this.state.drawn.reading();
       const { current } = this.state.shown;
       const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
-      if (branch) this.state.drawn.readInto((trees) => trees.withBranch(branch), started);
+      if (branch && current === this.state.shown.current) this.state.drawn.readInto((trees) => trees.withBranch(branch), started);
     } catch (cause) {
       failures.fail(reasonOf(cause), `Opening ${nodeId} in the Graph app's tree`);
     }

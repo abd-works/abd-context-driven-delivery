@@ -1,4 +1,4 @@
-import type { BatchAnsweredData, ExplorerEntryData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
+import type { BatchAnsweredData, ExplorerEntryData, MadeInTreeData, NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
 import { GraphClientGenerated } from '@cdd/harness/graph/graph';
 import type { TreeDrawing } from '../../shared/graph/drawn-edits';
 import type { NodeEditing } from './node-graph-view';
@@ -17,13 +17,7 @@ export class NodeEditRefused extends Error {}
 // thrown as NodeEditRefused; any other failure by its kind.
 export function added(editing: NodeEditing, under: string, creation: NodeCreationData, name: string, shownUnder: (nodeIds: string[]) => void = () => undefined): Promise<BatchAnsweredData | null> {
   const drawn = drawnEntry(under, creation.label, name);
-  const send = async () => {
-    const answer = await new GraphClientGenerated(editing.api).batch([{ tool: creation.tool, arguments: { ...creation.arguments, name } }]);
-    const failed = answer?.failed ? answer.edits.find((each) => each.failure) : undefined;
-    if (failed?.refusal) throw new NodeEditRefused(failed.refusal);
-    if (failed) throw new Error(failed.failure);
-    return answer;
-  };
+  const send = () => batchSent(editing, { tool: creation.tool, arguments: { ...creation.arguments, name } });
   const drawing: TreeDrawing = (trees) => trees.withAdded(under, drawn, null);
   shownUnder([under]);
   return editing.sending.sent(drawing, send, (answer) => {
@@ -31,6 +25,41 @@ export function added(editing: NodeEditing, under: string, creation: NodeCreatio
     shownUnder(made.map((place) => place.under));
     return made.length === 0 ? drawing : (trees) => made.reduce((each, place) => each.withAdded(place.under, place.entry, place.after), trees);
   });
+}
+
+// Renames node name through its own node tool's rename, sent through graph.batch: drawn under its new name at once,
+// then, once the graph answers, drawn as the graph holds it now (EditAnswered.changed), with the id and path a rename
+// gives it, so its next edit names it where it is (GitHub #271: a second rename named the old path). The node's id and
+// what the page holds of it change too (NodeEditing.changed), so the Node Editor and the chosen nodes take the renamed
+// node. A refusal written for the person is thrown as NodeEditRefused; any other failure by its kind.
+export function renamed(editing: NodeEditing, node: NodeData, name: string): Promise<BatchAnsweredData | null> {
+  const views = editing.views.of(node);
+  if (!views) return Promise.resolve(null);
+  const send = async () => {
+    const answer = await batchSent(editing, { tool: `${views.tools}.rename`, arguments: { file: node.file_named_by_tools, read_path: node.path, name } });
+    const now = changedOf(answer)[0];
+    if (now) editing.changed?.(node.node_id, now.entry.node);
+    return answer;
+  };
+  return editing.sending.sent((trees) => trees.withRenamed(node.node_id, name), send, (answer) => {
+    const now = changedOf(answer)[0];
+    return now ? (trees) => trees.withReplaced(node.node_id, now.entry) : (trees) => trees.withRenamed(node.node_id, name);
+  });
+}
+
+// One edit sent through graph.batch, answered as the graph answers it; a refusal written for the person is thrown as
+// NodeEditRefused, any other failure by its kind.
+async function batchSent(editing: NodeEditing, edit: { tool: string; arguments: Record<string, unknown> }): Promise<BatchAnsweredData | null> {
+  const answer = await new GraphClientGenerated(editing.api).batch([edit]);
+  const failed = answer?.failed ? answer.edits.find((each) => each.failure) : undefined;
+  if (failed?.refusal) throw new NodeEditRefused(failed.refusal);
+  if (failed) throw new Error(failed.failure);
+  return answer;
+}
+
+// Each node the edits of answer changed, where the tree shows it now.
+function changedOf(answer: BatchAnsweredData | null): MadeInTreeData[] {
+  return answer?.edits.flatMap((each) => each.changed ?? []) ?? [];
 }
 
 // What the + of node offers to add under it: each child its practice registered, sent through graph.batch to the

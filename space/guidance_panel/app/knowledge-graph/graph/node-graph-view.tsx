@@ -9,9 +9,10 @@ import { added, childCreations, NodeEditRefused } from './node-edits';
 import { placeOf, type NodeGraphViews, type NodePlace } from './node-graph-views';
 
 // What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
-// draws it on the trees at once and reads them again once it answers, and, where the tree offers the ✎ on an entry,
-// what it does: choose the node and turn the Node Editor on.
-export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: EditSending; edit?: (node: NodeData) => void };
+// draws it on the trees at once and reads them again once it answers; where the tree offers the ✎ on an entry, what it
+// does: choose the node and turn the Node Editor on; and what is told of a node an edit gave another id, such as a
+// rename, so what holds it takes the node as it is now (ChosenNodes.nodeChanged).
+export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: EditSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void };
 
 const DRAGGED = 'application/x-cdd-node-place';
 

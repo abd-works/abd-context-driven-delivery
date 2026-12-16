@@ -20,10 +20,13 @@ export type NodeClient = {
 // its tools name by its file alone, such as a story map, is sent its file alone (byFileAlone).
 export type ChildAdding = { label: string; tool: string; byFileAlone?: boolean };
 
-// What a practice registers for one of its node types: how to build the generated client a tree entry edits
-// the node through, the whole view of a node as the graph answered it, the children the + on its entry offers, and the
-// node types its practice's schema lets it move under, which an entry of one takes it dropped on (its moveUnder).
+// What a practice registers for one of its node types: the name its node tools are published under, such as increment
+// for increment.rename, which graph.batch is sent an edit by when its answer tells the page what the edit changed; how
+// to build the generated client a tree entry edits the node through; the whole view of a node as the graph answered
+// it; the children the + on its entry offers; and the node types its practice's schema lets it move under, which an
+// entry of one takes it dropped on (its moveUnder).
 export type NodeViews<Client extends NodeClient = NodeClient> = {
+  tools: string;
   client: (api: CddApi, file: string, readPath: string) => Client;
   whole: (api: CddApi, node: NodeData) => ReactNode;
   children: ChildAdding[];

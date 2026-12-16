@@ -87,8 +87,6 @@ export type FilesState = {
   pressed: Record<string, string[]>
   // The node chosen last in any pane, which the Node Editor edits; none until a person chooses one (chosen-nodes.ts).
   edited: EditedNode | null
-  // How many edits the Node Editor has made, which each tree reads its nodes again after.
-  edits: number
   // The other files open beside the first, each holding lines asked for, such as a fold-out's; none otherwise.
   moreFiles: SessionFileData[]
   // The open files and chosen nodes a person collapsed to their names, by the keys OpenFiles gives them.
@@ -133,7 +131,6 @@ export const NO_FILES: FilesState = {
   nodes: [],
   pressed: {},
   edited: null,
-  edits: 0,
   moreFiles: [],
   collapsedFiles: [],
   members: {},
