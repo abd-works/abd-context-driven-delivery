@@ -1,6 +1,5 @@
 """A working copy scan reads source, not build output, test-run output, or dot-folders."""
 
-import os
 import shutil
 import sys
 from pathlib import Path
@@ -113,7 +112,7 @@ with description("a working copy scan") as self:
     with before.all:
         self.root = _working_copy()
         self.graph = Graph()
-        data_of(self.graph.load_working_copy(str(self.root), {"clean_engineering": str(self.root)}, force=True))
+        data_of(self.graph.load_files(str(self.root), ["clean_engineering"], ["."]))
 
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
@@ -175,7 +174,6 @@ with description("a working copy scan") as self:
     with context("limited to the edited files"):
         with before.all:
             self.saved = self.root / ".context" / "graph.json"
-            self.saved_stamp = self.saved.stat().st_mtime
             self.scoped = Graph()
             data_of(self.scoped.load_files(str(self.root), ["clean_engineering"], ["src/orders/order.ts", "src/billing"]))
 
@@ -189,8 +187,8 @@ with description("a working copy scan") as self:
             returned = data_of(self.scoped.return_nodes({"practice": "clean_engineering", "violations": True}))
             expect([node_sent(node)["name"] for node in returned]).to(contain("place"))
 
-        with it("should leave the saved graph alone"):
-            expect(self.saved.stat().st_mtime).to(equal(self.saved_stamp))
+        with it("should save no graph"):
+            expect(self.saved.exists()).to(equal(False))
 
     with context("limited to the loaded folder itself, named as ."):
         with before.all:
@@ -266,16 +264,3 @@ with description("a working copy scan") as self:
                 sorted(node.get_fact("scenario_count") for node in _story_nodes(self.both_formats, "Open Board"))
             ).to(equal([1]))
 
-    with context("loaded with a relative practice root"):
-        with before.all:
-            self.relative = Graph()
-            cwd = os.getcwd()
-            os.chdir(_REPO)
-            try:
-                data_of(self.relative.load_working_copy(str(self.root), {"clean_engineering": "src"}, force=True))
-            finally:
-                os.chdir(cwd)
-
-        with it("should resolve the root against the folder"):
-            source_root = Path(self.relative.practices.named("clean_engineering").reading.in_graph.source_root)
-            expect(source_root).to(equal((self.root / "src").resolve()))

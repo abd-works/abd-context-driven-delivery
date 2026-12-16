@@ -26,17 +26,23 @@ from harness.whiteboard import Box
 _LISTED = ("nodes", "edges", "violations")
 
 
-def reopened_from_save(folder: Path | str) -> Graph:
-    """The graph of folder as a restarted server opens it: a graph opened the one way, by names (``load_json``), with
-    every file under folder that a practice reads opened, as views opening its nodes read them, then saved; and a new
-    graph opened again from that save, holding each node as the save keeps it."""
+def saved_by_names(folder: Path | str) -> Graph:
+    """The graph of folder opened the one way, by names (``load_json``), with every file under folder that a practice
+    reads opened, as views opening its nodes read them, then saved, as a server holds it before it restarts."""
     folder = Path(folder)
     saved = Graph()
     saved.load_json(folder)
     saved.reads.open_files(sorted(path for path in folder.rglob("*") if path.is_file() and ".git" not in path.parts))
     saved.save_json()
+    return saved
+
+
+def reopened_from_save(folder: Path | str) -> Graph:
+    """The graph of folder as a restarted server opens it: a new graph opened again from the save of the graph
+    ``saved_by_names`` makes, holding each node as the save keeps it."""
+    saved_by_names(folder)
     reopened = Graph()
-    reopened.load_json(folder)
+    reopened.load_json(Path(folder))
     return reopened
 
 
