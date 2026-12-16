@@ -121,7 +121,7 @@ class _WrittenAfterTheRead:
 
     def __init__(self, *members: str) -> None:
         self.fixture = practice_from_files({
-            "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    def first(self) -> int:\n        return 1\n", "pos/till.py": self._TILL,
+            "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": self._TILL,
             "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n",
         })
         reading = self.fixture.practice.reading
@@ -202,6 +202,18 @@ def _modules_board() -> str:
 def _targets(fixture, kind: str, source_name: str) -> list[str]:
     """The names of the nodes an edge of kind leads to from the node called source_name."""
     return sorted(edge.child.name for edge in fixture.practice.reading.in_graph.edge_index.of(kind) if edge.parent.name == source_name)
+
+
+# Card 246cdb2eb1ba, after card 89f91d06bdc2: the facts a read changed in meaning are the ones that write the class a
+# member answers, named only by a refresh that read again a member answering another class than before.
+_STORE_BASKET = "from shop.basket import Basket\n\n\nclass Store:\n    def items(self):\n        return Basket()\n"
+_STORE_CRATE = _STORE_BASKET.replace("basket", "crate").replace("Basket", "Crate")
+_SHOP_CLASSES = {
+    "shop/basket.py": "class Basket:\n    def first(self) -> int:\n        return 1\n",
+    "shop/crate.py": "class Crate:\n    def first(self) -> int:\n        return 2\n",
+    "shop/store.py": _STORE_BASKET,
+    "shop/use.py": "from shop.store import Store\n\n\ndef use():\n    return Store().items().first()\n",
+}
 
 
 with description("Clean Engineering reading code into its graph"):
@@ -1047,6 +1059,28 @@ with description("Clean Engineering reading code into its graph"):
             package = next(node for node in self.fixture.practice.reading.in_graph.nodes("Package") if node.name == "pay")
             expect(package.get_fact("exempt_relationships")).to(equal(["participants"]))
 
+    # Card 246cdb2eb1ba: the facts a read changed in meaning are named only by a refresh that read again a member answering
+    # another class than before.
+    with context("the facts a read changed in meaning"):
+        with context("of a whole read"):
+            with it("should be none"):
+                fixture = practice_from_files(_SHOP_CLASSES)
+                expect(fixture.practice.reading.facts_changed_in_meaning()).to(equal(frozenset()))
+
+        with context("of a refresh that reads again a member that answers another class, its facts written as before"):
+            with it("should be the facts that write the class a member answers"):
+                fixture = practice_from_files(_SHOP_CLASSES)
+                (fixture.root / "shop/store.py").write_text(_STORE_CRATE, encoding="utf-8")
+                fixture.practice.reading.graph.refresh([str(fixture.root / "shop/store.py")])
+                expect(fixture.practice.reading.facts_changed_in_meaning()).to(equal(ANSWERING_FACTS))
+
+        with context("of a refresh that reads again a member answering the class it did"):
+            with it("should be none"):
+                fixture = practice_from_files(_SHOP_CLASSES)
+                (fixture.root / "shop/store.py").write_text(_STORE_BASKET + "\n# kept\n", encoding="utf-8")
+                fixture.practice.reading.graph.refresh([str(fixture.root / "shop/store.py")])
+                expect(fixture.practice.reading.facts_changed_in_meaning()).to(equal(frozenset()))
+
 
 with description("Clean Engineering reading the classes its model documents describe"):
     with context("with a folder whose only file is a class model describing a class"):
@@ -1464,34 +1498,3 @@ with description("the text Clean Engineering parsed each code file from"):
             fixture.practice.reading.graph.refresh([str(spec)])
             expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(text_at(spec))))
 
-
-# Card 246cdb2eb1ba, after card 89f91d06bdc2: the facts a read changed in meaning are the ones that write the class a
-# member answers, named only by a refresh that read again a member answering another class than before.
-_STORE_BASKET = "from shop.basket import Basket\n\n\nclass Store:\n    def items(self):\n        return Basket()\n"
-_STORE_CRATE = _STORE_BASKET.replace("basket", "crate").replace("Basket", "Crate")
-_SHOP_CLASSES = {
-    "shop/basket.py": "class Basket:\n    pass\n",
-    "shop/crate.py": "class Crate:\n    def first(self) -> int:\n        return 2\n",
-    "shop/store.py": _STORE_BASKET,
-    "shop/use.py": "from shop.store import Store\n\n\ndef use():\n    return Store().items().first()\n",
-}
-
-with description("the facts a read changed in meaning"):
-    with context("of a whole read"):
-        with it("should be none"):
-            fixture = practice_from_files(_SHOP_CLASSES)
-            expect(fixture.practice.reading.facts_changed_in_meaning()).to(equal(frozenset()))
-
-    with context("of a refresh that reads again a member that answers another class, its facts written as before"):
-        with it("should be the facts that write the class a member answers"):
-            fixture = practice_from_files(_SHOP_CLASSES)
-            (fixture.root / "shop/store.py").write_text(_STORE_CRATE, encoding="utf-8")
-            fixture.practice.reading.graph.refresh([str(fixture.root / "shop/store.py")])
-            expect(fixture.practice.reading.facts_changed_in_meaning()).to(equal(ANSWERING_FACTS))
-
-    with context("of a refresh that reads again a member answering the class it did"):
-        with it("should be none"):
-            fixture = practice_from_files(_SHOP_CLASSES)
-            (fixture.root / "shop/store.py").write_text(_STORE_BASKET + "\n# kept\n", encoding="utf-8")
-            fixture.practice.reading.graph.refresh([str(fixture.root / "shop/store.py")])
-            expect(fixture.practice.reading.facts_changed_in_meaning()).to(equal(frozenset()))
