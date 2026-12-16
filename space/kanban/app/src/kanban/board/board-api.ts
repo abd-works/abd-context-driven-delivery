@@ -23,6 +23,8 @@ export const BOARD_SERVER_DOWN = 'The session board server is not answering.'
 export type Failures = {
   fail(failure: string, context: string): void
   serverDown(failure: string, context: string): void
+  // The call made in context answered, so what failed in it has ended.
+  answered(context: string): void
 }
 
 
@@ -58,7 +60,7 @@ export class BoardApi implements CddApi {
     }
     const body = this.parsed<T & { error?: string }>(await response.text(), path)
     if (body === undefined) return null
-    if (response.ok) return this.accepted(body)
+    if (response.ok) return this.accepted(body, path)
     this.refused(response.status, body?.error ?? `The server answered ${response.status}.`, path)
     return null
   }
@@ -84,9 +86,10 @@ export class BoardApi implements CddApi {
     this.store.toast(`Still waiting on ${path.slice(1)}: the cdd server is busy, so it can take a while.`)
   }
 
-  // A route that reaches cdd answered, so cdd is back.
-  private accepted<T>(body: T): T {
+  // A route that reaches cdd answered, so cdd is back, and what failed in this call before has ended.
+  private accepted<T>(body: T, path: string): T {
     if (this.store.state.serverFailure) this.store.change({ serverFailure: null })
+    this.failures.answered(this.contextOf(path))
     return body
   }
 

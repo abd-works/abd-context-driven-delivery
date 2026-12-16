@@ -1893,6 +1893,28 @@ describe('a failure on a Story UI page a chat opened', () => {
     })
   })
 
+  // Card 17972337918f: a fault that comes back after the person dismissed it is still broken, so it is never silent.
+  describe('that the person dismissed and the page meets again', () => {
+    async function metAgainAfterDismiss(posted: Posted[] = []): Promise<StoryMapFailures> {
+      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
+      failures.fail('the story map did not read', 'Reading the story map')
+      await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
+      failures.dismiss()
+      failures.fail('the story map did not read', 'Reading the story map')
+      return failures
+    }
+
+    it('should show the failure again', async () => {
+      expect((await metAgainAfterDismiss()).shown).toBe('the story map did not read')
+    })
+
+    it('should send the failure to the chat again', async () => {
+      const posted: Posted[] = []
+      await metAgainAfterDismiss(posted)
+      await waitFor(() => expect(failuresSent(posted)).toHaveLength(2))
+    })
+  })
+
   describe('with a view that throws', () => {
     it('should send what the view threw to that chat', async () => {
       const posted: Posted[] = []

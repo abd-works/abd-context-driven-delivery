@@ -21,6 +21,19 @@ function serverRefusing(posted: Posted[]): Send {
   }
 }
 
+const NOT_CONNECTED = 503
+
+// The board's server while answers.refusing is set refuses every call but the chosen chat's with status, and otherwise
+// answers each with nothing; the chosen chat always takes the failure.
+function serverAnsweringWhile(answers: { refusing: boolean }, posted: Posted[], status = 409): Send {
+  const refusing = serverRefusing(posted)
+  return async (path, init) => {
+    if (path === TELL_FAILURE) return refusing(path, init)
+    posted.push({ path, body: {} })
+    return answers.refusing ? Response.json({ error: REFUSED }, { status }) : new Response('')
+  }
+}
+
 const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE).map(post => post.body)
 
 // Every failure on the board page goes to the chat chosen for messages, as the guidance page sends its own.
@@ -51,6 +64,57 @@ describe('Send A Board Failure To The Chosen Chat', () => {
         await new Promise(done => setTimeout(done))
         expect(failuresSent(posted)).toHaveLength(1)
       })
+    })
+  })
+
+  // Card 17972337918f: a failure the chat was told of once was never told again, so a fault that came back after the call
+  // that failed had answered went silent for good. It ends when the call that failed answers; met again, it is told again.
+  describe('with a call that fails, answers, then fails again', () => {
+    it('should send the failure to the chat each time it comes back', async () => {
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      const answers = { refusing: true }
+      const send = serverAnsweringWhile(answers, posted)
+      const api = new BoardApi(store, new PageFailures(store, send, CHAT), send)
+      await api.post('/board/show')
+      answers.refusing = false
+      await api.post('/board/show')
+      answers.refusing = true
+      await api.post('/board/show')
+      await new Promise(done => setTimeout(done))
+      expect(failuresSent(posted)).toHaveLength(2)
+    })
+
+    it('should not send it again when another call answers in between', async () => {
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      const answers = { refusing: true }
+      const send = serverAnsweringWhile(answers, posted)
+      const api = new BoardApi(store, new PageFailures(store, send, CHAT), send)
+      await api.post('/board/show')
+      answers.refusing = false
+      await api.post('/chats/list')
+      answers.refusing = true
+      await api.post('/board/show')
+      await new Promise(done => setTimeout(done))
+      expect(failuresSent(posted)).toHaveLength(1)
+    })
+  })
+
+  describe('with the cdd server not connected, then answering, then not connected again', () => {
+    it('should send the second outage to the chat too', async () => {
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      const answers = { refusing: true }
+      const send = serverAnsweringWhile(answers, posted, NOT_CONNECTED)
+      const api = new BoardApi(store, new PageFailures(store, send, CHAT), send)
+      await api.post('/board/show')
+      answers.refusing = false
+      await api.post('/chats/list')
+      answers.refusing = true
+      await api.post('/board/show')
+      await new Promise(done => setTimeout(done))
+      expect(failuresSent(posted)).toHaveLength(2)
     })
   })
 
