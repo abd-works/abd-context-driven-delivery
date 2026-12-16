@@ -56,6 +56,17 @@ def _until(happened) -> None:
         time.sleep(0.001)
 
 
+class _LastPositionsCounted(ChangeLog):
+    """A change log counting how often its last position is read, so a call that spins on it shows."""
+
+    reads = 0
+
+    @property
+    def last_position(self) -> int:
+        self.reads += 1
+        return super().last_position
+
+
 def _change(name: str, practice: str = "stories") -> NodeChange:
     return NodeChange("stories.Epic", "orders", ".context/story-map.md", "rename", {"name": name}, ChangeSource.UI, practice=practice)
 
@@ -462,6 +473,38 @@ with description("the change log a graph keeps its edits in"):
         with it("should answer once its time is up with no change"):
             self.log.wait_past(0, 0.01)
             expect(self.log.last_position).to(equal(0))
+
+        # Card 3f0cc373d03d: a log replaced by one at a lower position kept the old log's last position as told, so the
+        # call never waited and held a processor core for its whole time, on every ask of every open Knowledge Graph.
+        with context("whose file was replaced by a log at a lower position"):
+            with before.each:
+                self.log = _LastPositionsCounted(self.file)
+                for name in ("Orders", "Refunds", "Returns"):
+                    self.log.append(_change(name))
+                self.file.unlink()
+                ChangeLog(self.file).append(_change("Payments"))
+
+            with it("should wait quietly until its time is up"):
+                self.log.wait_past(1, 0.05)
+                expect(self.log.reads <= 3).to(be_true)
+
+            with it("should still answer as soon as another thread appends a change"):
+                waited = threading.Thread(target=lambda: self.log.wait_past(1, _WAIT_SECONDS))
+                started = time.monotonic()
+                waited.start()
+                time.sleep(0.01)
+                self.log.append(_change("Invoices"))
+                waited.join(_WAIT_SECONDS)
+                expect([waited.is_alive(), time.monotonic() - started < 0.5]).to(equal([False, True]))
+
+            with it("should answer as soon as a change is appended, though the page drew a position the log no longer reaches"):
+                waited = threading.Thread(target=lambda: self.log.wait_past(3, _WAIT_SECONDS))
+                started = time.monotonic()
+                waited.start()
+                time.sleep(0.01)
+                self.log.append(_change("Invoices"))
+                waited.join(_WAIT_SECONDS)
+                expect([waited.is_alive(), time.monotonic() - started < 0.5]).to(equal([False, True]))
 
     with context("that an edit naming a member by its path is appended with the member's name before it"):
         with before.each:

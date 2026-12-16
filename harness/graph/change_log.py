@@ -478,10 +478,12 @@ class ChangeLog:
         # Whether this thread is making a change now, so an edit an edit calls, such as a story's rename calling the
         # rename every node shares, is part of that change and not a change of its own.
         self._making = threading.local()
-        # The last position appended in this process, told to each call waiting past a position (``wait_past``) under a
-        # lock of its own, so a call that waits never holds the log's lock.
+        # How many changes this process has appended, told to each call waiting past a position (``wait_past``) under a
+        # lock of its own, so a call that waits never holds the log's lock. A count, never a position: a log replaced by
+        # one at a lower position counts its positions from the start again, and a position kept from the old log made
+        # every wait answer at once, so the call spun for its whole time (card 3f0cc373d03d).
         self._appended = threading.Condition()
-        self._told = 0
+        self._appends = 0
         # The changes each fidelity's format took while it waited for an earlier one, by its key (``took``).
         self._taken: dict[str, set[int]] = {}
         # The passes held (``passes_held``) while they are; none while they are not.
@@ -888,13 +890,21 @@ class ChangeLog:
     def wait_past(self, position: int, seconds: float) -> None:
         """Return once the log's last position is past position: at once when it already is, as soon as this process
         appends a change, within a second when another process appends one to the file, else after seconds with none. A
-        page holds one such call open, so an edit a chat makes shows in its Knowledge Graph at once (card ba34e08d0c61).
+        change this process appends answers it though the log, replaced by one at a lower position, is not past position,
+        so the caller sees the log went back. A page holds one such call open, so an edit a chat makes shows in its
+        Knowledge Graph at once (card ba34e08d0c61).
         The thread holds no lock and no interpreter while it waits, so the time counts as waiting (*ThreadWaits*)."""
         deadline = time.monotonic() + seconds
-        while self.last_position <= position and (left := deadline - time.monotonic()) > 0:
+        while (left := deadline - time.monotonic()) > 0:
+            with self._appended:
+                appends = self._appends
+            if self.last_position > position:
+                return
             with THREAD_WAITS.waiting(), self._appended:
-                if self._told <= position:
+                if self._appends == appends:
                     self._appended.wait(min(_WAIT_CHECK_SECONDS, left))
+                if self._appends != appends:
+                    return
 
     def append(self, change: NodeChange) -> NodeChange:
         """Append change at the next position and keep it on disk before answering it at its position."""
@@ -913,7 +923,7 @@ class ChangeLog:
             for appended in getattr(self._making, "appended", ()):
                 appended.append(logged)
             with self._appended:
-                self._told = logged.position
+                self._appends += 1
                 self._appended.notify_all()
             return logged
 
