@@ -71,7 +71,7 @@ with description("Story: Keep Folders Open In Files App") as self:
             self.page.close()
 
         with it("Then Session files are shown, those of the chosen practices, stages, fidelities and formats"):
-            expect(self.page.get_by_role("button", name="All session files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
+            expect(self.page.get_by_role("button", name="Session files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
 
         with it("And a top folder holding a changed file shows in orange"):
             expect(shown_colour(self.page, f'ul.file-tree button.file-folder.is-changed[title="{CHANGED_FOLDER}"]')).to(equal(ORANGE))

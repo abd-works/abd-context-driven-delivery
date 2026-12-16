@@ -392,8 +392,9 @@ def drawio_editor(page: Page):
 
 
 def all_session_files(page: Page) -> None:
-    """Every file under the session's root listed, not only the files the session's branch changed."""
-    page.get_by_role("button", name="All session files").click()
+    """Every file of the chosen stages, practices and formats listed, chosen in the guidance panel as Session files, not only
+    the files the session changed (Changes)."""
+    page.get_by_role("button", name="Session files", exact=True).click()
     page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
 

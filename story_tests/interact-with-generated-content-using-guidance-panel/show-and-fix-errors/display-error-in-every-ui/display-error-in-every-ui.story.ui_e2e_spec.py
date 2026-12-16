@@ -31,7 +31,7 @@ with description("Story: Show Graph Load Steps In Files App") as self:
     with context("Scenario: A failed load shows the server's reason, ready to copy for the chat"):
         with before.all:
             self.page = self.stack.open(CHECKOUT_FLOW.name)
-            self.page.get_by_role("button", name="All session files").click()
+            self.page.get_by_role("button", name="Session files", exact=True).click()
             self.page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
             self.stack.cdd.stop()
             self.page.get_by_role("button", name="Graph", exact=True).click()
