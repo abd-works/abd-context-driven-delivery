@@ -205,6 +205,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 ----
 + taken_in(): list[Node]
 
+## LinkTargetsWritten
+
 ## LinksToRemoved : LinksReaching
 
 *LinksToRemoved* are the *LinksReaching* of a node a node tool is about to remove: before any kind's `remove` (`persisted`), each is taken out by its holder's own `unlink` edit, an edit of its own in the change log written in every format, never refused as the last link of a relation the schema requires (`TAKING_OUT_LINKS_TO_REMOVED`), since nothing is left to lead it to. The links and the removal are one edit (*FilesOfEdit*): a removal refused or failed puts every link back.
