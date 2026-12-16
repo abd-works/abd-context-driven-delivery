@@ -82,6 +82,21 @@ export function questionParts(question: string, from = 0): QuestionPart[] {
   return story ? parts.map(part => (isDesignCanvasLink(part) && 'href' in part ? { href: canvasNodeLink(part.href, story), story } : part)) : parts
 }
 
+/** A section of a long decision starts at a sentence that opens with a short label and a colon ("Problems:", "Safe to keep:"). */
+const SECTION_START = /(?<=[.?!])\s+(?=[A-Z][a-z]+(?: [a-z]+){0,3}:\s)/g
+
+/** A numbered point, "(1) ", inside a decision's words. */
+const NUMBERED_POINT = /\s+(?=\(\d+\)\s)/g
+
+/** A decision's words laid out to read: a blank line before each labelled section and each numbered point a bullet on a
+ * line of its own. A robot writes a decision as one paragraph, and a paragraph of several sections and points cannot be
+ * read at a glance, so the person asked for it broken up (2026-12-16). */
+export function readableLines(words: string): string {
+  return words
+    .replace(SECTION_START, '\n\n')
+    .replace(NUMBERED_POINT, '\n• ')
+}
+
 /** The question's words from start to end as a run of parts, when there are any; the first run loses its leading spaces. */
 function pushWords(parts: QuestionPart[], question: string, start: number, end: number): void {
   const words = parts.length === 0 ? question.slice(start, end).trimStart() : question.slice(start, end)

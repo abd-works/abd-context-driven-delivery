@@ -60,7 +60,7 @@ import {
 } from './prompt-queue'
 import type { InPlaceEdit, PromptStep, QueuedPrompt, RobotSessionJson, SubAgentTask, WaitingDecision } from '../../types'
 import { progressOf } from './plan-steps'
-import { canvasHowTo, questionParts, titleEndIn, type QuestionPart } from './decision-links'
+import { canvasHowTo, questionParts, readableLines, titleEndIn, type QuestionPart } from './decision-links'
 import { DirectionMarksView } from './direction-marks-view'
 import { RobotBriefView } from './brief-view'
 import type { RobotBriefClient } from './brief-client'
@@ -836,7 +836,7 @@ function DecisionContextView($: EngineInterface, e: AbovePromptEvent, key: strin
     <Box key={`${key}-context`} flexDirection="column" width="100%">
       <Text key={`${key}-context-card`} wrap="wrap" dimColor>{`Card: ${context.card}`}</Text>
       {context.follows && <Text key={`${key}-context-follows`} wrap="wrap" dimColor>{`You answered "${context.follows.answer}" to: ${context.follows.question}`}</Text>}
-      {done.length > 0 && <Text key={`${key}-context-done`} wrap="wrap" dimColor>{`Done so far: ${done.join('; ')}`}</Text>}
+      {done.length > 0 && <Text key={`${key}-context-done`} wrap="wrap" dimColor>{`Done so far:\n${done.map(step => `• ${step}`).join('\n')}`}</Text>}
     </Box>
   )
 }
@@ -919,7 +919,7 @@ function QuestionView($: EngineInterface, e: AbovePromptEvent, key: string, part
       <Text wrap="wrap">
         {parts.flatMap((part, index) => ('href' in part
           ? [<Link key={`${key}-link-${index}`} href={part.href} />]
-          : storyPathRuns(part.words).map((run, at) => (run.isPath
+          : storyPathRuns(readableLines(part.words)).map((run, at) => (run.isPath
             ? <Text key={`${key}-path-${index}-${at}`} color={LOOK.path} bold>{run.text}</Text>
             : run.text))))}
       </Text>

@@ -110,7 +110,7 @@ export const register: Register = on => {
       await followPlan($, e as unknown as Record<string, unknown>)
     } else if (e.agentId === undefined && SET_STEPS_TOOL.test(e.tool) && !isRefused(ran)) {
       await followTakenPrompt($, e as unknown as Record<string, unknown>)
-    } else if (e.agentId === undefined && e.tool === 'SendMessage') {
+    } else if (e.agentId === undefined && e.tool === 'SendMessage' && !isRefused(ran)) {
       await followRobotMessage($, e as unknown as Record<string, unknown>)
     } else if (e.agentId === undefined && e.tool === 'TaskStop' && !isRefused(ran)) {
       await followRobotStop($, e as unknown as Record<string, unknown>)
