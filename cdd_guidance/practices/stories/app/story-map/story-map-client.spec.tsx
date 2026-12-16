@@ -2833,3 +2833,55 @@ describe('a failure band on a page a chat opened', () => {
     await waitFor(() => expect(failuresSent(posted)).toHaveLength(2))
   })
 })
+
+// Card 15cabd7b3499: a page following the open session, whose poll the cdd server answers StoryMapCatchingUp while other
+// calls hold the graph past the longest wait, says so plainly, sends no failure to the chat, and goes on showing nothing
+// of the map from before the edits it has not caught up with until a read brings the map.
+describe('a Story UI page following the open session while its map catches up with edits', () => {
+  const SAID = 'The story map of orders is catching up with edits made to its graph: other calls held the graph for 30 s.'
+  const catchingUpShown = () => screen.queryByRole('status', { name: 'The story map is catching up' })
+  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  const server = { catchingUp: true }
+  const openedNow = () => render(<StoryMapWorkspaceView file={null} failures={new StoryMapFailures('', apiSending())} />)
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    server.catchingUp = true
+    vi.stubGlobal('fetch', async (path: string) => (path.endsWith('/cdd/progress')
+      ? new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })
+      : server.catchingUp
+      ? new Response(JSON.stringify({ error: `cdd story-map.open_in_session failed: StoryMapCatchingUp: ${SAID}` }), { status: 502 })
+      : new Response(JSON.stringify(CHECKOUT_FLOW), { status: 200, headers: { 'content-type': 'application/json' } })))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('should say the map is catching up, in the words of the server', async () => {
+    openedNow()
+    await later(100)
+    expect(catchingUpShown()?.textContent).toContain(SAID)
+  })
+
+  it('should show no failure', async () => {
+    openedNow()
+    await later(100)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('should show the map, and no longer say it is catching up, once a read brings it', async () => {
+    openedNow()
+    await later(100)
+    server.catchingUp = false
+    await later(2_000)
+    expect([catchingUpShown(), screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([null, true])
+  })
+
+  it('should say so again over the map shown when a later read answers that it is catching up', async () => {
+    server.catchingUp = false
+    openedNow()
+    await screen.findAllByText('Trace Story Through Artifacts')
+    server.catchingUp = true
+    await later(2_000)
+    expect(catchingUpShown()?.textContent).toContain(SAID)
+  })
+})
+

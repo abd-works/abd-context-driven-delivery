@@ -34,4 +34,35 @@ describe('a Story UI call to the board server', () => {
       expect(failures).toEqual([SERVER_DOWN])
     })
   })
+
+  // Card 15cabd7b3499: once the graph's nodes changed, the poll waits at most 30 s for other calls to let go of the
+  // graph, then answers StoryMapCatchingUp rather than the map from before the change.
+  describe('that reads the story map while the map catches up with edits', () => {
+    const SAID = 'The story map of orders is catching up with edits made to its graph: other calls held the graph for 30 s, so the map made before those edits is not shown; the next read shows the map once they finish.'
+    const catchingUpThen = (answers: number): Send => {
+      let read = 0
+      return async () => (read++ < answers
+        ? new Response(JSON.stringify({ error: `cdd story-map.open_in_session failed: StoryMapCatchingUp: ${SAID}` }), { status: 502 })
+        : new Response(JSON.stringify({ epics: [] }), { status: 200 }))
+    }
+
+    it('should answer no map and show no failure', async () => {
+      const failures: string[] = []
+      const api = new StoryMapApi(failure => failures.push(failure), catchingUpThen(1), 'project')
+      expect([await api.post('/story-map/open-in-session'), failures]).toEqual([null, []])
+    })
+
+    it('should say the map is catching up, in the words of the server', async () => {
+      const api = new StoryMapApi(() => {}, catchingUpThen(1), 'project')
+      await api.post('/story-map/open-in-session')
+      expect(api.catchingUp).toBe(SAID)
+    })
+
+    it('should say nothing of it once a read brings the map', async () => {
+      const api = new StoryMapApi(() => {}, catchingUpThen(1), 'project')
+      await api.post('/story-map/open-in-session')
+      await api.post('/story-map/open-in-session')
+      expect(api.catchingUp).toBeNull()
+    })
+  })
 })

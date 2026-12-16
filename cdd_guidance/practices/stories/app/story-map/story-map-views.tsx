@@ -53,6 +53,7 @@ interface StoryMapPageCalls {
 function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
   const [client, setClient] = useState<StoryMapClient | null>(null);
   const [failedRead, setFailedRead] = useState<string | null>(null);
+  const [catchingUp, setCatchingUp] = useState<string | null>(null);
   const readAgain = useRef<() => void>(() => {});
   useEffect(() => {
     const { api, failures, editing, refusal, serverAnswered } = calls;
@@ -70,6 +71,7 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
       refusal.current = null;
       const next = file ? await (held ?? new StoryMapClient(api, null, file)).show() : await StoryMapClient.inOpenSession(api);
       if (stopped) return;
+      setCatchingUp(api.catchingUp);
       if (!next) return void (refusal.current && failedWith(refusal.current));
       answered();
       if (held && held.file === next.file) return void (next !== held && held.takeOn(next));
@@ -90,7 +92,7 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
     const timer = setInterval(() => void readReporting('Reading the story map again every two seconds'), READ_EVERY_MILLISECONDS);
     return () => { stopped = true; clearInterval(timer); };
   }, [calls, file]);
-  return { client, failedRead, readAgain: () => readAgain.current() };
+  return { client, failedRead, catchingUp, readAgain: () => readAgain.current() };
 }
 
 // The change saved on the map, shown again first when showFirst, as a Retry asks: a change names its nodes by path, so
@@ -173,7 +175,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
     return { api: new StoryMapApi(refused), failures, editing, refusal, serverAnswered };
   }, [failures]);
   const { api } = calls;
-  const { client, failedRead, readAgain } = useStoryMapReading(file, calls);
+  const { client, failedRead, catchingUp, readAgain } = useStoryMapReading(file, calls);
   const { status, edit, retryOf, repeatOnceServerAnswers } = useStoryMapEdit(client, calls);
   useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
   // Every failure shown has a Retry: a refused edit saves again, a failed read reads again.
@@ -190,7 +192,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
   // The page sends the failure it shows to the chat chosen for messages again from the failure band.
   const sendToChat = () => void failures.sendShownToChat();
 
-  return { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure: () => failures.dismiss() };
+  return { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure: () => failures.dismiss() };
 }
 
 // Which nodes the person has opened, by id.
@@ -2342,7 +2344,7 @@ function useCanvasPanning() {
 }
 
 export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewProps) {
-  const { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure } = useStoryMapPage(file, failures);
+  const { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure } = useStoryMapPage(file, failures);
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const [theme, setTheme] = useState<ColorMode>(themeOnOpen);
   const panning = useCanvasPanning();
@@ -2358,11 +2360,12 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
     return failure
       ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />
       : <>
+          {catchingUp && <CatchingUpView said={catchingUp} />}
           {loadShown && <WaitShownView shown={loadShown} waitingFor="Loading the story map" />}
           <div className="loading"><span className="status-dot pending" />Loading story map…</div>
         </>;
   }
-  return <StoryMapCanvasView client={client} failure={failure} fix={fix} status={status} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
+  return <StoryMapCanvasView client={client} failure={failure} fix={fix} status={status} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
 }
 
 type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandNode' | 'collapseNode' | 'expandDescendants' | 'collapseAll'> & {
@@ -2423,6 +2426,12 @@ function StoryMapToolbar({ map, epics, edit, viewMode, toggleViewMode, scoped, t
   );
 }
 
+// The map the page shows is behind edits the cdd server has not caught up with: said plainly, in the server's words,
+// until a read brings the map (card 15cabd7b3499).
+function CatchingUpView({ said }: { said: string }) {
+  return <div className="catching-up" role="status" aria-label="The story map is catching up"><span className="status-dot pending" />{said}</div>;
+}
+
 function SaveStatusView({ status }: { status: EditStatus }) {
   return (
     <div className="status-rail">
@@ -2435,7 +2444,7 @@ function SaveStatusView({ status }: { status: EditStatus }) {
 }
 
 function StoryMapCanvasView(props: StoryMapCanvasProps) {
-  const { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
+  const { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
   const map = useStoryMap(client);
   // The epics are made once from each answer the map holds; reading them again draws the same nodes.
   const epics = map.epicsShown(props.scoped);
@@ -2452,6 +2461,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
       <StoryMapToolbar {...props} map={map} epics={epics} folds={folds} />
       {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />}
       {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
+      {catchingUp && <CatchingUpView said={catchingUp} />}
       {saveShown && <WaitShownView shown={saveShown} waitingFor="Saving" />}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
         <ScenariosFilesContext.Provider value={scenariosFiles}>

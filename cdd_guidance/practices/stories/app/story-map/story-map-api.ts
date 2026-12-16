@@ -43,6 +43,10 @@ export const CALLED_AGAIN_FOR_A_RESTART = new CallingAgain(RESTART_MS, false)
 // before it stopped, and saving it twice could make it twice.
 const CALLED_AGAIN_WHILE_UNREACHABLE = new CallingAgain(RESTART_MS, true)
 const READS = ['/story-map/open-in-session', '/story-map/show']
+// What the cdd server answers a read of the session's map with once its graph's nodes changed and other calls held the
+// graph for the whole of the longest wait (StoryMapCatchingUp in shown_maps.py): no map, since the one from before
+// those edits is wrong, and no failure either, since nothing failed. The server's words follow the kind.
+const CATCHING_UP = /StoryMapCatchingUp: ([\s\S]*)$/
 export const CALLED_AGAIN_UNTIL_DELIVERED = new CallingAgain(Number.POSITIVE_INFINITY, true)
 
 const waitToCallAgain = (): Promise<void> => new Promise(resolve => setTimeout(resolve, CALL_AGAIN_MS))
@@ -68,8 +72,12 @@ export class StoryMapApi implements CddApi {
     private readonly callingAgain: CallingAgain = CALLED_AGAIN_FOR_A_RESTART,
   ) {}
 
+  // What the last read of the map said while the map catches up with edits, in the server's words; null once a read
+  // brings the map.
+  catchingUp: string | null = null
+
   // A call refused while the server restarts is called again once it is back, as callingAgain says, before its
-  // refusal is shown.
+  // refusal is shown. A read answered that the map is catching up answers no map, and says so in catchingUp.
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     let waitedMs = 0
     const callingAgain = READS.includes(path) && this.callingAgain === CALLED_AGAIN_FOR_A_RESTART ? CALLED_AGAIN_WHILE_UNREACHABLE : this.callingAgain
@@ -79,7 +87,13 @@ export class StoryMapApi implements CddApi {
       waitedMs += CALL_AGAIN_MS
       answer = await this.answerOnce<Result>(path, body)
     }
-    return answer instanceof Refusal ? this.refused(answer.message, path, body) : answer
+    if (!(answer instanceof Refusal)) {
+      if (READS.includes(path)) this.catchingUp = null
+      return answer
+    }
+    const catchingUp = CATCHING_UP.exec(answer.message)
+    if (READS.includes(path)) this.catchingUp = catchingUp ? catchingUp[1] ?? answer.message : null
+    return catchingUp ? null : this.refused(answer.message, path, body)
   }
 
   private async answerOnce<Result>(path: string, body: Record<string, unknown>): Promise<Result | null | Refusal> {

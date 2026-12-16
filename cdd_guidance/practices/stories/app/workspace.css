@@ -1308,6 +1308,16 @@ body {
   background: rgba(255, 193, 7, 0.14);
 }
 
+/* The map is behind edits the cdd server has not caught up with: said plainly, as the read-only note is laid out. */
+.catching-up {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  font-size: 13px;
+  background: rgba(13, 110, 253, 0.1);
+}
+
 /* A failure the chat is fixing is yellow, with the root cause once found; one it fixed is green. */
 .edit-failure.fixing {
   background: rgba(255, 193, 7, 0.22);
