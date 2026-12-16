@@ -317,7 +317,10 @@ class OoadClass(OoadNode):
         """The class at read_path, as ``PersistentNode.load`` finds it. A path that names none in a model document is
         refused once the graph has read the code that declares the classes the document cards: a class is held at the
         path its code gives it, so the refusal names that path, never the card's own, which an edit would write on the
-        card alone."""
+        card alone. Only the code declaring a class of the path's last part that the document cards is read: a path the
+        document cards no class of, as the old path of a class renamed since, which an edit's write in its other formats
+        looks for first, read every code file of the document's cards, 0.7 s of a class's 5 s rename (card
+        70f94bcaf3b0)."""
         try:
             return super().load(file, read_path, call=call)
         except PersistentNodeNotFound:
@@ -325,7 +328,9 @@ class OoadClass(OoadNode):
             if not graph.reads.opened_by_names or not file.endswith(MODEL_DOCUMENT_ENDING):
                 raise
             reading, document = graph.practices.of(OoadClass.practice_class).reading, call.session.paths.path_named(file)
-            unread = reading.code_of_cards(document.parent.parent, {Name(found.name).kebab for found in reading.names_in_text.of(document)})
+            named = Name(read_path.rsplit("/", 1)[-1]).kebab
+            carded = {Name(found.name).kebab for found in reading.names_in_text.of(document)}
+            unread = reading.code_of_cards(document.parent.parent, {named}) if named in carded else []
             if not unread:
                 raise
             graph.reads.open_files(unread)
@@ -600,7 +605,7 @@ class OoadClass(OoadNode):
         if files := self.renamed_files_taken():
             # Its card is read with them: a member the card alone lists would else be left on the class by its old name.
             card = self._graph_node.places.get("markdown")
-            self._read_from_files_again([*files, *([card.file] if card is not None else [])])
+            self._read_from_files_again(list(dict.fromkeys([*files, *([card.file] if card is not None else [])])))
 
     @property
     def _writes_cards(self) -> bool:

@@ -39,6 +39,9 @@ _ECHO = "tools/echo/echo"
 # The class the drawing draws the most arrows to and from, 23 of them.
 _QUEUE = "tools/prompt-queue/queue"
 _CHAT_QUEUE = "tools/prompt-queue/chat-queue"
+# The name the second rename gives the class: one no other class of the module has, since the slice's TypeScript
+# declares a PromptQueue too (queue-order.ts), and a card two classes of one name are at joins neither (card 70f94bcaf3b0).
+_SECOND_NAME = "RobotsQueue"
 _COPIED = ("tools", ".context/config.json")
 _TOOLSETS = (
     "space.session.sessions:Sessions",
@@ -50,6 +53,9 @@ _ARROWS_TAKEN_OFF = 10
 # The plan's budget for one node edit's answer.
 _ANSWER_BUDGET_SECONDS = 1.0
 _ARROW = re.compile(r'[ \t]*<mxCell [^>]*edge="1"[^>]*>.*?</mxCell>\r?\n', re.DOTALL)
+# The cells an arrow joins, and the start of the id of each cell the drawing draws for a class of the slice's module.
+_ENDS = re.compile(r'\b(?:source|target)="([^"]+)"')
+_MODULE_CELL = "tools--"
 
 
 def _arrows_on(drawing: str) -> int:
@@ -91,12 +97,15 @@ class _BehindProject:
             (self.root / path).write_bytes(committed)
 
     def _arrows_taken_off(self) -> int:
-        """Take the drawing's last arrows off it, as a drawing is left when its document gained related classes by
-        hand; answer how many arrows it drew before."""
+        """Take the drawing's last arrows between two classes of the slice off it, as a drawing is left when its
+        document gained related classes by hand; answer how many arrows it drew before. An arrow to a class of another
+        module, such as PromptNotify's to harness's HookServer, stays: the slice holds no such class, so no render of it
+        draws that arrow, and since 2026-12-15 the drawing's last ten arrows were all such (card 70f94bcaf3b0)."""
         drawing = self.root / _DRAWING
         text = drawing.read_text(encoding="utf-8")
         arrows = list(_ARROW.finditer(text))
-        for arrow in reversed(arrows[-_ARROWS_TAKEN_OFF:]):
+        within = [arrow for arrow in arrows if all(end.startswith(_MODULE_CELL) for end in _ENDS.findall(arrow.group(0)))]
+        for arrow in reversed(within[-_ARROWS_TAKEN_OFF:]):
             text = text[:arrow.start()] + text[arrow.end():]
         drawing.write_text(text, encoding="utf-8")
         return len(arrows)
@@ -131,7 +140,7 @@ with description("a class of a model document whose drawing is several arrows be
         self.added_meanwhile_took = self.project.answered_in("ooad-class.new_class_after", file=_MODEL, read_path=_ECHO, name="AddedWhileDrawing", description="AddedWhileDrawing, added while the drawing caught up.")
         self.project.written_everywhere()
         self.caught_up = self.project.text_of(_DRAWING)
-        self.second_rename_took = self.project.answered_in("ooad-class.rename", file=_MODEL, read_path=_CHAT_QUEUE, name="PromptQueue")
+        self.second_rename_took = self.project.answered_in("ooad-class.rename", file=_MODEL, read_path=_CHAT_QUEUE, name=_SECOND_NAME)
         self.project.written_everywhere()
         self.renamed_again = self.project.text_of(_DRAWING)
 
@@ -154,7 +163,7 @@ with description("a class of a model document whose drawing is several arrows be
         expect(self.second_rename_took).to(be_below(_ANSWER_BUDGET_SECONDS))
 
     with it("should write the second new name on the renamed class's cell"):
-        expect(self.renamed_again).to(contain("PromptQueue"))
+        expect(self.renamed_again).to(contain(_SECOND_NAME))
 
     with it("should leave the first new name on no cell of the drawing"):
         expect(self.renamed_again).not_to(contain("ChatQueue"))
