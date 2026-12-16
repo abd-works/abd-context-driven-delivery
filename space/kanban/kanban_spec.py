@@ -1157,6 +1157,23 @@ with description("a ticket") as self:
             with it("should write no new session.json for it"):
                 expect((self.root / "pet-walks" / "session.json").is_file()).to(be_false)
 
+        # Card c7229069f6d5: the parent is checked after every child, so children that passed the check are written
+        # only once the parent has passed it too.
+        with context("with a parent whose session.json is gone after its children passed the check"):
+            with before.each:
+                self.root, self.board = family_board(("pet-walks", {"parent": "pawplace"}))
+                parent = self.board.placement.ticket("pawplace")
+                parent.children
+                (self.root / "pawplace" / "session.json").unlink()
+                self.refusal = refusal_of(lambda: parent.move_to("Implementation"))
+
+            with it("should refuse the move, naming the parent"):
+                expect(str(self.refusal)).to(contain("pawplace"))
+
+            with it("should write no stage for either child"):
+                stages = [json.loads((self.root / name / "session.json").read_text(encoding="utf-8")).get("stage") for name in ("pet-visits", "pet-walks")]
+                expect(stages).to(equal([None, None]))
+
     # A stacked child is no card of its own in any column, so a drop above or below it orders nothing; the drop once
     # moved the ticket into the other's stage first, and kept that move while answering the refusal.
     with context("that is stacked inside its parent, beside a ticket in another stage"):

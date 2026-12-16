@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_above_or_equal, be_false, be_true, contain, equal, expect, have_key, raise_error, start_with
+from expects import be_a, be_above_or_equal, be_false, be_true, contain, equal, expect, have_key, raise_error, start_with
 from mamba import after, before, context, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -28,6 +28,8 @@ from space.kanban.format_choice import FormatChoice
 from space.session.practices.guidance_selection import FormatGroup
 from space.kanban.backlog_item import BacklogItem  # noqa: E402
 from space.kanban.board import Stage  # noqa: E402
+from space.kanban.story_test import refusal_of  # noqa: E402
+from space.session.session_record import SessionRecordMissingError  # noqa: E402
 from space.kanban.card_name import NAME_LENGTH_LIMIT, BacklogItemTakenError, TicketNameTakenError, TitleNamesNothingError, TitleTooLongError  # noqa: E402
 from harness.graph.violation import Violation  # noqa: E402
 from harness.chat.chat import Chats  # noqa: E402
@@ -604,6 +606,16 @@ with description("the board tools") as self:
             with it("should refuse a change to that ticket, leaving its file as it was"):
                 expect(lambda: self.project.call("ticket.tag", ticket="loyalty-points", word="urgent")).to(raise_error(JsonFileUnreadable))
                 expect(self.cut_off.read_text(encoding="utf-8")).to(equal('{"name": "loyalty-points", "title": "Loyal'))
+
+        # Card c7229069f6d5: a ticket moved after its session.json went is refused by name, as an unreadable one is.
+        with context("that moves a ticket whose session.json is gone"):
+            with before.each:
+                (self.project.ticket("loyalty-points", title="Loyalty points") / "session.json").unlink()
+                self.refusal = refusal_of(lambda: self.project.call("ticket.move_to", ticket="loyalty-points", stage="Implementation"))
+
+            with it("should refuse the move, naming the ticket whose session.json is missing"):
+                expect(self.refusal).to(be_a(SessionRecordMissingError))
+                expect(str(self.refusal)).to(contain("loyalty-points"))
 
         # (S) Person --> Edit Ticket Text, Tag Ticket: main is the default session, which the page offers neither for.
         with context("that edits the text of main, the default session"):
