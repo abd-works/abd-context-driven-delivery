@@ -10,8 +10,6 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "drawio",
-            "claude_artifact",
             "markdown"
           ]
         },
@@ -32,6 +30,11 @@
           "formats": [
             "json",
             "markdown"
+          ]
+        },
+        "mockup": {
+          "formats": [
+            "claude_artifact"
           ]
         }
       }
@@ -60,13 +63,13 @@
     }
   },
   "guidance": {
-    "version": 62,
+    "version": 67,
     "stages": [
       "discovery",
       "specification"
     ],
     "chips": {
-      "diagram": true,
+      "diagram": false,
       "markdown": true,
       "code": false
     }
