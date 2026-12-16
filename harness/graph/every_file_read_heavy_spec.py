@@ -153,7 +153,10 @@ class _ReadOfTheRepository:
         self._timed("check of a named file", lambda: self._checked_by_name(reads))
         reads.every_file_read.start()
         self.reads_running = [thread.name for thread in threading.enumerate() if thread.name == _READ_THREAD]
-        self.changed = Path(self.first_files[0]).resolve().relative_to(self.copy.resolve()).as_posix()
+        # A code file Clean Engineering read, where a comment is a change a person makes: the first file the read read
+        # may be a document, such as the project's config, which a comment would make unreadable.
+        first_code = next(Path(file) for file in self.first_files if Path(file).suffix == ".py")
+        self.changed = first_code.resolve().relative_to(self.copy.resolve()).as_posix()
         (self.copy / self.changed).write_bytes((self.copy / self.changed).read_bytes() + b"\n# changed by hand\n")
 
     def _edited(self, reads: GraphReads) -> None:
