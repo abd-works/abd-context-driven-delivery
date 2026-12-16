@@ -617,8 +617,9 @@ class StoryNode(PersistentNode, ABC):
         names (``moves_its_folder``)."""
         if self.moves_its_folder and (called := Name(plain_name(name)).kebab) != self.read_path.rpartition("/")[2]:
             self.story_map.opened.folder_made_ready_to_move(self, called)
+        left = self.story_tests_not_chosen()
         self.name = plain_name(name)
-        return self.story_map.opened.save_renamed(self)
+        return self.story_map.opened.tests_not_chosen_told(self.story_map.opened.save_renamed(self), self, left, "rename")
 
     @mcp
     @agent_tool
@@ -661,9 +662,16 @@ class StoryNode(PersistentNode, ABC):
         holds it first (*LinksToRemoved*)."""
         story_map = self.story_map
         edited = self.scenarios_edited()
+        left = self.story_tests_not_chosen()
         self._blocks_before = self._code_blocks_of([self])
         self.leave()
-        return story_map.opened.saved_and_told(lambda: story_map.opened.save_removed(self), edited)
+        return story_map.opened.tests_not_chosen_told(story_map.opened.saved_and_told(lambda: story_map.opened.save_removed(self), edited), self, left, "removal")
+
+    def story_tests_not_chosen(self) -> List[Tuple[str, str]]:
+        """Each story test, by its file and its language, in a language the session has not chosen that holds this node,
+        which its rename or removal leaves as it is, as the person decided on 2026-12-16 (an edit writes the languages
+        chosen; generate writes the others once chosen): a scenario's (*Scenario*); none of any other node yet."""
+        return []
 
     def moved_to_end_of(self, parent: "Epic") -> "StoryMap":
         """Move this epic or story to be the last of its kind under parent, its ``move_under`` tool; save the map and
@@ -3249,6 +3257,11 @@ class Scenario(Grounded):
         wrote outside its steps, such as a helper or a comment, which the refusal names."""
         paths = {format: self.paths_in_code(format) for format in self.formats_active if Format(format).is_code}
         return self._removed_with_code(paths, with_code, super().remove)
+
+    def story_tests_not_chosen(self) -> List[Tuple[str, str]]:
+        """Each story test in a language the session has not chosen that holds this scenario, which its rename or
+        removal leaves as it is (``OpenedStoryMap.story_tests_not_chosen``)."""
+        return self.story_map.opened.story_tests_not_chosen(self)
 
     @property
     def test_files(self) -> List[str]:

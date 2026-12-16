@@ -1395,6 +1395,21 @@ class OpenedStoryMap(OpenedSections):
         """Each code format an edit of owner is written in now."""
         return [format for format in self._code_formats() if format in owner.formats_active]
 
+    def story_tests_not_chosen(self, owner: StoryNode) -> list[tuple[str, str]]:
+        """Each story test, by its file and its language, in a code format the session has not chosen for owner that
+        holds owner: an edit of owner is written only in the languages chosen, so it leaves each of these as it is."""
+        return list(dict.fromkeys((place.file, format) for format in self._code_formats() if format not in owner.formats_active for _, place in self.code_places_of(owner.read_path, format)))
+
+    def tests_not_chosen_told(self, saved: StoryMap, owner: StoryNode, left: list[tuple[str, str]], edit: str) -> StoryMap:
+        """The map an edit of owner just saved, ``code_left`` naming each of left, a story test in a language the session
+        has not chosen that still holds owner as it was before the edit, which edit, the edit's name, left as it is."""
+        if not left:
+            return saved
+        said = [f"{file} still holds the {owner.semantic_type().lower()} {owner.name if edit == 'removal' else 'under its old name'}: {format} is not chosen for this session's story tests, so the {edit} left it as it is; choose {format} for them and generate them to bring it in line" for file, format in left]
+        self.code_left = "\n".join(filter(None, [self.code_left, *said]))
+        self._told_by_this_answer_alone()
+        return saved
+
     def code_places_of(self, path: str, format: str) -> list[tuple[Node, Location]]:
         """Each node the knowledge graph holds at path beside each place it holds it written at in a story test of
         format, a code format: its place in that format (``Node.places``), and a story's call among the headings it is
@@ -2228,6 +2243,13 @@ class UnopenedStoryMap:
         """No graph reads a map opened from no file, so no practice links its scenarios: it is saved, or refused, as save
         says."""
         return save()
+
+    def story_tests_not_chosen(self, owner: StoryNode) -> list[tuple[str, str]]:
+        """No graph reads a map opened from no file, so it holds no story test of owner."""
+        return []
+
+    def tests_not_chosen_told(self, saved: StoryMap, owner: StoryNode, left: list[tuple[str, str]], edit: str) -> StoryMap:
+        return saved
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
