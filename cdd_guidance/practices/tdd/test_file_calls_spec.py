@@ -85,13 +85,49 @@ with description("the calls of a file walked for a test that is not test code") 
     with it("should find what its functions call"):
         expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Cart", "total")))
 
-with description("the calls of a test file changed since the graph read it") as self:
-    with before.all:
-        self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, "tests/check_spec.py": _CHECK_SPEC})
-        self.called = TestFileCalls().called(self.fixture.practice.reading, {"tests/check_spec.py": _CHECK_SPEC_CHANGED})
+# Card 7d99c1565902: whether a test file is the text Clean Engineering read is told by the text, not by where its
+# functions' names stand, so a body edited in place, or a line added above a function whose short name the line writes,
+# is walked whole until Clean Engineering reads the file again.
+_T_SPEC = "from shop.cart import Cart\nfrom shop.shelf import Shelf\n\n\ndef t():\n    Cart().total()\n"
 
-    with it("should find what its code now written where a function stood calls"):
-        expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+def _called_after_edit(read: str, edited: str) -> list:
+    """What a test file's code calls once edited on disk to edited, after the graph read it as read and the overlay
+    walked it so, as the overlay walks every read with the rules."""
+    fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, "tests/check_spec.py": read})
+    calls = TestFileCalls()
+    calls.called(fixture.practice.reading, {"tests/check_spec.py": read})
+    return calls.called(fixture.practice.reading, {"tests/check_spec.py": edited})
+
+
+with description("the calls of a test file changed since the graph read it") as self:
+    with context("with a line added where a function stood"):
+        with before.all:
+            self.called = _called_after_edit(_CHECK_SPEC, _CHECK_SPEC_CHANGED)
+
+        with it("should find what the code now written there calls"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+    with context("with a function's body edited in place, every function on its line"):
+        with before.all:
+            self.called = _called_after_edit(_CHECK_SPEC, _CHECK_SPEC.replace("Cart().total()", "Shelf().count()"))
+
+        with it("should find what the body calls now"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+    with context("with a line added above a function of a short name the line writes"):
+        with before.all:
+            self.called = _called_after_edit(_T_SPEC, _T_SPEC.replace("\n\n\ndef t", "\n\n\nShelf().count()\n\n\ndef t"))
+
+        with it("should find what the line added calls"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+    with context("with nothing changed"):
+        with before.all:
+            self.called = _called_after_edit(_CHECK_SPEC, _CHECK_SPEC)
+
+        with it("should not walk the code of its functions again"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).not_to(contain(("Cart", "total")))
 
 
 # Card 62a0e1cfa506: the first check after a cdd server starts walked the code of every test file again, 1,207 of them

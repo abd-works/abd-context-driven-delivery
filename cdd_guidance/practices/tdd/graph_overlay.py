@@ -460,47 +460,50 @@ class WalkedTestFile:
 
 
 class OperationLines:
-    """The lines of each file of test code the operations Clean Engineering holds of it are written on, by the file's
-    path, worked out the first time a file is asked about. A test file's walk reads only its code outside them: Clean
-    Engineering's read walked each operation's code to link its calls, and the code under test follows each operation of
-    test or example code through those links (``CodeUnderTest._reached``), so walking it again with the whole file took
-    18% of the walk of harness/graph's 177 test files (card ff16edb05e9a). Any other file a test reads, such as a helper
-    a story test names, is walked whole, since the code under test follows no operation of it; and so is a file whose
-    operations no longer start on the lines Clean Engineering read them on, since its text changed after that read and
-    the lines left out would be other code (card 5e9b8174d969)."""
+    """The operations Clean Engineering holds of each file of test or example code, by the file's path, each with the
+    digest of the text they were read from, kept from one walk of the test files to the next. A test file's walk reads
+    only its code outside them: Clean Engineering's read walked each operation's code to link its calls, and the code
+    under test follows each operation of test or example code through those links (``CodeUnderTest._reached``), so
+    walking it again with the whole file took 18% of the walk of harness/graph's 177 test files (card ff16edb05e9a). Any
+    other file a test reads, such as a helper a story test names, is walked whole, since the code under test follows no
+    operation of it (card 5e9b8174d969); and so is a file whose text is no longer the one its operations were read from,
+    as one edited on disk that Clean Engineering has not read again, since the links of its operations are of the old
+    text, and its lines may hold other code now (card 7d99c1565902)."""
 
-    def __init__(self, in_graph, test_code: ProjectTestCode) -> None:
-        self._in_graph = in_graph
-        self._test_code = test_code
-        # Each operation of a file, its name and the first and last line it is written on, by the file's path.
-        self._by_file: dict[str, list[tuple[str, int, int]]] | None = None
+    def __init__(self) -> None:
+        # Each file's operations as a walk last found them, with the digest of the text they were read from.
+        self._read: dict[str, tuple[tuple[Node, ...], bytes]] = {}
 
-    def code_outside(self, file: str, code: str) -> str:
-        """code, the code of file, with each line an operation the graph holds of file is written on left empty, so
-        every other line stays the line it was: only in test or example code, and only while each of those operations
-        still starts on its line in code; else code as it is."""
-        if not self._test_code.is_example_code(file):
+    def code_outside(self, file: str, text: str) -> str:
+        """The code of file, whose text is text, with each line an operation the graph holds of file is written on left
+        empty, so every other line stays the line it was: while text is the text they were read from; else its code
+        whole."""
+        code = CodeSpan.code_of(text)
+        read = self._read.get(file)
+        if read is None or read[1] != text_digest(text):
             return code
-        operations = self._of(file)
-        lines = code.splitlines(keepends=True)
-        if not operations or not self._written_where_read(operations, lines):
-            return code
-        left_out = {number for _name, first, last in operations for number in range(first, last + 1)}
-        return "".join(("\n" if line.endswith("\n") else "") if number in left_out else line for number, line in enumerate(lines, start=1))
+        left_out = {number for operation in read[0] for number in range(operation.source.start_line, operation.source.end_line + 1)}
+        return "".join(("\n" if line.endswith("\n") else "") if number in left_out else line for number, line in enumerate(code.splitlines(keepends=True), start=1))
 
-    def _of(self, file: str) -> list[tuple[str, int, int]]:
-        if self._by_file is None:
-            self._by_file = {}
-            for operation in self._in_graph.nodes("Operation"):
-                source = operation.source
-                if source is not None and source.file and source.start_line and source.end_line:
-                    self._by_file.setdefault(source.file, []).append((operation.name, source.start_line, source.end_line))
-        return self._by_file.get(file, [])
-
-    def _written_where_read(self, operations: list[tuple[str, int, int]], lines: list[str]) -> bool:
-        """Whether each operation, its name and lines, still starts on its first line in lines and ends within them: a
-        line added or taken out above an operation since Clean Engineering read the file moves it."""
-        return all(last <= len(lines) and name in lines[first - 1] for name, first, last in operations)
+    def note_read(self, in_graph, test_code: ProjectTestCode, texts: dict[str, str]) -> None:
+        """Note the operations in_graph holds of each file of test or example code in texts, the text of each by its
+        path. A file whose operations are the nodes a walk noted before keeps the digest noted then, since Clean
+        Engineering has not read it again since; one whose operations are new nodes was read since, by the read this walk
+        follows, so its text now is the text they were read from."""
+        held: dict[str, list[Node]] = {}
+        for operation in in_graph.nodes("Operation"):
+            source = operation.source
+            if source is not None and source.file in texts and source.start_line and source.end_line:
+                held.setdefault(source.file, []).append(operation)
+        read: dict[str, tuple[tuple[Node, ...], bytes]] = {}
+        for file, operations in held.items():
+            if not test_code.is_example_code(file):
+                continue
+            kept = self._read.get(file)
+            now = tuple(operations)
+            same = kept is not None and len(kept[0]) == len(now) and all(before is after for before, after in zip(kept[0], now))
+            read[file] = kept if same else (now, text_digest(texts[file]))
+        self._read = read
 
 
 class TestFileCalls:
@@ -517,6 +520,8 @@ class TestFileCalls:
         self._relinked: object | None = None
         # Each test file's walk, by the file's path.
         self._calls: dict[str, WalkedTestFile] = {}
+        # The operations of each test file, and the text they were read from, its walk leaves out while it is that text.
+        self._operation_lines = OperationLines()
 
     def called(self, clean_reading, texts: dict[str, str]) -> list[Node]:
         """The members the code of each test file in texts calls, by its path, walked again only when it may call others
@@ -526,7 +531,7 @@ class TestFileCalls:
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
         named = self._names_held(clean_reading)
-        operations = OperationLines(in_graph, clean_reading.test_code)
+        self._operation_lines.note_read(in_graph, clean_reading.test_code, texts)
         walked: dict[str, WalkedTestFile] = {}
         for file, text in texts.items():
             if not is_code_file(file):
@@ -537,7 +542,7 @@ class TestFileCalls:
             if kept is not None:
                 kept = kept.found_again(in_graph, held)
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
-                reach = clean_reading.code_index.file(file).reach_of(CodeSpan(operations.code_outside(file, CodeSpan.code_of(text))))
+                reach = clean_reading.code_index.file(file).reach_of(CodeSpan(self._operation_lines.code_outside(file, text)))
                 members = list(dict.fromkeys(reach.members))
                 kept = WalkedTestFile.from_walk(text, members, reach.looked_up_unreached(members))
             walked[file] = kept
@@ -558,6 +563,7 @@ class TestFileCalls:
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
         self._calls = {file: walk.found_again(in_graph, held) for file, walk in self._calls.items()}
+        self._operation_lines.note_read(in_graph, clean_reading.test_code, texts)
         named = self._names_held(clean_reading)
         for file, text in texts.items():
             if not is_code_file(file):
