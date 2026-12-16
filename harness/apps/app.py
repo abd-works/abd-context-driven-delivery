@@ -288,6 +288,8 @@ class AppServer:
         # What the last start left on its port without knowing whose it is, said to whoever opens the app while that
         # process still holds the port: the port, the process and what is said; none when it left nothing so.
         self._left_running: tuple[int, int, str] | None = None
+        # The process last found listening on a port for the warning, by port, with when it was asked (``_holder_on``).
+        self._holder_seen: tuple[int, float, RunningProcess | None] | None = None
 
     @property
     def _script(self) -> NodeScript:
@@ -504,14 +506,25 @@ class AppServer:
     def left_running(self) -> str | None:
         """What the last start left answering on its port without knowing whether it is this app's server, since the
         folder its process works in cannot be read: its port and process, that it may serve code from before the last
-        install, and to stop it so the current code starts; none when the last start left nothing so, or once that
-        process no longer holds the port, as after the person stops it by hand, so the next health report says nothing
-        of it."""
+        install, and to stop it so the current code starts; none when the last start left nothing so, or once nothing
+        answers on the port or another process is listed there, as after the person stops it by hand, so the next health
+        report says nothing of it. A machine that does not say who listens keeps it while the port answers, since the
+        old server may still be there."""
         if self._left_running is None:
             return None
         port, process, said = self._left_running
-        holder = self._probe.holder(port)
-        return said if holder is not None and holder.pid == process else None
+        if self.port != port:
+            return None
+        holder = self._holder_on(port)
+        return None if holder is not None and holder.pid != process else said
+
+    def _holder_on(self, port: int) -> RunningProcess | None:
+        """The process listening on port, asked of the machine again once the last answer is PROBE_KEPT_SECONDS old, so
+        the reads of one health report, which reads a server two apps share twice, ask it once; none when the machine
+        does not say."""
+        if self._holder_seen is None or self._holder_seen[0] != port or self._clock() - self._holder_seen[1] > PROBE_KEPT_SECONDS:
+            self._holder_seen = (port, self._clock(), self._probe.holder(port))
+        return self._holder_seen[2]
 
 
 class AppServerNotRestarted(Exception):

@@ -19,7 +19,7 @@ from expects import be_a, be_none, contain, contain_exactly, equal, expect, rais
 from mamba import after, before, context, description, it
 
 import harness.apps.app as app_module
-from harness.apps.app import APPS, CHECKOUT, App, AppServerBusy, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, AppServerStartsUnreadable, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe, SharedPackages
+from harness.apps.app import APPS, CHECKOUT, PROBE_KEPT_SECONDS, App, AppServerBusy, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, AppServerStartsUnreadable, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe, SharedPackages
 from harness.git.folder_deletion import FolderDeletion
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -48,8 +48,10 @@ class MachinePorts(PortProbe):
 
     def __init__(self, lists_listeners: bool = True) -> None:
         self._listening: dict[int, tuple[int, str, str]] = {}
-        self._lists_listeners = lists_listeners
+        self.lists_listeners = lists_listeners
         self.probes = 0
+        # How many times the process listening on a port was asked for.
+        self.holder_asks = 0
         # The ports whose process refuses to stop, as one this user may not end does.
         self.refusing_stop: set[int] = set()
 
@@ -58,7 +60,8 @@ class MachinePorts(PortProbe):
         return port in self._listening
 
     def holder(self, port: int) -> RunningProcess | None:
-        if not self._lists_listeners or port not in self._listening:
+        self.holder_asks += 1
+        if not self.lists_listeners or port not in self._listening:
             return None
         process, command_line, working_folder = self._listening[port]
         return ListeningProcess(self, port, process, command_line, working_folder)
@@ -605,15 +608,34 @@ with description("an app's server"):
                 expect(self.server.left_running).to(contain("7777"))
 
             # The person stops the old process by hand, and the next health report must not still say it is there.
-            with it("should tell nothing once the process it named no longer holds the port"):
+            with it("should tell nothing once nothing answers on the port"):
                 self.server.start()
                 self.ports.close(8778)
+                self.clock.move_on(PROBE_KEPT_SECONDS + 0.1)
                 expect(self.server.left_running).to(be_none)
 
             with it("should tell nothing once another process holds the port"):
                 self.server.start()
                 self.ports.listen(8778, 8888, "node serve.js --port 8778")
+                self.clock.move_on(PROBE_KEPT_SECONDS + 0.1)
                 expect(self.server.left_running).to(be_none)
+
+            # A machine that cannot say who listens names no holder, and the old server may still be there
+            # (review of card c8c22405c510).
+            with it("should still tell it while its port answers on a machine that no longer says who listens"):
+                self.server.start()
+                self.ports.lists_listeners = False
+                self.clock.move_on(PROBE_KEPT_SECONDS + 0.1)
+                expect(self.server.left_running).to(contain("7777"))
+
+            # The board's server serves two apps, so one health report reads its warning twice.
+            with it("should ask the machine who listens once for reads close together, as one health report makes"):
+                self.server.start()
+                self.clock.move_on(PROBE_KEPT_SECONDS + 0.1)
+                asked = self.ports.holder_asks
+                self.server.left_running
+                self.server.left_running
+                expect(self.ports.holder_asks - asked).to(equal(1))
 
         # A folder reached through a link, or by a short name such as JEFFA~1, names the same folder as its real path.
         with context("and that its own script answers on its port from its folder reached through a link"):
