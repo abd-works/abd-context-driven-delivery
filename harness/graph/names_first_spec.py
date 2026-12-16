@@ -610,9 +610,10 @@ with description("an after-edit check on a graph opened by names") as self:
             expect(self.checked.is_file()).to(be_true)
 
 
-# Card 33c0429ed024: a merge of main changed the story map on disk, renaming an epic, and the next node tool naming the
-# map was made current for Stories alone, which read nothing once Stories was checked: epic.move_story_tests refused the
-# epic by its new name, since the graph still held the old one.
+# Card 556ebd3823f5: making the graph current read again a file a node tool named that had changed on disk, so a node
+# renamed by hand was looked for at its old path in the person's text and refused, where the edit should take the hand
+# edit as it writes and tell the chat. A tool that finds no node at its path reads the file then
+# (changed_by_hand_spec, card 33c0429ed024).
 with description("a file a node tool names, changed on disk by no tool after its practice was checked") as self:
     with before.all:
         self.shop = OpenedBookshop()
@@ -627,8 +628,8 @@ with description("a file a node tool names, changed on disk by no tool after its
     with after.all:
         self.shop.removed()
 
-    with it("should hold what the file holds now"):
-        expect(self.shop.names("stories", "Epic")).to(equal(["Sell Used Books"]))
+    with it("should hold the file as the graph read it, for the edit to take the hand edit as it writes"):
+        expect(self.shop.names("stories", "Epic")).to(equal(["Sell Books"]))
 
 
 with description("a file a node tool names, unchanged since its practice was checked") as self:

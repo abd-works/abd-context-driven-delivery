@@ -382,26 +382,22 @@ class StoryNode(PersistentNode, ABC):
         tells the chat when they conflict; only a path the graph holds no node at has the file read again first when it
         changed on disk, as after a merge renamed the node (card 556ebd3823f5, card 33c0429ed024)."""
         session = call.session
-        key = session.graph.practices.of(cls.practice_class).key
+        stories = session.graph.practices.of(cls.practice_class)
         named = session.paths.path_named(file)
-        session.session_graph.current_of(key, [named], call)
-        shown, found = cls._found_at(file, read_path, key, call)
-        if not isinstance(found, cls) and session.graph.reads.read_changed_by_hand([named]):
-            shown, found = cls._found_at(file, read_path, key, call)
+        session.session_graph.current_of(stories.key, [named], call)
+        reads = session.graph.reads
+        reads.open_path(stories.key, read_path)
+        if not stories.reading.in_graph.nodes_at_path(read_path) and reads.read_changed_by_hand([named]):
+            reads.open_path(stories.key, read_path)
+        shown = StoryMap.load(file, call=call)
+        try:
+            found = shown.part_with(read_path)
+        except StoryNodeNotFound:
+            found = None
         if not isinstance(found, cls):
             opened = shown.opened
             raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path), shown.paths_under_nearest(read_path), opened.given_not_read(read_path))
         return found
-
-    @classmethod
-    def _found_at(cls, file: str, read_path: str, key: str, call: ToolCall) -> tuple["StoryMap", "StoryNode | None"]:
-        """The story map read from file as the graph holds it now, and its node at read_path, or none."""
-        call.session.graph.reads.open_path(key, read_path)
-        shown = StoryMap.load(file, call=call)
-        try:
-            return shown, shown.part_with(read_path)
-        except StoryNodeNotFound:
-            return shown, None
 
     @property
     def told_with_answer(self) -> dict[str, list[str]]:

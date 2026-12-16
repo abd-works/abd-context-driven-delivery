@@ -584,7 +584,10 @@ class GraphReads:
         """Make a graph opened by names current, in this process: once for each practice, read again each file it has
         read that changed since, and the files of names added since, such as a new module card; opened by names again
         when the practices or overlays it was read for changed, saying why. Then read files, the files of the nodes a
-        call asks for, that it has not read yet. A node the Change Log's replay loads reads nothing: the replay runs against
+        call asks for, that it has not read yet. One of files the graph read, changed by hand since, is not read again
+        here: an edit takes the hand edit as it writes and tells the chat when they conflict, and a node tool that finds
+        no node at the path it names reads it then (``read_changed_by_hand``), as after a merge renamed the node (card
+        556ebd3823f5). A node the Change Log's replay loads reads nothing: the replay runs against
         the graph made current before it, and a story change replayed loaded the story
         map, whose files read then took 27 s of a node edit's 1 s (card 68a06042552d)."""
         if self._replaying_on is threading.current_thread():
@@ -598,8 +601,6 @@ class GraphReads:
             rebuilt = self._opened_again_if_stale()
             if rebuilt is None and (graph.manifest is None or practices is None or not self.holds_whole_read):
                 rebuilt = self._names_read_again(folder)
-            elif rebuilt is None:
-                self._named_read_again_if_changed(files or [])
         self.open_files(files or [] if practices is not None else self._opened_at_once(files or []))
         if practices is None or self._owes_links_to(practices):
             # A call naming no practice, such as a view drawing the whole graph, finds every practice linked, and a call
@@ -607,20 +608,6 @@ class GraphReads:
             with self.taken():
                 self._owed_links_made()
         return rebuilt
-
-    def _named_read_again_if_changed(self, files: list[Path]) -> None:
-        """Read again each of files, the files of the nodes a call names, that the graph has read and that no longer
-        holds what the manifest keeps, as after a merge of main or an edit in an editor: a practice checked once reads
-        nothing more, so a node tool would look for its node in the file as it was (card 33c0429ed024, an epic renamed on
-        the story map by a merge refused by its new name). Only files whose size or time changed are hashed, and an edit
-        keeps the manifest of the files it writes, so a node tool after an edit reads nothing again."""
-        manifest = self._graph.manifest
-        if manifest is None or not files:
-            return
-        read = [path for path in files if self.has_read(path)]
-        changed = manifest.file_key.changed_among(read)
-        if changed:
-            self.refresh([str(manifest.project / name) for name in changed], checks=False)
 
     def _opened_again_if_stale(self) -> GraphRebuilt | None:
         """Open a graph opened by names by names again when a failed refresh left it stale, which may have left it
