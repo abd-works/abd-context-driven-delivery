@@ -47,9 +47,14 @@ class SessionStub:
         def load_on_demand(self, node_type: str) -> list:
             return []
 
+    class _Reads:
+        def open_files(self, files: list) -> None:
+            pass
+
     class _Graph:
         def __init__(self) -> None:
             self.practices = SessionStub._Practices()
+            self.reads = SessionStub._Reads()
 
     class _SessionGraph:
         def __init__(self) -> None:

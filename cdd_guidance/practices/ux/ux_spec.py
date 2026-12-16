@@ -229,6 +229,15 @@ with description("Ux ensure_javascript tool"):
             ).to(raise_error(UxOutsideSession))
 
     with context("with Ux working in a session"):
+        with before.all:
+            # The first session a process opens reads every practice's guidance for its graph, which takes most of a
+            # second; opened once here, outside the examples' time, so no example pays for that first read.
+            warm = Path(SPEC_FOLDERS.made(prefix="ux-warm-"))
+            (warm / ".git").mkdir()
+            warm_sessions = Sessions(warm)
+            warm_sessions.opened.open(warm_sessions.create("alpha", warm), "").practices["stories"].guidance
+            shutil.rmtree(warm, ignore_errors=True)
+
         with before.each:
             self.project = Path(SPEC_FOLDERS.made(prefix="ux-"))
             (self.project / ".git").mkdir()

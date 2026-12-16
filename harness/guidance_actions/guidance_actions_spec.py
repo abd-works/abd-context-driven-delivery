@@ -67,6 +67,16 @@ def _call(guidance, project: Path | None = None):
 
 
 with description("a guidance action"):
+    with before.all:
+        # The first action a process runs reads every practice's guidance for the session's graph, which takes most of a
+        # second; run once here, outside the examples' time, so no example pays for that first read.
+        from harness.guidance_actions import GuidanceAction
+
+        warm = _project()
+        _open_session(warm, "alpha")
+        GuidanceAction().for_call(_call("stories-story-map", warm)).run(lambda item: None, action="generate")
+        _close_projects()
+
     with after.each:
         _close_projects()
 

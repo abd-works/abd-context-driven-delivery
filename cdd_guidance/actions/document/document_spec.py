@@ -26,16 +26,28 @@ _STORY_MAP = """# (E) Manage Customer Orders
 """
 
 
+def _documented_in(project: ThrowawayProject):
+    """What a call to Document in project answers for the paths it is given."""
+    folder = project.root / ".context"
+    folder.mkdir()
+    (folder / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
+    action = Document().for_call(ToolCall({}, project.root))
+    document = AgentInstructions.for_callable(Document.document, action)
+    return lambda paths: document.expand({"guidance": "stories-story-map", "paths": paths}).instructions
+
+
 with description("Document asked to scan paths, in a session") as self:
+    with before.all:
+        # The first call in a process reads every practice's guidance for the session's graph, which takes most of a
+        # second; made once here, outside the examples' time, so no example pays for that first read.
+        warm = ThrowawayProject()
+        _documented_in(warm)([".context/story-map.md"])
+        warm.close()
+
     with before.each:
         self.made_in_example = SPEC_FOLDERS.since()
         self.project = ThrowawayProject()
-        folder = self.project.root / ".context"
-        folder.mkdir()
-        (folder / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
-        action = Document().for_call(ToolCall({}, self.project.root))
-        document = AgentInstructions.for_callable(Document.document, action)
-        self.documented = lambda paths: document.expand({"guidance": "stories-story-map", "paths": paths}).instructions
+        self.documented = _documented_in(self.project)
 
     with after.each:
         self.project.close()

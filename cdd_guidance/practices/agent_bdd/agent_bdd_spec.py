@@ -114,8 +114,8 @@ with description("the Agent BDD practice"):
                 installation.install(practice(fidelity=None).tools["rules"])
                 for fidelity in Bdd(fidelity=None).fidelities.entries:
                     installation.install(practice(fidelity=fidelity).fidelities.current.tools["rules"])
-            # Each rules file by its path under practices/, the folder the practices' rules are installed in.
-            self.written = sorted(path.as_posix().split("/practices/", 1)[1] for path in (self.ide / "rules").rglob("*.md"))
+            # Each rules file by its path under rules/: an install with no repository names a practice by its own folder.
+            self.written = sorted(path.relative_to(self.ide / "rules").as_posix() for path in (self.ide / "rules").rglob("*.md"))
 
         with after.all:
             shutil.rmtree(self.ide, ignore_errors=True)
