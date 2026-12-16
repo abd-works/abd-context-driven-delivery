@@ -18,7 +18,14 @@ there. A step's budgets are therefore the plan's, and a story's rename its time 
 so an edit that grows slower fails here and says how long it took. On 2026-12-13, with an edit inside one top epic drawing
 that epic alone over each drawing and a removal keeping the drawings' last renders, a story's rename took 0.17 to 0.18 s
 here, a story added 0.27 to 0.32 s, given another actor or kind 0.19 to 0.23 s, moved among the stories beside it 0.24
-to 0.30 s, taken off 0.14 to 0.17 s and a top epic's rename 0.20 to 0.21 s (card 2f5349326f11)."""
+to 0.30 s, taken off 0.14 to 0.17 s and a top epic's rename 0.20 to 0.21 s (card 2f5349326f11).
+
+Each edit is timed as the cdd server answers a chat's call (*McpHost* ``answer_for_chat``): until it is answered, once the
+Change Log, the markdown file and the graph hold it. The draw.io and whiteboard drawings are drawn after the answer
+(*WritesAfterAnswer*), as ``mcp-fail-loud.md`` says drawings are, so they have no budget here; each spec checks instead that
+they catch up with the edit and that no drawing failed. Timed until its drawings were written too, an added story took
+1.2 to 1.6 s on 2026-12-16, of which the answer 0.2 to 0.25 s; a story's rename 0.34 to 0.38 s to its answer once the
+project's files it searches for links were read once for the whole edit, rather than four times (card c682c9808a5b)."""
 
 import json
 import shutil
@@ -30,6 +37,7 @@ from mamba import before, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME
 from harness.graph.file_lines import long_path
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -83,6 +91,19 @@ _CHANGE_LINE_BUDGET_BYTES = 150_000
 _DRAWINGS_REFRESH_BUDGET_SECONDS = 1.0
 
 
+class _Told(WriteFailuresTold):
+    """What the graph tells a chat of a format that could not write an edit, or a file edited by hand."""
+
+    def __init__(self) -> None:
+        self.said: list[str] = []
+
+    def failed(self, failure: FailedWrite) -> None:
+        self.said.append(failure.said)
+
+    def hand_edit(self, edit: HandEdit) -> None:
+        self.said.append(edit.said)
+
+
 class _StoryMapProject:
     """A throwaway project holding this repository's story map, thin slice and scenarios files, every format of them
     chosen, served by the cdd server's toolsets, its session's graph current."""
@@ -104,15 +125,20 @@ class _StoryMapProject:
             for format in formats:
                 self._server.invoke("fidelity-session-output.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
         ToolCall({}, self.root).session.session_graph.current()
+        self.told = _Told()
+        ToolCall({}, self.root).session.graph.failures_told = self.told
 
     def timed(self, tool: str, **arguments: object) -> tuple[float, str]:
-        """The seconds tool took, called with arguments as a chat calls it, until every format wrote what it did, and its
-        answer as text."""
+        """The seconds tool took to answer, called with arguments as a chat calls it through the cdd server, and its
+        answer as text; then the drawings it draws after its answer are drawn (*WritesAfterAnswer*), untimed, before this
+        returns."""
         log = ToolCall({}, self.root).session.graph.changes
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True))
         started = time.perf_counter()
-        answered = self._server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)))
+        answered = self._host.answer_for_chat(call, None)
+        took = time.perf_counter() - started
         WRITES_AFTER_ANSWER.of(log).write_waiting()
-        return time.perf_counter() - started, str(answered)
+        return took, str(answered)
 
     def refreshed_after_drawings_change(self, old: str, new: str) -> tuple[float, int]:
         """The seconds a refresh took in this process after new was written in place of old in each drawing beside the
@@ -167,12 +193,14 @@ with description("this repository's story map, with every format of it chosen") 
         self.project.timed("epic.new_story", **epic, name="Try A New Story")
         self.project.timed("story.remove", **new)
         self.story_added_took, _ = self.project.timed("epic.new_story", **epic, name="Try A New Story")
+        self.drawn_once_added = [self.project.text_of(path) for path in _MAPS if path.startswith(".context/story-map.") and not path.endswith(".md")]
         self.actor_took, _ = self.project.timed("story.change_actor", **new, actor="Coach")
         self.kind_took, _ = self.project.timed("story.change_kind", **new, kind="system")
         # A story moved before the story above it and back: the first is the warm-up.
         self.project.timed("story.move_before", **new, other={"file": _STORY_MAP, "read_path": story["read_path"]})
         self.moved_took, _ = self.project.timed("story.move_before", file=_STORY_MAP, read_path=story["read_path"], other=new)
         self.story_removed_took, _ = self.project.timed("story.remove", **new)
+        self.drawn_once_removed = [self.project.text_of(path) for path in _MAPS if path.startswith(".context/story-map.") and not path.endswith(".md")]
         # A top epic renamed and named back: the first is the warm-up.
         top = self.project.first("Epic", _STORY_MAP)
         self.project.timed("epic.rename", file=_STORY_MAP, read_path=top["read_path"], name=f"{top['name']} Renamed")
@@ -189,10 +217,20 @@ with description("this repository's story map, with every format of it chosen") 
         self.change_lines = [len(line) for log in self.project.root.glob(f".sessions/**/{CHANGE_LOG_FILE_NAME}") for line in log.read_text(encoding="utf-8").splitlines()]
         self.scenarios = self.project.text_of(step["file"])
         self.validate_took, self.report = self.project.timed("validate.validate", guidance=["stories-story-map"])
+        self.failures_told = list(self.project.told.said)
         self.drawings_took, self.files_read = self.project.refreshed_after_drawings_change(self.story_name, f"{self.story_name} Drawn")
 
     with it("should write the story's name back in the story map's drawing"):
         expect(self.project.text_of(".context/story-map.drawio")).to(contain(self.story_name))
+
+    with it("should draw a story added in the story map's draw.io drawing and whiteboard once it is answered"):
+        expect(all("Try A New Story" in text for text in self.drawn_once_added)).to(equal(True))
+
+    with it("should take a story taken off out of the story map's draw.io drawing and whiteboard once it is answered"):
+        expect(any("Try A New Story" in text for text in self.drawn_once_removed)).to(equal(False))
+
+    with it("should tell no drawing or other format that failed to write an edit"):
+        expect(self.failures_told).to(equal([]))
 
     with it("should read no story file again once the drawings beside its maps change on disk"):
         expect(self.files_read).to(equal(4))
@@ -203,31 +241,31 @@ with description("this repository's story map, with every format of it chosen") 
     with it("should keep each change in the Change Log within its budget"):
         expect(max(self.change_lines)).to(be_below(_CHANGE_LINE_BUDGET_BYTES))
 
-    with it("should rename a story, every format written, within its budget"):
+    with it("should rename a story, answered within its budget"):
         expect(self.story_took).to(be_below(_STORY_RENAME_BUDGET_SECONDS))
 
-    with it("should add a story, every format written, within its budget"):
+    with it("should add a story, answered within its budget"):
         expect(self.story_added_took).to(be_below(_STORY_ADDED_BUDGET_SECONDS))
 
-    with it("should take a story off, every format written, within its budget"):
+    with it("should take a story off, answered within its budget"):
         expect(self.story_removed_took).to(be_below(_STORY_REMOVED_BUDGET_SECONDS))
 
-    with it("should give a story another actor, every format written, within its budget"):
+    with it("should give a story another actor, answered within its budget"):
         expect(self.actor_took).to(be_below(_STORY_ADDED_BUDGET_SECONDS))
 
-    with it("should make a story a system story, every format written, within its budget"):
+    with it("should make a story a system story, answered within its budget"):
         expect(self.kind_took).to(be_below(_STORY_ADDED_BUDGET_SECONDS))
 
-    with it("should move a story among the stories beside it, every format written, within its budget"):
+    with it("should move a story among the stories beside it, answered within its budget"):
         expect(self.moved_took).to(be_below(_STORY_MOVED_BUDGET_SECONDS))
 
-    with it("should rename an epic at the top of the map, every format written, within its budget"):
+    with it("should rename an epic at the top of the map, answered within its budget"):
         expect(self.epic_took).to(be_below(_EPIC_RENAME_BUDGET_SECONDS))
 
-    with it("should rename a step of a scenarios file, every format written, within its budget"):
+    with it("should rename a step of a scenarios file, answered within its budget"):
         expect(self.step_took).to(be_below(_STEP_RENAME_BUDGET_SECONDS))
 
-    with it("should add a step to a scenarios file, every format written, within its budget"):
+    with it("should add a step to a scenarios file, answered within its budget"):
         expect(self.scenarios).to(contain("the second step added is shown"))
         expect(self.added_took).to(be_below(_STEP_ADDED_BUDGET_SECONDS))
 

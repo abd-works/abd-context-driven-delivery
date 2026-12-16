@@ -8,14 +8,19 @@ as its kind or its schema's ``written:`` block says, whatever tool sets that fie
 
 from __future__ import annotations
 
+import os
 import re
+import threading
+from bisect import bisect_left
 from pathlib import Path
+from stat import S_ISREG
 from typing import TYPE_CHECKING, NamedTuple
 
 from harness.annotations.name import Name
 from harness.agent_tools.tool_call import ToolCall
-from harness.graph.file_lines import bytes_at, long_path
+from harness.graph.file_lines import long_path, searched_text
 from harness.graph.graph_sources import GraphSources
+from harness.process.texts_waiting import text_waiting
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -145,9 +150,8 @@ class LinksReaching:
         reads = self._graph.reads
         if not reads.opened_by_names or not nodes:
             return
-        wanted = re.compile(b"|".join(re.escape(each.encode("utf-8")) for each in _link_targets(nodes)), re.IGNORECASE)
-        unread = [file for file in GraphSources(self._graph).files if not reads.has_read(file)]
-        reads.open_files([file for file in unread if _writes(file, wanted)])
+        wanted = _link_targets(nodes)
+        reads.open_files([file for file in GraphSources(self._graph).files if LINK_TARGETS.writes(file, wanted) and not reads.has_read(file)])
 
 
 def kind_writing(holder: Node, relation: str, target: str) -> type[PersistentNode] | None:
@@ -169,10 +173,64 @@ def kind_writing(holder: Node, relation: str, target: str) -> type[PersistentNod
 
 
 def _link_targets(nodes: list[Node]) -> list[str]:
-    """What a link to each of nodes ends with: ``#`` and its path, or ``#`` and the anchor its name starts."""
-    return sorted({target for node in nodes for target in (f"#{node.path})", f"#{Name(node.name).kebab}", f"#{node.name.lower().replace(' ', '-')}")})
+    """What a link to each of nodes ends with after its ``#``, in lower case: its path and the ``)`` that ends the link,
+    or the anchor its name starts."""
+    return sorted({target.lower() for node in nodes for target in (f"{node.path})", Name(node.name).kebab, node.name.lower().replace(" ", "-")) if target})
 
 
-def _writes(file: Path, wanted: re.Pattern[bytes]) -> bool:
-    held = long_path(file)
-    return held.is_file() and wanted.search(bytes_at(file)) is not None
+# What follows each ``#`` of a file's text up to a space or the next ``#``: the target of a link, such as
+# ``story-map.md#sell-books)``, or a word of a comment.
+_AFTER_HASH = re.compile(r"#([^\s#]+)")
+
+
+class LinkTargetsWritten:
+    """What each file of a project writes after each ``#`` (``_AFTER_HASH``), in lower case and sorted, kept for as long
+    as the file keeps its size and the time it last changed: every rename, move or removal of a node looks in each file
+    a graph opened by names has not read for a link to it (``LinksReaching._linking_files_read``), and reading each of
+    those files again for every edit took half of a step's rename in a scenarios file, 0.06 of 0.12 s on this
+    repository's story map and scenarios (card c682c9808a5b). A file the graph waits to write is read as it waits, and
+    kept for no later edit. The process keeps one (``LINK_TARGETS``)."""
+
+    def __init__(self) -> None:
+        self._kept: dict[Path, tuple[tuple[int, int], tuple[str, ...]]] = {}
+        self._guard = threading.Lock()
+
+    def writes(self, file: Path, wanted: list[str]) -> bool:
+        """Whether file writes, after a ``#``, a target that starts with one of wanted, each in lower case; false for a
+        file that is not there."""
+        targets = self._of(file)
+        if not targets:
+            return False
+        for each in wanted:
+            at = bisect_left(targets, each)
+            if at < len(targets) and targets[at].startswith(each):
+                return True
+        return False
+
+    def _of(self, file: Path) -> tuple[str, ...]:
+        try:
+            stat = os.stat(long_path(file))
+        except OSError:
+            return ()
+        if not S_ISREG(stat.st_mode):
+            return ()
+        if text_waiting(file) is not None:
+            return self._read(file)
+        signature = (stat.st_mtime_ns, stat.st_size)
+        with self._guard:
+            kept = self._kept.get(file)
+        if kept is not None and kept[0] == signature:
+            return kept[1]
+        targets = self._read(file)
+        with self._guard:
+            self._kept[file] = (signature, targets)
+        return targets
+
+    @staticmethod
+    def _read(file: Path) -> tuple[str, ...]:
+        """file's targets, its text searched as the edit's other searches of the project's files search it
+        (``searched_text``), so a node edit reads each file from disk once (*SearchedTexts*)."""
+        return tuple(sorted({each.lower() for each in _AFTER_HASH.findall(searched_text(file))}))
+
+
+LINK_TARGETS = LinkTargetsWritten()

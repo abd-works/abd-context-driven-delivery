@@ -26,6 +26,7 @@ from harness.graph.declared_tools import DeclaredTools
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
 from harness.graph.files_of_edit import FilesOfEdit, edit_whole
+from harness.graph.file_lines import SearchedTexts
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.files_of_change import held_back
 from harness.graph.graph_reads import GraphLetGo
@@ -98,7 +99,10 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
             renumbered = _renumbering(node, edit.__name__, handed)
             # One edit in the change log with the links of markdown documents to each heading it rewords (*HeadingLinks*).
-            with edit_whole(node.persisted_on), HeadingLinks(node.persisted_on, node._source_root).led_on():
+            # The project's files it searches for links to what it moves or rewords are read from disk once for the whole
+            # edit (*SearchedTexts*): a story's rename searched every markdown file four times, 0.3 s of 0.55 s on this
+            # repository's story map (card c682c9808a5b).
+            with SearchedTexts(), edit_whole(node.persisted_on), HeadingLinks(node.persisted_on, node._source_root).led_on():
                 if edit.__name__ == _REMOVE:
                     return _with_links_to_removed_taken_out(node, (lambda: _with_links_led_on(renumbered, persisted)) if renumbered else persisted)
                 if edit.__name__ in _MOVES:
