@@ -11,7 +11,7 @@ from pathlib import Path
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
 from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, CopiedObject, ImportedName, ValueRead
-from cdd_guidance.practices.clean_engineering.model.python.python_imports import annotations_of
+from cdd_guidance.practices.clean_engineering.model.python.python_imports import annotations_among
 from cdd_guidance.practices.clean_engineering.model.python.python_locals import PythonLocals, Way
 from cdd_guidance.practices.clean_engineering.model.python.typing_names import TypingNames
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
@@ -236,6 +236,11 @@ class PythonNames(CodeNames):
     def _as_text(self, name: str, files: set[str]) -> set[CodePlace]:
         return self._at_paths(files, name)
 
+    def names_as_code(self, name: str) -> bool:
+        # A name, a member reached through a module, or a type annotation or `__all__` written as text: a string
+        # anywhere else, such as a toolset's name a spec serves, links the file to no class.
+        return bool(self._reads_of(name)) or bool(self._uses(name))
+
     def _uses(self, name: str) -> set[CodePlace]:
         named = {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, ast.Name) and node.id == name}
         written = re.compile(rf"(?<![\w.]){re.escape(name)}(?!\w)")
@@ -269,8 +274,7 @@ class PythonNames(CodeNames):
         a rename asks it of every class name, once to check and again to write (card 70f94bcaf3b0)."""
         assigned = (node for node in self._nodes if isinstance(node, (ast.Assign, ast.AugAssign)))
         listed = [node.value for node in assigned if any(isinstance(each, ast.Name) and each.id == "__all__" for each in getattr(node, "targets", None) or [node.target])]
-        # The syntax tree of the whole file is the first node of the walk.
-        return [node for holder in (*annotations_of(self._nodes[0]), *listed) for node in ast.walk(holder) if isinstance(node, ast.Constant) and isinstance(node.value, str)]
+        return [node for holder in (*annotations_among(self._nodes), *listed) for node in ast.walk(holder) if isinstance(node, ast.Constant) and isinstance(node.value, str)]
 
     def _in_text(self, text: ast.Constant, written: re.Pattern) -> Iterator[CodePlace]:
         first, last = self._at(text.lineno, text.col_offset), self._at(text.end_lineno, text.end_col_offset)

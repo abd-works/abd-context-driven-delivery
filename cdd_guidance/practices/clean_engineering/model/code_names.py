@@ -101,6 +101,11 @@ class CodeNames:
         """The code of one line, without its comments."""
         return self._code_lines[line - 1]
 
+    def names_as_code(self, name: str) -> bool:
+        """Whether the code writes name as a word of its own outside its comments and what its strings say, where a
+        read of the file may link it to a class of that name."""
+        return name in self._code and re.search(rf"(?<![\w$]){re.escape(name)}(?![\w$])", self._code) is not None
+
     ## what a rename asks
 
     def members_named(self, name: str) -> set[CodePlace]:

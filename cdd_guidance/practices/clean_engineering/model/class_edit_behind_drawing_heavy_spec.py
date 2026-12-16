@@ -36,6 +36,7 @@ _SESSION_FILE = f".sessions/{_SESSION}/session.json"
 _MODEL = "tools/.context/tools-model.md"
 _DRAWING = "tools/.context/tools-model.drawio"
 _ECHO = "tools/echo/echo"
+_CLEAN_ENGINEERING = "clean_engineering"
 # The class the drawing draws the most arrows to and from, 23 of them.
 _QUEUE = "tools/prompt-queue/queue"
 _CHAT_QUEUE = "tools/prompt-queue/chat-queue"
@@ -110,6 +111,12 @@ class _BehindProject:
         drawing.write_text(text, encoding="utf-8")
         return len(arrows)
 
+    def opened(self, read_path: str) -> None:
+        """Have the session's graph read the files the class at read_path is written in, as the calls a chat made before
+        it renames the class have: the first read of a file is left out of the budget for an edit's answer
+        (`mcp-fail-loud.md`), and read in the first rename it took 1.0 s of it (card 70f94bcaf3b0)."""
+        ToolCall({}, self.root).session.graph.reads.open_path(_CLEAN_ENGINEERING, read_path)
+
     def answered_in(self, tool: str, **arguments: object) -> float:
         """The seconds tool took to answer, called with arguments as a chat calls it; the writes after its answer are
         not waited for. It is answered through the host, as a chat's call is (``McpHost.answer_for_chat``), so the call
@@ -136,6 +143,7 @@ class _BehindProject:
 with description("a class of a model document whose drawing is several arrows behind it, edited by its node tools") as self:
     with before.all:
         self.project = _BehindProject()
+        self.project.opened(_QUEUE)
         self.first_rename_took = self.project.answered_in("ooad-class.rename", file=_MODEL, read_path=_QUEUE, name="ChatQueue")
         self.added_meanwhile_took = self.project.answered_in("ooad-class.new_class_after", file=_MODEL, read_path=_ECHO, name="AddedWhileDrawing", description="AddedWhileDrawing, added while the drawing caught up.")
         self.project.written_everywhere()

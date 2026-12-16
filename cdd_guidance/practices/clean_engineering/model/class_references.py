@@ -552,9 +552,11 @@ class ClassReferences:
 
     def _unimported_read(self, name: str) -> None:
         """Have a graph opened by names read each file whose code names the class called name and imports nothing of
-        that name, since only the graph's links say whether it means this class."""
-        is_named = _naming(name)
-        self.read(path for path in self._unread_where(is_named) if not _called(self.imports_in(path), name) and is_named(self.names_in(path).code))
+        that name, since only the graph's links say whether it means this class. A file that writes the name only in its
+        comments or strings is left unread: a read links it to no class, and the rename leaves those words as they are.
+        Reading them took 0.4 s of a rename's check, and 1.0 s more once the rename's own imports were written and the
+        name stood only in strings (card 70f94bcaf3b0)."""
+        self.read(path for path in self._unread_where(_naming(name)) if not _called(self.imports_in(path), name) and self.names_in(path).names_as_code(name))
 
     def declaring_files_read(self, folder: str) -> None:
         """Have a graph opened by names read each code file under folder, by its path from the project, whose text
