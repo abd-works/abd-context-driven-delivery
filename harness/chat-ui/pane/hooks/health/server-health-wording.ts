@@ -74,6 +74,15 @@ export function partsOf(health: ServerHealthJson, opening: AppOpeningJson): Part
   ]
 }
 
+// The opening as the latest health report has it: once the report lists the app with no old server left on its port, as
+// after the person stops that process, the opening says nothing of one. A report not yet read, or not listing the app,
+// leaves it as app.open answered.
+export function openingAsReported(opening: AppOpeningJson, report: object | null): AppOpeningJson {
+  if (!opening.leftRunning || !report) return opening
+  const app = new ServerHealthClient(report as ServerHealthData).appLabelled(opening.label)
+  return app && !app.left_running ? { ...opening, leftRunning: null } : opening
+}
+
 // Opening the Story UI., or what failed and how to fix it, once a person pressed an app; once it opened, that it may be
 // out of date when app.open left an old server on its port whose folder it could not read (leftRunning); nothing otherwise.
 export function appLineOf({ label, state, error, leftRunning }: AppOpeningJson): string {

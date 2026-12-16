@@ -46,8 +46,9 @@ type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) 
 type Engine = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
 
 /** A chat whose health panel shows the Story UI, whose cdd server answers its nth app.open with reply(n), and whose
- * browser pane hands the page to Claude to open. Answers how many app.open calls were made and the opening stored. */
-function chatWith(on: TestOn, reply: (n: number) => unknown) {
+ * browser pane hands the page to Claude to open. With report, the server answers its health report with it; without,
+ * the report goes unanswered. Answers how many app.open calls were made and the opening stored. */
+function chatWith(on: TestOn, reply: (n: number) => unknown, report?: object) {
   let opens = 0
   const stored: Record<string, { value: unknown; version: number }> = { 'cdd-board:serverHealth': { value: HEALTH, version: 1 } }
   const keyOf = (e: unknown) => {
@@ -59,6 +60,7 @@ function chatWith(on: TestOn, reply: (n: number) => unknown) {
   on('mcp.call', (_, e) => {
     const { server, tool } = e as { server: string; tool: string }
     if (server === 'Claude_Browser') return { deny: AUTO_MODE_REASON }
+    if (tool === 'server-health.report' && report) return { value: { content: [{ type: 'text', text: JSON.stringify(report) }], isError: false } }
     if (tool !== 'app.open') return { deny: 'no MCP server cdd' }
     opens += 1
     return { value: reply(opens) }
@@ -125,4 +127,18 @@ test('an app opened with no old server left on its port says nothing of one', as
   chatWith(on, () => STORY_UI_REPLY)
 
   expect(await shownOncePressed($, /held by process/)).toBe(false)
+})
+
+// The person stopped the old process by hand: the next health report lists the app with no left_running, and the bar
+// stops saying it may be out of date (review of card 144c4a840cd1).
+test('an app whose next health report names no old server left on its port no longer says it may be out of date', async ($, on) => {
+  chatWith(on, () => STORY_UI_LEFT_REPLY, { apps: [STORY_UI] })
+
+  expect(await shownOncePressed($, /held by process/)).toBe(false)
+})
+
+test('an app whose next health report still names the old server left on its port still says it may be out of date', async ($, on) => {
+  chatWith(on, () => STORY_UI_LEFT_REPLY, { apps: [{ ...STORY_UI, left_running: LEFT_RUNNING }] })
+
+  expect(await shownOncePressed($, /held by process 7777/)).toBe(true)
 })

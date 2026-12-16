@@ -1,5 +1,5 @@
 import type { AppOpeningJson, HealthViewJson, InstallJson, ServerHealthJson } from '../../types'
-import { appLineOf, colourOf, detailsOf, headlineOf, installLineOf, outOfStepOf, partsOf, tooltipOf, type Part } from './server-health-wording'
+import { appLineOf, colourOf, detailsOf, headlineOf, installLineOf, openingAsReported, outOfStepOf, partsOf, tooltipOf, type Part } from './server-health-wording'
 import type { EngineInterface } from 'claude-code'
 
 import { BRAND } from '../shared/brand'
@@ -122,7 +122,8 @@ function ExpandedView(elements: ElementTable, band: Band) {
   const { Box } = elements
   const { health, view, install } = band
   const look = LOOKS[health.connection]
-  if (health.connection === 'connected' && !outOfStepOf(health) && !installLineOf(install) && !appLineOf(band.opening)) return null
+  const opening = openingAsReported(band.opening, health.report)
+  if (health.connection === 'connected' && !outOfStepOf(health) && !installLineOf(install) && !appLineOf(opening)) return null
   return (
     <Box
       key="card-health"
@@ -133,7 +134,7 @@ function ExpandedView(elements: ElementTable, band: Band) {
     >
       {HeadlineView(elements, health)}
       {InstallLineView(elements, install)}
-      {AppLineView(elements, band.opening)}
+      {AppLineView(elements, opening)}
       {view.areDetailsOpen && health.connection !== 'connected' ? DetailsView(elements, health, install) : null}
       {ButtonsView(elements, band)}
     </Box>

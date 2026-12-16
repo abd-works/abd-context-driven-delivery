@@ -22,18 +22,13 @@ const appOpening = atom({ plugin: 'cdd-board', key: 'appOpening' } as const, { l
 
 export class AppNotOpened extends Error {}
 
-// The app as app.open answers it. left_running is a field of App's data (harness/apps/app.py App.left_running); the
-// generated AppData carries it from the next install that writes the language adapters again, and this type then adds
-// nothing.
-type OpenedApp = AppData & { left_running?: string | null }
-
 export function currentAppOpening($: EngineInterface) {
   return read($, appOpening)
 }
 
 // The app labelled label, ready: installed, running, and answering at its url; its server started by this chat when
 // nothing answered.
-export async function openApp($: EngineInterface, label: string): Promise<OpenedApp> {
+export async function openApp($: EngineInterface, label: string): Promise<AppData> {
   const app = await installedApp($, label)
   if (app.status === 'running') return app
   const server = startServer($, app.server)
@@ -48,10 +43,10 @@ export async function openApp($: EngineInterface, label: string): Promise<Opened
 // finish.
 const STILL_RUNNING_CALLS = 90
 
-async function installedApp($: EngineInterface, label: string): Promise<OpenedApp> {
+async function installedApp($: EngineInterface, label: string): Promise<AppData> {
   for (let call = 0; call < STILL_RUNNING_CALLS; call += 1) {
     const text = await openedText($, label)
-    if (text !== null) return JSON.parse(text) as OpenedApp
+    if (text !== null) return JSON.parse(text) as AppData
   }
   throw new AppNotOpened(`The ${label} is still installing after fifteen minutes; press it again to wait for that install.`)
 }
