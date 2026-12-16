@@ -126,7 +126,7 @@ export class GuidancePanel {
   }
 
   private async openPanes(kinds: string[]): Promise<void> {
-    await this.attempt('Reading the panes', async () => this.showPanes((await this.layout.show())?.panes ?? []));
+    await this.readPanes();
     for (const pane of (this.shownPanes ?? []).filter(({ kind, is_on }) => kinds.includes(kind) && !is_on)) await this.turnPaneOn(pane.kind, true);
   }
 
@@ -159,9 +159,11 @@ export class GuidancePanel {
   }
 
   // A format group is chosen alone, in place of the others, while a pane other than the File Explorer is the parent:
-  // only the File Explorer takes several formats at once (the person, 2026-12-07).
+  // only the File Explorer takes several formats at once (the person, 2026-12-07). The panes are read first, so a parent
+  // chosen in another window or by a chat counts.
   async toggleGuidance(part: SelectionPart, name: string): Promise<void> {
     const generation = this.generation;
+    if (part === 'format') await this.readPanes();
     const pressed = () => (part === 'format' ? this.sessionClient().toggleGuidance(part, name, this.choosesOneFormat) : this.sessionClient().toggleGuidance(part, name));
     await this.attempt(`Changing the ${part} ${name}`, async () => this.accept(await pressed(), generation));
   }
@@ -170,6 +172,13 @@ export class GuidancePanel {
   private get choosesOneFormat(): boolean {
     const parent = this.shownPanes?.find((pane) => pane.is_parent);
     return parent !== undefined && parent.kind !== 'file-explorer';
+  }
+
+  // Makes the pane of kind the parent the other panes follow, or a parent no longer, for every checkout of the repository;
+  // the panes are read again, since the pane that was the parent is one no longer.
+  async makePaneParent(kind: string, isParent: boolean): Promise<void> {
+    const isMade = await this.attempt(`Making the ${kind} pane ${isParent ? 'the parent' : 'a parent no longer'}`, async () => void (await PaneClientGenerated.named(this.api, kind).makeParent(isParent)));
+    if (isMade) await this.readPanes();
   }
 
   // Turns the pane of kind on or off, for every checkout of the repository.
@@ -226,6 +235,11 @@ export class GuidancePanel {
     void this.readPatterns();
     void this.follow(this.generation);
     this.changed();
+  }
+
+  // The panes as the layout holds them now, each on or off and which is the parent.
+  private async readPanes(): Promise<boolean> {
+    return this.attempt('Reading the panes', async () => this.showPanes((await this.layout.show())?.panes ?? []));
   }
 
   private showPanes(panes: PaneData[]): void {

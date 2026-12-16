@@ -112,6 +112,12 @@ class GuidancePageServer {
     if (path.startsWith('/windows/')) return { is_on: true, parent: '', version: 0, windows: [] };
     const pane = /^\/pane\/(.+)\/turn-on$/.exec(path);
     if (pane) return this.panes.find(({ kind }) => kind === pane[1]) && { ...this.panes.find(({ kind }) => kind === pane[1]), is_on: body.is_on };
+    // One pane is the parent at most: making one the parent makes the one before a child (PaneLayout.lead_with).
+    const parent = /^\/pane\/(.+)\/make-parent$/.exec(path);
+    if (parent) {
+      this.panes = this.panes.map((each) => ({ ...each, is_parent: each.kind === parent[1] ? Boolean(body.is_parent) : body.is_parent ? false : each.is_parent }));
+      return this.panes.find(({ kind }) => kind === parent[1]);
+    }
     const name = /^\/session\/(.+)\/(.+)$/.exec(path);
     if (name?.[2] === 'guidance-selection') return this.selections[name[1]];
     if (name?.[2] === 'toggle-guidance') {
@@ -637,5 +643,44 @@ describe('the guidance panel choosing formats', () => {
     server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
     await pressCode();
     expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]);
+  });
+
+  it('should choose a format alone once Parent is pressed on the Knowledge Graph pane', async () => {
+    await openPage();
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Knowledge Graph' })).findByRole('button', { name: 'Make Knowledge Graph the parent' }));
+    await userEvent.click(await within(panel()).findByTitle(/^code:/));
+    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]));
+  });
+
+  it('should choose a format alone once another window made the Knowledge Graph app the parent', async () => {
+    await openPage();
+    await screen.findByRole('region', { name: 'Knowledge Graph' });
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
+    await userEvent.click(await within(panel()).findByTitle(/^code:/));
+    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]));
+  });
+});
+
+describe('the panes choosing their parent', () => {
+  const parentSwitches = () => screen.getAllByRole('button', { name: /^Make .* the parent$/ }).map((button) => [button.getAttribute('aria-label'), button.getAttribute('aria-pressed')]);
+
+  it("should show on each pane's title that no pane is the parent", async () => {
+    await openPage();
+    await screen.findByRole('region', { name: 'Knowledge Graph' });
+    expect(parentSwitches()).toEqual(['Knowledge Graph', 'File Explorer', 'Content Viewer', 'Node Editor'].map((title) => [`Make ${title} the parent`, 'false']));
+  });
+
+  it("should show on the Knowledge Graph pane's title that it is the parent once Parent is pressed there", async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'file-explorer' }));
+    await openPage();
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Knowledge Graph' })).findByRole('button', { name: 'Make Knowledge Graph the parent' }));
+    await waitFor(() => expect(parentSwitches().filter(([, pressed]) => pressed === 'true')).toEqual([['Make Knowledge Graph the parent', 'true']]));
+  });
+
+  it('should ask the session to make the Knowledge Graph a parent no longer when its pressed Parent is pressed again', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
+    await openPage();
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Knowledge Graph' })).findByRole('button', { name: 'Make Knowledge Graph the parent' }));
+    await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/make-parent')).map(({ path, body }) => [path, body])).toEqual([['/pane/knowledge-graph/make-parent', { is_parent: false }]]));
   });
 });

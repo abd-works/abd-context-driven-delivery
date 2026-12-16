@@ -67,6 +67,10 @@
 .pane:last-child { border-right: 0; }
 .pane-head { display: flex; align-items: center; justify-content: space-between; padding: 2px var(--space-md); background: var(--raised); border-bottom: 1px solid var(--border); }
 .pane-title { font-size: var(--text-sm); font-weight: 600; }
+.pane-head .pane-title { margin-right: auto; }
+.pane-parent { font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 3px; cursor: pointer; padding: 0 var(--space-2xs); margin-right: var(--space-2xs); }
+.pane-parent:hover { color: var(--text); }
+.pane-parent.is-parent { color: var(--text); border-color: var(--select); font-weight: 600; }
 .pane-off { font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 0 var(--space-2xs); }
 .pane-off:hover { color: var(--text); }
 .pane-ui { min-height: 0; min-width: 0; overflow: hidden; }

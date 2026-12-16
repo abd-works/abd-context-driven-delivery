@@ -47,7 +47,7 @@ export function GuidancePage() {
     <div className="guidance-page">
       <GuidancePanelView panel={panel} rightPanel={rightPanel} />
       <div className="guidance-page-body">
-        <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+        <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
         <RightPanelView panel={rightPanel} files={shownFiles} />
       </div>
       <FailureToasts failures={failures} />
