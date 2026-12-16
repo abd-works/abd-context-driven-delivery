@@ -203,10 +203,10 @@ with description("a move whose target is an area, at the place the panel names i
         expect(self.refused[0]).to(equal("move_before on Sell Books refused: Story Map is the top of the map, not an epic: drop it on an epic"))
 
     with it("should refuse moving a sub-epic under the Story Map, saying it is the top of the map and where to drop it"):
-        expect(self.refused[1]).to(equal("Story Map is the top of the map, not an epic: drop it on an epic"))
+        expect(self.refused[1]).to(equal("move_under on Fill Cart refused: Story Map is the top of the map, not an epic: drop it on an epic"))
 
     with it("should refuse moving a story under the Story Map, saying it is the top of the map and where to drop it"):
-        expect(self.refused[2]).to(equal("Story Map is the top of the map, not an epic: drop it on an epic"))
+        expect(self.refused[2]).to(equal("move_under on Empty Cart refused: Story Map is the top of the map, not an epic: drop it on an epic"))
 
     with it("should leave the story map as it was"):
         expect(self.shop.text(MAP)).to(equal(self.map_before))

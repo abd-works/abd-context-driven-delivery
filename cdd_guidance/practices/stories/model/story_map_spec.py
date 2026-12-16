@@ -33,6 +33,7 @@ from cdd_guidance.practices.stories.model.story_map import (
     StoryType,
     Epic,
     actors_in,
+    kind_said,
 )
 
 
@@ -1093,3 +1094,14 @@ with description("a Story"):
             story = Story("Place Order")
             story.actors = ["Customer", "Clerk"]
             expect(actors_in(story.actor)).to(equal(story.actors))
+
+
+with description("a story node's kind, as a refusal says it"):
+    with it("should say a kind of one word in lower case, with its article"):
+        expect([kind_said("Epic"), kind_said("Story")]).to(equal(["an epic", "a story"]))
+
+    with it("should say a kind of several words as a person says each word"):
+        expect([kind_said("ScenarioOutline"), kind_said("SharedExample"), kind_said("StoryMap")]).to(equal(["a scenario outline", "a shared example", "a story map"]))
+
+    with it("should say a sub-epic and the base of every story node as the map names them"):
+        expect([kind_said("SubEpic"), kind_said("StoryNode")]).to(equal(["a sub-epic", "a node"]))

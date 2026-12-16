@@ -212,13 +212,13 @@ def _given_in(line: str, owner: "StoryNode", operation: str = "new_background") 
 
 
 # The kinds of story node said in plain words where their class name is not one.
-_KINDS_SAID = {"StoryNode": "node", "SubEpic": "sub-epic", "StoryMap": "story map"}
+_KINDS_SAID = {"StoryNode": "node", "SubEpic": "sub-epic"}
 
 
 def kind_said(kind: str) -> str:
-    """kind, a story node's type such as ``Epic`` or ``SubEpic``, as a person says one of them: ``an epic``, ``a
-    sub-epic``."""
-    words = _KINDS_SAID.get(kind, kind.lower())
+    """kind, a story node's type such as ``Epic``, ``SubEpic`` or ``ScenarioOutline``, as a person says one of them,
+    each word of its name apart: ``an epic``, ``a sub-epic``, ``a scenario outline``."""
+    words = _KINDS_SAID.get(kind) or " ".join(Name(kind).words)
     return f"{'an' if words[0] in 'aeiou' else 'a'} {words}"
 
 
@@ -711,10 +711,13 @@ class StoryNode(PersistentNode, ABC):
         other node yet."""
         return []
 
-    def moved_to_end_of(self, parent: "Epic") -> "StoryMap":
+    def moved_to_end_of(self, parent: "StoryNode") -> "StoryMap":
         """Move this epic or story to be the last of its kind under parent, its ``move_under`` tool; save the map and
-        return it. Refused (*StoryMapEditRefused*) when parent is no epic, or is under it."""
+        return it. Refused (*StoryMapEditRefused*), with the edit and this node named as a move before another kind is,
+        when parent is no epic, such as the top of the map the Knowledge Graph shows as the Story Map, or is under it."""
         holder = self.story_map.part_with(parent.read_path)
+        if isinstance(holder, StoryMap):
+            raise StoryMapEditRefused(self, "move_under", _missing("", "Epic"))
         if not isinstance(holder, Epic):
             raise StoryMapEditRefused(self, "move_under", f"{holder.name} is {kind_said(holder.semantic_type())}, not an epic or a sub-epic: drop it on an epic or a sub-epic")
         if self._holds(holder):
@@ -3782,7 +3785,7 @@ class Story(Grounded):
     @mcp
     @agent_tool
     @persisted
-    def move_under(self, parent: "Epic") -> "StoryMap":
+    def move_under(self, parent: "StoryNode") -> "StoryMap":
         """Move this story, with its scenarios and its story tests, to be the last story of parent, an epic or sub-epic
         of the same story map that need hold no stories yet; save the map and return it. Its story files move to the
         folder its new path names, and a file it shares with the stories it leaves gives up its section and its block to
@@ -4272,7 +4275,7 @@ class Epic(CodeHeld):
     @mcp
     @agent_tool
     @persisted
-    def move_under(self, parent: "Epic") -> "StoryMap":
+    def move_under(self, parent: "StoryNode") -> "StoryMap":
         """Move this epic or sub-epic, with every node under it, to be the last sub-epic of parent, an epic or sub-epic
         of the same story map that need hold no sub-epics yet; save the map and return it. A parent under this epic is
         refused with StoryMapEditRefused. Each link from another practice's file to a path the move changed is rewritten
