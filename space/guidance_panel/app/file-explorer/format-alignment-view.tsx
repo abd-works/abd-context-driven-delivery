@@ -4,11 +4,13 @@ import { FormatAlignmentClientGenerated, type AlignedFileData, type AlignmentFai
 
 import type { FilesPage } from '../shared/files/files-page'
 import { FormatAlignment } from './format-alignment'
+import { PaneActions } from '@panes-app/pane-actions'
 import './format-alignment.css'
 
 const STEP_LABELS = { idle: 'Diagnose', diagnosing: 'Diagnosing…', diagnosed: 'Diagnose again', aligning: 'Diagnose again', aligned: 'Diagnose again' } as const
 
-// Diagnose and Align under the page's head: Diagnose goes through the session's selected stages, practices and chosen
+// Diagnose and Align in the pane's header, beside its title (the person, 2026-12-16: "Diagnose top panel action!"),
+// with what they found under the page's head: Diagnose goes through the session's selected stages, practices and chosen
 // formats and its graph, and lists each gap in the session's words; Align renders the files a render brings in step.
 // A gap a render does not close, and each failure an alignment met, carries Fix, which puts it on the band of failures
 // above, whose own Fix sends it to the chat.
@@ -18,6 +20,7 @@ export function FormatAlignmentView({ page }: { page: FilesPage }) {
   const isShown = state.step !== 'idle' && state.step !== 'diagnosing'
   return (
     <section className="format-alignment" aria-label="Diagnose and align formats">
+      <PaneActions>
       <div className="format-alignment-bar">
         <button type="button" className="format-alignment-button" disabled={formats.isBusy} title="Goes through the selected stages, practices and chosen formats and the session's graph, and lists each gap between the formats" onClick={() => void formats.diagnose()}>
           {STEP_LABELS[state.step]}
@@ -34,6 +37,7 @@ export function FormatAlignmentView({ page }: { page: FilesPage }) {
           </button>
         ) : null}
       </div>
+      </PaneActions>
       {state.problem ? <p className="format-alignment-problem" role="alert">{state.problem}</p> : null}
       {state.aligned.length ? <AlignedFilesView aligned={state.aligned} /> : null}
       {state.failures.length ? <AlignmentFailuresView formats={formats} failures={state.failures} /> : null}

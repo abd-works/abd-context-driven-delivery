@@ -8,6 +8,8 @@ import '../shared/files/files.css'
 import './content-viewer.css'
 import { SCROLLING_PANE } from './file-source-view'
 import { FilePanesView } from './open-files-view'
+import { WindowSyncBar } from '../shared/sync/WindowSyncBar'
+import { PaneActions } from '@panes-app/pane-actions'
 import { ChordPresses } from './chord-presses'
 import { toggleEveryCallout } from './rendered-callouts'
 
@@ -29,6 +31,9 @@ export function ContentViewerPane({ page, tellsFailures }: { page: FilesPage; te
   return (
     // It takes focus, so the arrow keys, Page Up and Page Down scroll it once pressed in, as a page does.
     <div className={`files-ui content-viewer ${SCROLLING_PANE}`} tabIndex={0} onKeyDown={onKeyDown}>
+      <PaneActions>
+        <WindowSyncBar sync={page.viewerSync} />
+      </PaneActions>
       {tellsFailures ? <FilesNoticesView page={page} /> : null}
       <OpenPathView page={page} />
       <FilePanesView page={page} />

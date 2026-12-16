@@ -900,7 +900,7 @@ The *PanesView* lays the panes that are on out under the panel, left to right in
 
 ## PaneView
 
-The *PaneView* draws one pane: a title with its name, ◆ Parent, which makes it the parent, the sync switch, which makes it follow the parent, ⧉ Stack, ◀ ▶ to move it and ✕ to turn it off; dragging the title moves it before another pane, and dropping it on another stacks it there. Below the title is the view of its UI, from that UI's folder of the master app, drawn in the same page and never in a frame; told that the Session changed, that view reads again what it shows.
+The *PaneView* draws one pane the same way as every other: an orange line along the top of the whole pane, then a header with its name, the pane's own actions beside it, its Parent, Child and Off toggle first, and ✕ to turn it off; ⧉ Stack and ◀ ▶ move it, dragging the title moves it before another pane, and dropping it on another stacks it there. The UI it shows puts its actions there through *PaneActions*, such as Force reload in the Knowledge Graph, Diagnose in the File Explorer and the comment actions in the Content Viewer, so they stay in view however far the UI scrolls and no UI draws a second header or toggle in its body (the person, 2026-12-16: "belongs in top of panel and all panels should have this"). Choosing Parent on the toggle also makes the pane the parent of the layout, and Child or Off makes it a parent no longer, which the guidance panel's formats read. Below the header is the view of its UI, from that UI's folder of the master app, drawn in the same page and never in a frame; told that the Session changed, that view reads again what it shows.
 
 + PaneView(pane: PaneClientGenerated)
 ------

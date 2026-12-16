@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KnowledgeGraphPane } from './KnowledgeGraphPane';
 import { ContentViewerPane } from '../content-viewer/content-viewer-pane';
 import { NodeEditorPane } from '../node-editor/node-editor-pane';
+import { PaneView } from '@panes-app/pane-view';
 import { pageApi } from '../page-api';
 import { NO_CHAT_CHOSEN } from '../shared/files/fix-sending';
 import { FilesPage } from '../shared/files/files-page';
@@ -32,7 +33,7 @@ function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{
     <>
       <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} session={files.session} paths={paths} />
       <ContentViewerPane page={files} tellsFailures />
-      <NodeEditorPane nodes={files.nodes} />
+      <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />
     </>
   );
 }
@@ -1094,6 +1095,20 @@ it('should show each load step while the graph is loading', async () => {
 
 // The person, 2026-12-16, on the log filling the top of the pane above the stories tree: "can we put the display log
 // below the graph?"
+// The pane's own actions sit in its header beside its title, as every pane's do (the person, 2026-12-16: "KG looks
+// weird next to the other: force reload top"), and its body holds the tree alone.
+it("should draw Force reload and its window's one toggle in its pane's header, none in its body", async () => {
+  render(
+    <PaneView pane={{ kind: 'knowledge-graph', title: 'Knowledge Graph', is_in_app: true, is_on: true, is_parent: false }} onMakeParent={() => undefined} onTurnOff={() => undefined}>
+      <PanesOfPage />
+    </PaneView>,
+  );
+  const head = document.querySelector<HTMLElement>('.pane-head')!;
+  await waitFor(() => within(head).getByRole('radiogroup'));
+  const body = document.querySelector<HTMLElement>('.pane-ui')!;
+  expect([within(head).queryByRole('button', { name: 'Force reload' }) !== null, within(body).queryByRole('button', { name: 'Force reload' }), body.querySelectorAll('[role=radiogroup]').length]).toEqual([true, null, 0]);
+});
+
 it('should show the load steps under the tree while the graph is read again, the tree staying at the top', async () => {
   let treesAsked = 0;
   let release: (value: unknown) => void = () => undefined;

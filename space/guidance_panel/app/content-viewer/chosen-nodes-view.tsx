@@ -17,7 +17,7 @@ import type { SourceCallout } from '../shared/source/source-callouts'
 import type { RenderedForm } from './file-rendering'
 import { WrapToggleView, useWrap } from './file-source-view'
 import { RenderedPageView, RenderedToggleView } from './file-view'
-import { CommentToolbarView, OpenFilesBarView, wrapFailed } from './open-files-bars'
+import { OpenFilesBarView, PaneCommentsView, wrapFailed } from './open-files-bars'
 import { useSourceComments } from './source-comments'
 
 // The nodes chosen, one part each in the order they were chosen: the node's file, its rules, and its own lines.
@@ -27,7 +27,7 @@ export function ChosenNodesView({ page }: { page: FilesPage }) {
   const isSeveral = nodes.length > 1
   return (
     <section className="open-file" aria-label="Chosen nodes">
-      <CommentToolbarView page={page} comments={[...files.values()].flatMap(file => file.comments)} />
+      <PaneCommentsView page={page} comments={[...files.values()].flatMap(file => file.comments)} />
       {isSeveral ? <OpenFilesBarView page={page} /> : null}
       {nodes.map(node => (
         <NodePartView key={partKeyOf(node)} page={page} node={node} isOneOfSeveral={isSeveral} />

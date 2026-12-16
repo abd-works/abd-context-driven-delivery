@@ -75,14 +75,18 @@
 
 .panes { display: flex; min-height: 0; min-width: 0; }
 .panes-none { margin: auto; color: var(--muted); }
-.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); flex: 1 1 0; min-width: 0; border-right: 1px solid var(--border); }
+/* Every pane looks the same: one orange line along the top of the whole pane, its title with its own actions beside
+   it in the header, and its UI under it (the person, 2026-12-16: "all panels should have this"). */
+.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); flex: 1 1 0; min-width: 0; border-top: 2px solid var(--accent); border-right: 1px solid var(--border); }
 .pane:last-child { border-right: 0; }
 .pane-head { display: flex; align-items: center; justify-content: space-between; padding: 2px var(--space-md); background: var(--raised); border-bottom: 1px solid var(--border); }
 .pane-title { font-size: var(--text-sm); font-weight: 600; }
-.pane-head .pane-title { margin-right: auto; }
-.pane-parent { font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 3px; cursor: pointer; padding: 0 var(--space-2xs); margin-right: var(--space-2xs); }
-.pane-parent:hover { color: var(--text); }
-.pane-parent.is-parent { color: var(--text); border-color: var(--select); font-weight: 600; }
+.pane-head { gap: var(--space-xs); }
+.pane-head .pane-title { margin-right: auto; white-space: nowrap; }
+.pane-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2xs) var(--space-xs); min-width: 0; font-size: var(--text-xs); }
+.pane-actions:empty { display: none; }
+.pane-actions .btn-refresh { padding: 0 var(--space-xs); }
+.pane-actions .comment-toolbar { margin: 0; }
 .pane-off { font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 0 var(--space-2xs); }
 .pane-off:hover { color: var(--text); }
 .pane-ui { min-height: 0; min-width: 0; overflow: hidden; }

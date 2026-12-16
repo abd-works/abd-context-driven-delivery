@@ -11,6 +11,7 @@ import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
+import { PaneActions } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
 
 // The Knowledge Graph pane: the graph of the session open in the page as a tree, whose entries offer Edit, which shows
@@ -35,8 +36,10 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
-        <SiteNav canReload={!status.loading} onReload={() => void graph.load()} />
-        <WindowSyncBar sync={sync} />
+        <PaneActions>
+          <WindowSyncBar sync={sync} />
+          <SiteNav canReload={!status.loading} onReload={() => void graph.load()} />
+        </PaneActions>
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes), edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync) }} />

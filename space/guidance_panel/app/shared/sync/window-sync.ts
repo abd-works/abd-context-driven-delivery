@@ -2,7 +2,7 @@ import type { CddApi } from '@cdd/cdd-shared';
 import { WindowsClientGenerated, type WindowMessageData, type WindowsData } from '@cdd/harness/windows/windows';
 
 // The kinds of UI that open as windows of their own and follow each other.
-const WINDOW_KINDS = ['file-explorer', 'content-viewer', 'knowledge-graph', 'practice-explorer'] as const;
+const WINDOW_KINDS = ['file-explorer', 'content-viewer', 'knowledge-graph', 'node-editor', 'practice-explorer'] as const;
 export type WindowKind = (typeof WINDOW_KINDS)[number];
 
 // How a window is synchronized with the others (harness/windows): the parent drives them, a child follows the parent,
@@ -63,6 +63,12 @@ export class WindowSync {
   // How this window is synchronized, as the hub last answered; null until the hub lists it.
   get sync(): WindowSyncChoice | null {
     return this.syncOf(this.id);
+  }
+
+  // Whether a person turned this window off, so it neither drives nor follows: a Content Viewer or Node Editor off keeps
+  // what it shows.
+  get isOff(): boolean {
+    return this.sync === 'off';
   }
 
   // Whether the pane or window called window drives the others, such as the Content Viewer beside it in this page:

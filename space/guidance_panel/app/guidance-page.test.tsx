@@ -11,14 +11,31 @@ import { NO_CHAT_CONNECTED } from '@session-app/fix-sending-view';
 // The Knowledge Graph's own page is proven in knowledge-graph-pane.test.tsx; here it says what the page gives it, and
 // stops drawing once told to.
 const graph = vi.hoisted(() => ({ fails: false, made: 0 }));
+// One pane header context for every load of the page, so the Knowledge Graph's stand-in, made once, puts its actions
+// in the header of the page each test loads anew.
+vi.mock('@panes-app/pane-actions', async (original) => await original());
+// Its header holds what the real pane puts there (knowledge-graph-pane.test.tsx): its window's toggle and Force reload.
 vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
-  const { useState } = await import('react');
+  const { useEffect, useState } = await import('react');
+  const { PaneActions } = await import('@panes-app/pane-actions');
+  const { WindowSyncBar } = await import('./shared/sync/WindowSyncBar');
+  const { SiteNav } = await import('./knowledge-graph/SiteNav');
+  const { sync } = await import('./knowledge-graph/graph/graph-page');
   return {
     KnowledgeGraphPane: ({ practicesOn, nodeFilter, rulesShownOf, paths }: { practicesOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: unknown) => unknown[]; paths: string[] }) => {
       const [made] = useState(() => (graph.made += 1));
+      useEffect(() => sync.start(), []);
       if (graph.fails) throw new Error('the tree has no root');
       const project = new URL(window.location.href).searchParams.get('project');
-      return <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(rulesShownOf(STORY_WITH_RULE).length)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>;
+      return (
+        <>
+          <PaneActions>
+            <WindowSyncBar sync={sync} />
+            <SiteNav canReload onReload={() => undefined} />
+          </PaneActions>
+          <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(rulesShownOf(STORY_WITH_RULE).length)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>
+        </>
+      );
     },
   };
 });
@@ -89,6 +106,9 @@ class GuidancePageServer {
   // The checkout each call named, beside its path.
   readonly calls: { path: string; project: string | null; body: Record<string, unknown> }[] = [];
   // What a test holds back until it lets it answer, by path, and what it makes fail.
+  // The project's windows hub (harness/windows): each pane's window with its sync, the first to join the parent, one
+  // parent at most.
+  windows: { window: string; kind: string; title: string; sync: string }[] = [];
   readonly held = new Map<string, Promise<void>>();
   readonly failing = new Map<string, string>();
 
@@ -102,6 +122,17 @@ class GuidancePageServer {
     return Response.json(await this.answer(path, JSON.parse(String(init?.body ?? '{}')), project));
   };
 
+  private hub(path: string, body: Record<string, unknown>): unknown {
+    const window = String(body.window ?? '');
+    const kept = this.windows.find((each) => each.window === window);
+    if (path === '/windows/join' && !kept) this.windows.push({ window, kind: String(body.kind), title: String(body.title), sync: this.windows.some((each) => each.sync === 'parent') ? 'child' : 'parent' });
+    if (path === '/windows/choose-sync' && kept) {
+      if (body.sync === 'parent') for (const each of this.windows) if (each.sync === 'parent') each.sync = 'child';
+      kept.sync = String(body.sync);
+    }
+    return { version: 0, windows: this.windows.map((each) => ({ ...each })) };
+  }
+
   private async answer(path: string, body: Record<string, unknown>, project: string | null): Promise<unknown> {
     const names = Object.keys(this.sessions);
     if (path === '/sessions/show') return { names, open_session: this.sessions[this.openInCheckout[project ?? '']] ?? Object.values(this.sessions).find(({ root }) => root === project) };
@@ -111,7 +142,7 @@ class GuidancePageServer {
     if (path.startsWith('/fix-sending/')) return this.fixSending(path.slice('/fix-sending/'.length), body);
     // The project's windows (harness/windows): synchronized, with no window driving, as the hub starts.
     if (path === '/windows/since') return [];
-    if (path.startsWith('/windows/')) return { is_on: true, parent: '', version: 0, windows: [] };
+    if (path.startsWith('/windows/')) return this.hub(path, body);
     const pane = /^\/pane\/(.+)\/turn-on$/.exec(path);
     if (pane) return this.panes.find(({ kind }) => kind === pane[1]) && { ...this.panes.find(({ kind }) => kind === pane[1]), is_on: body.is_on };
     // One pane is the parent at most: making one the parent makes the one before a child (PaneLayout.lead_with).
@@ -737,7 +768,7 @@ describe('the guidance panel choosing formats', () => {
 
   it('should choose a format alone once Parent is pressed on the Knowledge Graph pane', async () => {
     await openPage();
-    await userEvent.click(await within(await screen.findByRole('region', { name: 'Knowledge Graph' })).findByRole('button', { name: 'Make Knowledge Graph the parent' }));
+    await userEvent.click(await syncChoice('Knowledge Graph', 'Parent'));
     await userEvent.click(await within(panel()).findByTitle(/^code:/));
     await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]));
   });
@@ -751,26 +782,42 @@ describe('the guidance panel choosing formats', () => {
   });
 });
 
-describe('the panes choosing their parent', () => {
-  const parentSwitches = () => screen.getAllByRole('button', { name: /^Make .* the parent$/ }).map((button) => [button.getAttribute('aria-label'), button.getAttribute('aria-pressed')]);
+// Each pane's own actions sit in its header beside its title, the same place in every pane, with one Parent, Child and
+// Off toggle each (the person, 2026-12-16: "belongs in top of panel and all panels should have this"; "Diagnose top panel
+// action!"; "comments in content viewer belong on top").
+const PANE_TITLES = ['Knowledge Graph', 'File Explorer', 'Content Viewer', 'Node Editor'];
+const paneOf = (title: string) => document.querySelector<HTMLElement>(`section.pane[aria-label="${title}"]`)!;
+const paneHead = (title: string) => paneOf(title).querySelector<HTMLElement>('.pane-head')!;
+async function syncChoice(title: string, choice: string): Promise<HTMLElement> {
+  await waitFor(() => expect(paneOf(title)).not.toBeNull());
+  return await waitFor(() => within(paneHead(title)).getByRole('radio', { name: choice }));
+}
+const chosenSyncs = () => PANE_TITLES.map((title) => within(paneHead(title)).queryByRole('radio', { checked: true })?.textContent ?? '');
 
-  it("should show on each pane's title that no pane is the parent", async () => {
+describe("each pane's header", () => {
+  it('should hold one Parent, Child and Off toggle in every pane, and none in a pane body', async () => {
     await openPage();
-    await screen.findByRole('region', { name: 'Knowledge Graph' });
-    expect(parentSwitches()).toEqual(['Knowledge Graph', 'File Explorer', 'Content Viewer', 'Node Editor'].map((title) => [`Make ${title} the parent`, 'false']));
+    for (const title of PANE_TITLES) await syncChoice(title, 'Parent');
+    expect(PANE_TITLES.map((title) => [within(paneHead(title)).getAllByRole('radiogroup').length, within(paneOf(title)).getAllByRole('radiogroup').length])).toEqual(PANE_TITLES.map(() => [1, 1]));
   });
 
-  it("should show on the Knowledge Graph pane's title that it is the parent once Parent is pressed there", async () => {
-    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'file-explorer' }));
+  it('should make the File Explorer the parent and every other pane a child once Parent is pressed in its header', async () => {
     await openPage();
-    await userEvent.click(await within(await screen.findByRole('region', { name: 'Knowledge Graph' })).findByRole('button', { name: 'Make Knowledge Graph the parent' }));
-    await waitFor(() => expect(parentSwitches().filter(([, pressed]) => pressed === 'true')).toEqual([['Make Knowledge Graph the parent', 'true']]));
+    for (const title of PANE_TITLES) await syncChoice(title, 'Parent');
+    await userEvent.click(await syncChoice('File Explorer', 'Parent'));
+    await waitFor(() => expect(chosenSyncs()).toEqual(['Child', 'Parent', 'Child', 'Child']));
   });
 
-  it('should ask the session to make the Knowledge Graph a parent no longer when its pressed Parent is pressed again', async () => {
+  it("should ask the session to make the Knowledge Graph a parent no longer once Child is pressed in its header", async () => {
     server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
     await openPage();
-    await userEvent.click(await within(await screen.findByRole('region', { name: 'Knowledge Graph' })).findByRole('button', { name: 'Make Knowledge Graph the parent' }));
+    await userEvent.click(await syncChoice('Knowledge Graph', 'Child'));
     await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/make-parent')).map(({ path, body }) => [path, body])).toEqual([['/pane/knowledge-graph/make-parent', { is_parent: false }]]));
+  });
+
+  it('should hold Force reload in the Knowledge Graph header and Diagnose in the File Explorer header', async () => {
+    await openPage();
+    await syncChoice('File Explorer', 'Parent');
+    await waitFor(() => expect([within(paneHead('Knowledge Graph')).queryByRole('button', { name: 'Force reload' }) !== null, within(paneHead('File Explorer')).queryByRole('button', { name: 'Diagnose' }) !== null]).toEqual([true, true]));
   });
 });

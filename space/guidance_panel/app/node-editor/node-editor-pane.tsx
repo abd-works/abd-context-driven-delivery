@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type { ChosenNodes } from '../shared/files/chosen-nodes';
+import type { WindowSync } from '../shared/sync/window-sync';
+import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
+import { PaneActions } from '@panes-app/pane-actions';
 import { api } from '../knowledge-graph/graph/graph-page';
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views';
 import { NodeEditorView } from './node-editor-view';
@@ -10,11 +13,14 @@ const CHOOSE_ONE = 'Choose a node in any pane, or press Edit on one, to edit it 
 // The Node Editor pane: the node chosen last in any pane of the page (ChosenNodes.edited), as its practice edits it.
 // With none chosen it says to choose one; while the graph reads a node another window named, it says so. Each edit
 // has every tree read its nodes again (ChosenNodes.changedByEdit).
-export function NodeEditorPane({ nodes }: { nodes: ChosenNodes }) {
+export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: WindowSync }) {
   useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state);
   const { edited } = nodes;
   return (
     <section className="node-editor-pane" data-testid="node-editor" aria-label="Node Editor">
+      <PaneActions>
+        <WindowSyncBar sync={sync} />
+      </PaneActions>
       {edited?.node ? (
         <NodeEditorView node={edited.node} editing={{ views: NODE_VIEWS, api, onEdited: () => nodes.changedByEdit() }} />
       ) : (

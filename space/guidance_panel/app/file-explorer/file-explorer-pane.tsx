@@ -2,6 +2,7 @@ import type { FilesPage } from '../shared/files/files-page'
 import { FilesNoticesView } from '../shared/files/files-notices-view'
 import { useFilesState } from '../shared/files/use-files-state'
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar'
+import { PaneActions } from '@panes-app/pane-actions'
 import '../shared/files/files.css'
 import './file-explorer.css'
 import { FileBarButtonsView, FileListView } from './file-list-view'
@@ -15,6 +16,9 @@ import { ViolationsPanelView } from './violations-view'
 export function FileExplorerPane({ page }: { page: FilesPage }) {
   return (
     <div className="files-ui file-explorer">
+      <PaneActions>
+        <WindowSyncBar sync={page.sync} />
+      </PaneActions>
       <FileExplorerHeadView page={page} />
       <FilesNoticesView page={page} />
       <ViolationsPanelView page={page} />
@@ -40,7 +44,6 @@ function FileExplorerHeadView({ page }: { page: FilesPage }) {
           {page.heading}
         </span>
       </div>
-      <WindowSyncBar sync={page.sync} />
     </header>
   )
 }

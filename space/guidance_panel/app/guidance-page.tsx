@@ -72,7 +72,7 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
     'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} files={files} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} tellsFailures={!isExplorerOn} />),
-    'node-editor': bounded('Node Editor', <NodeEditorPane nodes={files.nodes} />),
+    'node-editor': bounded('Node Editor', <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />),
   };
 }
 

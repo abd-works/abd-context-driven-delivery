@@ -70,6 +70,9 @@ export class FilesPage {
   // The page as one of the project's windows: it says what a person selects in it, and follows the window
   // that drives it.
   readonly sync: WindowSync
+  // The Content Viewer's and the Node Editor's own windows, each the parent, a child or off, as every pane is.
+  readonly viewerSync: WindowSync
+  readonly editorSync: WindowSync
   private refreshTimer: ReturnType<typeof setTimeout> | null = null
   // The link's line shows in the file the link opens until the person opens another file or selects a node.
   private showsLinkedLine = true
@@ -102,6 +105,8 @@ export class FilesPage {
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)
     this.sync = new WindowSync(api, 'file-explorer', 'File Explorer', reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))
+    this.viewerSync = new WindowSync(api, 'content-viewer', 'Content Viewer', reason => this.notices.fail(reason, 'Keeping the Content Viewer in step with the other windows'))
+    this.editorSync = new WindowSync(api, 'node-editor', 'Node Editor', reason => this.notices.fail(reason, 'Keeping the Node Editor in step with the other windows'))
   }
 
   // The Content Viewer pane was turned on or off beside the File Explorer: turned on, it reads the file marked open.
@@ -140,10 +145,10 @@ export class FilesPage {
   // first file it names.
   private followWindows(): () => void {
     const stopSelection = this.sync.onSelection((selection, window) => (isPaneOfThisPage(window) ? undefined : this.followSelection(selection)))
-    const leave = this.sync.start()
+    const leaving = [this.sync.start(), this.viewerSync.start(), this.editorSync.start()]
     return () => {
       stopSelection()
-      leave()
+      for (const leave of leaving) leave()
     }
   }
 

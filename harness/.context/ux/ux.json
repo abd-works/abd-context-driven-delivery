@@ -416,6 +416,34 @@
               "shows": [],
               "shows_scenarios": [],
               "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Header sync toggle",
+              "control_type": "radio-group",
+              "label": "Header sync toggle",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [
+                "Parent",
+                "Child",
+                "Off"
+              ],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Force reload",
+              "control_type": "button",
+              "label": "Force reload",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
             }
           ]
         },
@@ -490,7 +518,36 @@
           "name": "File Explorer",
           "area": "pane",
           "view": "guidance-page/FileExplorerView.dc.html",
-          "controls": []
+          "controls": [
+            {
+              "type": "Control",
+              "name": "Header sync toggle",
+              "control_type": "radio-group",
+              "label": "Header sync toggle",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [
+                "Parent",
+                "Child",
+                "Off"
+              ],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Diagnose",
+              "control_type": "button",
+              "label": "Diagnose",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            }
+          ]
         },
         {
           "type": "Region",
@@ -515,6 +572,34 @@
               "name": "Comment",
               "control_type": "comment",
               "label": "Comment",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Header sync toggle",
+              "control_type": "radio-group",
+              "label": "Header sync toggle",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [
+                "Parent",
+                "Child",
+                "Off"
+              ],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Send all open comments",
+              "control_type": "button",
+              "label": "Send all open comments",
               "bound_field": "",
               "bound_property": "",
               "states": [],
@@ -4722,9 +4807,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a the Person toggles parent on for the Knowledge Graph app pane, with a double click on the Knowledge Graph app's button in the sync row of the guidance panel](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-2)",
+            "when": "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a the Person chooses Parent on the Parent, Child and Off toggle in the Knowledge Graph app pane's header](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-2)",
             "thens": [
-              "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a the sync row of the guidance panel marks the Knowledge Graph app as the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3)",
+              "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a the Knowledge Graph app pane's toggle shows Parent, and every other pane's toggle shows Child](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3)",
               "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a it marks the board and the Story UI as following the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3/step-1)",
               "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a it no longer marks the board as the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3/step-2)"
             ]

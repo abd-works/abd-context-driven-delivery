@@ -11,7 +11,7 @@ import type { SourceCallout } from '../shared/source/source-callouts'
 import { ChosenNodesView } from './chosen-nodes-view'
 import { SCROLLING_PANE } from './file-source-view'
 import { FileView } from './file-view'
-import { CommentToolbarView, OpenFilesBarView, wrapFailed } from './open-files-bars'
+import { CommentToolbarView, OpenFilesBarView, PaneCommentsView, wrapFailed } from './open-files-bars'
 
 // A .drawio file in the draw.io editor, beside the file list: the Files server's draw.io page starts the viewer on it,
 // or says in the frame why it did not, as it tells the chat.
@@ -59,7 +59,7 @@ function OpenFileView({ page }: { page: FilesPage }) {
   const isOneOfSeveral = state.moreFiles.length > 0
   return (
     <section className="open-file" aria-label={state.file.path}>
-      <CommentToolbarView page={page} comments={state.file.comments} />
+      <PaneCommentsView page={page} comments={state.file.comments} />
       {state.isReadingFolds ? <p className="files-note reading-folds">Reading the folds of {state.file.path} from the session's graph…</p> : null}
       {isOneOfSeveral ? <OpenFilesBarView page={page} /> : null}
       {isOneOfSeveral ? <OpenFileHeadView page={page} path={state.file.path} /> : null}

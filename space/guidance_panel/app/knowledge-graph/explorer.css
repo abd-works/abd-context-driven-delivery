@@ -92,36 +92,9 @@ body {
   grid-template-rows: auto auto minmax(0, auto) auto minmax(0, 1fr);
 }
 
-.site-nav {
-  position: sticky;
-  top: 0;
-  z-index: 110;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
-  background: rgba(246, 245, 243, 0.88);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  border-bottom: 1px solid var(--border);
-}
-
-html[data-theme="engineering"] .site-nav {
-  background: rgba(11, 11, 11, 0.88);
-}
-
 @keyframes cursor-blink {
   0%, 49% { opacity: 1; }
   50%, 100% { opacity: 0; }
-}
-
-.nav-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-left: auto;
 }
 
 .btn-refresh {
@@ -282,9 +255,6 @@ html[data-theme="engineering"] .site-nav {
   to { transform: rotate(360deg); }
 }
 
-/* The window sync toggle under the site's name: Parent, Child or Off for this window. */
-.knowledge-graph-explorer .window-sync-bar { display: flex; flex-wrap: wrap; gap: 0; padding: var(--space-2xs) var(--space-lg); font-size: var(--text-xs); color: var(--muted); }
-
 /* What the last load said it did, on a line of its own above the tree. */
 .load-said { grid-row: 4; margin: 0; padding: var(--space-xs) var(--space-lg) 0; color: var(--muted); font-size: var(--text-sm); }
 
@@ -293,13 +263,15 @@ html[data-theme="engineering"] .site-nav {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: var(--space-xs);
-  padding: var(--space-md) var(--space-lg) var(--space-lg);
+  padding: 0 var(--space-lg) var(--space-lg);
   min-height: 0;
   overflow: hidden;
 }
 
-/* The tree, under the fields of the chosen node, folded away until the person edits them. */
-.split > .panel { grid-row: 2; min-height: 0; }
+/* The tree, under the fields of the chosen node, folded away until the person edits them: at the top of the pane's
+   body, with no frame of its own, since the pane draws the one frame every pane has. */
+.split > .panel { grid-row: 2; min-height: 0; padding: var(--space-xs) 0 0; border: 0; border-radius: 0; background: transparent; }
+.split > .panel::before { content: none; }
 
 .panel {
   position: relative;

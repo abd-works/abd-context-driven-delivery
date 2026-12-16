@@ -68,7 +68,6 @@ const READ_ROUTES = [
   '/graph/source',
   '/pane-layout/show',
   '/windows/since',
-  '/sessions/current',
   '/sessions/show',
   '/session/:session/all-files',
   '/session/:session/area-nodes',

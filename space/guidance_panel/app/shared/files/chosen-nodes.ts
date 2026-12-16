@@ -112,14 +112,14 @@ export class ChosenNodes {
 
   // A node pressed in the pane that joins the project's windows as window, alone or, with also, beside those pressed
   // there before. The Content Viewer shows it only while that pane drives it (WindowSync.drives: that pane's window is the
-  // parent, not a child or off); otherwise the Content Viewer stays as it is and the pane alone marks the
+  // parent, not a child or off) and the Content Viewer is not off, and the Node Editor takes it unless it is off; otherwise the Content Viewer stays as it is and the pane alone marks the
   // node. The project's other windows hear of it either way, and their hub decides whether they follow.
   async chooseIn(window: WindowSync, pressed: PressedNode, also = false): Promise<void> {
     const before = also ? (this.page.state.pressed[window.id] ?? []).filter(nodeId => nodeId !== pressed.nodeId) : []
     const nodeIds = [...before, pressed.nodeId]
     this.store.change(({ pressed: inPanes }) => ({ pressed: { ...inPanes, [window.id]: nodeIds } }))
-    this.chooseToEdit(pressed)
-    if (!window.drives(window.id)) return window.selected({ nodeIds, files: [] })
+    if (!this.page.editorSync.isOff) this.chooseToEdit(pressed)
+    if (!window.drives(window.id) || this.page.viewerSync.isOff) return window.selected({ nodeIds, files: [] })
     await this.choose(pressed, also)
     window.selected(this.selection)
   }
@@ -137,7 +137,7 @@ export class ChosenNodes {
 
   // Follows another window: the nodes it chose are chosen here, unless they are chosen already.
   async follow(selection: SyncedSelection): Promise<void> {
-    if (selection.nodeIds.join('\n') === this.ids.join('\n')) return
+    if (this.page.viewerSync.isOff || selection.nodeIds.join('\n') === this.ids.join('\n')) return
     this.page.showNodesOnly(selection.nodeIds.map(nodeId => started({ nodeId, name: '', rules: [] })))
     await Promise.all(selection.nodeIds.map(nodeId => this.read(nodeId)))
   }

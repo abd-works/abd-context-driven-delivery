@@ -63,8 +63,8 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* the board is the parent
 *And* the Story UI is synchronized with it
 *And* the Knowledge Graph app is synchronized with it
-*When* the Person toggles parent on for the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane), with a double click on the Knowledge Graph app's button in the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
-*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Knowledge Graph app as the parent
+*When* the Person chooses Parent on the Parent, Child and Off toggle in the Knowledge Graph app pane's header
+*Then* the Knowledge Graph app pane's toggle shows Parent, and every other pane's toggle shows Child
 *And* it marks the board and the Story UI as following the Knowledge Graph app
 *But* it no longer marks the board as the parent
 
