@@ -10,13 +10,15 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "markdown",
             "drawio",
-            "claude_artifact"
+            "claude_artifact",
+            "markdown"
           ]
         },
         "scenarios": {
-          "formats": []
+          "formats": [
+            "markdown"
+          ]
         }
       }
     },
@@ -24,7 +26,15 @@
       "enabled": false
     },
     "ux": {
-      "enabled": true
+      "enabled": true,
+      "fidelities": {
+        "ia": {
+          "formats": [
+            "json",
+            "markdown"
+          ]
+        }
+      }
     },
     "clean_engineering": {
       "enabled": true,
@@ -32,14 +42,15 @@
         "modules": {
           "formats": [
             "drawio",
-            "claude_artifact"
+            "claude_artifact",
+            "markdown"
           ]
         },
         "model": {
           "formats": [
-            "markdown",
             "drawio",
-            "claude_artifact"
+            "claude_artifact",
+            "markdown"
           ]
         }
       }
@@ -49,14 +60,14 @@
     }
   },
   "guidance": {
-    "version": 60,
+    "version": 61,
     "stages": [
       "discovery",
       "specification"
     ],
     "chips": {
       "diagram": true,
-      "markdown": false,
+      "markdown": true,
       "code": false
     }
   },
