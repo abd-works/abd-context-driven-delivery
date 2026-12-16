@@ -474,6 +474,8 @@ class PracticeFormats:
         self._classes: dict[tuple[Format, str], Any] = {}
         self._made: dict[tuple[Format, str], Any] = {}
         self._at: dict[str, PracticeFormats] = {}
+        # The format each ending names, by the adapters' attribute that lists the endings (``_naming``).
+        self._by_ending: dict[tuple[str, str], Format | None] = {}
 
     def at(self, fidelity: str) -> Self:
         """These formats as the fidelity named fidelity draws them: each format whose adapter each fidelity names drawn
@@ -485,6 +487,7 @@ class PracticeFormats:
         if fidelity not in whole._at:
             drawn = copy.copy(whole)
             drawn._fidelity = fidelity
+            drawn._by_ending = {}
             drawn._named = {name: adapter.get(fidelity) if name in whole._chosen_by_fidelity else adapter for name, adapter in whole._named.items()
                             if name not in whole._chosen_by_fidelity or fidelity in adapter}
             whole._at[fidelity] = drawn
@@ -599,16 +602,23 @@ class PracticeFormats:
     def reading(self, file: Path) -> Format | None:
         """The format whose adapter reads the file's extension, such as ``python`` for ``cart_spec.py``; none when none
         does. A format whose adapter names no ``suffixes`` reads no file by its extension."""
-        suffix = file.suffix.lower()
-        return next((name for name in self._named if any(suffix in getattr(adapter, "suffixes", ()) for adapter in self._classes_of(name))), None)
+        return self._naming(file, "suffixes")
+
+    def _naming(self, file: Path, endings: str) -> Format | None:
+        """The first format an adapter of which lists file's extension among its endings, an attribute of it. Worked out
+        once for each extension: one edit of a class asks it of every node of the graph, and asking each adapter again
+        took a fifth of the edit (card 33c0429ed024)."""
+        asked = (endings, file.suffix.lower())
+        if asked not in self._by_ending:
+            self._by_ending[asked] = next((name for name in self._named if any(asked[1] in getattr(adapter, endings, ()) for adapter in self._classes_of(name))), None)
+        return self._by_ending[asked]
 
     def written_with(self, file: Path) -> Format | None:
         """The format whose documents are written with the file's extension: the one that reads it by its extension
         (``reading``), else one whose adapter names the extension among its ``document_suffixes``, the endings of the
         files a practice finds by their path rather than by scanning for every file with that ending, as UX finds its
         map at ux.json rather than reading every .json file; none when no format does."""
-        suffix = file.suffix.lower()
-        return self.reading(file) or next((name for name in self._named if any(suffix in getattr(adapter, "document_suffixes", ()) for adapter in self._classes_of(name))), None)
+        return self.reading(file) or self._naming(file, "document_suffixes")
 
     def reading_with(self, file: Path, others: Iterable[PracticeGuidance]) -> Format | None:
         """The format these formats write the file with (``written_with``), else the one among the formats of others, in
@@ -857,16 +867,25 @@ class PracticeFormats:
 
     def _model_of_code(self, guidance: PracticeGuidance, source: Format) -> ObjectModel:
         """The model guidance's own code holds: the model the knowledge graph of the session guidance works in holds of
-        the session's root, read again first as it is now (``drawn_in``); an empty model of the format when it works in
-        no session, the graph holds none, or the format is not code."""
+        the files in the format under the session's root, read again first as they are now (``drawn_for``), each opened on
+        a graph opened by names; an empty model of the format when it works in no session, the graph holds none, or the
+        format is not code."""
         format = source or guidance.format or self._practice.format
         session = guidance.session
         if not format.is_code or session is None:
-            return self.parse(format, "") if not format.is_code else self.adapter(format).parse({})
-        root = session.work_root
-        session.graph.current(CALLS_BEING_ANSWERED.current)
-        drawn = self.drawn_in(session.graph, [root])
-        return drawn if drawn is not None else self.adapter(format).parse({})
+            return self.parse(format, "") if not format.is_code else self.adapter(format).parse(self.no_code)
+        root, graph = session.work_root, session.graph
+        graph.current(CALLS_BEING_ANSWERED.current)
+        loaded = graph.practices.loaded(type(self._practice))
+        files = [file for file in loaded.reading.candidate_files(root) if Format.from_extension(file.suffix) == format] if loaded is not None else []
+        graph.reads.open_files(files)
+        drawn = self.drawn_for(format, graph, files) if files else None
+        return drawn if drawn is not None else self.adapter(format).parse(self.no_code)
+
+    @property
+    def no_code(self) -> TextOrData:
+        """What a code format of the practice reads as no code at all."""
+        return ""
 
     def _made_adapter(self, format: Format) -> FormatAdapter:
         """The format's adapter, made the way its class says: through its own ``create``, with the settings its

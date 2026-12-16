@@ -439,6 +439,8 @@ class Whiteboard:
     # The field the first quill-05 fix kept instead: the path the file was published from. Read only, so a board
     # published then from this repository is still its board; publishing again writes ``PUBLISHED_BY`` in its place.
     PUBLISHED_FROM = "published_from"
+    # The field of the board's meta that keeps the document the board was drawn from (``kept_document``).
+    DOCUMENT = "document"
 
     @classmethod
     def board_in(cls, text: str, file: Path) -> str:
@@ -614,7 +616,7 @@ class Whiteboard:
     def _meta(self) -> Dict[str, object]:
         meta: Dict[str, object] = {"v": 1, "title": self.title, "order": self.order}
         if self.kept_document is not None:
-            meta["document"] = {"format": str(self.kept_document.format), "text": self.kept_document.text}
+            meta[self.DOCUMENT] = {"format": str(self.kept_document.format), "text": self.kept_document.text}
         return meta
 
     def save(self) -> str:
@@ -783,7 +785,7 @@ class Whiteboard:
         meta = {**self._meta, "order": kept + self.order}
         parts = _DocumentParts(self.kept_document)
         if self.kept_document is not None:
-            meta["document"] = {"format": str(self.kept_document.format), "parts": len(parts.texts)}
+            meta[self.DOCUMENT] = {"format": str(self.kept_document.format), "parts": len(parts.texts)}
         return [
             StoreWrite("set", "board", "meta", meta, before._versions.get("meta")),
             *parts.writes(_DocumentParts(before.kept_document), before._versions),
@@ -843,7 +845,7 @@ def _store_document(line: str) -> Optional[tuple[str, Dict[str, object], int]]:
 def _kept_document_in(board: Dict[str, object]) -> Optional[SourceDocument]:
     """The document a ``.whiteboard`` file keeps whole in its meta, or a store read keeps in the numbered parts its meta
     counts, saved beside it as ``document_parts``, in order; none when it keeps neither."""
-    kept = board.get("document")
+    kept = board.get(Whiteboard.DOCUMENT)
     if not isinstance(kept, dict):
         return None
     if isinstance(kept.get("text"), str):

@@ -48,7 +48,7 @@ with description("the lines a graph build reads of a file") as self:
                 refused.append(path)
                 raise PermissionError(13, "Permission denied", str(path))
 
-            with patch.object(Path, "open", opened):
+            with patch.object(file_lines, "bytes_read", lambda path: None), patch.object(Path, "open", opened):
                 lines = FileLines(self.file).lines
             expect((len(refused), lines[0])).to(equal((1, "story('one', () => {")))
 
@@ -206,7 +206,9 @@ with description("a folder the working copy's walk lists") as self:
         self.listed: list[str] = []
         scandir = os.scandir
         self.scandir = scandir
-        file_lines.os.scandir = lambda path: (self.listed.append(os.path.basename(path)), scandir(path))[1]
+        # os is one module for the whole process, so shutil.rmtree lists through this too: on Unix it lists a folder by
+        # its open descriptor, an int, which is passed through uncounted since the walk lists by path alone.
+        file_lines.os.scandir = lambda path=".": (None if isinstance(path, int) else self.listed.append(os.path.basename(path)), scandir(path))[1]
 
         def walked() -> list[tuple[str, list[str]]]:
             found = []

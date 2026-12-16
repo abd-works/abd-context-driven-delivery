@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import threading
+from types import SimpleNamespace
 from unittest import mock
 import time
 from pathlib import Path
@@ -22,7 +23,7 @@ from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import LaneConnectionReset, LaneReply, McpAddress
-from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
+from harness.mcp.server_lanes import LaneCallFailed, LaneRestarted, ServerLane, ServerLanes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DEV_PORT = 47901
@@ -46,6 +47,13 @@ class _AnsweringDaemon:
 
     def ensure(self) -> None:
         pass
+
+
+class _MissingToolAddress(McpAddress):
+    """The dev lane's port, whose server runs code from before the tool asked for was added."""
+
+    def send_lane_call(self, call, reply_seconds):
+        return LaneReply(failure={"kind": "ToolNotEnrolled", "message": "ticket.files_under_workpath is not a tool the cdd server publishes"})
 
 
 class _SlowAnsweringAddress(McpAddress):
@@ -89,6 +97,14 @@ with description("a tool call handed to the dev lane") as self:
 
         with it("should say the call can be sent again"):
             expect(lambda: self.lane.answer(self.call)).to(raise_error(LaneRestarted, contain("call session.guidance_selection_after again")))
+
+    # Issue 250: the chat was told only that the tool does not exist, though the code the lane names has it.
+    with context("that fails there while the dev lane's server runs other code than the lane names"):
+        with it("should fail saying which code that server runs"):
+            self.lane.daemon.address = _MissingToolAddress(_DEV_PORT)
+            self.lane.daemon.servers = SimpleNamespace(shortfall="its server still runs the code in runtime-old")
+            expect(lambda: self.lane.answer(self.call)).to(
+                raise_error(LaneCallFailed, contain("is not a tool the cdd server publishes; on the dev lane, its server still runs the code in runtime-old")))
 
     with context("that waits for the dev lane's server to start and to answer"):
         with before.each:

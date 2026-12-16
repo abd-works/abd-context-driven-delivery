@@ -10,7 +10,9 @@ practice renders (``harness.design_canvas.versions.DESIGN_CANVAS_FOLDER``, which
 graph data, megabytes of JSON in one script, and the design system's bundles copied in, none of it the project's code. The rule specs copy an example into a folder of its own before they read it.
 An `external` folder, at any depth and inside a `.context` too, holds context brought in from outside the project, such
 as another team's code or an older app kept for reference: none of it is the project's, so no reading reads it.
-`.examples*` folders hold example source the practices read, so they are scanned like any other folder.
+An example project, in a `test-area` folder or a dot-folder such as `.examples`, is read as a graph of its own by the specs
+and story tests that use it, rooted at its own folder, never as the project's own code (the person, 2026-12-15: "these
+example projects do not belong in the KG").
 """
 
 from __future__ import annotations
@@ -57,15 +59,14 @@ SKIPPED_FOLDERS = frozenset(
         "seeds",
         "design-canvas",
         "external",
+        "test-area",
     }
 )
 
 
 def skips_folder(name: str) -> bool:
-    """True for a build, test-run, or cache folder, and for a dot-folder other than `.examples*`."""
-    if name in SKIPPED_FOLDERS:
-        return True
-    return name.startswith(".") and not name.startswith(".examples")
+    """True for a build, test-run, cache, example or fixture folder, and for every dot-folder."""
+    return name in SKIPPED_FOLDERS or name.startswith(".")
 
 
 def scanned_files(root: Path, suffixes: set[str] | None = None, entering_context: bool = False) -> list[Path]:

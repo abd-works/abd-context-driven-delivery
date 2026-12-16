@@ -6,7 +6,7 @@ import weakref
 from expects import be_above, be_false, be_none, be_true, contain, equal, expect
 from mamba import after, before, describe, it
 
-from harness.graph.settled_heap import FROZEN_GROWTH_FORCING_WALK, FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, QUIET_MULTIPLE_OF_LAST_WALK, SettledHeap
+from harness.graph.settled_heap import FROZEN_GROWTH_FORCING_WALK, SETTLED_HEAP, QUIET_MULTIPLE_OF_LAST_WALK, SettledHeap
 
 
 class Held:
@@ -103,10 +103,6 @@ with describe("the heap settled after a graph is built"):
             gc.collect(0)
             del first, second
 
-        with it("frees it when only what is new is settled"):
-            SETTLED_HEAP.settle_new()
-            expect(self.cycle()).to(be_none)
-
         # A restore makes a whole graph with the collector paused and freezes it without walking it (``settle_held``),
         # so what a call let go of before the restore began is collected as the pause begins, or it is frozen dead.
         with it("frees it as the collector is paused for a graph to be made"):
@@ -114,75 +110,7 @@ with describe("the heap settled after a graph is built"):
                 pass
             expect(self.cycle()).to(be_none)
 
-    with describe("with a cycle made and let go of since the last settle"):
-
-        with before.each:
-            SETTLED_HEAP.settle_held()
-            first, second = Held(), Held()
-            first.other, second.other = second, first
-            self.cycle = weakref.ref(first)
-            del first, second
-
-        with it("frees it when only what is new is settled"):
-            SETTLED_HEAP.settle_new()
-            expect(self.cycle()).to(be_none)
-
-    # Card e7b35642083b: each check and node tool's read on this repository's graph left about 23,000 objects of garbage
-    # frozen, a whole Stories model among them, which settle_new never frees, and the nodes those reads replaced counted
-    # towards no whole settle, so a cdd server grew with every edit.
-    with describe("with objects frozen by settles of what is new since the last whole settle"):
-
-        with before.each:
-            self.collector = _Collector()
-            # Every settle here comes at a quiet moment, so the heap may be walked whenever it is due.
-            self.heap = SettledHeap(self.collector, lambda quiet_seconds=None: True)
-            self.heap.settle()
-            self.collector.calls.clear()
-
-        with describe("fewer than are worth a whole settle"):
-
-            with it("settles only what is new"):
-                self.collector.young = FROZEN_GROWTH_WORTH_SETTLING - 1
-                self.heap.settle_new()
-                self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["collect new", "freeze", "collect new", "freeze"]))
-
-        with describe("more than are worth a whole settle"):
-
-            with it("settles the whole heap at the next settle, so the garbage frozen among them is freed"):
-                self.collector.young = FROZEN_GROWTH_WORTH_SETTLING + 1
-                self.heap.settle_new()
-                self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["collect new", "freeze", "unfreeze", "collect", "freeze"]))
-
-        with describe("after a restore settled without walking it"):
-
-            with it("counts only what is frozen after the restore"):
-                self.collector.young = FROZEN_GROWTH_WORTH_SETTLING * 3
-                self.heap.settle_held()
-                self.collector.young = FROZEN_GROWTH_WORTH_SETTLING - 1
-                self.heap.settle_new()
-                self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["freeze", "collect new", "freeze", "collect new", "freeze"]))
-
-        # Card 0a45fcb26c4c: counting every frozen object (gc.get_freeze_count walks them all) took 0.09 s of each batch
-        # of the rules a catch-up runs, on this repository's graph of 2.9 million objects, whatever the batch ran.
-        with describe("each settle of what is new"):
-
-            with it("counts only what it freezes, never every object frozen"):
-                self.collector.young = 10
-                self.heap.settle_new()
-                expect(self.collector.calls).not_to(contain("count frozen"))
-
-            # #228: after the rest of a graph read whole was taken, with the collector paused, the youngest generation
-            # held every object of the answer, and listing them to count them was one call into the collector that
-            # no other thread could come between.
-            with it("counts what it freezes without listing the objects made since the last freeze"):
-                self.collector.young = 10
-                self.heap.settle_new()
-                expect(self.collector.listed).not_to(contain(0))
-
-    # Issue #219: a session's put-off reads, run in the background, settled the whole heap after a worker's answer, one
+    # Issue #219: a session's put-off reads, run in the background, settled the whole heap after a build's answer, one
     # collection of every object the cdd server holds that no call can come between, while chats' calls were answered.
     with describe("asked to settle whole on a thread that may not walk the heap now"):
 
@@ -203,23 +131,6 @@ with describe("the heap settled after a graph is built"):
 
         with it("freezes what is new without walking it"):
             expect(self.collector.calls).to(equal(["freeze"]))
-
-        with describe("then asked to settle what is new on a thread that may walk it"):
-
-            with it("settles the whole heap it was left to settle"):
-                self.collector.calls.clear()
-                self.walks = True
-                self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["unfreeze", "collect", "freeze"]))
-
-        # #221: the after-edit check, answering a chat, settled on its own thread the whole heap the put-off reads had
-        # left to settle: 10 s in which every other chat's call waited for the interpreter.
-        with describe("then asked to settle what is new on a thread that may not walk it, such as a call's"):
-
-            with it("settles only what is new"):
-                self.collector.calls.clear()
-                self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["collect new", "freeze"]))
 
         with describe("then a quiet moment comes, with no call answered"):
 
@@ -244,26 +155,18 @@ with describe("the heap settled after a graph is built"):
                 with it("walks the whole heap at such a moment"):
                     self._settled_by_a_heap_looking_often(longest_wait_seconds=0.0)
                     self.collector.young = FROZEN_GROWTH_FORCING_WALK + 1
-                    self.heap.settle_new()
+                    self.heap.settle()
                     self.walks_without_quiet = True
                     expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
 
                 with it("walks it only once the longest wait has passed on the heap's clock"):
                     self._settled_by_a_heap_looking_often(longest_wait_seconds=60.0)
                     self.collector.young = FROZEN_GROWTH_FORCING_WALK + 1
-                    self.heap.settle_new()
+                    self.heap.settle()
                     self.walks_without_quiet = True
                     self.looks = 0
                     expect(_eventually(lambda: self.looks >= 3)).to(be_true)
                     expect(self.collector.calls).not_to(contain("collect"))
-                    self.now += 60.0
-                    expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
-
-                with it("walks it when only settle, never settle_new, froze them"):
-                    self._settled_by_a_heap_looking_often(longest_wait_seconds=60.0)
-                    self.collector.young = FROZEN_GROWTH_FORCING_WALK + 1
-                    self.heap.settle()
-                    self.walks_without_quiet = True
                     self.now += 60.0
                     expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
 

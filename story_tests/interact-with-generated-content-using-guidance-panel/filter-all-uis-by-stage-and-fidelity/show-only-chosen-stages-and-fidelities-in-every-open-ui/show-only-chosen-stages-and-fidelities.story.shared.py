@@ -99,12 +99,12 @@ def _(s):
     def _(world):
         expect((world.operations, world.parameters)).to(equal(({"activate", "close", "delete", "reread"}, set())))
 
-    # The session's graph holds the whole working copy, so the steps of checkout-flow's story tests invoke Ticket.delete
-    # even though the page lists none of them: operations carry invokedBy, and a step's invokes edge reaches them.
+    # The session's graph opens by names and reads the files the page lists, none of them a story test, so no step it has
+    # read calls Ticket.delete: operations carry invokes, from ticket.py's call on Board, and no invokedBy yet.
     @s.then("the connectors and rules offered narrow to the ones operations carry")
     def _(world):
         operation_rules = [rule for rule in world.choices["rules"] if rule.split(".")[-2] == "Operation"]
-        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["invokes", "owns", "hasParameter", "invokedBy", "returns"], True)))
+        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["owns", "hasParameter", "invokes"], True)))
 
 
 # --- Moved from review-files-in-files-app.story.shared.py ---------------------------------------------------------

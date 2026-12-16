@@ -1,0 +1,517 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T18:25:00.459828+00:00",
+  "prompts": [
+    {
+      "id": "4cfa9b32546a",
+      "text": "Level 1, loses work. Judge 1 sent back card d8a4494eed73. 1) story.remove_story_test checks the text the graph kept, not the file on disk, so code typed in an editor is not seen: make_story_test, write step code or a helper by hand, remove_story_test (with_code false) is not refused and answers as if removed, the file stays with a 'changed by hand' message telling the person to call graph.synch, and graph.synch then deletes the file with the person's code. Reproduce on Shop(FILES): make_story_test(file=SCENARIOS, read_path=OTHER_STORY, language=python); replace the first raise NotImplementedError with cart = Cart(); remove_story_test(...) gives no refusal; graph.synch reports files_written [the test] and the file is gone; TypeScript the same. With graph.refresh(paths=[file]) first it is refused correctly. Check: OpenedStoryMap.story_test_removal_told, opened_story_map.py near 880-900. Done looks like: the check reads the disk or refuses a file changed by hand, and graph.synch never deletes a story test holding code nobody tool-wrote. 2) remove_story_test with file=.context/story-map.md crashes with a raw ValueError: tuple.index(x): x not in tuple (OwnStoryTest.written, own_story_test.py:40, from 3530d0464); make_story_test refuses that call politely: refuse or work the same way. Also: scenario.new_step with step_type 'Then' (capitalised) fails with a raw ValueError instead of a refusal. Failing example first for each, reproduce on main first.",
+      "steps": [
+        {
+          "text": "Review the stories, scenarios and Clean Engineering model of story test removal and synch (Remove Story Test story, opened_story_map.py, own_story_test.py, the Stories model)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-model"
+            ]
+          }
+        },
+        {
+          "text": "Fault 1 (level 1): reproduced on 2cff34616 in Python and TypeScript (removal answered, graph.synch deleted the file with the typed code). Cause: the check read the text the graph kept, and while an edit runs a file changed outside is read as the graph read it. Fixed: the check reads the bytes on disk, and the removal written later (graph.synch) checks again and refuses, leaving the file. Examples in story_test_file_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fault 2: reproduced ('tuple.index(x): x not in tuple'); now refused as make_story_test is, 'open it from its scenarios file', the file left.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fault 3: reproduced (\"'Then' is not a valid StepType\"); step_type is now taken in any case, and any other kind refused with StoryMapEditRefused naming Given, When or Then. Examples in shared_story_file_edits_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Pushed ff138b1eb. story_test_file_spec, shared_story_file_edits_spec, edits_in_a_worktree_spec and every_fact_edits_spec pass on the merged commit (run in a scratch worktree, since harness/graph/graph_build.py in the shared checkout was mid-change and would not import). No heavy or e2e spec touched beyond those already listed.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "Removing a story test never deletes code a person wrote",
+      "is_open": true
+    },
+    {
+      "id": "8f4edbaff87d",
+      "text": "Judge 1, 2026-12-15: cdd_guidance/practices/stories/model/python/changes_waiting_at_start_spec.py, example 'which renamed a story, its epic renamed after it', fails on main. A story rename waiting when the server starts, followed by an epic rename, is not written in the shared story file in the moved folder: it still says 'Open Any Board', and nothing is told. Passes at 9cc788eeb; first bad commit 95ee0f570 (a rename or move of an epic, sub-epic or story moves its whole folder). The same two renames made live write correctly; only the replay at server start fails. Shows wrong content without saying, so it comes before card c5873405647e. Done looks like: the example passes and the replay writes the rename into the moved folder, or tells it cannot.",
+      "steps": [
+        {
+          "text": "Reproduced on main 2cff34616: changes_waiting_at_start_spec.py, 'which renamed a story, its epic renamed after it', fails, the shared story file in see-boards still saying Open Any Board and no failure told",
+          "state": "done"
+        },
+        {
+          "text": "Cause: since 95ee0f570 an epic's rename moves its folder as the edit is made, before the story's rename waiting for Python is replayed. The moved shared file still names its sub-epic Open Boards, so the graph holds its story at show-boards/see-boards/open-boards/open-any-board, a path no change gave; StoryNamesInCode._now followed only that path through the log, found nothing renamed, and the rename passed as written with nothing to write",
+          "state": "done"
+        },
+        {
+          "text": "Fixed, pushed a89da9ee4: StoryNamesInCode._held_before also follows the story from each former path the log gives it and from the epic's old path where the file names the epic as before, so the replay writes Open Every Board. changes_waiting_at_start_spec (10), shared_story_file_edits_spec, edits_in_both_story_tests_spec, story_renamed_with_its_folder_spec, story_map_replay_spec pass, run in a scratch worktree at HEAD since main's working copy did not import (another robot's uncommitted graph_build.py)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "A story rename waiting at a restart is written after its folder moved"
+    },
+    {
+      "id": "9d08cfbe8d98",
+      "text": "Split from 3612f27dce87. move_under for story, scenario, step and example, into an empty parent or the last place, in every format that holds the node. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Every move tool for stories nodes (story, scenario, step, example, epic), shown by failing examples, then written; pushed. step.remove and 49 other edits work in a worktree session (492a0e913); old log entries with whole paths are read right",
+          "state": "done"
+        },
+        {
+          "text": "A rename or a move of an epic, a story or a scenario leads every link to its files along, in every markdown file, the links to its heading too; epic.move_under no longer stops on an examples table with a linked heading (bfe9da036). A map edit looks for no story file on disk (a08ee74cf)",
+          "state": "done"
+        },
+        {
+          "text": "Fixed in 516deef6c and checked on main 2026-12-15 through the tools on the Bookshop fixture: story.change_kind (0.33 s) and story.change_actor (0.15 s) keep the heading's link; an Evidence table with words above it keeps both after story.edit_field (0.11 s); story_notes_spec, outline_node_lines_spec and scenario_spans_spec pass (64 examples). Epic, story and scenario headings of scenarios files and of the outline map all keep their link the same way; increment headings carry none. A scenario's note edit could delete text between two quoted notes, but none of 14,785 scenarios under C:\\dev has that, so it is left. Looking back: no Evidence or Domain terms table became a list since 2026-11-15. Three stories have a scenarios file but an unlinked map heading since the restructuring commits 3c04a04bc (11-14) and 5a3313a68 (12-07): Switch Session, Restrict Actions To Active Session, List Session Files; no node tool writes that link, so they are left to the lead. Seven dead links of the story map fixed through edit_description, pushed 68d57bec4. Two left: the heading links of Guide Robots Through Cards and Report Failing Test In Another Robot's Area lead to a folder and a scenarios file never written, and no node tool takes a heading's link out.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Move under for stories nodes"
+    },
+    {
+      "id": "c82c74dccd13",
+      "text": "Split from d0fcc70b5ec0. Concepts, the responsibility bullets that group members: new, rename, move a member into one, remove, on the card, drawio and whiteboard. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Find what each concept tool does today and count: 44 concepts on 19 class cards here, 43 named as a responsibility bullet, and no production code writes concept comments, so an edit on most real cards failed in code, left the old name in the bullet, or could not be written",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples in class_facts_spec and class_parts_drawn_spec, then the fix in class_parts.py, concepts.py and base_class_model.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ]
+          }
+        },
+        {
+          "text": "Touched specs and DDD's pass (21 files), edits answer in 0.2 to 1.7 s, pushed",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Judge's faults, each reproduced on main first (2026-12-15). 1) Reproduced: ooad-class.new_concept on a class whose code sets the gathered properties in its constructor alone wrote the card, then the code refused it (ClassPartNotEditable) and the change waited in the log, holding back every later edit of the .py file (a new_member after it never reached the code). Fixed with a failing example first, pushed 85fce769a: the card keeps the concepts and the code is left as it is (ClassParts.takes_first_concepts; class_facts_spec.py). Getters, static, async and plain operations already read back right. 2) Not reproduced: remove_concept of the first concept on graph-populate-model.md FormatSettings, panes-model.md and guidance-model.md RulesCollection (3 to 4 concepts each) leaves every section in place, the graph equal to a fresh read (fixed by ac3fca29b). 3) Not reproduced: domain-class.new_concept on pml-web Credentials with requirements and setNewPassword writes each note once (counts 1 to 1, 11 to 11), graph equal to a fresh read (fixed by 0a44c45c2). Found while checking, not fixed, reported to the lead: on a TypeScript class with a decorator, an initialised field or a constructor parameter property, new_concept cannot write the code (span does not render back the same) and holds back every later TypeScript edit of that file. Each edit 0.06 to 0.07 s, under 5 s.",
+          "state": "done",
+          "title": "Judge: concepts in code, their place, and copied notes"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class drawings",
+      "title": "Class concepts tools"
+    },
+    {
+      "id": "b87917ef2e1a",
+      "text": "The person, 2026-12-15: \"once we have read a graph the violations, measurements etc and there calculatrins should be cached and loaded! if a file is changed then updaste the cche. if this isnt how it works leave it for now unless thats a simple change and add to backl,og\", and \"make sure i get a review notificatin / dedcions noitif\". Today a full check is saved as the whole graph (284 MB, of which the violations are 11 MB) and nothing loads it after a restart until another full check. Graph robot, after the page opens by names and a story opens fast: look for a few minutes whether keeping the violations by file, with each file's content hash, is a small change on WholeCheck.tell_names and the saving. If it is, build it, failing example first. If it is not, say why in a few lines and it stays on the Backlog (small-optimizations-for-later.md, last heading). Say the same of the measurements. The lead then tells the person with a notification, whichever way it went.",
+      "steps": [
+        {
+          "text": "Look whether it is a small change, for violations and for measurements, and tell the lead",
+          "state": "done"
+        },
+        {
+          "text": "Build it if it is small, failing example first; otherwise leave it on the Backlog with the reason",
+          "state": "done"
+        },
+        {
+          "text": "Pushed, 953a911a4. With nothing changed, the tree no longer counts files changed since the whole check. The whole check makes its practices anew without the session, so it reads module drawings (shop/.context/shop-model.drawio) that the graph opened by names does not list, and FilesSinceCheck took each one as deleted. It now compares every file the check read with the disk: such a file counts as changed only when its content differs, and as gone only when it is gone from disk. The whole check still reads more folders than the session names; that changes no finding shown. Example: files_since_check_spec.py, 'a whole check of practices their session gives a folder each', failing before the fix.",
+          "state": "done",
+          "title": "Judge: unchanged files count as changed"
+        },
+        {
+          "text": "Pushed, e0b9f6342. Both faults were reproduced on main first. 1) After ooad-class.new_member, the class still showed 1 method where it had 2. Now an edit marks the file it wrote (GraphReads.written_by_edit), and the next view that shows the file reads it again (_read_written_again); a batch of edits to one file pays for one read, at that view. 2) A rule over the node's own file kept saying \"passing\" after a file holding a node it links to changed since the whole check. Now it shows as not checked: WholeCheck.is_behind follows the node's links either way, except those that place a node under another (_linked_files). A violation found earlier is still shown, marked as maybe out of date. Needless marks it gives: every rule of a node is marked when a linked file changes, including rules that read only the node itself, such as an operation's length limit when a file it calls changes. Examples in files_since_check_spec.py: 'the measures of a class a node tool edits' and 'what a whole check found on an operation, once a file holding what it calls changed', both failing before the fix.",
+          "state": "done",
+          "title": "Judge: old measurements and passing rules after an edit"
+        },
+        {
+          "text": "Pushed, b72cfd5e2. Reproduced first, on main as it stood: a validate of a named file, then a new server opened without the old one stopping, showed that file as not checked. Now, after each validate of named files, what it found in them is added to the end of the findings file (KeptFindings.add, from WholeCheck._checked). The next server's read takes the last entry of each file, so a server that is killed keeps it. Nothing is added while no whole check has written the file. Example: whole_check_spec.py, 'what a validate of named files found, after the server was killed', failing before the fix. Graph clean-up told.",
+          "state": "done",
+          "title": "Judge: a whole check is kept only at a clean stop"
+        },
+        {
+          "text": "[sent back] Safe to keep: none of the four fixes can lose a whole check's findings, and each is better than what it replaced. Two follow-up cards for the Graph robot are on the queue.\n(1) A rule can still say \"passing\" when it should not. If a scenario step is removed or renamed, the link from an interaction to that step is gone, so the interaction keeps its old \"passing\" until the next whole check. That is the very case its rule exists to catch, and anyone who edits scenarios and then reads the graph page sees it. Found by reading the code, not run.\n(2) Too many rules go \"not checked\" at once. One edit to a widely used class or to the story map greys out large parts of the tree, including rules that never read the changed file, until a whole check. Safe, but it works against showing findings at once.\n(3) After a killed server, the files checked by name still count as changed after the restart, so their rules say \"not checked\" until a whole check. Safe, just less useful.\n(4) Rarely, a server killed in the middle of writing a line leaves a cut line; findings written after it then show as \"not checked\" until a whole check. The findings file also keeps growing between whole checks. Neither shows a wrong result.\n(5) Untested: an older violation marked \"may be out of date\"; a new file in a folder the open graph does not list.\nChoices: (a) Recommended: keep the commits. Fix (1) and (2) together by recording, at the time of the check, which files each rule's node was linked to, and marking only rules that read other files. Fix (3) and (4) on a second card by updating each file's state when findings are added, and starting a fresh file after a cut line. (b) Put the growing file and the extra disk reads on the Backlog. (c) Not recommended: revert any commit.\nReferences: 953a911a4, e0b9f6342, b72cfd5e2, 7b16f601a, 458dcd438. harness/graph/whole_check.py WholeCheck.is_behind 262-276, _linked_files 278-290; harness/graph/kept_findings.py KeptFindings.add 128-139, _read 141-161; harness/graph/files_since_check.py FilesSinceCheck._changed 54-76. \u2014 answered 2026-12-15: \"i answered\" \u2192 card [07aff13db0bb]",
+          "state": "done",
+          "title": "Safe to keep; one case can still show passing wrongly"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Violations already found show at once when the graph opens, also after a restart"
+    },
+    {
+      "id": "07aff13db0bb",
+      "text": "Act on \"i answered\" (the review of card b87917ef2e1a). The person's answers were given in chat on 2026-12-15 and are already on Graph's cards: point 1 kept and widened to every node (\"you remove a node, you remove its edges\", and its children's edges) on card 0b14034d3d3b; point 2 on the same card; point 3 on card 8eb30dc466d8; point 4 dropped (\"dont care\"). No work of its own: closed by the lead, the work goes through those two cards.",
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Act on \"i answered\": Safe to keep; one case can still show passing wrongly",
+      "refers_to": {
+        "item": "b87917ef2e1a",
+        "step": 6,
+        "question": "Safe to keep: none of the four fixes can lose a whole check's findings, and each is better than what it replaced. Two follow-up cards for the Graph robot are on the queue.\n(1) A rule can still say \"passing\" when it should not. If a scenario step is removed or renamed, the link from an interaction to that step is gone, so the interaction keeps its old \"passing\" until the next whole check. That is the very case its rule exists to catch, and anyone who edits scenarios and then reads the graph page sees it. Found by reading the code, not run.\n(2) Too many rules go \"not checked\" at once. One edit to a widely used class or to the story map greys out large parts of the tree, including rules that never read the changed file, until a whole check. Safe, but it works against showing findings at once.\n(3) After a killed server, the files checked by name still count as changed after the restart, so their rules say \"not checked\" until a whole check. Safe, just less useful.\n(4) Rarely, a server killed in the middle of writing a line leaves a cut line; findings written after it then show as \"not checked\" until a whole check. The findings file also keeps growing between whole checks. Neither shows a wrong result.\n(5) Untested: an older violation marked \"may be out of date\"; a new file in a folder the open graph does not list.\nChoices: (a) Recommended: keep the commits. Fix (1) and (2) together by recording, at the time of the check, which files each rule's node was linked to, and marking only rules that read other files. Fix (3) and (4) on a second card by updating each file's state when findings are added, and starting a fresh file after a cut line. (b) Put the growing file and the extra disk reads on the Backlog. (c) Not recommended: revert any commit.\nReferences: 953a911a4, e0b9f6342, b72cfd5e2, 7b16f601a, 458dcd438. harness/graph/whole_check.py WholeCheck.is_behind 262-276, _linked_files 278-290; harness/graph/kept_findings.py KeptFindings.add 128-139, _read 141-161; harness/graph/files_since_check.py FilesSinceCheck._changed 54-76.",
+        "answer": "i answered"
+      }
+    },
+    {
+      "id": "33c0429ed024",
+      "text": "Reported 2026-12-14 on the old server (19336, before 37b5d1748's restart). 1) Domain design: description.new_context(file=cdd_guidance/practices/ddd/model/factory_edits_spec.py, read_path=the-factories-of-an-aggregate) took about 20 s (still_running twice) before refusing PersistentNodeNotFound, a refusal that needs no write; the same call with read_path=factory-edits-spec/the-factories-of-an-aggregate took about 30 s, still_running three times. graph.return_nodes showed the spec at old lines (describe at 65, file has it at 27), so the time likely went reading the file again. 2) Class tools: four graph.batch calls over 10 s. 3) Graph: graph.batch of 6 at positions 2792-2797 over 10 s; spec.new_description over 10 s at 2739. First time these after the restart; if still over target, profile with py-spy, find the cause, failing budget example first. A refusal must answer before any read again.",
+      "steps": [
+        {
+          "text": "Wrong results, pushed: an edit's answer keeps its folder after a refresh, a renamed scenario is answered at its new path, a batch tells what each Stories edit left out (5e9112e1d); ooad-class.remove_member no longer refuses a member just added to a decorated class (b4f37cd00); a class a person moved down its file no longer loops for ever (abf7a0848); one file that is not UTF-8 no longer stops the repository from loading, and is told once by name (a628d95b7).",
+          "state": "done"
+        },
+        {
+          "text": "graph.batch, pushed: a batch searches each code file once (4ee81fe94); nothing runs beside an edit after a validate (c0104ad8b); an edit no longer looks on disk for every story's files (Stories, a08ee74cf); a drawing lists each story folder once (9096ef46e). In a copy with nothing else running: one story edit 0.6 to 0.8 s, a batch of 5 story edits 1.9 s (13.5 s before). Measured again on main 9f9278bb9, warm server, 2026-12-15 13:12: the card's first fault, description.new_context refused with PersistentNodeNotFound on factory_edits_spec.py, now answers in under 2 s, the chat's own time included (20 s before). Left as near misses, under the session's rule on small overruns: the first edit of a story about 3 s (CodeFile.reach_of over 1,030 steps), one class description edit about 4 s, ooad-class.new_class_after 3.5 s.",
+          "state": "done"
+        },
+        {
+          "text": "graph.load_practice_roots holding up board.show (30 to 68 s): measured again on the server started 12:16 on 2026-12-15, warm, from ~/.cdd/server.log: no board.show and no load_practice_roots over its limit since it started. Not seen on a warm server, so left; the old figures were first reads.",
+          "state": "done"
+        },
+        {
+          "text": "Single calls over 10 s on a warm server, measured again on the server started 12:16 (server.log, every call over its limit since then): no scenario.move_under, ooad-class.remove, ooad-class.rename, graph.source or board.show stall at all; no call of 30 s or more but the first validate after the start (lines_reached.py 90 s, with board.overview 140 s waiting beside it), which is the first read after a restart that card 5596f56e27ef times. Left, as the session's rule on small overruns says: chat.check_in 10 to 17 s (26 times, no Python run, waiting on the lane), server-health.report 16 s, ooad-class.remove_member up to 5.8 s, graph.batch of 5 edits 6.7 s.",
+          "state": "done"
+        },
+        {
+          "text": "What can lose or show wrong content, checked on main 9f9278bb9: none happens. A batch's edit taken back after its held writes were written now keeps the text from before it (b5bb205ea342): FilesNoted keeps what each file held apart from the held writes; example added, pushed d3add5016. A check on another thread (f25cb58a8e04): write_held does nothing off the batch's thread, and the only joining checks are a validate and a session's check of a file the person edited, never a file a batch writes at that moment: Backlog line only. The graph drawing (7d129082d3fd): 105 cells on HEAD and in the working copy, none lost. A renamed class's own file (b7f35ff0483c): class_renamed_spec compares every file, its own included, with a fresh read, and passes. The endless loop (b90131da1fe3): fixed in abf7a0848. kanban_tools_spec, links_followed_spec and class_renamed_spec pass (268 examples, 12 s).",
+          "state": "done"
+        },
+        {
+          "text": "validate.validate of node_filter.py (30 s, in Git._run_process under ChangedUses): measured again on the server started 12:16: not seen since; the only validate over its limit is the first after the start (lines_reached.py, 90 s, then 15 s), a first read card 5596f56e27ef times. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in Git._run_process"
+        },
+        {
+          "text": "board.show (30 s) waited beside a validate.validate that ran Python for 59.5 s. Worked by Graph clean-up with the first validate after a restart: 9c47a8ee7 makes the file calls of a validate fast beside other work. Nothing of its own to fix in board.show.",
+          "state": "done",
+          "title": "Over the limit: the work of validate.validate"
+        },
+        {
+          "text": "Pushed, c0104ad8b: validate of lines_reached.py (30 s), ooad-class.new_class_after (22 s) and graph.batch (14 s), all beside put-off-reads. Cause, sampled on the running server: after each validate of named files the server read every other changed file and ran every rule left, inside itself, for half an hour. A validate now reads nothing more once it has answered; its report says how many changed files it did not check. Works after a restart.",
+          "state": "done",
+          "title": "Over the limit: the work of put-off-reads, reading the files a call put off into the graph"
+        },
+        {
+          "text": "Changing a class member's declaration (ooad-class.edit_member), part 2, worked by Class drawings; pushed, cd84d6043 and 22cbc5aa2. The four recorded batches, repeated on a copy of that project at its commit, warm server: 2 edits 3.5 s before, 2.7 s now; 13 edits 7.8 s, 6.8 to 7.4 s now; 4 new members 4.8 s, 1.3 to 1.7 s now; 5 edits 5.6 s, 4.9 to 5.4 s now. One edit_member takes 1.6 to 4.4 s. Causes fixed: each file's parent folders were built again at each of 25,000 questions; the project was searched for a class by the name of the edited property itself, which could also import a wrong name or refuse a move; a file's format was worked out again for every node. Left: a member given another name has the graph read each model document and file that names the old one (ClassReferences.cards_read, CardCalls), then the edited document again (OoadClass._cards_linked), 2 to 4 s. Examples: load_scope_spec.py, class_facts_spec.py, format_adapter_spec.py.",
+          "state": "done"
+        },
+        {
+          "text": "Fixed by Story tests, c0612a896 (issue 249): ooad-class.new_class_after waited behind a graph.synch that ran Python for 474.7 s, writing every old change of the log into a format chosen that morning. A format chosen later now starts at the end of the log.",
+          "state": "done",
+          "title": "Over the limit: the work of graph.synch"
+        },
+        {
+          "text": "Left alone, as a wait only after a restart: ticket.fidelity_files (10 s) ran no Python itself; it waited for its answer while cdd.restart was swapping the server.",
+          "state": "done",
+          "title": "Over the limit: it waited in McpAddress.send_lane_call"
+        },
+        {
+          "text": "Left alone, as a wait only during a restart: cdd.restart (10.01 s, limit 10 s) ran 0.1 s of Python; it waited for the new server to answer while step.rename ran beside it.",
+          "state": "done",
+          "title": "Over the limit: the work of step.rename"
+        },
+        {
+          "text": "session.check_changed_artifact of one file: on the server started 12:16, with 9096ef46e, 6.2 to 9.8 s (story_folders.py, folder_node.py, class_parts.py), limit 5 s: under 10 s, so a near miss under the session's rule. Left.",
+          "state": "done",
+          "title": "Over the limit: the work of session.check_changed_artifact"
+        },
+        {
+          "text": "validate.validate of explorer.py (10 s) was reading the saved graph of the whole check, 300 MB, for the first time after a restart. Worked by Graph clean-up with the first validate after a restart.",
+          "state": "done",
+          "title": "Over the limit: it waited in SavedGraphFile._copied_to"
+        },
+        {
+          "text": "queue.show_whole 10 s, waiting on a whole save (PutOffSave): not seen on the server started 12:16; 10 s is a small overrun under the session's rule. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in EdgesOfKind.in_order"
+        },
+        {
+          "text": "failure-fix.of 11.7 s, waiting with no Python run: not seen on the server started 12:16; small under the session's rule. Left.",
+          "state": "done",
+          "title": "Over the limit: failure-fix.of waited, with nothing else running"
+        },
+        {
+          "text": "chat.check_in 16.6 s, waiting with no Python run: on the server started 12:16 still 10 to 17 s, 26 times, all waiting on the lane with no Python run (McpAddress.asked, JsonFile reads), none near 30 s. Small under the session's rule, and the lane is the MCP host's code, not the graph's. Left.",
+          "state": "done",
+          "title": "Over the limit: chat.check_in waited, with nothing else running"
+        },
+        {
+          "text": "chat.check_in 12.4 s in JsonFile._read_letting_swaps: one of the waits of step 17. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in JsonFile._read_letting_swaps"
+        },
+        {
+          "text": "chat.check_in 12.4 s in McpAddress.asked: one of the waits of step 17. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in McpAddress.asked"
+        },
+        {
+          "text": "board.overview 11.8 s: on the server started 12:16, 11 to 14 s while the first validate after the start ran (worst 140 s, beside it). A wait behind a first read, which card 5596f56e27ef times; otherwise small. Left.",
+          "state": "done",
+          "title": "Over the limit: board.overview waited, with nothing else running"
+        },
+        {
+          "text": "server-health.report 12 to 16 s in E2eReview.latest: still 16 s on the server started 12:16. Small under the session's rule, and the e2e review is not the graph's code. Left.",
+          "state": "done",
+          "title": "Over the limit: it waited in E2eReview.latest"
+        },
+        {
+          "text": "validate.validate 10 s hashing files as a checkout's saved graph is opened (content_hash under CheckoutMove): not seen on the server started 12:16; it opens a saved graph, a first read. Left.",
+          "state": "done",
+          "title": "Over the limit: the work of validate.validate"
+        },
+        {
+          "text": "The Graph app filtered by code on a server whose names are not listed yet showed an empty Clean Engineering tree and said nothing: shown by a failing example in formats_chosen_spec.py (expected shop and store, got none), fixed: explorer_trees lists every name for a filter of formats, as it did for a filter of a name. Pushed, b280786f8. formats_chosen_spec and explorer_trees_spec pass.",
+          "state": "done",
+          "title": "A filter by code shows the modules, or says what is not read"
+        },
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it, then fix it with a failing example first, naming the profile in the commit: session.check_changed_artifact of 1 file (opened_story_map.py) took 10 s and is still running; its limit is 5 s. What slowed it: it waited in whole_path. It passed this limit once since the cdd server started. It ran Python for 2.2 s of 10.0 s. Running beside it: nothing else. Its thread stood in: whole_path (harness/process/whole_path.py:30) < DddReading._code_folder.<locals>.<genexpr> (cdd_guidance/practices/ddd/reading/graph_reading.py:608) < DddReading._code_folder.<locals>.<genexpr> (cdd_guidance/practices/ddd/reading/graph_reading.py:609) < DddReading._code_folder (cdd_guidance/practices/ddd/reading/graph_reading.py:609) < DddReading.read_with (cdd_guidance/practices/ddd/reading/graph_reading.py:626) < GraphReads._read_with (harness/graph/graph_reads.py:2096) < GraphReads._rules_left_run (harness/graph/graph_reads.py:1915) < GraphReads._read_then_ruled (harness/graph/graph_reads.py:1889). Server process 70452. The limit is written in story_tests/map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/edit_and_validate_stories_nodes_story.test.md, at map-work-into-knowledge-graph/edit-each-practice-graph-using-agentic-operations/edit-and-validate-stories-nodes/one-written-python-story-test-is-checked/step-3, for dataset cdd-stories-one-python-story-test. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry. When the queue has an open card about slow calls, add this to it; make a card only when there is none, with about slow-calls, so the next cause finds it.",
+          "state": "pending",
+          "title": "Over the limit: it waited in whole_path"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Fix every graph error found so far",
+      "about": "slow-calls"
+    },
+    {
+      "id": "8f6e2ceaf242",
+      "text": "Asked by the graph-ui chat on 2026-12-15 for its card 7b577c6c43cc, Edit Node In Practice Explorer; the person asked there that a node's values show as plain labels they click and edit in place. The page can save a field but nothing tells it what stands there now, so it shows empty boxes. Checked by the lead: graph.return_nodes gives a story's lines, links and rules but not its actor, kind or description, and no other call was found; look once more before building.\n\nFor one selected node, answer each property a person can change, with: its name; its current value; whether it was read, so that an empty value is told apart from one not read yet; the choices where they are fixed, such as a story's kind; and the tool that writes it, because some are written by edit_field and some by a tool of their own (story.change_actor, story.change_kind, edit_description).\n\nBuild it once, on the base persistent node, for every practice, from what each kind already declares (editable_fields, and its own edit tools), never a list of fields kept beside it, so a field added to a kind shows on the page by itself. It also prepares the Backlog item that moves common graph logic out of the practices. Stories first: epic, story, scenario, step, example, increment. Say which other practices' kinds answer fully and which do not.\n\nReads only the files the node itself needs. Under one second on a story just opened, on a warm server. Failing example first. Prefer more fields on an existing answer if it stays as fast for callers that do not need them; else a call of its own. Use words the solution already has for its names. Tell the lead the name and the shape of the answer as soon as they are settled, before the rest is built, so graph-ui can start against it.\n\nBehind the fixes for lost work and slow calls.",
+      "steps": [
+        {
+          "text": "Look for an answer that already gives a node's values, then settle the name and shape and tell the lead: none gives them; graph.editable_facts(node_id)",
+          "state": "done"
+        },
+        {
+          "text": "Failing example, then the Stories kinds: epic, story, scenario, step, example and increment answer fully, and each value given back to its tool is taken",
+          "state": "done"
+        },
+        {
+          "text": "The other practices' kinds, from what each declares: UX, modules, packages, classes, bounded contexts, aggregates, domain classes and BDD specs answer; a class's operations, properties and parameters do not, since their class's tools write them",
+          "state": "done"
+        },
+        {
+          "text": "Time it on a story just opened: under one second (0.02 to 0.54 s the first time, 0.01 s again, on this repository)",
+          "state": "done"
+        },
+        {
+          "text": "Push, and report what each kind answers",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Judge 1, 2026-12-15, card failed for the story. 1) story.change_kind and story.change_actor take the link to the scenarios file out of the story's heading in the story map, and setting the old value back does not restore it (span_edited, stories/model/markdown/nodes.py:328-331; 300 of 749 stories have such a link). 2) A story's Evidence written as a table is answered as empty with is_read true, and saving that deletes the section (NotesListing, story_notes.py:30-48; Story.value_to_edit, story_map.py near 3596; 225 of 234 Evidence sections are tables). Given to the Stories robot as its first work; it also lists stories already harmed and restores none before the lead answers. graph-ui is told not to save these three.",
+          "state": "done",
+          "title": "Changing a story's kind, actor or evidence deletes text"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "The graph page can read a node's current values to edit them in place"
+    },
+    {
+      "id": "ff79bb04b03a",
+      "text": "Independent check of finished cards, running as sub-agent a890f70c855bcb899; never hand it out a second time. Renaming and moving epics, sub-epics and stories (95ee0f570) has passed. Now: a node's values shown for editing in place (card 8f6e2ceaf242). Then: story test files made, removed and written (card d8a4494eed73). The lead marks each card done on a pass and sends each fault to the robot that owns it.",
+      "steps": [
+        {
+          "text": "A node's values for editing in place (card 8f6e2ceaf242): passes on main 953a911a4. Both earlier faults fixed by 516deef6c: on the Bookshop a linked story heading keeps its link through change_kind and change_actor and back; an Evidence table reads its rows, saves unchanged with no change, takes an added row as a row, also with scenarios straight under it (216 of 277 real Evidence sections). Backlog only: padded tables lose their padding when saved (13 sections, all in _examples), and 3 bar-less tables in read_classes_in_class_boxes_story.test.md read as text and save as paragraphs. 5 spec files passed.",
+          "state": "done"
+        },
+        {
+          "text": "Story test files made, removed and written (card d8a4494eed73): send back. Works: make_story_test in Python and TypeScript, the outline's step add and remove in all three languages, code_taken named, a refusal naming step code. Faults: (1) loses work: remove_story_test checks the text the graph kept, not the disk, so step code or a helper the person typed in their editor is not refused; the removal waits as a hand edit, and the graph.synch its message asks for deletes the file. (2) remove_story_test called with the story map as file fails with ValueError 'tuple.index(x): x not in tuple' (OwnStoryTest.written, own_story_test.py:40, from 3530d0464). (3) changes_waiting_at_start_spec.py fails on main: a waiting story rename, then an epic rename, is not written in the moved shared story file and nothing is told; first bad commit 95ee0f570 (the renames card), not this card.",
+          "state": "done"
+        },
+        {
+          "text": "Story test files made, removed and written (card d8a4494eed73)",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 1",
+      "title": "Check renames, node values and story test files",
+      "is_open": true
+    },
+    {
+      "id": "9f3196f3e70f",
+      "text": "Independent check of finished cards, running as sub-agent a4bb9a7a8801ed992; never hand it out a second time. Moving scenarios (df3d04e70) has passed, and so have the links on story steps (4f3174bda). Now: links in the other practices (card 2ddc36cd2d89), and outlines with their example tables (2fd4a6c6b, cards ff425e327432 and 874de10e2837). The lead marks each card done on a pass and sends each fault to the robot that owns it.",
+      "steps": [
+        {
+          "text": "Moving scenarios between stories",
+          "state": "done"
+        },
+        {
+          "text": "Links on story steps",
+          "state": "done"
+        },
+        {
+          "text": "Links in the other practices (card 2ddc36cd2d89): PASS. Commits read against the card; step_terms_spec, links_followed_spec, moved_in_graph_spec pass at origin/main b72cfd5e2; on a fresh Bookshop server each time, example.link/relink/unlink (demonstrates and refersTo), rename and remove of a shared example linked by a step of another story, a batch of rename then unlink, and step.link around code marks, column names and bold all left the files and the graph alike. One Backlog line: example.relink of refersTo keeps the cell's old words, so a cell saying Tiny Tales then leads to Grand Atlas; no real project has a cell that links an example (0 here).",
+          "state": "done"
+        },
+        {
+          "text": "Outlines and example tables (cards ff425e327432 and 874de10e2837): PASS. made_plain_spec and example_columns_spec pass; on fresh servers, rows written as Python scenarios of their own (the form 110 scenarios here use) taken out, made plain and written again where missing, a column renamed whose name a step also says as a plain word, a column added and taken out, and a rename in the comment form all wrote right. Two Backlog lines, each one place in this repository: (1) make_plain is not refused on an outline whose Examples table has one column only, and turns its row into a step's table (1 such table of 73); (2) removing a row of an outline whose rows Python writes as scenarios drops the story's shared examples from the open graph until the file is read again (1 story has both).",
+          "state": "done"
+        },
+        {
+          "text": "Report accept or send back for each card, faults grouped by cause, and remove the scratch worktree",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 2",
+      "title": "Check links, outlines and moved scenarios"
+    },
+    {
+      "id": "970f54187054",
+      "text": "Independent check of finished work, running as sub-agent a6dcaff4c40e67128; never hand it out a second time. The fix for the person's two failure messages (c0612a896) has passed. Now: edits that remove steps in a worktree session (492a0e913), and a server left running old code (1b989a81f, card d016e32f384c). The lead marks each card done on a pass and sends each fault to the robot that owns it.",
+      "steps": [
+        {
+          "text": "The two TypeScript failure messages",
+          "state": "done"
+        },
+        {
+          "text": "Edits that remove steps in a worktree session",
+          "state": "done"
+        },
+        {
+          "text": "A server left running old code (card d016e32f384c)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 3",
+      "title": "Check the failure fixes, worktree edits and server restart"
+    },
+    {
+      "id": "3e989529b790",
+      "text": "Independent check of finished work on your own copy; change no product code. Graph clean-up's commits on card 1032736f2259 so far: 31ca1a1ea, b6e774e43, 3eed534e8, 9f9278bb9, a5ec8c3cf, 4ce1636fc (the worker warm-up and catch-up gone, nothing read after a call answers any more, a validate's put-off reads gone). And Graph's card 33c0429ed024: b280786f8 (the Graph app tree filtered by a format shows modules) and d3add5016 (a batch edit taken back keeps its text). For each: does it do what its message claims; was anything deleted that a caller, spec or story test still needs; does a graph not opened by names still read every changed file a call needs before it answers; do the touched unit specs pass. Report accept or send back per card, faults grouped by cause, with what reproduces each.",
+      "steps": [
+        {
+          "text": "Make scratch worktree and read the eight commits' diffs",
+          "state": "in_progress"
+        },
+        {
+          "text": "Check deletions against callers, specs and story tests; check graph not opened by names still reads changed files",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched unit specs",
+          "state": "pending"
+        },
+        {
+          "text": "Report verdict per card, remove worktree",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 1",
+      "title": "Check the graph clean-up deleted nothing still in use",
+      "is_open": true
+    },
+    {
+      "id": "84e471b3d89b",
+      "text": "Independent check of finished work on your own copy; change no product code. 1) Class drawings' card c82c74dccd13, concept tools (new_concept, rename_concept, group_member, remove_concept) on the class card, the draw.io class diagram and the whiteboard: 39d891ac2, 12fe173cf, ac3fca29b, 85fce769a. Try each on the smallest real card and on a Python class that sets its members only in its constructor; check every other section stays put and the drawings match a fresh read. 2) Stories' 68d57bec4: seven dead links in .context/story-map.md led where they should or left as words, through each node's edit_description; check each of the seven against the files on disk and that nothing else in the file changed. Run the touched unit specs. Report accept or send back per card, faults grouped by cause, with what reproduces each.",
+      "steps": [
+        {
+          "text": "Make scratch worktree and read the four class-drawing commits",
+          "state": "in_progress"
+        },
+        {
+          "text": "Run touched specs for class drawings and try concept tools",
+          "state": "pending"
+        },
+        {
+          "text": "Check 68d57bec4 seven links against disk and the rest of the file",
+          "state": "pending"
+        },
+        {
+          "text": "Remove worktree and report",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Judge 2",
+      "title": "Check the class concept tools and the story map link fixes"
+    }
+  ]
+}

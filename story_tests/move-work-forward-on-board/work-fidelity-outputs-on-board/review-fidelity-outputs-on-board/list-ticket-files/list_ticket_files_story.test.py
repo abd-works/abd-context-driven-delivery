@@ -26,7 +26,7 @@ with story("List Ticket Files"):
             pass
     with scenario("List only what the ticket's branch changed"):
         # Evidence: observed: kanban_tools_spec 'with specs in the repository and one changed on the ticket's branch' — 'should list only the files the ticket's branch changed'.
-        with given("the [ticket](../../../.context/kanban-model.md#ticket--card) pet-visits works on the whole [repository](../../../.context/kanban-model.md#repo) on its own branch pet-visits"):
+        with given("the ticket pet-visits works on the whole repository on its own branch pet-visits"):
             pass
         with and_("the repository holds src/theirs_spec.py and its branch added src/mine_spec.py"):
             pass

@@ -401,7 +401,8 @@ class DomainClass(DomainNode, OoadClass):
         # may; the template writes none under a value object's properties, and a drawing shows none.
         self.divides_no_operations = False
         # Whether the card is written with the constructor's line a person gave it, which no card DDD draws has: one read
-        # for an edit of its document, so the edit changes that line with the rest of the card.
+        # for an edit of its document, so the edit changes that line with the rest of the card, and writes the rules and
+        # calls under each member in the order a person wrote them.
         self.keeps_constructors = False
         # Whether that line stands above the card's ``------``, where a class card writes it, rather than among its
         # operations.
@@ -658,7 +659,7 @@ class DomainClass(DomainNode, OoadClass):
         if change.operation != "remove" or not change.written_at.code:
             return
         files = {change.file, *change.written_at.cards.values(), *(file for declaring in change.written_at.code.values() for file in declaring)}
-        self.persisted_on.reads.refresh([str(self._source_root / file) for file in sorted(files)], apart=False, checks=False)
+        self.persisted_on.reads.refresh([str(self._source_root / file) for file in sorted(files)], checks=False)
 
     @mcp
     @agent_tool
@@ -757,7 +758,7 @@ class DomainClass(DomainNode, OoadClass):
     def _block_read_again(self, path: str, document: str) -> "Node":
         """The block at path, once the graph read document, which writes its card, again beside its class in the code
         the class went to, so the two are joined as a read of both files joins them."""
-        self.persisted_on.reads.refresh([str(self._source_root / document)], apart=False, checks=False)
+        self.persisted_on.reads.refresh([str(self._source_root / document)], checks=False)
         return next(each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if each.type in BUILDING_BLOCK_KINDS)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
@@ -1069,8 +1070,12 @@ class DomainClass(DomainNode, OoadClass):
     @property
     def span_is_card(self) -> bool:
         """Whether its own span in the file its tools named it by is its card: a DDD format that writes each card on
-        lines of its own, as the domain model document does (``BoundedContextMap.writes_cards_on_own_lines``)."""
-        adapter = self._graph_node.practice.formats.adapter_class(self.lines_format)
+        lines of its own, as the domain model document does (``BoundedContextMap.writes_cards_on_own_lines``). A block
+        no practice read is its card, as a format's adapter reads one from its lines for an edit (``span_read``)."""
+        practice = self._graph_node.practice
+        if practice is None:
+            return True
+        adapter = practice.formats.adapter_class(self.lines_format)
         return bool(getattr(adapter, "writes_cards_on_own_lines", False))
 
     @property

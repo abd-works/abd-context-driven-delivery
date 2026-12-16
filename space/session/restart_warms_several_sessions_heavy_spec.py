@@ -52,12 +52,12 @@ SESSIONS = ("main", "second", "third")
 CALL_BUDGET_SECONDS = 2.0
 # The longest the warms and their catch-ups are given to end.
 WARM_LIMIT_SECONDS = 300.0
-# The most memory this spec's process and the workers it starts may hold at once, in MB.
+# The most memory this spec's process may hold at once, in MB.
 MEMORY_BUDGET_MB = 1024
 # How long a call waits before it is asked again.
 ASKED_AGAIN_SECONDS = 0.2
-# The threads a restart's warm starts for each session: its warm read, its worker's warm and its catch-up's reads.
-WARM_RUNS = ("warm-graph-", "warm-worker-", "put-off-reads")
+# The threads a restart's warm starts for each session: its warm read.
+WARM_RUNS = ("warm-graph-",)
 
 
 def _shop_saved_in(project: ProjectTools, session: str) -> Path:

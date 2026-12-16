@@ -13,7 +13,6 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.put_off_reads import PutOffReads
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -32,7 +31,7 @@ def shelf(at: int) -> str:
 
 class CheckedShop:
     """A shop of a cart, a desk that uses it and other files, with a graph opened on it by names, whose whole check is
-    asked of named files as a chat's validate asks it, what it leaves for after the answer left unread."""
+    asked of named files as a chat's validate asks it."""
 
     def __init__(self, files: dict[str, str]) -> None:
         self._folder = SPEC_FOLDERS.temporary()
@@ -44,7 +43,6 @@ class CheckedShop:
         self.names.kept_in.mkdir(parents=True)
         self.names.reads.open_names(self.root)
         self.left, self.parsed = 0, []
-        self._put_off: PutOffReads | None = None
 
     def written(self, file: str, text: str) -> None:
         """Write text over file by hand."""
@@ -55,7 +53,7 @@ class CheckedShop:
         """The rules a chat's validate of paths finds broken in each file it reports."""
         checked, parsed = self.root / "checked.json", CodeRead._parsed
         self.parsed = []
-        with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))), patch.object(PutOffReads, "_start", lambda put_off: self._left_unread(put_off)):
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
             with patch.object(CodeRead, "_parsed", lambda read, file, resolved: (self.parsed.append(file.name), parsed(read, file, resolved))[1]):
                 self.left = self.names.reads.refreshed(list(paths), checked)
         found: dict[str, list[str]] = {}
@@ -78,14 +76,6 @@ class CheckedShop:
         """What the filter says of the files it shows nothing of."""
         return " ".join(found.unchecked for found in self.names.return_nodes({"violations": True}) if found.unchecked)
 
-    @property
-    def waiting(self) -> list[str]:
-        """The files the last check left to be read after its answer."""
-        return sorted(Path(file).name for file in self._put_off.waiting) if self._put_off is not None else []
-
-    def _left_unread(self, put_off: PutOffReads) -> None:
-        self._put_off = put_off
-
     def removed(self) -> None:
         self.names.reads.let_go()
         self._folder.cleanup()
@@ -101,8 +91,10 @@ with description("a chat's check of named files, with other files changed since 
     with after.all:
         self.shop.removed()
 
-    with it("should read every file for the first, and leave none"):
-        expect((len(self.shop.parsed) >= 14, UNUSED in self.first.get("shop/cart.py", []))).to(equal((True, False)))
+    # A check reads the files it names and those that bear on them, and leaves every other file unread until a node of
+    # it is opened or a check names it: the ground-level files are not read for a check of one file (card 23b4b00b0916).
+    with it("should read the named file and the one that uses it for the first, and leave the others"):
+        expect((sorted(set(self.shop.parsed)), self.shop.left, UNUSED in self.first.get("shop/cart.py", []))).to(equal((["cart.py", "desk.py"], len(SHELVES), False)))
 
     with context("of which one used what a named file declares and one has nothing to do with it"):
         with before.all:
@@ -110,7 +102,7 @@ with description("a chat's check of named files, with other files changed since 
             self.shop.written("shop/shelf3.py", OVER_LIMIT)
             self.found = self.shop.validated("shop/cart.py")
             self.read, self.left = list(self.shop.parsed), self.shop.left
-            self.waiting, self.shown = self.shop.waiting, self.shop.filtered()
+            self.shown = self.shop.filtered()
 
         with it("should find what is broken now that the other uses it no more"):
             expect(self.found["shop/cart.py"]).to(contain(UNUSED))
@@ -118,8 +110,10 @@ with description("a chat's check of named files, with other files changed since 
         with it("should read again that one alone before it answers"):
             expect(self.read).to(equal(["desk.py"]))
 
-        with it("should say how many files are left, and read them after"):
-            expect((self.left, self.waiting)).to(equal((1, ["shelf3.py"])))
+        # Read after the answer, the files changed since kept the cdd server at work for half an hour after each validate,
+        # in the interpreter every call shares, and an edit beside them took 22 s (card 33c0429ed024).
+        with it("should say how many files are left, the ones no check read"):
+            expect(self.left).to(equal(len(SHELVES)))
 
         with it("should have the filter say the same of the named file"):
             expect(self.shown["shop/cart.py"]).to(equal(self.found["shop/cart.py"]))
@@ -135,10 +129,23 @@ with description("a chat's check of named files, with other files changed since 
             self.newest = self.shop.validated("shop/shelf3.py")
 
         with it("should read that one before it answers"):
-            expect((self.read, self.left)).to(equal((["cart.py"], 1)))
+            expect((self.read, self.left)).to(equal((["cart.py"], len(SHELVES))))
 
         with it("should read the one left as it is now, once a check names it"):
             expect(self.newest["shop/shelf3.py"]).to(contain(NO_TYPE, TOO_MANY))
+
+    # Reading the whole again was as quick then, but this repository changes that much in a day, and the read held the cdd
+    # server for over four minutes in the middle of a validate of one file (card 5596f56e27ef).
+    with context("that are more than a quarter of the project's"):
+        with before.all:
+            for at in range(4, 12):
+                self.shop.written(f"shop/shelf{at}.py", OVER_LIMIT.replace("Shelf3", f"Shelf{at}"))
+            self.found = self.shop.validated("shop/shelf4.py")
+            self.read, self.left = list(self.shop.parsed), self.shop.left
+
+        with it("should read the named one alone before it answers, and leave the others"):
+            expect((set(self.read), self.left)).to(equal(({"shelf4.py"}, len(SHELVES) - 2)))
+            expect(self.found["shop/shelf4.py"]).to(contain(TOO_MANY))
 
 
 class Remade:
@@ -192,7 +199,8 @@ with description("the filter for broken rules after a check of files no class is
     with before.all:
         card = "# Shop\n\n**Purpose:** sells books.\n"
         self.shop = CheckedShop({"shop/cart.py": CART, "shop/.context/module-context.md": card, "shop/empty.py": "", "web/open.ts": "export class Open { go(: { \n"})
-        self.reported = self.shop.validated("shop", "web")
+        # An empty file is said apart only when the check names it: one under a folder named is no file a check need name.
+        self.reported = self.shop.validated("shop", "web", "shop/empty.py")
         self.shown, self.unchecked = self.shop.filtered(), self.shop.unchecked
 
     with after.all:
@@ -205,5 +213,5 @@ with description("the filter for broken rules after a check of files no class is
     with it("should show a script that does not parse as one"):
         expect(self.shown["web/open.ts"]).to(contain(UNREADABLE))
 
-    with it("should say no graph rule ran on an empty file"):
+    with it("should say no graph rule ran on an empty file it names"):
         expect(self.unchecked).to(contain("No graph rule ran on 1 file: shop/empty.py"))

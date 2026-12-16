@@ -29,7 +29,7 @@ _RULE_CODE = ("cdd_guidance/", "harness/graph/")
 
 
 class ChecksAfterManyChanges:
-    """The time each check of one named file takes in the worktree, and how many files each left for after its answer."""
+    """The time each check of one named file takes in the worktree, and how many changed files each left out."""
 
     def __init__(self) -> None:
         self._folder = Path(SPEC_FOLDERS.made(prefix="cdd-named-check-"))
@@ -38,14 +38,14 @@ class ChecksAfterManyChanges:
         self.seconds: list[float] = []
         self.left: list[int] = []
         first = self._opened()
-        first.reads.whole_check.held(True)
+        first.reads.whole_check.checked_at(["."], None, self._folder / "whole.json")
         first.reads.let_go()
         self._change_files()
         started = self._opened()
         for named in _NAMED:
             began = time.monotonic()
             with CALLS_BEING_ANSWERED.answering(ToolCall({}, self._root, ToolRequest(tool="validate.validate", answers_a_chat=True))):
-                self.left.append(started.reads.refreshed([named], self._folder / "checked.json", True, practices=["clean_engineering"]))
+                self.left.append(started.reads.refreshed([named], self._folder / "checked.json", practices=["clean_engineering"]))
             self.seconds.append(time.monotonic() - began)
         started.reads.let_go()
 
@@ -80,5 +80,5 @@ with description("a check of one named file after a start, with 250 files change
     with it("should answer within the time a person waits"):
         expect(max(self.checks.seconds)).to(be_below(_CHECK_BUDGET_SECONDS))
 
-    with it("should leave the changed files that do not bear on it for after the answer"):
+    with it("should leave out the changed files that do not bear on it"):
         expect(min(self.checks.left)).to(be_above(_CHANGED // 2))

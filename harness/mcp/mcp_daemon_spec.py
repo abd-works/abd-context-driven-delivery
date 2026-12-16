@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.cdd_home import CddHome
@@ -21,6 +21,7 @@ from harness.mcp.mcp_daemon_doubles import BusyAddress, NoFrontDoor, PortStub, R
 from harness.process.left_behind_clearing import LeftBehindClearing, RemovedFolder
 from harness.process.examples.outside_job_examples import CHAT_ENVIRONMENT, LauncherStub
 from harness.process.launcher import LaunchedProcess
+from harness.process.process_priority import ProcessPriority
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PORT = 47999
@@ -178,9 +179,17 @@ with description("the cdd server process") as self:
     with before.each:
         self.home = CddHome(SPEC_FOLDERS.made(prefix="home-"))
         self.serving = ServingProcess(self.home, McpAddress(PORT))
+        self.serving.priority = ProcessPriority.normal()
 
     with after.each:
         shutil.rmtree(self.home.folder, ignore_errors=True)
+
+    # On 2026-12-15 such a server stood still for 81 seconds on a busy machine, and its log did not say why.
+    with context("that publishes its address, started below the priority of other programs"):
+        with it("should log what it waits behind them for, and how to have it started at normal priority"):
+            self.serving.priority = ProcessPriority(0x4000, 1, 2)
+            self.serving.publish(SERVED, SimpleNamespace(getsockname=lambda: (McpAddress.HOST, PRIVATE_PORT)))
+            expect(_lines_logged(self.home)[-1]).to(contain("for the processor, the disk, memory", "run the CDD install"))
 
     with context("that has published its address"):
         with before.each:
@@ -249,6 +258,26 @@ with description("the cdd server process") as self:
 
             with it("should clear once it has waited"):
                 expect(self.unused.exists()).to(equal(False))
+
+
+# Issue 250: the dev lane's server went on running when the feature it served was gone and its record withdrawn; the next
+# feature's install then pinned its commit and left that server on the old code, reporting it as running.
+with description("a checkout installed into a lane that names no code") as self:
+    def installed_with(self, is_running: bool) -> list[str]:
+        asked: list[str] = []
+        home = SimpleNamespace(is_installed=False, install=lambda checkout, script: asked.append("pinned"))
+        daemon = SimpleNamespace(home=home, is_running=lambda: is_running, status=lambda running: running,
+                                 restart=lambda: asked.append("restarted"), ensure=lambda: asked.append("ensured"))
+        ServedCheckout(daemon, SERVED).ensure()
+        return asked
+
+    with context("while a server still runs there"):
+        with it("should have that server restarted on the code the install pinned"):
+            expect(self.installed_with(is_running=True)).to(equal(["pinned", "restarted"]))
+
+    with context("with no server running"):
+        with it("should have one started"):
+            expect(self.installed_with(is_running=False)).to(equal(["pinned", "ensured"]))
 
 
 # Card 703a6e508e51: an update of a pinned lane names the commit it pinned, with what the pin reported, such as an edit

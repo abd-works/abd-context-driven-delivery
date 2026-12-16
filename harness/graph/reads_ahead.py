@@ -27,11 +27,9 @@ class ReadAhead:
 
 class ReadsAhead:
     """The refreshes of one graph whose files its manifest keeps as read before the graph holds what they read: a
-    refresh hashes the files it reads into the manifest before its worker reads them, so a file changed during the read
-    is found by the next check, while the graph takes the worker's answer only once it comes. A save meanwhile keeps
-    their files as the manifest kept them before (``held``), so a restarted server reads them again rather than trust a
-    graph that never held them; a refresh whose worker the server's stop ended puts them back so (``stopped``), and the
-    graph, which took nothing, is not stale (card 4f01d4c31b2c)."""
+    refresh hashes the files it reads into the manifest before it reads them, so a file changed during the read is
+    found by the next check. A save meanwhile keeps their files as the manifest kept them before (``held``), so a
+    restarted server reads them again rather than trust a graph that never held them."""
 
     def __init__(self) -> None:
         self._under_way: list[ReadAhead] = []
@@ -59,11 +57,3 @@ class ReadsAhead:
             manifest = reading.kept_before(manifest)
         return manifest
 
-    def stopped(self, reading: ReadAhead, manifest: GraphManifest | None) -> GraphManifest | None:
-        """manifest with the files of reading, whose worker the server's stop ended, put back as the manifest kept them
-        before it; each later refresh's manifest before it is put back so too, since it was kept from reading's."""
-        with self._guard:
-            later = self._under_way[self._under_way.index(reading) + 1:] if reading in self._under_way else []
-        for each in later:
-            each.before = reading.kept_before(each.before)
-        return reading.kept_before(manifest)

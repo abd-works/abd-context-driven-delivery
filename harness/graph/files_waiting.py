@@ -101,20 +101,24 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         if _by_path(path) not in held:
             # Named before it is looked at, since looking hashes the file, which asks for its text here again.
             held[_by_path(path)] = None
-            if self.graph.manifest is not None and self.graph.manifest.file_key.changed_among([path]):
-                held[_by_path(path)] = self._text_read(path, None)
+            opening = self._opening.graph
+            if opening.manifest is not None and opening.manifest.file_key.changed_among([path]):
+                held[_by_path(path)] = self._text_read(path, None, opening)
         return held[_by_path(path)]
 
     @contextmanager
-    def opened_beside(self) -> Iterator[None]:
-        """Have each read this thread makes while the block runs get a file the graph holds as the graph holds it, though
-        it changed since, such as the story map that says whose scenarios a file has: read as it is now, a story renamed
-        there outside would stand on the graph twice, once by each name."""
-        self._opening.held = {}
+    def opened_beside(self, opening: Graph) -> Iterator[None]:
+        """Have each read this thread makes while the block runs get a file opening holds as opening holds it, though it
+        changed since, such as the story map that says whose scenarios a file has: read as it is now, a story renamed
+        there outside would stand on the graph twice, once by each name. opening is the graph that reads, whose manifest
+        says what it holds: a whole check's graph shares the files waiting of the graph beside it, and judged by that
+        one's manifest a file the check had just read again was given as it read before, so a file mended by hand was
+        reported as not parsing still."""
+        self._opening.held, self._opening.graph = {}, opening
         try:
             yield
         finally:
-            self._opening.held = None
+            self._opening.held, self._opening.graph = None, None
 
     def is_waiting(self, path: Path) -> bool:
         return bool(self._waiting_at(path)) or self._named(path) in self._as_read
@@ -330,10 +334,10 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
             said = "; ".join(f"line{'s' if len(lines) > 1 else ''} {', '.join(map(str, lines))} still {'say' if len(lines) > 1 else 'says'} {name}" for name, lines in sorted(left.items()))
             self.graph.failures_told.failed(OldNameLeft(renamed, written.name, str(path), said))
 
-    def _text_read(self, path: Path, kept: str | None) -> str | None:
-        """The text the graph's nodes were made from: the one kept of the file or the one read, whichever the graph's
-        manifest says it holds; None when neither is."""
-        hashed = self._hash_held(path)
+    def _text_read(self, path: Path, kept: str | None, graph: Graph | None = None) -> str | None:
+        """The text the nodes of graph, else of this one, were made from: the one kept of the file or the one read,
+        whichever that graph's manifest says it holds; None when neither is."""
+        hashed = self._hash_held(path, graph)
         if not hashed:
             return None
         if kept is not None and hash_of(kept.encode("utf-8", LOSSLESS)) == hashed:
@@ -341,9 +345,10 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         packed = self._read.get(_by_path(path), {}).get(hashed)
         return zlib.decompress(packed).decode("utf-8", LOSSLESS) if packed is not None else None
 
-    def _hash_held(self, path: Path) -> str:
-        """The hash of the text the graph's nodes of the file at path were made from, as its manifest keeps it."""
-        manifest = self.graph.manifest
+    def _hash_held(self, path: Path, graph: Graph | None = None) -> str:
+        """The hash of the text the nodes of graph, else of this one, of the file at path were made from, as that
+        graph's manifest keeps it."""
+        manifest = (graph or self.graph).manifest
         state = manifest.file_key.state_of(manifest.file_key.name_of(path)) if manifest is not None else None
         return state.content_hash if state is not None else ""
 

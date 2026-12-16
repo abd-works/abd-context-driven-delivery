@@ -30,29 +30,33 @@ class StoryFilesMovedInGraph:
     read from a folder under the old folder the move emptied, such as the package a folder of code is, is read from the
     same folder under the new one, or given up when there is none."""
 
-    def __init__(self, graph: Graph, moved: list[tuple[Path, Path]], folders: tuple[Path, Path], links: dict[Path, dict[str, str]] | None = None, taken_away: list[Path] | None = None) -> None:
+    def __init__(self, graph: Graph, moved: list[tuple[Path, Path]], folders: tuple[Path, Path], links: dict[Path, dict[str, str]] | None = None, taken_away: list[Path] | None = None, placed_anew: bool = False) -> None:
         self._graph = graph
-        self._moved = moved
+        self.moved = moved
         self._folders = folders
         self._links = links or {}
         # Files the move took off the disk with no new place, such as a scenarios file joined to another
         # (*ScenariosFileJoined*): a node read from one is dropped, and a node written or headed in one no longer is.
         self._taken_away = taken_away or []
+        # Whether the new folder gives a place to a story the graph kept under no epic, as one a move left behind.
+        self._placed_anew = placed_anew
 
     @cached_property
     def held(self) -> list[tuple[Path, Path]]:
-        """Each move of a file the graph read a node from, which only it takes in place, but one that holds a story the
-        graph kept placed under no epic (``read_again``); worked out once, before the move is made, since each file is
-        looked for among every node of every practice."""
-        return [(old, new) for old, new in self._moved if self._is_held(old) and not self._holds_unplaced_story(old)]
+        """Each move of a file the graph read a node from, which only it takes in place; worked out once, before the
+        move is made, since each file is looked for among every node of every practice. Where stories are placed anew,
+        all but a file that holds a story the graph kept placed under no epic: where the new folder places such a story
+        is what a read there works out from the story map, which a move in place cannot, so its nodes kept their bare
+        paths and step.rename found none of them (card d61f64bfe8b3). A rename and a move of an epic give it no place:
+        it is in no story map, and its folder named its epic before too."""
+        return [(old, new) for old, new in self.moved if self._is_held(old) and not (self._placed_anew and self._holds_unplaced_story(old))]
 
     @cached_property
     def practices(self) -> list[str]:
         """The keys of the practices whose nodes the move changes: each practice that read a node from a moved file the
         graph takes in place (``held``), or from a folder under the old folder; worked out once, before the move is
-        made, as ``held`` is. The edit is made beside the views while the rest of a whole read is read only when the
-        graph holds them all, read first (``GraphReads.changed_in_place``): a story test in code is read by Clean
-        Engineering as well as Stories, so naming Stories alone made the move on a graph that held none of its code."""
+        made, as ``held`` is: a story test in code is read by Clean Engineering as well as Stories, so the graph takes the
+        move in place only when some practice read what moves."""
         old_folder = self._folders[0].resolve()
         return [nodes.root.practice.key for nodes in self._practices() if self._changes_nodes_of(nodes, old_folder) or any(self._read_of(nodes, file) for file in self._taken_away)]
 
@@ -65,15 +69,6 @@ class StoryFilesMovedInGraph:
             return False
         was = old_folder.relative_to(root).as_posix()
         return any(node.source is not None and _under(node.source.file or "", was) for node in nodes.nodes())
-
-    @property
-    def read_again(self) -> list[tuple[Path, Path]]:
-        """Each move the graph cannot take in place, so reads the file again at its new place: a file it never read,
-        such as one written since it last read, and a file holding a story it kept placed under no epic, as a story
-        file left in a folder its path no longer names, which ``epic.move_story_tests`` brings to its path. Where the
-        new folder places such a story is what a read there works out from the story map, which a move in place cannot,
-        so its nodes kept their bare paths and step.rename found none of them (card d61f64bfe8b3)."""
-        return [move for move in self._moved if move not in self.held]
 
     def _is_held(self, file: Path) -> bool:
         return any(self._read_of(nodes, file) for nodes in self._practices())
@@ -120,7 +115,8 @@ class StoryFilesMovedInGraph:
             links = self._links.get(new, {})
             for node in read:
                 self._read_from(nodes, node, was, now)
-                if node.source is not None and node.source.file == now and links:
+                # A story the map writes takes its notes and terms, links in them too, from the file that heads it.
+                if links and (node.source is not None and node.source.file == now or any(heading[0] == now for heading in node.data.get(HEADED_IN_FACT) or [])):
                     _links_rewritten_in(node, links)
         self._taken_away_in(nodes, root)
         self._folders_moved_in(nodes, root)
@@ -186,8 +182,8 @@ class StoryFilesMovedInGraph:
 
 
 class StoryLinksMovedInGraph:
-    """*StoryLinksMovedInGraph* is the rewrite of the links a file of the knowledge graph writes to story files a move
-    took to another folder, such as the story map's link from each story to its scenarios file, made on what the graph
+    """*StoryLinksMovedInGraph* is the rewrite of the links a file of the knowledge graph writes to story files or
+    headings an edit moved or renamed (``links_led``), such as the story map's link from each story to its scenarios file, made on what the graph
     holds of that file: each node read from it writes the new targets, as a read of the file would give it, and the
     file is not read again, since a story map read again reads every story file with it (card eadf8b9128b7)."""
 
@@ -198,17 +194,16 @@ class StoryLinksMovedInGraph:
 
     @property
     def practices(self) -> list[str]:
-        """The keys of the practices whose nodes the rewrite changes: each that read a node from the file. The edit is
-        made beside the views while the rest of a whole read is read only when the graph holds them all, read first
-        (``GraphReads.changed_in_place``)."""
+        """The keys of the practices whose nodes the rewrite changes: each that read a node from the file."""
         return [key for key, practice in self._graph.practices.opened.items() if self._read_from_file(practice.reading.in_graph)]
 
     def _read_from_file(self, nodes: PracticeNodes | None) -> list[Node]:
-        """Each of nodes read from the file; none for a practice that reads nothing from a source root holding it."""
+        """Each of nodes read from the file or headed in it, such as a story of the map, which takes its notes and terms
+        from the scenarios file that heads it; none for a practice that reads nothing from a source root holding it."""
         if nodes is None or not nodes.source_root or not self._file.resolve().is_relative_to(Path(nodes.source_root).resolve()):
             return []
         name = self._file.resolve().relative_to(Path(nodes.source_root).resolve()).as_posix()
-        return [node for node in nodes.nodes() if node.source is not None and node.source.file == name]
+        return [node for node in nodes.naming_lines_of(name) if node.source is not None and node.source.file == name or any(heading[0] == name for heading in node.data.get(HEADED_IN_FACT) or [])]
 
     def made(self) -> bool:
         """Rewrite the links in each node read from the file, in each practice that read one, and have each forget the
@@ -217,7 +212,8 @@ class StoryLinksMovedInGraph:
         for practice in self._graph.practices.opened.values():
             for node in self._read_from_file(practice.reading.in_graph):
                 _links_rewritten_in(node, self._links)
-                node.source.forget_text()
+                if node.source is not None:
+                    node.source.forget_text()
         return True
 
 
@@ -258,18 +254,30 @@ _NOT_REWRITTEN = frozenset({"name", "node_id", "data"})
 ``set_fact`` changes."""
 
 
+def _target_rewritten(target: str, anchor: str, links: dict[str, str]) -> str:
+    """The link target, with its anchor, ``#`` and all, or none, as links writes it now: the whole of it, where links
+    names it with its anchor, else its file alone; as it is when links names neither."""
+    return links.get(f"{target}{anchor}") or f"{links.get(target, target)}{anchor}"
+
+
 def _value_rewritten(value, links: dict[str, str]):
     """value, a fact, a name or what a node keeps, with each link target in links written as its new target; value
     itself when it writes none of them, so a list of nodes, or any value the rewrite does not change, stays the one the
     node holds."""
     if isinstance(value, str):
         if "](" not in value:
-            return value
-        rewritten = RELATIVE_LINK.sub(lambda link: f"]({links.get(link.group('target'), link.group('target'))}{link.group('anchor') or ''})", value)
+            # A link's target kept alone, as a term's is with its anchor (``term_targets``).
+            target, mark, anchor = value.partition("#")
+            rewritten = _target_rewritten(target, f"{mark}{anchor}", links)
+            return value if rewritten == value else rewritten
+        rewritten = RELATIVE_LINK.sub(lambda link: f"]({_target_rewritten(link.group('target'), link.group('anchor') or '', links)})", value)
         return value if rewritten == value else rewritten
     if isinstance(value, (list, tuple)):
         each = [_value_rewritten(item, links) for item in value]
-        return value if all(new is old for new, old in zip(each, value)) else type(value)(each)
+        if all(new is old for new, old in zip(each, value)):
+            return value
+        # A named tuple, such as the line of an example's row, is made from its fields, not from one list of them.
+        return type(value)._make(each) if hasattr(value, "_make") else type(value)(each)
     if isinstance(value, dict):
         each = {key: _value_rewritten(item, links) for key, item in value.items()}
         return value if all(each[key] is item for key, item in value.items()) else each

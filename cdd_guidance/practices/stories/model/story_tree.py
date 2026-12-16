@@ -88,6 +88,8 @@ class StoryTree:
         # Whether each file the root last asked about holds a story test in code, by its name: told by its name and
         # place alone, so it stays true while the root does, and a map shown again asks none of them again.
         self._story_tests_by_file: dict[str, bool] = {}
+        # The links of the map last made from this tree (*GraphStoryLinks*), which sets itself here.
+        self.story_links: GraphStoryLinks | None = None
 
     @staticmethod
     def of_graph(graph: Graph) -> Optional["StoryTree"]:

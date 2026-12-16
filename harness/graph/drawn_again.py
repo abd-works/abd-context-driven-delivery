@@ -27,10 +27,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
+from harness.graph.file_lines import long_path
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, RenderRequest
-from harness.markdown.format import Format
+from harness.markdown.format import Format, SourceDocument
 from harness.process.whole_path import whole_path
 from harness.whiteboard import Whiteboard
 
@@ -128,21 +129,34 @@ class DrawnAgain:
         # The practice and fidelity whose render the drawing is, kept on its stamp; none keeps whose its stamp says.
         self._by = by
 
-    def drawn(self, formats: Any, drawn: object, graph: Any) -> None:
-        """Draw drawn, a model graph holds, over the drawing through formats, the practice's, keeping what only the
-        drawing held. Nothing is rendered when the drawing is as the graph last wrote it and drew the parts drawn shows
-        (the parts its *RenderStamp* keeps), since a render would write it as it is: a story added to the story map, which no increment
-        delivers, changes nothing the thin slice shows (card 1c8992500983). When only the parts under one part at the
-        top of the model changed, that part alone is drawn over its own cells (``_part_drawn_alone``)."""
+    def drawn(self, formats: Any, drawn: object, graph: Any, files: list[Path]) -> None:
+        """Draw drawn, a model graph holds of files, the file the drawing is beside, over the drawing through formats,
+        the practice's, keeping what only the drawing held. Nothing is rendered when the drawing is as the graph last
+        wrote it and drew the parts drawn shows (the parts its *RenderStamp* keeps), since a render would write it as it
+        is: a story added to the story map, which no increment delivers, changes nothing the thin slice shows (card
+        1c8992500983); only the document it keeps is made the file as it is now (``_document_kept_current``). When only
+        the parts under one part at the top of the model changed, that part alone is drawn over its own cells
+        (``_part_drawn_alone``)."""
         held = self._held
         parts = formats.drawn_parts(drawn)
-        if parts is not None and (self._stamps.draws(self._drawing, held, parts) or self._part_drawn_alone(formats, drawn, held, parts)):
+        if parts is not None and self._stamps.draws(self._drawing, held, parts):
+            self._document_kept_current(held, files, parts)
+            return
+        if parts is not None and self._part_drawn_alone(formats, drawn, held, parts, files):
             return
         apart = self._rendered_apart(formats, drawn, graph, held, held)
         rendered = apart[0] if apart is not None else formats.render(self._asked(drawn, held))
-        self._kept_onto(held, rendered, held, parts)
+        self._kept_onto(held, rendered, held, files, parts)
 
-    def _part_drawn_alone(self, formats: Any, drawn: object, held: str, parts: tuple[DrawnPart, ...]) -> bool:
+    def _document_kept_current(self, held: str, files: list[Path], parts: tuple[DrawnPart, ...]) -> None:
+        """Write held, the drawing standing as the graph last drew it, with the document it keeps made the file it is
+        drawn from (files) as it is now, when that changed, keeping on its stamp the parts it draws."""
+        if self._documented(held, files) == held:
+            return
+        self._written(held, held, files)
+        self._stamps.keep_parts(self._drawing, parts)
+
+    def _part_drawn_alone(self, formats: Any, drawn: object, held: str, parts: tuple[DrawnPart, ...], files: list[Path]) -> bool:
         """Draw drawn by rendering alone the one part at the top of it whose parts differ from those the drawing's stamp
         keeps (*RenderStamps* ``top_changed``), when held, the drawing read once from disk, is as the graph last wrote it
         and the practice draws that part alone (``PracticeFormats.part_drawn_alone``): the part rendered over the drawing,
@@ -169,7 +183,7 @@ class DrawnAgain:
         text = ids.replaced(held, beside.own, part) if ids.stands_clear(held, part, beside) else None
         if text is None:
             return False
-        self._written(text, held)
+        text = self._written(text, held, files)
         self._stamps.redrawn(self._drawing, held, text, rendered.placed)
         self._stamps.keep_parts(self._drawing, parts)
         return True
@@ -188,13 +202,12 @@ class DrawnAgain:
                 rendered = apart.render(self._asked(drawn, onto))
         return (rendered, said) if self._held == held else None
 
-    def _kept_onto(self, before: str, rendered: Any, held: str, parts: tuple[DrawnPart, ...] | None = None, ids: dict[str, str] = {}) -> None:
-        """Write rendered, a render of the model, onto before, the drawing as it is to be drawn over, keeping each cell
-        a person placed where they placed it and what only the drawing held (*KeptDocument*); held is the drawing as it
-        was read for this draw, parts the parts of the model rendered, kept on its stamp (*RenderStamp*), and ids the new
-        id before gives each cell named again since held."""
-        text = self._merged(before, rendered)
-        self._written(text, held, ids)
+    def _kept_onto(self, before: str, rendered: Any, held: str, files: list[Path], parts: tuple[DrawnPart, ...] | None = None, ids: dict[str, str] = {}) -> None:
+        """Write rendered, a render of the model of files, onto before, the drawing as it is to be drawn over, keeping
+        each cell a person placed where they placed it and what only the drawing held (*KeptDocument*); held is the
+        drawing as it was read for this draw, parts the parts of the model rendered, kept on its stamp (*RenderStamp*),
+        and ids the new id before gives each cell named again since held."""
+        text = self._written(self._merged(before, rendered), held, files, ids)
         self._stamps.redrawn(self._drawing, before, text, rendered.placed, ids)
         self._stamps.keep_parts(self._drawing, parts)
 
@@ -211,7 +224,7 @@ class DrawnAgain:
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return False
-        self.drawn(formats, drawn, graph)
+        self.drawn(formats, drawn, graph, files)
         return True
 
     def before(self, formats: Any, graph: Any, file: Path, root: Path, path: str) -> DrawnBefore:
@@ -292,8 +305,8 @@ class DrawnAgain:
             return False
         on_disk, drawn_before = self._held, before.drawn_now(graph.changes, now)
         parts = formats.drawn_parts(drawn)
-        if parts is None or not self._renamed_alone(formats, drawn, parts, on_disk, before, drawn_before, now):
-            self._drawn_paired(formats, graph, drawn, on_disk, drawn_before, before.gone_now(graph.changes))
+        if parts is None or not self._renamed_alone(formats, drawn, parts, on_disk, before, drawn_before, now, files):
+            self._drawn_paired(formats, graph, drawn, on_disk, drawn_before, before.gone_now(graph.changes), files)
         return True
 
     def caught_up(self, formats: Any, graph: Any, files: list[Path], missed: list[DrawnBefore]) -> bool:
@@ -308,18 +321,18 @@ class DrawnAgain:
         before, gone = _drawn_now_of(missed, graph.changes)
         if drawn is None:
             if gone:
-                self._taken_off(gone, on_disk)
+                self._taken_off(gone, on_disk, files)
             return bool(gone)
         if before.ids:
-            self._drawn_paired(formats, graph, drawn, on_disk, before, gone)
+            self._drawn_paired(formats, graph, drawn, on_disk, before, gone, files)
         else:
-            self.drawn(formats, drawn, graph)
+            self.drawn(formats, drawn, graph, files)
         return True
 
-    def _drawn_paired(self, formats: Any, graph: Any, drawn: object, on_disk: str, before: DrawnKeys, gone: tuple[str, ...]) -> None:
-        """Draw drawn over the drawing, as read from disk (on_disk): each cell keyed in before, by the paths its nodes
-        have now, given the id this render gives the cell drawn for the same nodes, and each it no longer draws, and
-        each of gone, taken off (``renamed``)."""
+    def _drawn_paired(self, formats: Any, graph: Any, drawn: object, on_disk: str, before: DrawnKeys, gone: tuple[str, ...], files: list[Path]) -> None:
+        """Draw drawn, the model of files, over the drawing, as read from disk (on_disk): each cell keyed in before, by
+        the paths its nodes have now, given the id this render gives the cell drawn for the same nodes, and each it no
+        longer draws, and each of gone, taken off (``renamed``)."""
         ids, parts = DrawnIds(self._format), formats.drawn_parts(drawn)
         over = _over_drawing(formats, parts)
         with DrawnPaths.held(before), _saying_ids_only(over):
@@ -329,9 +342,9 @@ class DrawnAgain:
         held = ids.rekeyed(held, paired)
         if over:
             after, rendered = self._rendered_alone(formats, drawn, onto=held, graph=graph)
-        self._kept_onto(held, rendered, on_disk, parts, paired)
+        self._kept_onto(held, rendered, on_disk, files, parts, paired)
 
-    def _renamed_alone(self, formats: Any, drawn: object, parts: tuple[DrawnPart, ...], on_disk: str, before: DrawnBefore, drawn_before: DrawnKeys, now: str) -> bool:
+    def _renamed_alone(self, formats: Any, drawn: object, parts: tuple[DrawnPart, ...], on_disk: str, before: DrawnBefore, drawn_before: DrawnKeys, now: str, files: list[Path]) -> bool:
         """Draw a rename of the node at before's path to now over the cells of that node and of the nodes under it
         alone, rendering only the part of drawn that holds it, when the drawing, read once from disk (on_disk), is as the
         graph last wrote it and drew parts with the rename undone (the parts its *RenderStamp* keeps): the cells drawn before (drawn_before,
@@ -354,7 +367,7 @@ class DrawnAgain:
         text = ids.cells_renamed(on_disk, renamed, ids.words_on(str(rendered.content), [cell for cell, key in part.keys.items() if now in key[:-1]]))
         if text is None:
             return False
-        self._written(text, on_disk, renamed)
+        text = self._written(text, on_disk, files, renamed)
         self._stamps.redrawn(self._drawing, text, text, None, renamed)
         self._stamps.keep_parts(self._drawing, parts)
         return True
@@ -366,26 +379,26 @@ class DrawnAgain:
         drawn for the same nodes (``renamed``, the node's path unchanged); whether the graph held a model of files to
         draw. A node with cells of its own is taken off with no render (``taken_out``)."""
         if before.draws_its_node:
-            self.taken_out(before)
+            self.taken_out(before, files)
             return True
         return self.renamed(formats, graph, files, before, before.path)
 
-    def taken_out(self, removed: DrawnBefore) -> None:
-        """Take a removal off the drawing: each cell the render before it drew for the removed node or a node under it
-        (removed, *DrawnBefore* ``of_its_node``), each cell drawn inside one and each arrow that joins one, every other
-        line as it was. Nothing is rendered after the removal, since the cells it takes off are known by their paths. The
+    def taken_out(self, removed: DrawnBefore, files: list[Path]) -> None:
+        """Take a removal off the drawing of files: each cell the render before it drew for the removed node or a node
+        under it (removed, *DrawnBefore* ``of_its_node``), each cell drawn inside one and each arrow that joins one, every
+        other line as it was, and the document it keeps made the file as it is now. Nothing is rendered after the
+        removal, since the cells it takes off are known by their paths. The
         parts the drawing draws are then known but for the part at the top of the model the removal was under, so the
         next edit inside that part draws it alone (*RenderStamps* ``tops_without``)."""
         held = self._held
         tops = self._stamps.tops_without(self._drawing, removed.path)
-        if self._taken_off(removed.of_its_node().ids, held) != held:
+        if self._taken_off(removed.of_its_node().ids, held, files) != held:
             # A drawing that drew none of the removal's cells still draws what it drew.
             self._stamps.keep_tops(self._drawing, tops)
 
-    def _taken_off(self, cells: tuple[str, ...], held: str) -> str:
-        """The drawing written with cells taken off held, the drawing as it was read for this draw."""
-        text = DrawnIds(self._format).taken_out(held, cells)
-        self._written(text, held)
+    def _taken_off(self, cells: tuple[str, ...], held: str, files: list[Path]) -> str:
+        """The drawing of files written with cells taken off held, the drawing as it was read for this draw."""
+        text = self._written(DrawnIds(self._format).taken_out(held, cells), held, files)
         self._stamps.redrawn(self._drawing, held, text, None)
         return text
 
@@ -420,14 +433,37 @@ class DrawnAgain:
         which writes nothing."""
         return self._stamps.as_it_is(self._drawing)
 
-    def _written(self, text: str, held: str, ids: dict[str, str] = {}) -> None:
-        """Write text as the drawing when it differs from held, the drawing as it was read for this draw, or the drawing
-        holds what a person changed, which is put onto it, ids giving each cell named again since held its new id; stamp
-        the drawing as it is otherwise, so a hand edit made after this draw is told from it."""
+    def _written(self, text: str, held: str, files: list[Path], ids: dict[str, str] = {}) -> str:
+        """Write text as the drawing, the document it keeps made the file it is drawn from (files) as it is now
+        (``_documented``), when it differs from held, the drawing as it was read for this draw, or the drawing holds what
+        a person changed, which is put onto it, ids giving each cell named again since held its new id; stamp the drawing
+        as it is otherwise, so a hand edit made after this draw is told from it. The text written, before what a person
+        changed is put onto it."""
+        text = self._documented(text, files)
         if text != held or self._stamps.holds_changes_by_hand(self._drawing):
             self._stamps.write(self._drawing, text, self._by, held, ids)
         elif text:
             self._stamps.stamp(self._drawing, text, self._by)
+        return text
+
+    def _documented(self, text: str, files: list[Path]) -> str:
+        """text, the drawing, keeping as the document it was drawn from the file it is drawn from, files, as that file
+        holds it now (*KeptDocument* ``with_document``): every edit's draw keeps the document current, where it kept the
+        one the last whole render read (card 76b4ee2bb43f). text as it is when files is not one document that is there."""
+        document = _source_document(files)
+        return text if document is None else KeptDocument(self._format, path=self._drawing).with_document(text, document)
+
+
+def _source_document(files: list[Path]) -> SourceDocument | None:
+    """The document a drawing of files keeps, as a whole render keeps it: the one file's text, in its format; none for
+    several files, for code, which a render keeps no document of, and for a file that is not there."""
+    if len(files) != 1:
+        return None
+    file = long_path(files[0])
+    format = Format.from_extension(file.suffix)
+    if format.is_code or not file.is_file():
+        return None
+    return SourceDocument(format, file.read_text(encoding="utf-8"))
 
 
 def _drawn_now_of(missed: list[DrawnBefore], log: Any) -> tuple[DrawnKeys, tuple[str, ...]]:

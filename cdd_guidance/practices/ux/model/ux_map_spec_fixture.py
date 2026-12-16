@@ -143,7 +143,7 @@ def _screen_outline(screen: Screen) -> dict[str, Any]:
     return {
         "fields": (screen.name, screen.slug, screen.layout, screen.description, _name(screen.chrome_of),
                    screen.image, screen.prototype),
-        "lists": (screen.inactive_tabs, screen.story_keys, screen.scenario_keys,
+        "lists": (screen.inactive_tabs, screen.shows, screen.shows_scenarios,
                   screen.domain_terms, screen.domain_concepts),
         "interactions": [_interaction_outline(i) for i in screen.interactions],
         "regions": [

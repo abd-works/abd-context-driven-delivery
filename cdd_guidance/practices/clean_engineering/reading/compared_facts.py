@@ -135,9 +135,8 @@ class ComparedFacts:
     @property
     def _leaves_to_next_check(self) -> bool:
         """Whether a part whose facts only the rules read (``FactReads.for_rules``) is left to the next read that runs
-        them: the refresh under way runs none, as one after a body changed by hand, and warms no cache for a check."""
-        build = self._reading.graph.build
-        return not build.checking and not build.warming
+        them: the refresh under way runs none, as one after a body changed by hand."""
+        return not self._reading.graph.build.checking
 
     def _leave(self, part: type, refreshed: "ChangeSoFar", change: "ChangeSoFar | None") -> None:
         """Leave part to the next check: the nodes read again keep what it wrote on those they replace, and the
@@ -213,15 +212,11 @@ class ComparedFacts:
         """What the refresh under way changed in the practice, the facts the parts write left out, since each part's own
         facts on a node read again are found again or carried; none when every part runs: on a whole read, or a
         refresh that names a file that is not a code file, a model document or a module card the graph held nodes of and is
-        document, or the project's config, whose change a part may read past what its nodes hold; and a
-        refresh that warms the caches a later check reads with (``GraphBuild.warming``), as a start's warm reads a file
-        again unchanged: with every part carried, the first body edit after a start compared every operation with each
-        part's kept answers empty, 1.8 s against 0.45 s for the one after (card 2f5349326f11). The files the refresh
+        document, or the project's config, whose change a part may read past what its nodes hold. The files the refresh
         names are told apart by ``GraphReading.code_files_read_again``."""
         reading = self._reading
-        build = reading.graph.build
-        change = build.change_so_far(reading.practice)
-        if change is None or build.warming:
+        change = reading.graph.build.change_so_far(reading.practice)
+        if change is None:
             return None
         if reading.code_files_read_again(change, with_cards=True) is None:
             return None

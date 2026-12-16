@@ -21,16 +21,14 @@ DOCS_FOLDER = "docs"
 
 class BuildsAsked:
     """The graph builds a session's graph is asked for, each run in this process whatever it asks, so the spec reads
-    where each would run without starting a worker process."""
+    what each asks without building a graph."""
 
     def __init__(self, session) -> None:
-        self.apart: list[bool] = []
         self.steps: list[str] = []
         build = session.graph.build
         in_process = build.run
 
         def run(task: BuildTask, state=None) -> None:
-            self.apart.append(task.apart)
             self.steps.append(task.step.value)
             in_process(task, state)
 
@@ -38,14 +36,12 @@ class BuildsAsked:
 
 
 class WholeHeld:
-    """Each time a session's graph is asked to hold the whole working copy (``GraphReads.hold_whole``), or has its whole
-    check asked (``WholeCheck.checked_at``), counted, and then answered as asked."""
+    """Each time a session's graph, opened by names, has its check asked (``WholeCheck.checked_at``), counted, and then
+    answered as asked."""
 
     def __init__(self, session) -> None:
         self.times = 0
-        reads = session.graph.reads
-        for asked, name in ((reads, "hold_whole"), (reads.whole_check, "checked_at")):
-            self._count(asked, name)
+        self._count(session.graph.reads.whole_check, "checked_at")
 
     def _count(self, asked, name: str) -> None:
         answers = getattr(asked, name)
@@ -66,15 +62,15 @@ class RefreshesJoining:
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, apart=False, joins=False, practices=None) -> int:
+        def refreshed(paths, checked, joins=False, practices=None) -> int:
             self.joins.append(joins)
-            return refreshes(paths, checked, apart, joins, practices)
+            return refreshes(paths, checked, joins=joins, practices=practices)
 
         reads.refreshed = refreshed
 
 
 class GraphChanging:
-    """Another call changing the session's graph, as a refresh in its worker does: it holds the graph's changing lock
+    """Another call changing the session's graph, as a refresh on another thread does: it holds the graph's changing lock
     from another thread until it is let go."""
 
     def __init__(self, session) -> None:
@@ -95,7 +91,7 @@ class GraphChanging:
 
 
 class BuildHeldOpen:
-    """A session's graph build that runs as long as a worker reading a large working copy does: each build, carried out
+    """A session's graph build that runs as long as a read of a large working copy does: each build, carried out
     in this process, starts and then waits until it is let go."""
 
     def __init__(self, session) -> None:
@@ -128,8 +124,8 @@ class ChangingAfterFirstRefresh:
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, apart=False, joins=False, practices=None) -> int:
-            left = refreshes(paths, checked, apart, joins, practices)
+        def refreshed(paths, checked, joins=False, practices=None) -> int:
+            left = refreshes(paths, checked, joins=joins, practices=practices)
             if self._started is None:
                 self._start(reads.changing)
             return left
@@ -155,18 +151,18 @@ class ChangingAfterFirstRefresh:
 
 
 class StaleGraph:
-    """A session's graph left stale by a refresh whose build failed, as a worker that exited did (defect #135)."""
+    """A session's graph left stale by a refresh whose build failed, as a build that failed did (defect #135)."""
 
     def __init__(self, session, path: str) -> None:
         build = session.graph.build
         runs = build.run
 
         def fails(task: BuildTask, state=None) -> None:
-            raise RuntimeError("the graph's worker exited with code 1")
+            raise RuntimeError("the graph's build failed")
 
         build.run = fails
         try:
-            session.graph.reads.refresh([path], apart=False)
+            session.graph.reads.refresh([path])
         except RuntimeError:
             pass
         finally:
@@ -262,9 +258,6 @@ with description("ChangedArtifact") as self:
         with it("should run that fidelity's graph rules on the folder"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))
 
-        with it("should build the graph in a worker process, never on the server's thread"):
-            expect(bool(self.builds.apart) and all(self.builds.apart)).to(be_true)
-
         with context("that is followed by the next edit's check"):
             with before.all:
                 self.steps_before = len(self.builds.steps)
@@ -358,7 +351,7 @@ with description("ChangedArtifact") as self:
         with it("should check the file once the graph is changed, saving its report"):
             expect(self.reports_after).to(equal(1))
 
-    # Issue #138: on the stable lane one after-edit check held the graph while its build ran in the worker, and three
+    # Issue #138: on the stable lane one after-edit check held the graph while its build ran, and three
     # more checks waited on the graph's lock (GraphReads.hold_whole), each holding a server thread; board.overview
     # stalled 60 s beside them.
     with context("that arrives while another after-edit check's build is running"):
@@ -412,7 +405,7 @@ with description("ChangedArtifact") as self:
         with it("should run that fidelity's graph rules on the file"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))
 
-    # Defect #135: once a refresh failed, every after-edit check read the whole working copy again in the worker, for
+    # Defect #135: once a refresh failed, every after-edit check read the whole working copy again, for
     # many minutes, and a whole read that failed was started again by the next edit.
     with context("whose session's graph a failed refresh left stale"):
         with before.all:

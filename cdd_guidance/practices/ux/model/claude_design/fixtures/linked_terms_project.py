@@ -128,7 +128,7 @@ Catalog.open()
 CHOOSE_PLAN = "[Choose Plan](#onboard-a-customer/select-plan/choose-plan)"
 
 UX_MAP = {"name": "Plan screens", "screens": [
-    {"name": SCREEN, "slug": "plan-catalog", "story_keys": [CHOOSE_PLAN], "image": "", "prototype": "plan-catalog.dc.html"}]}
+    {"name": SCREEN, "slug": "plan-catalog", "shows": [CHOOSE_PLAN], "image": "", "prototype": "plan-catalog.dc.html"}]}
 
 
 class LinkedTermsProject:

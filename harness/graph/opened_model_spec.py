@@ -76,7 +76,7 @@ class FakeSessionGraph:
     def read_again(self, paths: list[Path]) -> None:
         self.read_again_files.extend(paths)
 
-    def changed_in_place(self, paths: list[Path], change, practices: list[str]) -> bool:
+    def changed_in_place(self, paths: list[Path], change) -> bool:
         self.changed_files.extend(paths)
         return change()
 
@@ -108,7 +108,7 @@ with description("a model opened from one file in a session"):
         manifest = SimpleNamespace(file_key=SimpleNamespace(changed_since_read=lambda path: self.changed_by_hand))
         graph = SimpleNamespace(file_texts=self.texts, changes=SimpleNamespace(taking_turns=threading.RLock()), manifest=manifest, answers_put_off=False, files_waiting=NoFilesWait())
         self.graph = graph
-        session = SimpleNamespace(graph=graph, session_graph=self.session_graph, paths=SimpleNamespace(from_project=lambda path: Path(path).name))
+        session = SimpleNamespace(graph=graph, session_graph=self.session_graph, paths=SimpleNamespace(named_by_tools=lambda path: Path(path).name))
         practice = SimpleNamespace(key="notes", reading=SimpleNamespace(in_graph=in_graph), formats=SimpleNamespace(reading=lambda path: "markdown"))
         self.opened = OpenedNotes(self.path, session, practice)
         self.opened.edited("notes edited")

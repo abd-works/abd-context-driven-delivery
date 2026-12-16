@@ -70,7 +70,7 @@ class _Bookshop:
     def drift(self) -> list:
         """What the graph holds after the edit that a read of the files does not give, and the other way round."""
         held = self._nodes()
-        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file) for file in (DOCUMENT, CODE, BASKET_CODE)], apart=False, checks=False)
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file) for file in (DOCUMENT, CODE, BASKET_CODE)], checks=False)
         read = self._nodes()
         return [each for each in (*held, *read) if each not in held or each not in read]
 

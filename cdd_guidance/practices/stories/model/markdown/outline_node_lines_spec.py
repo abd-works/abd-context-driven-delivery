@@ -43,6 +43,8 @@ with description("the heading and description an outline story map writes a node
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
+        # The scenarios file the Open Board story links to, which an edit of its heading keeps it linked to.
+        (self.root / "board" / ".context" / "open-board.md").write_text("## Story: Open Board\n", encoding="utf-8")
         self.path = self.root / _MAP_FILE
         self.path.write_text(_STORY_MAP, encoding="utf-8")
         self.graph = Graph()
@@ -103,6 +105,27 @@ with description("the heading and description an outline story map writes a node
 
         with it("should change only the actor in its heading"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("Board Pane --> Draw Columns", "Person --> Draw Columns")))
+
+    with context("linked to its scenarios file, rendered pointing from another actor"):
+        with before.each:
+            Story("Open Board").rendered_on(self.nodes["Open Board"], None, "change_actor", {"actor": "Board Pane"})
+
+        with it("should change only the actor in its heading, its link kept"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> [Open Board]", "### (S) Board Pane --> [Open Board]")))
+
+    with context("linked to its scenarios file, rendered as another kind of story"):
+        with before.each:
+            Story("Open Board").rendered_on(self.nodes["Open Board"], None, "change_kind", {"kind": "system"})
+
+        with it("should change only the mark in its heading, its link kept"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> [Open Board]", "### (S:system) Person --> [Open Board]")))
+
+    with context("linked to its scenarios file, rendered pointing from no one"):
+        with before.each:
+            Story("Open Board").rendered_on(self.nodes["Open Board"], None, "change_actor", {"actor": ""})
+
+        with it("should write its heading with no actor before the arrow, its link kept"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> [Open Board]", "### (S) --> [Open Board]")))
 
     with context("rendered pointing from no one"):
         with before.each:
@@ -198,6 +221,8 @@ with description("a story an outline story map lists on the line after another's
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
+        # The scenarios file the Open Board story links to, which an edit of its heading keeps it linked to.
+        (self.root / "board" / ".context" / "open-board.md").write_text("## Story: Open Board\n", encoding="utf-8")
         self.path = self.root / _MAP_FILE
         self.path.write_text(_LISTED_STORIES, encoding="utf-8")
         self.graph = Graph()
@@ -267,6 +292,8 @@ with description("a story on the last line of an outline story map that lists ev
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
+        # The scenarios file the Open Board story links to, which an edit of its heading keeps it linked to.
+        (self.root / "board" / ".context" / "open-board.md").write_text("## Story: Open Board\n", encoding="utf-8")
         self.path = self.root / _MAP_FILE
         self.path.write_text(_LISTED_EPICS, encoding="utf-8")
         self.graph = Graph()
@@ -304,6 +331,8 @@ with description("an epic just added on the last line of an outline story map, a
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
+        # The scenarios file the Open Board story links to, which an edit of its heading keeps it linked to.
+        (self.root / "board" / ".context" / "open-board.md").write_text("## Story: Open Board\n", encoding="utf-8")
         self.path = self.root / _MAP_FILE
         self.path.write_text(_EPIC_ADDED_LAST, encoding="utf-8")
         self.graph = Graph()
@@ -330,6 +359,8 @@ with description("an epic added with a story of its own, ending an outline story
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
+        # The scenarios file the Open Board story links to, which an edit of its heading keeps it linked to.
+        (self.root / "board" / ".context" / "open-board.md").write_text("## Story: Open Board\n", encoding="utf-8")
         self.path = self.root / _MAP_FILE
         self.path.write_text("# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n## (E) Pay\n### (S) Shopper --> Pay By Card\n\n## (E) Gift Wrap\n\n### (S) Clerk --> Wrap Book\n", encoding="utf-8")
         self.graph = Graph()

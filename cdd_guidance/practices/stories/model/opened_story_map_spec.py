@@ -30,6 +30,7 @@ _STORY_MAP = (
     "\n"
     "### (S) Customer --> Pay Order\n"
 )
+# The scenarios file of the Take Orders sub-epic, which an edit of a story's heading on the map links it to.
 _SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
 _SCENARIOS = (
     "# Sub-epic: Take Orders\n"
@@ -238,7 +239,7 @@ with description("a story map opened in a session, an edit of one of its nodes s
             self.project.removed()
 
         with it("should write only the story's heading on the story map"):
-            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", "(S) Customer --> Wrap Order")))
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", f"(S) Customer --> [Wrap Order](../{_SCENARIOS_FILE})")))
 
         with it("should write only the heading its scenarios file names it under"):
             expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS.replace("## Story: Gift Order", "## Story: Wrap Order")))
@@ -263,7 +264,7 @@ with description("a story map opened in a session, an edit of one of its nodes s
             self.project.removed()
 
         with it("should write only the story's heading, pointing from the new actor"):
-            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", "(S) Friend --> Gift Order")))
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", f"(S) Friend --> [Gift Order](../{_SCENARIOS_FILE})")))
 
     with context("of a story made a system story"):
         with before.all:
@@ -274,7 +275,7 @@ with description("a story map opened in a session, an edit of one of its nodes s
             self.project.removed()
 
         with it("should write only the story's heading, marked with its kind"):
-            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", "(S:system) Customer --> Gift Order")))
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", f"(S:system) Customer --> [Gift Order](../{_SCENARIOS_FILE})")))
 
         with it("should keep the kind on the story the graph then holds"):
             expect(self.project.story(_MAP_FILE, "Gift Order").kind).to(equal("system"))
@@ -289,7 +290,7 @@ with description("a story map opened in a session, an edit of one of its nodes s
             self.project.removed()
 
         with it("should write its heading with the plain story mark, as a user story is written"):
-            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP))
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("--> Gift Order", f"--> [Gift Order](../{_SCENARIOS_FILE})")))
 
     with context("of a story given a kind no story has"):
         with before.all:

@@ -47,5 +47,5 @@ class RemovalWritten:
         if not drawn:
             return True
         before = DrawnBefore.from_said(drawn)
-        before.again(self._stamps, self._root, Format(format)).taken_out(before)
+        before.again(self._stamps, self._root, Format(format)).taken_out(before, [before.file_in(self._root)])
         return True

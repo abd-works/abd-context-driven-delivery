@@ -54,6 +54,7 @@ CLASS_MODEL_BOARD = "harness/graph/.context/change-log-persistence-model.whitebo
 DOMAIN_MODEL_BOARD = ".context/domain-model.whiteboard"
 BOUNDED_CONTEXT_MAP_BOARD = ".context/bounded-context-map.whiteboard"
 STORY_MAP_BOARD = ".context/story-map.whiteboard"
+ADD_BOOK = "sell-books/fill-cart/add-book"
 
 
 class BoardProject:
@@ -134,6 +135,12 @@ def class_model_read(text: str) -> object:
 def story_map_read(text: str) -> object:
     """The story map text writes in markdown, as its format reads it."""
     return Stories().formats.adapter_class("markdown")().parse(text)
+
+
+def story_on_board(board: dict, name: str):
+    """The story called name as the Stories whiteboard format reads board back."""
+    read = Stories().formats.adapter_class("claude_artifact")().parse(json.dumps(board))
+    return next(story for story in read.descendants.stories() if story.name == name)
 
 
 def drawn_words(board: dict) -> dict:
@@ -348,6 +355,40 @@ with story("Write Node Edit To Whiteboard"):
             drawn = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
             expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(drawn), drawn["order"])))
         with and_("the whiteboard format has passed the stereotype in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes a fact of its node on its node's card in its whiteboard file | Stories | kind system | story Add Book | .context/story-map.whiteboard"):
+        with given("the whiteboard format is active for the Stories practice"):
+            drawn = Stories().formats.adapter_class("claude_artifact")().render(story_map_read(STORY_MAP_TEXT))
+            self.project = BoardProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_BOARD, drawn, "stories", "story_map")
+        with when("the Agent marks the story Add Book with the kind system through its node tool"):
+            # Agent -> story.change_kind -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
+            #   -> StoryNode.lines_written_in (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
+            #   -> ChangeLog.passed("claude_artifact")
+            self.project.call_from_chat("story.change_kind", file=STORY_MAP, read_path=ADD_BOOK, kind="system")
+        with then("the card of the story Add Book in .context/story-map.whiteboard shows the kind system"):
+            expect(story_on_board(self.project.written, "Add Book").story_type.value).to(equal("system"))
+        with and_("every other card is as it was"):
+            changed = board_of(Stories, story_map_read(self.project.file_text(STORY_MAP)))
+            expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(changed), changed["order"])))
+        with and_("the whiteboard format has passed the kind in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes a fact of its node on its node's card in its whiteboard file | Stories | actor Clerk | story Add Book | .context/story-map.whiteboard"):
+        with given("the whiteboard format is active for the Stories practice"):
+            drawn = Stories().formats.adapter_class("claude_artifact")().render(story_map_read(STORY_MAP_TEXT))
+            self.project = BoardProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_BOARD, drawn, "stories", "story_map")
+        with when("the Agent marks the story Add Book with the actor Clerk through its node tool"):
+            # Agent -> story.change_actor -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
+            #   -> StoryNode.lines_written_in (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
+            #   -> ChangeLog.passed("claude_artifact")
+            self.project.call_from_chat("story.change_actor", file=STORY_MAP, read_path=ADD_BOOK, actor="Clerk")
+        with then("the card of the story Add Book in .context/story-map.whiteboard shows the actor Clerk"):
+            expect(story_on_board(self.project.written, "Add Book").actor).to(equal("Clerk"))
+        with and_("every other card is as it was"):
+            changed = board_of(Stories, story_map_read(self.project.file_text(STORY_MAP)))
+            expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(changed), changed["order"])))
+        with and_("the whiteboard format has passed the actor in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
     with scenario("A class's member edit is drawn again on its whiteboard file from the class the graph holds | takes off | operation | append(change: NodeChange): NodeChange | without append | harness/graph/.context/change-log-persistence-model.whiteboard"):

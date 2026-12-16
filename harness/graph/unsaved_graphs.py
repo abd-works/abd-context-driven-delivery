@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.worker_process import WORKER_PROCESSES
-from harness.graph.put_off_reads import PUT_OFF_READINGS
 from harness.process.process_ending import PROCESS_ENDING
 
 if TYPE_CHECKING:
@@ -49,11 +48,10 @@ class UnsavedGraphs:
 
     def save_all_before_stop(self) -> None:
         """Save every graph as far as it has read before the process is stopped, as a cdd server the front door swapped
-        away from is, at once when another process stops it: halt every graph's reads in the background, which would
-        start a worker nobody stops, stop the workers, whose builds then end with the graph as it was, then save each
-        graph (``save_all``). A file a build was reading is saved as it was before it, so the next server reads it
-        again (*ReadsAhead*). A swap threw a running catch-up away at every restart (card 4f01d4c31b2c)."""
-        PUT_OFF_READINGS.halt_every()
+        away from is, at once when another process stops it: stop the render workers, whose renders then end with the graph as
+        it was, then save each graph (``save_all``). A file a build was reading is saved as it was before it, so the next
+        server reads it again (*ReadsAhead*). A swap threw what a graph had read away at every restart (card
+        4f01d4c31b2c)."""
         WORKER_PROCESSES.stop_every()
         self.save_all()
 
@@ -67,5 +65,3 @@ UNSAVED_GRAPHS = UnsavedGraphs()
 PROCESS_ENDING.before_ending(UNSAVED_GRAPHS.save_all)
 # Written when the server is about to be stopped, since the stop may end its process with no step run.
 PROCESS_ENDING.when_stopping(UNSAVED_GRAPHS.save_all_before_stop)
-# A stop that never came leaves the server serving, so the reads it halted go on.
-PROCESS_ENDING.when_stop_called_off(PUT_OFF_READINGS.resume_every)

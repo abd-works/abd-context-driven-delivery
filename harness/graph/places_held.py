@@ -32,7 +32,7 @@ class PlacesHeld:
         """Keep the place of each node touched since the places were last kept, and forget those of the nodes let go of
         since, so the nodes noted as touched are let go of here too: settled as a refresh ends, the nodes it let go of
         no longer wait for the next refresh, which kept the 26,000 nodes a refresh of 360 files let go of, and the edges
-        their reach held, alive in a kept worker (card d8e1a081e014)."""
+        their reach held, alive in the server (card d8e1a081e014)."""
         touched = self._in_graph.touched.take("places before a refresh")
         if touched is None:
             self._places = {id(node): (source.file, source.start_line, source.end_line) for node in self._in_graph.nodes() for source in (node.source,)}

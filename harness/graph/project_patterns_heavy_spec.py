@@ -1,5 +1,5 @@
-"""A graph that overlays a pattern its project keeps in its own guidelines folder is built in a worker process as it is
-in the process answering chats: the worker imports the project's pattern from that folder and checks the code with it."""
+"""A graph that overlays a pattern its project keeps in its own guidelines folder is built the same for a chat's call as for none:
+the build imports the project's pattern from that folder and checks the code with it."""
 
 import shutil
 from pathlib import Path
@@ -21,7 +21,7 @@ _FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
 
 
 def _built(project: Path, call: ToolCall | None) -> Graph:
-    """A graph of the project's code, overlaying its own pattern, built in a worker when call answers a chat."""
+    """A graph of the project's code, overlaying its own pattern, built for a chat's call when call answers a chat."""
     graph = Graph()
     graph.use_patterns_of(project)
     if call is None:
@@ -38,7 +38,7 @@ def _violations(graph: Graph) -> list[tuple]:
 
 with description("a graph overlaying its project's own pattern"):
     with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="worker-guidelines-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="guidelines-"))
         self.project = self.folder / "acme"
         copy_tree(_ACME, self.project)
         (self.project / "src").mkdir()
@@ -47,13 +47,13 @@ with description("a graph overlaying its project's own pattern"):
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with context("with a build in a worker process for a chat's call"):
+    with context("with a build for a chat's call"):
         with before.all:
             self.here = _built(self.project, None)
-            self.apart = _built(self.project, _FROM_A_CHAT)
+            self.for_a_chat = _built(self.project, _FROM_A_CHAT)
 
         with it("should apply the project's own pattern"):
-            expect([pattern.pattern for pattern in self.apart.applied_patterns.patterns]).to(equal(["acme_domain_driven"]))
+            expect([pattern.pattern for pattern in self.for_a_chat.applied_patterns.patterns]).to(equal(["acme_domain_driven"]))
 
-        with it("should find the violations a build in this process finds"):
-            expect(_violations(self.apart)).to(equal(_violations(self.here)))
+        with it("should find the violations a build for no chat finds"):
+            expect(_violations(self.for_a_chat)).to(equal(_violations(self.here)))

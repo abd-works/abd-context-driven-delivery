@@ -29,6 +29,7 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 **Calls over their limit but under 10 seconds** (server log, 2026-12-15)
 - graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
 - ooad-class.rename of a class named in 16 files: 7.5 seconds, limit 5 seconds.
+- A batch of 13 class edits takes 7 seconds, one of 5 takes 5, after the fixes of 2026-12-15 (22cbc5aa2, 7a6509146). Most of what is left: when a member gets another name, the graph reads each card and file that names the old one and then the edited card again, 2 to 4 seconds (ClassReferences.cards_read and CardCalls, Clean Engineering).
 
 **Cases no real code holds, or one or two places do** (counted 2026-12-15)
 - Moving a module neither rewrites nor names a Python import continued with a backslash, or written on the line of its `if`. None in real code.
@@ -83,3 +84,34 @@ The person, 2026-12-15, of "the prose around the nodes, which no node tool holds
 **Story tests whose steps have grown apart from their scenarios**
 
 120 scenarios (73 browser tests, 47 Python) have a story test with more or fewer steps than the scenarios file. Found 2026-12-15 by the Story tests robot. CDD joins a step to its test line by position, so there it leaves unsure lines alone and unlinked. The lasting fix is to write those tests and scenarios with the same steps again, a few stories at a time, deciding for each which of the two is right.
+
+**Small faults judges and robots found on 2026-12-15, each rare or with no work lost**
+
+- Stories: after a scenario is moved or removed, its old story keeps the old number of scenarios until the file is refreshed, so the "more than seven scenarios" warning is wrong until then.
+- Stories: no tool moves a step to another scenario, or an example to another table.
+- Stories: when two steps of one scenario have the same words, renaming the first is refused. Nothing is written; removing the repeated step first avoids it.
+- Classes: changing the kind of a relationship on a whiteboard makes a new arrow, without the side and colour a person gave the old one.
+- Classes: the refusal of a dependency written `[words](#Module)` does not say which form works. 8 of 15 such classes.
+- Classes: 77 properties written below the `----` line of 45 class cards are not read.
+- Classes: 64 classes stand on two cards of one folder.
+- Classes: fields set to an arrow function of several lines are not read, and some measures stay old after a class edit until the next refresh.
+- Comments: one dependency written under two operations is taken off both by one unlink.
+- Server: when the worktree the dev server served is gone, that server stays running with its graph in memory until the next install (`ServerLanes.other_lane_answering`).
+- Server: a check of a folder with more than 20 files reads every changed file, for minutes.
+- Tests just over 100 ms: three examples of `ux/model/claude_design/project_story_canvas_spec.py` (111 to 150 ms), one of `scenario_node_lines` (102 ms), single examples of `practice_session_output_spec`, `change_log_spec`, `session_spec` and `generate_spec` (116 to 134 ms).
+- Formats: a format with no file yet, switched on in a session with a long change log, is written change by change, about 1 second each, and the first edit after a restart waits for all of them. Only JavaScript for Stories in session main is in that state, and nobody uses it. The story map is made again from the graph for each change (`StoryMap.load` in `Graph._found_for`).
+- Formats: a class renamed through its Python file while markdown is off keeps waiting once markdown is on again, though both files hold the new name. `graph.discard` with `format="markdown"` clears it.
+- Stories: a story is refused a rename when a file of it has a path of 260 characters or more (`story_folder_moved.py`, line 76). Four story tests are that long. Nothing is written.
+- Stories: a format switched off before 15 December has no note of where it stopped, so edits missed while it was off are passed over without a word. No file holds an old name because of it today.
+- Graph: the first edit of each story takes about 3 s, most of it linking its tests' steps to the code they call (`CodeFile.reach_of`).
+- Class drawings: a relationship whose kind is changed on a whiteboard gets a new arrow, without the side and colour a person gave the old one; from the code, any redraw of a whiteboard resets an arrow's own settings (`Whiteboard.keep_places` keeps only places).
+- Class cards: about 100 property lines in 23 files stand below the `----` line, where no graph, drawing or rule check reads them. The lines are not lost. Reading them there made 3 of 45 cards refuse a new member, so either move the lines above `----` card by card, or change the reader and have it judged.
+- Class tools: on a TypeScript class with a decorator, a field with an initial value or a constructor parameter property, `new_concept` cannot write the code (the adapter rebuilds the whole class and refuses), and later edits of that .ts file wait behind it. No TypeScript file carries a concept comment yet. Fix in how the TypeScript writer edits a class's lines, line by line as member edits do (card c82c74dccd13, 2026-12-15).
+- Graph: the findings file grows between whole checks (only a whole check writes it afresh), and a view now looks on disk at every file the last whole check read; neither timed (review of card b87917ef2e1a).
+- Graph: 7 class drawings lag behind their cards (card 1d425694db9c). The unit tier's time budget does not count before.all setup (about 35 Stories specs build the Bookshop there).
+- Stories: `example.relink` of `refersTo` keeps the cell's old words, so a cell saying Tiny Tales leads to Grand Atlas and its story tests still say Tiny Tales. No cell here links an example (Judge 2, 2026-12-15).
+- Stories: `scenario.make_plain` is not refused on an outline whose Examples table has one column; it removes the Examples heading and the row is read from then on as the step's own table, without a word (text stays on disk). Reproduce: make_outline on Open the Cart, new_example {example: once}, make_plain. 1 of 73 outline tables here has one column (filter_all_uis_by_format_story.test.md line 52).
+- Stories: with Python writing outline rows as scenarios and the story holding its own Examples table, `example.remove` of a row drops the story's examples and their links from the open graph until the file is read again; the files are right. Reproduce: Bookshop, Python only (RUN set-up of outline_runs_in_each_language_heavy_spec), example.remove add-some-copies/two-copies. 1 story here (drive_child_windows_from_a_parent_story.test.md).
+- Graph: a file the whole check read that another program holds open counts as gone, since FilesSinceCheck treats any OSError as gone; it was so before 953a911a4. Rare on Windows, and the next check sees the file again (Judge 2, 2026-12-15).
+- UX: a hand-written, shortened UX json screen (missing the schema fields) cannot unlink its last link: `screen.unlink` of the third of three scenario_keys fails with OwnLinesNotWritten, so a removal that must take that link out is refused (files and log stay whole). No real UX map here lacks the schema (Judge 1, 2026-12-15).
+- Clean Engineering: the member tools (`ooad-class.remove_member` and the others) reach a class only by the file that places it, so a second card of the same class in another model file (here `graph-populate-model.md`, repeating GraphReads, Graph, GraphPractices and LoadScope that `graph-model.md` and `change-log-persistence-model.md` also write) cannot be edited: the call is refused as 'no OoadClass at …', listing only the classes the file places. Seen once, in harness/graph, where the repeated cards were taken out by hand on 2026-12-15 (card 55bc327f03e1); `ooad-class.new_member` already names such cards (`cards_left_alone`), `remove_member` does not.

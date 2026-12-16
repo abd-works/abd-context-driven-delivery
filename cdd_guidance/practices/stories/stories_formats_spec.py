@@ -148,6 +148,13 @@ with description("a render of Stories files in a session") as self:
             handed = formats.drawn_from_order(formats.drawn_order(self.request.drawn), self.request)
             expect(_lanes(handed.story_map)).to(equal(_lanes(self.request.drawn.story_map)))
 
+        # Card 76b4ee2bb43f: a story map's drawing keeps the story map it was drawn from, and the thin slice's kept none,
+        # so its words beside the increments were lost on the way back to markdown.
+        with it("should keep the thin slice it was drawn from as the drawing's document"):
+            rendered = self.request.render()
+            kept = self.fidelity.practice_guidance.formats.adapter(rendered.format).document_kept_in(str(rendered.content))
+            expect((kept.format, kept.text)).to(equal(("markdown", _THIN_SLICE)))
+
     with context("of a thin slice beside its story map, to markdown"):
         with before.all:
             project = _project({".context/story-map.md": _STORY_MAP, ".context/thin-slice.md": _THIN_SLICE})

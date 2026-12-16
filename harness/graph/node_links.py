@@ -6,6 +6,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.field_text import NotEditable
@@ -27,6 +30,30 @@ _WRITTEN = re.compile(r"^\[(?P<words>[^\]]+)\]\(#(?P<path>[^)\s#]+)\)$")
 LINK_EDITS = {"link": ("", "target"), "unlink": ("target", ""), "relink": ("old", "new")}
 
 
+class LinksToRemovedTakenOut:
+    """Whether the links being taken out lead to a node an edit is removing (*LinksToRemoved*): such a link is taken
+    out even when it is the last of a relation the schema requires, since nothing is left to lead it to, and the rule
+    that requires it then says so of its holder."""
+
+    def __init__(self) -> None:
+        self._held = ContextVar("taking_out_links_to_removed", default=False)
+
+    @property
+    def is_taking_out(self) -> bool:
+        return self._held.get()
+
+    @contextmanager
+    def taking_out(self) -> Iterator[None]:
+        token = self._held.set(True)
+        try:
+            yield
+        finally:
+            self._held.reset(token)
+
+
+TAKING_OUT_LINKS_TO_REMOVED = LinksToRemovedTakenOut()
+
+
 class LinkText:
     """*LinkText* is a link to a node as a caller or a format writes it: a markdown link whose target is ``#`` and the
     node's path, ``[Browse Books](#shop/browse-books)``, or the path alone."""
@@ -41,9 +68,9 @@ class LinkText:
 
 
 class RelationNotEditable(NotEditable):
-    """A link edit names a relation this kind of node does not write as links: one another of its tools edits, one the
-    graph works out from the source, or one it has no tool for yet; the refusal says which, so the caller knows what to
-    call."""
+    """A link edit names a relation this kind of node does not write as links: one the graph works out from the source,
+    or one it has no tool for yet; or it puts in a link another of its tools writes (``links_written_elsewhere``), which
+    an edit may only take out; the refusal says which, so the caller knows what to call."""
 
     part = "relation"
     parts_named_in = "editable_links"
@@ -53,7 +80,7 @@ class LinkNotHeld(ValueError):
     """A link edit names a link the node does not write; the refusal names those it writes."""
 
     def __init__(self, node: PersistentNode, relation: str, link: str) -> None:
-        held = ", ".join(node.editable_links[relation].held_by(node))
+        held = ", ".join(node.link_fields[relation].held_by(node))
         super().__init__(f"{type(node).__name__} {node.name!r} has no {relation} link {link!r}; its {relation} links are {held or 'none'}")
         self.relation = relation
         self.link = link
@@ -136,13 +163,20 @@ class WrittenLinks:
         return LinkText(written).path
 
     def target_of(self, node: PersistentNode, path: str) -> Node | None:
-        """The node at path the relation may lead to from node, of a practice the graph has open; none when none is."""
-        return next((found for found in self._nodes_at(node, path) if self._leads_to(node, found)), None)
+        """The node at path the relation may lead to from node, of a practice the graph has open; none when none is, or
+        when one file writes two there (``_told_apart``)."""
+        return self._told_apart([found for found in self._nodes_at(node, path) if self._leads_to(node, found)])
 
     def target_for_type(self, holder: PersistentNode, node_type: str, path: str) -> Node | None:
         """The node at path the relation may lead to from a node of node_type, one holder is being given or holds, so it
-        need not be on the graph yet; none when none is."""
-        return next((found for found in self._nodes_at(holder, path) if self._leads_from(holder, node_type, found)), None)
+        need not be on the graph yet; none when none is, or when one file writes two there (``_told_apart``)."""
+        return self._told_apart([found for found in self._nodes_at(holder, path) if self._leads_from(holder, node_type, found)])
+
+    def _told_apart(self, held: list[Node]) -> Node | None:
+        """The first of held, nodes at one path the relation may lead to; none when one file writes two of them, siblings
+        of one name that no path tells apart (``PracticeNodes.node_at_path``)."""
+        written = [(found.practice.key, found.source_file) for found in held]
+        return held[0] if held and len(written) == len(set(written)) else None
 
     def text_of(self, target: Node) -> str:
         """The link to target, as the formats write one."""
@@ -230,7 +264,9 @@ class WrittenLinks:
         return self._held_at(opened, path)
 
     def _held_at(self, opened: list[Any], path: str) -> list[Node]:
-        return [found for found in (practice.reading.in_graph.node_at_path(path) for practice in opened) if found is not None]
+        """Every node at path: a method's parameter can stand at a class's path, so the node the relation leads to is told
+        by its type, not by being alone there."""
+        return [found for practice in opened for found in practice.reading.in_graph.nodes_at_path(path)]
 
     def _is_read(self, node: PersistentNode, node_type: str) -> bool:
         """Whether the graph has a practice open that holds nodes of a type the relation leads a node of node_type to."""
@@ -283,7 +319,7 @@ class LinkEdit:
         the node's type no link of it (*LinkNotWritable*), it writes no
         link the edit takes out (*LinkNotHeld*), it writes several the edit could mean (*SeveralLinksHeld*), it leaves the node with none of a relation the schema requires
         (*LinkRequired*), or the one it puts in leads where the relation cannot (*LinkNotWritable*)."""
-        if self._relation not in self._node.editable_links:
+        if self._relation not in self._node.link_fields or (self._put_in.path and self._relation not in self._node.editable_links):
             raise RelationNotEditable(self._node, self._relation)
         if why := self._refused_of_type():
             raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, why)
@@ -293,7 +329,7 @@ class LinkEdit:
         if len(named) > 1 and self._links.are_told_by_words:
             raise SeveralLinksHeld(self._node, self._relation, self._taken_out, named)
         path = self._put_in.path
-        if self._taken_out and not path and (why := self._links.refused_as_last(self._node, self._path_out)):
+        if self._taken_out and not path and not TAKING_OUT_LINKS_TO_REMOVED.is_taking_out and (why := self._links.refused_as_last(self._node, self._path_out)):
             raise LinkRequired(self._node, self._relation, self._taken_out, why)
         why = self._links.refused(self._node, path) if path else ""
         if not why and path and not self._taken_out:
@@ -305,7 +341,7 @@ class LinkEdit:
     def _refused_of_type(self) -> str:
         """Why no node of the node's type holds a link of the relation, though its kind edits those of another type of
         node too, as DDD's kind edits those of every building block; empty when one does."""
-        kind, editable = self._node._graph_node, self._node.editable_links
+        kind, editable = self._node._graph_node, self._node.link_fields
         held = [relation for relation, links in editable.items() if links.types_for(kind.schema, kind.type)]
         if self._relation in held:
             return ""
@@ -355,7 +391,7 @@ class LinkEdit:
 
     @property
     def _links(self) -> WrittenLinks:
-        return self._node.editable_links[self._relation]
+        return self._node.link_fields[self._relation]
 
     @property
     def _path_out(self) -> str:

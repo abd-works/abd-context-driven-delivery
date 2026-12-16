@@ -556,6 +556,28 @@ with describe(Queue):
         Queue("chat-3", self.folder / "third" / "prompt-queue.json").load_from_file(str(archived))
         expect([item.text for item in Queue("chat-3", self.folder / "third" / "prompt-queue.json").prompts]).to(equal(["Write the scenarios"]))
 
+    with context("that works in a session, whose work folder holds its queue archive, with an item done"):
+        with before.each:
+            self.work = self.folder / "session-work"
+            self.queue = Queue("chat-1", self.folder / "prompt-queue.json", self.work / "queue-archive")
+            self.queue.prompts[0].done()
+
+        with it("saves the whole queue in the session's work folder, so a new chat starts from it without a handoff"):
+            saved = stored_json(self.work / "latest-prompt-queue.json")
+            expect([(card["text"], card.get("is_done", False)) for card in saved["prompts"]]).to(equal([("Write the scenarios", True), ("Run the unit tier", False)]))
+
+        with it("builds the same queue in a new chat that loads that file"):
+            Queue("chat-3", self.folder / "third" / "prompt-queue.json").load_from_file(str(self.work / "latest-prompt-queue.json"))
+            expect([(item.text, item.is_done) for item in Queue("chat-3", self.folder / "third" / "prompt-queue.json").prompts]).to(equal([("Write the scenarios", True), ("Run the unit tier", False)]))
+
+        with it("saves it again as the next item is done, so the file holds the queue as it stands"):
+            self.queue.prompts[1].done()
+            expect([card.get("is_done", False) for card in stored_json(self.work / "latest-prompt-queue.json")["prompts"]]).to(equal([True, True]))
+
+    with it("saves no second copy of the queue when no session holds its archive, since its own file is beside it"):
+        self.queue.prompts[0].done()
+        expect(InMemoryJsonFile(self.folder / "latest-prompt-queue.json").exists()).to(equal(False))
+
     with it("refuses a file that is not there, changing nothing"):
         expect(lambda: self.queue.load_from_file(str(self.folder / "missing.json"))).to(raise_error(SavedQueueNotFound, contain("missing.json")))
         expect(len(self.queue.prompts)).to(equal(2))

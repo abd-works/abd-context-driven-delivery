@@ -16,6 +16,7 @@ class _Practice:
     def __init__(self) -> None:
         self.touched = NodesTouched()
         self.held: list[SimpleNamespace] = []
+        self.unread: list[SimpleNamespace] = []
 
     def hold(self, name: str, line: int) -> SimpleNamespace:
         node = SimpleNamespace(type="Operation", name=name, line=line)
@@ -30,6 +31,9 @@ class _Practice:
     def nodes(self, _type: str) -> list[SimpleNamespace]:
         return list(self.held)
 
+    def named_only(self, _type: str) -> list[SimpleNamespace]:
+        return list(self.unread)
+
 
 with description("the nodes of a practice by name"):
     with before.each:
@@ -42,6 +46,13 @@ with description("the nodes of a practice by name"):
 
     with it("should be those of each name, in their order"):
         expect([self.lines(name) for name in ("total", "pay", "refund")]).to(equal([[2, 9], [5], []]))
+
+    with it("should hold one of a file nobody read with them, whether it was held before they were first asked for or since"):
+        self.practice.unread.append(SimpleNamespace(type="Operation", name="total", line=4))
+        first_asked = NamedNodes("another reader", ("Operation",), lambda node: (node.line,)).named(self.practice, "total")
+        self.practice.touched.note(self.practice.unread[0])
+        self.named.renew()
+        expect([[node.line for node in first_asked], self.lines("total")]).to(equal([[2, 4, 9]] * 2))
 
     with it("should stay as they were named until a read starts a new round"):
         self.practice.hold("total", 1)

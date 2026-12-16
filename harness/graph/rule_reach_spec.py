@@ -503,13 +503,13 @@ with description("a graph refreshed with a script in no folder that now imports 
 def _refreshed_unchecked_then_checked(files: dict[str, str], price_list: str, saved_between: bool = False) -> tuple[RuleFixture, list[str]]:
     """The files read whole, then refreshed with no rules after the price list is written as price_list, as a cdd server
     restarted or a view reads the files it finds changed; with saved_between, the graph then held again from what it saves,
-    as a worker's answer or the next restart holds it; then the same file refreshed with the rules, as a validate
+    as the next restart holds it; then the same file refreshed with the rules, as a validate
     refreshes it, with that refresh's progress."""
     held = practice_from_files(files)
     graph = held.practice.reading.graph
     written = held.root / "shop/price_list.py"
     written.write_text(price_list, encoding="utf-8")
-    graph.reads.refresh([str(written)], apart=False, checks=False)
+    graph.reads.refresh([str(written)], checks=False)
     if saved_between:
         graph.practices.hold(SavedGraph.from_text(SavedGraph.from_graph(graph).text))
     progress: list[str] = []

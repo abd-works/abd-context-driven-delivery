@@ -35,7 +35,7 @@ _FILES = {
 }
 _MAP_FILE = "ux/ux.json"
 _MAP = {"name": "Shop", "context": {"notes": ["Cart opens from every screen"], "invariants": ["Tabs share chrome"]}, "screens": [
-    {"name": "Book List", "story_keys": [f"[Browse Book List](#{_BROWSE})"], "state": {"page": "home"},
+    {"name": "Book List", "shows": [f"[Browse Book List](#{_BROWSE})"], "state": {"page": "home"},
      "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button"}]}]},
     {"name": "Book Details", "state": {"page": "book"}},
 ]}

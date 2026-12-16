@@ -42,7 +42,14 @@ class Git:
         entry keeps the space its two status letters may start with."""
         return [entry for entry in self._output((*args, "-z")).split(chr(0)) if entry]
 
-    def _output(self, args: tuple[str, ...], env: dict[str, str] | None = None, timeout: float | None = None) -> str:
+    def found(self, *args: str, paths: tuple[str, ...] = ()) -> list[str]:
+        """The files a search such as ``grep -l`` lists, each as git writes it under ``-z``, searched in paths, git
+        pathspecs, when given; none when it finds none, which git tells by ending with 1 and writing nothing, not as a
+        failure."""
+        searched = ("--", *paths) if paths else ()
+        return [entry for entry in self._output((*args, "-z", *searched), ends_well=(0, 1)).split(chr(0)) if entry]
+
+    def _output(self, args: tuple[str, ...], env: dict[str, str] | None = None, timeout: float | None = None, ends_well: tuple[int, ...] = (0,)) -> str:
         limit = timeout or (_LONG_COMMAND_TIMEOUT_SECONDS if args and args[0] in _LONG_COMMANDS else _COMMAND_TIMEOUT_SECONDS)
         command = f"git {' '.join(args)}"
         try:
@@ -51,7 +58,7 @@ class Git:
             raise RepoConnectError(f"Cannot connect git: {command} exceeded {limit} seconds in {self.folder}.") from exc
         except OSError as exc:
             raise RepoConnectError(f"Cannot connect git: {exc}.") from exc
-        if code != 0:
+        if code not in ends_well:
             raise RepoConnectError(f"Cannot connect git: {command} failed in {self.folder}: {(stderr or stdout or '').strip()}.")
         return stdout or ""
 

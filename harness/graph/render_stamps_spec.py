@@ -251,7 +251,7 @@ with description("the stamps of a graph, kept with its saved graph and restored 
     with it("should give a save the stamps it took, saying they are not all the graph's before any are restored"):
         expect(self.stamps.saved(self.root).whole).to(be_false)
 
-    with it("should give a save nothing of a graph that has stamped nothing and restored nothing, as a worker's graph, so it keeps the file's"):
+    with it("should give a save nothing of a graph that has stamped nothing and restored nothing, as a graph built in this process, so it keeps the file's"):
         expect(RenderStamps(clock=_LATE).saved(self.root)).to(be_none)
 
     with context("restored by the next server"):

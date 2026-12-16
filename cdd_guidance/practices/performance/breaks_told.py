@@ -29,14 +29,14 @@ _PERFORMANCE = "performance"
 _TOLD_FILE = "stops-told.json"
 # A cause that stayed away this long and comes back is told again.
 _SECONDS_AWAY = 24 * 3600
-# A wait this long stops the work of whoever asked, whatever its limit. The person, 2026-12-15: a call or a memory just
-# over its limit gets no card and no message.
-_STOPS_WORK_SECONDS = 30
+# A wait this long, about as long as a person keeps their attention on what they were doing, stops the work of whoever
+# asked, whatever its limit (the person, 2026-12-15). A call or a memory just over its limit gets no card and no message.
+_STOPS_WORK_SECONDS = 10
 # With less than this left to give, less than one more repository takes, the machine is out of memory.
 _OUT_OF_MEMORY_MEGABYTES = 500
 # The title each card is made with and what it is marked as about, as the prompt queue names it (CARD_SUBJECTS): one open
 # card for each kind of break.
-_CARDS = {SPEED.name: ("Calls that take 30 seconds or more", "slow-calls"), MEMORY.name: ("The cdd server has no memory left", "server-memory")}
+_CARDS = {SPEED.name: ("Calls that take 10 seconds or more", "slow-calls"), MEMORY.name: ("The cdd server has no memory left", "server-memory")}
 
 
 class BreaksToldUnreadable(JsonFileUnreadable):
@@ -61,7 +61,7 @@ class BreaksTold:
         self._free_megabytes = free_megabytes
 
     def told_from(self, target: Target) -> float:
-        """The figure a break of target is told from: a wait once it has really lasted 30 seconds, or its limit when
+        """The figure a break of target is told from: a wait once it has really lasted 10 seconds, or its limit when
         that is longer; memory only while the machine has none left to give, whatever the figure. A smaller overrun is
         no news: the watch keeps it and logs it."""
         if target.type is not MEMORY:

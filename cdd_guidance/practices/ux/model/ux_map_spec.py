@@ -144,7 +144,7 @@ with description("a UxMap copied into a format"):
         expect(len(self.graph.practices.named("ux").reading.in_graph.nodes("UxMap"))).to(equal(1))
 
     with it("should keep the stories each screen shows by key"):
-        expect([screen.story_keys for screen in self.copy.screens]).to(equal([screen.story_keys for screen in self.source.screens]))
+        expect([screen.shows for screen in self.copy.screens]).to(equal([screen.shows for screen in self.source.screens]))
 
 
 # Card a9b751363a0e: a copy, as a render into drawio or a board makes, lost the steps a screen or a control still served

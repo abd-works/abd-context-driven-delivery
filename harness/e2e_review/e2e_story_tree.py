@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 TREE_FILE = "story-tree.json"
 STORY_TESTS = "story_tests"
+BROWSER_TEST_ENDING = ".story.ui.spec.ts"
 # The node types of the story map the tree is drawn from, as the Stories practice reads them.
 SUB_EPIC_TYPE = "SubEpic"
 STORY_TYPE = "Story"
@@ -104,9 +105,21 @@ class E2eStoryTree:
         """Write the tree to `story-tree.json` in results_root, the folder the runs are kept under; answer the file."""
         results_root.mkdir(parents=True, exist_ok=True)
         file = results_root / TREE_FILE
+        shown = self._files_shown
+        self._graph.reads.open_files(shown)
+        self._graph.reads.open_files([linked for practice in self._graph.practices.opened.values() for linked in practice.reading.files_linked_in(shown)])
         self._runs = self._graph.practices.load_on_demand(TEST_RUN_TYPE)
         file.write_text(json.dumps({"sub_epics": self.sub_epics}, indent=2) + "\n", encoding="utf-8")
         return file
+
+    @property
+    def _files_shown(self) -> list[Path]:
+        """Each file of the sub-epics' folders that hold a browser story test: a graph opened by names holds none of
+        their scenarios and steps until they are read, and the tree would show no sub-epic. Then the documents those
+        files link are read, whose classes the steps show (``PracticeReading.files_linked_in``)."""
+        tests = self._project / STORY_TESTS
+        folders = {tests.joinpath(*test.relative_to(tests).parts[:2]) for test in tests.glob(f"*/*/**/*{BROWSER_TEST_ENDING}")}
+        return [file for folder in sorted(folders) for file in sorted(folder.rglob("*")) if file.is_file()]
 
     @property
     def sub_epics(self) -> list[TreeSubEpic]:

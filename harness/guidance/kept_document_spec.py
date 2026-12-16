@@ -12,11 +12,14 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
+from harness.drawio.drawio import KeepsDocumentInDrawing
 from harness.guidance.kept_document import ExistingFileUnreadable, KeptDocument
-from harness.markdown.format import Format
+from harness.markdown.format import Format, SourceDocument
+from harness.whiteboard import KeepsDocumentOnBoard
 
 NOTE = "Ask Dana before changing this"
 MODEL = "# Domain Model\n\n## Cart\n\nA cart holds lines.\n"
+STORY_MAP = SourceDocument(Format("markdown"), "# Story Map\n\nPeople buy books.\n")
 MODEL_WITH_NOTES = f"# Domain Model\n\n## Cart\n\nA cart holds lines.\n\n{NOTE}.\n\n## Open questions\n\n- Who owns returns?\n"
 
 
@@ -141,6 +144,15 @@ with description("a document rendered onto one that is already there") as self:
         with it("should write the drawing exactly as rendered"):
             rendered = _drawing("20", ORDER_CELL)
             expect(KeptDocument(Format("drawio")).onto(_drawing("20"), rendered).text).to(equal(rendered))
+
+    # Card 61dc55ac7e6a: the same for a node edit's draw of the story map's draw.io drawing.
+    with context("as a draw.io drawing whose file keeps the document it was drawn from, which the render keeps none of"):
+        with before.each:
+            drawing = KeepsDocumentInDrawing()
+            self.kept = drawing.document_kept_in(KeptDocument(Format("drawio")).onto(drawing.keeping(_drawing("7777"), STORY_MAP), _drawing("20", ORDER_CELL)).text)
+
+        with it("should keep that document"):
+            expect(self.kept).to(equal(STORY_MAP))
 
     with context("as a draw.io drawing whose file holds only a note a person wrote, and none of the render's cells"):
         with before.each:
@@ -322,6 +334,16 @@ with description("a document rendered onto one that is already there") as self:
             rendered = _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60})
             expect(KeptDocument(Format("claude_artifact")).onto(_board(20), rendered).text).to(equal(rendered))
 
+    # Card 61dc55ac7e6a: a node edit draws the story map's whiteboard again from the model the graph holds, which keeps
+    # no document, and the board lost the story map it kept in its meta.
+    with context("as a whiteboard whose file keeps the document it was drawn from, which the render keeps none of"):
+        with before.each:
+            board = KeepsDocumentOnBoard()
+            self.kept = board.document_kept_in(KeptDocument(Format("claude_artifact")).onto(board.keeping(_board(7777), STORY_MAP), _board(20)).text)
+
+        with it("should keep that document"):
+            expect(self.kept).to(equal(STORY_MAP))
+
     with context("as a draw.io drawing whose render takes off a cell it drew before, beside a person's own cell saying the same words"):
         with before.each:
             moved, own = _box("cart/actor", "Customer", 7777, 300, 80, 40), _box("person-customer", "Customer", 900, 900, 80, 40)
@@ -404,3 +426,49 @@ with description("a document rendered onto one that is already there") as self:
 
         with it("should leave an earlier render's arrow out"):
             expect(self.kept.dropped).to(equal(["cart 'Cart', drawn again as cart-2", "24 '', with no words, on a page whose cells the render named anew"]))
+
+
+# Card 76b4ee2bb43f: the document a drawing keeps was the one the last whole render wrote, so each node edit's draw kept a
+# story map that no longer said what the file says; each draw now writes the file's text as it is in its place.
+STORY_MAP_NOW = SourceDocument(Format("markdown"), "# Story Map\n\nPeople buy and return books.\n")
+
+
+with description("a drawing or board given the document it is drawn from as that file holds it now") as self:
+    with context("as a draw.io drawing that keeps the document a render wrote before"):
+        with before.each:
+            drawing = KeepsDocumentInDrawing()
+            self.held = drawing.keeping(_drawing("20", ORDER_CELL), STORY_MAP)
+            self.text = KeptDocument(Format("drawio")).with_document(self.held, STORY_MAP_NOW)
+            self.kept = drawing.document_kept_in(self.text)
+
+        with it("should keep the document as the file holds it now"):
+            expect(self.kept).to(equal(STORY_MAP_NOW))
+
+        with it("should keep every cell it drew"):
+            expect(dict(_geometry_of(self.text, "order"))).to(equal(dict(_geometry_of(self.held, "order"))))
+
+    with context("as a draw.io drawing that keeps that document already"):
+        with it("should be left as it is, every character"):
+            held = KeepsDocumentInDrawing().keeping(_drawing("20"), STORY_MAP)
+            expect(KeptDocument(Format("drawio")).with_document(held, STORY_MAP)).to(equal(held))
+
+    with context("as a draw.io drawing that keeps no document"):
+        with it("should be left as it is, since a whole render says which drawings keep one"):
+            expect(KeptDocument(Format("drawio")).with_document(_drawing("20"), STORY_MAP_NOW)).to(equal(_drawing("20")))
+
+    with context("as a whiteboard that keeps the document a render wrote before"):
+        with before.each:
+            board = KeepsDocumentOnBoard()
+            self.held = board.keeping(_board(20), STORY_MAP)
+            self.text = KeptDocument(Format("claude_artifact")).with_document(self.held, STORY_MAP_NOW)
+
+        with it("should keep the document as the file holds it now"):
+            expect(KeepsDocumentOnBoard().document_kept_in(self.text)).to(equal(STORY_MAP_NOW))
+
+        with it("should keep every other field of the board as it was"):
+            held, now = json.loads(self.held), json.loads(self.text)
+            expect({key: value for key, value in now.items() if key != "document"}).to(equal({key: value for key, value in held.items() if key != "document"}))
+
+    with context("as a whiteboard that keeps no document"):
+        with it("should be left as it is"):
+            expect(KeptDocument(Format("claude_artifact")).with_document(_board(20), STORY_MAP_NOW)).to(equal(_board(20)))

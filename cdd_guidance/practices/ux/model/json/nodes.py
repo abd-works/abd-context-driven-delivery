@@ -2,7 +2,7 @@
 
 The document is a straight port of the model. Each JSON node writes its own record (`as_record`) and reads one back
 (`from_record`): the node's ``type`` as the model names it and its ``name``, then its fields under the
-model's own names, such as ``story_keys`` and ``scenario_keys`` for what a screen or a control shows, and its
+model's own names, such as ``shows`` and ``shows_scenarios`` for what a screen or a control shows, and its
 ``interactions``, each carrying out one When→Then ``pair``. The map's context is one record (``context``). A link to a screen (a transition's ``from_screen`` and
 ``to_screen``, a tab's ``chrome_of``, an interaction's ``destination``, a navigation component's ``destinations``) names
 the screen by its path alone, ``{"path": "cart"}``, the kebab case of its name; a screen renamed is at another path, so a
@@ -546,7 +546,7 @@ def _named(record: dict[str, Any], node: Node) -> dict[str, Any]:
 
 class JsonServesStories(ServesStories):
     """What a screen or a control serves as the JSON document writes it, under the model's names: the stories and
-    scenarios (``story_keys``, ``scenario_keys``), each a markdown link, and each When→Then pair carried out on it
+    scenarios (``shows``, ``shows_scenarios``), each a markdown link, and each When→Then pair carried out on it
     (``interactions``, each with its ``pair``, and the ``state`` and row ``examples`` the screen keeps while it runs).
     A record that still links a step on its own (``step_keys``, ``step_states``, ``story_steps``,
     ``item_story_steps``) is read, not refused, so the rest of the map reads: each such field is kept as it was written
@@ -554,13 +554,13 @@ class JsonServesStories(ServesStories):
 
     def read_served(self, record: dict[str, Any]) -> None:
         self.steps_served_alone = {field: record[field] for field in Served.STEP_FIELDS_ALONE if record.get(field)}
-        for story in record.get("story_keys", []):
+        for story in record.get("shows", []):
             self.serve_as_read("Story", story)
-        for scenario in record.get("scenario_keys", []):
+        for scenario in record.get("shows_scenarios", []):
             self.serve_as_read("Scenario", scenario)
 
     def served_record(self) -> dict[str, Any]:
-        return {"story_keys": self.story_keys, "scenario_keys": self.scenario_keys, **self.steps_served_alone}
+        return {"shows": self.shows, "shows_scenarios": self.shows_scenarios, **self.steps_served_alone}
 
     def read_interactions(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """Each interaction the record writes, read by its own record."""

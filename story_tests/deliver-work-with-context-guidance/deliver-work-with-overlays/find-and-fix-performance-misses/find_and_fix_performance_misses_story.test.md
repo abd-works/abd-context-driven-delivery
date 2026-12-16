@@ -73,7 +73,7 @@ Story map: [Find And Fix Performance Misses](../../../../.context/story-map.md#e
 
 #### Scenario: Record the memory a throwaway server grew over twenty edits
 
-*Given* the graph worker's target is memory at most 10 MB on dataset twenty-story-edits
-*When* the agent runs the budget test that makes twenty story edits on a throwaway copy and measures the worker grown by 6 MB
-*Then* the log holds 6 MB of memory for the graph worker on the current commit, dataset twenty-story-edits
+*Given* the target of a batch of node edits is memory at most 10 MB on dataset twenty-story-edits
+*When* the agent runs the budget test that makes twenty story edits on a throwaway copy and measures the server grown by 6 MB
+*Then* the log holds 6 MB of memory for a batch of node edits on the current commit, dataset twenty-story-edits
   *And* the target is met

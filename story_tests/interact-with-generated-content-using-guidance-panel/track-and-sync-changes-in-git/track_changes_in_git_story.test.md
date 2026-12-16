@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Track Changes In Git
 
-Map: [story-map.md](../../../.context/story-map.md#e-track-changes-in-git). Model: [repo-model.md](../../../space/repo/.context/repo-model.md), [session-model.md](../../../space/session/.context/session-model.md).
+Map: [story-map.md](../../../.context/story-map.md#e-track-and-sync-changes-in-git). Model: [repo-model.md](../../../space/repo/.context/repo-model.md), [session-model.md](../../../space/session/.context/session-model.md).
 
 Git is the one record of change. Each accepted pass, each single-turn action and each correction is one commit, its message ending with its change record as trailers, so an agent can read later which chats and tools changed which lines, and `git revert` undoes a pass whole.
 

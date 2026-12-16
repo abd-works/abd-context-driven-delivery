@@ -3,7 +3,7 @@ its folder, every import, link and setting that names it, and the graph (card 45
 
 from typing import Any
 
-from expects import be_empty, contain, equal, expect, have_keys, start_with
+from expects import be_empty, contain, end_with, equal, expect, have_keys, start_with
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
@@ -25,6 +25,15 @@ _SHOP = {
 _IN_SRC = {f"src/{file}": text for file, text in _SHOP.items() if file != "README.md"}
 # A package that nothing is in but the file that opens it and a page of notes.
 _SPARE = {"shop/spare/__init__.py": '"""Spare parts."""\n', "shop/spare/notes.md": "# Notes\n", "plan.md": "# Plan\n\nFill shop/spare.\n"}
+_SHOP_MODEL, _DESK_MODEL = "shop/.context/shop-model.md", "desk/.context/desk-model.md"
+# The shop with a model document for each module, the shop's holding the cards of its package's classes.
+_CARDED = {
+    **_SHOP,
+    "README.md": "# Shop\n\nRead [the bolt](shop/.context/shop-model.md#bolt).\n\nLook in shop/parts.\n",
+    _SHOP_MODEL: "# shop\n\n## Bolt\n\nHolds things for a [Till](#till) with a [Nut](#nut).\n\n------\n+ price() -> Coin\n\n## Till\n\nTakes money.\n\n------\n+ bolt: [Bolt](#bolt)\n\n## Nut\n\nTurns.\n",
+    _DESK_MODEL: "# desk\n\n## Clerk\n\nServes. Uses [Bolt](../../shop/.context/shop-model.md#bolt).\n\n------\n+ name: str\n",
+    "shop/.context/shop-model.drawio": "<mxfile/>\n",
+}
 _FORMATS = ("markdown", "python")
 
 
@@ -76,6 +85,42 @@ with description("a package moved"):
 
     with it("writes the same files as the first call of a server that read no file"):
         expect(self.moves[False][0].texts).to(equal(self.texts))
+
+
+with description("a package moved whose classes have their cards in the model document of the module it leaves"):
+    with before.all:
+        self.moves = {is_read: _edited(_CARDED, "package.move_under", "shop/parts", is_read, parent="desk") for is_read in (True, False)}
+        self.project, self.answer = self.moves[True]
+        self.texts, self.difference = self.project.texts, self.project.differences
+        self.renamed = _edited(_CARDED, "package.rename", "shop/parts", name="pieces")[0].texts
+        undescribed = {file: text for file, text in _CARDED.items() if file != _DESK_MODEL}
+        self.refused = _refused(undescribed, "package.move_under", parent="desk")
+
+    with after.all:
+        projects_closed()
+
+    with it("has each card in the model document of the module it goes under, and no other"):
+        expect(self.texts[_SHOP_MODEL]).to(equal("# shop\n\n## Till\n\nTakes money.\n\n------\n+ bolt: [Bolt](../../desk/.context/desk-model.md#bolt)\n"))
+        expect(self.texts[_DESK_MODEL]).to(end_with("+ name: str\n\n## Bolt\n\nHolds things for a [Till](../../shop/.context/shop-model.md#till) with a [Nut](#nut).\n\n------\n+ price() -> Coin\n\n## Nut\n\nTurns.\n"))
+
+    with it("has each link to a card lead to it"):
+        expect(self.texts[_DESK_MODEL]).to(contain("Uses [Bolt](#bolt)."))
+        expect(self.texts["README.md"]).to(contain("[the bolt](desk/.context/desk-model.md#bolt)"))
+
+    with it("tells each drawing that still shows one"):
+        expect(self.answer["mentions_left"]).to(equal(["shop/.context/shop-model.drawio shows a card that moved; draw it again", "README.md line 5"]))
+
+    with it("leaves the graph as a fresh read of the files gives it"):
+        expect(self.difference).to(be_empty)
+
+    with it("writes the same files as the first call of a server that read no file"):
+        expect(self.moves[False][0].texts).to(equal(self.texts))
+
+    with it("keeps its cards where they are when it stays in the module"):
+        expect({file: self.renamed[file] for file in (_SHOP_MODEL, _DESK_MODEL)}).to(equal({file: _CARDED[file] for file in (_SHOP_MODEL, _DESK_MODEL)}))
+
+    with it("is refused when no model document describes where it goes"):
+        expect(self.refused).to(contain("no model document describes desk/parts; write one there first"))
 
 
 with description("a package renamed"):

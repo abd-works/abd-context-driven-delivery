@@ -13,7 +13,6 @@ from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDE
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads, text_digest
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any
 from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles
 from cdd_guidance.practices.source_code.test_files import ProjectTestCode
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
@@ -51,6 +50,8 @@ _SCRIPT_CONSTRUCTOR = "constructor"
 _CAPITALISED_WORD = re.compile(r"\b[A-Z]\w+")
 # The node types a test file's code calls or reads.
 _CALLED_TYPES = ("Operation", "Property")
+# What a member declares of the class a call chained after it is looked up on.
+_TYPE_FACTS = ("return_type", "value_type", "type_hint")
 # Each word a test file's text writes, kept by the text: a test file whose words name nothing Clean Engineering holds
 # reaches none of it, so it is not walked (``TestFileCalls._names_held``).
 _WORD = re.compile(r"[A-Za-z_$][\w$]*")
@@ -118,7 +119,7 @@ class TddOverlay(GraphOverlay):
         if not texts:
             return
         change = self._code_unchanged(graph, clean)
-        if change is not None and self._test_file_calls.kept_through(change.pairs, clean.reading, texts.read) and self._reaches_as_before(graph, clean, change):
+        if change is not None and self._test_file_calls.kept_through(clean.reading, texts.read) and self._reaches_as_before(graph, clean, change):
             _CODE_UNDER_TEST_READS.carry(change.pairs)
             return
         CodeUnderTest(graph, clean, texts.read, self._test_file_calls).record()
@@ -433,6 +434,24 @@ class WalkedTestFile:
         walked.record = self.record
         return walked
 
+    def found_again(self, in_graph, held: set[int]) -> WalkedTestFile:
+        """This walk with each member no longer held, by its id among held, moved to the node of its identity in_graph
+        read in its place, of the same type and the same declared type (``_TYPE_FACTS``). A refresh reads every node of a
+        changed file again, and a test calls a member by its identity, which a body written again does not change; one
+        gone, of another type or declaring another return or value type, is left, and the file is walked again, since a
+        call chained after it is looked up on the class it now returns. This is the one rule by which a walk follows
+        the nodes a refresh read again. A check of graph.py
+        walked every test file calling a Graph member again after a change elsewhere in it, 8 to 21 s (card
+        6d6f0b9bd93e)."""
+        moved: dict[int, Node] = {}
+        for member in self.members:
+            if id(member) in held:
+                continue
+            now = in_graph.node(member.node_id)
+            if now is not None and id(now) in held and now.type == member.type and all(now.get_fact(fact) == member.get_fact(fact) for fact in _TYPE_FACTS):
+                moved[id(member)] = now
+        return self.moved(moved) if moved else self
+
     def is_of(self, text: str) -> bool:
         """Whether the file was walked as text."""
         if self._text is None and text_digest(text).hex() == self.digest:
@@ -447,8 +466,7 @@ class TestFileCalls:
     changed. A refresh walks a test file again only when what it calls may have changed: its text changed, Clean
     Engineering's read links the file again, the file names a class or a module function the read changed, or it called,
     or looked up and missed, a member of a changed name on a class related to one declaring it (*ChangedDeclarations*),
-    or a member it called is gone from the graph, as one a refresh read again is. A whole read of the code walks every
-    file again."""
+    or a member it called is gone from the graph; a member a refresh read again, whatever its body, is the same member (``WalkedTestFile.found_again``). A whole read of the code walks every file again."""
 
     def __init__(self) -> None:
         self._in_graph: object | None = None
@@ -471,6 +489,8 @@ class TestFileCalls:
             kept = self._calls.get(file)
             if kept is None and _KEPT_WORDS(text).isdisjoint(named):
                 continue
+            if kept is not None:
+                kept = kept.found_again(in_graph, held)
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
                 reach = clean_reading.code_index.file(file).reach_of(CodeSpan(CodeSpan.code_of(text)))
                 members = list(dict.fromkeys(reach.members))
@@ -484,17 +504,15 @@ class TestFileCalls:
         """Whether the walks kept are of graph's Clean Engineering nodes."""
         return getattr(self._in_graph, "graph", None) is graph
 
-    def kept_through(self, pairs: list[tuple[Node, Node]], clean_reading, texts: dict[str, str]) -> bool:
-        """Whether every test file in texts calls what it called when last walked, through a refresh that read each node
-        of pairs again in place of the node of the same identity it replaces: each member a file called moves to the node
-        read again in its place, and no file need be walked again (``_may_call_others``). A file not walked before, or
-        one that may call others now, answers no; ``called`` walks it."""
+    def kept_through(self, clean_reading, texts: dict[str, str]) -> bool:
+        """Whether every test file in texts calls what it called when last walked, through a refresh that read nodes
+        again in place of those of the same identity: each member a file called moves to the node read again in its place
+        (``WalkedTestFile.found_again``, as in ``called``), and no file need be walked again (``_may_call_others``). A
+        file not walked before, or one that may call others now, answers no; ``called`` walks it."""
         relinked = self._reads_since(clean_reading)
-        moved = {id(before): now for before, now in pairs}
-        if moved:
-            self._calls = {file: walk.moved(moved) for file, walk in self._calls.items()}
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
+        self._calls = {file: walk.found_again(in_graph, held) for file, walk in self._calls.items()}
         named = self._names_held(clean_reading)
         for file, text in texts.items():
             if not is_code_file(file):
@@ -576,4 +594,4 @@ class TestFileCalls:
         declared = read.declarations
         if declared is None:
             return False
-        return read.links_past_its_read(file) or names_any(text, declared.names_found_by_word) or declared.changes_reach(kept.unreached, kept.members)
+        return read.links_past_its_read(file) or declared.are_named_in(file, text) or declared.changes_reach(kept.unreached, kept.members)

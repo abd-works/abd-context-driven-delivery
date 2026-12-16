@@ -120,6 +120,8 @@ PARTS = (
 ADDED = (
     Fact("a property shown by a getter", _DESK, "new_member", {"declaration": "first_line(): Line {property}"},
          {DESK_CARD: "+ first_line: Line\n", DESK: '    @property\n    def first_line(self) -> "Line":\n        raise NotImplementedError\n'}),
+    Fact("a relationship of a property shown by a getter, kept on its card alone", _DESK, "new_relationship", {"member": f"{_DESK}/first-line", "kind": "aggregation", "cardinality": "1"},
+         {DESK_CARD: "+ << aggregation >> first_line: Line\n\t// 1\n", DESK: '    @property\n    def first_line(self) -> "Line":\n'}, {DESK: "<< aggregation >>"}),
     Fact("a property shown by a getter, written without brackets", _DESK, "new_member", {"declaration": "{property} last_line: Line"},
          {DESK_CARD: "+ last_line: Line\n", DESK: '    @property\n    def last_line(self) -> "Line":\n        raise NotImplementedError\n'}),
     Fact("an operation its class is handed", _DESK, "new_member", {"declaration": "opened(lines: list[Line]): Desk {classmethod}"},
@@ -204,6 +206,35 @@ with description("a member added to a class"):
             line = FILES[DESK].splitlines().index("    async def take(self, amount: int, *, loud: bool = False) -> None:") + 1
             expect((str(self.refused), self.is_as_it_was)).to(equal((f"Desk already holds take, at {DESK}:{line}, so nothing was written: declare it again with edit_member", True)))
 
+# A class whose code sets its properties in its constructor alone, as most classes of this repository do, so its code
+# declares none of the members a concept of its properties gathers.
+_PORTER = "desk/porter"
+_PORTER_CODE = "\n\nclass Porter:\n    def __init__(self, name: str) -> None:\n        self.name = name\n        self.load = 0\n\n    def carry(self) -> None:\n        pass\n"
+_SET_IN_CONSTRUCTOR = {**FILES, DESK_CARD: f"{FILES[DESK_CARD]}\n## Porter\n\n------\n+ name: str\n+ load: int\n----\n+ carry(): None\n", DESK: f"{FILES[DESK]}{_PORTER_CODE}"}
+_PORTER_CONCEPTS = (
+    Fact("the first concepts of a class over properties its code sets in its constructor alone", _PORTER, "new_concept", {"name": "Who Carries", "members": [f"{_PORTER}/name", f"{_PORTER}/load"], "rest": "Carrying"},
+         {DESK_CARD: "// Who Carries\n+ name: str\n+ load: int\n", DESK: _PORTER_CODE}, {DESK: "concept:"}),
+    Fact("a member added once the code took no concept", _PORTER, "new_member", {"declaration": "rest(): None"}, {DESK: "    def rest(self) -> None:\n        raise NotImplementedError\n"}),
+)
+
+with description("the first concepts of a class over properties its code sets in its constructor alone"):
+    with context("named by the class's card"):
+        with before.all:
+            self.edited = FactsEdited(_PORTER_CONCEPTS, {"desk": DESK_CARD}, _SET_IN_CONSTRUCTOR)
+
+        with it("should be written on the card, the code left as it is, and every later edit written in both"):
+            expect(self.edited.unwritten).to(equal({}))
+
+        with it("should leave the graph holding what a read of the files gives"):
+            expect(self.edited.held).to(equal(self.edited.read_afresh))
+
+    with context("named by the code that declares the class"):
+        with before.all:
+            self.edited = FactsEdited(_PORTER_CONCEPTS, {"desk": DESK}, _SET_IN_CONSTRUCTOR)
+
+        with it("should be written on the card, the code left as it is, and every later edit written in both"):
+            expect(self.edited.unwritten).to(equal({}))
+
 # A class whose file imports nothing, the classes its members are typed with in files of their own, one of them in a file
 # that loads the class's own first, and one that two files declare.
 _CLERK, _CLERK_FILE = "desk/clerk", "desk/clerk.py"
@@ -211,9 +242,9 @@ _TYPED = {
     _CLERK_FILE: '"""Who hands lines over."""\n\n\nclass Clerk:\n    """Hands lines over."""\n\n    def open(self) -> None:\n        pass\n\n\nclass Badge:\n    pass\n',
     "shop/price.py": "from pathlib import Path\n\n\nclass Price:\n    def kept_in(self, folder: Path) -> None:\n        pass\n",
     "shop/order.py": "from desk.clerk import Clerk\n\n_LIMIT = 3\n\n\nclass Order(Clerk):\n    def is_full(self) -> bool:\n        return _LIMIT > 2\n",
-    "shop/till.py": "import json as written\nfrom typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from shop.price import Price\n\nCOUNT = 2\n\n\nclass Till:\n    def counted(self, price: \"Price\") -> str:\n        return written.dumps(COUNT)\n",
+    "shop/till.py": "import json as written\nfrom typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from shop.price import Price\n\nCOUNT = 2\n\n\nclass Till:\n    def counted(self, price: \"Price\") -> str:\n        lines = [price]\n        return written.dumps(COUNT * len([line for line in lines]))\n",
     "shop/stamp.py": "class Stamp:\n    pass\n",
-    "till/stamp.py": "class Stamp:\n    pass\n",
+    "till/stamp.py": "from shop.order import opened_at, price\n\n\nclass Stamp:\n    pass\n",
 }
 _TYPED_BY = {"desk": _CLERK_FILE, "shop": "shop/till.py"}
 TYPED = (
@@ -225,7 +256,9 @@ TYPED = (
     Fact("an operation typed with a class whose file loads this one first", _CLERK, "new_member", {"declaration": "taken(order: Order): None"},
          {_CLERK_FILE: "if TYPE_CHECKING:\n    from shop.order import Order\n"}),
     Fact("an operation moved from another file, with what it names there", "shop/till", "move_member_to", {"member": "shop/till/counted", "to": _CLERK},
-         {_CLERK_FILE: "import json as written\n", "shop/till.py": "class Till:\n    pass\n"}, {"shop/till.py": "counted"}),
+         {_CLERK_FILE: "import json as written\n", "shop/till.py": "class Till:\n    pass\n"}, {"shop/till.py": "counted", _CLERK_FILE: "import price"}),
+    Fact("a property by a name another file imports", _CLERK, "new_member", {"declaration": "opened_at: Optional[str]"},
+         {_CLERK_FILE: "    opened_at: Optional[str]"}, {_CLERK_FILE: "import opened_at"}),
     Fact("an operation typed with its own class and one declared below it", _CLERK, "new_member", {"declaration": "relieved(by: Clerk, badge: Badge): Clerk"},
          {_CLERK_FILE: '    def relieved(self, by: "Clerk", badge: "Badge") -> "Clerk":\n'}),
 )
@@ -336,7 +369,7 @@ def _card_compared_after(field: str, text: str) -> tuple[list, list]:
     shop = ShopOnGraph()
     shop.edited(Module, "shop", SHOP_MODULE, "edit_field", {"field": field, "text": text})
     graph = shop.practice.reading.graph
-    graph.reads.refresh([str(shop.root / SHOP_MODULE)], apart=False, checks=False)
+    graph.reads.refresh([str(shop.root / SHOP_MODULE)], checks=False)
     held, fresh = (
         next(node for node in practice.reading.in_graph.nodes("Module") if node.path == "shop").get_fact("card_drift")
         for practice in (graph.practices.named("clean_engineering"), shop.read())
@@ -356,7 +389,7 @@ with description("a module's card whose seam names a class its code does not dec
 with description("an edit of a module's card it cannot take"):
     with before.all:
         self.refused = [
-            refused_with("edit_field", "shop", SHOP_MODULE, kind=Module, field=name, text=text)
+            refused_with("edit_field", "shop", SHOP_MODULE, node_kind=Module, field=name, text=text)
             for name, text in (
                 ("purpose", "Keep."),
                 ("seam_terms", "Ledger"),
@@ -398,7 +431,7 @@ def _retyped_from(file: str) -> tuple[list, list]:
     for declaration in ("holds(line: Line): Line", "holds(coin: Coin): int"):
         shop.edited(OoadClass, _RULE, file, "edit_member", {"member": f"{_RULE}/holds", "declaration": declaration})
     graph = shop.practice.reading.graph
-    graph.reads.refresh([str(shop.root / _RULE_FILE)], apart=False, checks=False)
+    graph.reads.refresh([str(shop.root / _RULE_FILE)], checks=False)
     held = [_compared(practice) for practice in (graph.practices.named("clean_engineering"), shop.read())]
     shop.removed()
     return held[0], held[1]
@@ -444,6 +477,7 @@ with description("an edit of a member a class cannot take"):
             "an invariant an operation does not keep": refusal_of("edit_invariant", _DESK, DESK, member=f"{_DESK}/take", invariant="once a day", text="twice a day"),
             "one of two dependencies on a class, named by the class alone": refusal_of("unlink", "desk/runner", DESK_CARD, relation="dependsOn", target=_DESK),
             "a dependency in words the class does not write": refusal_of("unlink", "desk/runner", DESK_CARD, relation="dependsOn", target=f"[calls](#{_DESK})"),
+            "a relationship of a property shown by a getter, with no card": refusal_of("new_relationship", _DESK, DESK, {file: text for file, text in FILES.items() if file != DESK_CARD}, member=f"{_DESK}/count", kind="composition"),
             "a member handed to a class of another language": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/empty", to=_TILL),
         }
 
@@ -451,4 +485,4 @@ with description("an edit of a member a class cannot take"):
         redeclared, moved, unwritten = ("MemberNotRedeclarable", True), ("MemberNotMovable", True), ("NoMemberWritten", True)
         held, renamed = ("MemberAlreadyHeld", True), ("MemberNotRenamable", True)
         no_rule = ("ClassPartNotEditable", True)
-        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, no_rule, no_rule, ("SeveralLinksHeld", True), ("LinkNotHeld", True), moved]))
+        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, held, held, held, unwritten, unwritten, unwritten, renamed, renamed, no_rule, no_rule, ("SeveralLinksHeld", True), ("LinkNotHeld", True), no_rule, moved]))

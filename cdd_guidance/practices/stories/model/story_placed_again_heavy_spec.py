@@ -56,7 +56,7 @@ class _ManyStoryTests:
         text = path.read_text(encoding="utf-8")
         path.write_text(text.replace(f"--> {old}\n", f"--> {new}\n"), encoding="utf-8")
         started = time.perf_counter()
-        self._graph.reads.refresh([str(self.root / _STORY_MAP)], apart=False, checks=True)
+        self._graph.reads.refresh([str(self.root / _STORY_MAP)], checks=True)
         return time.perf_counter() - started
 
     def scenarios_by_story(self) -> dict[str, int]:

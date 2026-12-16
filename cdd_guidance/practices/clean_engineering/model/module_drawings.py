@@ -69,6 +69,12 @@ class ModuleDrawings:
                 is_drawn = self._again(drawing, format).renamed(self._kept_by.formats_of(drawing), self._graph, [self._root / self._there(document, left)], before, self._node.path) and is_drawn
         return is_drawn
 
+    def document_drawn(self, format: str, document: str) -> bool:
+        """Draw the classes of document, a model document by its path from the project, again in the drawing in format
+        beside it; whether it could. A document with no such drawing has nothing to draw."""
+        drawing = (self._root / document).with_suffix(Format(format).extension)
+        return not drawing.is_file() or self._again(drawing, format).drawn_from_graph(self._kept_by.formats_of(drawing), self._graph, [self._root / document])
+
     def added(self, drawing: Path, format: str, folder: str) -> bool:
         """Draw the module just added in folder on drawing, the modules drawing in format, with the modules it shows."""
         self._graph.reads.open_files(self._cards_on_disk)
@@ -81,6 +87,17 @@ class ModuleDrawings:
             return False
         self._boxes_placed(drawing, stood, keys, again.ids(formats, self._graph, self._cards(shown)), new.path)
         return True
+
+    def edited(self, drawing: Path, format: str) -> bool:
+        """Draw drawing, the modules drawing in format, again with the modules it shows once the card of the module was
+        edited, when it shows that module; a drawing that does not show it is left as it is."""
+        self._graph.reads.open_files(self._cards_on_disk)
+        modules = self._reading.in_graph.nodes("Module")
+        again, formats = self._again(drawing, format), self._kept_by.formats_of(drawing)
+        shown = _shown_on(self._graph.render_stamps.as_it_is(drawing), again.ids(formats, self._graph, self._cards(modules)))
+        if self._node.path not in shown:
+            return True
+        return again.drawn_from_graph(formats, self._graph, self._cards([node for node in modules if node.path in shown]))
 
     def _modules_drawn(self, format: str, before: DrawnBefore, left: str) -> bool:
         """Draw the modules drawing again with the modules it drew, each where it is now, and the module moved, whose box

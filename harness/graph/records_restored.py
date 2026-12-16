@@ -169,7 +169,7 @@ class RecordsRestored:
     def finished(self) -> None:
         """Record every edge that waited whose ends are both made now, in the order read, leaving out one whose end the
         file keeps no node of, as a restore always has; then give each node its saved violations in place of those it
-        held. A run in the background, as the read of the rest of a graph taking its worker's whole answer, gives way
+        held. A run in the background, as the read of the rest of a graph, gives way
         between them (``BACKGROUND_RUNS``), as it does between the records it reads: done in one go, they held every
         call beside the take for a tenth of a second on a graph of a few thousand classes, more on a larger one (#228)."""
         self._record_joined()

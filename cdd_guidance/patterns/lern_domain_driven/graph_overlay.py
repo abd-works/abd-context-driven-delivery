@@ -72,12 +72,14 @@ class LernOverlay(GraphOverlay):
     def code_files_of(self, node: Node) -> list[str]:
         """The view a screen is made of: the view file LERN keeps at `<aggregate>/<screen-slug>.tsx`, by the slug the UX
         map keeps for the screen, which a rename leaves as it is, as it leaves the file's name; none for any other
-        node."""
-        ddd = node.practice.reading.graph.practices.of(Ddd) if node.type == "Screen" else None
-        if ddd is None:
+        node. Found among the files of the folder, since a graph opened by names holds no View node until something
+        reads a file, and a screen renamed before that left its view with the old name without a word."""
+        folder = node.practice.reading.graph.folder if node.type == "Screen" else None
+        if not folder:
             return []
-        slug = node.get_fact("slug", None) or node.path.rsplit("/", 1)[-1]
-        return sorted(view.source.file for view in ddd.reading.in_graph.nodes("View") if Path(view.source.file).stem == slug)
+        root, name = Path(folder).resolve(), f"{node.get_fact('slug', None) or node.path.rsplit('/', 1)[-1]}.tsx"
+        views = (file for file in scanned_files(root, {".tsx"}) if file.name == name and _is_aggregate_folder(file.parent) and _view_component(file))
+        return sorted(file.relative_to(root).as_posix() for file in views)
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a scan of the working copy at root lists: the overlay reads them all for the files of its tiers."""
@@ -87,6 +89,19 @@ class LernOverlay(GraphOverlay):
         if not graph.folder:
             return
         _LernReading(self, graph, Path(graph.folder)).read()
+
+
+def _is_aggregate_folder(folder: Path) -> bool:
+    """Whether folder is an aggregate's: it holds the aggregate's domain file or one of its tier files, each named for it."""
+    return any((folder / name.format(slug=folder.name)).is_file() for name in ("{slug}.ts", *(tier for tier, _type in _TIER_FILES)))
+
+
+def _view_component(file: Path) -> str:
+    """The component the view file exports; empty when file is no view, such as a form's part or the client root."""
+    if file.suffix != ".tsx" or any(file.name.endswith(f"{suffix}.tsx") for suffix in _VIEW_SKIP_SUFFIXES):
+        return ""
+    exported = _VIEW_EXPORT.search(text_at(file))
+    return exported.group(1) if exported else ""
 
 
 class _LernReading:
@@ -293,10 +308,10 @@ class _AggregateTiers:
         views = []
         folder_path = self.reading.root / self.folder
         for file in sorted(folder_path.glob("*.tsx")) if folder_path.is_dir() else []:
-            match = _VIEW_EXPORT.search(text_at(file)) if self._is_view_file(file.name) else None
-            if match is None:
+            component = _view_component(file)
+            if not component:
                 continue
-            view = self.reading.ddd.add_file("View", file.relative_to(self.reading.root).as_posix(), match.group(1))
+            view = self.reading.ddd.add_file("View", file.relative_to(self.reading.root).as_posix(), component)
             views.append(view)
             link("view", self.aggregate, view)
             if client_root is not None:
@@ -304,11 +319,6 @@ class _AggregateTiers:
             if repository is not None:
                 link("nodeRepository", view, repository)
         return views
-
-    def _is_view_file(self, filename: str) -> bool:
-        if filename == f"{self.slug}-client.tsx" or not filename.endswith(".tsx"):
-            return False
-        return not any(filename.endswith(f"{suffix}.tsx") for suffix in _VIEW_SKIP_SUFFIXES)
 
 
 # LERN's schema keys join the graph's node type tables when the pattern is imported, as it registers itself then.

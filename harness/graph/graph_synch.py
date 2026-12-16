@@ -5,19 +5,21 @@ from __future__ import annotations
 
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.drawio.drawio import UnreadableDrawio
 from harness.graph.explorer import FormatsSynched
 from harness.graph.files_of_edit import edit_whole
-from harness.graph.graph_build import answers_a_chat
 from harness.graph.write_failures import FailedWrite
+from harness.process.whole_path import whole_path
 from harness.whiteboard.whiteboard import UnreadableBoard
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
     from harness.graph.change_log import FidelityFormat
+    from harness.graph.edit_in_log import EditInLog
     from harness.graph.graph import Graph
 
 # How long graph.synch writes in one turn before an edit waiting for the turn is made: half the second a single edit has,
@@ -42,6 +44,8 @@ class GraphSynch:
         # Each drawing this synch drew, with the log's last position then, so a drawing two fidelities keep is drawn once.
         self.drawn: dict[Path, int] = {}
         self.written = 0
+        # Each file this synch wrote, as the log names it, in the order first written.
+        self._files_wrote: dict[str, None] = {}
         self._graph = graph
         self._turn_seconds = turn_seconds
         self._turn_began = 0.0
@@ -98,7 +102,24 @@ class GraphSynch:
         waiting = [{"format": each.key, "position": changes[0].position, "failure": log.failure_of(each.format)} for each, changes in behind if changes]
         waiting += [{"format": each.written.key, "position": each.change.position, "failure": f"{each.said}: {why}"} for written in self._graph.active_fidelity_formats for each in log.undone_drawings(written) if (why := log.why_not_drawn(each))]
         waiting += [{"format": each.format, "position": each.change.position if each.change is not None else 0, "failure": each.said} for each in self._graph.files_waiting.failures]
-        return FormatsSynched(self.written, log.last_position, waiting)
+        return FormatsSynched(self.written, log.last_position, waiting, self._files_written)
+
+    @property
+    def _files_written(self) -> list[str]:
+        """Each file this synch wrote, then each drawing it drew, once, but one that still waits to be written."""
+        graph = self._graph
+        files = dict.fromkeys([*self._files_wrote, *(graph.file_in_log(drawing) for drawing in self.drawn)])
+        return [file for file in files if not graph.files_waiting.is_waiting(whole_path(Path(graph.scope.folder or ".") / file))]
+
+    @contextmanager
+    def files_noted(self, edit: EditInLog) -> Iterator[None]:
+        """Note each file edit, the edit a turn of this synch is kept in the log as, writes while the block runs, whose
+        text the write changes."""
+        begun = len(edit.writes)
+        try:
+            yield
+        finally:
+            self._files_wrote.update(dict.fromkeys(write.file for write in edit.writes[begun:] if write.before != write.after))
 
     def _names_left_written(self) -> None:
         """Have each code format write the names its files still give nodes as they were called before a rename the log
@@ -115,12 +136,12 @@ class GraphSynch:
     def _written_and_read(self, writes: Iterator[list[str]]) -> None:
         """Make each of writes in a turn of its own, and read the files it answers again once the turn is let go of."""
         while True:
-            with self._graph.synch_turn(), edit_whole(self._graph):
+            with self._graph.synch_turn(), edit_whole(self._graph) as edit, self.files_noted(edit):
                 files = next(writes, None)
             if files is None:
                 return
             if files:
-                self._graph.reads.refresh(files, apart=answers_a_chat(), checks=False)
+                self._graph.reads.refresh(files, checks=False)
 
     def _failed_files_read_again(self) -> None:
         """Read again each file a write of a format failed on that was changed since the graph read it. One that still
@@ -133,7 +154,7 @@ class GraphSynch:
                 if (each.key, position) in self.failed or not manifest.file_key.changed_since_read(file):
                     continue
                 try:
-                    self._graph.reads.refresh([str(file)], apart=answers_a_chat(), checks=False)
+                    self._graph.reads.refresh([str(file)], checks=False)
                 except (UnreadableDrawio, UnreadableBoard) as unreadable:
                     log.failed(each.format, str(unreadable), file, position)
                     self.failed.update((each.key, change.position) for change in log.waiting_for(each) if log.failure_covers(each.format, change.position))
@@ -144,5 +165,5 @@ class GraphSynch:
         waiting = self._graph.files_behind_on_log(self.failed)
         reads = self._graph.reads
         for practice, files in waiting.items():
-            reads.made_current_waiting(answers_a_chat(), [practice], files)
+            reads.made_current_waiting([practice], files)
         return [practice for practice in waiting if reads.holds_checked([practice])]

@@ -79,24 +79,31 @@ class KindTools:
         return tool in self._tools or "." in tool
 
     def changes(self, key: str, fact: str) -> bool:
-        """Whether a tool changes this fact: the one the class names, else the one the convention gives it; the tools that
-        edit a relation's links change the fact that holds them too."""
+        """Whether a tool changes this fact (``tool_changing``); the tools that edit a relation's links change the fact that
+        holds them too."""
+        if self.tool_changing(key, fact):
+            return True
+        holds_links = key in self.own_types and not self.tool_named(key, fact) and any(fact == links.fact for links in self._links)
+        return holds_links and self._tools.issuperset(_LINK_TOOLS.values())
+
+    def tool_changing(self, key: str, fact: str) -> str:
+        """The tool that gives this fact another value: the one the class names, else the one the convention gives it;
+        empty when none does."""
         named = self.tool_named(key, fact)
         if named:
-            return self._has(named)
+            return named if self._has(named) else ""
         if key not in self.own_types:
-            return False
-        holds_links = any(fact == links.fact for links in self._links)
-        return (
-            _CONVENTIONAL_TOOLS.get(fact) in self._tools
-            or (fact in self._fields and _EDIT_FIELD in self._tools)
-            or (holds_links and self._tools.issuperset(_LINK_TOOLS.values()))
-            or self._sets(fact)
-        )
+            return ""
+        conventional = _CONVENTIONAL_TOOLS.get(fact, "")
+        if conventional in self._tools:
+            return conventional
+        if fact in self._fields and _EDIT_FIELD in self._tools:
+            return _EDIT_FIELD
+        return self._setting(fact)
 
-    def _sets(self, fact: str) -> bool:
-        names = {Name(fact).snake, Name(fact).snake.removesuffix("s")}
-        return any(f"{verb}{name}" in self._tools for verb in _SETTING_VERBS for name in names)
+    def _setting(self, fact: str) -> str:
+        names = dict.fromkeys((Name(fact).snake, Name(fact).snake.removesuffix("s")))
+        return next((f"{verb}{name}" for verb in _SETTING_VERBS for name in names if f"{verb}{name}" in self._tools), "")
 
     def link_edits_lacking(self, key: str, relation: str) -> list[str]:
         """Which of adding, changing and removing a link of relation no tool makes."""
@@ -165,7 +172,7 @@ class NodeToolCoverage:
         a tool or a mark."""
         found: list[str] = []
         for key, kind in self._types.items():
-            facts = _facts_of(kind)
+            facts = facts_of(kind)
             if facts and not self._editing(key):
                 found.append(f"{key} (no node toolset): {', '.join(facts)}")
                 continue
@@ -291,7 +298,7 @@ class NodeToolCoverage:
 
     def _facts_declared(self, node_class: KindTools) -> set[str]:
         """Each fact this practice's schema gives the types node_class edits, which is asked for there."""
-        return {fact for key in node_class.own_types if key in self._types for fact in _facts_of(self._types[key])}
+        return {fact for key in node_class.own_types if key in self._types for fact in facts_of(self._types[key])}
 
     def _made_here_alone(self, key: str, other: KindTools, apart_from: set[str]) -> Iterator[str]:
         """Each edit of a fact or a link of the type key, but those of apart_from, that this practice's classes make and
@@ -327,7 +334,7 @@ class NodeToolCoverage:
         return found
 
 
-def _facts_of(kind: SchemaType) -> list[str]:
+def facts_of(kind: SchemaType) -> list[str]:
     """The facts and relations a node of kind holds: every field but those describing the type and the identity."""
     return list(dict.fromkeys(name for name, _ in kind.fields if name not in _TYPE_FIELDS and name not in _IDENTITY_FACTS))
 

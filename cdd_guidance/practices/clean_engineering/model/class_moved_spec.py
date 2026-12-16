@@ -3,12 +3,13 @@ file that imports two of its classes: its declaration goes there with the import
 imports it from there, its card goes to the model document of its new folder, and the knowledge graph holds what a
 read of the files then gives (card fd950eebb615)."""
 
-from mamba import description, context, it, before
+from mamba import after, before, context, description, it
 from expects import equal, expect
 
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, ShopOnGraph, refusal_of, refused_with
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
 
 _LEDGER, _JOURNAL, _SHELF, _DRAWER = "shop/ledger", "shop/journal", "shop/shelf", "till/drawer"
 _REPORT = "desk/report.py"
@@ -129,3 +130,19 @@ with description("a class moved to another file"):
 
         with it("should name each file its making then writes"):
             expect((self.unchanged, sorted(self.named), self.written_besides)).to(equal((True, sorted([LEDGER, "desk/ledger.py", _REPORT, SHOP_CARD, DESK_CARD]), [])))
+
+
+with description("a class moved away that alone needed what its file imports"):
+    with before.all:
+        cards = {f"{module}/.context/module-context.md": f"# {module}\n" for module in ("shop", "desk")}
+        bolt, self.differences = "from shop.coin import Coin\n\n\nclass Bolt:\n    coin: Coin\n", []
+        for beside in ("", "\n\nclass Pin:\n    size: int = 0\n"):
+            project = EditedProject({**cards, "shop/coin.py": "class Coin:\n    pass\n", "shop/parts/__init__.py": "", "desk/clerk.py": "", "shop/parts/bolt.py": bolt + beside})
+            project.call("ooad-class.move_to", file="shop/parts/bolt.py", read_path="shop/parts/bolt", to="desk/bolt.py")
+            self.differences.append(project.differences)
+
+    with after.all:
+        projects_closed()
+
+    with it("should leave its folder depending on that no more, whether the file is gone or holds another class"):
+        expect(self.differences).to(equal([set(), set()]))

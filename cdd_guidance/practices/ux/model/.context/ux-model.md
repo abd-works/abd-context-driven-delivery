@@ -79,14 +79,11 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + chrome_of_name: str
 	// that screen's name; blank while it is the chrome of none
 + inactive_tabs: list[str]
-+ shows: list[Story]
-	// the stories on the screen's graph it shows; each records shownOn this screen
-+ shows_scenarios: list[Scenario]
-+ story_keys: list[str]
++ shows: list[str]
 	// the stories it shows as the formats write them, each a link carrying its target: [Story](file#heading) or [Story](#identity)
 + story_links: list[StoryLink]
 	// the stories it shows, in order: each link holds its Story once the screen's graph has it, else only its name
-+ scenario_keys: list[str]
++ shows_scenarios: list[str]
 	// as [Story › Scenario](file#heading) or [Story › Scenario](#identity)
 + domain_terms: list[str]
 + domain_concepts: list[str]

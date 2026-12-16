@@ -235,7 +235,7 @@ class OutlineRuns:
         former = {node.path: now for node in held if node.name != now}
         if former and not MovedInGraph(self._in_graph, held[0].places[self._format].file).renamed(former):
             # A scenario another language's story test is already read with the new name of takes these places too.
-            self._graph.reads.refresh([str(Path(self._in_graph.source_root) / node.places[self._format].file) for node in held], apart=False, checks=False)
+            self._graph.reads.refresh([str(Path(self._in_graph.source_root) / node.places[self._format].file) for node in held], checks=False)
 
     @staticmethod
     def called_by_row(outline: Scenario) -> dict[str, str]:

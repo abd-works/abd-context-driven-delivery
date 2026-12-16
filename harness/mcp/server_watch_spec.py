@@ -5,7 +5,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -19,7 +19,7 @@ from mamba import after, before, context, description, it
 
 import harness.metrics.watch as watch_module
 from harness.agent_tools.chat_pointer import ChatPointer
-from harness.agent_tools.thread_waits import WaitedLock
+from harness.agent_tools.thread_waits import FirstReads, WaitedLock
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, OpenGraph, ToolCall, ToolRequest
 from harness.mcp.server_watch import RunBeside, ServerWatch
 from harness.mcp.tool_calls import ThrottledReporter
@@ -27,6 +27,7 @@ from harness.metrics.limit_break import WatchedWork
 from harness.metrics.measure_types import MEMORY, SPEED
 from harness.metrics.spec_support.fake_watch_clock import FakeWatchClock
 from harness.metrics.target import Target
+from harness.process.heap_collections import HeapCollections
 
 BOOK_RENAMED = "sell-books/keep-catalogue/rename-book/step-3"
 
@@ -74,17 +75,24 @@ def _waiting_behind(tool: str) -> Iterator[int]:
     thread.join(5)
 
 
+def _first_read(first_reads: FirstReads) -> AbstractContextManager[None]:
+    """A first read of a graph, made by this thread until the block ends."""
+    return first_reads.reading()
+
+
 with description("the server watch") as self:
     with before.each:
         self.clock, self.told = FakeWatchClock(), []
-        self.watch = ServerWatch(self.clock)
+        self.first_reads = FirstReads(self.clock.now)
+        self.collections = HeapCollections(self.clock.now)
+        self.watch = ServerWatch(self.clock, first_reads=self.first_reads, collections=self.collections)
         self.watch.tell_with(self.told.append)
         self.watch.names_work_with(_renames_books)
         call = FakeRun("board.show").call
         self.targets = [
             Target(BOOK_RENAMED, SPEED, 1, "one-book"),
             Target(self.watch.thread_held(call).node_path, SPEED, 10, "one-chat-call"),
-            Target(self.watch.answered(call).node_path, SPEED, 30, "one-chat-call"),
+            Target(self.watch.answered(call).node_path, SPEED, 10, "one-chat-call"),
             Target(self.watch.long_answered(call).node_path, SPEED, 600, "one-long-chat-call"),
         ]
 
@@ -145,12 +153,37 @@ with description("the server watch") as self:
         with before.each:
             self.watch.hold_to(self.targets)
 
-        with it("should tell of one that only waits and never ends, as it reaches 30 seconds"):
+        with it("should tell of one that only waits and never ends, as it reaches 10 seconds"):
             self.watch.began(FakeRun("board.show"))
             self.clock.pass_seconds(600)
-            expect([(each.action, each.figure, each.cause, each.is_running) for each in self.told]).to(equal([("board.show", 30, "board.show waited, with nothing else running", True)]))
+            expect([(each.action, each.figure, each.cause, each.is_running) for each in self.told]).to(equal([("board.show", 10, "board.show waited, with nothing else running", True)]))
 
-        with it("should keep one that ran Python for its limit among the breaks, and tell nobody before it lasts 30 seconds"):
+        with context("that waited through a garbage collection of the heap"):
+            with before.each:
+                def waited_through(seconds: float) -> None:
+                    self.watch.began(FakeRun("chat.check_in"))
+                    self.clock.pass_seconds(2)
+                    self.collections.called("start", {"generation": 2})
+                    self.clock.pass_seconds(seconds)
+                    self.collections.called("stop", {"generation": 2})
+                    self.clock.pass_seconds(60)
+
+                self.waited_through = waited_through
+
+            with it("should name the collection as the cause when it held every thread for most of the wait"):
+                self.waited_through(7)
+                expect([(each.figure, each.cause) for each in self.told]).to(equal([(10, "a garbage collection of the heap, which held every thread")]))
+
+            with it("should say how many collections ran while it waited and how long they held every thread"):
+                self.waited_through(7)
+                expect(self.told[0].detail).to(contain("Garbage collections while it ran: 1, holding every thread for 7.0 s, the longest 7.0 s."))
+
+            with it("should keep the cause it had when a collection held every thread for only a little of the wait"):
+                self.waited_through(1)
+                expect([(each.cause, "Garbage collections while it ran: 1, holding every thread for 1.0 s" in each.detail) for each in self.told]).to(
+                    equal([("chat.check_in waited, with nothing else running", True)]))
+
+        with it("should keep one that ran Python for its limit among the breaks, and tell nobody before it lasts 10 seconds"):
             with patch.object(watch_module, "logger"):
                 for watched in self.watch.began(FakeRun("board.show", held=12)):
                     watched.end()
@@ -162,13 +195,40 @@ with description("the server watch") as self:
             self.clock.pass_seconds(60)
             expect([(each.action, each.cause) for each in self.told]).to(equal([("board.show", "the work of board.show")]))
 
-        # The person, 2026-12-15: whoever waits 30 seconds is stopped, however ordinary the work they wait behind is.
-        with it("should tell at 30 seconds of one that waits behind a call that may take minutes, by that call's work"):
+        # The person, 2026-12-15: whoever waits 10 seconds is stopped, however ordinary the work they wait behind is.
+        with it("should tell at 10 seconds of one that waits behind a call that may take minutes, by that call's work"):
             self.watch.began(FakeRun("validate.validate", held=1, tools=_tools(is_long=True)))
             with _waiting_behind("validate.validate") as thread:
                 self.watch.began(FakeRun("board.show", thread=thread))
                 self.clock.pass_seconds(31)
-            expect([(each.action, each.figure, each.cause) for each in self.told]).to(equal([("board.show", 30, "the work of validate.validate")]))
+            expect([(each.action, each.figure, each.cause) for each in self.told]).to(equal([("board.show", 10, "the work of validate.validate")]))
+
+        # The person, 2026-12-15: a wait only just after a restart, or on the first read of a repository, is no news.
+        with it("should leave out the seconds a first read went on beside it, and tell of it 10 seconds after that ended"):
+            with _first_read(self.first_reads):
+                self.watch.began(FakeRun("board.show"))
+                self.clock.pass_seconds(45)
+            told_before = len(self.told)
+            self.clock.pass_seconds(60)
+            expect([told_before, [each.figure for each in self.told]]).to(equal([0, [55]]))
+
+        with it("should tell of one beside a first read that never ends once a long call would be told too"):
+            with _first_read(self.first_reads):
+                self.watch.began(FakeRun("board.show"))
+                self.clock.pass_seconds(3600)
+            expect([each.figure for each in self.told]).to(equal([610]))
+
+        with it("should tell at 10 seconds of one that waits behind a call that makes no first read, though one goes on"):
+            with _first_read(self.first_reads), _waiting_behind("validate.validate") as thread:
+                self.watch.began(FakeRun("board.show", thread=thread))
+                self.clock.pass_seconds(31)
+            expect([(each.figure, each.cause) for each in self.told]).to(equal([(10, "the work of validate.validate")]))
+
+        with it("should leave out the wait behind the call that makes the first read"):
+            with _waiting_behind("board.show") as thread, CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(tool="board.show"))), _first_read(self.first_reads):
+                self.watch.began(FakeRun("chat.show", thread=thread))
+                self.clock.pass_seconds(31)
+                expect(self.told).to(equal([]))
 
         with it("should tell of one that says it may take minutes only after 10 minutes"):
             self.watch.began(FakeRun("board.show", tools=_tools(is_long=True)))

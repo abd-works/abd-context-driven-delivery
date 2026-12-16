@@ -172,6 +172,40 @@ A Stories file as it reads now, by itself, once an edit wrote its lines: the sto
 
 Calls a story map node of the knowledge graph by a new name, under the graph id that name gives it (`call`), and says whether another node already holds that id (`taken`). Split from *MovedInGraph*.
 
+## StoryFolderMoved (story_folder_moved.py)
+
+Every file of the folder under `story_tests` that the old path of an epic, a sub-epic or a story names, moved to the folder its path names now, so the folder still gives each file its path. Each relative link and import a moved file writes reaches what it reached. Refused (*StoryFileInTheWay*) before any file moves when one is at its new place with other text. `OpenedStoryMap` has the knowledge graph take the move in place (*StoryFilesMovedInGraph*).
+
++ StoryFolderMoved(story_tests: Path, old_path: str, new_path: str, texts: FileTexts)
+------
++ links_rewritten: dict[Path, dict[str, str]]
+----
++ moved(): list[tuple[Path, Path]]
+	// each file's old and new place; none once the move was made
+
+## FilesMoved (links_led.py)
+
+Story files an edit gave another place, for the links other files write to them. A rename or a move of an epic, a sub-epic or a story has each markdown file of the project that links what it moved link it where it is now (`links_led`), the story map, other scenarios files and documents no practice reads alike, and the knowledge graph take each rewrite in place (*StoryLinksMovedInGraph*). Only the files whose text names what moved are opened. A link a move made earlier left behind is led there by the next.
+
++ FilesMoved(old: Path, new: Path)
+	// a file, or the folder of them
+------
++ named: str
+	// the text every document that links one of them holds
+----
++ place_now(reached: Path, anchor: str): tuple[Path, str] | None
+	// where a link to the file reached leads now; none when it did not move
+
+## HeadingsMoved (links_led.py)
+
+Headings of a file that a rename gave other words, or that a section moved to another file took along: what *FilesMoved* is for whole files, for the links that name a heading.
+
++ HeadingsMoved(file: Path, now: Path, anchors: dict[str, str])
+------
++ named: str
+----
++ place_now(reached: Path, anchor: str): tuple[Path, str] | None
+
 ## GraphStoryMap
 
 Being replaced as the map a tool edits (card d18804959547): it makes a detached copy of each epic and story, which a tool's edit cannot reach the graph through. The map a tool edits is loaded on the graph instead, each node the graph's own, of the classes of the format its file is written in; GraphStoryMap stays for what only reads, such as a render.
@@ -960,6 +994,7 @@ The links an epic or a story's node in the knowledge graph gives the part made o
 	// the heading of the markdown story map the node was read from
 + file: LinkTarget | None
 	// a story's own scenarios file, or the heading naming it in a file holding others, else its first story test in code
+	// looked for when it is first read, for a story whose files the graph, opened by names, has not read
 + screens: tuple[tuple[str, Path], ...]
 	// each screen a story is shown on whose prototype is a file in the folder the graph reads
 

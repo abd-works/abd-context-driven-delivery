@@ -1,10 +1,10 @@
 """Heavy spec: the explorer trees of this repository's graph, held from a copy of the main session's saved graph as the
-cdd server restores it after a restart, placed in the background as the warm read places them, beside a call reading
+cdd server restores it after a restart, placed in the background, beside a call reading
 files, then read by graph.return_nodes (#216).
 
 graph.return_nodes, the first read of the trees after a restore, placed every practice's tree on the call's own thread:
 about 8 s of Python on this repository (9.9 s profiled), which every other call of the cdd server waited behind, so the
-server named whichever call had waited longest as holding its thread past 10 s. The warm read now places them, giving
+server named whichever call had waited longest as holding its thread past 10 s. A background read now places them, giving
 way to the calls beside it (``GraphPractices.place_each_tree``), and return_nodes finds them placed."""
 
 import os

@@ -262,6 +262,9 @@ class HeldNodes:
     def nodes(self) -> list[SimpleNamespace]:
         return list(self._nodes)
 
+    def named_only(self) -> list[SimpleNamespace]:
+        return []
+
     def nodes_at_path(self, path: str) -> list[SimpleNamespace]:
         return [node for node in self._nodes if node.path == path and node.type != "File"]
 
@@ -272,12 +275,26 @@ def node_of(name: str, path: str, type_label: str, type: str = "") -> SimpleName
 
 class NamesFirstReads:
     """Fake: the reads of a graph opened by names, which holds a node under a story or a module only once its path is
-    opened (``GraphReads.open_path``), noting each path opened."""
+    opened (``GraphReads.open_path``), noting each path opened, and a spec or a class only once every name is listed
+    (``GraphReads.list_every_name``); and notes the files it is asked to read at once."""
 
-    def __init__(self, not_read_yet: dict[str, list[SimpleNamespace]] | None = None) -> None:
+    def __init__(self, not_read_yet: dict[str, list[SimpleNamespace]] | None = None, not_listed_yet: dict[str, list[SimpleNamespace]] | None = None) -> None:
         self._not_read_yet = not_read_yet or {}
+        self._not_listed_yet = not_listed_yet or {}
+        self.read_at_once: list[list[str]] = []
         self.held: dict[str, HeldNodes] = {}
         self.opened: list[tuple[str, str]] = []
+
+    def list_every_name(self) -> None:
+        for practice_key, nodes in self._not_listed_yet.items():
+            self.held[practice_key]._nodes += nodes
+        self._not_listed_yet = {}
+
+    def files_toward(self, _practice_key: str, read_path: str) -> list[str]:
+        return [f"{read_path.split('/')[0]}.md"]
+
+    def open_files(self, files: list[str]) -> None:
+        self.read_at_once.append(files)
 
     def open_path(self, practice_key: str, read_path: str) -> None:
         self.opened.append((practice_key, read_path))
@@ -344,6 +361,25 @@ with description("the nodes a person sees in a session's areas, and those found 
         with it("should find the scenario there when it is put in an area"):
             expect(self.node_paths.missing("stories", [f"{PAY}/pay-by-voucher"])).to(equal([]))
 
+    # 112 of the 541 nodes of session graph-ui came with no name on 2026-12-15, every spec of BDD among them, as if they
+    # were renamed, until the graph had listed the names its files give (card 300fb6bcbc31).
+    with context("for an area holding a spec whose name the graph has not listed yet"):
+        with before.each:
+            self.node_paths = GraphNodePaths(session_on(NamesFirstReads(not_listed_yet={"bdd": [node_of("pay_spec", "pay-spec", "Spec")]}), bdd=HeldNodes()))
+
+        with it("should name the spec"):
+            expect(self.node_paths.nodes_of({"bdd": ["pay-spec"]})).to(equal([AreaNode("bdd", "pay-spec", "pay_spec", "Spec")]))
+
+        with it("should find the spec there when it is put in an area"):
+            expect(self.node_paths.missing("bdd", ["pay-spec"])).to(equal([]))
+
+    # Read one node at a time, the nodes of that session took over a minute.
+    with context("for an area holding many nodes"):
+        with it("should read the files that hold them at once, each one time"):
+            reads = NamesFirstReads()
+            GraphNodePaths(session_on(reads, stories=HeldNodes(node_of("Pay", PAY, "Story")))).nodes_of({"stories": [PAY, FILL_CART, "ship-books/pack"]})
+            expect(reads.read_at_once).to(equal([["sell-books.md", "ship-books.md"]]))
+
     with context("found by a word, whatever its letters' case"):
         with it("should answer the node of that name first, then those whose name starts with it, then those holding it, each once and no file"):
             expect([(node.name, node.path) for node in self.node_paths.matching("pay")]).to(equal([
@@ -368,23 +404,25 @@ with description("the nodes a person sees in a session's areas, and those found 
 
 
 class LinksInTo:
-    """Fake: the edge index of a graph where each of linking links to one node, and the tree holds no node under another."""
+    """Fake: the edge index of a graph where each of linking links to one node, and the tree holds no node under another but
+    the properties of linked, which its class holds by an edge of their own."""
 
-    def __init__(self, linked: SimpleNamespace, *linking: SimpleNamespace) -> None:
+    def __init__(self, linked: SimpleNamespace, *linking: SimpleNamespace, properties: tuple[SimpleNamespace, ...] = ()) -> None:
         self._linked = linked
         self._edges = [SimpleNamespace(parent=node, child=linked, display="reference") for node in linking]
+        self._held = [SimpleNamespace(parent=linked, child=node, display="grouped") for node in properties]
 
     def reaching(self, node: SimpleNamespace) -> list[SimpleNamespace]:
         return self._edges if node is self._linked else []
 
     def leaving(self, node: SimpleNamespace) -> list[SimpleNamespace]:
-        return []
+        return self._held if node is self._linked else []
 
-    def direct_parent(self, node: SimpleNamespace) -> None:
-        return None
+    def belongs_to(self, node: SimpleNamespace) -> SimpleNamespace | None:
+        return next((edge.parent for edge in self._held if edge.child is node), None)
 
-    def direct_children(self, node: SimpleNamespace) -> list[SimpleNamespace]:
-        return []
+    def placed_children(self, node: SimpleNamespace) -> list[SimpleNamespace]:
+        return [edge.child for edge in self.leaving(node)]
 
 
 with description("the areas worked out from a graph where a story and the story map's file link to the primary area") as self:
@@ -400,6 +438,40 @@ with description("the areas worked out from a graph where a story and the story 
 
     with it("should impact the story and not the file, which holds nodes and is none a person can put in an area"):
         expect(self.impacted).to(equal({"stories": [PAY]}))
+
+
+class UsersReadLater(NamesFirstReads):
+    """Fake: the reads of a graph opened by names, where the link of users to a class is held once their files are read."""
+
+    def __init__(self, links: LinksInTo, users: dict[str, SimpleNamespace]) -> None:
+        super().__init__()
+        self._links, self._users = links, users
+
+    def open_files(self, files: list[str]) -> None:
+        super().open_files(files)
+        self._links._edges += [SimpleNamespace(parent=self._users[file], child=self._links._linked, display="reference") for file in files if file in self._users]
+
+
+# Worked out for session guided-guidance-builder on 2026-12-15, the areas impacted held nothing, though code called the
+# class: a graph opened by names holds no link of a file it has not read (card 300fb6bcbc31).
+with description("the areas worked out for a class whose users the graph has not read yet") as self:
+    with before.each:
+        order, total, checkout = (node_of(name, path, kind, type) for name, path, kind, type in (
+            ("Order", "shop/order", "Class", "OoadClass"), ("total", "shop/order/total", "Property", "Property"), ("Checkout", "shop/checkout", "Class", "OoadClass")))
+        held = HeldNodes(order, total, checkout)
+        held.edge_index = LinksInTo(order, properties=(total,))
+        session = session_on(UsersReadLater(held.edge_index, {"shop/checkout.py": checkout}), clean_engineering=held)
+        practice = session.graph.practices.opened["clean_engineering"]
+        practice.reading.files_unread_naming = lambda node: ["shop/checkout.py"] if node is order else None
+        for node in held.nodes():
+            node.practice = practice
+        self.impacted, self.depended_on = GraphNodePaths(session).reach({"clean_engineering": ["shop/order"]})
+
+    with it("should impact the class whose file names it"):
+        expect(self.impacted).to(equal({"clean_engineering": ["shop/checkout"]}))
+
+    with it("should depend on none of its own properties"):
+        expect(self.depended_on).to(equal({}))
 
 
 class ReadFiles(HeldNodes):

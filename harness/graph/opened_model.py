@@ -98,8 +98,8 @@ class OpenedModel(ABC, Generic[Model]):
 
     @property
     def file(self) -> str:
-        """The file, as a path from the project."""
-        return self._session.paths.from_project(self._path)
+        """The file, as a path from the top of the session's checkout, the way its tools name it."""
+        return self._session.paths.named_by_tools(self._path)
 
     @property
     def path(self) -> Path:
@@ -201,7 +201,7 @@ class OpenedModel(ABC, Generic[Model]):
     def _taken_in_graph(self, edit: LinesEdit, paths: list[Path]) -> bool:
         """Have the knowledge graph take the edit's change on its nodes; whether it could."""
         in_graph = self.moved_in_graph(self._practice.reading.in_graph, self._file_in_graph)
-        return self._session.session_graph.changed_in_place(paths, lambda: edit.change(in_graph), [self._practice.key])
+        return self._session.session_graph.changed_in_place(paths, lambda: edit.change(in_graph))
 
     def _file_rewritten(self, path: Path, text: str) -> None:
         """Write path as text through the lines the knowledge graph keeps of the file (*NodeLines* ``rewrite_file`` on
@@ -258,11 +258,11 @@ class OpenedModel(ABC, Generic[Model]):
         """Whether the session keeps a drawing of the file in format beside it."""
         return long_path(self._drawing_in(format)).is_file()
 
-    def _drawn_over(self, drawing: Path, format: Format, drawn: object) -> None:
-        """Draw drawn, a model the graph holds, over drawing in format, through the practice's formats, keeping what
-        only the drawing held."""
+    def _drawn_over(self, drawing: Path, format: Format, drawn: object, source: Path) -> None:
+        """Draw drawn, a model the graph holds of source, the file drawing is drawn from, over drawing in format,
+        through the practice's formats, keeping what only the drawing held and the document source is now."""
         graph = self._session.graph
-        DrawnAgain(graph.render_stamps, drawing, format).drawn(self._practice.formats, drawn, graph)
+        DrawnAgain(graph.render_stamps, drawing, format).drawn(self._practice.formats, drawn, graph, [source])
 
     def _drawing_in(self, format: str) -> Path:
         """The drawing in format the session keeps beside the file: where the fidelity declaring the file places it

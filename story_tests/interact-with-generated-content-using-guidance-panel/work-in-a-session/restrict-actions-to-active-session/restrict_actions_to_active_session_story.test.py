@@ -15,7 +15,7 @@ with story("Restrict Actions To Active Session"):
         # Evidence: observed: ticket-client.spec 'should lock a ticket that is not the active session', 'should leave the active ticket open'; tile-client.spec 'should keep Run off on a locked ticket'; ticket-client.tsx runNextHint for a locked ticket; story-actions.spec 'should keep its practice switches off until Active session only is turned off'.
         with given("Active session only is on"):
             pass
-        with and_("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card)"):
+        with and_("checkout-flow is the active ticket"):
             pass
         with when("the session board draws billing-report's card and tiles"):
             # Board page -> TicketClient.isLocked <- true
@@ -30,7 +30,7 @@ with story("Restrict Actions To Active Session"):
         # Evidence: observed: story-actions.spec 'should let a ticket that is not active be dragged, activated, and its files opened'; ticket-card-view.tsx keeps every card draggable.
         with given("Active session only is on"):
             pass
-        with and_("billing-report is not the active [ticket](../../../../.context/kanban-model.md#ticket--card)"):
+        with and_("billing-report is not the active ticket"):
             pass
         with when("the Person opens billing-report's files"):
             # Person -> Ticket.files(['stories-story-map'])

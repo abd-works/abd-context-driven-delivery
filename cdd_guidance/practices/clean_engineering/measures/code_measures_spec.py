@@ -628,7 +628,7 @@ def _changed_by_hand(asked: list[str]) -> object:
     fixture = _unmeasured_shop(asked)
     cart = fixture.root / "shop/cart.py"
     cart.write_text(_CART.replace("return not self._lines", "return len(self._lines) == 0"), encoding="utf-8")
-    fixture.practice.reading.graph.reads.refresh([str(cart)], apart=False, checks=False)
+    fixture.practice.reading.graph.reads.refresh([str(cart)], checks=False)
     return fixture
 
 
@@ -677,7 +677,7 @@ with description("a module's measures after a refresh of one of its files") as s
             self.shown = _said_of_module(self.fixture)
             self.asked_by_refresh = sorted(set(self.asked))
             self.asked.clear()
-            self.fixture.practice.reading.graph.reads.refresh([str(self.fixture.root / "shop/cart.py")], apart=False)
+            self.fixture.practice.reading.graph.reads.refresh([str(self.fixture.root / "shop/cart.py")])
 
         with after.all:
             self.made_all.remove()

@@ -31,6 +31,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.drawio_class_model im
     ClassDiagramPageWriter,
     ClassDiagramWriter,
     DrawIOCleanEngineeringModel,
+    HeldPage,
 )
 from cdd_guidance.practices.ddd.model.drawn.drawn_map import MODULES_TITLE_ENDING, AggregateCell, ContextCell, DrawnBoundedContextMap
 from cdd_guidance.practices.ddd.model.drawn.kept_frames import AggregateFrame, FrameRoom, KeptFrames
@@ -239,7 +240,7 @@ class AggregateViewDiagram(ClassDiagramWriter):
     # The box of each cell of the page drawn over, by the id the cell has now; none when no page is.
     held_boxes: Dict[str, Box] = {}
 
-    def _held_by_ids_now(self, drawn: "ClassDiagramPage | None") -> tuple:
+    def _held_by_ids_now(self, drawn: "ClassDiagramPage | None") -> HeldPage:
         now = self._ids_now_of_held() if drawn is not None else {}
         self.held_boxes = {now.get(cell, cell): box for cell, box in drawn.page.boxes().items()} if drawn is not None else {}
         return super()._held_by_ids_now(drawn)

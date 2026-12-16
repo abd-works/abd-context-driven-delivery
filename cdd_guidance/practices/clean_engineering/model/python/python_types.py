@@ -7,7 +7,7 @@ from __future__ import annotations
 import ast
 import re
 
-from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, annotations_of, names_bound, names_read
+from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, annotations_of, names_annotating, names_bound
 
 # A name an annotation writes as text of its own, inside one written as text whole.
 _QUOTED = re.compile(r"""(["'])([^"']*)\1""")
@@ -25,10 +25,12 @@ class PythonTypes:
     @property
     def names_to_import(self) -> list[str]:
         """Each name the edit has the class read that the file neither imports, for its type checks or otherwise, nor
-        declares, in the order of the alphabet."""
+        declares, in the order of the alphabet. The name of a field the edit declares, and a parameter or a name of its
+        own a function reads, are none of them: each was looked for in every file of the project, and imported from
+        one that had it."""
         if self._was is None or self._tree is None:
             return []
-        added = names_read(self._tree) - names_read(self._was)
+        added = (names_annotating(self._tree) | _run(self._tree)) - (names_annotating(self._was) | _run(self._was))
         return sorted(name for name in added if not self._imports.has(name) and name not in self._imports.names_for_types)
 
     @property
@@ -88,9 +90,52 @@ def _read_as_declared(tree: ast.Module) -> list[ast.expr]:
 
 
 def _run(tree: ast.Module) -> set[str]:
-    """The names tree reads outside its type annotations."""
-    annotations = {id(node) for each in annotations_of(tree) for node in ast.walk(each)}
-    return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and id(node) not in annotations}
+    """The names tree reads outside its type annotations that it does not give itself: a function reads its parameters
+    and the names it sets as its own, and a class's lines read the fields set among them, which its functions do not."""
+    annotations = {id(each) for each in annotations_of(tree)}
+    read: set[str] = set()
+    pending: list[tuple[ast.AST, frozenset[str]]] = [(tree, frozenset())]
+    while pending:
+        node, given = pending.pop()
+        if id(node) in annotations:
+            continue
+        if isinstance(node, ast.Name):
+            read |= {node.id} - given if isinstance(node.ctx, ast.Load) else set()
+        elif isinstance(node, ast.ClassDef):
+            fields = given.union(*(_set_in(each) for each in node.body if not isinstance(each, _FUNCTIONS)))
+            pending.extend((each, given if isinstance(each, _FUNCTIONS) or each not in node.body else fields) for each in ast.iter_child_nodes(node))
+        elif isinstance(node, _FUNCTIONS):
+            own = given | _set_in(node.args) | frozenset().union(*(_set_in(each) for each in _lines_of(node)))
+            outside = [*node.args.defaults, *(each for each in node.args.kw_defaults if each is not None), *getattr(node, "decorator_list", ())]
+            pending.extend([*((each, given) for each in outside), *((each, own) for each in _lines_of(node))])
+        elif isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            own = given.union(*(_set_in(each.target) for each in node.generators))
+            pending.extend((each, own) for each in ast.iter_child_nodes(node))
+        else:
+            pending.extend((each, given) for each in ast.iter_child_nodes(node))
+    return read
+
+
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+
+
+def _lines_of(function: ast.AST) -> list[ast.AST]:
+    return function.body if isinstance(function.body, list) else [function.body]
+
+
+def _set_in(tree: ast.AST) -> frozenset[str]:
+    """Each name the code of tree sets: assigned, taken as a parameter, caught, matched, imported or declared there."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            names.add(node.id)
+        elif isinstance(node, ast.arg):
+            names.add(node.arg)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            names.update(names_bound(node))
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name:
+            names.add(node.name)
+    return frozenset(names)
 
 
 def _named(annotation: ast.expr) -> set[str]:

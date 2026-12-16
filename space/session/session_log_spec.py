@@ -88,7 +88,7 @@ with description("a session loop"):
         with it("should write nothing, leaving no folder where the worktree was"):
             expect(self.worktree.exists()).to(equal(False))
 
-    with context("whose graph a chat's call rebuilt whole"):
+    with context("whose graph a chat's call opened again"):
         with it("should keep a graph line naming the reason and the chat"):
             repo = Path(SPEC_FOLDERS.made())
             transcript = repo / "chat.jsonl"
@@ -96,7 +96,7 @@ with description("a session loop"):
             call = ToolCall.sent({"conversation_id": "chat-g", "transcript_path": str(transcript)}, repo)
             call.session.log.by(call.request.chat).graph_rebuilt(GraphRebuilt("the saved graph is in shape 7, not 8"))
             expect(call.session.log.path.read_text(encoding="utf-8")).to(
-                contain(f"graph rebuilt the whole graph: the saved graph is in shape 7, not 8 chat-g {transcript} 1")
+                contain(f"graph opened the graph again: the saved graph is in shape 7, not 8 chat-g {transcript} 1")
             )
 
     with context("marked by a tool call a chat sent"):

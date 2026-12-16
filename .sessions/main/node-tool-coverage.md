@@ -106,8 +106,8 @@ file and the story test code. No tool is built to write a node into a format tha
 | Epic | story tests folder | - | - | epic.move_story_tests | - | |
 | Epic | uses (modules) | *derived* | | | | |
 | Story | name, description | - | story.rename, story.edit_description | - | - | |
-| Story | kind (user, system, technical) | - | story.change_kind | - | - | dio, wb |
-| Story | actors | - | story.change_actor (one actor only; several: **MISSING**) | - | - | dio, wb |
+| Story | kind (user, system, technical) | - | story.change_kind | - | - | |
+| Story | actors | - | story.change_actor (one actor only; several: **MISSING**) | - | - | |
 | Story | domain terms, evidence, notes, front matter | - | **MISSING** | - | - | |
 | Story | the story itself | (epic.new_story) | - | story.move_before (before a sibling anywhere); to an empty sub-epic or last place: **MISSING** | story.remove | |
 | Story | background (shared givens) | **MISSING** | **MISSING** | **MISSING** | **MISSING** | |
@@ -130,7 +130,7 @@ file and the story test code. No tool is built to write a node into a format tha
 | Example | columns of the table | **MISSING** | **MISSING** | **MISSING** | **MISSING** | |
 | Example | demonstrates, retrievedUsing, refersTo (links in the table) | **MISSING** | **MISSING** | - | **MISSING** | |
 | Increment | name, description | (story-map.new_increment) | increment.rename, increment.edit_description | increment.move_before | increment.remove | |
-| Increment | stories | increment.add_story | - | **MISSING** (order within the increment) | increment.remove_story | dio, wb of the thin slice |
+| Increment | stories | increment.add_story | - | **MISSING** (order within the increment) | increment.remove_story | |
 | Increment | retires | **MISSING** | - | - | **MISSING** | |
 
 ## UX (formats: json or md UX map, dio, wb, html prototype, ts views)
@@ -191,8 +191,9 @@ file and the story test code. No tool is built to write a node into a format tha
 
 ## What pass 2 added to pass 1
 
-1. Stories' drawings (drawio, whiteboard) are not written for a story's kind or actor, or an increment's stories
-   (`writes_edit_in` answers `not_yet`), so those drawings fall behind until a whole render. An outline, a step's keyword
+1. Stories' drawings (drawio, whiteboard) were listed as not written for a story's kind or actor, or an increment's
+   stories, from `writes_edit_in` answering `not_yet`; the drawings were written all along (`StoryNode.drawn_in`), and
+   since card c74e2b8bd3a3 `StoryNode.writes_edit_in` answers how they are (drawn again, renamed, removal, nothing). An outline, a step's keyword
    and an example's value are not written to the story test code. The drawings hold no scenario, step or example, so
    nothing is asked of them there (corrected 2026-12-14: pass 2 first listed those as drawings to write).
 2. A UX map written in one of json and markdown never gets the other written; the html prototype is written by no tool;

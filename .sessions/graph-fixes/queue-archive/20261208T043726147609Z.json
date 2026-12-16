@@ -1,0 +1,30 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-08T04:37:26.147609+00:00",
+  "prompts": [
+    {
+      "id": "1690738a80ca",
+      "text": "The UX reading reports a story link without a path as a finding on its node instead of stopping the whole working copy read (StoryLinkWithoutTarget for '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)', 86 times in the stable server log)",
+      "steps": [
+        {
+          "text": "Find where the old-form link lives: a file in the working copy, or a saved node in .sessions/main/graph.json",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: a UX read with one link that names no path finishes and reports that link as a finding on its node",
+          "state": "done"
+        },
+        {
+          "text": "Fix _ServedStoryLinks._link_served in ux/model/graph_reading.py so it records the finding instead of raising; run the UX reading unit specs",
+          "state": "done"
+        },
+        {
+          "text": "Fix or migrate the old link where it lives; commit --only, push; tell the main chat it is ready",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Nova"
+    }
+  ]
+}

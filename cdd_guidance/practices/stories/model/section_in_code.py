@@ -44,10 +44,15 @@ class SectionInCode:
         return getattr(self, f"_{operation}")(**arguments)
 
     def _described(self, story: "Story") -> Optional[List[str]]:
-        """Its actors, its kind, its front matter and its notes written anew under the comment line that names it."""
+        """Its actors, its kind, its front matter and its notes written anew under the comment line that names it; in a
+        story test that names it by its block alone, under such a line put in just above the line that opens the block,
+        as a story test written from its scenarios file names it."""
         named = next((at for at in range(self._span.opening) if _STORY_SAID.match(self._lines[at])), None)
         if named is None:
-            return None
+            opening = self._lines[self._span.opening]
+            lead = f"{opening[:len(opening) - len(opening.lstrip())]}{self._span.writing.language.line_comment} "
+            said = [*story_description(story, lead), *story_notes_lines(story, lead)]
+            return [*self._lines[:self._span.opening], *([f"{lead}Story: {story.name}", *said] if said else []), *self._lines[self._span.opening:]]
         lead = _STORY_SAID.match(self._lines[named]).group("lead")
         mark = lead.strip()
         said = [at for at in range(named + 1, self._span.opening) if self._lines[at].strip().startswith(mark) and _DESCRIBED.match(self._lines[at].strip()[len(mark):].strip())]

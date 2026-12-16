@@ -73,7 +73,7 @@ class _StoriesCopied:
         line_end = text.index("\n", text.index(after_line))
         path.write_text(f"{text[:line_end]}{added} {self._changes}{text[line_end:]}", encoding="utf-8")
         started = time.perf_counter()
-        self._graph.reads.refresh([str(path)], apart=False, checks=True)
+        self._graph.reads.refresh([str(path)], checks=True)
         return time.perf_counter() - started
 
 

@@ -23,7 +23,7 @@ def _screen(number: int) -> dict:
     """Screen number of the real-size map: three regions of three controls, and four interactions."""
     regions = [{"name": f"Region {area}", "area": "main", "controls": [{"name": f"Control {area}.{each}", "control_type": "button", "label": f"Do {each}"} for each in range(3)]} for area in range(3)]
     interactions = [{"name": f"the Customer acts {each}", "pair": {"when": fixture.PICKS, "thens": [fixture.SHOWN]}, "state": {"page": f"page {each}"}} for each in range(4)]
-    return {"name": f"Screen {number}", "story_keys": [f"[Browse Book List](#{fixture.BROWSE})"], "state": {"page": f"screen {number}"}, "regions": regions, "interactions": interactions}
+    return {"name": f"Screen {number}", "shows": [f"[Browse Book List](#{fixture.BROWSE})"], "state": {"page": f"screen {number}"}, "regions": regions, "interactions": interactions}
 
 
 REAL_SIZE_MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [_screen(number) for number in range(SCREENS)]}))

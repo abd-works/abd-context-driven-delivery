@@ -13,8 +13,8 @@ from harness.annotations.name import Name
 from harness.graph.change_log import NodeChange
 from harness.graph.drawn_again import DrawnBefore
 from harness.graph.edit_write import EditWrite
-from harness.graph.graph import Graph
-from harness.graph.persistent_node import persisted
+from harness.graph.graph import Graph, Node
+from harness.graph.persistent_node import DRAWN_FORMATS, persisted
 from harness.graph.skipped_folders import CONTEXT_FOLDER
 from harness.installation.data_class import data_field
 from harness.markdown.format import Format
@@ -24,11 +24,13 @@ from cdd_guidance.practices.clean_engineering.model.module_card_files import why
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.model.module_drawings import ModuleDrawings
 from cdd_guidance.practices.clean_engineering.model.module_move import ModuleMove, ModuleNotMovable
+from cdd_guidance.practices.clean_engineering.model.moved_cards import document_describing
+from cdd_guidance.practices.clean_engineering.model.new_class import NewClass
 from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
 from cdd_guidance.practices.clean_engineering.model.package_files import NewPackage, code_files_in
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES
 
-_MOVE_UNDER, _NEW_PACKAGE, _RENAME = "move_under", "new_package", "rename"
+_MOVE_UNDER, _NEW_CLASS, _NEW_PACKAGE, _RENAME = "move_under", "new_class", "new_package", "rename"
 # The two types of folder the graph reads, as the reading names them.
 _MODULE, _PACKAGE = FOLDER_TYPES
 
@@ -41,7 +43,7 @@ def _is_same_name(one: str, other: str) -> bool:
 @hosted_only
 class FolderNode(OoadNode):
     """A folder of the project the graph reads as a node: a module, which its card describes, or a package, which holds
-    code and no card. Its node tools add a package in it, rename it and move it, with everything in it and each import,
+    code and no card. Its node tools add a class or a package in it, rename it and move it, with everything in it and each import,
     link and setting of the project that names it."""
 
     # The class of each type of folder node, by the type the graph gives it.
@@ -61,10 +63,40 @@ class FolderNode(OoadNode):
         before any line is written: a folder that holds code or a card already, a name that is no folder's or no Python
         package's, one in another casing than a folder there, one no read of the project enters, such as `build`, and a
         folder beside no code, which says no language (*PackageNotAddable*). Give it classes next, with
-        `ooad-class.move_to` or `ooad-class.new_class_after`."""
+        `package.new_class` or `ooad-class.move_to`."""
         added = NewPackage(self.persisted_on, self._source_root_read, self._folder, name, description).checked()
         added.made()
         return self._standing_in(added.folder)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_class(self, name: str, description: str = "", code_file: str = "") -> OoadNode:
+        """Add a class called name to this folder, and answer it. It is declared in code_file, a code file of the folder,
+        new or there already, such as one that declares no class yet, where it goes after what the file holds; with none
+        given, in one named for it: `cart_line.py` for `CartLine`, `cart-line.ts` in TypeScript. description is its doc
+        comment there and the intent of its card, which goes at the end of the model document nearest above the folder,
+        unless the document has a card of it already. A module with no model document takes it in code alone, and one no
+        code is near takes its card alone. Refused before any line is written: a name that is no class's or that a class
+        of the folder has, and a file that is no code file of the folder (*ClassNotAddable*)."""
+        node = NewClass(self._graph_node, name, description, code_file).checked().made()
+        self._added = node
+        return self._class_at(node)
+
+    def _class_at(self, node: Node) -> OoadNode:
+        """The class node holds, as its node tools edit it, named by the file that declares it."""
+        # The class of a class is made from this one's module, so it is not there as this one is made.
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+
+        return OoadClass.from_graph_node(node, node.practice, node.source.file)
+
+    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+        """Write change as every node does; a class added is drawn again in the drawing beside the model document that
+        describes this folder."""
+        if change.operation != _NEW_CLASS or format not in DRAWN_FORMATS:
+            return super().lines_written_in(format, change)
+        document = document_describing(self._source_root_read, self._folder)
+        return document is None or self._module_drawings.document_drawn(format, document)
 
     @mcp
     @agent_tool
@@ -98,7 +130,7 @@ class FolderNode(OoadNode):
 
     def _moved(self, to: str) -> FolderNode:
         """The module or package once its folder is to, with each line that still names it where it was kept for the answer."""
-        move = ModuleMove(self.persisted_on, self._source_root_read, self._folder, to).checked()
+        move = ModuleMove(self._graph_node.practice.reading, self._folder, to).checked()
         move.made(self._read_toward(to))
         self._mentions_left = move.mentions_left
         return self._standing_in(to)
@@ -191,16 +223,28 @@ class FolderNode(OoadNode):
         same place in the folder it went to, and the path is the one the graph reads from there; none for a rename that
         wrote a module's card alone."""
         left = cls.folder_of(change.file) if cls._moves_folder(change.operation) else None
-        if left is None:
+        to = cls._folder_after(left, change) if left is not None else None
+        path = cls._path_read_from(to, change, graph) if to is not None else None
+        if path is None:
             return None
+        return (f"{to}{file[len(left):]}" if file == left or file.startswith(f"{left}/") else file), path
+
+    @classmethod
+    def _folder_after(cls, left: str, change: NodeChange) -> str | None:
+        """The folder that change, a move or a rename, took the one at left to; none for a rename of its card alone."""
         holder, _, named = left.rpartition("/")
         if change.operation == _MOVE_UNDER:
             holder = change.arguments["parent"]
-        elif not _is_same_name(named, change.arguments["name"]):
-            named = change.arguments["name"]
-        else:
+        elif _is_same_name(named, change.arguments["name"]):
             return None
-        to = "/".join(each for each in (holder, named) if each)
+        else:
+            named = change.arguments["name"]
+        return "/".join(each for each in (holder, named) if each)
+
+    @classmethod
+    def _path_read_from(cls, to: str, change: NodeChange, graph: Graph) -> str | None:
+        """The path of the node the graph reads from to, the folder change took it to; none when nothing is there and no
+        later change names it."""
         in_graph = graph.practices.of(cls.practice_class).reading.in_graph
         root = Path(in_graph.source_root)
         card = root / to / CONTEXT_FOLDER / CARD_NAME
@@ -208,10 +252,7 @@ class FolderNode(OoadNode):
         held = [(node.source.file, node.path) for kind in FOLDER_TYPES for node in in_graph.nodes(kind)]
         # The node is elsewhere by now when a later change moved it again, which names it where this one left it.
         named_later = [(cls.folder_of(later.file), later.node_path) for later in graph.changes.after(change.position)]
-        path = next((path for folder, path in (*held, *named_later) if folder == to), None)
-        if path is None:
-            return None
-        return (f"{to}{file[len(left):]}" if file == left or file.startswith(f"{left}/") else file), path
+        return next((path for folder, path in (*held, *named_later) if folder == to), None)
 
     @property
     def _module_drawings(self) -> ModuleDrawings:
@@ -219,10 +260,11 @@ class FolderNode(OoadNode):
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit: a move or a rename rewrites the code as it moves the folder, so code writes nothing of
-        it after, and no drawing draws a package."""
+        it after; a class added is in its code and on its card already; and no drawing draws a package."""
         if Format(format).is_code and (edit == _MOVE_UNDER or self._moves_folder(edit)):
             return EditWrite.NOTHING
-        return EditWrite.NOTHING if edit == _NEW_PACKAGE else super().writes_edit_in(format, edit)
+        is_written = edit == _NEW_PACKAGE or (edit == _NEW_CLASS and format not in DRAWN_FORMATS)
+        return EditWrite.NOTHING if is_written else super().writes_edit_in(format, edit)
 
     def _drawn_before(self, format: str, root: Path, operation: str) -> DrawnBefore | None:
         """What the drawing beside a module's card draws; before a move or a rename, of every module it shows."""

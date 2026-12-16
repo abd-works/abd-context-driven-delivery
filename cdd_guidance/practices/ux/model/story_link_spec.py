@@ -30,6 +30,11 @@ def edge_pairs(graph, practice, kind):
     return [(edge.parent.name, edge.child.name) for edge in graph.practices.named(practice).reading.in_graph.edge_index.of(kind)]
 
 
+def shown(graph, kind, node):
+    """The nodes node leads to by its edges of kind on graph."""
+    return [edge.child for edge in graph.edges.from_parent(kind, node)]
+
+
 def story_map_on(graph):
     story_map = StoryMap(graph=graph)
     epic = Epic("Place New Order", 0)
@@ -85,10 +90,10 @@ with description("a screen that shows stories"):
                 self.story.name = "Browse The Catalog"
 
             with it("should still show the renamed story"):
-                expect(self.screen.shows).to(equal([self.story]))
+                expect(shown(self.graph, "shows", self.screen)).to(equal([self.story]))
 
         with it("should write the story as a link to its path"):
-            expect(self.screen.story_keys).to(equal(["[Browse Product Catalog](#place-new-order/browse-product-catalog)"]))
+            expect(self.screen.shows).to(equal(["[Browse Product Catalog](#place-new-order/browse-product-catalog)"]))
 
         with it("should write a step an interaction's pair holds as a link to its scenario's path and its place there"):
             expect(StoryLink.from_shown("Step", self.step).written).to(equal(
@@ -100,7 +105,7 @@ with description("a screen that shows stories"):
 
         with it("should find the same nodes again from what it writes"):
             copy = Screen("Catalog", 0, graph=self.graph)
-            for kind, written in (("Story", self.screen.story_keys), ("Scenario", self.screen.scenario_keys)):
+            for kind, written in (("Story", self.screen.shows), ("Scenario", self.screen.shows_scenarios)):
                 for link in written:
                     copy.show(kind, link)
             expect((copy.shows, copy.shows_scenarios)).to(equal((self.screen.shows, self.screen.shows_scenarios)))
@@ -111,14 +116,14 @@ with description("a screen that shows stories"):
             self.screen.show_story(_ADD_BOOK_LINK)
 
         with it("should keep the story's link for the formats"):
-            expect(self.screen.story_keys).to(equal([_ADD_BOOK_LINK]))
+            expect(self.screen.shows).to(equal([_ADD_BOOK_LINK]))
 
-        with it("should show no story node"):
-            expect(self.screen.shows).to(equal([]))
+        with it("should lead to no story node"):
+            expect([link.node for link in self.screen.links_of("Story")]).to(equal([None]))
 
         with it("should list a story link once"):
             self.screen.show_story(_ADD_BOOK_LINK)
-            expect(self.screen.story_keys).to(equal([_ADD_BOOK_LINK]))
+            expect(self.screen.shows).to(equal([_ADD_BOOK_LINK]))
 
         with context("that joins a graph the story map is read into"):
             # The graph is read once for the context: joining it changes the screen, never the graph.
@@ -132,7 +137,7 @@ with description("a screen that shows stories"):
                 self.bookshop.remove()
 
             with it("should show the story at its link's path"):
-                expect(self.screen.shows).to(equal([self.bookshop.node("Story", "Add Book To Cart")]))
+                expect(shown(self.bookshop.graph, "shows", self.screen)).to(equal([self.bookshop.node("Story", "Add Book To Cart")]))
 
     # A graph opened from its save holds Stories' nodes as plain nodes, with only their saved facts and edges.
     with context("with a story map read from markdown story tests, on a graph opened again from its save"):
@@ -142,7 +147,7 @@ with description("a screen that shows stories"):
             self.scenario = self.bookshop.node("Scenario", "Add a book in stock")
             fresh = Screen("Catalog", 0, graph=self.bookshop.graph)
             fresh.show_scenario(self.scenario)
-            self.link = fresh.scenario_keys[0]
+            self.link = fresh.shows_scenarios[0]
             self.reopened = Graph()
             self.reopened.reads.open_saved(self.bookshop.folder)
             self.screen = Screen("Catalog", 0, graph=self.reopened)
@@ -152,10 +157,10 @@ with description("a screen that shows stories"):
             self.bookshop.remove()
 
         with it("should hold the scenario its link names"):
-            expect([node.node_id for node in self.screen.shows_scenarios]).to(equal([self.scenario.node_id]))
+            expect([node.node_id for node in shown(self.reopened, "shows_scenarios", self.screen)]).to(equal([self.scenario.node_id]))
 
         with it("should write the link a fresh build writes"):
-            expect(self.screen.scenario_keys).to(equal([self.link]))
+            expect(self.screen.shows_scenarios).to(equal([self.link]))
 
 
 _SCENARIO_LINK = "[Browse Product Catalog › Products are listed](#browse/browse-product-catalog/products-are-listed)"
@@ -170,17 +175,17 @@ with description("a control that serves stories"):
             self.control.show_scenario(_SCENARIO_LINK)
 
         with it("should write the story as the link it was given"):
-            expect(self.control.story_keys).to(equal([_STORY_LINK]))
+            expect(self.control.shows).to(equal([_STORY_LINK]))
 
         with it("should write the scenario as the link it was given, with its path"):
-            expect(self.control.scenario_keys).to(equal([_SCENARIO_LINK]))
+            expect(self.control.shows_scenarios).to(equal([_SCENARIO_LINK]))
 
         with it("should refuse a step it is given on its own"):
             expect(lambda: self.control.show("Step", _STEP_LINK)).to(raise_error(StepServedAlone, contain(_STEP_LINK)))
 
         with it("should serve an association it is given twice only once"):
             self.control.show_scenario(_SCENARIO_LINK)
-            expect(len(self.control.scenario_keys)).to(equal(1))
+            expect(len(self.control.shows_scenarios)).to(equal(1))
 
     with context("that is copied into a map of another format"):
         with before.each:
@@ -196,10 +201,10 @@ with description("a control that serves stories"):
             self.copy = JsonUxMap.create().parse(JsonUxMap.create().render(source))
 
         with it("should keep the scenario the control serves, with its path"):
-            expect(self.copy.screens[0].regions[0].controls[0].scenario_keys).to(equal([_SCENARIO_LINK]))
+            expect(self.copy.screens[0].regions[0].controls[0].shows_scenarios).to(equal([_SCENARIO_LINK]))
 
         with it("should keep the scenario the screen serves, with its path"):
-            expect(self.copy.screens[0].scenario_keys).to(equal([_SCENARIO_LINK]))
+            expect(self.copy.screens[0].shows_scenarios).to(equal([_SCENARIO_LINK]))
 
 
 _IN_STOCK = "fill-cart/add-books/add-book-to-cart/add-a-book-in-stock"
@@ -266,17 +271,17 @@ with description("a screen showing stories read from the story map and a story t
         remove_folder(self.working_copy)
 
     with it("should write the story as a link to its path"):
-        expect(self.screen.story_keys).to(equal(["[Add Book To Cart](#fill-cart/add-books/add-book-to-cart)"]))
+        expect(self.screen.shows).to(equal(["[Add Book To Cart](#fill-cart/add-books/add-book-to-cart)"]))
 
     with it("should write the scenario as a link to its path"):
-        expect(self.screen.scenario_keys).to(equal([f"[Add Book To Cart › Add a book in stock](#{_IN_STOCK})"]))
+        expect(self.screen.shows_scenarios).to(equal([f"[Add Book To Cart › Add a book in stock](#{_IN_STOCK})"]))
 
     with it("should write a step an interaction's pair holds as a link to its scenario's path and its place there"):
         expect(StoryLink.from_shown("Step", self.step).written).to(contain(f"](#{_IN_STOCK}/step-1)"))
 
     with it("should find the same nodes again from what it writes"):
         copy = Screen("Cart", 0, graph=self.graph)
-        for kind, written in (("Story", self.screen.story_keys), ("Scenario", self.screen.scenario_keys)):
+        for kind, written in (("Story", self.screen.shows), ("Scenario", self.screen.shows_scenarios)):
             for link in written:
                 copy.show(kind, link)
         expect((copy.shows, copy.shows_scenarios)).to(equal((self.screen.shows, self.screen.shows_scenarios)))

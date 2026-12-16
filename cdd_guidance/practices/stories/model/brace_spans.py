@@ -204,7 +204,7 @@ class BraceCodeLines(StoryTestLines):
 
     def _edited_on_screen(self, read: "BraceCodeLines", operation: str, arguments: Dict[str, Any]) -> None:
         """Make operation's edit on read, read from a browser story test (*ScreenSpanAsRead*), which takes what renames,
-        moves or takes out; what puts something in is refused."""
+        moves or takes out, and a step put in beside others; what puts anything else in is refused."""
         if not read.span_as_read.edited(operation, arguments):
             raise OwnLinesNotWritten(self, operation)
 

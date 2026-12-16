@@ -1,0 +1,20 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:23:37.620675+00:00",
+  "prompts": [
+    {
+      "id": "39fc0381a21e",
+      "text": "From card 0b14034d3d3b (the person, 2026-12-15: \"you remove a node, you remove its edges. FULL STOP\", \"EVERY SCHEMA\", \"every crud; move, rename etc needs to work like above\"). Done looks like: every relationship the Clean Engineering schema declares that its files write has its writer in the source kind's editable_links, so PersistentNode.unlink/relink drops or moves it through the one base-node path: class.baseClass, relationship.target, operation.returnType, module.dependsOn, and any other the every-edge spec names red for Clean Engineering. Failing removal example first for each; the every-edge spec then runs green over Clean Engineering too. No code in the shared path names the practice. Code: cdd_guidance/practices/clean_engineering/model (Class tools robot's area: re-read each file before editing, commit only your paths).",
+      "steps": [
+        {
+          "text": "[interruption] [interruption] Found by the Graph robot on 0b14034d3d3b, failing on main, not from its change (Clean Engineering source last changed 33094e111). Fix first on this card, failing example already there: powershell -NoProfile -File scripts/test.ps1 -Path cdd_guidance/patterns/cdd_architecture/node_tools_cover_the_schema_spec.py -> 1 example fails, \"the node tools of every practice CDD ships it should make every edit of a fact, a link and a child of the Clean Engineering schema\": expected: ['module.stereotypes changed on Module', 'module.participants operation added on Module', 'package.participants module added on Package'] to equal [].",
+          "state": "pending",
+          "title": "Clean Engineering node-tool coverage spec fails on main"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "Clean Engineering uses one name for each link, and links leave with a removed node"
+    }
+  ]
+}

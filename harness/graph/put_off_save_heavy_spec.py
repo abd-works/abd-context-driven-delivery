@@ -1,6 +1,6 @@
 """A graph's changes are written to its JSON file once they stop, not with every refresh (CDR 0005, the saving
 amendment): another process that opens the file, as a restarted cdd server does, holds what the graph held, with the
-files it read again kept in the file's manifest. These examples run real builds, a real worker for a chat's call, and a
+files it read again kept in the file's manifest. These examples run real builds, a real build for a chat's call, and a
 real second process that opens the file."""
 
 import json
@@ -124,7 +124,7 @@ with description("a graph whose changes are written to its file once they stop")
             with it("should hold the last refresh, reading nothing again"):
                 expect((self.opened["steps"], "sold_2" in self.opened["names"])).to(equal(([], True)))
 
-    with context("refreshed for a chat's call, in a worker"):
+    with context("refreshed for a chat's call"):
 
         with before.each:
             self.graph = _read_whole(self.folder)

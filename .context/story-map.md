@@ -539,7 +539,7 @@ Observed: the arrow takes an In progress ticket to Done without crossing a colum
 
 Observed: `Board.help`; the ? on a tile or practice name opens the overview, guidance and rules in a side panel, with a link to the Forge page.
 
-### (S) Agent --> Work Out Session Areas From Graph
+### (S) Agent --> [Work Out Session Areas From Graph](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-work-out-session-areas-from-graph)
 
 Requested (2026-12-14, the person: "whenever session starts it must set these values and confirm with the user! read the KG of the repo to determine before assuming"; CDR 0007 in harness/graph): opening a session, the agent finds in the repository's knowledge graph the nodes the ticket names and its branch changed, sets them as the primary area of change, works out from the graph's links the areas impacted (the nodes that link to it) and the areas depended on (the nodes it links to), shows the three areas to the person and generates nothing before they confirm or correct them; new work goes under the nodes of the primary area, in the models already there, and a node reached later is added to an area (`session.set_up_areas`, `session.work_out_areas`, `session.add_to_area`). Replaces Choose Session And Practice Roots (requested 2026-11-16), whose roots were folders.
 
@@ -897,7 +897,7 @@ Requested (2026-11-11, "doesnt result in LERN being passed in as a param? should
 
 #### (S) Person --> List Session Files, View Session Files
 
-Moved (2026-11-15) to [Review Generated Work In File Viewer](#e-review-generated-work-in-file-viewer) as Open Stage Files From Chat Bar, Open Session Folder From Chat Bar and List Files The Link Names: the chat bar's files button and session name open the Files app beside the chat, no longer a tab per file in the chat bar.
+Moved (2026-11-15) to [Open Files In Files App](#e-open-files-in-files-app) as Open Stage Files From Chat Bar, Open Session Folder From Chat Bar and List Files The Link Names: the chat bar's files button and session name open the Files app beside the chat, no longer a tab per file in the chat bar.
 
 #### (S) Person --> Fix Violations From Chat Bar
 
@@ -1301,7 +1301,7 @@ Requested (2026-12-07, "displays session, branch, work tree"): the panel names t
 
 Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-### (S) Person --> Switch Session
+### (S) Person --> [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-switch-session)
 
 Requested (2026-12-07, "change, select ... like the chat ui does").
 
@@ -1311,13 +1311,13 @@ Replaces [Switch Session](../story_tests/interact-with-generated-content-using-g
 
 Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-### (S) Person --> Restrict Actions To Active Session
+### (S) Person --> [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-restrict-actions-to-active-session)
 
 Requested (2026-12-07, the chat bar's Active session only).
 
 Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-### (S) Person --> List Session Files
+### (S) Person --> [List Session Files](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md)
 
 ## (E) Track And Sync Changes In Git
 
@@ -1349,15 +1349,15 @@ Requested (2026-12-09, "for when I say hey don't do that; do this"): the pass as
 
 Replaces [Offer Correction Log Entry](../story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/capture-session-knowledge/capture_session_knowledge_story.test.md#story-offer-correction-log-entry) (2026-12-09, "why do we need a correction log if we are putting it in git"). 
 
-### (S) Person --> [View Changes In Panel](../story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-panel)
+### (S) Person --> [View Changes In Panel](../story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-panel)
 
 Requested (2026-12-10, canvas comment 8349d919): the guidance panel shows how many files the session changed since its last commit, as the Files app's This session button does today, and pressing it filters every open pane to the changes.
 
-### (S) Person --> [View Changes In Every UI](../story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-every-ui)
+### (S) Person --> [View Changes In Every UI](../story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-every-ui)
 
 Requested (2026-12-10, canvas comment 8349d919, "ALL viewers now need to show changes"): every pane marks what changed since the last commit, as the Files app does today: the File Explorer shows a changed file and the folders above it in orange, the Content Viewer marks each changed line with a bar on its left, and the Story UI, the Story Explorer and the Knowledge Graph app mark each changed node.
 
-### (S) Person --> [Push Change On Accept](../story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md#story-push-change-on-accept)
+### (S) Person --> [Push Change On Accept](../story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md#story-push-change-on-accept)
 
 Requested (2026-12-10, canvas comment 8349d919): accepting a change commits and pushes it, so it stops showing as changed in every pane and the repository holds it; there is no commit panel.
 
@@ -1889,7 +1889,7 @@ Observed: `graph.load_files` builds each practice from only the named files or f
 
 ### (S) Knowledge Graph --> Skip Build And Cache Folders
 
-Observed: a scan leaves out `node_modules`, `dist`, test-run output, caches, dot-folders, and the `_examples` and `fixtures` folders, but still reads `.examples` folders (`skipped_folders.py`, `working_copy_scan_spec.py` "over build and test-run output").
+Observed: a scan leaves out `node_modules`, `dist`, test-run output, caches, every dot-folder, the `_examples` and `fixtures` folders, and the example projects in a `test-area` or `.examples` folder, which the specs that use them read as graphs of their own (`skipped_folders.py`, `skipped_folders_spec.py` "with example projects in it", `working_copy_scan_spec.py` "over build and test-run output").
 
 ### (S) Knowledge Graph --> Report Load Progress
 
@@ -2089,7 +2089,7 @@ Inferred: the app stores the applied overlays in browser storage and sends them 
 
 ## (E) Set Up Graph App
 
-Retires (2026-11-15) into [Explore Graph In Files App](#e-explore-graph-in-files-app) once the Files app's graph view works.
+Retires (2026-11-15) into Explore Graph In Files App once the Files app's graph view works.
 
 ### (S) Person --> Choose Repo Folder
 
@@ -2424,7 +2424,7 @@ Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "Validate on save"):
 
 ## (E) Change Stories From Canvas And Story UI
 
-Intended ([integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md)): a person adds or changes a story from the canvas or from story-ui, or comments on one, and the map updates. Both paths send commands ("add story X under Y"), never a diff of the picture, and end in the same story code.
+Intended (integrate-stories-with-the-canvas-explorer.md): a person adds or changes a story from the canvas or from story-ui, or comments on one, and the map updates. Both paths send commands ("add story X under Y"), never a diff of the picture, and end in the same story code.
 
 ### (S:system) Design Canvas --> Give Each Map Card A Stable Node Id
 
@@ -2983,7 +2983,7 @@ Observed: `CanvasVersions.in_practice_root` opens `<ux root>/design-canvas`, in 
 
 ## (E) Reuse Production Assets On The Canvas
 
-Intended ([sync-design-canvas-with-production.md](../.sessions/_backlog/sync-design-canvas-with-production/sync-design-canvas-with-production.md)): the product repo builds one package of its real CSS, images, fonts and React views, published as a pinned Design System artifact; each screen becomes a thin shell that mounts the real view, and a manifest proves every packaged file by hash. A published canvas only sees its own `project/` files, so links and symlinks cannot do this. The four feature groups below are the asset reuse plan's phases 1 to 4 and come before every other new design canvas story.
+Intended ([sync-design-canvas-with-production.md](../.sessions/sync-design-canvas-with-production/sync-design-canvas-with-production.md)): the product repo builds one package of its real CSS, images, fonts and React views, published as a pinned Design System artifact; each screen becomes a thin shell that mounts the real view, and a manifest proves every packaged file by hash. A published canvas only sees its own `project/` files, so links and symlinks cannot do this. The four feature groups below are the asset reuse plan's phases 1 to 4 and come before every other new design canvas story.
 
 ### (E) Trace Canvas Files To Production
 
@@ -3053,7 +3053,7 @@ Intended (asset reuse plan, Phase 0 gate 5): the product's CSS stays inside the 
 
 #### (S) Person --> Type Scenario Values Into A Mounted Screen
 
-Intended (asset reuse plan, `one-scenario-list` under "Thin screens"; [integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md) slice C): a mounted view owns its state, so a DOM driver types the scenario's entered values; the same driver plays UI steps in Play A Story's UI Steps On A Screen.
+Intended (asset reuse plan, `one-scenario-list` under "Thin screens"; integrate-stories-with-the-canvas-explorer.md slice C): a mounted view owns its state, so a DOM driver types the scenario's entered values; the same driver plays UI steps in Play A Story's UI Steps On A Screen.
 
 #### (S) Agent --> Generate Attached Screens Without Markup
 
@@ -3079,7 +3079,7 @@ Intended (asset reuse plan, Phase 4): once the change lands in the TSX the scree
 
 ## (E) Check Screens Against Their Scenarios
 
-Intended ([integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md)): a person presses Test and sees, for each scenario, whether the screen behaves as its specs say. Built after Phase 0 of the asset reuse plan.
+Intended (integrate-stories-with-the-canvas-explorer.md): a person presses Test and sees, for each scenario, whether the screen behaves as its specs say. Built after Phase 0 of the asset reuse plan.
 
 ### (S) Agent --> Package End-To-End Results With The Canvas
 
@@ -3112,7 +3112,7 @@ Intended (integrate-stories-with-the-canvas-explorer.md slice D, only if slice C
 
 ## (E) Draw Linked Models On The Canvas
 
-Intended ([draw-linked-models-on-the-canvas.md](../.sessions/_backlog/draw-linked-models-on-the-canvas.md)): the bounded context map, the domain model and the module class models sit beside the story map as artboards that mirror their drawio layout and link to one another, so from any story a person reaches its screen, its classes and its bounded context and back.
+Intended (draw-linked-models-on-the-canvas.md): the bounded context map, the domain model and the module class models sit beside the story map as artboards that mirror their drawio layout and link to one another, so from any story a person reaches its screen, its classes and its bounded context and back.
 
 ### (S:system) Design Canvas --> Draw Arrows From Drawio Waypoints
 
@@ -3361,11 +3361,11 @@ Requested (2026-12-11, card 227abb888015, the person: "start and pause per bot b
 
 Requested (2026-12-11, card a739ba6b8d96, the person: "dedicated session per bot in command bar at bottom", "the plus button here is what you want for the bot", "or a new session", "a new session by default creates a branch, you then create a worktree for the branch", "closing it offers handoff, commit, push, merge, and branch and worktree: this would be a bot level option, one you set when you enable per bot sessions; have a dialog to present them and bots obey"), not built: with session per robot on, a robot does not start until it has a session. A + on the robot's line opens the chat bar's session list for that robot (Steer Sessions): an open ticket, the field that names a new session with the folder chosen beside it (`ticket.create`), and the BACKLOG section (`backlog-item.start`). A new session opens through the activation dialog, its branch and worktree chosen (Open Session, `ticket.activate`), and becomes the robot's session; the robot works its cards in that worktree, on that branch, on the areas set in the areas dialog. Switching session per robot on opens a dialog of the close dialog's choices (Choose Close Steps For Ticket Worktree, `ticket.close_choices`): a handoff, commit, push, merge, delete the branch and delete the worktree, only delete the worktree chosen at first (the person: "defaults are delete worktree only"); the robots keep them, and a robot whose last card is done and whose work the person has reviewed (its [human review] accepted) closes its session with them (`ticket.close`), asking nothing; while its work waits for review the session stays open.
 
-## (E) [Guide Robots Through Cards](../story_tests/queue-prompts-for-later/guide-robots-through-cards/) 
+## (E) Guide Robots Through Cards 
 
 The rules the hand-out gives each robot on how to work its card, test, report and leave a record a later robot can pick up. Source: the review of running a pool of coding robots against published practice (`.sessions/main/agent-pool-review.md`, sections 5 and 6), queued as Gears's cards on 2026-12-08. Kept apart from Share Queue Among Robots, which holds how the queue is shared among robots, as that sub-epic would have grown past nine stories. 
 
-### (S) Robot --> [Report Failing Test In Another Robot's Area](../story_tests/queue-prompts-for-later/guide-robots-through-cards/report-failing-test-in-another-robots-area/report_failing_test_in_another_robots_area_story.test.md) 
+### (S) Robot --> Report Failing Test In Another Robot's Area 
 
 Intended (2026-12-08, card f42b7fad8eb5, not built yet): the hand-out tells each robot to fix every failing test it meets in its own code area, one that failed before its change included, and to report a failing test in another robot's code area to the lead with its output instead of fixing it, since that robot may be editing it; the lead has it fixed once no robot owns that area or its robot is done (`queue-instructions.md`, Hand out). 
 

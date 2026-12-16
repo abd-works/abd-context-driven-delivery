@@ -239,14 +239,12 @@ running Python (#213). Runs that restore a saved graph take turns
         finally:
             self._turn.release()
 
-    def joined(self, run: threading.Thread, still_waiting: Callable[[], None], report_seconds: float,
-               needed: Callable[[], bool] = lambda: True) -> None:
+    def joined(self, run: threading.Thread, still_waiting: Callable[[], None], report_seconds: float) -> None:
         """Wait for run, a thread running in the background, to end, calling still_waiting every report_seconds while it
         runs on; stop waiting once run waits for the background's turn (``one_at_a_time``), since what it waits behind is
-        another session's restore, which the caller does not need: the caller makes its own graph current itself (#211);
-        and once needed says the caller no longer needs run to end, looked at as often as the turn is."""
+        another session's restore, which the caller does not need: the caller makes its own graph current itself (#211)."""
         reported = time.monotonic()
-        while run.is_alive() and not self._waits_its_turn(run) and needed():
+        while run.is_alive() and not self._waits_its_turn(run):
             run.join(min(TURN_LOOK_SECONDS, report_seconds))
             if run.is_alive() and time.monotonic() - reported >= report_seconds:
                 still_waiting()
@@ -285,7 +283,7 @@ running Python (#213). Runs that restore a saved graph take turns
         (``QUIET_SECONDS_BEFORE_HEAP_WALK`` unless given), whether it runs Python or waits, since a call waiting on a
         worker takes the interpreter back as its answer comes (#219). A call's thread never makes one, as it holds every
         other chat's call too, not only its own: the after-edit check walked the cdd server's heap for 10 s on its own
-        thread (#221). A process that answers no call, such as a graph worker, makes one at once."""
+        thread (#221). A process that answers no call makes one at once."""
         if self._calls_answered():
             return False
         quiet =QUIET_SECONDS_BEFORE_HEAP_WALK if quiet_seconds is None else quiet_seconds
@@ -318,6 +316,59 @@ running Python (#213). Runs that restore a saved graph take turns
 
 
 BACKGROUND_RUNS = BackgroundRuns()
+
+
+class FirstReads:
+    """The time the process spends making a graph current for the first time since it started, such as the read a chat's
+    first call on a repository makes, or the server's own as it starts. Whoever waits for one is told that it runs, and
+    it comes once, so the server watch leaves its seconds out of what it tells as slow (the person, 2026-12-15). Each
+    thread that makes one marks it (``reading``); two at once count once. The process keeps one (``FIRST_READS``); now
+    answers the time in seconds."""
+
+    def __init__(self, now: Callable[[], float] = time.monotonic) -> None:
+        self._now = now
+        self._guard = threading.Lock()
+        # The tool whose call each thread making a first read answers; empty for the server's own.
+        self._tools: dict[int, str] = {}
+        self._ended_seconds = 0.0
+        self._began = 0.0
+
+    @contextmanager
+    def reading(self) -> Iterator[None]:
+        """Count what this thread does inside as a first read; one inside another is the outer one."""
+        thread = threading.get_ident()
+        with self._guard:
+            is_outer = thread not in self._tools
+            if not self._tools:
+                self._began = self._now()
+            if is_outer:
+                self._tools[thread] = _tool_of(CALLS_BEING_ANSWERED.current)
+        try:
+            yield
+        finally:
+            if is_outer:
+                self._ended(thread)
+
+    def _ended(self, thread: int) -> None:
+        with self._guard:
+            del self._tools[thread]
+            if not self._tools:
+                self._ended_seconds += self._now() - self._began
+
+    @property
+    def seconds(self) -> float:
+        """The seconds first reads have gone on since the process started, the one going on now included; compare two
+        readings to time those beside one call."""
+        with self._guard:
+            return self._ended_seconds + (self._now() - self._began if self._tools else 0.0)
+
+    def is_made_by(self, tool: str) -> bool:
+        """Whether a call of tool makes a first read now."""
+        with self._guard:
+            return tool in self._tools.values()
+
+
+FIRST_READS = FirstReads()
 
 
 class LockWaiters:

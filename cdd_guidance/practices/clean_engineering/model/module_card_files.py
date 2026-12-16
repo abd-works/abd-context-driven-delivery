@@ -86,7 +86,7 @@ class NewModule:
         lines = ModuleCardLines([f"# {self.folder}"])
         lines.write_purpose(self._description)
         self._graph.file_texts.write_now(self._card, "\n".join(lines.lines).rstrip("\n") + "\n")
-        self._graph.reads.refresh([str(self._card), str(self._root / self.folder)], apart=False, checks=False)
+        self._graph.reads.refresh([str(self._card), str(self._root / self.folder)], checks=False)
 
 
 class ModuleRemoval:
@@ -125,7 +125,7 @@ class ModuleRemoval:
         for folder in (self._root / self._folder / CONTEXT_FOLDER, self._root / self._folder):
             if long_path(folder).is_dir() and not any(long_path(folder).iterdir()):
                 long_path(folder).rmdir()
-        self._graph.reads.refresh([str(self._root / each) for each in (self._card, f"{self._folder}/{CONTEXT_FOLDER}", self._folder)], apart=False, checks=False)
+        self._graph.reads.refresh([str(self._root / each) for each in (self._card, f"{self._folder}/{CONTEXT_FOLDER}", self._folder)], checks=False)
 
     def _files(self) -> Iterator[str]:
         for folder, _, names in walk(self._root / self._folder):

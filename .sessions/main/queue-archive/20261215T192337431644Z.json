@@ -1,0 +1,30 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:23:37.431644+00:00",
+  "prompts": [
+    {
+      "id": "f944ac389b34",
+      "text": "Split from card 375e81706663, group 4 (the person, 2026-12-15: \"the object model, the schema etc ALL have to match\"). Rename UX screen/control showsSteps to the name the file writes (find it in the UX map json first; a key no file holds is reported to the lead), and BDD alignsWith/specifies to the words BDD spec files write (\"aligns with:\", \"specifies:\"), so the schema, the graph's edge kinds, the object model (Python and TypeScript), rules' texts, views, explorer filters and saved graph records use one name. BlockLinks stays the writer of a BDD block's link lines, named once in the schema. showsSteps 47 lines in 41 files. Then the files-agree check over json and drawio finds no key the schema lacks and no declared relationship no file uses. Push green with the touched unit specs; list touched heavy specs.",
+      "steps": [
+        {
+          "text": "Find the file names of showsSteps, alignsWith and specifies in real files",
+          "state": "pending"
+        },
+        {
+          "text": "Rename showsSteps everywhere",
+          "state": "pending"
+        },
+        {
+          "text": "Rename alignsWith and specifies everywhere",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched unit specs, commit and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "One name for shown steps and BDD's aligns-with and specifies links"
+    }
+  ]
+}

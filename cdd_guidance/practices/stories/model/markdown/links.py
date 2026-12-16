@@ -11,20 +11,91 @@ import os
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from urllib.parse import unquote
 
 from harness.guidance.link_target import LinkTarget
+from harness.markdown.markdown import heading_anchor
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Story, StoryNode
 
 # A markdown link, `[label](target)`.
 LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s]*)\)")
+# A link's target that is a web address or another scheme's, such as `https:` or `mailto:`, never a path on disk: a
+# scheme is two letters or more, where a drive, `C:`, is one.
+_WEB_ADDRESS = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]+:")
 
 
 
 def unlink(text: str) -> str:
     """Markdown text with every ``[label](target)`` link reduced to its label."""
     return LINK.sub(lambda match: match.group(1), text)
+
+
+def links_to_gone_taken_off(heading: str, folder: Path) -> str:
+    """heading with each link to a file or folder that is not on disk reduced to its label, each path read from folder,
+    the folder of the file heading is in; a link to a web address, or to a heading of the same file, as it is. A link
+    that leads nowhere sends whoever follows it to a page that is not there (card c5873405647e)."""
+    def kept(link: re.Match) -> str:
+        target = unquote(link.group(2).partition("#")[0])
+        if not target or _WEB_ADDRESS.match(target):
+            return link.group(0)
+        return link.group(0) if os.path.exists(folder / target) else link.group(1)
+
+    return LINK.sub(kept, heading)
+
+
+def linked_at_name(heading: str, name: str, target: str) -> str:
+    """heading with its last mention of name, the node it heads, written as a link to target; as it is when target is
+    empty or heading does not name it."""
+    at = heading.rstrip().rfind(name)
+    if not target or not name or at < 0:
+        return heading
+    return f"{heading[:at]}[{name}]({target}){heading[at + len(name):]}"
+
+
+def linked_as_read(read: str, heading: str) -> str:
+    """heading, written anew for a node whose heading was read, with the link read carried around the node's name, when
+    read carried one link: where heading says the same words around it, a renamed story, epic or scenario keeps its
+    link, at the heading that names it under its new name (``_anchor_renamed``); else where heading still ends with the
+    words the link held (``_linked_where_named``). heading as it is otherwise. A heading of an outline story map and of
+    a scenarios file both keep their link this way (card 9d08cfbe8d98)."""
+    read = read.strip()
+    links = list(LINK.finditer(read))
+    if len(links) != 1:
+        return heading
+    link = links[0]
+    ending = heading[len(heading.rstrip("\r\n")):]
+    heading = heading.rstrip("\r\n")
+    before, after = unlink(read[:link.start()]), unlink(read[link.end():])
+    if not heading.startswith(before) or not heading.endswith(after) or len(heading) <= len(before) + len(after):
+        return _linked_where_named(heading, link, after) + ending
+    name = heading[len(before):len(heading) - len(after)]
+    return f"{read[:link.start()]}[{name}]({_anchor_renamed(link.group(2), link.group(1), name)}){read[link.end():]}{ending}"
+
+
+def _linked_where_named(heading: str, link: re.Match, after: str) -> str:
+    """heading with link put back around the words it linked, where heading still ends with them before after, the
+    words that followed the link: a story given another actor or another kind keeps its link to its scenarios file,
+    since only the words before its name changed, and a scenario made an outline keeps its link; heading as it is when
+    those words are gone from its end, as when the name and the words before it both changed."""
+    end = len(heading) - len(after)
+    if not heading.endswith(after) or not heading[:end].endswith(link.group(1)):
+        return heading
+    return f"{heading[:end - len(link.group(1))]}{link.group(0)}{heading[end:]}"
+
+
+def _anchor_renamed(target: str, old: str, new: str) -> str:
+    """target, a link a heading named old carried, leading to the heading that names it new: an anchor that names the
+    heading by old, such as ``#story-trace-story`` for ``Story: Trace Story``, names it by new, which the rename writes
+    on that heading too, so the link does not lead to a heading no longer there (card 13ae4a805e89); the number GitHub
+    gives a second heading of one name (``-1``) is kept. Any other target is as it was."""
+    file, hash_mark, anchor = target.partition("#")
+    words = heading_anchor(old)
+    named = re.fullmatch(rf"(?P<head>.*?){re.escape(words)}(?P<number>-\d+)?", anchor) if hash_mark and words else None
+    if named is None:
+        return target
+    return f"{file}#{named.group('head')}{heading_anchor(new)}{named.group('number') or ''}"
 
 
 # The prefix the draw.io editor of VS Code and Cursor gives the data it links a cell to a file with.

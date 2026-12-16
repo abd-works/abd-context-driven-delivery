@@ -4,7 +4,7 @@
 
 - ++[Persistent Node](../../../../harness/graph/.context/change-log-persistence-model.md#persistentnode--modelnode)++ — the base node every practice's node class extends; each base edit keeps its change in the log, saves the node in the graph's JSON, and writes its own lines in every active format
 - ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ — the session's JSONL record of every edit not yet held by the saved graph and every active format, `change-log.jsonl` in the session folder, never committed
-- ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ — a change a node could not write in one format: the change, the format, the file and the error
+- ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite)++ — a change a node could not write in one format: the change, the format, the file and the error
 
 ### Evidence
 
@@ -77,6 +77,8 @@ node.persist(change)
 | practice | fact | node | file |
 |----------|------|------|------|
 | Clean Engineering | stereotype *Value Object* | class *NodeChange* | `harness/graph/.context/change-log-persistence-model.drawio` |
+| Stories | kind *system* | story *Add Book* | `.context/story-map.drawio` |
+| Stories | actor *Clerk* | story *Add Book* | `.context/story-map.drawio` |
 
 #### Scenario Outline: A class's member edit is drawn again in its drawio file from the class the graph holds
 
@@ -100,7 +102,7 @@ node.persist(change)
 *Given* the drawio format is active for the {practice} practice  
   *And* `{file}` draws the {node}  
 *When* the **Agent** removes the {node} through its node tool  
-*Then* `{file}` no longer draws the {node}, nor anything drawn inside it or joining it, every other line as it was  
+*Then* `{file}` no longer draws the {node}, nor anything drawn inside it or joining it, and keeps the model document as the file holds it now, every other line as it was  
   *And* the drawio format has passed the removal in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
 
 #### Examples
@@ -115,7 +117,7 @@ node.persist(change)
 *Given* the drawio format is switched off for the {practice} practice  
   *And* the **Agent** removed the {node}, which `{file}` still draws  
 *When* the drawio format is switched on and the graph synchs it  
-*Then* `{file}` no longer draws the {node}, every other line as it was  
+*Then* `{file}` no longer draws the {node} and keeps the model document as the file holds it now, every other line as it was  
   *And* the drawio format has passed the removal in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
 
 #### Examples
@@ -157,5 +159,5 @@ node.persist(change)
 
 *Given* the drawio format is active for a practice whose nodes cannot yet write their drawio lines  
 *When* the **Agent** renames one of its nodes  
-*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the drawio format and the file  
+*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite)++ naming the rename, the drawio format and the file  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename until the drawio format passes it

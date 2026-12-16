@@ -1,5 +1,5 @@
 """The memory a hand edit's refresh keeps and the most it takes while it runs, beside the time it takes, on a real-size
-project: a copy of this repository's files at HEAD, its graph read whole for the spec in a worker, with every rule run
+project: a copy of this repository's files at HEAD, its graph read whole for the spec, with every rule run
 (about 99,000 nodes over five practices), each edit read again in this process as the Story editor reads a hand edit
 (``GraphReads.read_changed_by_hand``), the first as a check reads it, with the rules the change reaches (card
 2f5349326f11). The graph is read for the spec, never taken from the main session's saved graph: that one may have not yet run the
@@ -105,13 +105,13 @@ class _HandEditsOfTheRepository:
             raise
 
     def _opened(self) -> None:
-        """The graph of the copy, kept in a folder of the spec's own and read whole in a worker, every rule run on it, so
+        """The graph of the copy, kept in a folder of the spec's own and read whole, every rule run on it, so
         it leaves no rule not yet run."""
         kept = self._folder / "kept"
         kept.mkdir()
         self.graph.kept_in = kept
         self.graph.reads.open_saved(self.copy)
-        self.graph.reads.current(True)
+        self.graph.reads.current()
         self.held = self.held_nodes
         self.not_run_at_first = self._not_run()
         self.opened_mb = self.memory.kept()
@@ -152,7 +152,7 @@ class _HandEditsOfTheRepository:
         working_before = self.memory.working_set()
         with self.memory:
             started = time.perf_counter()
-            while self.graph.reads.run_rules_batch_not_yet_run(apart=False):
+            while self.graph.reads.run_rules_batch_not_yet_run():
                 pass
             seconds = time.perf_counter() - started
         self.not_run_once_run = self._not_run()
@@ -194,10 +194,7 @@ class _HandEditsOfTheRepository:
         return sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
 
     def leave(self) -> None:
-        try:
-            self.graph.build.stop_worker()
-        finally:
-            shutil.rmtree(extended_length_form(str(self._folder.resolve()), 0) if os.name == "nt" else self._folder, ignore_errors=True)
+        shutil.rmtree(extended_length_form(str(self._folder.resolve()), 0) if os.name == "nt" else self._folder, ignore_errors=True)
 
 
 with description("a hand edit read again on this repository's graph") as self:

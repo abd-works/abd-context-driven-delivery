@@ -49,7 +49,7 @@ _THENS = [f"[{_KEY}My Paradise retrieves the plans]({_HEADING}/step-3)", f"[{_KE
           f"[{_KEY}{{nudge}}]({_HEADING}/step-3/step-2)"]
 _UX_MAP = {"name": "Plans", "screens": [{
     "name": "display-plans", "slug": "display-plans", "state": {"page": "plans"},
-    "story_keys": ["[Display Plans](#choose-lines/display-plans)"],
+    "shows": ["[Display Plans](#choose-lines/display-plans)"],
     "interactions": [{"type": "Interaction", "name": "open My Paradise", "trigger": "", "effect": "", "destination": None,
                       "pair": {"when": _WHEN, "thens": _THENS}, "state": {"page": "plans", "nudge": True}}],
     "regions": [],

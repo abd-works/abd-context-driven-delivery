@@ -44,13 +44,14 @@ class NodesByFile:
             return list({id(node): node for file in files for node in self._still_naming(file)}.values())
 
     def read_from(self, types: frozenset[str] | None = None) -> set[str]:
-        """Each file a node is read from, or a node of one of types; a file nodes are only placed in is none of them."""
+        """Each file a node is read from, or a node of one of types; a file nodes are only placed in, or
+        named by the text of, is none of them."""
         with self._taking_turns:
             self._made_current()
             return {file for file, nodes in self._found.items() if any(self._is_read_from(file, node, types) for node in nodes)}
 
     def _is_read_from(self, file: str, node: Node, types: frozenset[str] | None) -> bool:
-        return (types is None or node.type in types) and node.source is not None and node.source.file == file and self._in_graph.holds_this(node)
+        return (types is None or node.type in types) and node.source is not None and node.source.file == file and not node.is_named_only and self._in_graph.holds_this(node)
 
     def changed(self, node: Node) -> None:
         """Look at node again when a file is next asked for: it was held, let go of, or given another source or place."""
@@ -75,7 +76,7 @@ class NodesByFile:
 
     def _gather(self) -> None:
         self._found, self._changed = {}, {}
-        nodes = self._in_graph.nodes()
+        nodes = [*self._in_graph.nodes(), *self._in_graph.named_only()]
         for node in nodes:
             if (source := node.source) is not None:
                 self._found.setdefault(source.file, []).append(node)

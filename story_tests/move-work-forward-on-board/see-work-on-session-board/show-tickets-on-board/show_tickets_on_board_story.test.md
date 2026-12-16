@@ -66,7 +66,7 @@ section: body
 
 #### Scenario: Move a ticket into Hardening
 
-> Walked by hand on 2026-11-24 (Flow A), on a board of the throwaway project board-sandbox served by the dev lane at f65c11a24; the screens are in [walks/hardening/](walks/hardening/). Not yet captured in a browser story test.
+> Walked by hand on 2026-11-24 (Flow A), on a board of the throwaway project board-sandbox served by the dev lane at f65c11a24; the screens are in [walks/hardening/](walks/hardening). Not yet captured in a browser story test.
 
 > Evidence: a board served by a cdd server that has no Hardening stage, such as a stable lane older than the stage, draws no Hardening column and shows a ticket whose session log moved it into Hardening In progress in Discovery.
 
@@ -184,7 +184,7 @@ section: body
 
 > From `story_tests/move-work-forward-on-session-board/see-work-on-session-board/show-tickets-on-board/display-ticket-card/display_ticket_card_story.test.py`, generated 2026-11-16 from the story test's code.
 
-*Given* the [session log](../../../../.context/kanban-model.md#session) of the [ticket](../../../../.context/kanban-model.md#ticket--card) pet-visits has one line, generate /work/ux ux mockup html ux  
+*Given* the [session log](../../../../space/kanban/.context/kanban-model.md#session-1) of the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) pet-visits has one line, generate /work/ux ux mockup html ux  
   *But* it has no move line  
-*When* the session board reads the [board](../../../../.context/kanban-model.md#board)  
-*Then* pet-visits shows in the Specification [stage](../../../../.context/kanban-model.md#stage--column)
+*When* the session board reads the [board](../../../../space/kanban/.context/kanban-model.md#board)  
+*Then* pet-visits shows in the Specification [stage](../../../../space/kanban/.context/kanban-model.md#stage--column)

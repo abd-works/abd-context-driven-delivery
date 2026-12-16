@@ -6,18 +6,17 @@ import json
 import os
 import shutil
 import threading
-import time
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Callable, Iterator
 from unittest.mock import PropertyMock, patch
 
-from expects import be, be_a, be_empty, be_none, contain, equal, expect, raise_error
+from expects import be, be_a, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph import Graph, PracticeRuleRun
-from harness.graph.graph_build import BuildStep, BuildTask, GraphBuild
+from harness.graph.graph_build import BuildStep, GraphBuild
 from harness.graph.graph_reads import GraphReads, RefreshedFiles
 from harness.graph.load_scope import LoadScope
 from harness.graph.render_stamps import RenderedBy
@@ -41,7 +40,7 @@ SHOP_CARD = "shop/.context/module-context.md"
 
 class HeldBuild:
     """A graph's build that counts each build it is asked to run, and each that reads files again (reads), and holds
-    the first one until it is let go, as a worker that takes minutes over a large graph does; each build is then carried
+    the first one until it is let go, as a build over a large graph takes minutes; each build is then carried
     out as the graph's own build would."""
 
     def __init__(self, graph: Graph) -> None:
@@ -103,7 +102,7 @@ def shop(folder: Path) -> Graph:
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open(folder)
     graph.scope = LoadScope(folder)
-    graph.reads.load(True, False)
+    graph.reads.load(True)
     return graph
 
 
@@ -134,186 +133,12 @@ def burst(graph: Graph, checked: Path, joins: bool) -> HeldBuild:
     return build
 
 
-class HeldWorkerBuild:
-    """A graph's build whose first run has the graph's worker, with the graph's reads let go, until it is let go, as a
-    check's build in a kept worker does while the worker reads for minutes (*WorkerBuild*); it counts each build it is
-    asked to run, each that reads files again (reads), and each check that waits for the worker's turn."""
-
-    def __init__(self, graph: Graph) -> None:
-        self.runs = 0
-        self.reads = 0
-        self.started = threading.Event()
-        self.waiting_for_worker = CountedLock(threading.Lock())
-        self._let_go = threading.Event()
-        build = graph.build
-        runs = build.run
-        waits = build.wait_for_worker
-
-        def wait_for_worker() -> None:
-            with self.waiting_for_worker:
-                pass
-            waits()
-
-        def run(task, state=None) -> None:
-            self.runs += 1
-            self.reads += task.step is BuildStep.REFRESH
-            if self.runs == 1:
-                # No worker process runs here, so the first run takes the worker's turn as WorkerBuild does.
-                reads, turn = graph.reads.changing, build._worker_turn
-                with reads.let_go(), turn:
-                    self.started.set()
-                    self._let_go.wait(10)
-            runs(task, state)
-
-        build.run = run
-        build.wait_for_worker = wait_for_worker
-
-    def let_go(self) -> None:
-        self._let_go.set()
-
-
-def burst_behind_worker(graph: Graph, checked: Path) -> HeldWorkerBuild:
-    """Refresh FIRST as an after-edit check whose build has the worker, and while it runs, each of WAITING as an
-    after-edit check on a thread of its own; answer the build, once every refresh is answered."""
-    build = HeldWorkerBuild(graph)
-
-    def refreshed(path: str) -> threading.Thread:
-        thread = threading.Thread(target=graph.reads.refreshed, args=([path], checked / f"{Path(path).stem}.json"), kwargs={"joins": True})
-        thread.start()
-        return thread
-
-    first = refreshed(FIRST)
-    build.started.wait(10)
-    waiting = [refreshed(path) for path in WAITING]
-    build.waiting_for_worker.asked(1 + len(WAITING))
-    build.let_go()
-    for thread in [first, *waiting]:
-        thread.join(30)
-    return build
-
-
-class JoinedBuildLettingReadsGo(HeldWorkerBuild):
-    """A graph's build whose first run has the graph's worker until it is let go, as *HeldWorkerBuild*'s does, and whose
-    second run, the refresh the checks waiting behind it joined, lets the graph's reads go while it runs, as a check's
-    build does while its kept worker reads: meanwhile it gives the other checks that joined it a moment to answer."""
-
-    def __init__(self, graph: Graph) -> None:
-        super().__init__(graph)
-        self.answered: dict[str, bool] = {}
-        self.others_answered = threading.Event()
-        held = graph.build.run
-
-        def run(task, state=None) -> None:
-            if self.runs == 1:
-                reads = graph.reads.changing
-                with reads.let_go():
-                    self.others_answered.wait(0.05)
-            held(task, state)
-
-        graph.build.run = run
-
-    def answer(self, path: str, checked: Path) -> None:
-        """Note whether the check of path finds its checked file written as it answers."""
-        self.answered[path] = checked.is_file()
-        if len(self.answered) >= len(WAITING):
-            self.others_answered.set()
-
-
-def burst_behind_joined_build(graph: Graph, checked: Path) -> JoinedBuildLettingReadsGo:
-    """Refresh FIRST as an after-edit check whose build has the worker, and while it runs, each of WAITING as an
-    after-edit check that joins the next refresh, whose build lets the reads go; answer the build, once every check
-    has answered, with whether each found its checked file written as it answered."""
-    build = JoinedBuildLettingReadsGo(graph)
-
-    def refreshed(path: str) -> threading.Thread:
-        file = checked / f"{Path(path).stem}.json"
-
-        def check() -> None:
-            graph.reads.refreshed([path], file, joins=True)
-            if path != FIRST:
-                build.answer(path, file)
-
-        thread = threading.Thread(target=check)
-        thread.start()
-        return thread
-
-    first = refreshed(FIRST)
-    build.started.wait(10)
-    waiting = [refreshed(path) for path in WAITING]
-    build.waiting_for_worker.asked(1 + len(WAITING))
-    build.let_go()
-    for thread in [first, *waiting]:
-        thread.join(30)
-    return build
-
-
-def burst_holding_reads(graph: Graph, checked: Path) -> list[threading.Thread]:
-    """Refresh FIRST as an after-edit check whose build has the worker, and while it runs, each of WAITING as an
-    after-edit check that holds the graph's reads for its whole check, as a session's check of a changed artifact does,
-    and joins the next refresh, whose build lets the reads go; the threads of the checks, each given a few seconds to
-    end once the build is let go."""
-    build = JoinedBuildLettingReadsGo(graph)
-    changing = graph.reads.changing
-
-    def held_check(path: str) -> None:
-        while not changing.take_if_free():
-            time.sleep(0.001)
-        try:
-            graph.reads.refreshed([path], checked / f"{Path(path).stem}.json", joins=True)
-        finally:
-            changing.release()
-
-    def started(target, *args) -> threading.Thread:
-        thread = threading.Thread(target=target, args=args, daemon=True)
-        thread.start()
-        return thread
-
-    first = started(graph.reads.refreshed, [FIRST], checked / "cart.json", False, True)
-    build.started.wait(10)
-    waiting = [started(held_check, path) for path in WAITING]
-    build.waiting_for_worker.asked(1 + len(WAITING))
-    build.let_go()
-    for thread in [first, *waiting]:
-        thread.join(3)
-    return waiting
-
-
-class SlowTurn:
-    """A graph's worker turn that takes a moment before each taking, as a busy machine does: a call that lets the graph
-    go while it takes the turn gives a call waiting for the graph that moment to take it."""
-
-    def __init__(self, turn) -> None:
-        self._turn = turn
-
-    def acquire(self, blocking: bool = True) -> bool:
-        time.sleep(0.2)
-        return self._turn.acquire(blocking)
-
-    def release(self) -> None:
-        self._turn.release()
-
-    def locked(self) -> bool:
-        return self._turn.locked()
-
-    @property
-    def waiters(self) -> frozenset[int]:
-        return self._turn.waiters
-
-    def __enter__(self):
-        self.acquire()
-        return self
-
-    def __exit__(self, *_failure) -> None:
-        self.release()
-
-
 def held_through_refresh(graph: Graph, checked: Path) -> list[str]:
     """Hold the graph's reads as an after-edit check does for the whole check, with another call waiting for them on a
-    thread of its own, and refresh FIRST as the check's joined refresh, no build having the worker; what happened, in
+    thread of its own, and refresh FIRST as the check's joined refresh; what happened, in
     order: the other call taking the graph, and the check ending its refresh and letting the graph go."""
     happened: list[str] = []
     lock = graph.reads.changing = CountedLock(graph.reads.changing)
-    graph.build._worker_turn = SlowTurn(graph.build._worker_turn)
 
     def other_call() -> None:
         with lock:
@@ -365,46 +190,8 @@ with description("a graph's after-edit refreshes") as self:
             written = {path: files_checked(self.checked / "apart" / f"{Path(path).stem}.json") for path in WAITING}
             expect(written).to(equal({path: {path} for path in WAITING}))
 
-    # Issue #196: a check's build lets the graph's reads go while it waits for the worker, so each check that arrived
-    # behind it took the reads, found no refresh waiting to join, and queued a build of its own for the worker: fifteen
-    # checks waited minutes each behind one another.
-    with context("that arrive while another check's build has the graph's worker"):
-        with before.all:
-            self.build = burst_behind_worker(shop(self.folder / "behind-worker"), self.checked / "behind-worker")
-
-        with it("should cost one more read of the files, not one for each check"):
-            expect(self.build.reads).to(equal(2))
-
-        with it("should write each waiting check's file with the nodes of its own file"):
-            written = {path: files_checked(self.checked / "behind-worker" / f"{Path(path).stem}.json") for path in WAITING}
-            expect(written).to(equal({path: {path} for path in WAITING}))
-
-    # Board's finding on card e5986fc226b9: thirteen checks of the scenario files one robot wrote failed with
-    # FileNotFoundError reading their checked graphs: each joined a refresh another check had taken, whose build let
-    # the reads go while its worker ran, so each found the refresh taken and read its file before it was written.
-    with context("that joined a refresh whose build lets the graph's reads go while it runs"):
-        with before.all:
-            self.build = burst_behind_joined_build(shop(self.folder / "joined-reads-go"), self.checked / "joined-reads-go")
-
-        with it("should find each waiting check's file written as its check answers"):
-            expect(self.build.answered).to(equal({path: True for path in WAITING}))
-
-    # Card 9dff947f583e: a check that joined a refresh another check carried out waited for it holding the reads it took
-    # for its whole check, so the check carrying it out never took them back once its worker answered, and every call on
-    # the live server's graph waited for ever.
-    with context("that joined a refresh another check carries out, each holding the graph's reads for its whole check"):
-        with before.all:
-            self.checks = burst_holding_reads(shop(self.folder / "holding-reads"), self.checked / "holding-reads")
-
-        with it("should end every check"):
-            expect([check.is_alive() for check in self.checks]).to(equal([False] * len(WAITING)))
-
-    # Card 58bd7c1e8cd8 (defect #135): a check holds the graph for the whole check, yet its joined refresh let the graph
-    # go while it waited for the worker, though no build had it, and a call waiting for the graph took it then, so the
-    # check waited out that call, as changed_artifact_spec's example of #135 did on a busy machine (3.3 s for 1 s).
-    # Card 9eb5fa46b8a1 decided the other way: an edit goes ahead of after-edit checks, which every edit otherwise waited
-    # out, about 24 s each on the cdd server, so the check gives way to every call waiting for the graph.
-    with context("asked by a check that holds the graph, no build having the worker"):
+    # Card 9eb5fa46b8a1: an edit goes ahead of after-edit checks, which every edit otherwise waited out, about 24 s each on the cdd server, so the check gives way to every call waiting for the graph.
+    with context("asked by a check that holds the graph"):
         with before.all:
             self.happened = held_through_refresh(shop(self.folder / "held"), self.checked / "held.json")
 
@@ -429,11 +216,11 @@ with description("a graph's refresh in this process with an edit in place made o
         self.folder = Path(SPEC_FOLDERS.made(prefix="edit-waits-"))
         graph = shop(self.folder)
         build = HeldBuild(graph)
-        refresh = threading.Thread(target=graph.reads.refresh, args=([str(self.folder / FIRST)],), kwargs={"apart": False, "checks": False})
+        refresh = threading.Thread(target=graph.reads.refresh, args=([str(self.folder / FIRST)],), kwargs={"checks": False})
         refresh.start()
         build.started.wait(10)
         self.made_after_let_go: list[bool] = []
-        edit = threading.Thread(target=graph.reads.changed_in_place, args=([self.folder / WAITING[0]], lambda: self.made_after_let_go.append(build._let_go.is_set()) or True, ["clean_engineering"]))
+        edit = threading.Thread(target=graph.reads.changed_in_place, args=([self.folder / WAITING[0]], lambda: self.made_after_let_go.append(build._let_go.is_set()) or True))
         edit.start()
         edit.join(0.05)
         self.made_while_reading = bool(self.made_after_let_go)
@@ -535,8 +322,8 @@ with description("a graph's load of its practices' session roots, made again") a
         with before.all:
             graph = rooted_shop(self.folder / "same")
             self.build = counted(graph)
-            graph.reads.practice_roots(False)
-            self.again = graph.reads.practice_roots(False)
+            graph.reads.practice_roots()
+            self.again = graph.reads.practice_roots()
             self.held = {node.name for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass")}
 
         with it("should build once"):
@@ -552,9 +339,9 @@ with description("a graph's load of its practices' session roots, made again") a
         with before.all:
             graph = rooted_shop(self.folder / "changed")
             self.build = counted(graph)
-            graph.reads.practice_roots(False)
+            graph.reads.practice_roots()
             (self.folder / "changed" / FIRST).write_text("class Cart:\n    def paid(self) -> int:\n        return 1\n", encoding="utf-8")
-            graph.reads.practice_roots(False)
+            graph.reads.practice_roots()
 
         with it("should read the roots again"):
             expect(self.build.runs).to(equal(2))
@@ -563,34 +350,24 @@ with description("a graph's load of its practices' session roots, made again") a
         with before.all:
             graph = rooted_shop(self.folder / "other")
             self.build = counted(graph)
-            graph.reads.practice_roots(False)
-            graph.reads.refresh([FIRST], False)
-            graph.reads.practice_roots(False)
+            graph.reads.practice_roots()
+            graph.reads.refresh([FIRST])
+            graph.reads.practice_roots()
 
         with it("should read the roots again"):
             expect(self.build.runs).to(equal(3))
 
 
-def saved_shop(folder: Path, written_last: str | None = None, card_written_after: bool = False) -> None:
+def saved_shop(folder: Path) -> None:
     """The shop of one class a file read whole by a graph made current on folder, which saves it with the manifest of
-    the files it read, as a cdd server saves a session's graph; the file at written_last, when named, written a minute
-    after the others, and the shop's module card two minutes after them when card_written_after."""
+    the files it read, as a cdd server saves a session's graph."""
     for path in [FIRST, *WAITING]:
         name = Path(path).stem.capitalize()
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         (folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
-    if written_last is not None:
-        later = time.time() + 60
-        os.utime(folder / written_last, (later, later))
-    if card_written_after:
-        card = folder / SHOP_CARD
-        card.parent.mkdir(parents=True, exist_ok=True)
-        card.write_text("# Shop\n\nThe shop's till and basket.\n", encoding="utf-8")
-        latest = time.time() + 120
-        os.utime(card, (latest, latest))
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open(folder)
-    graph.reads.current(False)
+    graph.reads.current()
 
 
 def opened_again(folder: Path) -> Graph:
@@ -619,7 +396,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             saved_shop(self.folder / "changed")
             (self.folder / "changed" / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
             graph = opened_again(self.folder / "changed")
-            graph.reads.current(False, ["clean_engineering"], [self.folder / "changed" / WAITING[0]])
+            graph.reads.current(["clean_engineering"], [self.folder / "changed" / WAITING[0]])
             self.held = classes_held(graph)
 
         with it("should read the changed file the first time a view of its practice asks, whatever files it names"):
@@ -629,9 +406,9 @@ with description("a graph opened again from the graph saved for its folder") as 
         with before.all:
             saved_shop(self.folder / "checked")
             graph = opened_again(self.folder / "checked")
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
             self.build = counted(graph)
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
 
         with it("should read no file for the next view of it"):
             expect(self.build.runs).to(equal(0))
@@ -641,7 +418,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             folder = self.folder / "shown-by-hand"
             saved_shop(folder)
             graph = opened_again(folder)
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
             (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
             graph.reads.read_changed_by_hand([folder / FIRST])
             self.held = classes_held(graph)
@@ -654,7 +431,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             folder = self.folder / "unshown-by-hand"
             saved_shop(folder)
             graph = opened_again(folder)
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
             (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
             graph.reads.read_changed_by_hand([folder / WAITING[0]])
             self.held = classes_held(graph)
@@ -683,7 +460,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             self.board.write_text('{"elements": {}}\n', encoding="utf-8")
             stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
             stories.reads.open(folder)
-            stories.reads.current(False)
+            stories.reads.current()
             # Written by a server whose save of the graph after the write was lost, as a restart can lose it.
             self.board.write_bytes(b'{"elements": {"story.user.1": {}}}\n')
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
@@ -705,7 +482,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             self.drawing.write_text(formats.adapter_class("drawio")().render(formats.adapter_class("markdown")().parse(text)), encoding="utf-8")
             stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
             stories.reads.open(folder)
-            stories.reads.current(False)
+            stories.reads.current()
             stories.save_json()
             self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("</root>", '<mxCell id="by-hand" value="drawn by hand" vertex="1" parent="1"/></root>'), encoding="utf-8")
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
@@ -780,7 +557,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             saved.write_text(json.dumps(document), encoding="utf-8")
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
             self.again.reads.open_saved(folder)
-            self.rebuilt = self.again.reads.current(False)
+            self.rebuilt = self.again.reads.current()
 
         with it("should read the whole graph again, since the saved graph is in another shape"):
             expect(self.rebuilt).not_to(equal(None))
@@ -797,7 +574,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             self.drawing, self.changed = stamped_and_saved(folder)
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in ("stories", "clean_engineering")])
             self.again.reads.open(folder)
-            self.loaded = self.again.reads.load(False, False)
+            self.loaded = self.again.reads.load(False)
 
         with it("should read the whole graph again, since the saved graph holds other practices"):
             expect(self.loaded.rebuilt_because).not_to(equal(""))
@@ -821,7 +598,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             self.drawing.write_text(formats.adapter_class("drawio")().render(formats.adapter_class("markdown")().parse(text)), encoding="utf-8")
             stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
             stories.reads.open(folder)
-            stories.reads.current(False)
+            stories.reads.current()
             stories.save_json()
             self.drawing.write_text("not a drawing", encoding="utf-8")
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
@@ -845,7 +622,7 @@ def stamped_and_saved(folder: Path) -> tuple[Path, Path]:
     changed = (folder / "ux" / "cart.drawio").resolve()
     stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
     stories.reads.open(folder)
-    stories.reads.current(False)
+    stories.reads.current()
     stories.render_stamps.write(drawing, "<mxfile/>\n", RenderedBy("ux", "mockup"))
     stories.render_stamps.write(changed, "<mxfile/>\n", RenderedBy("ux", "mockup"))
     stories.save_json()
@@ -864,8 +641,8 @@ def stories_read(folder: Path) -> Graph:
     (folder / ".context" / "story-map.md").write_text(SELL_BOOKS_MAP, encoding="utf-8")
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
     graph.reads.open(folder)
-    graph.reads.current(False)
-    graph.reads.current(False, ["stories"])
+    graph.reads.current()
+    graph.reads.current(["stories"])
     return graph
 
 
@@ -935,7 +712,6 @@ with description("a graph opened from the graph saved for its folder, as a warm 
         self.settles: list[str] = []
         patches = [
             patch.object(SETTLED_HEAP, "settle", lambda: self.settles.append("whole")),
-            patch.object(SETTLED_HEAP, "settle_new", lambda: self.settles.append("new")),
             patch.object(SETTLED_HEAP, "settle_held", lambda: self.settles.append("held")),
             patch("harness.graph.graph_build.NODES_WORTH_SETTLING", 0),
         ]
@@ -952,107 +728,6 @@ with description("a graph opened from the graph saved for its folder, as a warm 
 
     with it("should settle what it restored without walking the heap"):
         expect(self.settles).to(equal(["held"]))
-
-
-def first_order_starts_from(graph: Graph) -> str:
-    """The file the order of graph's next refresh in a worker starts from; empty when the order holds the graph written
-    in."""
-    return graph.build._order(BuildTask(BuildStep.REFRESH), None).state_file
-
-
-# Card 2f5349326f11: the first check after a start wrote the whole graph the server had just opened into the worker's
-# order, 2.8 s of the server's turn on this repository, though its saved file held exactly that graph.
-with description("a graph opened from the graph saved for its folder, whose next refresh runs in a worker") as self:
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="opened-sends-saved-"))
-        saved_shop(self.folder)
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    # The order names a hard link to the saved file in the graph's answers folder, which keeps the bytes this server
-    # opened when another server saves the shared file again (#225).
-    with it("should send the worker its saved file rather than the graph written into the order"):
-        graph = opened_again(self.folder)
-        expect(os.path.samefile(first_order_starts_from(graph), graph.saved_file.path)).to(equal(True))
-
-    with context("that changed since it was opened, by a change no file read again accounts for"):
-        with it("should send the worker the graph written into the order"):
-            graph = opened_again(self.folder)
-            graph.build.changed()
-            expect(first_order_starts_from(graph)).to(equal(""))
-
-    with context("that changed since it was opened, then was saved"):
-        with it("should send the worker its saved file as saved again"):
-            graph = opened_again(self.folder)
-            graph.build.changed()
-            graph.save_json()
-            expect(os.path.samefile(first_order_starts_from(graph), graph.saved_file.path)).to(equal(True))
-
-
-def warm_refreshes(graph: Graph) -> list[tuple[BuildTask, list[Path]]]:
-    """Each build graph's worker is given as graph's reads warm it (``GraphReads.warm_worker``), with the files it names,
-    the builds themselves left out, as a spec of when and what the warm reads."""
-    runs: list[tuple[BuildTask, list[Path]]] = []
-    with patch.object(graph.build, "run", side_effect=lambda task, state=None: runs.append((task, list(graph.scope.named or [])))):
-        graph.reads.warm_worker()
-    return runs
-
-
-# Card 2f5349326f11: the first check after a start made the worker's graph from the saved file and read with every cache
-# cold, about 13 s on this repository against about 3 s for the check after it; a start now warms the worker first.
-with description("a graph opened from the graph saved for its folder, as a start opens it, warming its worker") as self:
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="opened-warms-"))
-        saved_shop(self.folder, written_last=WAITING[0])
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    with it("should refresh in a worker the file its practice read that was written last"):
-        runs = warm_refreshes(opened_again(self.folder))
-        expect([named for _, named in runs]).to(equal([[(self.folder / WAITING[0]).resolve()]]))
-
-    with it("should run the rules on it, as a check after an edit does"):
-        task, _ = warm_refreshes(opened_again(self.folder))[0]
-        expect((task.step, task.apart, task.checks)).to(equal((BuildStep.REFRESH, True, True)))
-
-    with it("should let the graph's reads go while the worker reads, as a check does"):
-        task, _ = warm_refreshes(opened_again(self.folder))[0]
-        expect(task.lets_reads_go).to(equal(True))
-
-    # The warm reads its file again unchanged, so a reading that works out only what a refresh changed would work out
-    # nothing and keep its answers cold: the first body edit after a start compared every operation of this repository's
-    # code with every part's answers empty, 1.8 s against 0.45 s for the edit after it.
-    with it("should say it warms, sent to the worker with its order, so each reading works out all it keeps"):
-        task, _ = warm_refreshes(opened_again(self.folder))[0]
-        expect(BuildTask.from_document(task.document).warms).to(equal(True))
-
-    # A start warmed Clean Engineering on the module card or model document written last, so the first check of a code
-    # file after it still parsed and compared code with every cache cold.
-    with context("whose module card was written after its code"):
-        with it("should refresh the code file written last, so the caches of the code's check warm"):
-            folder = Path(SPEC_FOLDERS.made(prefix="opened-warms-card-"))
-            try:
-                saved_shop(folder, written_last=WAITING[0], card_written_after=True)
-                runs = warm_refreshes(opened_again(folder))
-                expect([named for _, named in runs]).to(equal([[(folder / WAITING[0]).resolve()]]))
-            finally:
-                shutil.rmtree(folder, ignore_errors=True)
-
-    with context("that changed since it was opened, as a call's build does"):
-        with it("should warm nothing, since that build gave the worker the graph"):
-            graph = opened_again(self.folder)
-            graph.build.changed()
-            expect(warm_refreshes(graph)).to(equal([]))
-
-    with context("opened on a folder no graph was saved for"):
-        with it("should warm nothing, since a whole read gives the worker the graph"):
-            empty = Path(SPEC_FOLDERS.made(prefix="opened-warms-none-"))
-            try:
-                expect(warm_refreshes(opened_again(empty))).to(equal([]))
-            finally:
-                shutil.rmtree(empty, ignore_errors=True)
 
 
 # Card 2f5349326f11: a validate of the session's graph wrote the graph this process held to its saved file and parsed
@@ -1114,12 +789,12 @@ with description("a graph opened again from the graph saved for its folder, then
             saved_shop(self.folder / "current")
             graph = opened_again(self.folder / "current")
             graph.overlays = ["cdd_architecture"]
-            graph.reads.current(False)
+            graph.reads.current()
             self.kept = overlays_kept(self.folder / "current")
             again = opened_again(self.folder / "current")
             again.overlays = ["cdd_architecture"]
             self.build = counted(again)
-            again.reads.current(False)
+            again.reads.current()
 
         with it("should save the overlays with a manifest made with them"):
             expect(self.kept).to(equal((["cdd_architecture"], ["cdd_architecture"])))
@@ -1141,7 +816,7 @@ class ReplayedLog:
 
         def replayed() -> None:
             before = build.runs
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
             self.builds_while_replaying = build.runs - before
             self.found = classes_held(graph)
 
@@ -1158,7 +833,7 @@ with description("a graph opened again from the graph saved for its folder, repl
         (self.folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
         graph = opened_again(self.folder)
         self.replay = ReplayedLog(graph)
-        graph.reads.current(False, ["ux"])
+        graph.reads.current(["ux"])
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -1170,8 +845,8 @@ with description("a graph opened again from the graph saved for its folder, repl
         expect(self.replay.found).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
 
 
-# Card 9eb5fa46b8a1: the first edit after a restart read every changed file of each practice with a change waiting on the
-# log before it replayed the log, over a minute in the graph's worker on this repository.
+# A graph not opened by names reads every file changed since it was saved before a chat's call is answered, so the
+# replay and the call find nothing left as it was saved; a session's graph is opened by names and reads only what it opens.
 with description("a graph opened again by a chat's call, two of its files changed since it was saved, a change waiting on the log in one") as self:
     with before.all:
         self.folder = Path(SPEC_FOLDERS.made(prefix="replayed-for-chat-"))
@@ -1179,20 +854,15 @@ with description("a graph opened again by a chat's call, two of its files change
         for path, name in ((FIRST, "Trolley"), (WAITING[0], "Register")):
             (self.folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
         graph = opened_again(self.folder)
-        self.put_off: list[str] = []
-        graph.reads.put_off.add = lambda paths, **options: self.put_off.extend(Path(path).name for path in paths)
         self.replay = ReplayedLog(graph)
         with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
-            graph.reads.current(False, ["ux"])
+            graph.reads.current(["ux"])
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with it("should replay against the file the change was made in as it is now, the other as it was saved"):
-        expect(self.replay.found).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
-
-    with it("should read the other file after the call is answered"):
-        expect(self.put_off).to(equal(["till.py"]))
+    with it("should replay against both changed files as they are now"):
+        expect(self.replay.found).to(equal({"Trolley", "Register", "Basket", "Receipt"}))
 
 
 def opened_by_names(folder: Path) -> Graph:
@@ -1205,6 +875,96 @@ def opened_by_names(folder: Path) -> Graph:
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open_names(folder)
     return graph
+
+
+def modules_held(graph: Graph) -> set[str]:
+    return {node.source.file for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("Module")}
+
+
+# The person, 2026-12-16: one graph, loaded from its json. A graph opened by names on a folder whose graph is saved
+# holds what the json holds, reads again only the files that hold the hierarchy and changed since, and leaves every
+# other changed file to be read when a node of it is opened.
+with description("a graph opened by names on a folder whose graph is saved") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="names-from-saved-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with nothing changed since it was saved"):
+        with before.all:
+            folder = self.folder / "unchanged"
+            folder.mkdir()
+            (folder / SHOP_CARD).parent.mkdir(parents=True, exist_ok=True)
+            (folder / SHOP_CARD).write_text("# Shop\n\n## Purpose\n\nSells things.\n", encoding="utf-8")
+            saved_shop(folder)
+            self.unchanged = folder
+            self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            self.build = counted(self.graph)
+            self.graph.reads.open_names(folder)
+
+        with it("should hold every class the saved graph holds"):
+            expect(classes_held(self.graph)).to(equal({"Cart", "Till", "Basket", "Receipt"}))
+
+        with it("should read no file"):
+            expect(self.build.runs).to(equal(0))
+
+        with it("should be opened by names"):
+            expect(self.graph.reads.opened_by_names).to(be(True))
+
+        with it("should keep each file the saved graph read as read"):
+            expect(self.graph.reads.has_read(self.unchanged / FIRST)).to(be(True))
+
+    with context("with a class file and the hierarchy changed since it was saved"):
+        with before.all:
+            folder = self.folder / "changed"
+            folder.mkdir()
+            (folder / SHOP_CARD).parent.mkdir(parents=True, exist_ok=True)
+            (folder / SHOP_CARD).write_text("# Shop\n\n## Purpose\n\nSells things.\n", encoding="utf-8")
+            saved_shop(folder)
+            (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+            (folder / "desk" / ".context").mkdir(parents=True)
+            (folder / "desk" / ".context" / "module-context.md").write_text("# Desk\n\n## Purpose\n\nServes a shopper.\n", encoding="utf-8")
+            self.folder_changed = folder
+            self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            self.graph.reads.open_names(folder)
+            self.held = classes_held(self.graph)
+            self.modules = modules_held(self.graph)
+
+        with it("should read again the hierarchy file added since"):
+            expect(self.modules).to(contain("desk"))
+
+        with it("should hold the classes of the files unchanged as the saved graph holds them"):
+            expect(self.held).to(equal({"Till", "Basket", "Receipt"}))
+
+        with it("should keep the changed class file as not read"):
+            expect(self.graph.reads.has_read(self.folder_changed / FIRST)).to(be(False))
+
+        with context("that a node of the changed class file is then opened"):
+            with before.all:
+                self.graph.reads.open_files([self.folder_changed / FIRST])
+
+            with it("should read it as it is now"):
+                expect(classes_held(self.graph)).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
+
+    with context("that changed"):
+        with before.all:
+            folder = self.folder / "saves"
+            folder.mkdir()
+            (folder / SHOP_CARD).parent.mkdir(parents=True, exist_ok=True)
+            (folder / SHOP_CARD).write_text("# Shop\n\n## Purpose\n\nSells things.\n", encoding="utf-8")
+            saved_shop(folder)
+            (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+            graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            graph.reads.open_names(folder)
+            graph.reads.open_files([folder / FIRST])
+            graph.reads.saving.wait_until_saved()
+            self.reopened = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            self.build = counted(self.reopened)
+            self.reopened.reads.open_names(folder)
+
+        with it("should save what it read, so the next open by names holds it with no read"):
+            expect((classes_held(self.reopened), self.build.runs)).to(equal(({"Trolley", "Till", "Basket", "Receipt"}, 0)))
 
 
 # Card 68a06042552d (issue #238): on a graph opened by names, a story change replayed from the Change Log loaded the
@@ -1220,66 +980,17 @@ with description("a graph opened by names, replaying its Change Log as a node ed
 
         def replayed() -> None:
             before = build.runs
-            graph.reads.current(False, ["clean_engineering"], [self.folder / WAITING[0]])
+            graph.reads.current(["clean_engineering"], [self.folder / WAITING[0]])
             self.builds_while_replaying = build.runs - before
 
         graph.replayed_from_log = replayed
-        graph.reads.current(False, ["clean_engineering"], [self.folder / FIRST])
+        graph.reads.current(["clean_engineering"], [self.folder / FIRST])
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with it("should read nothing while the replay runs"):
         expect(self.builds_while_replaying).to(equal(0))
-
-
-class NestedBuilds:
-    """A graph's builds, each noted with how many builds were running when it began, and the files other calls changed
-    while the first ran, as an edit made beside a worker's build notes them (``read_again_after_build``)."""
-
-    def __init__(self, graph: Graph, changed_meanwhile: list[Path]) -> None:
-        self.started: list[tuple[int, BuildTask]] = []
-        self._running = 0
-        build = graph.build
-        runs, noted = build.run, build.read_again_after_build
-        self._changed = list(changed_meanwhile)
-
-        def run(task, state=None) -> None:
-            self.started.append((self._running, task))
-            self._running += 1
-            try:
-                runs(task, state)
-            finally:
-                self._running -= 1
-
-        def read_again_after_build() -> list[Path]:
-            changed, self._changed = self._changed, []
-            return [*noted(), *changed]
-
-        build.run = run
-        build.read_again_after_build = read_again_after_build
-
-
-# Card b1069f11a6e8: the files other calls changed while a refresh's worker built were read again by a refresh nested
-# inside it, on the server's thread, which for a validate linked every call over the code index while chats waited.
-with description("a graph's refresh whose worker build other calls changed files beside") as self:
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="changed-meanwhile-"))
-        graph = shop(self.folder)
-        self.builds = NestedBuilds(graph, [self.folder / WAITING[0]])
-        graph.reads.refresh([FIRST], apart=False)
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    with it("should read the files changed meanwhile again in a build of their own, after its own, never inside it"):
-        expect([depth for depth, _ in self.builds.started]).to(equal([0, 0]))
-
-    with it("should run no rules on them"):
-        expect(self.builds.started[1][1].checks).to(equal(False))
-
-    with it("should keep that build in a worker however few the files"):
-        expect(self.builds.started[1][1].stays_apart).to(equal(True))
 
 
 class BatchHoldingWrites:
@@ -1339,60 +1050,6 @@ with description("a graph's refresh while a node batch on another thread holds i
 
     with it("should leave the batch to write its file when it ends"):
         expect(self.after_batch).to(equal("class First:\n    pass\n"))
-
-
-class CallComingToWait:
-    """Whether a call waits for a graph's reads, as a catch-up's save that gives way asks it: one call comes to wait at
-    the save's first look, and none after it; counting each save started (``Graph.save_json``)."""
-
-    def __init__(self, graph: Graph) -> None:
-        self.saves = 0
-        self._asked = 0
-        saves = graph.save_json
-
-        def save_json(*args, **kwargs):
-            self.saves += 1
-            return saves(*args, **kwargs)
-
-        graph.save_json = save_json
-
-    def __call__(self) -> bool:
-        """Whether a call waits now: only at the first look a save takes, the second time anyone asks, since the
-        catch-up's turn before the save asks first."""
-        self._asked += 1
-        return self._asked == 2
-
-
-# Card c62eddea46ce: a catch-up's save held the graph's reads 3 to 7 s, and a check arriving meanwhile waited it out.
-with description("a graph's save once a restart's catch-up has read every file") as self:
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="saved-caught-up-"))
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    with context("changed by something no file read again accounts for, which only this process can save, with a call coming to wait for the graph's reads part way through the save"):
-        with before.all:
-            saved_shop(self.folder)
-            graph = opened_again(self.folder)
-            graph.reads.current(False, ["clean_engineering"])
-            graph.build.changed()
-            graph.reads.changed_unsaved()
-            self.waiting = CallComingToWait(graph)
-            reads = graph.reads
-            with patch.object(type(reads), "must_give_way", new_callable=PropertyMock, side_effect=self.waiting):
-                with reads.in_background():
-                    reads.save_caught_up()
-            self.graph = graph
-
-        with it("should stop the save and save again once no call waits"):
-            expect(self.waiting.saves).to(equal(2))
-
-        with it("should leave no part of the save it stopped beside the saved graph"):
-            expect([path.name for path in self.graph.saved_file.path.parent.iterdir() if path.name.endswith(".tmp")]).to(equal([]))
-
-        with it("should hold the graph saved, with nothing left to save"):
-            expect(self.graph.reads.saving.is_waiting).to(equal(False))
 
 
 class ReadsHeld:
@@ -1604,7 +1261,7 @@ def bookshop(folder: Path) -> Graph:
     graph = Graph(PRACTICE_CATALOGUE.create_all())
     graph.reads.open(folder)
     graph.scope = LoadScope(folder)
-    graph.reads.load(True, False)
+    graph.reads.load(True)
     return graph
 
 
@@ -1647,7 +1304,7 @@ def checked_with_second_edit_between_steps(graph: Graph, folder: Path, checked: 
 
     def second_edit() -> None:
         (folder / FIRST).write_text(CART_EMPTIED, encoding="utf-8")
-        graph.reads.refresh([str(folder / FIRST)], apart=False, checks=False)
+        graph.reads.refresh([str(folder / FIRST)], checks=False)
 
     def given_way(reads: GraphReads) -> None:
         given.append(1)
@@ -1788,17 +1445,3 @@ with description("the files a graph's last refresh read, as the steps of an afte
 
         with it("should not hold the files"):
             expect(self.refreshed.hold(self.files, 6, checks=False)).to(equal(False))
-
-
-class KeptWorkerAnswering:
-    """The graph's kept worker carrying out each order at once, answering the graph as the server holds it."""
-    is_alive = True
-    generation = 0
-
-    def __init__(self, graph: Graph) -> None:
-        self._graph = graph
-
-    def run(self, files: list[str]) -> int:
-        Path(files[1]).write_text(SavedGraph.from_graph(self._graph).text, encoding="utf-8")
-        return 0
-

@@ -81,7 +81,7 @@ class _RepositorySlice:
         for file in files:
             self._change(file)
         started = time.perf_counter()
-        self._graph.reads.refresh([str(self.root / file) for file in files], apart=False)
+        self._graph.reads.refresh([str(self.root / file) for file in files])
         return time.perf_counter() - started
 
     def _change(self, file: str) -> None:

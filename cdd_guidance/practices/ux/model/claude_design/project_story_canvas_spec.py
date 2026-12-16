@@ -15,7 +15,6 @@ from mamba import after, before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph reads
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
-    CLASSES_STILL_READ,
     FixturesNotBuilt,
     ProjectRootNotAbsolute,
     ProjectStoryCanvas,
@@ -27,7 +26,6 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     UxMapUnreadable,
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
-from cdd_guidance.practices.ux.model.claude_design.story_canvas import EXPLORER_CLASSES_STILL_READ
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import ScopeLinkReachesNothing, StoryCanvasGraph, StoryMapNotOnGraph
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
@@ -78,7 +76,7 @@ ORDER_PLAN = "[Order Plan](#place-order/order-plan)"
 _SCENARIOS_FILE = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
 
 UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "image": "", "prototype": "",
+    {"name": "order-plan", "slug": "order-plan", "shows": [ORDER_PLAN], "image": "", "prototype": "",
      "domain_terms": ["Order.plan"]}]}
 
 
@@ -405,26 +403,6 @@ with description("a project's story canvas rendered in one call") as self:
                                         graph=self.graph, fixtures=RecordedFixtures(), scope="ordering", walk_type=QuietWalk)
             expect(canvas.render({"order-plan": order_screen()}).summary()).to(contain("titled exactly 'ordering-ux-mockup.version-1'"))
 
-    # With no saved graph, Stories and UX are read first and the classes with the rest of the graph after them.
-    with context("when the classes its steps name are still being read with the rest of the graph"):
-        with before.each:
-            canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
-                                        graph=self.graph, fixtures=RecordedFixtures(), walk_type=QuietWalk, classes_read=False)
-            self.rendered = canvas.render({"order-plan": order_screen()})
-
-        with it("should say in its summary that it is rendered again with the classes once they are read"):
-            expect(self.rendered.summary()).to(contain(CLASSES_STILL_READ))
-
-        with it("should say in its story explorer that the classes are still being read"):
-            explorer = (self.rendered.version.folder / "project" / "screens" / "explorer.dc.html").read_text(encoding="utf-8")
-            expect(explorer).to(contain(EXPLORER_CLASSES_STILL_READ))
-
-    with context("when the classes its steps name are read"):
-        with it("should say nothing of classes being read in its story explorer"):
-            rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
-            explorer = (rendered.version.folder / "project" / "screens" / "explorer.dc.html").read_text(encoding="utf-8")
-            expect(explorer).not_to(contain(EXPLORER_CLASSES_STILL_READ))
-
     with context("when a screen warns while the walk renders it, as for a story the fixtures bundle could not load"):
         with it("should name the warning in the summary, so the person sees why the screen draws no data"):
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
@@ -742,7 +720,7 @@ _UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_sto
 # opens the order with its cart; the outline's pair opens the order, and its unsold row stays on the plans with an error.
 # The scenario no interaction carries out keeps no positions.
 PLACED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "state": {"page": "plans"},
+    {"name": "order-plan", "slug": "order-plan", "shows": [ORDER_PLAN], "state": {"page": "plans"},
      "interactions": [
          {"name": "order Ace", "pair": {"when": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2),
                                         "thens": [_step_link(_TWO_PLANS + 'the order holds the "Ace" plan', 3)]},
@@ -753,7 +731,7 @@ PLACED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)",
          {"name": "order a plan", "pair": {"when": _step_link(_A_PLAN + "the **Customer** orders {example}", 2),
                                            "thens": [_step_link(_A_PLAN + "the cart shows {outcome}", 3)]},
           "state": {"page": "order"}, "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
-    {"name": "browse-plans", "slug": "browse-plans", "story_keys": []}]}
+    {"name": "browse-plans", "slug": "browse-plans", "shows": []}]}
 
 
 with description("a project's story screens, placed from the UX map on the knowledge graph") as self:
@@ -1005,7 +983,7 @@ CONFIGURED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-orde
                                           "root_class": "shop-screen", "size": "100%,844px"},
                      "production_views": {"entry": "src/canvas-views.tsx", "folder": "shop", "namespace": "Shop"},
                      "screens": [{**PLACED_UX_MAP["screens"][0]},
-                                 {"name": "check-out", "slug": "check-out", "story_keys": [ORDER_PLAN], "state": {"page": "pay"},
+                                 {"name": "check-out", "slug": "check-out", "shows": [ORDER_PLAN], "state": {"page": "pay"},
                                   "view": "CheckOutScreen"}]}
 
 

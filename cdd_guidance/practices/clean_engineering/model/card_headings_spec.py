@@ -62,3 +62,38 @@ with description("the links that lead to the card of a class that is renamed"):
 
         with it("should lead to the same headings, and the same line be left and named"):
             expect([(each.documents, each.left) for each in self.renamed]).to(equal([(self.documents, self.left)] * 2))
+
+
+class _HeadingGiven:
+    """The Crew's card and the two links to it once an edit gives its heading other words."""
+
+    def __init__(self, tool: str, file: str = _CARDS, **given: object) -> None:
+        stereotyped = _FILES[_CARDS].replace("## Crew (crew.py)", "## Crew <<Value Object>>").replace("#crew-crewpy", "#crew-value-object")
+        self.project = EditedProject({**_FILES, _CARDS: stereotyped, "README.md": "The [crew](work/.context/work-model.md#crew-value-object), [others](yard/.context/yard-model.md#crew).\n"})
+        self.project.call(tool, file=file, read_path="work/crew", **given)
+        texts = self.project.texts
+        self.heading = next(line for line in texts[_CARDS].splitlines() if line.startswith("## Crew"))
+        self.links = (texts["README.md"].split("#")[1].split(")")[0], texts[_CARDS].split("[Crew](#")[1].split(")")[0], "yard-model.md#crew)" in texts["README.md"])
+        self.difference = self.project.differences
+
+
+with description("the links that lead to the card of a class whose heading an edit gives other words"):
+    with before.all:
+        self.unmarked = _HeadingGiven("ooad-class.set_stereotypes", stereotypes=[])
+        self.by_code = _HeadingGiven("ooad-class.set_stereotypes", file="work/crew.py", stereotypes=["Entity"])
+        self.extending = _HeadingGiven("ooad-class.set_bases", bases=["Use"])
+
+    with after.all:
+        projects_closed()
+
+    with it("should lead to it once it has no stereotype"):
+        expect((self.unmarked.heading, self.unmarked.links)).to(equal(("## Crew", ("crew", "crew", True))))
+
+    with it("should lead to it once it has another, set by its code"):
+        expect((self.by_code.heading, self.by_code.links)).to(equal(("## Crew <<Entity>>", ("crew-entity", "crew-entity", True))))
+
+    with it("should lead to it once it says what the class extends"):
+        expect((self.extending.heading, self.extending.links)).to(equal(("## Crew <<Value Object>> : Use", ("crew-value-object--use", "crew-value-object--use", True))))
+
+    with it("should be held by the graph as a fresh read of the files holds them"):
+        expect([*self.unmarked.difference, *self.by_code.difference, *self.extending.difference]).to(be_empty)

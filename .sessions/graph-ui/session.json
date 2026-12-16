@@ -654,5 +654,29 @@
         "guidance-page/guidance-page"
       ]
     }
+  },
+  "guidance": {
+    "stages": [
+      "discovery",
+      "specification"
+    ],
+    "version": 9
+  },
+  "practices": {
+    "stories": {
+      "enabled": true
+    },
+    "ddd": {
+      "enabled": false
+    },
+    "ux": {
+      "enabled": false
+    },
+    "clean_engineering": {
+      "enabled": false
+    },
+    "bdd": {
+      "enabled": false
+    }
   }
 }

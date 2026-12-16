@@ -93,7 +93,7 @@ with description("a graph's refresh") as self:
             expect(self.reads.times.get("stories", 0)).to(equal(1))
 
     # Seen on main, 2026-12-11 (card b9893a823107): two story tests deleted while no server held the graph made the
-    # refresh after a restart read every practice again, in a worker, for minutes.
+    # refresh after a restart read every practice again, for minutes.
     with context("of a story test that is gone"):
         with before.all:
             (self.folder / STORY_TEST).unlink()

@@ -39,6 +39,11 @@ class ProjectTexts:
     def from_root(self, path: str | Path) -> str:
         return Path(os.path.relpath(path, self._root)).as_posix()
 
+    def text(self, file: str) -> str:
+        """What file, by its path from the project, holds."""
+        self._graph.file_texts.write_held()
+        return bytes_at(self._root / file).decode("utf-8", LOSSLESS)
+
     def naming(self, path: str, whole_folder: str = "") -> Iterator[tuple[str, str]]:
         """Each text that writes the last part of path, a folder or a file, with what it holds, and every text in
         whole_folder: the files themselves, since a graph opened by names has read few of them. A file kept by no

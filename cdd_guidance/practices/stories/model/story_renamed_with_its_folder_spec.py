@@ -4,7 +4,7 @@ folder goes to the one the new path names, since the folder alone gives each fil
 from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import EPIC, FILES, FOLDER, MAP, ONE_BOOK, OPENED, SCENARIOS, SLICE, STORY, Shop
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import EPIC, FILES, FOLDER, MAP, ONE_BOOK, OPENED, PYTHON, SCENARIOS, SLICE, STORY, Shop
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 OWN = f"{FOLDER}/add-book-to-cart"
@@ -29,17 +29,35 @@ ALONE = _story_alone()
 LINKED = {**ALONE, MAP: ALONE[MAP].replace("Customer --> Add Book To Cart", f"Customer --> [Add Book To Cart](../{OWN_SCENARIOS})")}
 
 
+UNMAPPED = {
+    **FILES,
+    PYTHON: FILES[PYTHON].replace("Epic: Sell Books", "Epic: Sell Printed Books"),
+    SCENARIOS: FILES[SCENARIOS]
+    + """
+## Story: Gift Wrap A Book
+
+#### Scenario: Wrap one book
+
+*Given* the Customer has Tiny Tales in the Cart
+*When* the Customer asks for gift wrap
+*Then* the Cart total is 7
+""",
+}
+"""The shop, its sub-epic's scenarios file holding a story no story map holds beside one with story tests of its own,
+the one in Python naming the epic as it was called before an earlier rename."""
+
+
 class EpicRenamed:
-    """The shop whose epic at path is renamed to name; then a scenario of the story under it, first by the server that
+    """The shop of files whose epic at path is renamed to name; then a scenario of the story under it, first by the server that
     renamed it, then by one that has just read the files."""
 
-    def __init__(self, path: str, name: str) -> None:
-        self.shop = Shop(LINKED)
+    def __init__(self, path: str, name: str, files: dict = LINKED) -> None:
+        self.shop = Shop(files)
         self.shop.answer("epic.rename", file=MAP, read_path=path, name=name)
         folder, now = f"story_tests/{path}/", f"story_tests/{path.rpartition('/')[0]}/{name.lower().replace(' ', '-')}/".replace("//", "/")
         self.left = [file for file in self.shop.files if file.startswith(folder)]
-        self.lacking = [file for file in LINKED if file.startswith(folder) and not self.shop.text(file.replace(folder, now))]
-        self.scenarios = OWN_SCENARIOS.replace(folder, now)
+        self.lacking = [file for file in files if file.startswith(folder) and not self.shop.text(file.replace(folder, now))]
+        self.scenarios = (OWN_SCENARIOS if OWN_SCENARIOS in files else SCENARIOS).replace(folder, now)
         self.map = self.shop.text(MAP)
         old = path.rpartition("/")[2].replace("-", " ").title()
         self.unnamed = [file for file in self.shop.files if any(line.endswith(f"pic: {old}") for line in self.shop.text(file).splitlines())]
@@ -213,3 +231,38 @@ with description("an epic renamed whose stories have files under story_tests") a
 
         with it("should lead the map's link to the moved scenarios file"):
             expect(self.renamed.map).to(contain(f"](../{self.renamed.scenarios})"))
+
+    with context("that is a top epic whose scenarios file holds a story no map holds"):
+        with before.all:
+            self.renamed = EpicRenamed(EPIC, "Trade Books", UNMAPPED)
+            self.back = _failure(lambda: self.renamed.shop.answer("epic.rename", file=MAP, read_path="trade-books", name="Sell Books"))
+
+        with it("should hold the epic by its new name alone, as a read of the files does"):
+            _epic_followed(self.renamed)
+
+        with it("should take its old name back"):
+            expect(self.back).to(equal(""))
+
+
+def _held_and_read_once_moved(tool: str, path: str, parent: str) -> tuple[list[str], list[str]]:
+    """What the graph of the shop says once the epic or story at path is moved under parent, and what a read of the files
+    then says."""
+    shop = Shop(UNMAPPED)
+    shop.answer(tool, file=MAP, read_path=path, parent={"file": MAP, "read_path": parent})
+    return shop.said_by_the_graph(), Shop.read_again_from(shop).said_by_the_graph()
+
+
+with description("an epic or a story moved whose story tests no tool has opened yet") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.epic = _held_and_read_once_moved("epic.move_under", f"{EPIC}/fill-cart", f"{EPIC}/check-out")
+        self.story = _held_and_read_once_moved("story.move_under", STORY, f"{EPIC}/check-out")
+
+    with after.all:
+        self.made.remove()
+
+    with it("should be held at its new path alone, an epic with each story under it"):
+        expect(self.epic[0]).to(equal(self.epic[1]))
+
+    with it("should be held at its new path alone, a story with its own folder"):
+        expect(self.story[0]).to(equal(self.story[1]))

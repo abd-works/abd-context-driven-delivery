@@ -97,6 +97,8 @@ class GraphNodePaths:
         node under its parent in the tree, such as a call, a step's invoked operation or a story's realizing class; the
         tree's own edges only say what is under what."""
         practices = list(self._session.graph.practices.opened.values())
+        self._open(primary)
+        self._open_users(self._inside(practices, primary))
         inside = self._inside(practices, primary)
         linking, linked = _Reached(inside), _Reached(inside)
         for node in inside.values():
@@ -104,6 +106,12 @@ class GraphNodePaths:
                 linking.add(edge.parent for edge in index.reaching(node) if edge.display not in _TREE_DISPLAYS)
                 linked.add(edge.child for edge in index.leaving(node) if edge.display not in _TREE_DISPLAYS)
         return linking.area, linked.area
+
+    def _open_users(self, inside: dict[int, Node]) -> None:
+        """Read each file whose text names a class of inside, all at once, since a graph opened by names holds no link of
+        a file it has not read: without them the areas worked out told that nothing reaches the class."""
+        classes = [node for node in inside.values() if node.type == "OoadClass"]
+        self._session.graph.reads.open_files(list(dict.fromkeys(file for node in classes for file in node.practice.reading.files_unread_naming(node) or [])))
 
     def _inside(self, practices: list, primary: Area) -> dict[int, Node]:
         """Each node of primary, and every node the tree hangs under one, by its identity."""
@@ -115,16 +123,18 @@ class GraphNodePaths:
             if id(node) in inside:
                 continue
             inside[id(node)] = node
-            pending.extend(node.practice.reading.in_graph.edge_index.direct_children(node))
+            pending.extend(node.practice.reading.in_graph.edge_index.placed_children(node))
         return inside
 
     def missing(self, practice: str, paths: list[str]) -> list[str]:
         """Each of paths no node of the practice whose key is practice is at; a practice the graph does not hold is
         refused (*UnknownPractice*)."""
+        self._open({practice: paths})
         return [path for path in paths if not self._nodes_at(practice, path)]
 
     def nodes_of(self, area: Area) -> list[AreaNode]:
         """The node at each path area holds, by practice, in its order."""
+        self._open(area)
         return [self._node_at(practice, path) for practice, paths in area.items() for path in paths]
 
     def files_of(self, area: Area) -> AreaFiles:
@@ -143,6 +153,8 @@ class GraphNodePaths:
         held = {practice: paths for practice, paths in area.items() if practice in opened}
         root = Path(self._session.checkout.root)
         listed = files.files_at(root)
+        # A graph opened by names holds a spec or a class only once it has listed the names every file gives.
+        graph.reads.list_every_name()
         self._opened.open(graph, held, files.stamps_at(root))
         # The graph itself beside its count of changes: one made again counts from none.
         made_from = (weakref.ref(graph), graph.build.revision, held, listed)
@@ -158,6 +170,16 @@ class GraphNodePaths:
             found = AreaFiles(map(from_top, written.files), map(from_top, written.folders))
         self._files = (made_from, found)
         return found
+
+    def _open(self, area: Area) -> None:
+        """Read the files the nodes area holds are in, and those above them, all at once: read one node at a time, the
+        541 of a session took over a minute. The names every file of a practice gives are held first, since a graph
+        opened by names holds a spec or a class only once it has listed them, and a path it held no node at came with no
+        name, as of a node renamed since, for a person to take out of the area (card 300fb6bcbc31)."""
+        graph = self._session.graph
+        graph.reads.list_every_name()
+        graph.reads.open_files(list(dict.fromkeys(
+            file for practice, paths in area.items() if practice in graph.practices.opened for path in paths for file in graph.reads.files_toward(practice, path))))
 
     def _node_at(self, practice: str, path: str) -> AreaNode:
         held = self._nodes_at(practice, path) if practice in self._session.graph.practices.opened else []
@@ -201,7 +223,7 @@ class GraphNodePaths:
     def _meant_by(self, wanted: str, in_graph: PracticeNodes) -> list[Node]:
         """The nodes of one practice at the path wanted, else those of the model whose name holds it."""
         return in_graph.nodes_at_path(wanted) or [
-            node for node in in_graph.nodes()
+            node for node in (*in_graph.nodes(), *in_graph.named_only())
             if wanted in node.name.casefold() and node.type != FILE_NODE_TYPE and not node.is_group and node.path
         ]
 
@@ -331,7 +353,7 @@ _TREE_DISPLAYS = frozenset({"direct", "gathered"})
 class _Reached:
     """The nodes a walk of links reached outside the nodes it started inside, kept as an area: their paths by practice,
     each once, in the order reached. A node the tree holds one of those nodes under, such as the package a class sits
-    in, is not reached by being its container; a file, such as the story map's, is no node of the model, so it is not
+    in, is not reached by being its container, nor a parameter of an operation it started inside; a file, such as the story map's, is no node of the model, so it is not
     reached either; and a node under another reached node is said by that node alone, so a class stands for the
     operations it holds."""
 
@@ -343,6 +365,8 @@ class _Reached:
     def add(self, nodes: Iterable[Node]) -> None:
         for node in nodes:
             if id(node) in self._inside or id(node) in self._above_inside or node.practice is None or node.type == FILE_NODE_TYPE:
+                continue
+            if any(id(above) in self._inside for above in _tree_ancestors(node)):
                 continue
             self._reached.setdefault(id(node), node)
 
@@ -359,12 +383,16 @@ class _Reached:
 
 
 def _tree_ancestors(node: Node) -> list[Node]:
-    """The nodes the tree holds node under, nearest first."""
-    ancestors, parent = [], node.practice.reading.in_graph.edge_index.direct_parent(node) if node.practice is not None else None
+    """The nodes the tree holds node under, nearest first, a property's class and a parameter's operation among them."""
+    ancestors, parent = [], _tree_parent(node)
     while parent is not None and all(parent is not each for each in ancestors):
         ancestors.append(parent)
-        parent = parent.practice.reading.in_graph.edge_index.direct_parent(parent) if parent.practice is not None else None
+        parent = _tree_parent(parent)
     return ancestors
+
+
+def _tree_parent(node: Node) -> Node | None:
+    return node.practice.reading.in_graph.edge_index.belongs_to(node) if node.practice is not None else None
 
 
 class SessionFilter:

@@ -16,7 +16,6 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Callable, NotRequired, Protocol, TypeAlias, TypedDict
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
-from harness.graph.save_turns import SAVE_TURNS
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_file_written import GraphFileWritten
@@ -25,7 +24,6 @@ from harness.graph.render_stamps import RenderStampsUnreadable, SavedStamps
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
 from harness.graph.location import Location
-from harness.graph.root_facts_change import RootFactsChange, RootFactsChangeRecord
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation, ViolationData
@@ -54,9 +52,11 @@ WRITTEN_IN_FACT = "written_in"
 # and which a graph of shape 10 lacks for every member; shape 12 keeps the types a member answers whatever member a read
 # asked first (*AnswerGroups*) and the edges a refresh carried to the nodes it read again, where a graph of shape 11 may
 # keep an answer read in another order; shape 13 keeps a node of its own for each source file that does not parse
-# (``UnreadableSource``), where a folder kept a list of them (``unreadable_sources``). A node is named by its path, so an ``identity`` key an older
-# graph.json still writes on a node is not read.
-SAVED_SHAPE_VERSION = 13
+# (``UnreadableSource``), where a folder kept a list of them (``unreadable_sources``); shape 14 names what a UX screen or
+# control shows ``shows`` and ``shows_scenarios``, its facts and its edges alike, where shape 13 kept the facts as
+# ``story_keys`` and ``scenario_keys`` and the scenarios' edges as ``showsScenarios``. A node is named by its path, so an
+# ``identity`` key an older graph.json still writes on a node is not read.
+SAVED_SHAPE_VERSION = 14
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
 # One fact a node records: plain JSON data, as a parser read it.
@@ -117,17 +117,6 @@ class GraphDocument(TypedDict, total=False):
     held_beside: list[str]
     manifest: dict[str, Any]
     judgment: JudgmentRecord
-
-
-class PracticeChangesRecord(TypedDict):
-    """How one practice changed in a build, as a worker writes it for the server."""
-
-    dropped_nodes: list[str]
-    nodes: list[NodeRecord]
-    dropped_edges: list[list[str]]
-    edges: list[EdgeRecord]
-    violations: dict[str, list[ViolationData]]
-    root_facts: RootFactsChangeRecord | None
 
 
 class SavedRecordsTaker(Protocol):
@@ -289,17 +278,16 @@ class SavedPractice:
     @classmethod
     def from_practice(cls, practice: PracticeGuidance, files: SavedFiles) -> SavedPractice:
         """The practice as the graph that holds it has it now, only its nodes read from files and the edges files
-        keeps, giving way between nodes and edges on a run in the background (``SAVE_TURNS.through``), as a
-        catch-up's save is: three sessions' saves made in the server's interpreter at once held board.overview over 2 s
-        after a restart (#217); a save that gives way to calls stops here when one waits for the graph (*SaveGaveWay*)."""
+        keeps, giving way between nodes and edges on a run in the background (``BACKGROUND_RUNS.through``): three
+        sessions' saves made in the server's interpreter at once held board.overview over 2 s after a restart (#217)."""
         nodes = files.kept_nodes(practice.reading.in_graph)
         edges = files.kept_edges(practice.reading.in_graph.edge_index, nodes)
         return cls.from_fields(
             practice.key,
             practice.reading.in_graph.source_root,
             files.kept_root_facts(practice.reading.in_graph),
-            [SavedNode.from_node(node) for node in SAVE_TURNS.through(nodes)],
-            [edge.saved for edge in SAVE_TURNS.through(edges)],
+            [SavedNode.from_node(node) for node in BACKGROUND_RUNS.through(nodes)],
+            [edge.saved for edge in BACKGROUND_RUNS.through(edges)],
             [violation for node in nodes for violation in node.violations],
         )
 
@@ -373,17 +361,6 @@ class SavedPractice:
             found.setdefault(violation.node_id, []).append(violation)
         return found
 
-    def violations_changed_since(self, before: SavedPractice, nodes: RecordChanges) -> dict[str, list[Violation]]:
-        """Each node this practice holds whose violations changed since before, with those it has now. A node changed
-        in place is given its violations again, since a node of another type carries other rules."""
-        old_hits, new_hits = before.violations_by_node, self.violations_by_node
-        differ = {node_id for node_id in {*old_hits, *new_hits} if self._data_of(old_hits.get(node_id)) != self._data_of(new_hits.get(node_id))}
-        hit = {node.node_id for node in nodes.changed} | differ
-        return {node_id: new_hits.get(node_id, []) for node_id in sorted(hit) if node_id in nodes.after}
-
-    def _data_of(self, violations: list[Violation] | None) -> list[ViolationData]:
-        return [data_of(violation) for violation in violations or []]
-
     @property
     def record(self) -> PracticeRecord:
         return {
@@ -437,7 +414,7 @@ class SavedGraph:
 
     def keeping_rendered(self, kept: SavedStamps | None) -> SavedGraph:
         """This saved graph as written over a file holding kept, its render stamps: kept as they are when this graph says
-        nothing of them, as a kept worker's graph, which stamped no drawing, saves it (card 264a2f807953); else its own
+        nothing of them, as a graph that stamped no drawing saves it (card 264a2f807953); else its own
         put over them (``SavedStamps.over``), so a graph that stamped a drawing before it restored the saved stamps
         keeps every other drawing's (card 24d58cf0409a); either way without the stamp of a drawing gone from disk
         (``SavedStamps.standing``, card 8ccf373dd0e5)."""
@@ -456,6 +433,15 @@ class SavedGraph:
                 saved = SavedPractice.from_fields(saved.name, saved.source_root, saved.root_facts, [*saved.nodes, bare], saved.edges, saved.violations)
             practices[node.practice] = saved
         return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, judgment, self.log_position, self.rendered)
+
+    def with_violations(self, found: dict[str, list[Violation]]) -> SavedGraph:
+        """This saved graph keeping found too, violations by the key of the practice they were found in, as a check
+        writes what an earlier one found in the files it did not read."""
+        practices = dict(self.practices)
+        for key, violations in found.items():
+            saved = practices.get(key) or SavedPractice(key)
+            practices[key] = SavedPractice.from_fields(saved.name, saved.source_root, saved.root_facts, saved.nodes, saved.edges, [*saved.violations, *violations])
+        return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, self.judgment, self.log_position, self.rendered)
 
     @classmethod
     def from_graph(cls, graph: Graph, files: list[str] | None = None, practices: list[str] | None = None) -> SavedGraph:
@@ -698,8 +684,8 @@ class SavedFiles:
         return any(self._names(place.file.replace("\\", "/")) for place in node.other_places if place.file)
 
     def _names(self, file: str) -> bool:
-        """Whether file is one of the named files or sits under a named folder."""
-        return any(file == item or file.startswith(f"{item}/") for item in self._named or [])
+        """Whether file is one of the named files or sits under a named folder; every file sits under ``.``, the top."""
+        return any(item in (".", "") or file == item or file.startswith(f"{item}/") for item in self._named or [])
 
     def kept_root_facts(self, in_graph: PracticeNodes) -> NodeFacts:
         """The facts about one practice as a whole, kept on its root, that a save keeps: every one in a save of the whole
@@ -719,8 +705,8 @@ class SavedFiles:
         kinds = [kind for kind in in_graph.node_types if not reading.is_on_demand(kind)]
         chosen = self._surveyed.get(id(in_graph))
         if chosen is None or self._some_written_in is not False:
-            return [node for kind in kinds for node in SAVE_TURNS.through(in_graph.nodes(kind)) if self.reads(node) or (not self._edited_only and node.holds_violation_over_all)]
-        return [node for kind in kinds for node in SAVE_TURNS.through(in_graph.nodes(kind)) if id(node) in chosen]
+            return [node for kind in kinds for node in BACKGROUND_RUNS.through(in_graph.nodes(kind)) if self.reads(node) or (not self._edited_only and node.holds_violation_over_all)]
+        return [node for kind in kinds for node in BACKGROUND_RUNS.through(in_graph.nodes(kind)) if id(node) in chosen]
 
     def keeps(self, edge: Edge[Node]) -> bool:
         """Whether edge joins two nodes read from the files, or one of them to its practice's root, and neither is loaded
@@ -739,7 +725,7 @@ class SavedFiles:
         it of every edge of the graph took about half a second of a one-file check on this repository (card
         2f5349326f11)."""
         if self._named is None:
-            return [edge for edge in SAVE_TURNS.through(index.of()) if self.keeps(edge)]
+            return [edge for edge in BACKGROUND_RUNS.through(index.of()) if self.keeps(edge)]
         near = {id(edge): edge for node in nodes if self.reads(node) for edge in (*index.leaving(node), *index.reaching(node))}
         kinds = {kind: place for place, kind in enumerate(index.kinds)}
         return sorted((edge for edge in near.values() if self.keeps(edge)), key=lambda edge: kinds[edge.kind])
@@ -768,7 +754,7 @@ class SavedGraphRecords:
     """A graph file read a record at a time into what takes its records (*SavedRecordsTaker*): each practice's nodes,
     edges and violations are handed on as each is read from disk, a piece at a time (``JsonPartsRead.of_file``), and
     let go of once taken, so the read holds no more than the record it is on beside what takes them. Main's graph of
-    247 MB read whole, then restored, held 1.3 GB of private bytes at the peak of every server and worker start (card
+    247 MB read whole, then restored, held 1.3 GB of private bytes at the peak of every server start (card
     b9425cd866d9). What it answers is what the file says of itself, its practices with their roots and no records."""
 
     # Which of a practice's arrays hands its records to which of the taker's operations.
@@ -832,7 +818,7 @@ class SavedGraphFile:
     """The ``.context/graph.json`` a folder's graph is saved in, and whether it holds the practices a load asks for.
     One holder at a time reads or writes it, in any process (``JsonFile.held``): Windows refuses the swap of a new
     graph.json while another process reads the old one, and a file of a hundred megabytes takes seconds to read, so two
-    servers' workers building one session's graph at once had the swap refused (GitHub #194)."""
+    servers building one session's graph at once had the swap refused (GitHub #194)."""
 
     def __init__(self, folder: Path, report_progress: Callable[[str], None], path: Path | None = None) -> None:
         self.path = path if path is not None else folder / ".context" / GRAPH_FILE_NAME
@@ -844,8 +830,7 @@ class SavedGraphFile:
         # The file as this object last read or wrote it: its time and size then, its practices and its log position.
         self._held: GraphFileWritten | None = None
         # The render stamps the file held then, none when it held none: what a save puts its own stamps over while the
-        # file is as this object left it (``save``). A kept worker's save keeps them too, so a note that another process
-        # wrote the file leaves them as they are (``written_elsewhere``).
+        # file is as this object left it (``save``). A save that stamped none keeps them too.
         self._rendered: SavedStamps | None = None
 
     def read(self) -> SavedGraph:
@@ -866,34 +851,31 @@ class SavedGraphFile:
         self._hold(saved, stamp)
         return saved
 
-    def restored_into(self, taker: SavedRecordsTaker, copy: Path | None = None) -> SavedGraph:
+    def restored_into(self, taker: SavedRecordsTaker) -> SavedGraph:
         """Hand each record of the saved graph to taker as it is read (*SavedGraphRecords*); the saved graph, without
-        its records, as ``read`` answers it. The file is held only while it is copied to a file of this read's own, by
-        the system, never while that copy is read: copy when named, a file no other holder writes, kept so a worker can be
-        given the graph read even once another holder, such as the cdd server a restart replaces, saves the file again
-        (#217); else one beside the file, removed once read. ``SavedGraphUnusable`` naming the reason as ``read`` does, once taker
-        took what was read before the reason was found."""
+        its records, as ``read`` answers it. The file is held only while it is copied to a file of this read's own beside
+        it, by the system, never while that copy is read, and the copy is removed once read. ``SavedGraphUnusable`` naming
+        the reason as ``read`` does, once taker took what was read before the reason was found."""
         try:
             UNSAVED_GRAPHS.save_before_reading(self.path)
             with self._file.held():
-                reading, stamp = self._copied_to(copy)
+                reading, stamp = self._copied_beside()
         except JsonFileBusy as busy:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
         try:
             saved = self._restored(reading, taker)
         finally:
-            if copy is None:
-                reading.unlink(missing_ok=True)
+            reading.unlink(missing_ok=True)
         self._hold(saved, stamp)
         return saved
 
-    def _copied_to(self, copy: Path | None) -> tuple[Path, tuple[int, int] | None]:
-        """A copy of the file, at copy when named, else beside it under a name of this read's own, with the file's time
-        and size; ``SavedGraphUnusable`` when no graph is saved, or the file cannot be copied."""
+    def _copied_beside(self) -> tuple[Path, tuple[int, int] | None]:
+        """A copy of the file beside it under a name of this read's own, with the file's time and size;
+        ``SavedGraphUnusable`` when no graph is saved, or the file cannot be copied."""
         if not self._file.exists():
             raise SavedGraphUnusable(self.path, GraphRebuilt("no graph is saved yet"))
         self._report_progress("Reading the saved graph")
-        reading = copy if copy is not None else self.path.with_name(f"{self.path.name}.reading-{os.getpid()}-{threading.get_ident()}")
+        reading = self.path.with_name(f"{self.path.name}.reading-{os.getpid()}-{threading.get_ident()}")
         try:
             shutil.copyfile(self.path, reading)
         except OSError as unreadable:
@@ -973,11 +955,11 @@ class SavedGraphFile:
         while another holder reads or writes the file, then refuses (*JsonFileBusy*). The document is written a part at
         a time, giving way between parts on a run in the background (*JsonParts*): one ``json.dumps`` of it held every
         call of the cdd server for seconds as a restart's catch-up saved a 223 MB graph (#217). A save that says nothing of
-        the render stamps, as a kept worker's, keeps those the file holds, never writing none over them (card
+        the render stamps, as a graph that stamped none does, keeps those the file holds, never writing none over them (card
         264a2f807953); one whose stamps are not every stamp its graph keeps puts them over the file's (card 24d58cf0409a)."""
         with self._file.held():
             merged = self._merged(saved)
-            JsonParts(merged.document, _RECORDS_DEPTH, SAVE_TURNS.through).swapped_in_at(self.path)
+            JsonParts(merged.document, _RECORDS_DEPTH, BACKGROUND_RUNS.through).swapped_in_at(self.path)
             self._hold(merged, self._stamp())
         return self.path
 
@@ -1021,49 +1003,6 @@ class SavedGraphFile:
     def _stamp(self) -> tuple[int, int] | None:
         return file_stamp(self.path)
 
-    @property
-    def stamp_held(self) -> tuple[int, int] | None:
-        """The file's time and size when this object last read or wrote it; none before it did."""
-        return None if self._held is None else self._held.stamp
-
-    @property
-    def held(self) -> GraphFileWritten | None:
-        """The file as this object last read or wrote it: its time and size then, the practices it held and the change
-        log position it held; none before it did."""
-        return self._held
-
-    def written_elsewhere(self, written: GraphFileWritten) -> None:
-        """Note that another process wrote this file as written says, as a graph's kept worker saving the graph it
-        built writes it: the next save here keeps the practices it holds without reading it, while the file is as that
-        save left it (card cfed10d7d049), with the render stamps it held before, which a kept worker's save keeps (card
-        264a2f807953). A note of another file says nothing of this one."""
-        if written.path != self.path:
-            return
-        self._held = written
-
-    def copied_at(self, stamp: tuple[int, int], copy: Path) -> bool:
-        """Copy the file to copy while it still holds what it held at stamp, its time and size then, while this holder
-        has the file; whether it did: not once it was written again since, is gone, or another holder keeps it past the
-        wait, as ``bytes_at`` answers none."""
-        try:
-            with self._file.held():
-                if self._stamp() != stamp:
-                    return False
-                shutil.copyfile(self.path, copy)
-                return True
-        except JsonFileBusy:
-            return False
-
-    def bytes_at(self, stamp: tuple[int, int]) -> bytes | None:
-        """The file's bytes while it still holds what it held at stamp, its time and size then, read while this holder
-        has the file; none once it was written again since, is gone, or another holder keeps it past the wait: a worker
-        sent the file as the graph it starts from then starts from the graph written into its order instead."""
-        try:
-            with self._file.held():
-                return self.path.read_bytes() if self._stamp() == stamp else None
-        except JsonFileBusy:
-            return None
-
     def holding(self, practice_roots: dict[str, Path], overlays: list[str]) -> SavedGraph:
         """The saved graph, when it holds these practices, each on the same root, and these overlays;
         ``SavedGraphUnusable`` naming each difference when it does not. It is not checked against the files: a file
@@ -1084,191 +1023,6 @@ class SavedGraphFile:
         if reasons:
             raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
         return saved
-
-
-class PracticeChanges:
-    """How one practice of a graph changed in a build, by saved records: the nodes it no longer holds, the nodes it
-    holds new or changed, the edges kept on it that went or changed, the edges new or changed, each node whose
-    violations changed with the violations it has now, and how the facts about the practice as a whole changed
-    (*RootFactsChange*), never those facts whole."""
-
-    def __init__(self) -> None:
-        self.dropped_nodes: list[str] = []
-        self.nodes: list[SavedNode] = []
-        self.dropped_edges: list[tuple[str, str, str]] = []
-        self.edges: list[Edge[str]] = []
-        self.violations_by_node: dict[str, list[Violation]] = {}
-        self.root_facts: RootFactsChange | None = None
-
-    @classmethod
-    def from_fields(
-        cls,
-        dropped_nodes: list[str],
-        nodes: list[SavedNode],
-        dropped_edges: list[tuple[str, str, str]],
-        edges: list[Edge[str]],
-        violations: dict[str, list[Violation]],
-        root_facts: RootFactsChange | None,
-    ) -> PracticeChanges:
-        """The changes that drop dropped_nodes and dropped_edges, hold nodes and edges new or changed, give each node
-        violations names the violations it has now, and, unless root_facts is none, change the practice's root facts as it says."""
-        changes = cls()
-        changes.dropped_nodes = list(dropped_nodes)
-        changes.nodes = list(nodes)
-        changes.dropped_edges = list(dropped_edges)
-        changes.edges = list(edges)
-        changes.violations_by_node = dict(violations)
-        changes.root_facts = root_facts
-        return changes
-
-    @classmethod
-    def between(cls, before: SavedPractice, after: SavedPractice) -> PracticeChanges:
-        """The changes that make before what after is. A node's edges are its parts in order, such as a sub-epic's
-        stories, and a graph taking the changes adds each new edge after the edges it kept; so when the edges leaving a
-        node changed, the changes drop every edge it kept and hold all of them again in the order after holds them, and
-        a story renamed between two others stays between them."""
-        nodes = RecordChanges({node.node_id: node for node in before.nodes}, {node.node_id: node for node in after.nodes})
-        # Each edge's key worked out once: a large graph holds hundreds of thousands of edges, and making each key again
-        # at every step took seconds of a one-file check (card 60058fc5eccd).
-        keyed_before = [(edge.key, edge) for edge in before.edges]
-        keyed_after = [(edge.key, edge) for edge in after.edges]
-        edges = RecordChanges(dict(keyed_before), dict(keyed_after))
-        changed = {key for key, edge in keyed_after if edges.is_changed(key)}
-        reordered = EdgeOrder([key for key, _ in keyed_before]).reordered_in([key for key, _ in keyed_after]) - changed
-        return cls.from_fields(
-            nodes.gone,
-            nodes.changed,
-            [*edges.gone, *edges.replaced, *[key for key, _ in keyed_after if key in reordered]],
-            [edge for key, edge in keyed_after if key in reordered or key in changed],
-            after.violations_changed_since(before, nodes),
-            RootFactsChange.between(before.root_facts, after.root_facts),
-        )
-
-    @classmethod
-    def from_record(cls, record: PracticeChangesRecord) -> PracticeChanges:
-        """The changes record keeps, made a record at a time, giving way to the calls beside a run in the background
-        (``BACKGROUND_RUNS.through``), as a saved practice's records are: a worker's answer to a put-off read, taken
-        on a session's put-off reads, held chats' calls while its nodes and violations were made (#219)."""
-        return cls.from_fields(
-            [str(node_id) for node_id in record.get("dropped_nodes") or []],
-            [SavedNode(item) for item in BACKGROUND_RUNS.through(record.get("nodes") or [])],
-            [(str(kind), str(parent), str(child)) for kind, parent, child in record.get("dropped_edges") or []],
-            [Edge.from_record(item) for item in BACKGROUND_RUNS.through(record.get("edges") or [])],
-            {node_id: [Violation.from_data(item) for item in hits] for node_id, hits in BACKGROUND_RUNS.through((record.get("violations") or {}).items())},
-            None if record.get("root_facts") is None else RootFactsChange.from_record(record["root_facts"]),
-        )
-
-    @property
-    def record(self) -> PracticeChangesRecord:
-        return {
-            "dropped_nodes": self.dropped_nodes,
-            "nodes": [node.record for node in self.nodes],
-            "dropped_edges": [list(key) for key in self.dropped_edges],
-            "edges": [edge.record for edge in self.edges],
-            "violations": {node_id: [data_of(hit) for hit in hits] for node_id, hits in self.violations_by_node.items()},
-            "root_facts": None if self.root_facts is None else self.root_facts.record,
-        }
-
-    @property
-    def is_empty(self) -> bool:
-        return not (self.dropped_nodes or self.nodes or self.dropped_edges or self.edges or self.violations_by_node or self.root_facts is not None)
-
-
-class RecordChanges:
-    """How saved records, each by the key that tells it apart, changed between two builds: the keys gone, the records new
-    or different, and the keys of those different."""
-
-    def __init__(self, before: dict[Any, Any], after: dict[Any, Any]) -> None:
-        self._before = before
-        self.after = after
-        # The keys of the records new or different, each record written once.
-        self._differ = {key for key, item in after.items() if self._differs(before.get(key), item)}
-
-    def _differs(self, earlier: Any, later: Any) -> bool:
-        return earlier is not later and (earlier is None or earlier.record != later.record)
-
-    @property
-    def gone(self) -> list[Any]:
-        return [key for key in self._before if key not in self.after]
-
-    @property
-    def changed(self) -> list[Any]:
-        return [item for key, item in self.after.items() if key in self._differ]
-
-    @property
-    def replaced(self) -> list[Any]:
-        return [key for key in self.after if key in self._before and key in self._differ]
-
-    def is_changed(self, key: Any) -> bool:
-        """Whether the record at key is new or different."""
-        return key in self._differ
-
-
-class EdgeOrder:
-    """The order a build holds a practice's edges in under each parent, kind by kind: what a reader such as the story
-    map reads an epic's stories in. A refresh that only moves a node, such as a story dragged before another, changes
-    no edge, only their order, so a graph taking the changes must be told the edges whose order changed."""
-
-    def __init__(self, keys: list[tuple[str, str, str]]) -> None:
-        """The order of the edges of keys, each edge's key, in the order the build holds them."""
-        self._order = self._grouped(keys)
-
-    def reordered_in(self, keys: list[tuple[str, str, str]]) -> set[tuple[str, str, str]]:
-        """The keys of every edge of keys under a parent whose edges of one kind sit in another order than a graph
-        holding this order would hold them once it took the changes: the edges it keeps, in this order, then the new
-        ones after them, as it records them."""
-        reordered: set[tuple[str, str, str]] = set()
-        for group, grouped in self._grouped(keys).items():
-            held = self._order.get(group, [])
-            wanted, kept = set(grouped), set(held)
-            if grouped != [key for key in held if key in wanted] + [key for key in grouped if key not in kept]:
-                reordered.update(grouped)
-        return reordered
-
-    @staticmethod
-    def _grouped(keys: list[tuple[str, str, str]]) -> dict[tuple[str, str], list[tuple[str, str, str]]]:
-        grouped: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
-        for key in keys:
-            grouped.setdefault((key[0], key[1]), []).append(key)
-        return grouped
-
-
-class GraphChanges:
-    """How a build changed the graph it was given, practice by practice: what a worker answers for a refresh, so the
-    server changes the graph it holds by what the refresh changed instead of reading back the whole graph. A build
-    that changed which practices the graph holds, their roots, or its overlays has no changes to answer (``between``
-    answers none), and its whole graph is read back."""
-
-    def __init__(self, practices: dict[str, PracticeChanges]) -> None:
-        self.practices = practices
-
-    @classmethod
-    def between(cls, before: SavedGraph, after: SavedGraph) -> GraphChanges | None:
-        if set(before.practices) != set(after.practices) or before.overlays != after.overlays:
-            return None
-        if any(before.practices[key].source_root != practice.source_root for key, practice in after.practices.items()):
-            return None
-        return cls({key: PracticeChanges.between(before.practices[key], practice) for key, practice in after.practices.items()})
-
-    @classmethod
-    def from_text(cls, text: str) -> GraphChanges:
-        """The changes text holds, read a part at a time (*JsonPartsRead*), as a saved graph's are (#210)."""
-        with SETTLED_HEAP.paused_while_decoding():
-            document = JsonPartsRead.of_text(text, _RECORDS_DEPTH, BACKGROUND_RUNS.through).document()
-        return cls({key: PracticeChanges.from_record(record) for key, record in (document.get("practices") or {}).items()})
-
-    @property
-    def text(self) -> str:
-        return json.dumps(self._document, separators=(",", ":"))
-
-    def written_at(self, file: str | Path) -> Path:
-        """Write the changes as the whole of file, each node and edge encoded on its own (*JsonParts*): the text ``text``
-        holds, without holding it."""
-        return JsonParts(self._document, _RECORDS_DEPTH).written_at(file)
-
-    @property
-    def _document(self) -> dict[str, Any]:
-        return {"practices": {key: changes.record for key, changes in self.practices.items()}}
 
 
 def _on_demand(node: Node) -> bool:

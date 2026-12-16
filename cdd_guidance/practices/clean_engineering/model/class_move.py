@@ -14,13 +14,12 @@ from harness.annotations.name import Name
 from harness.graph.location import Location
 from harness.markdown.format import Format
 
+from cdd_guidance.practices.clean_engineering.model.moved_cards import MODEL_DOCUMENTS, CardAt, MovedCards, document_describing, documents_linking, leaves_its_document
+
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
     from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, ReadImports
     from harness.graph.graph import Node
-
-# How a model document of a folder is named, in the folder's .context.
-_MODEL_DOCUMENTS = "*-model.md"
 
 
 class ClassNotMovable(LookupError):
@@ -160,7 +159,7 @@ class ClassMove:
         written = [*after, *self._card_moved(target)]
         self._texts.write_held()
         self._removed_if_empty(source)
-        self._class.persisted_on.reads.refresh([str(self._root / file) for file in dict.fromkeys(written)], apart=False, checks=False)
+        self._class.persisted_on.reads.refresh([str(self._root / file) for file in dict.fromkeys(written)], checks=False)
         return next((node for node in self._in_graph.nodes() if self._class.loads_type(node.type) and node.name == self._class.name and node.source is not None and node.source.file == target), None)
 
     @property
@@ -234,41 +233,32 @@ class ClassMove:
     def _card(self) -> Optional[Location]:
         """Where its card is: its place in a model document; none for a class no card describes."""
         place = self._node.places.get("markdown")
-        return place if place is not None and PurePosixPath(place.file).match(_MODEL_DOCUMENTS) else None
+        return place if place is not None and PurePosixPath(place.file).match(MODEL_DOCUMENTS) else None
 
     @property
     def _card_goes(self) -> bool:
         """Whether its card leaves its document: one that does not describe the folder the class goes to."""
-        described = PurePosixPath(self._card.file).parent.parent
-        folder = PurePosixPath(self.target).parent
-        return not (described == PurePosixPath(".") or described in (folder, *folder.parents))
+        return leaves_its_document(self._card.file, PurePosixPath(self.target).parent.as_posix())
 
     def _document_of(self, file: str) -> Optional[str]:
         """The model document nearest above file, by its path from the project; none when no folder above it has one."""
-        for folder in PurePosixPath(file).parents:
-            found = sorted((self._root / folder / ".context").glob(_MODEL_DOCUMENTS))
-            if found:
-                return found[0].relative_to(self._root).as_posix()
-        return None
+        return document_describing(self._root, PurePosixPath(file).parent.as_posix())
 
     def _card_moved(self, target: str) -> list[str]:
         """Take its card out of its document and write it at the end of the one that describes target's folder, when
-        it leaves; the documents written."""
+        it leaves, with each link to it and in it leading where it led (*MovedCards*); the documents written."""
         if self._card is None or not self._card_goes:
             return []
-        document = self._document_of(target)
-        markdown = self._class._written_by("markdown")
-        lines = markdown.heading_lines_class(self._node, self._texts, self._card)
-        card = list(lines.text)
-        while card and not card[-1].strip():
-            card.pop()
-        held = self._held(document)
-        while held and not held[-1].strip():
-            held.pop()
+        moved = MovedCards({CardAt(self._card.file, self._card.line): self._document_of(target)}, self._text_held)
+        texts = moved.texts(documents_linking(self._root, moved.documents, self._text_held))
         # Written where it goes first, so a write that fails never leaves it in neither document.
-        self._write(document, [*held, "", *card])
-        lines.taken_out_with_under()
-        return [self._card.file, document]
+        for document in sorted(texts, key=lambda each: each == self._card.file):
+            self._texts.write(self._root / document, texts[document].splitlines(keepends=True))
+        return list(texts)
+
+    def _text_held(self, file: str) -> str:
+        """What file holds, as the graph keeps its text; as the disk does when the graph does not read it."""
+        return "".join(self._class.references.document_lines(self._root / file))
 
     @property
     def files(self) -> list[str]:
@@ -278,4 +268,5 @@ class ClassMove:
         f70a15909df9)."""
         source, target = self._place.file, self.target
         cards = [self._card.file, self._document_of(target)] if self._card is not None and self._card_goes else []
+        cards += documents_linking(self._root, filter(None, cards), self._text_held) if cards else []
         return list(dict.fromkeys([source, target, *self._importers(source, target), *cards]))

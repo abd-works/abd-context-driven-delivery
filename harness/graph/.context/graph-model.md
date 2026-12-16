@@ -101,7 +101,7 @@ A practice whose class subclasses another practice the graph holds, and reads wi
 
 ## GraphReads
 
-What a graph reads, and when (`graph.reads`): open it on a folder, with or without its saved graph; load a working copy, its practices' session roots, or some files; refresh the files an action wrote; make sure it holds the whole working copy; apply pattern overlays. Each read runs alone. The graph's load tools choose what to read while they hold its lock (`changing`) and say whether the build runs apart, in a worker process, so no read takes the call.
+What a graph reads, and when (`graph.reads`): open it on a folder, with or without its saved graph; load a working copy, its practices' session roots, or some files; refresh the files an action wrote; make sure it holds the whole working copy; apply pattern overlays. Each read runs alone, in the process that holds the graph (CDR 0008). The graph's load tools choose what to read while they hold its lock (`changing`), and say with `apart` whether a chat's call reads the views' practices first (*ViewsFirst*).
 
 + GraphReads(graph: Graph)
 ------
@@ -120,9 +120,6 @@ What a graph reads, and when (`graph.reads`): open it on a folder, with or witho
 + apply_overlays(overlays: list[str], apart: bool): Graph
 + made_current_waiting(apart: bool, practices: list[str], files: list[Path]): None
 + holds_checked(practices: list[str]): bool
-+ read_landed()
-- _landed_files(changed: list[str]): list[str]
-- _landed_kept()
 - _manifest_before_read(sources: GraphSources): GraphManifest
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope

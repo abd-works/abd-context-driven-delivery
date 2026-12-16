@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.rule_reach import ChangeSoFar
 
-# The fact on a practice's root that keeps what its rules have not yet run, so the graph's saved file and a worker's answer keep it.
+# The fact on a practice's root that keeps what its rules have not yet run, so the graph's saved file keeps it.
 RULES_NOT_RUN_FACT = "rules_not_run"
 # The fact beside it that keeps what made the results of the rules that did run (*RulesCode*).
 RULES_MADE_BY_FACT = "rules_made_by"
@@ -86,69 +86,8 @@ class RulesNotRun:
         return self._root.data.get(RULES_NOT_RUN_FACT) or {}
 
 
-class RulesNotRunChangeRecord(TypedDict):
-    """A change of what a practice's rules have not yet run, as a worker's answer and an edit's order write it."""
-
-    ran_checks: list[str]
-    ran_nodes: list[str]
-    added_checks: list[str]
-    added_nodes: list[str]
-
-
-class RulesNotRunChange:
-    """What changed of what one practice's rules have not yet run (*RulesNotRun*) between two times: the checks and the
-    nodes whose rules ran, and those added. A worker's answer and an edit's order carry this, never the whole list:
-    after a restart the list names every node of the repository, about 15 MB, and each check after an edit sent it
-    whole both ways though a check runs the rules of a few dozen nodes (card e4ac104994da). Taken on a root whose list
-    differs from the one it was found against, it runs what ran and adds what was added there, and keeps the rest."""
-
-    def __init__(self, ran_checks: frozenset[str], ran_nodes: frozenset[str], added_checks: frozenset[str], added_nodes: frozenset[str]) -> None:
-        self.ran_checks = frozenset(ran_checks)
-        self.ran_nodes = frozenset(ran_nodes)
-        self.added_checks = frozenset(added_checks)
-        self.added_nodes = frozenset(added_nodes)
-
-    @classmethod
-    def between(cls, before: dict | None, after: dict | None) -> RulesNotRunChange | None:
-        """What changed from before to after, each the fact *RulesNotRun* keeps on a root, or none; none when nothing did."""
-        if before is after:
-            return None
-        checks_before, checks_after = set((before or {}).get("checks", ())), set((after or {}).get("checks", ()))
-        nodes_before, nodes_after = set((before or {}).get("nodes", ())), set((after or {}).get("nodes", ()))
-        change = cls(frozenset(checks_before - checks_after), frozenset(nodes_before - nodes_after), frozenset(checks_after - checks_before), frozenset(nodes_after - nodes_before))
-        return None if change.is_empty else change
-
-    @property
-    def is_empty(self) -> bool:
-        return not (self.ran_checks or self.ran_nodes or self.added_checks or self.added_nodes)
-
-    def applied_to(self, kept: dict | None) -> dict | None:
-        """The fact *RulesNotRun* keeps once this change is taken on kept, in the sorted order it keeps; none when no rule
-        is left not yet run."""
-        checks = [check for check in (kept or {}).get("checks", ()) if check not in self.ran_checks]
-        nodes = [node for node in (kept or {}).get("nodes", ()) if node not in self.ran_nodes]
-        if self.added_checks:
-            checks = sorted(set(checks) | self.added_checks)
-        if self.added_nodes:
-            nodes = sorted(set(nodes) | self.added_nodes)
-        return {"checks": checks, "nodes": nodes} if checks or nodes else None
-
-    @property
-    def record(self) -> RulesNotRunChangeRecord:
-        return {
-            "ran_checks": sorted(self.ran_checks),
-            "ran_nodes": sorted(self.ran_nodes),
-            "added_checks": sorted(self.added_checks),
-            "added_nodes": sorted(self.added_nodes),
-        }
-
-    @classmethod
-    def from_record(cls, record: RulesNotRunChangeRecord) -> RulesNotRunChange:
-        return cls(*(frozenset(record.get(name) or ()) for name in ("ran_checks", "ran_nodes", "added_checks", "added_nodes")))
-
-
 class RulesBatchNotYetRunDocument(TypedDict):
-    """What a run of the rules runs of the rules not yet run, as a build's order writes it for the worker."""
+    """What a run of the rules runs of the rules not yet run, as a build's order writes it."""
 
     kind: str
     practice: str
@@ -159,12 +98,12 @@ class RulesBatchNotYetRunDocument(TypedDict):
 # How many nodes' node rules the first batch of a practice's catch-up checks, before its batches are sized by their time
 # (*BatchSizes*).
 NODES_NOT_YET_RUN_A_BATCH = 100
-# How long one batch of node rules the catch-up runs should take: a call waiting for the graph's worker waits out the
+# How long one batch of node rules the catch-up runs should take: a call waiting for the graph's build waits out the
 # batch under way, so a check arriving meanwhile, budgeted 2 s, keeps most of its budget. Batches of 500 nodes took 1.2 s
 # to 1.3 s on this repository's graph, and the check arriving behind one took over its budget (card c62eddea46ce).
 BATCH_SECONDS = 0.4
 # The fewest and the most nodes one batch checks, whatever the batch before took: a batch of a few nodes takes about the
-# worker's fixed time for an order, and the rules of the whole graph's nodes would come in a few batches far too long.
+# fixed time for an order, and the rules of the whole graph's nodes would come in a few batches far too long.
 FEWEST_BATCH_NODES = 20
 MOST_BATCH_NODES = 2000
 
@@ -196,11 +135,11 @@ class BatchSizes:
 class RulesBatchNotYetRun:
     """What one run of the rules runs of what they have not yet run (*RulesNotRun*): every rule not yet run (``EVERY``), as a refresh that starts
     from the whole graph runs them; the node rules of the nodes read from the files the run reads (``READ``), as a check after
-    an edit and a start's warm of the worker run them, with, for the rules stage of a check after an edit, the checks and
+    an edit and a start's warm of the graph run them, with, for the rules stage of a check after an edit, the checks and
     nodes of one practice its read left not run (*RulesLeft*); or one batch a catch-up runs in the background (``from_rules_not_run``): the node
     rules of some not yet run nodes of one practice, or one of its not yet run checks over the whole practice, and with either every
     rule the practice has not yet run by name that checks no whole practice, such as a node rule, which runs nothing as a batch of
-    its own (card 8df196c59ccd). A catch-up that ran everything in one run held the graph's worker for a minute, and
+    its own (card 8df196c59ccd). A catch-up that ran everything in one run held the graph's build for a minute, and
     every check that arrived meanwhile waited it out (card c62eddea46ce); run a batch at a time, a call waits out one
     batch, and the graph saved between batches keeps what has run when a restart cuts the catch-up short."""
 
@@ -268,7 +207,6 @@ class RulesBatchNotYetRun:
 
 
 EVERY_RULE_NOT_YET_RUN = RulesBatchNotYetRun("every")
-RULES_OF_READ_FILES_NOT_YET_RUN = RulesBatchNotYetRun("read")
 
 
 class RulesLeft:
@@ -310,7 +248,7 @@ class RulesLeft:
 
     def batch_of(self, practice: str) -> RulesBatchNotYetRun:
         """What the stage runs of practice's rules not yet run: what the read left of it, with the node rules not yet run of
-        every node read from the files the graph's refresh names (``RULES_OF_READ_FILES_NOT_YET_RUN``)."""
+        every node read from the files the graph's refresh names."""
         checks, nodes = self._left.get(practice, (frozenset(), frozenset()))
         return RulesBatchNotYetRun("read", practice, nodes, checks)
 

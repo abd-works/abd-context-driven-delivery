@@ -1,0 +1,376 @@
+{
+  "chat": "23a782dc-4b59-4765-ac79-937b7136c5e1",
+  "taken_off": "2026-12-15T20:35:28.088040+00:00",
+  "prompts": [
+    {
+      "id": "8821c7a75dd6",
+      "text": "Parts (b), (c), (d) and (e) of the design for waiting edits, after part (a), which card 9e638dacde0f ends with. (b) A file changed outside the session and by a tool is joined by lines, and where both changed the same words the chat is told once, with nothing written. (c) An old copy saved from an open editor takes out the tools' edits since it was opened: the chat is told once, naming every edit the save took out. (d) A drawing that cannot be written is drawn again from the model once it can be (DrawingMerge is left out, a change of its own). (e) A refresh runs beside edits without reading a file older than the graph. The design is harness/graph/.context/change-log-persistence-model.md. The order is what each prevents: (c) is the one that loses a tool's work with nobody told today, and (b) comes before it because (c) goes by the same texts.",
+      "steps": [
+        {
+          "text": "(b) Pushed, 72ae2cfbd: a file changed outside the session is joined with a tool's edit, line by line, so a description saved by hand just before a tool describes or removes the story is no longer written over. Where both changed one line the file keeps the person's words and waits, the screens show the edit, and the chat is told once. Also fixed: a failed write keeps its file's whole path, so graph.synch finds that it changed since. The person's server has it after its next restart. Model cards of the new classes come next, with (c).",
+          "state": "done"
+        },
+        {
+          "text": "(c) and the half-written rename, pushed, 4ae3fe97a. One edit's code files are written together or wait together: each is looked at for a conflict before the first is written, the chat is told once, naming the file in conflict and those that wait with it, and once it is settled all are written. An edit that also makes, moves or takes away code files is refused whole while one is in conflict. An edit that fails lets go of the files it had waiting. For a day the log keeps the lines each edit changed; when a saved old copy takes edits out of a file, the chat is told once for all files, with each call to make again, and the file stays as saved. Examples: code_written_together_spec.py, lines_of_edits_spec.py, edits_taken_out_spec.py, changed_outside_heavy_spec.py. The model cards of the new classes come after the next restart of the cdd server, with (d).",
+          "state": "done"
+        },
+        {
+          "text": "(d) Drawings, pushed, 4deb6d6d1 (model cards 6a3efc596): an edit drawn over a drawing a person changed keeps their words, colours, links, arrow ends and boxes taken off, in draw.io and whiteboard files. Words are joined line by line. Where both changed the same thing, the person's stays and the chat is told once, with both. The text each drawing was last drawn with is kept packed in the session's folder last-drawn, out of git; where it is not kept yet, a drawing changed by hand is refused as before. A full render still draws over a person's changes. Examples: drawing_merge_spec.py, drawing_changed_by_hand_spec.py, render_stamps_file_spec.py. A save made in the real draw.io editor was read right. The person's server has it after its next restart.",
+          "state": "done"
+        },
+        {
+          "text": "(e) Refresh beside edits, pushed, 49b2f4e3f: a graph.refresh while an edit's file waits never shows or writes old words. Two faults fixed, failing examples first: a read looked up the waiting text while the change log was changing it, and took the old file; and Windows gives a file a wrong name while a save replaces it, so a read missed the waiting text. A file both changed outside and held open is told once. Examples: hand_edit_kept_spec.py, whole_path_spec.py, files_waiting_spec.py, refresh_beside_edits_heavy_spec.py. The model cards of held_still and tried are still to be written.",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: can an edit beside a change made outside, an old copy saved, or a drawing changed by hand lose anybody's words without telling? Found: three old copies saved over three tool edits were told as one lost edit, after a restart only. Fixed in 0f263e07f: files saved since are looked at as each edit or graph.synch ends; an edit made on an old copy no longer drops the records of the edits that copy lost; lines added at the end of a file are seen as taken out though the copy ends with other words. The judge's probe pull.py oldcopy now names all three in one message. The judge's result on (c) and (e) is pending.",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Drawings and refreshes take part in waiting edits"
+    },
+    {
+      "id": "92a30153e17a",
+      "text": "Split from 7313ca2356fd. module.new_module, module.remove, module.move_under, writing the module card, the modules drawing and the folders. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Design, settled by the lead 2026-12-15 (no wait for the judge, who reviews the finished card). The graph reads a module from its folder, so a move of the card alone is no move; ooad-class.move_to already works this way. (a) module.move_under moves the folder with everything in it and rewrites the imports. Every change is worked out before the first write. Refused, naming the file, with everything as it was: an import that cannot be rewritten, a target folder that exists, a file in the folder changed on disk since it was read. A file merely uncommitted moves as it stands, its text untouched. A write that fails half way puts back what was moved. (b) Links the graph holds are rewritten with the move: the dependencies other module cards write, the modules drawing, markdown links into the folder. Plain mentions of the old path in text or JSON are only listed in the answer, each with file and line. (c) Imports written as text are looked for too: importlib calls, module paths in strings and in pyproject; rewrite what is certain, list the rest, never pass one over without a word. (d) new_module: in a folder without a card write only the card; where a card exists refuse. (e) remove: refuse a folder that holds code, naming its files, and a module others depend on, naming them. (f) Use move_to's import rewriting (ClassMove, ClassReferences), no second one; build the folder move so module.rename can use it, but do that rename in 456322f0d755, not here. (g) Prove it on a small made-up project in the specs; never move a real module of this repository.",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first: a module added under another, removed, and moved under another, each in its card, its drawing, its folder and the graph, and each refusal of step 1, a write that fails half way among them",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "module.new_module, module.remove and module.move_under",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs once, commit only my paths, push",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge, 2026-12-15, on main at 6ae9d3361: passed. A module added, moved or removed leaves its folder, card, drawings, imports and links agreeing with a fresh read, on a read graph and as the first call of a fresh server. Tried beyond the specs on the small shop: a move rewrites lazy and TYPE_CHECKING imports, \"from shop import ledger\", mock patch strings, markdown links into the folder from another folder, and relative links out of the moved card, and lists the plain-text mentions it leaves. A move that fails while another program holds a file of the folder open (a real Windows lock), or whose write of README, a card, a doc or a code file is refused, leaves every file and the graph as they were. Removing a card-only module another card depends on is refused, naming it. new_module is refused where a card stands and under a folder that is no module. Spec files pass: module_edits_spec, moved_folder_spec, module_boxes_spec. One small point: the refusal for a locked file says \"markdown could not write ... page.py\", the wrong format name.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Module add, remove and move",
+      "is_open": true
+    },
+    {
+      "id": "456322f0d755",
+      "text": "Split from 7313ca2356fd. Package new, rename, move, remove, writing the module card, the modules drawing and the folders in code. Failing spec first; each edit under its time target (5 s). After the install.",
+      "steps": [
+        {
+          "text": "Settle the design in plain words. module.rename moves the folder to its new name beside where it is, with the same checks, rewriting and taking back as module.move_under; where the folder already has that name it writes the card alone. A package is a folder of code with no module card: it is added under a module or a package, renamed, moved and removed through the same folder move, and removed only when no code but an empty package file is in it.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "actions": [
+              "sketch"
+            ]
+          }
+        },
+        {
+          "text": "Failing examples first on the small made-up shop: module.rename, then each package tool, its refusals, the drawings, and a write that fails part way.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "module.rename and the package tools, built on the module move with no second folder move; aggregates and bounded contexts keep their own rename.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs once, commit only my paths, push.",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge, 2026-12-15, on main at 6ae9d3361: passed. module.rename and the package tools leave folders, imports, cards, drawings and the graph agreeing. Tried beyond the specs: a package renamed while another program holds one of its files open (a real Windows lock), and one whose write of an importing file is refused, leave every file and the graph as they were. A package whose package file holds code, or that a string import names, is refused, naming it. A package with cards moved on a fresh server takes its cards and their links to the new module's model document and tells the drawing to draw again. A sub-folder moved out of a package has its relative import rewritten. new_package works on a fresh server, and a fresh server's graph keeps no node at the old path after a move or a rename. Spec files pass: package_edits_spec, moved_cards_spec. One small point: the refusal for a locked file names no format (\"EditNotSaved:  could not write\").",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Package tools"
+    },
+    {
+      "id": "1e5640d04bbb",
+      "text": "Split from 5f6847ca70a3, whose new_class_after in code is done (4a7b2bf9e). module.new_class(name, description), and a new class in a code file that declares no class yet (new_class_after needs a class to stand beside). Failing spec first; each edit under its time target (5 s).",
+      "steps": [
+        {
+          "text": "Failing examples first: module.new_class adds a class in the module's code and on its model card; a class added to an empty code file",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build it on the code add of 4a7b2bf9e (CodeClass.declared_beside, ClassDeclarationLines)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs once; commit --only, push; report",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge, 2026-12-15, on main at 6ae9d3361: passed. module.new_class and package.new_class put the same class in the code file, on the card of the folder's model document, in the drawings beside it and in a fresh read: on a read graph and as the first call of a fresh server, also into an empty file, into a file of its name that holds no class yet (it goes after what is there), and when the model document has another name. A refused write of the model document, of a new code file or of an existing one leaves every file and the graph as they were. With the model document held open, the code is written and the card waits, with the chat told, as Graph's design says. Spec file passes: new_class_spec. Noted, not this card's: on a fresh server another class of the module (Till), whose code file was never opened, is held from its card alone once the model document is read again; a later edit of it still writes its code.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Add a class to a module or an empty code file"
+    },
+    {
+      "id": "e8ba6f4fecb3",
+      "text": "Left from cards 41d08e1e8288 and f0c75b025be9 (e1a02857a). ooad-class.rename_member leaves broken code in two cases. 1) A spec file that calls the renamed member is not changed, because an observation's link keeps no lines. 2) Line(price=3) keeps price when that dataclass field is renamed. Done looks like: both are rewritten with the member, or the rename is refused naming each place it cannot change, with every file as it was. Failing examples first in class_renamed_spec. For the Class tools robot, after 5a231ed08250.",
+      "steps": [
+        {
+          "text": "rename_member writes the new name in spec files (setups, observations, cleanups) and in arguments giving a dataclass's field by name, or refuses naming the line; failing examples first in class_renamed_spec; pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A member's types are imported with it, in new_member, edit_member and new_parameter, so the file still loads (26ea1e78eabe)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A class move rewrites every import of the class, TYPE_CHECKING and in functions too, and refuses or names what it cannot rewrite (d05cc860a82e, c8dec8aca500)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The stale data-bag fact, the wrong path in a refusal, and class headings that name their file; names unique among a class's members on rename (8cb825eafaa2, ad7bbd50c1de, 3d9b1ed796bd)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Independent judge, third look, 2026-12-15, on main at 6ae9d3361 (8acc5e8a9 and the four commits after it): passed. The fault list of the earlier verdict was not found on the queue, so the card's question was checked directly. On a small project, on a read graph and as the first call of a fresh server, a member or class renamed is written in: mamba specs (a setup assigned from a function whose return type gives the class), pytest tests, dataclass keyword arguments, patch strings and patch.object, TYPE_CHECKING imports, .tsx files and spec.ts files, and through a tsconfig alias. Every line it cannot decide is named: an untyped fixture or parameter in calls_left_alone; getattr strings, asdict(...)[\"price\"] and Line(**{\"price\": 2}) in mentions_left. A read graph equals a fresh read after each rename. Spec files pass: class_renamed_spec, names_left_spec. Small point: a Python member rename also names TypeScript calls of a different class of the same name, telling more than it needs.",
+          "state": "done"
+        },
+        {
+          "text": "ooad-class.rename_member of PracticeGuidance.session_roots to session_folders (change 3643, commit f6996db23) took over 30 seconds, missed the caller at harness/graph/practice_reading.py:336 and the card at harness/guidance/.context/practice-guidance-model.md:131, and named neither. Replaces cards 9ea8faf8f592 and 6de79d12648d. Time went in _Expressions.typed_at (clean_engineering/reading/code_file.py:1122, from MemberAnswers._assigned_in_operations) and _Teardown._opens (bdd/model/graph_reading.py:666, from BddGraphReading.read_working_copy). Done: both places are written or named in the answer, and the same rename on a copy of this repository answers in a few seconds. Failing examples first. Looked into and left, as the lead agreed 2026-12-15: renaming PracticeGuidance.render takes about 46 s, because 196 files name a `render`. Ruling out from their text the 105 that cannot hold the class takes 1 s but made the rename no faster (56 to 64 s): about 160 files are still read (20 s), then 31 that declare the types (22 s), each linking again every file that names it. Only a read in harness/graph that takes a file's classes and types without linking its calls would cut it. No card and no change: so common a name is rare.",
+          "state": "done",
+          "title": "A member rename that takes over 30 seconds and misses a caller and a card",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "ooad-class.new_member of space/session/session-filter took over 30 s on the server of 01:11 (card c24a65e219df, folded in here). Timed at 8acc5e8a9 on a checkout of this repository: 3.9 s as the first call of a fresh server, 0.5 s the second time. Nothing more to change.",
+          "state": "done",
+          "title": "Adding a member answers well under 30 seconds",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Class tools",
+      "title": "Member rename reaches spec files and dataclass arguments"
+    },
+    {
+      "id": "fa6d7e4925af",
+      "text": "chat.check_in took 10 s and is still running; its limit is 10 s. What slowed it: it waited in ChatMailbox._sent_in. It passed this limit once since the cdd server started. It ran Python for 0.0 s of 10.0 s. Running beside it: chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), board.overview (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), server-health.report (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), server-health.report (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s). Its thread stood in: ChatMailbox._sent_in (harness/chat/chat.py:624) < ChatMailbox._forget_old_messages (harness/chat/chat.py:634) < ChatMailbox.take_ready (harness/chat/chat.py:597) < Chat._check_in (harness/chat/chat.py:419) < Chat.check_in (harness/chat/chat.py:411) < _OperationOnSubject._body.<locals>.on_subject (harness/agent_tools/agent_tools.py:908) < AgentTool.answer (harness/agent_tools/agent_tools.py:1079) < ProjectToolsets.answer (harness/mcp/mcp_server.py:570). Server process 49984. The limit is written in harness/mcp/server_watch.py, at harness/mcp/server-watch/answered, for dataset one-chat-call. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry. When the queue has an open card about slow calls, add this to it; make a card only when there is none, with about slow-calls, so the next cause finds it.",
+      "steps": [
+        {
+          "text": "Read what the waits share. On server 49984 (16:51 to 17:16) chat.check_in passed 10 s 26 times, 10 to 17 s, each a second shorter than the one before, every one running no Python, and board.overview up to 140 s at the same time: every thread stood still at once, for up to 17 s, while nothing that the watch lists ran. The chat mailbox is not it (this chat's mailbox folders are empty; _sent_in only lists them). What holds every thread and is no call: a collection of the whole heap (SettledHeap._settled_whole, and the full collect of what is new before a pause), seconds long on a heap of 1 GB, and never logged. The watch says only 'waited, with nothing else running', so nobody can tell. Not seen on the current server 70452 since 17:17.",
+          "state": "done",
+          "title": "What the 10 to 17 s check-in waits share"
+        },
+        {
+          "text": "Pushed, b215bade2 (merged as 1c389ad49): the server watch names 'a garbage collection of the heap, which held every thread' as the cause of a call whose time collections took half or more of, and every break tells how many collections it went through and for how long. HeapCollections (harness/process/heap_collections.py) notes each collection from gc.callbacks; the watch listens as the server starts. After the next restart, the next stall says whether a heap walk caused it. Examples: server_watch_spec.py, heap_collections_spec.py.",
+          "state": "done",
+          "title": "The watch names a garbage collection that held every thread",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit only my paths, push: server_watch_spec, heap_collections_spec, tool_calls_spec pass (71 examples), on the merged files too",
+          "state": "done"
+        },
+        {
+          "text": "Independent judge: does a call that waited through a garbage collection name it as its cause, and one that did not keep its cause as before?",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story tests",
+      "title": "Calls that take 10 seconds or more",
+      "about": "slow-calls"
+    }
+  ]
+}

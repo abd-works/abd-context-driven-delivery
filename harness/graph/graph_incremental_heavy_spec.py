@@ -5,7 +5,7 @@ of CDR 0005 (harness/graph/.context/cdr/0005-session-graph-is-cached-and-filters
 
 Each edit runs on a throwaway copy of its project: the copy is built whole, edited, refreshed with the files the edit
 changed, and built whole again from nothing; the refreshed graph must equal the second build. Every build and refresh
-runs in a worker, as the cdd server runs them for a chat, so the edits run side by side."""
+runs in this process, for a chat's call as the cdd server runs them, the edits side by side."""
 
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -26,9 +26,9 @@ from space.session.spec_support.folder_reaper import remove_folder
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # Every practice, each read from the project's root, as a session that has them all reads them.
 _EVERY_PRACTICE = {key: "." for key in ("stories", "ddd", "ux", "clean_engineering", "bdd")}
-# A build for a chat's call runs in a worker process.
-_IN_A_WORKER = ToolCall(request=ToolRequest(answers_a_chat=True))
-# The edits run side by side, each in workers of its own.
+# A build for a chat's call.
+_FOR_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
+# The edits run side by side.
 _EDITS_AT_ONCE = 4
 
 
@@ -60,7 +60,7 @@ class _Project:
     def built(self, root: Path) -> Graph:
         """The graph of the copy at root, built whole from nothing."""
         graph = Graph()
-        graph.load_working_copy(str(root), _EVERY_PRACTICE, overlays=self.overlays, force=True, call=_IN_A_WORKER)
+        graph.load_working_copy(str(root), _EVERY_PRACTICE, overlays=self.overlays, force=True, call=_FOR_A_CHAT)
         return graph
 
 
@@ -115,7 +115,7 @@ class _Edit:
         root = self.project.copied()
         try:
             held = self.project.built(root)
-            held.refresh(self.make(root), _IN_A_WORKER)
+            held.refresh(self.make(root), _FOR_A_CHAT)
             self.found = state_differences(graph_state(held), graph_state(self.project.built(root)))
         finally:
             remove_folder(root.parent)

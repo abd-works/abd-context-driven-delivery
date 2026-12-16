@@ -3,7 +3,6 @@ graph_branch, graph_node_ranges): what they answer for no file, an unknown node,
 needs from them, scenario by scenario, is proved by the story tests in
 story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/ and
 explore-graph-in-files-app/."""
-import contextlib
 import gc
 import json
 import os
@@ -28,17 +27,14 @@ from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
-from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat
 from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import answers_a_chat
-from harness.graph.graph_practices import GraphPractices
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphLetGo, GraphReads
 from harness.graph.settled_heap import SETTLED_HEAP
-from harness.graph.saved_graph import GraphChanges
 from harness.graph.write_failures import FailedWrite, HandEdit, KeptByHand, PutBackOn
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.cells_placed import CellsPlaced
@@ -167,140 +163,6 @@ def _folds_of_many_classes(trees_first: bool) -> tuple:
     return _read_once(read)
 
 
-def _workers_warmed(sessions: list, chats: dict) -> tuple[list[str], int]:
-    """Warm the graph of each of sessions as a start does (``SessionGraph.warm``), the kept worker's warm only counted,
-    with chats checked in now: each chat's id keyed to the folder it works in and the session it has open, None for
-    none. Answers the folder of each session whose graph's worker was warmed, and the most warmed at once."""
-    chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
-    by_reads = {id(session.session_graph.graph.reads): str(session.checkout.root) for session in sessions}
-    warmed: list[str] = []
-    at_once = [0, 0]
-    guard = threading.Lock()
-
-    def warm_worker(reads):
-        with guard:
-            at_once[0] += 1
-            at_once[1] = max(at_once)
-        time.sleep(0.02)
-        with guard:
-            at_once[0] -= 1
-            warmed.append(by_reads[id(reads)])
-
-    try:
-        with patch.dict(os.environ, {"CDD_CHATS_FOLDER": str(chats_folder)}):
-            for chat, (folder, opened) in chats.items():
-                Chat(chats_folder / chat).check_in(folder=str(folder))
-                if opened is not None:
-                    opened.sessions.opened.open(opened, chat)
-            with patch.object(Graph, "load_json", return_value=None), patch.object(GraphReads, "warm_worker", autospec=True, side_effect=warm_worker):
-                for session in sessions:
-                    session.session_graph.warm()
-                for session in sessions:
-                    session.session_graph._warming.join(5)
-    finally:
-        shutil.rmtree(chats_folder, ignore_errors=True)
-    return sorted(warmed), at_once[1]
-
-
-def _warmed_open_in_a_live_chat(session, warm_worker, rebuild=None, place_each_tree=None) -> None:
-    """Warm session's graph as a start does, with the whole graph read, while a live chat working in its checkout has it
-    open, so its kept worker is warmed: warm_worker stands for the worker's warm (``GraphReads.warm_worker``), given the
-    graph's reads, and rebuild for a tree's placement (``NodeTree.rebuild``), given the tree, when given; place_each_tree
-    stands for the warm's placing of every tree (``GraphPractices.place_each_tree``), given the graph's practices."""
-    chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
-    patches = [patch.object(GraphReads, "warm_worker", autospec=True, side_effect=warm_worker)]
-    if rebuild is not None:
-        patches.append(patch.object(NodeTree, "rebuild", rebuild))
-    if place_each_tree is not None:
-        patches.append(patch.object(GraphPractices, "place_each_tree", place_each_tree))
-    try:
-        with patch.dict(os.environ, {"CDD_CHATS_FOLDER": str(chats_folder)}):
-            Chat(chats_folder / "chat-open").check_in(folder=str(session.checkout.root))
-            session.sessions.opened.open(session, "chat-open")
-            with contextlib.ExitStack() as patched:
-                for each in patches:
-                    patched.enter_context(each)
-                session.session_graph.warm()
-                session.session_graph._warming.join(10)
-    finally:
-        shutil.rmtree(chats_folder, ignore_errors=True)
-
-
-def _placed_beside_the_worker_warm(session) -> list[bool]:
-    """Whether each tree the warm placed was placed once the worker's warm had begun."""
-    worker_warming = threading.Event()
-    placed_while: list[bool] = []
-    rebuild = NodeTree.rebuild
-
-    def rebuilt(tree) -> None:
-        placed_while.append(worker_warming.wait(SIDE_BY_SIDE_WAIT_SECONDS))
-        rebuild(tree)
-
-    _warmed_open_in_a_live_chat(session, lambda _reads: worker_warming.set(), rebuilt)
-    return placed_while
-
-
-def _caught_up_after_the_worker_warm(session) -> list[str]:
-    """What happened, in order, as a start warmed session's graph: the kept worker's warm and the catch-up of the files
-    changed since the graph was saved (``GraphReads.catch_up``)."""
-    happened: list[str] = []
-    with patch.object(GraphReads, "catch_up", autospec=True, side_effect=lambda _reads: happened.append("caught up")):
-        _warmed_open_in_a_live_chat(session, lambda _reads: happened.append("worker warmed"))
-    return happened
-
-
-def _logged_once_the_worker_warm_raised(failure: BaseException) -> tuple[str, list[str]]:
-    """The session log of a session whose graph a start warmed, while a live chat had it open, once the warm of its
-    kept worker raised failure; and what the warm's own thread raised, which no call waits to hear, each as its text,
-    taken from the hook a thread's unhandled failure goes to (``threading.excepthook``) so none is printed."""
-    raised: list[str] = []
-
-    def read(session) -> str:
-        def warm_worker(_reads) -> None:
-            raise failure
-
-        with patch.object(threading, "excepthook", lambda unhandled: raised.append(str(unhandled.exc_value))):
-            _warmed_open_in_a_live_chat(session, warm_worker)
-        return session.log.path.read_text(encoding="utf-8")
-
-    return _read_once(read), raised
-
-
-def _tree_read_while_the_answer_is_taken(session) -> tuple[bool, int]:
-    """Whether a call reading a node's place in the explorer trees, while the graph takes the answer of the worker the
-    warm warms, waited, counted as waiting; and how many trees were placed while the answer was taken."""
-    taking, taken = threading.Event(), threading.Event()
-    placed: list[str] = []
-    waited: list[bool] = []
-    rebuild, rebuild_trees, place_each_tree = NodeTree.rebuild, GraphPractices.rebuild_trees, GraphPractices.place_each_tree
-
-    def rebuilt(tree) -> None:
-        placed.append("while taken" if taking.is_set() and not taken.is_set() else "")
-        rebuild(tree)
-
-    def placed_once_taking(practices) -> None:
-        taking.wait(SIDE_BY_SIDE_WAIT_SECONDS)
-        place_each_tree(practices)
-
-    def answer_taken(practices, changed=None) -> None:
-        taking.set()
-        reader = threading.Thread(target=lambda: session.graph.return_nodes({"name": "Ticket"}), daemon=True)
-        reader.start()
-        until = time.monotonic() + SIDE_BY_SIDE_WAIT_SECONDS
-        while not THREAD_WAITS.is_waiting(reader.ident) and reader.is_alive() and time.monotonic() < until:
-            time.sleep(0.001)
-        waited.append(THREAD_WAITS.is_waiting(reader.ident))
-        rebuild_trees(practices, changed)
-        taken.set()
-
-    def warm_worker(_reads) -> None:
-        with patch.object(GraphPractices, "rebuild_trees", answer_taken):
-            session.graph.practices.take(GraphChanges({}))
-
-    _warmed_open_in_a_live_chat(session, warm_worker, rebuilt, placed_once_taking)
-    return waited == [True], placed.count("while taken")
-
-
 def _counting_builds(session) -> list:
     """The builds session's graph runs from now on, each task appended to the list answered as it runs."""
     build = session.graph.build
@@ -386,22 +248,25 @@ with description("a session's graph"):
         with it("should keep where it drew the cards for the other session's graph too"):
             expect(self.other.last(self.drawing)).not_to(be_none)
 
-    # CDR 0007, kept by the whole check since a session's graph opens by names.
-    with context("checked whole for the first time, in a repository whose main session was"):
+    # CDR 0007, kept by the checks since a session's graph opens by names: a new worktree's first check of the repository
+    # starts from what the main clone's main session's checks found, so it reads only the files changed since.
+    with context("checked for the first time, in a repository whose main session was"):
         with before.all:
             _session_of_its_own(self)
             sessions = Sessions(self.session.checkout.root)
             sessions.switch("main")
-            sessions.current().graph.reads.checked_whole().reads.save_whole()
+            root = Path(self.session.checkout.root)
+            sessions.current().graph.reads.refreshed(["."], root / "main-check.json")
             sessions.switch("desk", self.session.checkout.root, create=True)
-            with patch.object(GraphReads, "_read_whole", side_effect=AssertionError("the whole working copy was read")):
-                self.found = {node.name for node in Sessions(self.session.checkout.root).current().graph.reads.checked_whole().member_nodes()}
+            check = Sessions(self.session.checkout.root).current().graph.reads.whole_check
+            check.checked_at(["."], None, root / "desk-check.json")
+            self.read = [file.name for file in root.rglob("*.py") if check.graph.reads.has_read(file)]
 
         with after.all:
             self.home.close()
 
-        with it("should start from what the main session's check saved, reading nothing whole"):
-            expect(self.found).to(contain("Ticket", "Board"))
+        with it("should read no file the main session's check found unchanged"):
+            expect(self.read).to(equal([]))
 
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below. A
     # session's graph opens by names (card baf9af6cecfc): it reads the files that name epics, stories, modules, contexts
@@ -410,9 +275,12 @@ with description("a session's graph"):
         with before.all:
             self.current_home = ExampleHome()
             session = _session_with_code()
-            self.rebuilt = session.session_graph.current()
-            self.logged = session.log.path.read_text(encoding="utf-8")
-            self.again = session.session_graph.current()
+            with patch("space.session.session_graph.FIRST_READS") as first_reads:
+                self.rebuilt = session.session_graph.current()
+                self.first_reads = [first_reads.reading.call_count]
+                self.logged = session.log.path.read_text(encoding="utf-8")
+                self.again = session.session_graph.current()
+                self.first_reads.append(first_reads.reading.call_count)
             self.logged_again = session.log.path.read_text(encoding="utf-8")
 
         with after.all:
@@ -422,14 +290,17 @@ with description("a session's graph"):
             expect(self.rebuilt).to(be_none)
 
         with it("should write no line of a whole graph read in the session log"):
-            expect(self.logged).not_to(contain("graph rebuilt the whole graph"))
+            expect(self.logged).not_to(contain("graph opened the graph again"))
+
+        with it("should be one first read, whose seconds the server watch leaves out, and the next read none"):
+            expect(self.first_reads).to(equal([1, 1]))
 
         with context("made current again with nothing changed"):
             with it("should answer that it rebuilt nothing"):
                 expect(self.again).to(be_none)
 
             with it("should write no graph line"):
-                expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(0))
+                expect(self.logged_again.count("graph opened the graph again")).to(equal(0))
 
     # A chat's session warms its graph as it opens (card 8a1011e7fb93): the read runs on a thread of its own, and a view
     # asking while it runs waits for that read instead of starting a second one.
@@ -446,7 +317,7 @@ with description("a session's graph"):
             expect(self.rebuilt).to(be_none)
 
         with it("should read no whole graph, since it opens by names"):
-            expect(self.logged.count("graph rebuilt the whole graph")).to(equal(0))
+            expect(self.logged.count("graph opened the graph again")).to(equal(0))
 
     # #216: the first graph.return_nodes after a restore placed every practice's explorer tree on the call's own thread,
     # about 8 s of Python on this repository that every other call waited behind. The warm read places them.
@@ -464,7 +335,7 @@ with description("a session's graph"):
                     session.session_graph.warm()
                     session.session_graph._warming.join(10)
                     read_on = len(placed_on)
-                    session.graph.return_nodes({"name": "Ticket"})
+                    session.graph.return_nodes({"types": ["Story"], "name": "Ticket"})
                 return placed_on[:read_on], placed_on[read_on:]
 
             self.by_the_warm_read, self.by_the_call = _read_once(warmed_then_read)
@@ -567,104 +438,6 @@ with description("a session's graph"):
     # Card 2f5349326f11: a start warmed a kept worker holding a whole graph for every open session, even those no chat
     # was using, on a machine whose disk, and so its page file, was nearly full. Only a session a live chat working in
     # its checkout has open warms its worker, one session's worker at a time.
-    with context("warmed as a start warms it"):
-        with before.all:
-            self.warm_home = ExampleHome()
-            self.alone = _session_with_code()
-            self.open_in_chat = _session_with_code()
-            self.beside = _session_with_code()
-            self.elsewhere = _session_with_code()
-            self.other_checkout = Path(SPEC_FOLDERS.made(prefix="other-checkout-"))
-            main_of_beside = self.beside.sessions.named("main")
-            self.warmed, _ = _workers_warmed([self.alone], {})
-            self.warmed_open, _ = _workers_warmed([self.open_in_chat], {"chat-open": (self.open_in_chat.checkout.root, self.open_in_chat)})
-            self.warmed_beside, _ = _workers_warmed([self.beside], {"chat-beside": (self.beside.checkout.root, main_of_beside)})
-            self.warmed_elsewhere, _ = _workers_warmed([self.elsewhere], {"chat-elsewhere": (self.other_checkout, self.elsewhere)})
-            first, second = _session_with_code(), _session_with_code()
-            self.warmed_both, self.most_at_once = _workers_warmed([first, second], {"chat-first": (first.checkout.root, first), "chat-second": (second.checkout.root, second)})
-            self.both = sorted([str(first.checkout.root), str(second.checkout.root)])
-
-        with after.all:
-            shutil.rmtree(self.other_checkout, ignore_errors=True)
-            self.warm_home.close()
-
-        with context("while no live chat has it open"):
-            with it("should not warm its graph's kept worker"):
-                expect(self.warmed).to(equal([]))
-
-        with context("while a live chat working in its checkout has it open"):
-            with it("should warm its graph's kept worker"):
-                expect(self.warmed_open).to(equal([str(self.open_in_chat.checkout.root)]))
-
-        with context("while a live chat working in its checkout has another session open"):
-            with it("should not warm its graph's kept worker"):
-                expect(self.warmed_beside).to(equal([]))
-
-        with context("while a live chat working in another checkout has it open"):
-            with it("should not warm its graph's kept worker"):
-                expect(self.warmed_elsewhere).to(equal([]))
-
-        with context("beside another session, each open in a live chat"):
-            with it("should warm both sessions' kept workers"):
-                expect(self.warmed_both).to(equal(self.both))
-
-            with it("should warm one session's worker at a time"):
-                expect(self.most_at_once).to(equal(1))
-
-    # Card b14fc4051d25: the warm placed every explorer tree, 6.2-6.4 s on this repository, and only then warmed the
-    # kept worker, which mostly waits on the worker process, so the warm after a start took 34 s where it took 27-29 s.
-    with context("warmed as a start warms it, while a live chat working in its checkout has it open"):
-        # Card 01e03b756548: a graph held as saved was made current only for the practice each view named, and saved
-        # only as the server's process ended, which a swap cut short, so each restart read again the same files and more.
-        with context("with files changed since its graph was saved"):
-            with before.all:
-                self.happened = _read_once(_caught_up_after_the_worker_warm)
-
-            with it("should catch them up once its kept worker is warmed"):
-                expect(self.happened).to(equal(["worker warmed", "caught up"]))
-
-        # Card 5c2ff9398558: a server stop that ended the kept worker's warm was written to the session error log as a
-        # failure on every restart, which trains everyone to ignore that log.
-        with context("whose kept worker's warm a server stop cuts off"):
-            with before.all:
-                self.logged, self.raised = _logged_once_the_worker_warm_raised(WorkerStopped("harness.graph.graph_worker"))
-
-            with it("should write no error line for the warm"):
-                expect(self.logged).not_to(contain("error session graph worker warm"))
-
-            with it("should write a graph line saying the stop cut the warm off"):
-                expect(self.logged).to(contain("graph kept worker's warm cut off: the cdd server is stopping"))
-
-            with it("should raise nothing on the warm's own thread"):
-                expect(self.raised).to(equal([]))
-
-        with context("whose kept worker's warm fails"):
-            with before.all:
-                self.logged, self.raised = _logged_once_the_worker_warm_raised(RuntimeError("the worker process died"))
-
-            with it("should write an error line for the warm"):
-                expect(self.logged).to(contain("error session graph worker warm"))
-
-            with it("should raise the failure on the warm's own thread, after writing it"):
-                expect(self.raised).to(equal(["the worker process died"]))
-
-        with context("with its explorer trees still to place"):
-            with before.all:
-                self.placed_while = _read_once(_placed_beside_the_worker_warm)
-
-            with it("should place them while its kept worker warms"):
-                expect(self.placed_while).to(contain(True))
-
-        with context("read by a call that reads a node's place while the graph takes the warmed worker's answer"):
-            with before.all:
-                self.waited, self.placed_while_taken = _read_once(_tree_read_while_the_answer_is_taken)
-
-            with it("should have the call wait for the answer, counted as waiting"):
-                expect(self.waited).to(equal(True))
-
-            with it("should place no tree while the answer is taken"):
-                expect(self.placed_while_taken).to(equal(0))
-
     with context("asked for the trees again once the graph is current"):
         with context("with another practice switched on"):
             with before.all:
@@ -1009,64 +782,13 @@ with description("a session's graph"):
             with it("should let its practices go of it once the call ends"):
                 expect(self.held_once_read).to(be(False))
 
-        with context("while a catch-up reads the files changed since it was saved"):
-            with before.all:
-                graph = self.session.session_graph.graph
-                practice = graph.practices.held["clean_engineering"]
-                self.read_on = []
-
-                def read_put_off(reads, paths, checks):
-                    reads.changing.take()
-                    self.read_on.append((list(paths), practice.reading.graph is graph))
-                    reads.changing.release()
-
-                with patch.object(GraphReads, "read_put_off", read_put_off):
-                    forgetting = threading.Thread(target=self.session.session_graph.forget)
-                    graph.reads.changing.take()
-                    graph.reads.put_off.add([TICKET_FILE, BOARD_FILE], checks=False)
-                    _waited_until(lambda: graph.reads.changing.waiters)
-                    forgetting.start()
-                    _waited_until(lambda: graph.reads.put_off.waiting == [TICKET_FILE] or not forgetting.is_alive())
-                    graph.reads.changing.release()
-                    forgetting.join()
-                    graph.reads.put_off.wait_until_read()
-
-            with it("should finish the file it was reading on the graph, and read no other"):
-                expect(self.read_on).to(equal([([TICKET_FILE], True)]))
-
         with context("reached by a call once it is let go of"):
             with before.all:
                 self.let_go_graph = self.session.session_graph.graph
                 self.session.session_graph.forget()
 
             with it("should refuse the call, naming the graph let go of"):
-                expect(lambda: self.let_go_graph.reads.current(False)).to(raise_error(GraphLetGo))
-
-    # Card 7e9689727958: what the graph's reads in the background tell the chat once the disk refuses them for lack of
-    # space, as card 239bd14224e3 sent it, had no example of its own.
-    with context("whose reads in the background the disk refused for lack of space"):
-        with before.all:
-            home = ExampleHome()
-            session = _session_with_code()
-            chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
-            try:
-                with patch.dict(os.environ, {"CDD_CHATS_FOLDER": str(chats_folder)}):
-                    Chat(chats_folder / "chat-asking").check_in(folder=str(session.checkout.root))
-                    with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(chat=ChatPointer("chat-asking")))):
-                        session.session_graph.no_space("The graph's reads in the background could not write graph.json: No space left on device.")
-                    self.sent = Chat(chats_folder / "chat-asking").messages()
-            finally:
-                shutil.rmtree(chats_folder, ignore_errors=True)
-                home.close()
-
-        with it("should send the chat whose call it answered a failure"):
-            expect([message.kind for message in self.sent]).to(equal(["failure"]))
-
-        with it("should say what the reads could not write"):
-            expect(json.loads(self.sent[0].text)["failure"]).to(contain("could not write graph.json"))
-
-        with it("should tell the person to free space, with nothing to call again"):
-            expect(json.loads(self.sent[0].text)["context"]).to(equal("Free space on the drive; nothing needs calling again."))
+                expect(lambda: self.let_go_graph.reads.current()).to(raise_error(GraphLetGo))
 
     # Card 9b99bbcde8f2: no call is being answered once an edit's drawing is written, so what the draw had to say went to
     # the chat the checkout was assigned to, or to the server's log alone.

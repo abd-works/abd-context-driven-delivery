@@ -22,7 +22,6 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import Clea
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from harness.graph.files_read_spec_support import files_read
 from harness.graph.graph import Graph
-from harness.graph.answered_graph import AnsweredGraph
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -134,15 +133,12 @@ class _WrittenAfterTheRead:
         """Write the till's model with members, such as ``<< composition >> line: Line``, and refresh it, and answer the till's
         relationships with Line as the graph saved after that refresh holds them once read back."""
         graph = self.fixture.practice.reading.graph
-        before = SavedGraph.from_graph(graph).text
-        answered = AnsweredGraph(graph)
         model = self.fixture.root / "pos/.context/pos-model.md"
         lines = "".join(f"+ {member}\n" for member in members)
         model.write_text(f"# pos\n\n## Till <<Entity>>\n\n------\n{lines}----\n", encoding="utf-8")
         graph.refresh([str(model)])
         restored = Graph()
-        restored.practices.restore(SavedGraph.from_text(before))
-        restored.practices.take(answered.changes())
+        restored.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(graph).text))
         return _relationship_marks_of_till(restored.practices.named(self.fixture.practice.key).reading, "Line")
 
 
@@ -695,15 +691,15 @@ with description("Clean Engineering reading code into its graph"):
         with before.all:
             model = "# pos\n\n## Till <<Entity>>\n\n------\n+ << aggregation >> line: Line\n----\n"
             till = (
-                "from shop.cart import Line\nfrom shop.basket import Basket\n\n\nclass Till:\n"
+                "from shop.cart import Line\nfrom shop.basket import Basket, Purse\n\n\nclass Till:\n"
                 "    def __init__(self, line: Line, basket: Basket) -> None:\n        self.line: Line = line\n        self.basket: Basket = basket\n"
             )
             self.fixture = practice_from_files({
                 "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": till,
                 "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n", "pos/.context/pos-model.md": model,
             })
-            # The basket now declares a member named line, a word the till's code holds, so the till's file links again.
-            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    def line(self) -> int:\n        return 0\n", encoding="utf-8")
+            # The basket's file now declares the purse the till's file imports, so the till's file links again.
+            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    pass\n\n\nclass Purse:\n    pass\n", encoding="utf-8")
             self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
 
         with it("should link the till's file again"):
@@ -1271,23 +1267,6 @@ def _invoked_by(fixture, operation: str) -> list[str]:
     graph = fixture.practice.reading.graph
     caller = next(node for node in fixture.practice.reading.in_graph.nodes("Operation") if node.name == operation and node.source.file == "space/kanban/ticket.py")
     return [f"{edge.child.source.file}:{edge.child.get_fact('owner')}.{edge.child.name}" for edge in graph.edges.from_parent("invokes", caller)]
-
-
-# Card 2f5349326f11: a start warmed the graph's worker on the code file written last even when it was a test, which no
-# production code rule, measure or copied-block comparison reads, so the first check of production code ran them cold.
-with description("the file Clean Engineering warms a start's caches with"):
-    with before.all:
-        fixture = practice_from_files({"shop/cart.py": _CART, "shop/cart_spec.py": _TILL, "shop/.context/module-context.md": "# Shop\n"})
-        self.warms = lambda file: fixture.practice.reading.warms_caches_with(fixture.root / file)
-
-    with it("should be production code"):
-        expect(self.warms("shop/cart.py")).to(equal(True))
-
-    with it("should be no test, which the production code's rules and measures leave out"):
-        expect(self.warms("shop/cart_spec.py")).to(equal(False))
-
-    with it("should be no module card"):
-        expect(self.warms("shop/.context/module-context.md")).to(equal(False))
 
 
 with description("Clean Engineering linking a call on a receiver whose class its file does not import"):

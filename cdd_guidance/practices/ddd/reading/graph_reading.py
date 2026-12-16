@@ -258,6 +258,8 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     # reading set one, which reads DDD again by itself (``PracticesReadAgain``).
     reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"stereotypes", DESCRIBED_FACT}), edge_kinds=frozenset({"owns", "returns"}))}
     types = DddNodeTypes()
+    # A building block's class is declared in the code, and the steps and examples of a story name it.
+    linked_with = ("clean_engineering", "stories")
     class_types = (*BUILDING_BLOCK_KINDS, "Aggregate", "DomainEvent")
     # The drawings rendered beside the documents the last read read, looked for as its files are placed.
     _drawn: DrawnDocuments | None = None
@@ -508,10 +510,8 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         if self._placed is not None:
             return self._placed
         root = Path(self.in_graph.source_root) if self.in_graph is not None and self.in_graph.source_root else None
-        placed = {whole_path(file) for file in self.files} if root is not None else set()
-        if self._settled:
-            self._placed = placed
-        return placed
+        self._placed = {whole_path(file) for file in self.files} if root is not None else set()
+        return self._placed
 
     def _read_files(self) -> tuple[set[Path], set[Path]]:
         """The files Clean Engineering read nodes from, and those DDD read nodes from, worked out once for each read."""
@@ -519,16 +519,8 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
             return self._read
         clean = self.graph.practices.loaded(CleanEngineering) if self.graph is not None else None
         code, own = _files_of_nodes([clean.reading if clean is not None else None, self])
-        read = (code, own)
-        if self._settled:
-            self._read = read
-        return read
-
-    @property
-    def _settled(self) -> bool:
-        """Whether no read put off is under way, so what the graph holds now may be kept for the next answer: worked out
-        while a read put off is changing the graph, it misses what that read adds after the read cleared it."""
-        return self.graph is None or not self.graph.reads.put_off.waiting
+        self._read = (code, own)
+        return self._read
 
     def is_context_map(self, file: str) -> bool:
         """Whether file, a path, is a bounded-context map in a ``.context`` folder."""

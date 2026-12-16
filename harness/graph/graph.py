@@ -24,6 +24,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.graph.drawn_file import DrawnFile
+from harness.graph.editable_facts import EditableFact, EditableFacts
 from harness.graph.edge import CAME, GATHERED, WENT, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.node_batch import BatchAnswered, NodeBatch
 from harness.graph.explorer import ExplorerEntry, ExplorerLevel, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
@@ -35,7 +36,7 @@ from harness.graph.edit_in_log import FileWrite
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
 from harness.graph.drawings_caught_up import DrawingsCaughtUp
-from harness.graph.files_of_change import held_back
+from harness.graph.files_of_change import FilesHeldBack
 from harness.graph.files_of_edit import edit_whole
 from harness.graph.edits_taken_out import EditsTakenOut
 from harness.graph.files_waiting import FilesWaiting
@@ -45,7 +46,7 @@ from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
-from harness.graph.graph_reads import GraphLetGo, GraphReads
+from harness.graph.graph_reads import FILES_OPENED_AT_ONCE, GraphLetGo, GraphReads
 from harness.graph.graph_synch import SYNCH_TURN_SECONDS, GraphSynch
 from harness.graph.node_filter import Filter, FilterChoices, FilterRequest
 from harness.graph.unchecked_files import UncheckedFiles
@@ -68,7 +69,7 @@ from harness.graph.nodes_touched import NodesTouched
 from harness.graph.violated_over_all import ViolatedOverAll
 from harness.graph.format_settings import FormatSettings
 from harness.installation.context_config import ContextConfig
-from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
+from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
@@ -380,6 +381,10 @@ class Node:
     graph_facts: tuple[str, ...] = ()
     """The attributes of a parsed object that save with the graph, so a reloaded graph still answers ``get_fact``."""
 
+    is_named_only = False
+    """Whether the practice holds the node by the name its file's text gives it, the file not read yet, so the node says
+    nothing of what it holds (``PracticeNodes.named_only``)."""
+
     is_group = False
     """Whether the node is a *RelationshipGroup*, which the explorer tree makes to hold the edges of one kind; never a
     node a practice read, whatever its name, so a class named OoadClass is a class."""
@@ -628,7 +633,7 @@ class Node:
         places the practice's whole tree first: a node write asks for facts this way, and rebuilt the tree each time
         (#203). A held node no direct edge hangs, such as an operation's parameter, goes up to the node of its file an
         edge the explorer offers leads to it from (``belongs_to``): the parent its parser gave it is no part of the graph, so
-        a node held from a saved graph or a worker's answer has none, and the tree's parent is gone once the tree lets
+        a node held from a saved graph has none, and the tree's parent is gone once the tree lets
         the node go (card 7c08e35f88b9)."""
         node, visited = self, set()
         while node is not None and id(node) not in visited:
@@ -1036,7 +1041,7 @@ class NodeTree:
         if self._placed_whole and touched is not None:
             self._place_again(touched)
             return
-        for node in [self._node, *in_graph.nodes()]:
+        for node in [self._node, *in_graph.nodes(), *in_graph.named_only()]:
             node.tree.leave()
         self.populate()
         self._placed_whole = True
@@ -1387,6 +1392,16 @@ class GraphExplorer:
 
     @mcp
     @agent_tool
+    def editable_facts(self, node_id: str) -> list[EditableFact] | None:
+        """Return each value of the node node_id a person can change, such as a story's actor, kind and notes: what it is now, whether the graph has read it, the values it can have where they are fixed, and the node tool that writes another, with the arguments to call it with. The files the node is written in are read first. Empty for a node no tool edits; none for an id the graph does not hold."""
+        node = self.node(node_id)
+        if node is None:
+            return None
+        self.reads.open_viewed(node)
+        return list(EditableFacts(self.node(node_id) or node))
+
+    @mcp
+    @agent_tool
     def correction_prompt(self, node_id: str, rule: str) -> str:
         """Return what Correct on the Graph app's banner sends the chat about rule broken on the node node_id: how to fix it test first, the node, its file and lines, the rule, the code, and what is wrong. Empty when the node does not break rule, or the graph holds no such node."""
         node = self.node(node_id)
@@ -1441,19 +1456,29 @@ class GraphExplorer:
         filter keys: practice(s), type(s), name, rules, relationships;
         violations: true returns only failing nodes with only their failing rule rows, then the root of each practice
         with files no check has run its rules on, whose ``unchecked`` names them, as a broken rule there is not shown;
-        paths: source path prefixes (relative to the folder, e.g. src/orders) a node must sit under.
+        paths: source path prefixes (relative to the folder, e.g. src/orders) a node must sit under. The first files under
+        them that the graph has not read yet are read, and where others are left that may hold a node asked for, the root of
+        their practice comes last, whose ``not_read`` names them.
         """
         wanted = Filter(self, filter)
+        self.reads.list_every_name()
+        self.reads.open_files(UncheckedFiles(wanted).files_to_read()[:FILES_OPENED_AT_ONCE])
+        self.reads.whole_check.look_again()
         opened = self.practices.opened.values()
         unchecked = UncheckedFiles(wanted)
-        roots = [(practice.reading.in_graph.root, unchecked.said(practice)) for practice in opened]
-        return [*wanted.collect(root for root, _said in roots), *(FilteredNode(root, [], [], unchecked=said) for root, said in roots if said)]
+        roots = [(practice.reading.in_graph.root, unchecked.said(practice), "" if wanted.violations else unchecked.not_read(practice)) for practice in opened]
+        return [*wanted.collect(root for root, *_said in roots), *(FilteredNode(root, [], [], unchecked=said, not_read=not_read) for root, said, not_read in roots if said or not_read)]
 
     @mcp
     @agent_tool
     def explorer_trees(self, filter: FilterRequest | None = None) -> list[ExplorerEntry]:
         """Return the explorer tree of each practice the filter names, or of every loaded practice the graph's views show (a session's graph shows the practices switched on) when it names none, keeping each practice's root, the nodes the filter matches with their rules, and the nodes on the way to them; a session's graph keeps only the nodes in the session's areas when it holds any (``GraphPractices.narrowed``). Each root comes with the entries below it, closed: each keeps its rules and says how many entries below it were left out (children_left_out), which explorer_branch answers. filter takes the keys return_nodes takes."""
         wanted = Filter(self, self.practices.narrowed(filter))
+        if wanted.name or wanted.formats:
+            # A node not read yet is kept for a format by the files its names tell, so a server that has not listed
+            # them yet showed a filter of code an empty tree, saying nothing.
+            self.reads.list_every_name()
+        self.reads.whole_check.look_again()
         opened = self.practices.opened
         shown = self.practices.shown
         named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
@@ -1469,6 +1494,7 @@ class GraphExplorer:
         if node is None:
             return None
         self.reads.open_viewed(node)
+        self.reads.whole_check.look_again()
         node = self.node(node_id) or node
         level = ExplorerLevel(Filter(self, self.practices.narrowed(filter)))
         kept = level.opened(node, node.parent)
@@ -1499,6 +1525,10 @@ class PracticeNodes:
         # (``holds_this``), never by walking every node of its type: a refresh that dropped a few hundred nodes asked it
         # of each, about a second of an add after a hand edit of a model document (card 3f1a7a65122c).
         self._held: set[int] = set()
+        # Each node held by its name only, by its ``id``, its file not read yet (``named_only``): found by id, by path, by
+        # file and in the tree, and left out of the nodes by type, so nothing a read works out of them takes one whose
+        # members nobody read for a class with none.
+        self._named_only: dict[int, Node] = {}
         # The relationship groups the explorer tree puts edges under, such as an operation's invokes; no node of the
         # practice, so the practice's nodes and rules leave them out, but an explorer opens them by id.
         self._groups: dict[str, Node] = {}
@@ -1547,7 +1577,7 @@ class PracticeNodes:
 
     @property
     def reads_under(self) -> list[Path] | None:
-        """The folders a build order names for the practice to read under, in a graph worker, which knows no session;
+        """The folders the practice is set to read under, for a graph that knows no session;
         none where the practice asks its session (``PracticeReading.folders_read``)."""
         return self._reads_under
 
@@ -1576,19 +1606,36 @@ class PracticeNodes:
     ## nodes
 
     def nodes(self, type: str | None = None) -> list[Node]:
-        """Every node the practice holds, or only those of type."""
+        """Every node the practice holds, or only those of type, but for those held by their names only (``named_only``)."""
         if type is not None:
             return list(self._by_type.get(type, []))
         return [node for group in self._by_type.values() for node in group]
+
+    def named_only(self, type: str | None = None) -> list[Node]:
+        """The nodes held by the names the text of their files gives, or only those of type: each of a file not read yet,
+        whose read puts the node it makes in its place, under the same id."""
+        return [node for node in self._named_only.values() if type is None or node.type == type]
+
+    def add_named(self, type: str, name: str, node_id: str, location: Location) -> Node:
+        """The node of type called name the practice calls node_id, held by its name only at location, its file not read
+        yet: the one it holds, put at location, else one made with no parsed object behind it."""
+        held = self._by_id.get(node_id)
+        if held is None:
+            node = Node(self.practice, NodeIdentity(type=type, node_id=node_id, name=name), Source.from_root(self.source_root, location))
+            node.is_named_only = True
+            return self.add(node, node_id, location)
+        if held.source.start_line != location.line:
+            held.place(location)
+        return held
 
     def nodes_read_now(self, type: str | None = None) -> list[Node]:
         """The nodes of type that the load or refresh in progress read: every one on a load, of the whole folder or of
         named files, which opens the practice from its root alone, so the nodes read from the documents a practice reads
         beside the files named, such as a folder's .context model documents, are among them (card 81a03d844366); only
         those read from its files on a refresh. The others were held from before. In a
-        worker process, or in a graph opened from its saved graph, they are plain nodes holding only their saved facts,
+        graph opened from its saved graph, they are plain nodes holding only their saved facts,
         never the objects the practice parsed. A practice that builds its own nodes from another practice's builds them
-        from these, so it sees the same parsed objects whichever process built the graph, and keeps the nodes it built
+        from these, so it sees the same parsed objects however the graph was opened, and keeps the nodes it built
         before from the others."""
         scope = self.graph.scope
         if scope.edited_files is None or not self.graph.build.refreshing:
@@ -1701,7 +1748,10 @@ class PracticeNodes:
         if counted:
             self.graph.build.changed()
             self.graph.paths.held()
-        self._by_type.setdefault(node.type, []).append(node)
+        if node.is_named_only:
+            self._named_only[id(node)] = node
+        else:
+            self._by_type.setdefault(node.type, []).append(node)
         self._held.add(id(node))
         self._by_id[node.node_id] = node
         if node.has_rules_made:
@@ -1795,7 +1845,10 @@ class PracticeNodes:
         return id(node) in self._held
 
     def place_held_at(self, node: Node) -> tuple[int, int]:
-        """Where node, one the practice holds, comes among its nodes: its type's place, then its own among that type's."""
+        """Where node, one the practice holds, comes among its nodes: its type's place, then its own among that type's;
+        one held by its name only comes after every other."""
+        if node.is_named_only:
+            return len(self._by_type), next(index for index, key in enumerate(self._named_only) if key == id(node))
         place = next(index for index, each in enumerate(self._by_type[node.type]) if each is node)
         return list(self._by_type).index(node.type), place
 
@@ -1846,6 +1899,8 @@ class PracticeNodes:
             if kind in self._by_type:
                 self._by_type[kind] = [node for node in self._by_type[kind] if id(node) not in gone]
         self._held.difference_update(dropped)
+        for key in dropped:
+            self._named_only.pop(key, None)
         for node in dropped.values():
             self._ruled.pop(id(node), None)
             self.node_changed(node, node.path_kept)
@@ -1856,7 +1911,7 @@ class PracticeNodes:
     def cut_ties(self) -> None:
         """Cut the ties of the root, every node and every relationship group to the others (``Node.cut_ties``), as the
         graph lets go of them for good, so reference counting frees each as soon as nothing else holds it."""
-        held = [*self.nodes(), *self._groups.values()]
+        held = [*self.nodes(), *self.named_only(), *self._groups.values()]
         if self._root is not None:
             held.append(self._root)
         for node in held:
@@ -1870,6 +1925,7 @@ class PracticeNodes:
         self._by_id.clear()
         self._by_type.clear()
         self._held.clear()
+        self._named_only.clear()
         self._by_path.forget()
         self._by_file.forget()
         self._ruled.clear()
@@ -2179,7 +2235,7 @@ class PracticeRuleRun:
         not_run.run_for(set(not_run_nodes), not_run_checks)
 
     def run_rules_not_yet_run(self, rules_batch: RulesBatchNotYetRun) -> None:
-        """Leave not yet run what a check run elsewhere, as in the graph's worker, left not yet run (``check``): what runs run of it."""
+        """Leave not yet run what a check left not yet run (``check``): what runs run of it."""
         not_run = RulesNotRun(self._part.root)
         if not self._part.practice.reading.checks():
             not_run.all_run()
@@ -2207,7 +2263,7 @@ class PracticeRuleRun:
         if not not_run_nodes:
             return frozenset()
         # Found by file, not by looking up each of the tens of thousands of nodes a catch-up leaves not yet run, which took a
-        # check after an edit 0.2 s in the server and as long again in the worker (card c62eddea46ce).
+        # check after an edit 0.2 s (card c62eddea46ce).
         return frozenset(node.node_id for file in read for node in self._part.naming_lines_of(file) if node.source_file in read and node.node_id in not_run_nodes)
 
     def keep_rules_not_run(self, reach: RuleReach) -> tuple[frozenset[str], frozenset[str]]:
@@ -2336,8 +2392,7 @@ class PracticeRuleRun:
 
 class PracticeRestore:
     """What one practice takes back from saved records, which its part of the graph makes once and keeps
-    (``practice.reading.in_graph.restore``): a saved graph's practice when a graph is opened from it or holds a worker's whole
-    answer, or the changes a worker answers for a refresh. Nodes come back first, as plain nodes holding their saved
+    (``practice.reading.in_graph.restore``): a saved graph's practice when a graph is opened from it, or the changes of a refresh. Nodes come back first, as plain nodes holding their saved
     facts at the lines they were saved at; the edges and violations come back once every practice's nodes are back,
     since an edge may join another practice's node."""
 
@@ -2361,33 +2416,17 @@ class PracticeRestore:
         part.graph.build.changed()
         part.graph.paths.held()
 
-    def changes(self, changes: PracticeChanges) -> None:
-        """Drop the edges and nodes changes says the practice no longer holds, and hold each node it names new or
-        changed: a node the practice holds already is changed in place, so the edges that join it stay. A run in the
-        background, such as a session's put-off reads, gives way to the calls beside it as it takes each node
-        (``BACKGROUND_RUNS``, #219)."""
-        part = self._part
-        if changes.dropped_edges:
-            named = set(changes.dropped_edges)
-            part.edge_index.drop_touching_where(self._ends_of(named), lambda edge: (edge.kind, edge.parent.node_id, edge.child.node_id) in named)
-        dropped = set(changes.dropped_nodes)
-        part.drop([node for node_id in dropped if (node := part.node(node_id)) is not None])
-        for kept in BACKGROUND_RUNS.through(changes.nodes):
-            self._take(kept)
-        if changes.root_facts is not None:
-            part.root.data = changes.root_facts.applied_to(part.root.data)
-
     def _ends_of(self, edges: set[tuple[str, str, str]]) -> set[int]:
         """The ``id`` of each node the graph holds at either end of edges, each named by its kind and its ends' ids, so
         the edges are found by their nodes: asking each of the graph's 390,000 edges whether changes named it took a
-        third of the time a check's server spent taking its worker's answer (card c62eddea46ce). An end in another
+        third of the time a check spent taking its changes (card c62eddea46ce). An end in another
         practice is found there, since an edge may join another practice's node."""
         graph = self._part.graph
         found = (self._part.node(node_id) or graph.node(node_id) for _kind, parent, child in edges for node_id in (parent, child))
         return {id(node) for node in found if node is not None}
 
     def _take(self, kept: SavedNode, counted: bool = True) -> None:
-        """Hold the node kept describes, as a saved graph or a worker's changes keep it: a plain node holding its saved
+        """Hold the node kept describes, as a saved graph or a refresh's changes keep it: a plain node holding its saved
         facts at the lines it was saved at, or, when the practice holds a node of that id, that node made what kept says
         in place, so the edges that join it stay."""
         part = self._part
@@ -2408,7 +2447,7 @@ class PracticeRestore:
         if counted:
             part.graph.build.changed()
 
-    def links(self, saved: SavedPractice | PracticeChanges) -> None:
+    def links(self, saved: SavedPractice) -> None:
         """Record each edge saved keeps between nodes the graph holds, as it was saved and no other way: a practice that
         links its nodes to another's records the edge back itself when it wants one, so the graph holds exactly the edges
         the build that saved them held. Then give each node its saved violations in place of those it held. A run in the
@@ -2570,8 +2609,7 @@ class Graph(GraphExplorer):
     last made (``scope``, a *LoadScope* each read makes for itself), its build (``build``), the schema edges between its
     model objects (``schema_edges``), and its reads (``reads``). Its MCP operations are the one entry: its own loads and
     saves, and the explorer's queries, which *GraphExplorer* publishes under the same toolset name. The call a tool
-    answers stops here: a tool says whether its build runs apart, in a worker process, as it does for a call the cdd
-    server answers for a chat."""
+    answers stops here."""
 
     def __init__(self, practices: Iterable[PracticeGuidance] | None = None) -> None:
         # The File node of any file a view opens, and the links drawn to or from a file no practice reads.
@@ -2648,6 +2686,8 @@ class Graph(GraphExplorer):
         if self.manifest is not None:
             self.manifest = self.manifest.read_again([path])
             self.reads.changed_unsaved()
+            self.reads.whole_check.file_written(path)
+            self.reads.written_by_edit(path)
 
     def _about_to_write(self, path: Path, before: str | None, after: str | None, folder_made: Path | None) -> None:
         """Keep in the change log what the file at path holds before and after the write an edit is about to make of it
@@ -2715,7 +2755,7 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def synch(self, call: ToolCall | None = None) -> FormatsSynched:
-        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. A drawing changed by hand is left as it is, its changes waiting: make the hand edit in the model through the node tools, then render the drawing again, and call this again. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
+        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written and, under files_written, each file it wrote or drew. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. A drawing changed by hand is left as it is, its changes waiting: make the hand edit in the model through the node tools, then render the drawing again, and call this again. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 
@@ -2751,7 +2791,7 @@ class Graph(GraphExplorer):
         Whether nothing is left to write."""
         synch.turn_begun()
         caught_up = None
-        with edit_whole(self), self.changes.passes_held(lambda passed, position: None):
+        with edit_whole(self) as edit, synch.files_noted(edit), self.changes.passes_held(lambda passed, position: None):
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
             # the formats are synched again until a pass writes nothing.
             while caught_up != 0:
@@ -2771,8 +2811,14 @@ class Graph(GraphExplorer):
         for change in self.changes.after(0):
             if change.operation == "rename" and change.node_type in PersistentNode.kinds:
                 renames.setdefault((change.practice, change.node_type), []).append(change)
-        formats = dict.fromkeys((each.practice, each.format) for each in self.active_fidelity_formats if Format(each.format).is_code)
-        return [(PersistentNode.kinds[node_type], changes, format) for (practice, node_type), changes in renames.items() for named, format in formats if named == practice]
+        # A format whose fidelities were all chosen with its files there is owed no rename made before.
+        followed: dict[tuple[str, str], int] = {}
+        for each in self.active_fidelity_formats:
+            if Format(each.format).is_code:
+                after = self.changes.follows_after(each) or 0
+                followed[each.practice, each.format] = min(after, followed.get((each.practice, each.format), after))
+        found = [(PersistentNode.kinds[node_type], [change for change in changes if change.position > after], format) for (practice, node_type), changes in renames.items() for (named, format), after in followed.items() if named == practice]
+        return [each for each in found if each[1]]
 
     @mcp
     @agent_tool
@@ -2803,7 +2849,7 @@ class Graph(GraphExplorer):
         made on its node and written in each format that has not written it (``synch``), and none twice. A file changed
         by hand since the graph read it is not read again here: the hand edit is told and its change waits for
         graph.synch, since the replay runs inside whichever call first loads the graph, and reading a story map's drawing
-        again reads every story in a worker, minutes on a large project, that call never answering meanwhile. While a
+        again reads every story, minutes on a large project, that call never answering meanwhile. While a
         synch is writing already, as graph.synch or a replay on another thread is, the replay writes nothing: that synch
         writes every change waiting, and two writing at once each wrote the same change (card beee8389496c). Nor while
         an edit holds the Change Log's turn: the replay would write into the writes the edit holds, and graph.synch
@@ -2855,7 +2901,7 @@ class Graph(GraphExplorer):
     def _synched(self, written: FidelityFormat, synch: GraphSynch) -> int:
         """Write in a fidelity's format (written) each change it has not written, in the order made, until synch's turn is
         over; how many it has written, or passed, since. One it cannot write holds back only the later changes of its own
-        file (``_waits_in``). A drawing is drawn once for all of them (*DrawingsCaughtUp*)."""
+        file (*FilesHeldBack*). A drawing is drawn once for all of them (*DrawingsCaughtUp*)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import DRAWN_FORMATS
 
@@ -2865,16 +2911,21 @@ class Graph(GraphExplorer):
             while not synch.is_turn_over and drawings.draw_next():
                 pass
             return len(behind) - len(self.changes.waiting_for(written))
+        held = FilesHeldBack(self.changes, written, lambda: self.practices.named(written.practice).reading.in_graph)
         for change in behind:
             if synch.is_turn_over:
                 break
-            if self._waits_in(written, change, synch):
+            if (written.key, change.position) in synch.failed or held.holds(change):
+                held.leave(change)
                 continue
             self.files_reached_by(change, written)
             with self.changes.writing(change.position):
                 is_written = self._synched_change(written, change, synch)
             if is_written:
+                held.written(change)
                 synch.moved_on()
+            else:
+                held.leave(change)
         return len(behind) - len(self.changes.waiting_for(written))
 
     def files_reached_by(self, change: NodeChange, written: FidelityFormat) -> None:
@@ -2893,13 +2944,6 @@ class Graph(GraphExplorer):
         places, names = (list(dict.fromkeys(each.rpartition("/")[at] for each in held)) for at in (0, 2))
         for each in [f"{place}/{name}".lstrip("/") for place in places for name in names]:
             self.reads.open_path(practice, each)
-
-    def _waits_in(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> bool:
-        """Whether change waits in a fidelity's format (written): its write failed in synch already, or an earlier change
-        of its file waits there (``held_back``)."""
-        if (written.key, change.position) in synch.failed:
-            return True
-        return held_back(self.changes, written, change, lambda: self.practices.named(change.practice or written.practice).reading.in_graph)
 
     def _synched_change(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> bool:
         """Write change in a fidelity's format (written), or pass it there when the format holds it already; whether the
@@ -3000,7 +3044,7 @@ class Graph(GraphExplorer):
             return
         practice = self.practices.named(change.practice)
         files = [place.file for place in (left.source, *left.places.values()) if place is not None]
-        self.reads.refresh([str(Path(practice.reading.in_graph.source_root) / file) for file in dict.fromkeys(files)], apart=False, checks=False)
+        self.reads.refresh([str(Path(practice.reading.in_graph.source_root) / file) for file in dict.fromkeys(files)], checks=False)
         if (left := self.left_in(change, format, part)) is not None:
             raise NodeLeftAsItWas(change, left.source.file, part)
 
@@ -3272,7 +3316,7 @@ class Graph(GraphExplorer):
             self.scope = LoadScope(whole_path(database or folder))
             self.practices.choose({self.practices.named(key): whole_path(Path(folder) / root) for key, root in practices.items()})
             self.overlays = list(overlays or [])
-            return self.reads.load(force, _builds_apart(call))
+            return self.reads.load(force)
 
     @long_call
     @mcp
@@ -3286,7 +3330,7 @@ class Graph(GraphExplorer):
         turned off offers no tree, no roots, and no filter choice. Made again, the load reads only the files changed or
         added since, and an edit made after it leaves the graph holding what it gave. A practice no session works in
         has no root, and one whose folders are not written yet has nothing to read: both are left out."""
-        return self.reads.practice_roots(_builds_apart(call))
+        return self.reads.practice_roots()
 
     @long_call
     @mcp
@@ -3311,13 +3355,13 @@ class Graph(GraphExplorer):
             self.scope = LoadScope.of_paths(root, files)
             self.practices.choose({self.practices.named(key): root for key in practices})
             self.overlays = list(overlays or [])
-            return self.reads.edited_files(_builds_apart(call))
+            return self.reads.edited_files()
 
     def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
         """Make the graph hold the whole working copy as it is now before it is read: every practice it holds read
         from its folder, only the files changed, added, or removed since it was read read again, in one refresh that
         saves it; or the whole graph read again when what it was read from cannot be trusted, answering why."""
-        return self.reads.current(_builds_apart(call))
+        return self.reads.current()
 
     def load_json(self, folder: str | Path, call: ToolCall | None = None, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Hold the graph saved in its JSON file for folder, as ``save_json`` wrote it, and read again only the files
@@ -3327,14 +3371,7 @@ class Graph(GraphExplorer):
         code saved it, so a cdd server restarted for any reason, a repin onto other code included, answers in seconds.
         With practices named, only the files they read are checked and read again (``GraphReads.current``); with files
         named too, only those, the files of the nodes a view shows."""
-        return self.reads.load_saved(Path(folder), _builds_apart(call), practices, files)
-
-    def load_drawing(self, folder: str | Path, drawn: list[str], call: ToolCall | None = None) -> GraphRebuilt | None:
-        """``load_json`` for a view drawing the practices keyed drawn and whatever of the rest of the graph they link to,
-        such as the design canvas, Stories and UX with the classes its steps name: made current as for a call naming no
-        practice, but answered once the graph holds the practices drawn while a whole read reads them first and the rest
-        after (``GraphReads.current``, ``shows_first``)."""
-        return self.reads.load_saved(Path(folder), _builds_apart(call), None, None, drawn)
+        return self.reads.load_saved(Path(folder), practices, files)
 
     @long_call
     @mcp
@@ -3346,7 +3383,7 @@ class Graph(GraphExplorer):
         only once refresh is called with it.
         paths: the files written, absolute or from the graph's folder (the session's root); a folder stands for the
         source files under it. A file that is gone is dropped from the graph."""
-        return self.reads.refresh(paths, _builds_apart(call))
+        return self.reads.refresh(paths)
 
     @mcp
     @agent_tool
@@ -3358,31 +3395,19 @@ class Graph(GraphExplorer):
         if self.scope.folder is None:
             return GraphSaved("")
         position = self.changes.last_position
-        revision = self.build.revision
-        # With the render stamps, which a kept worker's graph, having stamped nothing, leaves as the file holds them.
         saved = SavedGraph.from_graph(self).at_log_position(position).with_rendered(self.render_stamps.saved(self.scope.folder))
-        # The manifest of what the graph holds, a refresh's files its worker still reads kept as they were before.
+        # The manifest of what the graph holds.
         manifest = self.reads.manifest_held
         path = self.saved_file.save(saved if manifest is None else saved.with_manifest(manifest))
-        # The file now holds what the graph held as it was written, so the next build in a worker can name it.
-        self.build.saved_as(path, self.saved_file.stamp_held, revision)
         self.trim_changes_to(position)
         return GraphSaved(str(path))
 
     def trim_changes_to(self, position: int) -> None:
         """Drop from the change log each change up to position, the last one a save of the graph holds, keeping every
-        change a fidelity's format has not written, every position a format holds, and each change a practice still
-        shows something from. A save here trims it, and so does a save the graph's kept worker made that this process
-        counts as its own (card c72051e28691). Called while the graph's reads are held, as a save is; it takes only the
+        change a fidelity's format has not written and every position a format holds. A save here trims it (card c72051e28691). Called while the graph's reads are held, as a save is; it takes only the
         log's own lock, which nothing holds while it waits for another."""
         log = self.changes
-        log.trim_to(min([position, *(log.held_by(each) for each in self.active_fidelity_formats), *log.held_positions, *self._changes_kept(log)]))
-
-    def _changes_kept(self, log: ChangeLog) -> list[int]:
-        """The position before each change a practice the graph holds still shows something from (*PracticeReading*
-        ``changes_kept``), which a trim keeps."""
-        changes = log.after(0)
-        return [kept - 1 for practice in self.practices.held.values() for kept in practice.reading.changes_kept(changes)]
+        log.trim_to(min([position, *(log.held_by(each) for each in self.active_fidelity_formats), *log.held_positions]))
 
     @property
     def format_settings(self) -> FormatSettings:
@@ -3411,7 +3436,7 @@ class Graph(GraphExplorer):
     @agent_tool
     def set_overlays(self, overlays: list[str], call: ToolCall | None = None) -> AppliedOverlays:
         """Apply pattern overlays, folders holding practices/, and rebuild the explorer tree from the open folder; answer with the graph's inventory."""
-        return AppliedOverlays(self.reads.apply_overlays(overlays, _builds_apart(call)))
+        return AppliedOverlays(self.reads.apply_overlays(overlays))
 
     @contextmanager
     def synch_turn(self) -> Iterator[None]:
@@ -3422,7 +3447,3 @@ class Graph(GraphExplorer):
             yield
 
 
-def _builds_apart(call: ToolCall | None) -> bool:
-    """Whether a build call asks for runs apart, in a worker process: it does for a call the cdd server answers for a
-    chat, so the server keeps answering every other chat while it runs."""
-    return call is not None and call.request.answers_a_chat

@@ -165,13 +165,13 @@ with description("a UX map drawn as a draw.io information architecture"):
             self.details = self.parsed.find_screen("Book Details")
 
         with it("should read back the stories the drawing shows under the screen"):
-            expect(self.details.story_keys).to(equal([_STORY_LINK, _VIEW_BOOK]))
+            expect(self.details.shows).to(equal([_STORY_LINK, _VIEW_BOOK]))
 
         with it("should read back the domain terms the drawing shows under the screen"):
             expect(self.details.domain_terms).to(equal(["Book", "Cart Line"]))
 
         with it("should give each screen the stories under its own box"):
-            expect(self.parsed.find_screen("Checkout").story_keys).to(equal([_PAY_FOR_ORDER]))
+            expect(self.parsed.find_screen("Checkout").shows).to(equal([_PAY_FOR_ORDER]))
 
         with it("should read back the screen's layout"):
             expect(self.details.layout).to(equal("split-screen"))
@@ -207,16 +207,16 @@ with description("a UX map drawn as a draw.io information architecture"):
             self.details = self.parsed.find_screen("Book Details")
 
         with it("should read back the stories the screen serves, a linked one with its target"):
-            expect(self.details.story_keys).to(equal([_STORY_LINK, _VIEW_BOOK]))
+            expect(self.details.shows).to(equal([_STORY_LINK, _VIEW_BOOK]))
 
         with it("should read back the scenarios the screen serves"):
-            expect(self.details.scenario_keys).to(equal([_SCENARIO_LINK]))
+            expect(self.details.shows_scenarios).to(equal([_SCENARIO_LINK]))
 
         with it("should read back the domain terms beside them"):
             expect(self.details.domain_terms).to(equal(["Book"]))
 
         with it("should read back the story another control serves"):
-            expect(control_named(self.parsed, "Book Details", "Quantity").story_keys).to(equal([_VIEW_BOOK]))
+            expect(control_named(self.parsed, "Book Details", "Quantity").shows).to(equal([_VIEW_BOOK]))
 
         # Card a9b751363a0e: an older drawing that lists steps on their own reads, as ux.json does, for the UX rules to report.
         with it("should keep the steps an older drawing lists under Steps as the screen's step_keys held alone"):
@@ -234,15 +234,15 @@ with description("a UX map drawn as a draw.io information architecture"):
                 equal({"step_states": states}))
 
         with it("should read back the story a control serves"):
-            expect(control_named(self.parsed, "Book Details", "Add to cart").story_keys).to(equal([_STORY_LINK]))
+            expect(control_named(self.parsed, "Book Details", "Add to cart").shows).to(equal([_STORY_LINK]))
 
         with it("should read back each scenario a control serves, linked or named"):
-            expect(control_named(self.parsed, "Book Details", "Add to cart").scenario_keys).to(
+            expect(control_named(self.parsed, "Book Details", "Add to cart").shows_scenarios).to(
                 equal([_SCENARIO_LINK, _SECOND_BOOK])
             )
 
         with it("should give a control that serves nothing no story"):
-            expect(control_named(self.parsed, "Book Details", "Back to list").story_keys).to(equal([]))
+            expect(control_named(self.parsed, "Book Details", "Back to list").shows).to(equal([]))
 
         with it("should read no region from the callout"):
             expect([region.name for region in self.details.regions]).to(equal(["Add To Cart"]))
@@ -259,7 +259,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect([control.label for control in self.region.controls]).to(equal(["Quantity", "Add to cart", "Back to list"]))
 
         with it("should give the control its callout names by its name what the line lists"):
-            expect(control_named(self.parsed, "Book Details", "Add To Cart Button").story_keys).to(equal([_STORY_LINK]))
+            expect(control_named(self.parsed, "Book Details", "Add To Cart Button").shows).to(equal([_STORY_LINK]))
 
     with context("with a content type and a nav component drawn beside its screens, that is read back"):
         with before.each:

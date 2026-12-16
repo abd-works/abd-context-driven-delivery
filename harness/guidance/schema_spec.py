@@ -44,6 +44,10 @@ with description("a schema type"):
         status = next(relationship for relationship in self.order.relationships if relationship.name == "status")
         expect(status.targets).to(equal(()))
 
+    with it("should say the values a fact written as quoted words can have, and none for any other"):
+        choices = {relationship.name: relationship.choices for relationship in self.order.relationships if relationship.choices}
+        expect(choices).to(equal({"status": ("open", "paid")}))
+
     with it("should not require the back-edge of a child list, though it names a type"):
         belongs = next(relationship for relationship in self.order.relationships if relationship.name == "belongsTo")
         expect((belongs.references, belongs.is_required)).to(equal((("customer",), False)))

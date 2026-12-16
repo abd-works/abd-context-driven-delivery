@@ -240,10 +240,12 @@ with description("a file the DDD practice claims as its own, so a page filtering
             from collections import Counter
             from unittest.mock import patch
 
+            from cdd_guidance.practices.ddd.reading import graph_reading
+
             fixture = RuleFixture(Ddd, {"shop/cart.py": "@aggregate_root\nclass Cart:\n    def add(self, item: str) -> None:\n        self.item = item\n\n    def remove(self, item: str) -> None:\n        pass\n", "chat_bar.py": "class ChatBarClient:\n    pass\n"})
             resolved = Counter()
-            original = Path.resolve
-            with patch.object(Path, "resolve", lambda path, strict=False: resolved.update([path]) or original(path, strict)):
+            original = graph_reading.whole_path
+            with patch.object(graph_reading, "whole_path", lambda path: resolved.update([Path(path)]) or original(path)):
                 fixture.practice.claims(fixture.root / "chat_bar.py")
             expect(resolved[fixture.root / "shop/cart.py"]).to(equal(2))
 
@@ -263,7 +265,7 @@ with description("a file the DDD practice claims as its own, so a page filtering
                 expect([node.name for node in self.ddd.reading.in_graph.nodes() if node.source.file == "kiosk/basket.py"]).to(equal([]))
 
             with it("should claim it once a refresh has read it"):
-                self.ddd.reading.graph.reads.refresh([str(self.basket)], apart=False, checks=False)
+                self.ddd.reading.graph.reads.refresh([str(self.basket)], checks=False)
                 expect(self.ddd.claims(self.basket)).to(be_true)
 
         with context("holding a plain class"):
@@ -291,13 +293,9 @@ with description("a file the DDD practice claims as its own, so a page filtering
                 self.cart = self.written("till/cart.py", "@aggregate_root\nclass Cart:\n    pass\n")
                 with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
                     self.cart_claimed_at_once = self.ddd.claims(self.cart)
-                    self.cart_put_off = self.ddd.reading.graph.reads.put_off.waiting
 
             with it("should answer at once from what the graph holds, leaving it out"):
                 expect(self.cart_claimed_at_once).to(be_false)
-
-            with it("should put off no read, which would hold the graph from the edits that wait on it"):
-                expect(self.cart_put_off).not_to(contain(str(self.cart.resolve())))
 
 
 # (S) Person --> Choose Action And Formats

@@ -55,7 +55,7 @@ increment:
 story:
   fidelity: story_map
   belongsTo: [subEpic | epic]
-  story_type: string
+  story_type: "user" | "system" | "technical"
   actors?: [string]
   domain_terms?: [string]
   evidence?: [string]
@@ -94,7 +94,7 @@ scenario:
   shownOn?: [screen]
   where:
     - steps match given+ (when then+)+
-    - shownOn is the screen whose showsScenarios holds this scenario; with none, the scenario shows its story's screen
+    - shownOn is the screen whose shows_scenarios holds this scenario; with none, the scenario shows its story's screen
     - outline when two or more examples run through the same steps
     - examples cover every domain concept the steps name
     - invokes is the union of invokes on these steps

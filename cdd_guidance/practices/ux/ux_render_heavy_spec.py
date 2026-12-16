@@ -98,7 +98,7 @@ async def _render(server: SpecServer, project: Path, guidance: str, format: str,
 
 
 def served_by_quantity(ux_map: UxMap) -> list[str]:
-    return ux_map.find_screen("Book Details").regions[0].controls[0].scenario_keys
+    return ux_map.find_screen("Book Details").regions[0].controls[0].shows_scenarios
 
 
 with description("UX rendered to its diagrams through a cdd server") as self:
@@ -153,7 +153,7 @@ with description("UX rendered to its diagrams through a cdd server") as self:
 
         with it("should save a board that reads back the story the screen serves, with its link"):
             board = (self.saved / "information-architecture.whiteboard").read_text(encoding="utf-8")
-            expect(WhiteboardUxMap.create().parse(board).find_screen("Book Details").story_keys).to(equal([_STORY_LINK]))
+            expect(WhiteboardUxMap.create().parse(board).find_screen("Book Details").shows).to(equal([_STORY_LINK]))
 
 
 with description("a view rendered to JavaScript through a cdd server, onto the JavaScript file a person wrote into") as self:

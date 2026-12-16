@@ -63,6 +63,29 @@ with description("a scenario's steps edited from a chat, its story test a shared
         with it("should write every format within a second"):
             expect(self.took).to(be_below(1.0))
 
+    with context("with a Then added, its kind written with a capital"):
+        with before.all:
+            self.project = BoardsProject()
+            self.project.call_from_chat("scenario.new_step", file=SCENARIOS_FILE, read_path=SCENARIO, step_type="Then", text="the board shows its cards")
+
+        with it("should write the Then as a function under its decorator after the last step"):
+            expect(self.project.steps[-1]).to(equal('then("the board shows its cards")'))
+
+    with context("with a step of a kind no scenario has added"):
+        with before.all:
+            self.project = BoardsProject()
+            try:
+                self.project.call_from_chat("scenario.new_step", file=SCENARIOS_FILE, read_path=SCENARIO, step_type="Afterwards", text="the board shows its cards")
+                self.refused = None
+            except Exception as refused:
+                self.refused = refused
+
+        with it("should be refused, naming the kinds a step takes"):
+            expect(f"{type(self.refused).__name__}: {self.refused}").to(contain("StoryMapEditRefused: ", "Afterwards", "Given", "When", "Then"))
+
+        with it("should leave the story test as it was"):
+            expect(self.project.steps).to(equal(['given("the session holds a board")', 'when("the Person presses the board")', 'then("the board opens")']))
+
     with context("with its Then moved before its When"):
         with before.all:
             self.project = BoardsProject()

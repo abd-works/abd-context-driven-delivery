@@ -13,7 +13,7 @@ from mamba import before, context, description, it
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.graph import Graph
-from harness.graph.saved_graph import PracticeChanges, SavedGraph, SavedNode, SavedPractice
+from harness.graph.saved_graph import SavedGraph, SavedNode, SavedPractice
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.violation import Violation
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -126,38 +126,3 @@ with description("a saved practice's edges and violations held again"):
 
         with it("should never give way"):
             expect(self.pauses).to(equal(0))
-
-
-def _held_graph(saved: SavedPractice) -> Graph:
-    """A graph holding saved's practice, edges and all, beside the stories practice holding the story it describes."""
-    stories = SavedPractice.from_fields("stories", "", {}, [_node(_STORY, "Add book to cart", "Story", "stories")], [], [])
-    graph = Graph()
-    graph.practices.restore(SavedGraph([], {"stories": stories, "clean_engineering": SavedPractice.from_fields("clean_engineering", "", {}, saved.nodes, [], [])}))
-    graph.practices.named("clean_engineering").reading.in_graph.restore.links(saved)
-    return graph
-
-
-with description("a worker's changes to a practice taken back by its graph"):
-    with before.all:
-        self.saved = _practice()
-
-    with context("given changes dropping edges of tens of thousands held, one of them to another practice's node"):
-        with before.all:
-            self.graph = _held_graph(self.saved)
-            self.dropped = [("owns", _class(3), _operation(3, 4)), ("invokes", _operation(7, 2), _operation(8, 2)), ("describedBy", _operation(_CLASSES - 1, 0), _STORY)]
-            in_graph = self.graph.practices.named("clean_engineering").reading.in_graph
-            started = time.perf_counter()
-            in_graph.restore.changes(PracticeChanges.from_fields([], [], self.dropped, [], {}, None))
-            self.seconds = time.perf_counter() - started
-
-        with it("should drop each edge the changes name"):
-            held = {(edge.kind, edge.parent.node_id, edge.child.node_id) for edge in self.graph.practices.named("clean_engineering").reading.in_graph.edge_index.of()}
-            expect(sorted(held & set(self.dropped))).to(equal([]))
-
-        with it("should keep every other edge, in the order it was saved"):
-            dropped = {repr((parent, child, edge.facts)) for edge in self.saved.edges for kind, parent, child in self.dropped if (edge.type.kind, edge.parent, edge.child) == (kind, parent, child)}
-            kept = {kind: [text for text in texts if text not in dropped] for kind, texts in _saved_edges(self.saved).items()}
-            expect(_differing(_held_edges(self.graph), kept)).to(equal([]))
-
-        with it("should find them by their ends, within a unit example's budget"):
-            expect(self.seconds).to(be_below(_UNIT_BUDGET_SECONDS))

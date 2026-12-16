@@ -1,8 +1,9 @@
 # One graph per checkout, started from the repository's saved graph; a session is a filter of it, by three areas
 
-**Status: decided by the person on 2026-12-14 (issue #224, card d1966d5d81a2).** Built: a checkout's graph started from
-the repository's saved graph (*SeedGraph*, *CheckoutMove*, `GraphReads.open_saved`). Still to build: the session's three
-areas in place of its roots, set when it opens and confirmed with the person.
+**Status: decided by the person on 2026-12-14 (issue #224, card d1966d5d81a2); §1 changed on 2026-12-15 (card
+23b4b00b0916).** Built: a new checkout's first check starts from what the main clone's main session's checks found
+(`WholeCheck.starts_from_findings_of`). Still to build: the session's three areas in place of its roots, set when it opens
+and confirmed with the person.
 
 ## The problem
 
@@ -37,16 +38,20 @@ but it starts from the repository's saved graph (the main clone's main session's
   a project's worktree is read whole once, saying why.
 
 **Kept for the whole checks, 2026-12-15 (card 300fb6bcbc31).** A session's graph now opens by names and saves nothing, so
-it starts from no other. The graph its whole checks read beside it (*WholeCheck*) is saved, and the first one of a new
-ticket worktree or session starts from the one the main clone's main session saved
-(`SessionGraph._start_whole_check_of`, `WholeCheck.starts_from`). So *SeedGraph* and `GraphReads.open_saved` stay when the
-graph's worker code is deleted: without them each new worktree's first validate reads the whole repository again, about
-four minutes here. A file that differs from the other checkout's in its line endings alone, as git writes them in a new
-worktree on Windows, counts as the same (`FileKey.moved_to`): 1,600 files of this repository did, which had the whole read
-again all the same.
+it starts from no other. The graph its whole checks read beside it (*WholeCheck*) was then saved, and the first one of a
+new ticket worktree started from the one the main clone's main session saved, read whole otherwise.
 
-Measured on a scratch worktree of this repository (in one process, throwaway `CDD_HOME`): opening from the seed and
-saving it took 6.2 s, against a whole read of the repository.
+**Changed the same day: the checks read by names, and start from what the main clone's checks found (card
+23b4b00b0916).** The person, 2026-12-15: "why the f would i read every file", "kill all these multiple routes". The whole
+check's graph now opens by names too, and a check reads only the files whose kept findings no longer stand, with what they
+use and what uses them; every other file is reported from the findings the checks keep (*KeptFindings*,
+`whole-check/found.jsonl`). So there is no whole graph to start from, and *SeedGraph*, *CheckoutMove*, *MovedRecords*,
+`FileKey.moved_to` and the seed in `GraphReads.open_saved` are deleted. A new ticket worktree or session whose checks have
+kept nothing copies the main clone's main session's `found.jsonl` (`SessionGraph._start_whole_check_of`,
+`WholeCheck.starts_from_findings_of`): a file whose findings there stand in this checkout, by its content, is reported from
+them unread, so its first check of the repository reads only the files that differ. A file that differs from the main
+clone's in its line endings alone is read again: `FileKey.moved_to` counted those as the same, for the 1,600 files of this
+repository git wrote with other endings in a new worktree, and nothing does now.
 
 ### 2. A session is a filter of the graph, by three areas, in place of its roots
 

@@ -371,7 +371,7 @@ class RenderStamps:
 
     def saved(self, project: Path) -> SavedStamps | None:
         """What a save of the graph loaded from project keeps of these stamps: none when the graph stamped no file and
-        restored none, as a kept worker's graph, so the save keeps those its file holds; else every stamp, whole once the
+        restored none, as a graph built in this process, so the save keeps those its file holds; else every stamp, whole once the
         saved graph's stamps are restored, and before that only those stamped here, which the save puts over the file's
         (*SavedStamps*), so a render before the saved graph is read drops no other drawing's stamp (card 24d58cf0409a)."""
         with self._guard:

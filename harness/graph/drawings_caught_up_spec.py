@@ -265,9 +265,12 @@ with description("a story map's drawings behind on several changes"):
             drawn()
             switched(True)
             with _Draws() as self.draws:
-                self.shop.call("graph.synch")
+                self.synched = self.shop.call("graph.synch")
                 drawn()
             self.map, self.slice = self.shop.text(DRAWIO), self.shop.text(_SLICE_DRAWING)
+
+        with it("should answer the drawings it drew"):
+            expect(sorted(self.synched["files_written"])).to(equal(sorted([DRAWIO, _SLICE_DRAWING])))
 
         with it("should show the map as it stands"):
             expect([words in self.map for words in ("Put Book In Cart", "Send Gift Card", "Add Book To Cart")]).to(equal([True, True, False]))

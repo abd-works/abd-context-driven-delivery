@@ -1,5 +1,5 @@
 """Spec support for what the graph costs in memory on a real-size project: a copy of this repository's files at HEAD,
-and a process's memory, this process's or another's, such as a graph's kept worker, read from the system as Task
+and a process's memory, this process's or another's, such as a server's, read from the system as Task
 Manager reads it, never by attaching to the process."""
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ class ProcessMemory:
 
 
 class ProcessTreeMemory:
-    """The most memory this process and every process it started, and they started in turn, such as the graphs' kept
+    """The most memory this process and every process it started, and they started in turn, such as a render's
     workers, held at once while a block runs: their working sets added up, sampled on a thread of its own. A heavy spec
     that warms several graphs holds it to a budget, since one run of it took 14 GB and starved the live cdd server (#227)."""
 
@@ -226,7 +226,7 @@ def _windows_parents() -> dict[int, int]:
 
 def interpreter_of(pid: int) -> int:
     """The process that runs Python for the process pid started: a venv's python.exe on Windows starts the interpreter
-    as a child of its own, so a kept worker started through it is that child; elsewhere, pid itself."""
+    as a child of its own, so a process started through it is that child; elsewhere, pid itself."""
     if sys.platform != "win32":
         return pid
     listed = subprocess.run(

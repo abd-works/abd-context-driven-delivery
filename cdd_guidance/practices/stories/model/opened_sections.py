@@ -52,6 +52,16 @@ class OpenedSections(OpenedModel["StoryMap"]):
             self._refused_off_own_lines(str(refused))
         return self._save_text(owner, self._path, section.text, lambda in_graph: in_graph.section_read_again(owner.read_path, self._practice))
 
+    def _refuse_table_under_no_heading(self, scenario: StoryNode) -> None:
+        """Refuse an edit of the examples of scenario, an outline whose table stands under no Examples heading."""
+        # The markdown section's lines import the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.section_lines import SectionLines, SectionLinesRefused
+
+        try:
+            SectionLines(self._text_of(self._path), self._line_headed(scenario)).refuse_table_under_no_heading()
+        except SectionLinesRefused as refused:
+            self._refused_off_own_lines(str(refused))
+
     def naming_column(self, story: Story, example: str) -> str:
         """The column of story's own Examples table whose cell names example, one its scenarios share; empty when none
         does."""
@@ -116,17 +126,6 @@ class OpenedSections(OpenedModel["StoryMap"]):
     def parts_linking(self, path: str) -> list[StoryNode]:
         """Each step whose words link the example at path, and each example a cell of which does, as the knowledge graph
         holds them now, on the map of the scenarios file that writes it."""
-        # The story map's module, which this links the examples of, imports this one.
-        from cdd_guidance.practices.stories.model.example_links import ExampleLinks
-
-        linking = ExampleLinks(self._practice.reading.story_tree).linking({path}).get(path, [])
-        root = Path(self._practice.reading.in_graph.source_root)
-        shown = {file: type(self)(root / file, self._session).shown() for file in dict.fromkeys(node.source.file for node in linking)}
-        return [shown[node.source.file].part_with(node.path) for node in linking]
-
-    def parts_linking(self, path: str) -> list[StoryNode]:
-        """Each step whose words link the example at path, and each example a cell of which does, as the knowledge graph
-        holds them now, on the map of the scenarios file that writes it."""
         # The examples' links import the recording of a story test, whose module imports this one.
         from cdd_guidance.practices.stories.model.example_links import ExampleLinks
 
@@ -135,26 +134,15 @@ class OpenedSections(OpenedModel["StoryMap"]):
         shown = {file: type(self)(root / file, self._session).shown() for file in dict.fromkeys(node.source.file for node in linking)}
         return [shown[node.source.file].part_with(node.path) for node in linking]
 
+    def node_in_graph(self, part: StoryNode) -> Node:
+        """The knowledge graph's node of part, the one read from this file before one read from another."""
+        return next(iter([*self._nodes_read_here(part), *self._graph_nodes(part)]))
+
     def example_at(self, path: str) -> Node | None:
         """The example the knowledge graph holds at path, once it has read the files behind it; none when it holds none."""
         self._session.graph.reads.open_path(self._practice.key, path)
         node = self._practice.reading.in_graph.node_at_path(path)
         return node if node is not None and node.type == "Example" else None
-
-    def target_of(self, path: str) -> str:
-        """What a link in this file names the class at path by: the model document that writes it, from this file's folder,
-        and the anchor of its heading there; path itself when it is written so, as a link to a class no model writes any
-        more is. Refused when no model document writes a class at path."""
-        if ".md#" in path:
-            return path
-        reading = self._practice.reading
-        models = [model for model in (reading.domain_model, reading.object_model) if model is not None]
-        node = next((node for model in models for node in model.in_graph.nodes_at_path(path) if node.source is not None and node.source.file.endswith(".md")), None)
-        if node is None:
-            self._refused_off_own_lines(f"no model document writes a class at {path}")
-        document = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve()
-        section = next(each for each in MarkdownText(self._text_of(document)).sections() if each.start_line == node.source.start_line)
-        return f"{Path(os.path.relpath(document, self._path.parent)).as_posix()}#{section.anchor}"
 
     def _holding_of(self, story: StoryNode) -> OpenedStoryMap:
         """The scenarios file that holds story: this one, or the one the map names for it; refused when none does."""
@@ -271,7 +259,7 @@ class OpenedSections(OpenedModel["StoryMap"]):
 
     def _taken_from(self, path: Path, taken: list[tuple]) -> str:
         """Each of taken, a line number and the line an edit took out of path, as the edit's answer says it."""
-        return f"{self._session.paths.from_project(path)}: {'; '.join(f'line {number}, `{line.strip()}`' for number, line in taken)}" if taken else ""
+        return f"{self._session.paths.named_by_tools(path)}: {'; '.join(f'line {number}, `{line.strip()}`' for number, line in taken)}" if taken else ""
 
     def _increment_nodes(self, increment: StoryNode) -> list[Node]:
         """The knowledge graph's node of increment read from the thin slice beside the file; none when it keeps none."""

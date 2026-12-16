@@ -43,7 +43,7 @@ with description("a UX map whose stories' scenarios files are not read yet") as 
 
     with context("with a screen linked to a scenario of one of them"):
         with before.all:
-            linked = {**shop.at(shop.DETAILS), "relation": "showsScenarios", "target": f"{shop.BROWSE}/sort-the-books"}
+            linked = {**shop.at(shop.DETAILS), "relation": "shows_scenarios", "target": f"{shop.BROWSE}/sort-the-books"}
             self.refused = ShopProject(beside={}).call_from_chat("screen.link", linked)
 
         with it("should find the scenario"):
@@ -55,7 +55,7 @@ with description("a button of a UX map kept as the knowledge graph's slice, on a
         written = UxGraphSlice(shop.graph_read_from(shop.FILES)).text_of("ux.json")
         graph = shop.graph_read_from({**shop.FILES, shop.MAP_FILE: written})
         sort = graph.practices.named("ux").reading.in_graph.node_at_path(f"{shop.BOOKS}/sort")
-        self.shown = [edge.child.name for kind in ("shows", "showsScenarios") for edge in graph.edges.from_parent(kind, sort)]
+        self.shown = [edge.child.name for kind in ("shows", "shows_scenarios") for edge in graph.edges.from_parent(kind, sort)]
 
     with it("should still show none once the slice is read"):
         expect(self.shown).to(be_empty)

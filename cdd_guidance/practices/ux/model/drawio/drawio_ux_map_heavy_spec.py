@@ -146,7 +146,7 @@ _UPDATE_RANK = "[Update Ability Rank](#play/update-ability-rank)"
 
 
 def served_by(node) -> tuple[list[str], list[str]]:
-    return (node.story_keys, node.scenario_keys)
+    return (node.shows, node.shows_scenarios)
 
 
 def controls_of(ux_map: DrawioUxMap, screen: str, region: str) -> list[tuple[str, str]]:
@@ -195,7 +195,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect(self.parsed.find_screen("Character Sheet").regions[0].graph).to(be(graph))
 
         with it("should read back the stories the drawing shows under the screen"):
-            expect(self.parsed.find_screen("Character Sheet").story_keys).to(equal([_UPDATE_RANK]))
+            expect(self.parsed.find_screen("Character Sheet").shows).to(equal([_UPDATE_RANK]))
 
         with it("should read back the domain terms the drawing shows under the screen"):
             expect(self.parsed.find_screen("Character Sheet").domain_terms).to(equal(["Character"]))
@@ -281,7 +281,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect([control.label for control in self.controls]).to(equal(["Card number", "Pay"]))
 
         with it("should read back the story the Story Demo control serves"):
-            expect(self.controls[1].story_keys).to(equal([_PAY_FOR_ORDER]))
+            expect(self.controls[1].shows).to(equal([_PAY_FOR_ORDER]))
 
     with context("with content types and nav components, that is read back"):
         with before.all:

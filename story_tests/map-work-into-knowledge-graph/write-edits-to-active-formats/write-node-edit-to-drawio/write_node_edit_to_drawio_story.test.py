@@ -22,7 +22,8 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
-from harness.markdown.format import Format  # noqa: E402
+from harness.guidance.kept_document import KeptDocument  # noqa: E402
+from harness.markdown.format import Format, SourceDocument  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
@@ -57,6 +58,7 @@ DOMAIN_MODEL_DRAWING = ".context/domain-model.drawio"
 BOUNDED_CONTEXT_MAP_DRAWING = ".context/bounded-context-map.drawio"
 UX_MAP_DRAWING = "ux/ux.drawio"
 # Where a domain model's drawing names the aggregate Order or a card drawn inside it: a cell's id, or an arrow's end.
+ADD_BOOK = "sell-books/fill-cart/add-book"
 ORDER_DRAWN = re.compile(r'(?<![\w-])(?:id|source|target)="(?:aggregate-ordering-custom-order"|ordering-custom-order--)')
 
 
@@ -110,6 +112,12 @@ class DrawioProject:
     def written(self) -> str:
         return (self.root / self.drawing).read_text(encoding="utf-8")
 
+    def documented(self, drawing: str) -> str:
+        """drawing keeping as its document the model file as it holds it now, as every edit's draw keeps it (card
+        76b4ee2bb43f)."""
+        now = SourceDocument(Format.from_extension(Path(self._file).suffix), (self.root / self._file).read_text(encoding="utf-8"))
+        return KeptDocument(Format("drawio")).with_document(drawing, now)
+
     @property
     def drawio_passed(self) -> int:
         return ToolCall({}, self.root).session.graph.changes.lowest_position_of("drawio")
@@ -161,6 +169,17 @@ def without_cells(drawing: str, *cell_ids: str) -> str:
     for cell_id in cell_ids:
         drawing = re.sub(rf'[ \t]*<(mxCell|UserObject)\b[^>]*?\bid="{re.escape(cell_id)}"(?:[^>]*?/>|[^>]*>.*?</\1>)[ \t]*\n?', "", drawing, count=1, flags=re.DOTALL)
     return drawing
+
+
+def story_drawn(drawing: str, name: str):
+    """The story called name as the Stories drawio format reads drawing back."""
+    read = Stories().formats.adapter_class("drawio")().parse(drawing)
+    return next(story for story in read.descendants.stories() if story.name == name)
+
+
+def cells_but(drawing: str, path: str) -> list[str]:
+    """What drawing writes for each of its cells but those drawn for the node at path or a node under it."""
+    return [cell for cell in cells_in(drawing) if not re.search(rf'\bid="{re.escape(path)}(?:/[^"]*)?"', cell)]
 
 
 def drawn_by(practice: type, text: str, written_in: str = "markdown") -> str:
@@ -347,8 +366,8 @@ with story("Write Node Edit To Drawio"):
             #   graph) -> PersistentNode.write_in("drawio", change) -> RemovalWritten.written_in -> DrawnAgain.taken_out
             #   -> ChangeLog.passed("drawio")
             self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
-        with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):
-            expect(self.project.written).to(equal(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))
+        with then("`harness/graph/.context/change-log-persistence-model.drawio` no longer draws the class NodeChange, nor anything drawn inside it or joining it, and keeps the model document as the file holds it now, every other line as it was"):
+            expect(self.project.written).to(equal(self.project.documented(without_cells(self.project.drawn, "change-log-persistence-model--nodechange"))))
         with and_("the drawio format has passed the removal in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -381,6 +400,36 @@ with story("Write Node Edit To Drawio"):
         with and_("the drawio format has passed the stereotype in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
+    with scenario("Each practice writes a fact of its node on its node's cell in its drawio file | Stories | kind system | story Add Book | .context/story-map.drawio"):
+        with given("the drawio format is active for the Stories practice"):
+            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, STORY_MAP_TEXT), "stories", "story_map").rendered()
+        with when("the Agent marks the story Add Book with the kind system through its node tool"):
+            # Agent -> story.change_kind -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> StoryNode.lines_written_in (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
+            #   -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("story.change_kind", file=STORY_MAP, read_path=ADD_BOOK, kind="system")
+        with then("the cell of the story Add Book in .context/story-map.drawio shows the kind system"):
+            expect(story_drawn(self.project.written, "Add Book").story_type.value).to(equal("system"))
+        with and_("every other cell is as it was"):
+            expect(cells_but(self.project.written, ADD_BOOK)).to(equal(cells_but(self.project.drawn, ADD_BOOK)))
+        with and_("the drawio format has passed the kind in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes a fact of its node on its node's cell in its drawio file | Stories | actor Clerk | story Add Book | .context/story-map.drawio"):
+        with given("the drawio format is active for the Stories practice"):
+            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, STORY_MAP_TEXT), "stories", "story_map").rendered()
+        with when("the Agent marks the story Add Book with the actor Clerk through its node tool"):
+            # Agent -> story.change_actor -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> StoryNode.lines_written_in (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
+            #   -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("story.change_actor", file=STORY_MAP, read_path=ADD_BOOK, actor="Clerk")
+        with then("the cell of the story Add Book in .context/story-map.drawio shows the actor Clerk"):
+            expect(story_drawn(self.project.written, "Add Book").actor).to(equal("Clerk"))
+        with and_("every other cell is as it was"):
+            expect(cells_but(self.project.written, ADD_BOOK)).to(equal(cells_but(self.project.drawn, ADD_BOOK)))
+        with and_("the drawio format has passed the actor in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
     with scenario("A removal the drawing missed is taken off it by a later synch, the node already off the graph | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is switched off for the Clean Engineering practice's model"):
             self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model").rendered()
@@ -395,8 +444,8 @@ with story("Write Node Edit To Drawio"):
             #   -> ChangeLog.wrote("drawio")
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": True})
             self.project.call_from_chat("graph.synch")
-        with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):
-            expect(self.project.written).to(equal(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))
+        with then("`harness/graph/.context/change-log-persistence-model.drawio` no longer draws the class NodeChange and keeps the model document as the file holds it now, every other line as it was"):
+            expect(self.project.written).to(equal(self.project.documented(without_cells(self.project.drawn, "change-log-persistence-model--nodechange"))))
         with and_("the drawio format has passed the removal in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
@@ -407,11 +456,11 @@ with story("Write Node Edit To Drawio"):
             # Agent -> aggregate.remove -> PersistentNode.removed (DrawnBefore of the drawing's ids, before it leaves the
             #   graph) -> PersistentNode.write_in("drawio") -> RemovalWritten.written_in -> DrawnAgain.taken_out
             self.project.call_from_chat("aggregate.remove", file=DOMAIN_MODEL, read_path="ordering/order")
-        with then(".context/domain-model.drawio no longer draws the aggregate Order, nor the cards of its classes, nor an arrow that joins one"):
+        with then("`.context/domain-model.drawio` no longer draws the aggregate Order, nor anything drawn inside it or joining it, and keeps the model document as the file holds it now, every other line as it was"):
             expect(ORDER_DRAWN.findall(self.project.written)).to(be_empty)
         with and_("every other line of .context/domain-model.drawio is as it was"):
             taken = [cell for cell in re.findall(r'id="([^"]+)"', self.project.drawn) if cell == "aggregate-ordering-custom-order" or cell.startswith("ordering-custom-order--") or ORDER_DRAWN.search(cell_of(self.project.drawn, cell))]
-            expect(self.project.written).to(equal(without_cells(self.project.drawn, *taken)))
+            expect(self.project.written).to(equal(self.project.documented(without_cells(self.project.drawn, *taken))))
         with and_("the drawio format has passed the removal in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 

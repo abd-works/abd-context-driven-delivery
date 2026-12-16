@@ -47,11 +47,14 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 + Graph(practices: Iterable[PracticeGuidance] | None = None)
 ------
 + waiting: FilesWaiting
++ << composition >> file_texts: FileTexts
++ << composition >> render_stamps: RenderStamps
 + synch_turn(): Iterator
 + text_read(path: Path): str | None
 + refresh(paths: list[str], call: ToolCall | None = None): GraphLoaded
 	// one build for each file, its text read and its nodes replaced in one hold of the graph, let go between files while a call waits
 	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).text_of(path)
++ load_practice_roots(call: ToolCall | None = None): GraphLoaded
 
 // Keeping Changes
 + << composition >> changes: ChangeLog
@@ -152,6 +155,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 + WrittenLinks(relation: str, fact: str, back: str = "")
 ------
++ are_told_by_words: bool
+	// whether a node may write several links to one node, told apart by what they say, as a class card's arrows are
 ----
 + leads_to_one(node: Node): bool
 + held_by(node: PersistentNode): list[str]
@@ -163,6 +168,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + named_by(node: PersistentNode, written: str): str
 	// the path of the link written names
 + target_of(node: PersistentNode, path: str): Node | None
++ held_named(node: PersistentNode, written: str): list[str]
+	// the links node writes that a caller's link names
 + text_of(target: Node): str
 	// the link a path given alone is written as
 + refused(node: PersistentNode, path: str): str
@@ -175,7 +182,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 ## LinkEdit
 
-*LinkEdit* is one link of a node added, taken out, or put in another's place. Every practice's link tools check an edit here, before any line is written. It refuses a relation the node's kind does not write (*RelationNotEditable*), saying which tool edits it or why none does, and one the schema gives the node's type no link of, saying which it gives it; a link to take out that the node does not have (*LinkNotHeld*); the last link of a relation the schema requires of the node (*LinkRequired*), with the relink call that leads it to another node; and a link to put in that the relation cannot hold (*LinkNotWritable*): one that leads where the relation cannot, or a second one where the schema lets the relation lead to one node, refused with the relink call that puts it in the first one's place. A relation the schema writes optional (`name?:`) may lose its last link.
+*LinkEdit* is one link of a node added, taken out, or put in another's place. Every practice's link tools check an edit here, before any line is written. It refuses a relation the node's kind does not write (*RelationNotEditable*), saying which tool edits it or why none does, and one the schema gives the node's type no link of, saying which it gives it; a link to take out that the node does not have (*LinkNotHeld*), or one of several to the same node that the call names by that node alone (*SeveralLinksHeld*), naming each; the last link of a relation the schema requires of the node (*LinkRequired*), with the relink call that leads it to another node; and a link to put in that the relation cannot hold (*LinkNotWritable*): one that leads where the relation cannot, or a second one where the schema lets the relation lead to one node, refused with the relink call that puts it in the first one's place. A relation the schema writes optional (`name?:`) may lose its last link.
 
 + LinkEdit(node: PersistentNode, relation: str, taken_out: str, put_in: str)
 ------
@@ -246,10 +253,10 @@ The NodeChange replays itself by finding its node on a graph and asking it to ma
 + from_line(line: str): NodeChange
 	// a line that does not parse is refused with the log file and the position before it, never skipped
 + replay_on(graph: Graph): PersistentNode
-	-> [Graph](graph-populate-model.md#graph).node(node_path)
+	-> [Graph](change-log-persistence-model.md#graph).node(node_path)
 	-> [PersistentNode](change-log-persistence-model.md#persistentnode--modelnode).replay(change)
 + write_on(graph: Graph, format: str): None
-	-> [Graph](graph-populate-model.md#graph).node(node_path)
+	-> [Graph](change-log-persistence-model.md#graph).node(node_path)
 	-> [PersistentNode](change-log-persistence-model.md#persistentnode--modelnode).write_in(format, change)
 
 ## ChangeLog

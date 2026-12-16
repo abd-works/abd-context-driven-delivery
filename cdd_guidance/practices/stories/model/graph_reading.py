@@ -14,6 +14,7 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
+from harness.graph.names_in_text import NameInText
 from harness.graph.practice_reading import PracticeReading, files_read_under
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
@@ -42,11 +43,12 @@ from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
 from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
-from cdd_guidance.practices.stories.model.story_folder import StoryFolder
+from cdd_guidance.practices.stories.model.story_files_behind import StoryFilesBehind
+from cdd_guidance.practices.stories.model.story_tests_off_the_map import StoryTestsOffTheMap, story_names_in
 from cdd_guidance.practices.stories.model.story_part_files import MAP_TYPES, files_read_from
 from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
-from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
+from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks, documents_linked_in
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, may_hold_scenarios
@@ -95,8 +97,6 @@ class StoriesReading(PracticeReading):
     Example."""
 
     reads_after = (CleanEngineering, Ddd)
-    # The story editor, the board and the design canvas read the story map, so a whole read reads it first.
-    read_first = True
     # Read again only because Clean Engineering or DDD was, it links again only the steps and examples that reached a
     # node that came or went (*RelinkedSteps*), and reads of the rest only which nodes they hold and the class that owns
     # each operation a realization names.
@@ -455,6 +455,8 @@ class StoriesReading(PracticeReading):
         nearest = files.nearest()
         return sorted(found | ({nearest} if nearest is not None else set()))
 
+    types_held_by_name = ("Epic", "SubEpic", "Story", "Increment")
+
     def files_of_names(self) -> list[Path]:
         """The nearest story map with the thin slices beside it, which name every epic, story and increment; for a
         project with none, every story file, whose folders and names are its map."""
@@ -465,18 +467,31 @@ class StoriesReading(PracticeReading):
 
     types_viewed_whole = ("Story",)
 
+    def files_linked_in(self, files: Iterable[Path]) -> list[Path]:
+        """The model documents the terms of each scenarios file among files link (``documents_linked_in``)."""
+        return list(dict.fromkeys(document for file in files if file.suffix == ".md" for document in documents_linked_in(file)))
+
     def files_behind(self, node: Node) -> list[Path]:
-        """A story's scenarios files and story tests, which sit in the folder of the epics above it (``StoryFolder``), or
+        """A story's scenarios files and story tests, which sit in the folder of the epics above it (*StoryFilesBehind*), or
         still in that of the paths the story held before a rename or a move the change log keeps, which leaves its files
         where they are (``ChangeLog.former_paths``); any other node's are the file it was read from."""
         if node.type != "Story":
             return super().files_behind(node)
-        story_files = self._story_files()
-        held = (node.path, *self.graph.changes.former_paths(self.practice.key, node.path))
-        found = dict.fromkeys(path for each in held for path in StoryFolder(self._map_folder(node), each).files())
-        return [path for path in found if self._reads_as_a_story_file(path, story_files)]
+        return StoryFilesBehind(self).of(node)
 
-    def _map_folder(self, story: Node) -> Path:
+    def files_viewed(self, node: Node, looked_up: dict | None = None) -> list[Path]:
+        """On a graph opened by names, an epic or sub-epic viewed reads too the story tests under its folder that hold a
+        story the map has none of (*StoryTestsOffTheMap*), which show nowhere else until something reads them."""
+        viewed = super().files_viewed(node, looked_up)
+        if node.type not in ("Epic", "SubEpic") or not self.graph.reads.opened_by_names:
+            return viewed
+        return [*viewed, *StoryTestsOffTheMap(self).of(node)]
+
+    def names_found_in(self, file: Path, text: str) -> list[NameInText]:
+        """The stories a story test in code names (``story_names_in``)."""
+        return story_names_in(self._story_files().reader_of(file), file, text)
+
+    def map_folder(self, story: Node) -> Path:
         """The folder of the story map story was read from, whose ``story_tests`` sits in it or beside it, such as a
         module's own; the practice's folder for a story no map writes."""
         file = story.source.file if story.source is not None else ""
@@ -495,17 +510,11 @@ class StoriesReading(PracticeReading):
         """What ``GraphReads.files_toward`` answers for each of paths together, each file once: every node on the way to
         one of them is asked for its files once, since what a node of the map holds is the same whatever lies below it.
         A screen links its stories and every scenario of them, so one edit of it listed the same story's folder again for
-        each scenario, 318 paths under 80 stories (card 33c0429ed024)."""
+        each scenario, 318 paths under 80 stories, and each story of a folder listed it again (card 33c0429ed024)."""
         ends = dict.fromkeys("/".join(parts[:end]) for path in paths for parts in [path.split("/")] for end in range(1, len(parts) + 1))
         nodes = {node.node_id: node for end in ends for node in self.in_graph.nodes_at_path(end)}
-        return list(dict.fromkeys(file for node in nodes.values() for file in self.files_behind(node)))
-
-    def _reads_as_a_story_file(self, path: Path, story_files) -> bool:
-        """Whether Stories reads the file at path as a scenarios file or a story test, story_files telling the code
-        formats it reads."""
-        if path.name.endswith(STORY_FILE_SUFFIXES) or may_hold_scenarios(path):
-            return True
-        return any(reader.is_story_file(path.as_posix()) for reader in story_files.code_readers)
+        behind = StoryFilesBehind(self)
+        return list(dict.fromkeys(file for node in nodes.values() for file in (behind.of(node) if node.type == "Story" else self.files_behind(node))))
 
     def read_names(self) -> None:
         """Record the story map alone, none of the scenarios files or story tests its stories are written in; a project

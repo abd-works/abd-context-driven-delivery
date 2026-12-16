@@ -73,17 +73,12 @@ class CardHeadings:
 
     ## the links that follow a heading
 
-    def followed(self, reworded: dict[Path, dict[int, str]], written: dict[Path, list[str]], called: "Called") -> dict[Path, list[str]]:
+    def followed(self, reworded: dict[Path, dict[int, str]], written: dict[Path, list[str]], called: "Called | None") -> dict[Path, list[str]]:
         """The lines of each document that links to one of the headings reworded gives other words, by document and line,
         each such link leading to the heading as it now reads, and one whose words are the class's old name alone, in
-        prose as on a card, called its new one; written are the lines of the documents the edit wrote already, which a
+        prose as on a card, called its new one, when it has one; written are the lines of the documents the edit wrote already, which a
         link's line is taken from."""
-        anchors = {}
-        for document, lines in reworded.items():
-            reads = [lines.get(at, text) for at, text in enumerate(self._references.document_lines(document), 1)]
-            now = {line: anchor for anchor, line in _anchors(reads).items()}
-            # Another heading of the same words is numbered by its place among them, so its anchor may change too.
-            anchors |= {(document, line): now[line] for anchor, line in self._anchors_of(document).items() if now.get(line, anchor) != anchor}
+        anchors = {at: anchor for document, lines in reworded.items() for at, anchor in self._anchors_changed(document, lines)}
         if not anchors:
             return {}
         reworded_anchors = sorted({re.escape(old) for document in reworded for old, line in self._anchors_of(document).items() if (document, line) in anchors})
@@ -96,12 +91,35 @@ class CardHeadings:
                 changed[document] = now
         return changed
 
-    def _leading(self, document: Path, line: str, anchors: dict[tuple[Path, int], str], called: "Called") -> str:
+    def _anchors_changed(self, document: Path, lines: dict[int, str]) -> Iterator[tuple[tuple[Path, int], str]]:
+        """Each heading of document that has another anchor once lines are written over its own, with that anchor:
+        another heading of the same words is numbered by its place among them, so it may change too."""
+        reads = [lines.get(at, text) for at, text in enumerate(self._references.document_lines(document), 1)]
+        now = {line: anchor for anchor, line in _anchors(reads).items()}
+        for anchor, line in self._anchors_of(document).items():
+            if now.get(line, anchor) != anchor:
+                yield (document, line), now[line]
+
+    def led_to_again(self, document: Path, at: int, was: str) -> list[str]:
+        """Have each link to the heading at line at of document, which an edit just wrote over was, lead to it as it now
+        reads; each document written, by its path from the project."""
+        now = self._references.document_lines(document)[at - 1]
+        if now == was:
+            return []
+        self.read_as(document, at, was)
+        written = self.followed({document: {at: now}}, {}, None)
+        for each, lines in written.items():
+            # Read again first when another hand changed it, which leaves its links where they stand on their lines.
+            self._references.lines_now(each)
+            self._references.texts.write(each, lines)
+        return [self._references.relative(each) for each in written]
+
+    def _leading(self, document: Path, line: str, anchors: dict[tuple[Path, int], str], called: "Called | None") -> str:
         for link in reversed(list(self.links_in(document, line))):
             if link.leads_to in anchors:
                 start, end = link.anchor_at
                 line = f"{line[:start]}{anchors[link.leads_to]}{line[end:]}"
-            if link.leads_to == called.heading and link.words.strip("`*") == called.old:
+            if called is not None and link.leads_to == called.heading and link.words.strip("`*") == called.old:
                 start, end = link.words_at
                 line = f"{line[:start]}{link.words.replace(called.old, called.new)}{line[end:]}"
         return line

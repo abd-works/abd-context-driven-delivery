@@ -35,7 +35,7 @@
       "description": "The guidance page: the guidance panel across the top and the panes below it, each pane a view the Person turns on or off, widens, stacks or moves. It is the one page of the product, so every story's scenarios move this page through its states: which panes are on is a state of the page, never another screen.",
       "chrome_of": null,
       "inactive_tabs": [],
-      "story_keys": [
+      "shows": [
         "[Show Guidance Panel Across The Top](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top)",
         "[Show Panes Left To Right](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right)",
         "[Resize Pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/resize-pane)",
@@ -141,7 +141,7 @@
         "[Open Queued Cards Of Node In Right Panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel)",
         "[See Queue Stage Counts On Node](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node)"
       ],
-      "scenario_keys": [
+      "shows_scenarios": [
         "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane)",
         "[Show Guidance Panel Across The Top \u203a Keep the panel when every pane is off](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off)",
         "[Show Panes Left To Right \u203a Lay out the panes that are on in their order](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-panes-left-to-right/lay-out-the-panes-that-are-on-in-their-order)",
@@ -389,8 +389,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             },
             {
@@ -401,8 +401,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             }
           ]
@@ -442,8 +442,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             },
             {
@@ -454,8 +454,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             }
           ]
@@ -481,8 +481,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             },
             {
@@ -493,8 +493,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             }
           ]
@@ -513,8 +513,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             }
           ]
@@ -540,8 +540,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             },
             {
@@ -552,8 +552,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             },
             {
@@ -564,8 +564,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             },
             {
@@ -576,8 +576,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             },
             {
@@ -588,8 +588,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             }
           ]
@@ -608,8 +608,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             },
             {
@@ -620,8 +620,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             },
             {
@@ -632,8 +632,8 @@
               "bound_field": "",
               "bound_property": "",
               "states": [],
-              "story_keys": [],
-              "scenario_keys": [],
+              "shows": [],
+              "shows_scenarios": [],
               "interactions": []
             }
           ]

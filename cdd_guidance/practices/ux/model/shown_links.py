@@ -1,5 +1,5 @@
 """ShownLinks. The relations a screen or a control shows what it serves by, as every format writes them: each story
-(``shows``), each scenario (``showsScenarios``) and, in a map kept as the knowledge graph's slice, each step of its
+(``shows``), each scenario (``shows_scenarios``) and, in a map kept as the knowledge graph's slice, each step of its
 interactions' pairs it shows itself (``showsSteps``). The base node's one set of link edits writes them
 (``PersistentNode.linked``), with what each relation adds."""
 
@@ -78,7 +78,7 @@ class ShownStepLinks(WrittenLinks):
         return ShownSteps(node._graph_node)
 
 
-SERVED_LINKS = (ServedLinks("Story", "shows", "story_keys"), ServedLinks("Scenario", "showsScenarios", "scenario_keys"))
+SERVED_LINKS = (ServedLinks("Story", "shows", "shows"), ServedLinks("Scenario", "shows_scenarios", "shows_scenarios"))
 """The stories and the scenarios a screen or a control serves, as every format writes them."""
 SERVING_TYPES = ("Screen", "Control", "StoryDemoControl")
 """The node types that serve stories: a screen, and each kind of control on it."""
@@ -86,7 +86,7 @@ SHOWN_LINKS: dict[str, WrittenLinks] = {links.relation: links for links in (*SER
 """Each relation a screen or a control shows something by, with how its links are written."""
 
 SHOWN_LINK_DETAILS = {
-    "link": "``shows`` leads to a story, ``showsScenarios`` to a scenario and ``showsSteps`` to a step, and the story or scenario records "
+    "link": "``shows`` leads to a story, ``shows_scenarios`` to a scenario and ``showsSteps`` to a step, and the story or scenario records "
             "shownOn it. A step, such as shop/browse-books/pick-a-book/step-3, is shown only once an interaction of it, or of a control on "
             "it, carries the step out, and only in a map kept as the knowledge graph's slice: a nested map refuses it, and a drawing, a "
             "board or a mockup's page leaves it out. Send several in one graph.batch.",

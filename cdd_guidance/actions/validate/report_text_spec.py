@@ -135,8 +135,8 @@ with description("a validation report"):
             with it("should not mark a violation inside the paths given"):
                 expect(self.report).to(contain("takes 4 parameters.\n"))
 
-        # The lead on 300fb6bcbc31: when changed files are left for after the answer, the answer says so in one plain line.
-        with context("with changed files left to be read after it"):
+        # The lead on 300fb6bcbc31: when changed files are left out of the check, the answer says so in one plain line.
+        with context("with changed files it did not read"):
             with before.each:
                 session = Sessions(self.root).named("main")
                 session.workpath = self.root
@@ -146,7 +146,7 @@ with description("a validation report"):
                 self.report = ReportText([], checked).for_saving()
 
             with it("should say how many, so nobody reads it as a check of everything"):
-                expect(self.report).to(contain("**Not a check of everything:** 3 other files changed and are read after this answer."))
+                expect(self.report).to(contain("**Not a check of everything:** 3 files were not read, so the rules that compare files did not see them."))
 
         # The answer to a validate of a whole repository's code named 7,300 hits in 2.4 million characters, more than a
         # chat holds: the judge is answered the counts and the first hits in full, and the saved report keeps every one.

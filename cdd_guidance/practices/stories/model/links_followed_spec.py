@@ -70,14 +70,14 @@ class LinkedProject:
         self.write(SCENARIOS_FILE, SCENARIOS)
         self.write(UX_FILE, json.dumps({"name": "shop", "screens": [{
             "type": "Screen", "name": "Book list", "slug": "book-list", "regions": [],
-            "story_keys": [f"[Browse Book List](#{STORY})", f"[Find Book](#{OTHER_STORY})"],
-            "scenario_keys": [f"[Browse Book List › List every book](#{SCENARIO})"],
+            "shows": [f"[Browse Book List](#{STORY})", f"[Find Book](#{OTHER_STORY})"],
+            "shows_scenarios": [f"[Browse Book List › List every book](#{SCENARIO})"],
             "interactions": [{"type": "Interaction", "name": "open the list", "pair": {
                 "when": f"[Browse Book List › List every book › the **Customer** opens the book list](#{SCENARIO}/step-2)",
                 "thens": [f"[Browse Book List › List every book › the list shows two books](#{SCENARIO}/step-3)"]}}],
         }, {
             "type": "Screen", "name": "Shelf", "slug": "shelf", "regions": [],
-            "scenario_keys": [f"[Shelf › Every book listed](#{SCENARIO})"],
+            "shows_scenarios": [f"[Shelf › Every book listed](#{SCENARIO})"],
         }]}, indent=2))
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
@@ -120,8 +120,11 @@ class LinkedProject:
 
     @property
     def pair(self) -> dict:
-        """The path each link of the interaction's When→Then pair names, as the UX map writes it."""
-        written = json.loads((self.root / UX_FILE).read_text(encoding="utf-8"))["screens"][0]["interactions"][0]["pair"]
+        """The path each link of the interaction's When→Then pair names, as the UX map writes it; empty when it carries out
+        none."""
+        written = json.loads((self.root / UX_FILE).read_text(encoding="utf-8"))["screens"][0]["interactions"][0].get("pair")
+        if not written:
+            return {}
         path = lambda link: re.search(r"\]\(#([^)]*)\)", link).group(1)
         return {"when": path(written["when"]), "thens": [path(then) for then in written["thens"]]}
 
@@ -238,7 +241,7 @@ with description("a link from a UX map to a story map's node") as self:
             self.project.session_graph.graph.reads.open_path("stories", STORY)
             self.refreshed = []
             refresh = GraphReads.refresh
-            GraphReads.refresh = lambda reads, paths, apart, checks=True: (self.refreshed.append(paths), refresh(reads, paths, apart, checks))[1]
+            GraphReads.refresh = lambda reads, paths, checks=True: (self.refreshed.append(paths), refresh(reads, paths, checks))[1]
             try:
                 self.project.call("story.rename", file=MAP_FILE, read_path=STORY, name="List Books")
             finally:
@@ -249,7 +252,7 @@ with description("a link from a UX map to a story map's node") as self:
             expect(self.refreshed).to(equal([]))
 
         with it("should have the graph's screen name the story's new path"):
-            expect(self.project.ux_facts("Screen")[0]["story_keys"][0]).to(equal(f"[List Books](#{self.renamed})"))
+            expect(self.project.ux_facts("Screen")[0]["shows"][0]).to(equal(f"[List Books](#{self.renamed})"))
 
         with it("should have the graph's interaction name its steps at their new paths"):
             expect(self.project.ux_facts("Interaction")[0]["step_pair"]["when"]).to(equal(f"[List Books › List every book › the **Customer** opens the book list](#{self.renamed}/list-every-book/step-2)"))
@@ -314,11 +317,12 @@ with description("a link from a UX map to a story map's node") as self:
             self.project.call("story-map.show", file=SCENARIOS_FILE)
             self.project.call("step.remove", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-3")
 
-        with it("should leave the pair as it was written, since a When with no Then pairs nothing"):
-            expect(self.project.pair).to(equal({"when": f"{SCENARIO}/step-2", "thens": [f"{SCENARIO}/step-3"]}))
+        with it("should leave the interaction carrying out no pair, since a When with no Then pairs nothing"):
+            expect(self.project.pair).to(equal({}))
 
-        with it("should mark the graph's interaction broken, which interaction-carries-a-whole-pair reports"):
-            expect([bool(node.get_fact("step_pair_broken")) for node in self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")]).to(equal([True]))
+        with it("should leave the graph's interaction linked to no step"):
+            interaction = self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")[0]
+            expect([edge.kind for edge in interaction.practice.reading.in_graph.edge_index.leaving(interaction) if edge.kind in ("whenStep", "thenSteps")]).to(equal([]))
 
     with after.all:
         made = getattr(self, "made_describe", None)

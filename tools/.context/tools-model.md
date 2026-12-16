@@ -198,6 +198,8 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 	// a handoff's kept queue (handoff-{timestamp}.prompt-queue.json beside its handoff) raises SavedOverHandoffQueue and nothing is saved: session.write_handoff alone writes it
 + load_from_file(path: str): dict
 	// keeps a copy of the queue it replaces in the archive first; each card it loads comes off handed_off_cards, so the band stops no robot working it; a missing file raises SavedQueueNotFound, a file holding no queue QueueFileUnreadable
++ keep_latest(): Path | None
+	// called by item.done: saves the whole queue as latest-prompt-queue.json in the work folder of the chat's session, so a new chat on the session loads it with load_from_file, no handoff needed; none in no session, or for a queue a handoff kept
 + switch_on(): dict
 + switch_off(): dict
 + switch_sub_agent_mode_on(): dict

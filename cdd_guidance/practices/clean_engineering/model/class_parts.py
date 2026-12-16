@@ -84,7 +84,16 @@ class ClassParts:
 
     ## relationships
 
+    def holds_relationship_edit(self, arguments: dict[str, Any]) -> bool:
+        """Whether the class leaves an edit of a relationship to its card: code writes a property's relationship as a
+        comment above the field that declares it, and a property its code shows by a getter has no such field, so the
+        card alone keeps the relationship there."""
+        member = self._member(arguments["named_before"]["member"])
+        return member is None or (_is_getter(member) and not self._class.span_is_card)
+
     def _relationship_edited(self, member: "Property | Operation", operation: str, arguments: dict[str, Any]) -> None:
+        if _is_getter(member):
+            raise ClassPartNotEditable(self._class, operation, f"its code shows {member.name} by a getter, which keeps no relationship: list {member.name} on the class's card first")
         if not isinstance(member, Property):
             raise ClassPartNotEditable(self._class, operation, f"{member.name} is an operation, and a relationship is a property's")
         if (operation == "new_relationship") == bool(member.stereotype):
@@ -172,9 +181,11 @@ class ClassParts:
             if member is not None:
                 concept.group(member)
         else:
+            # The members of the first concept then stand above every other, under no line: outside no group.
+            is_first = concept is self._class.concepts[0]
             for member in list(concept.members):
                 concept.release(member)
-                member.outside_groups = True
+                member.outside_groups = not is_first
 
     def _concept_added(self, arguments: dict[str, Any]) -> None:
         """Group the members named under a new concept, and, when rest names one, every other member that serves none
@@ -191,6 +202,14 @@ class ClassParts:
                 self._class.concept_named(rest).group(member)
         if not serves_several_concepts(self._members):
             raise ClassPartNotEditable(self._class, operation, "a class writes its concepts once its members serve two: name in rest the concept the other members serve")
+
+    def takes_first_concepts(self, arguments: dict[str, Any]) -> bool:
+        """Whether the class, naming no concept yet, can write the first concepts new_concept names: it declares one of
+        the members named and another that rest then gathers. Code that sets every property named in its constructor
+        alone declares none of them, so its card alone keeps the concepts."""
+        named = [self._member(name) for name in arguments["named_before"]["members"].split(_BETWEEN_NAMES)]
+        others = [member for member in self._members if not any(member is each for each in named) and not self._class.is_constructor(member)]
+        return any(each is not None for each in named) and bool(arguments.get("rest", "").strip()) and bool(others)
 
     def _responsibility_renamed(self, old: str, new: str) -> None:
         """Name the responsibility bullet that opens with old, `- **Lines.** The Cart adds...`, new: a concept is named
@@ -275,6 +294,11 @@ class DependencyLinks(WrittenLinks):
 
     def taken(self, moved: "MovedInGraph", node: "PersistentNode", links: list[str]) -> None:
         """Nothing here: the graph reads the class's file again, which gives its node each arrow it now writes."""
+
+
+def _is_getter(member: "Property | Operation") -> bool:
+    """Whether member is a property code shows by a getter, `@property def count(self)`."""
+    return isinstance(member, Operation) and member.is_property
 
 
 def members_named(names: list[str]) -> str:

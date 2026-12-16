@@ -1,0 +1,317 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "c2ef7f7b5e30",
+      "text": "Move the scenarios of the 32 replaced stories in the stale story_tests folders into the stories that replaced them, then delete the stale folders",
+      "steps": [
+        {
+          "text": "Map each stale story to its replacement (replaced.txt), listing the ones with no replacement",
+          "state": "done"
+        },
+        {
+          "text": "Move each replaced story's scenarios verbatim into its replacement's scenarios file at the replacement story's path (114 scenarios, 19 files, commit 9659c72c6)",
+          "state": "done"
+        },
+        {
+          "text": "Split the shared story tests per home story (domain 86 and server 22 examples pass, as before) and move the stale stories' browser-tier blocks; files_app_browser.py to story_tests/",
+          "state": "done"
+        },
+        {
+          "text": "Delete the stale files and their moved code, point every link and path at the new files; browser-tier code of stories still on the map stays in review-generated-work-in-file-viewer",
+          "state": "done"
+        },
+        {
+          "text": "Validate stories-scenarios on the changed files, run the touched story tests, commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "8a1011e7fb93",
+      "text": "Story UI performance: measure opening an unchanged graph, changing, moving and deleting an element through the Playwright e2e and heavy tests, find the bottlenecks and group them before fixing any",
+      "steps": [
+        {
+          "text": "Done (Bolt): measure, #155 resolved, theme 4 warm read; #159 resolved (2d49f5567, progress 0.68 s to 0.26 s)",
+          "state": "done"
+        },
+        {
+          "text": "#157 part 1 done (f5239d629): warm read saved once quiet; swapped-out server writes unsaved graphs before os._exit. Verified live",
+          "state": "done"
+        },
+        {
+          "text": "#157 part 2: refresh of changed files after restart. Done: CodeIndex.member_declared index (call links 194 s to 78 s), CodeReach._owner map built once. In-process 71-file refresh 138 s. Left: call links, rules and TDD overlay still run over the whole code on every refresh",
+          "state": "in_progress"
+        },
+        {
+          "text": "#160 (Bolt): time story/scenario.edit_description on my own server (wt160 copy) with py-spy; fix if still slow, else comment #159 removed it; close; failure-fix.report fixed",
+          "state": "in_progress"
+        },
+        {
+          "text": "#157: comment and close, failure-fix.report fixed, tell the coordinator the dev lane can be restarted; final report",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt"
+    },
+    {
+      "id": "bab4be63da38",
+      "text": "Identity by path, with no identity marks in any practice's files. Plan: .sessions/graph-fixes/path-identity-plan.md (decided 2026-12-07).\n\n1. **Files hold names only.** Nesting gives each node its parent: a heading under its heading, a scenarios file under its epic's folder. No `<!-- id: -->` marks.\n2. **The core graph node keeps names, not paths.** Each node holds its local kebab name, unique among its siblings, and its parent through its edge. Its full identity is the slash path of names through every level, such as `place-order/choose-plan/happy-path`, worked out when asked. Two siblings of one local name are refused. All connection logic lives on the core knowledge-graph node, for every practice.\n3. **A step is named by its place**: `place-order/choose-plan/happy-path/step-2`.\n4. **An increment is a top-level node** beside the epics: `increments/maybe-later`.\n5. **A rename is a move.** Its children follow it; nothing inside the moved branch is rewritten.\n6. **References from other files carry the full path** (`ux.json` screen links, story-test comments, canvas positions, test results, comments). Rename and move tools rewrite them in the same change; a rename by hand reads as removal plus addition, and the next read names every reference left pointing at nothing.\n7. **Never match by words.** A reference resolves only by its exact path.",
+      "steps": [
+        {
+          "text": "Done (Nova): Cards 1-4, DDD, CE, BDD, UX 5a1eba372, core 36b782c60, graph b71bd7e0b, heavy specs, install",
+          "state": "done"
+        },
+        {
+          "text": "Remove Node.identity and every read of it (story_map_as_read, story_recording, checked_graph, format_alignment, saved_graph, model_node) - fab7d9588",
+          "state": "done"
+        },
+        {
+          "text": "Migrate every repo file still holding <!-- id: --> or # id: marks, then delete IdentityMark and the drop-on-read code - fab7d9588",
+          "state": "done"
+        },
+        {
+          "text": "LERN canvas runtime by path: shareStory.atPath / scenario.atPath / withStoryAtPath, no // id: - fab7d9588",
+          "state": "done"
+        },
+        {
+          "text": "Design canvas graph.js generator writes no identity (SavedNode has none); unit specs, commit --only, push; ready to serve (no cdd.restart)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Nova"
+    },
+    {
+      "id": "d18804959547",
+      "text": "A deliberate edit and load strategy for the Story UI: rules and violations are read once with the graph and never run again unless the person asks; each edit reads and writes only the exact text it changes, never whole files or the files related to them",
+      "steps": [
+        {
+          "text": "Serve dev lane from checkout",
+          "state": "done"
+        },
+        {
+          "text": "Move, remove, add, rename, describe on node lines",
+          "state": "done"
+        },
+        {
+          "text": "Increments, steps, continuations, examples on node lines",
+          "state": "done"
+        },
+        {
+          "text": "4a: rename writes its own lines in every file holding the node (map, scenarios-file heading via headings_of, thin slice) and moves its story_tests folder, with no whole save",
+          "state": "done"
+        },
+        {
+          "text": "4b-4d: first scenario, first increment and removal on node lines; edit logic onto the story nodes; delete the central save, NodeChanges and whole-file writes",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "ca068b892fb6",
+      "text": "Validate the path-identity and Story UI edit changes with Clean Engineering at the code and model fidelities, and fix what it finds",
+      "steps": [
+        {
+          "text": "Scope: the 56 production .py files graph-fixes changed since main (stories model, ddd model/reading/rules, ux canvas, harness markdown/design_canvas, space session/kanban)",
+          "state": "done"
+        },
+        {
+          "text": "Validate clean-engineering-code on those files (edited_only)",
+          "state": "done"
+        },
+        {
+          "text": "Validate clean-engineering-model on the same modules",
+          "state": "done"
+        },
+        {
+          "text": "Fix the violations in files no other robot is changing, small edits otherwise; run the specs beside each changed file",
+          "state": "done"
+        },
+        {
+          "text": "Commit --only, fetch and ancestor check, push; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "88a1408cfb86",
+      "text": "Model files are edited only through their node tools: the CDD architecture pattern covers whole node and model editing and a generated hook that refuses hand edits of a practice's model files, starting with Stories",
+      "steps": [
+        {
+          "text": "Strategy document",
+          "state": "done"
+        },
+        {
+          "text": "Stories moved and added on the story map",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios for each story, written directly in each story's scenarios file, validated, committed",
+          "state": "done"
+        },
+        {
+          "text": "Architecture pattern rules; refusal operation on PracticeGuidance with @hook(preToolUse) and MCP tool (guards story-map.md and *_story.test.md); chat-ui tool.call deny; actions list each fidelity's node tools",
+          "state": "done"
+        },
+        {
+          "text": "Stories tools completed (actor, c2ada1823), specs, install; merged to main and stable pinned (c31006753); a hand Edit of .context/story-map.md from the lead chat after /reload-plugins was refused, naming the node tools",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Issue #156: story renamed to Refactor Actions Onto Node Tools (1885bcaca); new_story and rename refuse a story test path over 210 characters from the project (c465833e8); issue closed",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "325963699ff2",
+      "text": "graph_build_heavy_spec fails 8 of 17 with \"All connection attempts failed\": the MCP server opens a new connection to the cdd server for every request and runs out of ports; reuse one connection",
+      "steps": [
+        {
+          "text": "Reproduce graph_build_heavy_spec (8 of 17 failed) and find the per-request connections: the front door opened a new connection to the server behind for every request, and the server opened one to the door to ask each chat's held project (WinError 10048)",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs in front_door_heavy_spec: 20 requests through the door reach the server on one connection; 20 held lookups reach the door on one connection (both red: 20 connections)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: KeptConnections in front_door.py, used by BackServer and LaneFrontDoor; a connection the other end closed is replaced; kept connections closed on swap",
+          "state": "done"
+        },
+        {
+          "text": "graph_build_heavy 17 pass (1 pending), front_door_heavy 15, front_door 7, chat_request 14; commit b86a3615a --only, pushed, cdd.restart, told cdd-main-desktop",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "da1c3d65a9b5",
+      "text": "Rerun the four Files app e2e specs that failed while ports ran out (explore-graph, list-all-files, open-files, switch-files) and fix what still fails",
+      "steps": [
+        {
+          "text": "Rerun the four Files app e2e specs",
+          "state": "done"
+        },
+        {
+          "text": "list-all-files: spec and scenario brought to the person's 2026-12-05 All files definition (3/3 pass)",
+          "state": "done"
+        },
+        {
+          "text": "open-files: a shown source clears the previous file's problem (files-page.ts, unit example first; 37/37 pass)",
+          "state": "done"
+        },
+        {
+          "text": "switch-files: Reopen Ticket seed links observed examples by path (24/24 pass)",
+          "state": "done"
+        },
+        {
+          "text": "Committed 271b27cbc, merged origin/main 2f145818f, files-page.spec 114 pass, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "be633d98402b",
+      "text": "Node tools write scenarios files correctly when two edits reach one file at once, and story.edit_description writes the description it answers for",
+      "steps": [
+        {
+          "text": "Logged as issue #161",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced in simultaneous_node_edits_spec.py: the second of two edits at once refused (StoryMapChangedSinceShown); story.edit_description through a scenarios file writes nowhere",
+          "state": "done"
+        },
+        {
+          "text": "Cause: the edit is made on a map shown before the other call saved; a story's description lives on the story map, but the save through its scenarios file wrote neither file",
+          "state": "done"
+        },
+        {
+          "text": "Fixed: node tools repeat once on the map shown again under the project lock; a story's description edited through its scenarios file is written on its story map. Stories model unit specs pass (10, 235, 100, 7, 4)",
+          "state": "done"
+        },
+        {
+          "text": "Committed 18adad988, pushed, #161 closed; ready to serve (no cdd.restart)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "0027de96bb03",
+      "text": "Move list-all-files-for-selection.story.ui_e2e_spec.py to its story's path, and every other Files app story test that sits outside its story's path",
+      "steps": [
+        {
+          "text": "List the Files app story tests whose folder is not their story's path on the story map (10 files in review-generated-work-in-file-viewer, 23 stories, several renamed 2026-12-06)",
+          "state": "done"
+        },
+        {
+          "text": "Move each to its story's path folder, splitting the shared files story by story and naming each story as the map does; pushed a775dd504",
+          "state": "done"
+        },
+        {
+          "text": "Check the moved specs import (every import resolves, no undefined name, every path under 260 characters in the main checkout); e2e runs wait for the person's yes",
+          "state": "done"
+        },
+        {
+          "text": "Coordinator notes: List Every File In Session Folders' description onto its story map line, and its first scenario's step in line with the 2026-12-05 All files definition, through the node tools",
+          "state": "in_progress"
+        },
+        {
+          "text": "Commit --only, fetch and ancestor check, push; report other off-map story_tests folders",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "8b2d2f08771a",
+      "text": "Split the classes the Clean Engineering model validate found too large or too coupled (70 class-level violations, such as ClaudeDesignStoryMap's 38 methods and ProjectStoryCanvas's 33 dependencies)",
+      "steps": [
+        {
+          "text": "Baseline: run the clean-engineering-model validate again on the same paths and list each class still too large or too coupled, with the robot that owns its file; leave opened_story_map (Sparky), identity code (Nova) and graph build and session (Bolt) out",
+          "state": "in_progress"
+        },
+        {
+          "text": "UX canvas: split ClaudeDesignStoryMap, ClaudeDesignStory, ProjectStoryCanvas, StoryCanvasGraph and the design canvas's Artboard along the concepts each holds; run the claude_design and design_canvas unit specs; commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "DDD: split the reading's _WorkingCopyRead, _DescribedDomain, _DomainClasses and _DomainDocument, and the model's BoundedContext, Integration, DomainClass, DddFormats and the drawio, drawn and markdown maps; run the DDD unit specs; commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "Stories: split the diagram formats (diagram, drawio, whiteboard, miro, json), code_story_map, brace_story, story_writing, term_links, moved_in_graph and story_map.py's classes; take the outline_node_lines duplicate if no robot is changing that file; decide whether story_map.__init__ and BDD's are one concept; run the Stories unit specs; commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "Validate again to confirm; report on card 8b2d2f08771a as Gizmo, listing the heavy and e2e specs these changes touch and asking before running them",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    }
+  ],
+  "themes": {
+    "Bolt": "Story UI performance: time opening and editing the story map, and fix the slow spots",
+    "Sparky": "Path identity and the Story UI edit strategy: nodes named by path, edits that write only their own lines",
+    "Gizmo": "Clean Engineering validation of the path-identity and Story UI edit changes",
+    "Rivet": "Model files edited only through their node tools: stories, scenarios, architecture pattern and the refusal hook",
+    "Nova": "Path identity for DDD, Clean Engineering, BDD, boards and ideas, and the ticket-scope fix"
+  }
+}

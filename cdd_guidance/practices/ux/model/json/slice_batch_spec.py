@@ -14,7 +14,7 @@ from mamba import before, context, description, it
 
 import cdd_guidance.practices.ux.model.json.every_node_tool_fixture as shop
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
-from cdd_guidance.practices.stories.model.story_folder import StoryFolder
+from cdd_guidance.practices.stories.model.story_folders import StoryFolders
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE, ShopProject
 from harness.graph.graph_manifest import FileKey
 from harness.graph.graph_reads import GraphReads
@@ -31,10 +31,10 @@ def _edit(tool: str, path: str, **arguments: object) -> dict:
 
 _SORT = f"{shop.BROWSE}/sort-the-books"
 _EDITS = [
-    _edit("screen.link", shop.DETAILS, relation="showsScenarios", target=_SORT),
+    _edit("screen.link", shop.DETAILS, relation="shows_scenarios", target=_SORT),
     _edit("screen.new_region", shop.DETAILS, name="Reviews"),
     _edit("region.new_control", f"{shop.DETAILS}/reviews", name="Rate", control_type="button"),
-    _edit("control.link", f"{shop.BOOKS}/sort", relation="showsScenarios", target=_SORT),
+    _edit("control.link", f"{shop.BOOKS}/sort", relation="shows_scenarios", target=_SORT),
     _edit("screen.rename", shop.LIST, name="Book Shelf"),
 ]
 
@@ -118,7 +118,7 @@ with description("a batch of edits on a UX map kept as the knowledge graph's sli
             self.project = _project()
             self.project.batch_from_chat([_edit("screen.edit_field", shop.LIST, field="state", text='{"page": "first"}')])
             edits = [_edit("screen.edit_field", shop.LIST, field="state", text=json.dumps({"page": page})) for page in ("second", "third")]
-            with _counted(FileKey, "keeps_as_is", lambda path: Path(path).name) as self.compared, _counted(StoryFolder, "files", lambda folder: folder._path) as self.listed, _counted(GraphReads, "open_path", str) as self.looked_up:
+            with _counted(FileKey, "keeps_as_is", lambda path: Path(path).name) as self.compared, _counted(StoryFolders, "files_of", str) as self.listed, _counted(GraphReads, "open_path", str) as self.looked_up:
                 self.answer = self.project.batch_from_chat(edits)
 
         with it("should make each edit"):

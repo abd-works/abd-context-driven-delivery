@@ -33,10 +33,11 @@ from harness.guidance.practice_formats import FormatAdapter
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
 from cdd_guidance.practices.clean_engineering.model.card_calls import CardCalls
+from cdd_guidance.practices.clean_engineering.model.card_headings import CardHeadings
 from cdd_guidance.practices.clean_engineering.model.card_references import CardReferences
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
-from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
+from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, INVARIANT_EDITS, PART_EDITS, RELATIONSHIP_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.folder_node import FolderNode
@@ -60,6 +61,8 @@ _CLEAN_ENGINEERING = "clean_engineering"
 _MEMBER_KINDS = ("Property", "Operation")
 # The edit that adds a module in a module's folder.
 _NEW_MODULE = "new_module"
+# The edits of a module the modules drawing draws from the cards of the modules it shows: one added, and its card's facts.
+_MODULES_DRAWN = (_NEW_MODULE, "edit_field", "edit_description", "set_dependencies")
 # The edits of a class's members its code is read again for.
 _MEMBER_EDITS = ("remove_member", "rename_member", "rename_override", "new_member", "edit_member", "move_member_before", "move_member_to")
 # The edits that give a member another name, its own and that of a member it overrides, which is renamed with it.
@@ -75,6 +78,8 @@ _HANDED_OVER = ("member_read", "member_taken_in", "member_handed_over")
 # The edits a class writes by rendering its card and its declaration through each format's adapter.
 # A class moved to another file, which writes every file it changes as it is made (*ClassMove*).
 _MOVE_TO = "move_to"
+# The edits, besides a rename, that give a card's heading other words.
+_HEADING_EDITS = ("set_stereotypes", "set_bases")
 _CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "edit_description", *_MEMBER_EDITS)
 
 
@@ -318,12 +323,12 @@ class OoadClass(OoadNode):
         card alone."""
         try:
             return super().load(file, read_path, call=call)
-        except PersistentNodeNotFound as refused:
+        except PersistentNodeNotFound:
             graph = call.session.session_graph.graph
             if not graph.reads.opened_by_names or not file.endswith(MODEL_DOCUMENT_ENDING):
                 raise
-            carded = {path.rsplit("/", 1)[-1] for path in refused.held_at}
-            unread = graph.practices.of(OoadClass.practice_class).reading.code_of_cards(call.session.paths.path_named(file).parent.parent, carded)
+            reading, document = graph.practices.of(OoadClass.practice_class).reading, call.session.paths.path_named(file)
+            unread = reading.code_of_cards(document.parent.parent, {Name(found.name).kebab for found in reading.names_in_text.of(document)})
             if not unread:
                 raise
             graph.reads.open_files(unread)
@@ -479,7 +484,9 @@ class OoadClass(OoadNode):
         names the class or its module and still writes the old name, with its lines and the first of them, such as
         `desk/use.py lines 4, 9: getattr(line, "total")`, but for those ``calls_left_alone`` and ``cards_left_alone``
         tell and those that mean another class. Look at each and write the new name where it means this class; the files
-        where the name is a word of a sentence alone come last. A script project's config that could not be read is
+        where the name is a word of a sentence alone come last, then, after a member is, those that never name the class and
+        write the name as text, `"total" in files that never name Line: c/get.py line 2`, as one that asks for a fact or a
+        tool by it does, or a field of a JSON file. A script project's config that could not be read is
         named first, since no import through its aliases was followed. After the class is moved to another file, each line
         that still takes it from the old one, `tools/use.py line 3: from ledger import Ledger`. Empty after any other edit."""
         return self.__dict__.get("_mentions_left", [])
@@ -779,6 +786,10 @@ class OoadClass(OoadNode):
         read, card = self.as_written(), None if self.span_is_card else self.on_its_card()
         if operation in INVARIANT_EDITS:
             self._checked_where_kept(operation, arguments, read, card)
+        elif operation in RELATIONSHIP_EDITS:
+            # A property its code shows by a getter keeps its relationship on its card alone.
+            kept = next((each for each in (read, card.as_written() if card is not None else None) if each is not None and not ClassParts(each).holds_relationship_edit(arguments)), read)
+            ClassParts(kept).made(operation, arguments)
         else:
             ClassParts(card.as_written() if operation in CONCEPT_EDITS and not read.concepts and card is not None else read).made(operation, arguments)
         return self.rendered(operation, **arguments)
@@ -850,7 +861,23 @@ class OoadClass(OoadNode):
             return self.member_edits.handed_over(format, place, arguments, logged)
         if operation in _MEMBER_EDITS and Format(format).is_code:
             return self.member_edits.written_in_code(format, place, operation, arguments, logged)
+        if operation in _HEADING_EDITS and format == "markdown" and self.references.card is not None:
+            return self._heading_written(place, operation, arguments, logged)
         return super()._span_rendered(format, place, operation, arguments, logged)
+
+    def _heading_written(self, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool) -> bool:
+        """Write operation, which gives the heading of the card at place, or of its own when place is none, other words,
+        with each link of any document to the heading, which the graph reads again once every format has written the
+        edit."""
+        references = self.references
+        card = place or references.card
+        document = references.file_at(card.file)
+        was = references.document_lines(document)[card.line - 1]
+        if not super()._span_rendered("markdown", place, operation, arguments, logged):
+            return False
+        files = CardHeadings(references).led_to_again(document, card.line, was)
+        self._read_once_written(files)
+        return True
 
     def _bases_written_in_code(self, format: str, place: Location | None, arguments: dict[str, Any], logged: bool) -> bool:
         """Write the bases on the class's declaration in format's code, then import each base the code does not have
@@ -956,13 +983,18 @@ class OoadClass(OoadNode):
         written. A rename whose old and new names read both lacks is held by a card, which lists no private member and so
         has nothing of it to write (``span_is_card``), and by no code, which should declare the member. Code that names
         no concept has none to edit, as most code whose card gathers its members has not: only the first concepts of a
-        class, which name the concept of every member (``new_concept`` with rest), are written there."""
+        class, which name the concept of every member (``new_concept`` with rest), are written there, and only when the
+        code declares a member they name and another (``ClassParts.takes_first_concepts``): code that sets the
+        properties named in its constructor alone declares none of them, and refused there, the edit held back every
+        later edit of the file."""
         if operation in LINK_EDITS:
             return super().span_holds_edit(read, operation, self.linked_by_name(arguments))
         if operation in INVARIANT_EDITS:
             return ClassParts(read).holds_invariant_edit(operation, arguments)
+        if operation in RELATIONSHIP_EDITS and ClassParts(read).holds_relationship_edit(arguments):
+            return True
         if operation in CONCEPT_EDITS and not read.span_is_card and not read.concepts:
-            return not arguments.get("rest", "").strip()
+            return operation != "new_concept" or not ClassParts(read).takes_first_concepts(arguments)
         if operation == "new_member":
             return bool(self.member_edits.held_name(read, arguments["declaration"])) or bool(getattr(read, "members_above_divider", ()))
         if operation not in ("remove_member", *_MEMBER_RENAMES):
@@ -1188,7 +1220,7 @@ class OoadClass(OoadNode):
         """Have the graph read files, just written, again, and this class stand on the node it then holds."""
         node = self._graph_node
         node_id, graph = node.node_id, self.persisted_on
-        graph.reads.refresh([str(self._source_root / file) for file in files], apart=False, checks=False)
+        graph.reads.refresh([str(self._source_root / file) for file in files], checks=False)
         held = graph.node(node_id)
         if held is not None and held is not self:
             self.standing_on(held)
@@ -1753,6 +1785,12 @@ class Module(FolderNode):
         "Empty text takes the fact off the card."
     }
 
+    def value_to_edit(self, fact: str) -> Any:
+        """What its card says of fact, read from the card: the graph keeps only what its rules and links ask of one."""
+        if fact == "name":
+            return super().value_to_edit(fact)
+        return getattr(self.read_in("markdown"), fact, None)
+
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a module: its card's edits are rendered in each format it is written in, code,
         which declares no module, having none to write."""
@@ -1809,12 +1847,20 @@ class Module(FolderNode):
         return self
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
-        """Write change as every node does; a module added is drawn in the modules drawing, which is drawn from its own
-        card, not this one's."""
-        if change.operation != _NEW_MODULE or format not in DRAWN_FORMATS:
+        """Write change as every node does; the modules drawing is drawn from the card of every module it shows: a
+        module added is drawn there from its own card, not this one's, and an edit of a module's card only when the
+        drawing shows the module, so it gains no box for a module it never showed, nor a second box, "nested modules",
+        for a parent it shows already (*ModuleDrawings*)."""
+        if format not in DRAWN_FORMATS or change.operation not in _MODULES_DRAWN:
+            return super().lines_written_in(format, change)
+        if change.operation != _NEW_MODULE and self._graph_node.type != Module._semantic_type_name:
             return super().lines_written_in(format, change)
         drawn = self._drawn_in(format)
-        return drawn is None or self._module_drawings.added(drawn[0], format, f"{self._folder}/{change.arguments['name']}")
+        if drawn is None:
+            return True
+        if change.operation == _NEW_MODULE:
+            return self._module_drawings.added(drawn[0], format, f"{self._folder}/{change.arguments['name']}")
+        return self._module_drawings.edited(drawn[0], format)
 
     @classmethod
     def kind_written_by(cls, adapter: "type[CleanEngineeringModel]") -> type:

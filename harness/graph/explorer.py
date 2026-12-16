@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 class GraphLoaded:
     """What a load did: the saved graph read back, the working copies scanned, or the edited files read; and, when it
-    rebuilt the whole graph, why, so a rebuild is never silent."""
+    opened the graph again, why, so that is never silent."""
 
     def __init__(self, message: str, rebuilt: GraphRebuilt | None = None) -> None:
         self._message = message
@@ -40,22 +40,24 @@ class GraphLoaded:
     def message(self) -> str:
         if self._rebuilt is None:
             return self._message
-        return f"{self._message} Rebuilt the whole graph: {self._rebuilt.reason}."
+        return f"{self._message} Opened the graph again: {self._rebuilt.reason}."
 
     @property
     @data_field
     def rebuilt_because(self) -> str:
-        """Why the load rebuilt the whole graph; empty when it did not."""
+        """Why the load opened the graph again; empty when it did not."""
         return "" if self._rebuilt is None else self._rebuilt.reason
 
 
 class ExplorerTrees:
     """The explorer trees a view of a graph made current answers: each practice's tree, kept by the view's filter, and,
-    when making the graph current read it whole again, why, so a rebuild is never silent."""
+    when making the graph current read it whole again, why, so a rebuild is never silent; and the files listed that it
+    has not read yet, so a tree with some of their nodes is never taken for one with all."""
 
-    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None) -> None:
+    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None, files_waiting: list[str] | None = None) -> None:
         self._trees = trees
         self._rebuilt = rebuilt
+        self._files_waiting = list(files_waiting or [])
 
     @property
     @data_field
@@ -64,8 +66,15 @@ class ExplorerTrees:
 
     @property
     @data_field
+    def files_waiting(self) -> list[str]:
+        """The files listed whose nodes the trees do not show yet, as the graph has not read them, each named from the
+        project: a call reads the first few of them, so the same call again shows more."""
+        return list(self._files_waiting)
+
+    @property
+    @data_field
     def rebuilt_because(self) -> str:
-        """Why the graph was read whole again before the trees were kept; empty when it was not."""
+        """Why the graph was opened again before the trees were kept; empty when it was not."""
         return "" if self._rebuilt is None else self._rebuilt.reason
 
 
@@ -82,14 +91,21 @@ class GraphSaved:
 
 
 class FormatsSynched:
-    """What a synch wrote: how many changes the active formats were written, the last position the log holds, and each
+    """What a synch wrote: how many changes the active formats were written, the files it wrote and drew, each from the
+    folder the graph was read from (``files_written``), the last position the log holds, and each
     change a format could not write, so it still waits there (``waiting``): the fidelity's format, the change's position
     and what failed on its last write, empty when it waits behind no failure of its own."""
 
-    def __init__(self, written: int, last_position: int, waiting: list[dict[str, object]] | None = None) -> None:
+    def __init__(self, written: int, last_position: int, waiting: list[dict[str, object]] | None = None, files_written: list[str] | None = None) -> None:
         self._written = written
         self._last_position = last_position
         self._waiting = list(waiting or [])
+        self._files_written = list(files_written or [])
+
+    @property
+    @data_field
+    def files_written(self) -> list[str]:
+        return list(self._files_written)
 
     @property
     @data_field
@@ -196,6 +212,13 @@ class ExplorerEntry(NodeAnswer):
 
     @property
     @data_field
+    def outdated_rules(self) -> list[str]:
+        """The slug of each of its ``rules`` whose violations here may no longer be so, as a file the rule reads beside the
+        node's own changed since the whole check that found them (``GraphRule.may_be_outdated``)."""
+        return [rule.slug for rule in self._rules if rule.may_be_outdated]
+
+    @property
+    @data_field
     def rule_texts(self) -> dict[str, str]:
         """Each rule this answer names, on its own entry or an entry below it, by its slug, with what the rule asks for;
         only the entry a tool answers with holds them, so each text is sent once whatever the number of nodes."""
@@ -225,6 +248,34 @@ class ExplorerEntry(NodeAnswer):
         no metric, warning or child here then says only that none is known. ``graph.explorer_branch`` and
         ``graph.source`` read it."""
         return self._node.practice is not None and self._node.practice.reading.is_unread(self._node)
+
+    @property
+    @data_field
+    def has_unread_links(self) -> bool:
+        """Whether a file the graph has not read yet may hold the other end of a link of its node, such as a class that
+        uses it (``PracticeReading.has_unread_links``): the links an answer shows may then not be all of them. Never on a
+        graph read whole, nor for a story, a scenario or a step."""
+        return self._node.practice is not None and self._node.practice.reading.has_unread_links(self._node)
+
+    @property
+    @data_field
+    def unread_files_naming_it(self) -> int | None:
+        """How many files the graph has not read yet name its node in their text, each of which may use it: a class, an
+        operation or a property by its name, and a folder of code by an import (``PracticeReading.files_unread_naming``).
+        A file may use a class without naming it, through what another class answers, so 0 does not say nobody else uses
+        it while ``has_unread_links`` is true. None for a node of any other practice, and until the names are listed."""
+        files = self._node.practice.reading.files_unread_naming(self._node) if self.has_unread_links else []
+        return None if files is None else len(files)
+
+    @property
+    @data_field
+    def files_changed_since_check(self) -> int:
+        """At the top of a practice's tree, how many files its rules over the whole working copy read changed since the
+        last whole check, so what those rules found may be out of date; 0 anywhere else, and on a graph read whole."""
+        node = self._node
+        if node.type != "Practice" or node.practice is None:
+            return 0
+        return len(node.practice.reading.graph.reads.whole_check.files_changed_since(node.practice))
 
     @property
     @data_field
@@ -394,7 +445,7 @@ class ExplorerLevel:
 
     def label_at(self, node: Node, via: Node | None = None) -> str:
         """The label node's entry reads at via, or at its home parent; its own name at the top of its tree, with how many
-        of the files the filter reaches are not checked when it asks for broken rules, or not read when it asks for a name,
+        of the files the filter reaches are not checked, and how many changed since the whole check, when it asks for broken rules, or not read when it asks for a name,
         a relationship or a metric (*UncheckedFiles*)."""
         place = via if via is not None else node.parent
         if place is not None:
@@ -542,9 +593,10 @@ class FilteredNode(NodeAnswer):
     """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, its rules
     and its metrics, the figures measured of it among them."""
 
-    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule], metrics: list[NodeMetric] | None = None, unchecked: str = "") -> None:
+    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule], metrics: list[NodeMetric] | None = None, unchecked: str = "", not_read: str = "") -> None:
         super().__init__(node)
         self._unchecked = unchecked
+        self._not_read = not_read
         self._metrics = list(metrics or [])
         self._ancestors = list(ancestors)
         self._rules = list(rules)
@@ -560,6 +612,13 @@ class FilteredNode(NodeAnswer):
         """On a practice's root, answered when broken rules are asked for: the files of the practice no check has run
         the rules on (*UncheckedFiles*), where a broken rule is not shown. Empty on any other node."""
         return self._unchecked
+
+    @property
+    @data_field
+    def not_read(self) -> str:
+        """On a practice's root, answered when a file the graph has not read yet may hold a node asked for: how many such
+        files there are, the first of them, and how to have them read. Empty on any other node."""
+        return self._not_read
 
     @property
     @data_field

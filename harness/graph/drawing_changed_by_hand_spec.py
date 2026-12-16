@@ -55,6 +55,12 @@ def _changed_in_drawing(shop: ShopOfTwoModules, change) -> None:
     (shop.root / _DRAWING).write_text(ET.tostring(drawing, encoding="unicode"), encoding="utf-8")
 
 
+def _drawn_count(shop: ShopOfTwoModules, words: str) -> int:
+    """How many cells the drawing draws words on: the document it was drawn from, which it keeps hidden in its root
+    cell (card 61dc55ac7e6a), is not drawn."""
+    return sum(cell.get("label", cell.get("value", "")).count(words) for cell in ET.fromstring(shop.text(_DRAWING)).iter() if cell.get("id") != "0")
+
+
 def _voucher(shop: ShopOfTwoModules) -> ET.Element | None:
     """The cell of the voucher on the drawing, none once it is off it."""
     return next((cell for cell in ET.fromstring(shop.text(_DRAWING)).iter() if "Voucher" in cell.get("label", "")), None)
@@ -126,7 +132,7 @@ with description("a model's drawing a person changed by hand, the text a tool la
                     self.shop.synched()
 
                 with it("should draw the edit, with nothing left waiting"):
-                    expect((self.shop.text(_DRAWING).count("total("), self.shop.waiting("drawio"))).to(equal((1, [])))
+                    expect((_drawn_count(self.shop, "total("), self.shop.waiting("drawio"))).to(equal((1, [])))
 
     with context("before the cdd server was started again, then the model edited"):
         with before.all:

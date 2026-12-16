@@ -184,7 +184,7 @@ class DrawingsCaughtUp:
             if not undone and len(missed) == len(shown) and all(change.operation == "remove" for change in shown) and all(kept.draws_its_node for kept in missed):
                 # Removals alone take their own cells off, every other line as it was, with nothing rendered.
                 for kept in missed:
-                    again.taken_out(kept)
+                    again.taken_out(kept, [file])
                 return True
             missed = sorted([*missed, *(DrawnBefore.from_said(each.before) for each in undone)], key=lambda before: before.at)
             if again.caught_up(self._drawings.formats_of(drawing), graph, [file], missed):

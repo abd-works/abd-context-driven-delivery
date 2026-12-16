@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.graph.held_still import HeldStill
-from harness.guidance.practice_formats import DrawnPart, PracticeFormats, Rendered, RenderRequest, Written
+from harness.guidance.practice_formats import DrawnPart, PracticeFormats, Rendered, RenderRequest, TextOrData, Written
 from harness.guidance.cells_placed import CellsPlaced, PlacesGathered
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.format import Format
@@ -90,6 +90,11 @@ class StoriesFormats(PracticeFormats):
         """Whether files are story maps in a format other than markdown, drawings the graph reads no story from."""
         return bool(files) and all(is_story_map_file(file) and Path(file).suffix.lower() != ".md" for file in files)
 
+    @property
+    def no_code(self) -> TextOrData:
+        """No story file: a story map's code format reads its files by their paths."""
+        return {}
+
     def drawn_in(self, graph: Any, files: list[Path]) -> StoryMap | None:
         """The story map graph's Stories nodes hold of files, each epic and story carrying the links its node gives it
         (*GraphStoryMap*); none when graph reads no Stories, or holds no node of the files."""
@@ -156,13 +161,16 @@ class StoriesFormats(PracticeFormats):
         return super().drawn_from_order(text, request)
 
     def render(self, request: RenderRequest) -> Rendered:
-        """What request renders to; a thin slice drawn from the graph is drawn as its increments' lanes, and story
-        tests in code rendered to markdown, at a fidelity that declares a scenarios file for each story, are
-        written as those files, each by the path the fidelity declares for it."""
+        """What request renders to; a thin slice drawn from the graph is drawn as its increments' lanes, keeping the
+        thin slice it was drawn from as its document, as every drawing keeps the document it was drawn from (card
+        76b4ee2bb43f), and story tests in code rendered to markdown, at a fidelity that declares a scenarios file for
+        each story, are written as those files, each by the path the fidelity declares for it."""
         if isinstance(request.drawn, ThinSlicedMap):
             diagram = self.adapter_class(request.format)
             with RewrittenLines.gathering() as rewritten, PlacesGathered.gathering() as placed:
                 content = request.drawn.drawn_by(diagram, request.written)
+            kept = self._document_of(request.content, request.source_format)
+            content = self.adapter(request.format).keeping(content, kept) if kept is not None else content
             return Rendered(request.format, content, layout_kept=diagram.keeps_thin_slice_layout and bool(request.previous), rewritten=tuple(rewritten), placed=placed[-1])
         if isinstance(request.drawn, EpicDrawnAlone):
             alone = request.drawn

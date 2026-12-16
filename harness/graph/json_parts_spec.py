@@ -1,6 +1,5 @@
-"""A JSON document written to a file a part at a time (*JsonParts*), as a worker writes the graph it built, its changes
-and the order the server sends it: the file holds what json.dumps wrote, and no write holds the whole text (card
-06ab4d2fc3ae: the kept worker ran out of memory making a 204 MB graph's text as one string)."""
+"""A JSON document written to a file a part at a time (*JsonParts*), as the server writes the graph it built: the file holds what json.dumps wrote, and no write holds the whole text (card
+06ab4d2fc3ae: a build ran out of memory making a 204 MB graph's text as one string)."""
 
 import json
 import shutil
@@ -12,7 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph import json_parts
 from harness.graph.json_parts import JsonParts, JsonPartsRead
-from harness.graph.saved_graph import GraphChanges, SavedGraph
+from harness.graph.saved_graph import SavedGraph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SEPARATORS = (",", ":")
@@ -128,17 +127,6 @@ with description("a JSON document written a part at a time"):
         with it("should leave no staged file beside it"):
             expect(sorted(path.name for path in self.folder.iterdir())).to(equal(["graph.json"]))
 
-    with context("a saved graph and the changes a refresh made, as a worker writes them"):
-        with before.each:
-            self.saved = SavedGraph(["lern"], {})
-            self.changes = GraphChanges({})
-
-        with it("should write the saved graph's text"):
-            expect(self.saved.written_at(self.folder / "graph.json").read_text(encoding="utf-8")).to(equal(self.saved.text))
-
-        with it("should write the changes' text"):
-            expect(self.changes.written_at(self.folder / "changes.json").read_text(encoding="utf-8")).to(equal(self.changes.text))
-
 
 with description("a JSON document read a part at a time"):
     with before.each:
@@ -189,7 +177,7 @@ with description("a JSON document read a part at a time"):
             expect(JsonPartsRead.of_bytes(data, 4, piece=5).document()).to(equal(self.expected))
 
     # Card b9425cd866d9: a saved graph read whole held every record of the file at once, 1 GB at the peak of a server's
-    # and a worker's start, before the graph was made from them.
+    # start, before the graph was made from them.
     with context("read from its file in small pieces"):
         with before.each:
             self.folder = Path(SPEC_FOLDERS.made())

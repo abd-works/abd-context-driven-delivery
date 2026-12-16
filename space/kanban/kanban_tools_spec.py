@@ -34,7 +34,7 @@ from harness.chat.chat import Chats  # noqa: E402
 from space.kanban.report import ReportRule, ViolationNotInReportError  # noqa: E402
 from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
 from harness.graph.edge import Edge  # noqa: E402
-from harness.graph.saved_graph import SavedGraph, SavedNode  # noqa: E402
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph, SavedNode  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
 from space.kanban.ticket import FidelityProgress, NoReportToAcceptInError, Ticket  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
@@ -510,6 +510,39 @@ with description("the board tools") as self:
             with it("should leave that rule's hits out of the report"):
                 report = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
                 expect(report["rules"]).to(equal([]))
+
+        # A report validated before the saved graph changed its shape stays on the board: seen on 2026-12-15, accepting a
+        # violation of such a report failed with SavedGraphOutdated.
+        with context("with a judged validation report whose saved graph is in a shape the graph no longer writes"):
+            with before.each:
+                write_judged_files(self.project.root)
+                self.project.report("pet-visits", "stories-story-map-20261031T041200", {**STORY_MAP_GRAPH, "version": SAVED_SHAPE_VERSION - 1})
+                report = self.project.sessions / "pet-visits" / "validation-reports" / "stories-story-map-20261031T041200.md"
+                report.write_text(JUDGED_REPORT, encoding="utf-8")
+
+            with it("should say the report's saved graph is out of date"):
+                report = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
+                expect(report["is_out_of_date"]).to(be_true)
+
+            with it("should accept a finding of the judgment"):
+                accepted = self.project.call(
+                    "fidelity-progress.accept_violation", ticket="pet-visits", fidelity="stories-story-map",
+                    rule="story-name-captures-system-mechanic", message="`Do Stuff` does not say what it does.", location="docs/map.md", line=3,
+                )
+                expect([rule["rule"]["slug"] for rule in accepted["rules"]]).to(equal(["verb-noun-format", "do-not-invent-requirements"]))
+
+            with it("should reopen an accepted finding of the judgment"):
+                finding = dict(ticket="pet-visits", fidelity="stories-story-map", rule="story-name-captures-system-mechanic", message="`Do Stuff` does not say what it does.", location="docs/map.md", line=3)
+                self.project.call("fidelity-progress.accept_violation", **finding)
+                reopened = self.project.call("fidelity-progress.reopen_violation", **finding)
+                expect([rule["rule"]["slug"] for rule in reopened["rules"]]).to(equal(["verb-noun-format", "do-not-invent-requirements", "story-name-captures-system-mechanic"]))
+
+            with it("should refuse to accept a hit of the saved graph, which the report no longer shows"):
+                accepting = lambda: self.project.call(
+                    "fidelity-progress.accept_violation", ticket="pet-visits", fidelity="stories-story-map",
+                    rule="verb-noun-format", message="Name the story with a verb", location="docs/map.md", line=12, node_id="node-1",
+                )
+                expect(accepting).to(raise_error(ViolationNotInReportError))
 
         # A rule that requires a judge lists candidates: places to read, which nothing has decided are wrong.
         with context("with a validation report whose graph holds a candidate of a rule that requires a judge"):
@@ -1063,13 +1096,10 @@ with description("the board tools") as self:
         # The listing kanban_tools_heavy_spec.py times on a few thousand files, here on ten (#116, card 153e13a46102).
         with context("with modules of code under its workpath"):
             with before.all:
-                self.listed, _, _, self.put_off = files_listed_under_workpath(WORKPATH_FILES_MODULES, WORKPATH_FILES_PER_MODULE)
+                self.listed, _, _ = files_listed_under_workpath(WORKPATH_FILES_MODULES, WORKPATH_FILES_PER_MODULE)
 
             with it("should list every file"):
                 expect(self.listed).to(be_above_or_equal(WORKPATH_FILES_MODULES * (2 * WORKPATH_FILES_PER_MODULE + 1)))
-
-            with it("should put off no read of the code the graph has not read, which would hold the graph from the edits that wait on it"):
-                expect(self.put_off).to(equal(0))
 
         with context("with a fidelity whose patterns find no file"):
             with it("should list no file for it, a pattern being no file"):
@@ -1719,7 +1749,7 @@ with description("the board tools") as self:
         with it("should install adding a backlog item as the backlog slash command"):
             installed = SPEC_FOLDERS.made()
             CommandInstallation.into(InstallTarget(IdeLayout("Claude"), installed)).install(ToolsetReference.of(BacklogItem).made().tools["create"])
-            expect([file.name for file in Path(installed).rglob("*.md")]).to(equal(["backlog.md"]))
+            expect([file.relative_to(installed).as_posix() for file in Path(installed).rglob("*.md")]).to(equal(["commands/kanban/backlog.md"]))
 
         # An agent that opens a ticket must work in the ticket's own worktree, not in the chat that opened it.
         with it("should tell an agent opening a ticket to activate it and work in a chat in its worktree"):

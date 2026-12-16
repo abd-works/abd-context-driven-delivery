@@ -143,7 +143,7 @@ Observed (`graph_reading_spec.py`, "from a project whose story map and domain mo
 *Given* the control Open book serves what the table above lists
 *When* the Knowledge Graph reads the bookshop project for UX and Stories
 *Then* Open book has a `shows` edge to the story Browse Book List
-  *And* it has a `showsScenarios` edge to the scenario List every book
+  *And* it has a `shows_scenarios` edge to the scenario List every book
   *And* it has a `showsSteps` edge to the Then step `every book is listed` of that scenario
   *And* the scenario List every book has a `shownOn` edge to Open book
 
@@ -154,7 +154,7 @@ Observed (`graph_reading_spec.py`, the same context).
 *Given* Open book has a ++served link++ named for the scenario List every book whose target is a file that is not there
   *And* another whose target is a heading the story file does not have
 *When* the Knowledge Graph reads the bookshop project for UX and Stories
-*Then* Open book has one `showsScenarios` edge, to the scenario at the heading its first link names
+*Then* Open book has one `shows_scenarios` edge, to the scenario at the heading its first link names
   *And* neither of the other two links is joined to the scenario of the same name
 
 #### Scenario: Follow a served link written from the project's folder, or to a file with no heading
@@ -165,7 +165,7 @@ Observed (`graph_reading_spec.py`, the same context).
   *And* it serves the scenario List every book by a link to the story file with no heading
 *When* the Knowledge Graph reads the bookshop project for UX and Stories
 *Then* Book Details has a `shows` edge to the story Browse Book List
-  *And* it has a `showsScenarios` edge to the scenario of that file whose key is `Browse Book List › List every book`
+  *And* it has a `shows_scenarios` edge to the scenario of that file whose key is `Browse Book List › List every book`
 
 #### Scenario: Join a control drawn on a mockup's board to the scenario it serves
 
@@ -174,7 +174,7 @@ Observed (`graph_reading_spec.py`, the same context).
 *Given* ++bookshop/browse-books.whiteboard++ draws the control Search, which serves the scenario List every book
 *When* the Knowledge Graph reads the bookshop project for UX and Stories
 *Then* the graph holds the screen Book List, the region Books and the control Search for ++bookshop/browse-books.whiteboard++
-  *And* Search has a `showsScenarios` edge to the scenario List every book
+  *And* Search has a `shows_scenarios` edge to the scenario List every book
 
 #### Scenario: Follow a served link in a board saved in the epic's .context
 
@@ -182,7 +182,7 @@ Observed (`graph_reading_spec.py`, the same context).
 
 *Given* `bookshop/.context/browse-books.whiteboard` holds the same board, its ++served link++ still written from the folder `bookshop`, where the mockup it was drawn from sits
 *When* the Knowledge Graph reads the bookshop project for UX and Stories
-*Then* the control Search of that board has a `showsScenarios` edge to the scenario List every book
+*Then* the control Search of that board has a `shows_scenarios` edge to the scenario List every book
 
 #### Scenario: Keep what a control serves when the scenarios are not read
 
@@ -191,7 +191,7 @@ Observed (`graph_reading_spec.py`, "from a project that holds the map as JSON, i
 *Given* the control Open book serves what the table above lists
 *When* the Knowledge Graph reads the bookshop project for UX alone
 *Then* Open book keeps each ++served link++ as its file writes it
-  *And* Open book has no `shows`, `showsScenarios` or `showsSteps` edge
+  *And* Open book has no `shows`, `shows_scenarios` or `showsSteps` edge
   *And* the read reports no failure
 
 #### Scenario: Join a Story Demo control to the step it runs and the property it shows

@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: List Files In File Explorer
 
-Map: [story-map.md](../../../.context/story-map.md#e-filter-files-in-files-app). Acceptance tests: `space/session/practices/practice_session_output_spec.py` and `space/kanban/kanban_tools_spec.py` for what the session answers; `space/guidance_panel/app/shared/files/file-bar.spec.ts` for what only the page shows. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md).
+Map: [story-map.md](../../../.context/story-map.md#e-list-files-in-file-explorer). Acceptance tests: `space/session/practices/practice_session_output_spec.py` and `space/kanban/kanban_tools_spec.py` for what the session answers; `space/guidance_panel/app/shared/files/file-bar.spec.ts` for what only the page shows. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md).
 
 ### Domain terms
 
@@ -78,6 +78,7 @@ The person's definition (2026-12-05): All files is every file under the session'
 *When* the Files app opens on All files
 *Then* the file bar lists the story test, a file of Stories
 *And* it lists the design canvas, a file of UX, a practice turned off
+  *And* it leaves out *README.md*, a file no fidelity declares, while a practice is selected  
 *And* it lists *README.md*, a file no fidelity declares, while a practice is selected
 
 #### Scenario: List each file once when roots overlap

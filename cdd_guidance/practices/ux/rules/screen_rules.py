@@ -141,8 +141,8 @@ class StepsReachAScreenThroughPairs(PracticeGraphRule):
 _BELOW_STORY = {"Story": "", "Scenario": "/scenario"}
 
 class ShownLinksNameANode(PracticeGraphRule):
-    """Each story and scenario a screen or a control shows is written as a link to its path (``story_keys``,
-    ``scenario_keys``), and that path names a node of its kind on the story map. A link a rename or a move left on an
+    """Each story and scenario a screen or a control shows is written as a link to its path (``shows``,
+    ``shows_scenarios``), and that path names a node of its kind on the story map. A link a rename or a move left on an
     old path, or one whose slug was spelled another way, links nothing on the graph and is otherwise kept out of sight;
     it is reported, with the tools that point it at the right path or take it out. A link that names no path at all, a
     bare key, a link to a file, or a path carrying a second anchor, is reported too, as it can reach no node. A scenario

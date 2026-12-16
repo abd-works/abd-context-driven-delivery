@@ -152,12 +152,10 @@ with description("DDD's reading of a working copy into the graph"):
         with it("should keep the class code declares it as"):
             expect([edge.child for edge in self.reading.in_graph.edge_index.of() if edge.parent is self.cart and edge.kind == "isA"]).to(equal(self.classes))
 
-    # graph_incremental_heavy_spec, renaming a TypeScript file, in a worker: a root read as its class answers the class's
-    # facts, so a fact a refresh sets on the class changes the root's too; a reach that noted only the class answered the
-    # root as it was before.
+    # graph_incremental_heavy_spec, renaming a TypeScript file: a root read as its class answers the class's facts, so a
+    # fact a refresh sets on the class changes the root's too.
     with context("whose root's class has a fact set while a refresh reads"):
         with before.all:
-            from harness.graph.answered_graph import AnsweredGraph
             from harness.graph.rule_reach import RuleReach
             from harness.graph.saved_graph import SavedGraph
 
@@ -166,14 +164,9 @@ with description("DDD's reading of a working copy into the graph"):
             self.cart = cart_root(graph)
             reach = graph.build._reach = RuleReach(graph)
             cart_class = next(edge.child for edge in graph.edges.from_parent("isA", self.cart) if edge.child.type == "OoadClass")
-            answered = AnsweredGraph(graph)
             cart_class.set_fact("unresolved_calls_otherwise", 7)
-            self.answered = [node.node_id for node in answered.changes().practices["ddd"].nodes]
             self.facts = reach.so_far(fixture.practice).facts
             graph.build._reach = None
-
-        with it("should count the root as changed"):
-            expect(self.answered).to(equal([self.cart.node_id]))
 
         with it("should count the fact among those changed in DDD"):
             expect(self.facts).to(contain("unresolved_calls_otherwise"))

@@ -15,7 +15,7 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildStep, BuildTask, GraphBuildFailed
+from harness.graph.graph_build import BuildStep, BuildTask
 from harness.graph.graph_manifest import content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.saved_graph import SavedGraph
@@ -25,8 +25,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A working copy of eight classes, so one changed file is far less than a quarter of what the graph reads.
 _CLASSES = [f"item_{number}" for number in range(8)]
-# What a worker that fails writes to its errors.
-_WORKER_ERRORS = "Traceback (most recent call last):\nValueError: the class cannot be read\n"
+# What a read that fails says.
+_READ_FAILURE = "the class cannot be read"
 
 
 class _BuildRun:
@@ -39,7 +39,6 @@ class _BuildRun:
         self.step = task.step
         self.saves = task.saves
         self.checks = task.checks
-        self.lets_reads_go = task.lets_reads_go
         self.named = None if named is None else [path.relative_to(folder.resolve()).as_posix() for path in named]
         self.manifest = graph.manifest
         self.from_saved = state is not None
@@ -47,7 +46,7 @@ class _BuildRun:
 
 class _RecordingBuild:
     """A graph's build that records each step it is asked to run and reads nothing; told to, it fails the next one, as
-    a worker that exits with an error does."""
+    a read that meets a file it cannot read does."""
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
@@ -55,10 +54,6 @@ class _RecordingBuild:
         self.fails = False
         # The changes counted, each step run counted as one, as a real build changes what the graph holds.
         self.revision = 0
-        # A recording build never builds in a worker, so a refresh beside it never reads in the server's turn.
-        self.running_apart = False
-        # Nor does a call ever wait for its worker.
-        self.worker_waiters = frozenset()
 
     def changed(self) -> None:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
@@ -68,21 +63,11 @@ class _RecordingBuild:
         """A node's facts changed, which a real build counts as a change too."""
         self.revision += 1
 
-    def changed_by(self, files: list[Path], since: int) -> None:
-        """Nothing to note: this build keeps no worker's answer."""
-
-    def saved_as(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
-        """Nothing to note: this build sends no worker the graph's saved file."""
-
-    def read_again_after_build(self) -> list[Path]:
-        """None: this build lets no other call change the graph while it runs."""
-        return []
-
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         self.revision += 1
         self.runs.append(_BuildRun(self._graph, task, state))
         if self.fails:
-            raise GraphBuildFailed(1, _WORKER_ERRORS)
+            raise ValueError(_READ_FAILURE)
 
 
 def _working_copy() -> Path:
@@ -337,7 +322,7 @@ with description("a graph made current before it is read"):
                 expect(".context/story-map.md" in self.graph.manifest.file_key.paths).to(equal(False))
 
     # Seen on main, 2026-12-11 (card b9893a823107): after a restart a step.rename waited four minutes, while its load of
-    # the story map checked every story file and a worker read again the story tests changed and deleted elsewhere.
+    # the story map checked every story file and the build read again the story tests changed and deleted elsewhere.
     with context("held as saved, with two story files changed since, and a chat's node load naming one of them"):
 
         with before.each:
@@ -353,23 +338,10 @@ with description("a graph made current before it is read"):
             with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
                 self.graph.load_json(self.folder, None, ["stories"], [self.named])
                 self.read_before_answer = [run.named for run in self.build.runs]
-            self.graph.reads.put_off.wait_until_read()
 
-        with it("should read the file it names before it answers"):
-            expect("story_tests/sell_item_story.test.md" in self.read_before_answer[0]).to(equal(True))
-
-        with it("should not read the other changed file before it answers"):
-            expect(any("story_tests/return_item_story.test.md" in named for named in self.read_before_answer)).to(equal(False))
-
-        with it("should read the other changed file after it answers, with no rules"):
-            later = [(run.checks, "story_tests/return_item_story.test.md" in run.named) for run in self.build.runs[len(self.read_before_answer):]]
-            expect(later).to(equal([(False, True)]))
-
-        # Seen on main after the restart, 2026-12-11 (card 71a2fc920b2c): the read after the answer held the graph's
-        # reads through its whole worker build, so the next chat's node load waited for it as before.
-        with it("should let the graph's reads go while its worker reads the other changed file"):
-            later = [run.lets_reads_go for run in self.build.runs[len(self.read_before_answer):]]
-            expect(later).to(equal([True]))
+        with it("should read the file it names and the other changed file before it answers, so nothing it holds is left as saved"):
+            named = self.read_before_answer[0]
+            expect(["story_tests/sell_item_story.test.md" in named, "story_tests/return_item_story.test.md" in named]).to(equal([True, True]))
 
         with context("then a chat's view of the stories practice"):
 
@@ -442,7 +414,7 @@ with description("a graph made current before it is read"):
         with before.each:
             self.graph, self.build = _read_whole(self.folder)
             _write(self.folder, "src/item_4.py", "class Item4:\n    sold = True\n")
-            self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], apart=False, checks=False)
+            self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], checks=False)
             self.build.runs.clear()
 
         with context("that a validate refreshes again with the rules"):
@@ -456,7 +428,7 @@ with description("a graph made current before it is read"):
         with context("that a view refreshes again running no rule"):
 
             with before.each:
-                self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], apart=False, checks=False)
+                self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], checks=False)
 
             with it("should run no build, since the graph holds the file as it is now"):
                 expect(self.build.runs).to(equal([]))
@@ -513,7 +485,7 @@ with description("a graph made current before it is read"):
             self.graph, self.build = _read_whole(self.folder)
             self.written = self.folder / "src" / "item_7.py"
             _write(self.folder, "src/item_7.py", "class Item7:\n    moved = True\n")
-            self.graph.reads.changed_in_place([self.written], lambda: True, ["clean_engineering"])
+            self.graph.reads.changed_in_place([self.written], lambda: True)
             self.graph.reads.saving.wait_until_saved()
             self.saved = SavedGraph.from_document(json.loads((self.folder / ".context" / "graph.json").read_text(encoding="utf-8")))
 
@@ -527,7 +499,7 @@ with description("a graph made current before it is read"):
             self.written = self.folder / "src" / "item_7.py"
             _write(self.folder, "src/item_7.py", "class Item7:\n    moved = True\n")
             with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
-                self.graph.reads.changed_in_place([self.written], lambda: True, ["clean_engineering"])
+                self.graph.reads.changed_in_place([self.written], lambda: True)
             self.graph.reads.saving.wait_until_saved()
             self.saved = SavedGraph.from_document(json.loads((self.folder / ".context" / "graph.json").read_text(encoding="utf-8")))
 
@@ -556,14 +528,14 @@ with description("a graph made current before it is read"):
             self.build.fails = True
             try:
                 self.graph.current()
-            except GraphBuildFailed:
+            except ValueError:
                 pass
             self.build.fails = False
             self.build.runs.clear()
             self.rebuilt = self.graph.current()
 
         with it("should rebuild the whole graph, saying the last refresh failed"):
-            expect(self.rebuilt).to(equal(GraphRebuilt.from_failure(GraphBuildFailed(1, _WORKER_ERRORS))))
+            expect(self.rebuilt).to(equal(GraphRebuilt.from_failure(ValueError(_READ_FAILURE))))
 
         with it("should read the whole working copy once and save it"):
             expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.READ, None, True)]))
@@ -657,7 +629,7 @@ with description("a graph made current before it is read"):
 
 
 class _ChangingElsewhere:
-    """Another call changing the graph, as a refresh in its worker does: it holds the graph's changing lock from a
+    """Another call changing the graph, as a refresh does: it holds the graph's changing lock from a
     thread of its own until it is let go."""
 
     def __init__(self, graph: Graph) -> None:

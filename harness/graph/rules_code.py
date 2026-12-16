@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from harness.installation.project_guidelines import PROJECT_GUIDELINES
+from harness.process.file_calls import bytes_read, hashed_into, stated
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # Every rule reads helpers and measures across the whole framework: what one practice's rules import is nine tenths of it.
@@ -59,10 +60,11 @@ class RulesCode:
         runs the rules again."""
         digest = hashlib.blake2b(digest_size=16)
         for file in self._files_in(folder):
-            if file.stat().st_mtime_ns > self._loaded_ns - _LOADING_NS:
+            if (stated(file) or file.stat()).st_mtime_ns > self._loaded_ns - _LOADING_NS:
                 return f"loaded at {self._loaded_ns}"
             digest.update(file.as_posix().encode())
-            digest.update(file.read_bytes())
+            held = bytes_read(file)
+            hashed_into(digest, file.read_bytes() if held is None else held)
         return digest.hexdigest()
 
     def _version_of(self, package: str) -> str:

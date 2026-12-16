@@ -10,7 +10,7 @@ of its own, in two ways chats build at once.
   times over: every practice is loaded in it first, so each refresh restores and refreshes a graph that holds every
   practice.
 - Six chats on one project validate files of their own with ``validate.validate`` and ``graph: true``, as agents do:
-  each validate refreshes the session's graph and checks the nodes of its files, which the graph's worker writes.
+  each validate refreshes the session's graph and checks the nodes of its files, which the graph's build writes.
 
 Meanwhile a crowd of other chats, as the Session Board's open pages are, keep asking a small graph tool, and one more
 chat calls ``cdd.ping`` and that tool every half second for as long as any build runs, timing every answer.
@@ -230,7 +230,7 @@ class RefreshesWhilePinging:
 
 class ValidatesWhilePinging(RefreshesWhilePinging):
     """Six chats on one project validate their own files with the session's graph at once, round after round, while
-    others ask the server small things: the live path agents take, whose refresh and checked nodes the graph's worker
+    others ask the server small things: the live path agents take, whose refresh and checked nodes the graph's build
     writes. The graph is loaded with every practice first."""
 
     async def _refreshed(self, validator, files: tuple[str, ...]) -> str:
@@ -396,7 +396,7 @@ with description("the cdd server while several chats build a graph at once") as 
     with it("should finish every build"):
         expect(self.probe.build_results).to(equal([_LOADED] * _BUILDERS))
 
-    with it("should save each build's graph in its session's folder, which its worker writes, holding the classes it read"):
+    with it("should save each build's graph in its session's folder, which its build writes, holding the classes it read"):
         expect([_classes_saved(project / ".sessions" / "main" / "graph.json") > _CLASSES_READ_AT_LEAST for project in self.projects]).to(equal([True] * _BUILDERS))
 
     with it("should be asked while the builds run"):

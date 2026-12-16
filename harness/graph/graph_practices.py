@@ -15,8 +15,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.node_filter import FilterRequest
     from harness.graph.records_restored import RecordsRestored
-    from harness.graph.saved_graph import GraphChanges, SavedGraph, SavedGraphFile
-    from harness.graph.seed_graph import CheckoutMove
+    from harness.graph.saved_graph import SavedGraph, SavedGraphFile
     from harness.guidance.guidance import PracticeGuidance
 
 
@@ -70,11 +69,8 @@ class GraphPractices:
         # How many placements are under way, one inside another when a tree placed reads a node of another practice.
         self._placing_trees = 0
         # A call waiting here for a tree another thread places, such as the warm read in the background, holds no
-        # interpreter, so the slow-call watch counts the wait as waiting (#216).
+        # interpreter, so the server watch counts the wait as waiting (#216).
         self._trees_lock = WaitedLock()
-        # Whether the practices' explorer trees are placed as they change: false for a worker's graph, whose trees no
-        # one reads, since the graph that holds the worker's answer places them again from it (``GraphBuild.carry_out``).
-        self.places_trees = True
 
     @property
     def shown(self) -> dict[str, PracticeGuidance]:
@@ -168,23 +164,12 @@ class GraphPractices:
         for practice in self.chosen:
             self._open(practice, practice.reading.in_graph.source_root_path)
 
-    def reopen_from(self, file: SavedGraphFile, copy: Path | None = None, move: CheckoutMove | None = None) -> SavedGraph:
+    def reopen_from(self, file: SavedGraphFile) -> SavedGraph:
         """Choose and hold every practice file keeps of those the graph holds, with the overlays it was saved with, each
         on the source root it was saved with, under the folder of the graph's scope, each node and edge made as its record is read
-        (``SavedGraphFile.restored_into``), the file copied to copy when named; the saved graph, without its records. With move, a file
-        another checkout saved, its practices' roots moved under this one as they are read (*MovedRecords*), the saved graph answered as
-        that checkout saved it. ``SavedGraphUnusable`` when the file cannot be used, the graph then holding each chosen practice open with no node."""
-        from harness.graph.seed_graph import MovedRecords
-
-        return self._held_from(lambda taker: file.restored_into(taker if move is None else MovedRecords(taker, move), copy), chooses=True)
-
-    def hold_file(self, path: Path) -> SavedGraph:
-        """Hold exactly the practices the saved graph at path keeps, of those the graph holds, as ``hold`` holds a saved
-        graph's, each node and edge made as its record is read (*SavedGraphRecords*); the saved graph, without its
-        records. Fails as the read does, the graph then holding each chosen practice open with no node."""
-        from harness.graph.saved_graph import SavedGraphRecords
-
-        return self._held_from(SavedGraphRecords(path).restored_into, chooses=False)
+        (``SavedGraphFile.restored_into``); the saved graph, without its records. ``SavedGraphUnusable`` when the file cannot
+        be used, the graph then holding each chosen practice open with no node."""
+        return self._held_from(file.restored_into, chooses=True)
 
     def _held_from(self, restored_into: Callable[[RecordsRestored], SavedGraph], chooses: bool) -> SavedGraph:
         """Hold the practices a saved graph keeps as restored_into hands their records over, as ``hold`` holds them,
@@ -232,7 +217,7 @@ class GraphPractices:
         """Hold exactly the practices saved keeps, of those the graph holds, each on the source root it was saved with,
         under the folder of the graph's scope: their nodes, then the edges between them, which may cross practices, and
         the violations on them, then each practice's tree. The collector waits until they are held (``SETTLED_HEAP.paused``).
-        No tree is placed meanwhile: the trees' lock is held throughout, as ``take`` holds it."""
+        No tree is placed meanwhile: the trees' lock is held throughout."""
         folder = self._graph.scope.folder
         with self._trees_lock:
             self._let_go_of_all()
@@ -249,50 +234,11 @@ class GraphPractices:
                     practice.reading.in_graph.restore.links(record)
             self.rebuild_trees()
 
-    def takes_in_place(self, changes: GraphChanges) -> bool:
-        """Whether every node changes changes that the graph holds already is a plain node, as one held from a saved
-        graph or a worker's answer is, whose facts are all in its data: a node a practice parsed in this process keeps
-        facts on fields of its own, which taking a change of its data in place would leave as they were."""
-        from harness.graph.graph import Node
-
-        for key, record in changes.practices.items():
-            practice = self.held.get(key)
-            if practice is None or record.is_empty:
-                continue
-            held = practice.reading.in_graph
-            if any(type(node) is not Node for kept in record.nodes if (node := held.node(kept.node_id)) is not None):
-                return False
-        return True
-
-    def take(self, changes: GraphChanges) -> int:
-        """Change what the open practices hold as changes say: every practice's nodes first, then the edges, which may
-        cross practices, and the violations; then each changed practice's tree is rebuilt, placed when a node's place
-        in it is first read (``place_trees``), as after a build: placing it here held the server's turn 1.7 s as it
-        took the first answer after a start, for a tree no one had read (card 2f5349326f11). The graph then holds what
-        the build the changes were worked out from holds, without reading it whole: the server so takes a worker's
-        answer to a refresh, and a kept worker the graph a server sent it whole (#197). The trees' lock is held
-        throughout, so no tree is placed from nodes half changed: the warm read places the trees while the graph takes
-        the answers of the kept worker it warms beside them (card b14fc4051d25), and a call reading a node's place
-        meanwhile waits, counted as waiting. How many nodes the changes replaced."""
-        changed = {self.held[key]: record for key, record in changes.practices.items() if key in self.held and not record.is_empty}
-        with self._trees_lock:
-            for practice, record in changed.items():
-                practice.reading.in_graph.restore.changes(record)
-            for practice, record in changed.items():
-                practice.reading.in_graph.restore.links(record)
-            for practice in changed:
-                practice.reading.in_graph.put_in_source_order()
-            self.rebuild_trees(changed)
-        return sum(len(record.dropped_nodes) + len(record.nodes) for record in changed.values())
-
     def rebuild_trees(self, changed: Iterable[PracticeGuidance] | None = None) -> None:
         """Rebuild the explorer tree of each open practice, or of those of changed only, as a refresh names those whose
         nodes or edges it changed: a tree is placed from its practice's nodes and edges alone. The trees are placed the
         first time a node's place in one is read (``place_trees``), not now: a graph held from its saved file answers
-        the Story UI's first show, which reads no tree, without placing every practice's tree first. A graph that places
-        no trees rebuilds none."""
-        if not self.places_trees:
-            return
+        the Story UI's first show, which reads no tree, without placing every practice's tree first."""
         with self._trees_lock:
             for practice in self.opened.values() if changed is None else changed:
                 self._trees_to_place[practice.key] = practice

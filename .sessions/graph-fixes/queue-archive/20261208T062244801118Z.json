@@ -1,0 +1,34 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-08T06:22:44.801118+00:00",
+  "prompts": [
+    {
+      "id": "404dbe28c2d7",
+      "text": "Bring the four unit specs the whole unit tier failed on timing under their budgets: kanban_spec ticket progress (78 ms against 50 ms under the parallel run), ux/model/story_link_spec (163 ms), stories/rules/stories_examples_spec (116 ms), ux/model/claude_design/story_canvas_spec (101 ms)",
+      "steps": [
+        {
+          "text": "Time the four slow examples alone and find what each spends its time on (profile the setup each crosses)",
+          "state": "done"
+        },
+        {
+          "text": "story_link_spec and story_canvas_spec (UX model): share the graph or story map read once per describe, or fake the boundary, keeping every assertion",
+          "state": "done"
+        },
+        {
+          "text": "stories_examples_spec then-observes-an-example: share the rule pair's graph read, keeping both examples",
+          "state": "done"
+        },
+        {
+          "text": "kanban_spec ticket progress: make the read itself faster, or its setup lighter, so it stays under 50 ms in the parallel run",
+          "state": "done"
+        },
+        {
+          "text": "Run the four specs alone, commit --only, ancestor check, push; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    }
+  ]
+}

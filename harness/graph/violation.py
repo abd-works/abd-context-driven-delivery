@@ -232,10 +232,11 @@ class Violation:
         return f"{self.subject}: {self._message}" if self.subject else self._message
 
     def is_under(self, prefixes: list[str]) -> bool:
-        """True when this violation's file is one of the path prefixes or sits under one."""
+        """True when this violation's file is one of the path prefixes or sits under one; every file sits under ``.``, the
+        top folder, as a check of the repository names it."""
         location = self.location.replace("\\", "/")
         folders = [prefix.replace("\\", "/").strip("/") for prefix in prefixes if str(prefix).strip()]
-        return any(location == folder or location.startswith(f"{folder}/") for folder in folders)
+        return any(folder == "." or location == folder or location.startswith(f"{folder}/") for folder in folders)
 
     def quoted_from(self, location: str, source: Source) -> Violation:
         """This violation named from location, with the lines around it to be quoted from the file source names when a

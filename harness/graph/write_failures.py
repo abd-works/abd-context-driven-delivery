@@ -222,16 +222,15 @@ class WriteFailuresTold(ABC):
         told."""
         _LOGGER.warning("%s", told.said)
 
-    def no_space(self, said: str) -> None:
-        """Tell that the graph's reads in the background could not write a file of their own, such as the saved graph
-        or a worker's order, for lack of space on the drive, as said says; they try again on their own. The server's
-        log keeps it unless a chat is told."""
-        _LOGGER.warning("%s", said)
-
     def not_utf8(self, files: list[str]) -> None:
         """Tell that the graph read files that are not UTF-8, each said by its name and the byte, with those bytes
         replaced. The server's log keeps it unless a chat is told."""
         _LOGGER.warning("the graph read each byte that is not UTF-8 as a replacement character: %s", " ".join(files))
+
+    def names_not_listed(self, files: list[str]) -> None:
+        """Tell that the classes or specs some files declare could not be listed, each file said by its name and why; the
+        next call lists them again. The server's log keeps it unless a chat is told."""
+        _LOGGER.warning("the graph still shows what it last listed of these files: %s", " ".join(files))
 
 
 class WriteFailuresLogged(WriteFailuresTold):

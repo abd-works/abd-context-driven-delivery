@@ -534,7 +534,7 @@ class ReadBesideAnEdit:
     def dropped_or_waiting(self) -> None:
         # A file the last refresh read is read again only once the graph changed since.
         self._graph.build.changed()
-        self._reading = threading.Thread(target=lambda: self._graph.reads.refresh([self._file], apart=False, checks=False))
+        self._reading = threading.Thread(target=lambda: self._graph.reads.refresh([self._file], checks=False))
         self._reading.start()
         self._came.wait(10)
 
@@ -569,7 +569,7 @@ def _subject(part: dict) -> dict:
 def _built_again(project: StoryMapProject) -> None:
     """Have the session's knowledge graph read its whole working copy again, from nothing, as a full rebuild does; the
     change log is kept."""
-    ToolCall({}, project.root).session.graph.reads.load(True, False)
+    ToolCall({}, project.root).session.graph.reads.load(True)
 
 
 def _name_facts(project: StoryMapProject) -> dict[tuple[str, str], dict]:
@@ -784,8 +784,6 @@ class _files_read_again:
         read, read_with = self._read, self.read_with
 
         def recorded(reads, files, *arguments, **keywords):
-            if keywords.get("apart", True):
-                raise AssertionError("a file was read again into the graph in a worker")
             root = Path(reads._graph.scope.folder).resolve()
             read.append([Path(file).resolve().relative_to(root).as_posix() for file in files])
             named = reads._graph.scope.refreshing(files).named or []
@@ -1581,6 +1579,33 @@ with description("a story map edited through its tools") as self:
                 added = [line for line in self.after_adding.splitlines() if "Close Side Panel" not in line]
                 expect([line for line in added if line.strip()]).to(equal([line for line in self.before_adding.splitlines() if line.strip()]))
 
+    # Card c5873405647e: this repository's story map linked an epic and a story to files nobody wrote, and three stories
+    # whose scenarios files were there to no file, and no node tool could set a heading's link right. An edit of a
+    # heading takes off a link to a file that is gone, and links a story to the scenarios file the graph holds for it.
+    with context("with headings linking to files that are gone and a story not linked to its scenarios file, each heading edited"):
+        with before.all:
+            gone = "../story_tests/move-work-forward-from-chat-bar/gone/"
+            linked = HAND_WRITTEN_MAP.replace("## (E) Integrate Practice Content Editor Apps In Chat Bar", f"## (E) [Integrate Practice Content Editor Apps In Chat Bar]({gone})")
+            linked = linked.replace("### (S) Person --> Trace Story Through Artifacts", f"### (S) Person --> [Trace Story Through Artifacts]({gone}trace_story_through_artifacts_story.test.md#story-trace-story-through-artifacts)")
+            self.project = StoryMapProject.fresh(linked)
+            self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+            self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Integrate Practice Content Editor Apps In Chat Bar")
+            for story in ("Trace Story Through Artifacts", "Open Story UI Side Panel From Chat Bar", "Open Kanban Side Panel From Chat Bar"):
+                self.project.call("story.rename", **self.project.named(story), name=story)
+            self.headings = [line for line in self.project.text(MAP_FILE).splitlines() if line.startswith("#")]
+
+        with it("should take the link off the sub-epic, whose folder is gone"):
+            expect(self.headings).to(contain("## (E) Integrate Practice Content Editor Apps In Chat Bar"))
+
+        with it("should take the link off the story whose scenarios file is gone"):
+            expect(self.headings).to(contain("### (S) Person --> Trace Story Through Artifacts"))
+
+        with it("should link the story to its scenarios file"):
+            expect(self.headings).to(contain(f"### (S) Person --> [Open Story UI Side Panel From Chat Bar](../{FIRST_SCENARIOS_FILE})"))
+
+        with it("should leave a story no file writes but the map without a link"):
+            expect(self.headings).to(contain("### (S) Person --> Open Kanban Side Panel From Chat Bar"))
+
     # This repository's own story map, laid out by hand, read and saved through the tools.
     with context("opened on a snapshot of this repository's story map"):
 
@@ -1963,13 +1988,6 @@ with description("a story map edited through its tools") as self:
             with it("should leave the file as it was"):
                 expect(self.project.text(SCENARIO_FILE)).to(equal(self.written))
 
-        with context("with an example moved before another"):
-            with before.all:
-                self.moving = _failure(lambda: self.project.call("example.move_before", **_subject(self.trace["examples"][1]), other=_subject(self.trace["examples"][0])))
-
-            with it("should refuse to move an example, which keeps the place its table gives it"):
-                expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("keeps the place its table gives it")))
-
     # (S) Refactor Story UI App To Web Domain Access: an example named by its example column is renamed in that cell.
     with context("opened on a scenario file whose examples are named"):
         with context("with an example renamed through its example column"):
@@ -2248,8 +2266,9 @@ with description("a story map edited through its tools") as self:
         with it("should rename the story's heading in its scenarios file"):
             expect(_lines_starting(self.project.text(SCENARIO_FILE), "## Story: Follow Story Through Artifacts")).to(equal(1))
 
-        with it("should rename the story on the story map"):
-            expect(self.project.text(MAP_FILE)).to(contain("--> Follow Story Through Artifacts\n"))
+        # Card c5873405647e: an edit of a story's heading on the map links it to its scenarios file.
+        with it("should rename the story on the story map, linked to its scenarios file"):
+            expect(self.project.text(MAP_FILE)).to(contain(f"--> [Follow Story Through Artifacts](../{SCENARIO_FILE}#story-follow-story-through-artifacts)\n"))
 
     with context("whose sub-epic is renamed on the map, its scenarios file beside it"):
         with before.all:
@@ -2582,9 +2601,9 @@ with description("a story map edited through its tools") as self:
             with it("should take the new name onto the knowledge graph without reading the map's files again"):
                 expect(self.read_again.call_count).to(equal(0))
 
-            with it("should change only the story's heading on the map"):
+            with it("should change only the story's heading on the map, linked to its scenarios file"):
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
-                expect((removed, added)).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
+                expect((removed, added)).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], [f"#### (S) Person --> [Open Story UI Beside The Chat](../{SNAPSHOT_SCENARIO_FILE}#story-open-story-ui-beside-the-chat)"])))
 
 
             with it("should change only the story's line in the thin slice"):
@@ -3060,15 +3079,16 @@ with description("a story map edited through its tools") as self:
 
             # Card d61f64bfe8b3: a story left in a folder its path no longer names hangs under no epic, so where its new
             # folder places it is what a read there works out from the story map; moved in place, its nodes kept their
-            # bare paths and step.rename found none of them.
-            with it("should read again, in process, only the scenarios file holding the story the graph placed under no epic, at both its places"):
-                expect(self.read_again).to(equal([[self.left(SCENARIO_FILE), SCENARIO_FILE]]))
+            # bare paths and step.rename found none of them. Its story tests are read with it: read without them, the
+            # scenarios lost the examples only a story test gives.
+            with it("should read again, in process, only the story files moved, at both their places"):
+                expect(self.read_again).to(equal([[self.left(SCENARIO_FILE), SCENARIO_FILE, self.left(STORY_TEST_FILE), STORY_TEST_FILE]]))
 
             # Card e208ac102b89: the read again of a story file a move left behind read every story file of the
             # project with it, since its old place was gone; on this repository that was a whole graph build in a worker,
             # over seven minutes inside the call.
-            with it("should read with it no file but the scenarios file at its two places, no other story's and not the story map"):
-                expect(self.reading.read_with).to(equal(self.read_again))
+            with it("should read with them no other story's file and not the story map"):
+                expect([sorted(files) for files in self.reading.read_with]).to(equal([sorted(files) for files in self.read_again]))
 
             with it("should hold the story's scenario at the path its new folder gives it (card d61f64bfe8b3)"):
                 expect(_scenario_files(self.project, "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/open-story-ui-side-panel-from-chat-bar/press-opens-the-editor")).to(equal([SCENARIO_FILE]))
@@ -3759,11 +3779,12 @@ with description("a story map edited through its tools") as self:
                 self.project.call("story.rename", **self.project.named(was), name=name)
                 self.maps.append(self.project.text(MAP_FILE))
 
-        with it("should change only the story's heading on the first rename"):
-            expect(_changed(ORDERS_MAP, self.maps[0])).to(equal((["### (S) Customer --> Submit Order 1"], ["### (S) Customer --> Submit Order"])))
+        # Card c5873405647e: an edit of a story's heading on the map links it to its scenarios file.
+        with it("should change only the story's heading on the first rename, linked to its scenarios file"):
+            expect(_changed(ORDERS_MAP, self.maps[0])).to(equal((["### (S) Customer --> Submit Order 1"], [f"### (S) Customer --> [Submit Order](../{ORDERS_SCENARIOS_FILE}#story-submit-order)"])))
 
-        with it("should put the map back as it was on the rename back"):
-            expect(self.maps[1]).to(equal(ORDERS_MAP))
+        with it("should put the map back as it was on the rename back, the story still linked to its scenarios file"):
+            expect(self.maps[1]).to(equal(ORDERS_MAP.replace("--> Submit Order 1\n", f"--> [Submit Order 1](../{ORDERS_SCENARIOS_FILE}#story-submit-order-1)\n")))
 
         with it("should change only the story's heading on the rename after"):
             expect(self.maps[2]).to(equal(self.maps[0]))

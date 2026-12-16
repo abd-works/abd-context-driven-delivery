@@ -65,7 +65,7 @@ def mockup() -> UxMap:
 
 
 def served_by(node) -> tuple[list[str], list[str]]:
-    return (node.story_keys, node.scenario_keys)
+    return (node.shows, node.shows_scenarios)
 
 
 def text_of(board: Whiteboard, role: str, starting: str) -> str:
@@ -194,7 +194,7 @@ with description("a mockup drawn as a Claude Whiteboard board"):
             expect([control.name for control in self.summary.controls]).to(equal(["Back to list"]))
 
         with it("should read the story the person wrote on the card"):
-            expect(self.summary.controls[0].story_keys).to(equal([_STORY_LINK]))
+            expect(self.summary.controls[0].shows).to(equal([_STORY_LINK]))
 
     with context("that is drawn again over a board on which a person moved a screen"):
         with before.all:

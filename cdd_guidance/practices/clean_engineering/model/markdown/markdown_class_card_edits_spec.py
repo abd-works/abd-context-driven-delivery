@@ -57,6 +57,12 @@ PRIVATE_ONLY_CARD = [
     "- _sort(): None",
 ]
 
+# A card of three concepts, the second with no property and the last with one.
+_LINES = ["// Lines", "+ lines: list[Line]", "+ add(line: Line): None"]
+_PAYING = ["// Paying", "+ pay(amount: int): None", "\t// the amount is never negative"]
+_SENDING = ["// Sending", "+ sent: bool", "+ send(): None"]
+THREE_CONCEPTS_CARD = ["## Order", "", "What a buyer asks for.", "", "------", "", *_LINES, "", *_PAYING, "", *_SENDING]
+
 # A card that holds only its description, as a class not yet given a member.
 BARE_CARD = ["## NodeChange <<Value Object>>", "", "One edit to the model."]
 
@@ -187,3 +193,13 @@ with description("a class's own span in a class model document"):
     with description("that is its card"):
         with it("should be read as the class its card writes"):
             expect(MarkdownOoadClass("ChangeLog", 1).span_read(CARD, MarkdownCleanEngineeringModel).name).to(equal("ChangeLog"))
+
+    # Card c82c74dccd13: remove_concept of a class's first concept wrote its members at the end of the card, under `//`.
+    with context("that takes off a concept of a class with more than two"):
+        with it("should leave the first one's members at the top, under no line"):
+            _before, after = _edited("remove_concept", THREE_CONCEPTS_CARD, concept="Lines")
+            expect([line for line in after[after.index("------") + 1:] if line]).to(equal([*_LINES[1:], *_PAYING, *_SENDING]))
+
+        with it("should leave another one's members where they were, under an empty line of their own"):
+            _before, after = _edited("remove_concept", THREE_CONCEPTS_CARD, concept="Paying")
+            expect([line for line in after[after.index("------") + 1:] if line]).to(equal([*_LINES, "//", *_PAYING[1:], *_SENDING]))

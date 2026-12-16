@@ -154,3 +154,11 @@ with description("a file a fidelity that writes a folder of code for each module
     with context("of production code under its root"):
         with it("should be held"):
             expect(self.code.written.holds(self.refund.repo / REFUND_POLICY)).to(equal(True))
+
+    # GitHub #249: a format chosen once its files are there starts where the change log stands.
+    with context("asked for a file of each code, none of which the session worked on"):
+        with before.each:
+            self.has_any = {format: self.code.written.has_any(format) for format in ("python", "typescript")}
+
+        with it("should have one of the code the folder holds alone"):
+            expect(self.has_any).to(equal({"python": True, "typescript": False}))

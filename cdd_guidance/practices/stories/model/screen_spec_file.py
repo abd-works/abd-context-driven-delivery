@@ -78,7 +78,13 @@ class ScreenSpecFile(StoryFile):
 
     @cached_property
     def _brackets(self) -> BracketStructure:
-        return BracketStructure(self.text)
+        """The brackets its code writes: the `{` of `'{broken'`, a text it seeds a file with, opens no callback."""
+        return BracketStructure(self._code)
+
+    def _callback(self, opened: int) -> str:
+        """The text between the brace at opened, which opens a callback, and the one that closes it."""
+        close = self._brackets.closing_bracket(opened)
+        return self.text[opened + 1:close] if close is not None else ""
 
     def _stories(self) -> list:
         """The stories the file describes at its top, each with a scenario for each of its tests and each describe
@@ -87,7 +93,7 @@ class ScreenSpecFile(StoryFile):
         stories: dict[str, object] = {}
         for describe, _ in self._outermost(_DESCRIBE, self.text, 0):
             story = stories.setdefault(describe.group("name"), story_class(describe.group("name"), len(stories) + 1))
-            body = self._brackets.braced(describe.end() - 1) or ""
+            body = self._callback(describe.end() - 1)
             nested = list(self._outermost(_DESCRIBE, body, describe.end()))
             calls = [(match.start(), self._described_scenario, match) for match, _ in nested]
             calls += [
@@ -130,14 +136,14 @@ class ScreenSpecFile(StoryFile):
         its tests: the test name's first word is the step's keyword, a chained And taking the one before it, and the
         rest its text."""
         scenario = story.scenario_class(name=describe.group("name"), sequential_order=len(story.scenarios) + 1)
-        body = BracketStructure(describe.string).braced(describe.end() - 1) or ""
+        body = self._callback(offset + describe.end() - 1)
         phase = StepType.GIVEN
         for order, test in enumerate(_TEST.finditer(body), start=1):
             keyword, _, text = test.group("name").partition(" ")
             phase = _PHASES.get(keyword.casefold(), phase)
             made = scenario.step_class(text if keyword.casefold() in _STEP_WORDS else test.group("name"), phase, order)
             made.keyword = keyword if keyword.casefold() in _STEP_WORDS else _KEYWORDS[phase]
-            made.body = CodeBody(BracketStructure(body).braced(test.end() - 1) or "", self.model.language)
+            made.body = CodeBody(self._callback(offset + describe.end() + test.end() - 1), self.model.language)
             if keyword.casefold() in _STEP_WORDS:
                 made.source = self._lines_of(offset + describe.end() + test.start())
             scenario.steps.append(made)
@@ -151,7 +157,7 @@ class ScreenSpecFile(StoryFile):
     def _scenario(self, story: "Story", test: re.Match, offset: int) -> "Scenario":
         """The scenario test, a call in a text that starts at offset of the file, names, with its steps."""
         scenario = story.scenario_class(name=test.group("name"), sequential_order=len(story.scenarios) + 1)
-        body = BracketStructure(test.string).braced(test.end() - 1) or ""
+        body = self._callback(offset + test.end() - 1)
         named = self._named_steps(body, offset + test.end())
         if named:
             self._add_named_steps(scenario, named, offset + test.end())
@@ -188,12 +194,11 @@ class ScreenSpecFile(StoryFile):
     def _callback_held(self, start: int, words_end: int) -> str:
         """The code the callback of a step call holds, between its braces or the one call it is without them; the call
         starts at start of the file and its words end at words_end. A callback given by its name is that name."""
-        brackets = BracketStructure(self._code)
-        close = brackets.closing_bracket(self._code.index("(", start), "(", ")")
+        close = self._brackets.closing_bracket(self._code.index("(", start), "(", ")")
         callback = _CALLBACK.match(self.text, words_end)
         held = callback.end() if callback is not None else words_end
         if self._code[held:held + 1] == "{":
-            return self.text[held + 1:brackets.closing_bracket(held)]
+            return self._callback(held)
         return self.text[held:close].strip(" ,\r\n\t")
 
     def _shown(self, words: str) -> str:

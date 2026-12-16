@@ -25,7 +25,7 @@ from harness.graph.model_node import ModelNode
 from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.field_text import FieldText
-from harness.graph.node_links import LinkText, RelationNotEditable, WrittenLinks
+from harness.graph.node_links import JoinedLinks, LinkEdit, LinkText
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
@@ -33,10 +33,11 @@ from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, data_of, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
+from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.source_code import CallGraph
-from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file, map_files_beside, story_path_in
-from cdd_guidance.practices.stories.model.term_links import term_targets
+from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, StoryMapFiles, is_story_map_file, map_files_beside, story_path_in
+from cdd_guidance.practices.stories.model.term_links import ModelLinkText, ModelLinks, term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
 from .estimate_line import as_estimate
@@ -292,6 +293,9 @@ class StoryNode(PersistentNode, ABC):
     # Whether its formats write it in its file: every node but the epic a scenarios file read by itself is put under,
     # which holds the sub-epic the file's heading names and is written nowhere, so it never carries an identity.
     written = True
+    # Whether a drawing of a story map or of its thin slice draws it: epics, sub-epics, stories and increments are
+    # drawn, and a scenario, a step, an example or a background is not, so an edit of one changes no drawing.
+    is_drawn = True
 
     @property
     def slug(self) -> str:
@@ -538,32 +542,48 @@ class StoryNode(PersistentNode, ABC):
         raise StoryMapEditRefused(self, "edit_field", f"a {self.semantic_type()} has no way to save its {field}")
 
     def linked(self, relation: str, target: str) -> "StoryNode":
-        """Link this node to target by relation, one its kind declares (``editable_links``); answer it. Another is
-        refused (*RelationNotEditable*), as each edit of a link is, saying what writes it."""
-        self._refuse_relation(relation)
+        """Link this node to target by relation, one its kind declares (``editable_links``); answer it. Each edit of a
+        link is checked first, as every practice's is (*LinkEdit* ``checked``)."""
+        self._link_checked(relation, "", target)
         self._link_saved(relation, "", target)
         return self.now()
 
     def unlinked(self, relation: str, target: str) -> "StoryNode":
         """Take the link of relation to target off this node; answer it."""
-        self._refuse_relation(relation)
+        self._link_checked(relation, target, "")
         self._link_saved(relation, target, "")
         return self.now()
 
     def relinked(self, relation: str, old: str, new: str) -> "StoryNode":
         """Link this node by relation to new in the place of old; answer it."""
-        self._refuse_relation(relation)
+        self._link_checked(relation, old, new)
         self._link_saved(relation, old, new)
         return self.now()
 
-    def _refuse_relation(self, relation: str) -> None:
-        if relation not in self.editable_links:
-            raise RelationNotEditable(self, relation)
+    def _link_checked(self, relation: str, taken_out: str, put_in: str) -> None:
+        """Refuse the edit of relation that takes taken_out out and puts put_in in, either of them empty, where the
+        knowledge graph's node of this one cannot have it (*LinkEdit* ``checked``)."""
+        LinkEdit(type(self).named(self.name).standing_on(self.story_map.opened.node_in_graph(self)), relation, taken_out, put_in).checked()
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
         """Save the link of relation taken out and the one put in, either of them empty, where the node's line writes it;
         refused for a kind that says not how."""
-        raise StoryMapEditRefused(self, "link", f"a {self.semantic_type()} writes no {relation} link")
+        raise NotImplementedError(f"a {self.semantic_type()} declares {relation} as a link and says not how it is written")
+
+    def _class_targets(self, relation: str, taken_out: str, put_in: str) -> Tuple[str, str]:
+        """The target its file writes the link of relation to the class taken_out names with, and the one it writes a link
+        to the class put_in names with (*ModelLinks*), either of them empty when the edit names none. Refused when it
+        holds no such link, or no one model document writes such a class."""
+        links, node = self.editable_links[relation], self.story_map.opened.node_in_graph(self)
+        operation = "relink" if taken_out and put_in else "link" if put_in else "unlink"
+        try:
+            out = links.target_taken_out(node, taken_out) if taken_out else ""
+        except TermNotInStep as missing:
+            raise StoryMapEditRefused(self, operation, str(missing)) from missing
+        into = links.target_put_in(node, put_in) if put_in else ""
+        if put_in and not into:
+            raise StoryMapEditRefused(self, operation, f"no model document writes a class at {ModelLinkText(put_in).path}")
+        return out, into
 
     def now(self) -> "StoryNode":
         """This node as the knowledge graph holds it once an edit of it was saved, on its story map shown again."""
@@ -624,7 +644,8 @@ class StoryNode(PersistentNode, ABC):
     def remove(self) -> "StoryMap":
         """Take this node, and everything under it, off its story map; save the map and return it. Each link from
         another practice's file to a path the removal changed, such as the place of a step after it, is rewritten to
-        the new path (*LinksFollowed*); a link to the node removed is left, and the next read reports it."""
+        the new path (*LinksFollowed*); each link to the node removed, or to a node under it, is taken out of the file that
+        holds it first (*LinksToRemoved*)."""
         story_map = self.story_map
         followed = story_map.opened.links_followed()
         edited = self.scenarios_edited()
@@ -719,21 +740,37 @@ class StoryNode(PersistentNode, ABC):
         first = lines.location_of(0, 0).line
         return [(first + at, line) for at, line in read.code_taken(operation, arguments)] if read is not None else []
 
+    def put_taken_by(self, holder: Node, at: Location, operation: str, arguments: Dict[str, Any]) -> bool:
+        """Whether holder's block written at at, in a story test, takes operation's edit, which puts something in among
+        its parts (``put_in_code``); nothing is written."""
+        adapter = holder.practice.formats.adapter_class(Format.from_extension(Path(at.file).suffix).name)
+        written = self._as_written_by(adapter, holder)
+        read = written.span_read(written.span_lines(self.persisted_on.file_texts, at).text, adapter)
+        try:
+            if read is not None:
+                written.span_edited(read, operation, arguments)
+        except OwnLinesNotWritten:
+            return False
+        return read is not None
+
     def names_declared(self, place: Optional[Location], operation: str) -> None:
         """Declare each name its lines at place call once operation is written there, for a kind a story test in code
         writes (*StoryTestLines*); a kind another format writes calls none."""
 
-    def rendered_in_code(self, path: str, format: str, operation: str, arguments: Dict[str, Any]) -> bool:
+    def rendered_in_code(self, path: str, format: str, operation: str, arguments: Dict[str, Any], skipping: str = "") -> bool:
         """Write operation's edit, with arguments, on the block of each node the knowledge graph holds at path in a story
         test of format, a code format, rendered through the format's adapter at each place the graph holds it written at
         there, a story's call among them when a scenarios file beside the story test names the story
         (``OpenedStoryMap.code_places_of``, ``rendered_on``); whether every block was written, a block that has no lines
         for the edit, such as a scenario's with no examples comment, being one not written. A node no story test writes
         has nothing to write. A story test that could not be written keeps no other from it, and the first is the file
-        the failure is told for (``file_in``), with what it says of the line in its way (*StoryTestLeft*)."""
+        the failure is told for (``file_in``), with what it says of the line in its way (*StoryTestLeft*). A story test
+        whose file name holds skipping is passed by, its block left as it is, as the edit's answer tells."""
         left, refused_for = [], {}
         self._not_written.pop(format, None)
         for node, place in self.story_map.opened.code_places_of(path, format):
+            if skipping and skipping in place.file:
+                continue
             try:
                 written = self.rendered_on(node, place, operation, arguments)
             except StoryTestLeft as refused:
@@ -929,12 +966,26 @@ class StoryNode(PersistentNode, ABC):
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in format, a format other than its story map's own file's; whether it could. A drawing draws
-        the map (``drawn_in``), a story test in code writes the stories' scenarios and steps (``written_in_code``)."""
+        the map (``drawn_in``), unless it writes nothing of the edit (``writes_edit_in``); a story test in code writes
+        the stories' scenarios and steps (``written_in_code``)."""
         if Format(format).group == DRAWN_GROUP:
-            return self.drawn_in(format, change)
+            return self.writes_edit_in(format, change.operation) is EditWrite.NOTHING or self.drawn_in(format, change)
         if Format(format).is_code:
             return self.written_in_code(format, change)
         return super().lines_written_in(format, change)
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit, the one answer the write of an edit (``lines_written_in``) and the coverage of the
+        node tools read. A drawing of the story map or its thin slice, any format but its own file's, takes a removal off
+        (*EditWrite* ``REMOVAL``), gives a rename the ids a render now gives (``RENAMED``) and draws any other edit again
+        (``DRAWN_AGAIN``), a story's kind and actor and an increment's stories included; it writes nothing of a
+        description, of story files a move left behind, or of a kind it does not draw (``is_drawn``). Any other format
+        as every node's (``PersistentNode.writes_edit_in``)."""
+        if Format(format).group != DRAWN_GROUP or format == self.lines_format:
+            return super().writes_edit_in(format, edit)
+        if not self.is_drawn or edit in ("edit_description", "move_story_tests"):
+            return EditWrite.NOTHING
+        return {"remove": EditWrite.REMOVAL, "rename": EditWrite.RENAMED}.get(edit, EditWrite.DRAWN_AGAIN)
 
     def keep_models_held_still(self) -> None:
         """Keep the story map this node stands on, when the graph took no edit since it was shown, as the map each
@@ -965,10 +1016,7 @@ class StoryNode(PersistentNode, ABC):
         ``slice_taken_out``); any other edit draws the map again over the drawing, keeping what only the drawing held
         (``OpenedStoryMap.drawn_again``). A story map with no drawing yet, its drawing just chosen, is drawn whole
         (``OpenedStoryMap.first_drawn``); another file the session keeps no drawing of, such as a scenarios file, draws
-        only its thin slice. A move of story files a move left behind changes nothing a drawing draws. Whether it
-        could."""
-        if change.operation in ("edit_description", "move_story_tests"):
-            return True
+        only its thin slice. Whether it could."""
         opened = self.story_map.opened
         if change.operation not in ("rename", "remove"):
             if opened.draws_in(format):
@@ -986,25 +1034,11 @@ class StoryNode(PersistentNode, ABC):
         opened.first_drawn(format)
         return written
 
-    def written_everywhere(self, change: NodeChange) -> None:
-        """Once every format moved its own story files for a rename or a move that moves the node's folder (``_story_folder_moved_from``), move every other file
-        left in the old folder, the story tests written in a language no active format writes, such as the board's
-        story test in TypeScript, and the screenshots a walk keeps beside them, so the folder still gives each its path
-        (``OpenedStoryMap.story_folder_moved_whole``, cards b96239eac850 and 9dd645c9121d)."""
-        moved_from = self._story_folder_moved_from(change)
-        if moved_from is not None:
-            self.story_map.opened.story_folder_moved_whole(moved_from, self.read_path, self.formats_active)
-
     @property
     def moves_its_folder(self) -> bool:
         """Whether the node's path names a folder under story_tests that holds its story files, so a rename moves it, as
         it does for an epic, a sub-epic and a story; no other kind has one."""
         return False
-
-    def _story_folder_moved_from(self, change: NodeChange) -> str | None:
-        """The path whose folder under story_tests change moved this node's story files from; none for a change that
-        moves no folder, as for every kind of node but an epic and a story."""
-        return None
 
     def written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format, a code format, which write no description, so a description
@@ -1087,6 +1121,14 @@ class CodeHeld(StoryNode, CodeReadWith):
 FIXTURE_FACT = "fixture"
 
 
+class CellLinks(JoinedLinks):
+    """*CellLinks* are the links the cells of an example's row write to other examples. A link to the example itself
+    relates it to nothing, so none is written."""
+
+    def refused(self, node: PersistentNode, path: str) -> str:
+        return super().refused(node, path) or ("it is this example itself" if path == node._graph_node.path else "")
+
+
 @language_adapter(language="typescript")
 @agent_toolset
 class Example(StoryNode):
@@ -1097,14 +1139,17 @@ class Example(StoryNode):
     """
 
     _semantic_type_name = "Example"
+    is_drawn = False
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"row": "edit_field"}
     facts_not_edited = {
         "decomposedInto": "an example holds no nodes under it",
+        "belongsTo": "an example stays in its table: take it out with example.remove and add it to the other with scenario.new_example or story.new_example",
+        "sequential_order": "an example keeps the place its table gives it",
         "description_text": "an example is one line of its table, which holds no description",
         "retrievedUsing": "derived: the operation the example's code in its examples module calls to fetch it, which that code changes",
     }
-    editable_links = {"demonstrates": WrittenLinks("demonstrates", "heading_links", "demonstratedThrough"), "refersTo": WrittenLinks("refersTo", "example_links")}
+    editable_links = {"demonstrates": ModelLinks("demonstrates", ""), "refersTo": CellLinks("refersTo", "")}
     tool_details = {
         "link": "demonstrates leads to the class its table holds the examples of, linked by the heading of the table's group, else by its "
                 "first column's header, so every example of the table is linked alike, to one class; give the path alone to link all the "
@@ -1222,6 +1267,18 @@ class Example(StoryNode):
         """Its row of its table, as its table writes it (``table_cells``), each cell as text."""
         return {column: "" if value is None else str(value) for column, value in self.table_cells.items()}
 
+    def value_to_edit(self, fact: str) -> Any:
+        """Of its row, the cells ``edit_field`` writes: the one that names it is its name, and the group its table is
+        written under is every example's of the table."""
+        held = super().value_to_edit(fact)
+        if fact != "row":
+            return held
+        return {column: cell for column, cell in held.items() if column not in ("example", "group", self._cell_naming_it)}
+
+    def is_editable(self, fact: str) -> bool:
+        """No cell holds the name of an example its table names by its place, so there is none to write another in."""
+        return super().is_editable(fact) and not (fact == "name" and self.named_by_its_place)
+
     @mcp
     @agent_tool
     @persisted
@@ -1270,15 +1327,12 @@ class Example(StoryNode):
         return isinstance(self.scope, Story)
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
-        out, into, opened = LinkText(taken_out), LinkText(put_in), self.story_map.opened
         if relation == "demonstrates":
-            led_out, led_in = (opened.target_of(link.path) if link.path else "" for link in (out, into))
-            opened.save_section(self.scope, lambda lines: lines.table_linked(self.name, led_out, led_in, into.words))
+            led_out, led_in = self._class_targets(relation, taken_out, put_in)
+            self.story_map.opened.save_section(self.scope, lambda lines: lines.table_linked(self.name, led_out, led_in, ModelLinkText(put_in).words))
             return
-        named = opened.example_at(into.path) if put_in else None
-        if put_in and (named is None or into.path == self.read_path):
-            raise StoryMapEditRefused(self, "link", f"{into.path} is this example itself" if named is not None else f"no example is at {into.path}")
-        words = into.words or (named.name if named is not None and not taken_out else "")
+        out, into, opened = LinkText(taken_out), LinkText(put_in), self.story_map.opened
+        words = into.words or (opened.example_at(into.path).name if put_in and not taken_out else "")
         opened.save_section(self.scope, lambda lines: lines.cell_linked(self.name, f"#{out.path}" if taken_out else "", f"#{into.path}" if put_in else "", words))
 
     @mcp
@@ -1314,6 +1368,10 @@ class Example(StoryNode):
         it."""
         raise StoryMapEditRefused(self, "edit_description", f"{self.name} is a row of its table, which holds no description")
 
+    def move_before(self, other: "StoryNode") -> "StoryMap":
+        """An example keeps the place its table gives it: refused with StoryMapEditRefused, and no tool offers it."""
+        raise StoryMapEditRefused(self, "move_before", "an example keeps the place its table gives it")
+
     @property
     def is_named_by_its_row(self) -> bool:
         """Whether a column of its own row holds its name, so a table of it needs no example column added."""
@@ -1337,11 +1395,16 @@ class Example(StoryNode):
     def _column_naming_it(self) -> str:
         """The column whose cell holds its name: a naming column first, else the first column, which names an example
         its story's scenarios share. Refused with StoryMapEditRefused when no cell holds it."""
-        cells = self.cells()
-        column = next((each for each in (*self.naming_columns, *cells) if str(cells.get(each, "")) == self.name), None)
+        column = self._cell_naming_it
         if column is None:
             raise StoryMapEditRefused(self, "rename", f"{self.name} is named by its place in its table, which has no column holding its name")
         return column
+
+    @property
+    def _cell_naming_it(self) -> Optional[str]:
+        """The column ``_column_naming_it`` answers; none when no cell holds its name."""
+        cells = self.cells()
+        return next((each for each in (*self.naming_columns, *cells) if str(cells.get(each, "")) == self.name), None)
 
     def change(self, operation: str, arguments: Dict[str, str]) -> NodeChange:
         """The change operation makes on it; saying another name in the cell that names it is its rename, so the log has
@@ -1368,10 +1431,6 @@ class Example(StoryNode):
             if row.named_by_its_place:
                 self.scope.examples.rename(row, f"example-{place}")
         self.parent = None
-
-    def drawn_in(self, format: str, change: NodeChange) -> bool:
-        """A drawing of a story map draws no example, so an example's edit has nothing to write there."""
-        return True
 
     def names_before_edit(self, operation: str, arguments: Dict[str, str]) -> Dict[str, str]:
         """What a story test calls the scenario that runs this row of an outline alone before the edit changes its cells
@@ -1514,7 +1573,7 @@ class Increment(StoryNode):
     _semantic_type_name = "Increment"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"stories": "add_story"}
-    editable_links = {"retires": WrittenLinks("retires", "retires")}
+    editable_links = {"retires": JoinedLinks("retires", "")}
     facts_not_edited = {
         "belongsTo": "an increment sits under its story map, the only one",
         "decomposedInto": "an increment lists stories (stories), it holds no nodes under it",
@@ -1524,6 +1583,13 @@ class Increment(StoryNode):
     def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
         """The increment class adapter's format writes."""
         return adapter.increment_class
+
+    @property
+    def file_named_by_tools(self) -> str:
+        """Its story map's file: its tools open the map, which reads the thin slice it is written in."""
+        project = whole_path(self.graph.folder)
+        story_map = StoryMapFiles(whole_path(self.practice.reading.in_graph.source_root) / self.source.file, project).nearest()
+        return story_map.relative_to(project).as_posix() if story_map is not None else super().file_named_by_tools
 
     def __init__(self, name: str, sequential_order: int = 0, stories: Optional[List["Story"]] = None) -> None:
         super().__init__(name=name, sequential_order=sequential_order)
@@ -1619,8 +1685,6 @@ class Increment(StoryNode):
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
         out, into = (self.story_map.part_with(LinkText(written).path) if written else None for written in (taken_out, put_in))
-        if out is not None and not any(each is out for each in self.retires):
-            raise StoryMapEditRefused(self, "unlink", f"it does not retire {out.name}")
         kept = [into if each is out else each for each in self.retires if each is not out or into is not None]
         self.retires = [*kept, *([into] if into is not None and not any(each is into for each in kept) else [])]
         self.story_map.opened.save_retires(self, out, into)
@@ -1657,6 +1721,7 @@ class Increment(StoryNode):
 @agent_toolset
 class Step(CodeHeld):
     _semantic_type_name = "Step"
+    is_drawn = False
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     schema_types = ("step", "given", "when", "then", "storyNode")
     fact_tools = {
@@ -1666,10 +1731,12 @@ class Step(CodeHeld):
     facts_not_edited = {
         "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
         "then.observes": "derived: read from the examples its step test checks",
+        "description_text": "a step says only what its line says",
+        "belongsTo": "a step stays in its scenario: take it out with step.remove and add it to the other with scenario.new_step or step.new_continuation",
     }
-    editable_links = {"names": WrittenLinks("names", "linked_terms")}
+    editable_links = {"names": ModelLinks("names", "")}
     tool_details = {
-        "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already, code marks and a column's name; they are underlined and linked to the class's heading in its model document.",
+        "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already, code marks and a column's name; they are underlined and linked to the class's heading in its model document. Where two model documents write a class at one path, name the document too, as [words](../.context/cart-model.md#cart).",
     }
     on_the_thin_slice = False
     # A step is at the path its place among its scenario's steps gives it, `step-2`, which a rename leaves as it was.
@@ -1769,10 +1836,15 @@ class Step(CodeHeld):
     @agent_tool
     @persisted
     def move_before(self, other: "StoryNode") -> "StoryMap":
-        """Move this step, with the And and But lines chained onto it, to just before other, a step of its own scenario
-        or of another on the same story map; save the map and return it. Each link from another practice's file to a path
+        """Move this step, with the And and But lines chained onto it, to just before other, a step of its own scenario;
+        save the map and return it. Each link from another practice's file to a path
         the move changed is rewritten to the new path (*LinksFollowed*). ``code_left`` names each line of a story test
-        left where it is, since it says another step than this one."""
+        left where it is, since it says another step than this one. A step of another scenario is refused with
+        StoryMapEditRefused: the code of this step stays with its scenario, so take it out with ``step.remove`` and add it
+        there with ``scenario.new_step`` or ``step.new_continuation``."""
+        there = self.story_map.part_with(other.read_path)
+        if isinstance(there, Step) and there._held_in is not self._held_in:
+            raise StoryMapEditRefused(self, "move_before", f"{there.name} is a step of {there._held_in.name}, another scenario: take {self.name} out with step.remove, then add it there with scenario.new_step or step.new_continuation")
         alone = self._lines_left_alone([self, *self.ands])
         return _told_left_alone(super().move_before(other), alone)
 
@@ -1792,15 +1864,14 @@ class Step(CodeHeld):
         return self._words_saved("change_actor", lambda terms: terms.with_actor(actor.strip()))
 
     def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
-        out, into = LinkText(taken_out), LinkText(put_in)
-        target = self.story_map.opened.target_of
+        out, into = self._class_targets(relation, taken_out, put_in)
+        link = ModelLinkText(put_in)
         if not put_in:
-            self._words_saved("unlink", lambda terms: terms.unlinked(target(out.path)))
+            self._words_saved("unlink", lambda terms: terms.unlinked(out))
         elif not taken_out:
-            named = into.words or into.path.rsplit("/", 1)[-1].replace("-", " ")
-            self._words_saved("link", lambda terms: terms.linked(named, target(into.path)))
+            self._words_saved("link", lambda terms: terms.linked(link.words_for(into), into))
         else:
-            self._words_saved("relink", lambda terms: terms.relinked(target(out.path), target(into.path), into))
+            self._words_saved("relink", lambda terms: terms.relinked(out, into, link))
 
     def _words_saved(self, operation: str, said: Callable[[StepTerms], str]) -> "StoryMap":
         """Save the words said makes of what its line says now as what this step says, as its rename saves them."""
@@ -1843,6 +1914,23 @@ class Step(CodeHeld):
             held += [block for format in self.formats_active if Format(format).is_code for block in outline.runs_in(format).blocks_of(outline, self)]
         return _code_written_in(held)
 
+    def edit_description(self, description: str) -> "StoryMap":
+        """A step is one line, so no description is kept: refused with StoryMapEditRefused, and no tool offers it."""
+        raise StoryMapEditRefused(self, "edit_description", "a step says only what its line says")
+
+    def value_to_edit(self, fact: str) -> Any:
+        """Its words as its line writes them, with the links and the actor in bold, which its rename takes."""
+        return self.written_text if fact == "text" else super().value_to_edit(fact)
+
+    def choices_of(self, fact: str) -> tuple[str, ...]:
+        """The keywords its line can open with where it stands (``keywords_allowed``)."""
+        return self.keywords_allowed if fact == "keyword" else super().choices_of(fact)
+
+    @property
+    def keywords_allowed(self) -> tuple[str, ...]:
+        """Given, When or Then for a step of its scenario; And or But for a line chained onto a step."""
+        return ("And", "But") if isinstance(self.parent, Step) else ("Given", "When", "Then")
+
     @mcp
     @agent_tool
     @persisted
@@ -1851,7 +1939,7 @@ class Step(CodeHeld):
         step of its scenario, And or But for a line chained onto a step. A keyword of the other kind is refused with
         StoryMapEditRefused, since it would take the step into, or out of, the chain it stands in."""
         word = keyword.strip().capitalize()
-        allowed = ("And", "But") if isinstance(self.parent, Step) else ("Given", "When", "Then")
+        allowed = self.keywords_allowed
         self._refuse_in_a_background("edit_keyword")
         if word not in allowed:
             raise StoryMapEditRefused(self, "edit_keyword", f"{self.name} takes {', '.join(allowed[:-1])} or {allowed[-1]}, not {word}")
@@ -1928,11 +2016,8 @@ class Step(CodeHeld):
             return self._held_in.save_given_continued(self, keyword, text)
         followed, alone = self.story_map.opened.links_followed(), [*self.story_map.opened.lines_said_otherwise([self]), *self._held_in.steps_not_continued(self)]
         continued = self.continue_with(keyword, text)
+        alone.extend(self._held_in.browser_tests_not_taking(continued))
         return _told_left_alone(followed.saved_with(lambda: self.story_map.opened.save_continued(continued), self.scenarios_edited()), alone)
-
-    def drawn_in(self, format: str, change: NodeChange) -> bool:
-        """A drawing of a story map draws no step, so a step's edit has nothing to write there."""
-        return True
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the step's edit in each story test of format that writes it (``_edit_put_in_code``), and, for a step of
@@ -2062,7 +2147,7 @@ class Step(CodeHeld):
         held by the step it continues, ``step-1/step-2``, and only its own block is taken out, at its place in that
         step's chain (card d38c48929817). A block that has no step there holds the removal already
         (``step_gone_from_code``)."""
-        graph.reads.refresh([str(Path(graph.practices.named(change.practice).reading.in_graph.source_root) / file)], apart=False, checks=False)
+        graph.reads.refresh([str(Path(graph.practices.named(change.practice).reading.in_graph.source_root) / file)], checks=False)
         holder_path, _, leaf = change.node_path.rpartition("/")
         holder = StoryMap.load(change.file, call=call).part_with(holder_path)
         if isinstance(holder, Step):
@@ -2421,6 +2506,8 @@ def _background_said(change: NodeChange) -> Dict[str, Any]:
 
 
 # What opens a scenario a story test writes once for each row of a list, its name saying the row.
+# A browser story test's test called by each row of a loop over an outline's examples, test(`Open by kind | ${row.kind}`.
+_TESTED_BY_ROW = re.compile(r"\btest\(\s*`[^`]*\$\{")
 _CALLED_BY_ROW = re.compile(r"\bscenario(?:\.\w+)?\(\s*(?:`[^`]*\$\{|f[\"'][^\"']*\{)")
 
 
@@ -2439,9 +2526,11 @@ class Background(CodeHeld):
     says anew, ``step.new_continuation`` chains an And or a But onto and ``step.remove`` takes out."""
 
     _semantic_type_name = "Background"
+    is_drawn = False
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
-    fact_tools = {"given": "step.rename", "decomposedInto": "new_given"}
+    fact_tools = {"decomposedInto": "new_given"}
     facts_not_edited = {
+        "given": "derived: the Given steps written under it, which step.rename, step.new_continuation and step.remove change",
         "belongsTo": "a background is written under the story or scenario it was added to; add it there instead",
         "sequential_order": "a background stands above the steps or scenarios that start from it",
         "description_text": "a background says only what is given",
@@ -2652,10 +2741,6 @@ class Background(CodeHeld):
             return True
         return super().code_edit_written(format, change)
 
-    def drawn_in(self, format: str, change: NodeChange) -> bool:
-        """A drawing of a story map draws no background, so a background's edit has nothing to write there."""
-        return True
-
     def _copy_fields(self, original: "Background", copy_part: CopyPart) -> None:
         self.sequential_order = original.sequential_order
         self.source = original.source
@@ -2713,6 +2798,7 @@ class Scenario(Grounded):
     """
 
     _semantic_type_name = "Scenario"
+    is_drawn = False
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"decomposedInto": "new_step", "shownOn": "screen.link", "is_outline": "make_outline"}
     facts_not_edited = {
@@ -2796,21 +2882,23 @@ class Scenario(Grounded):
         return [*self.steps, *self.examples.values()]
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
-        if isinstance(part, Example):
-            raise StoryMapEditRefused(part, "move", "an example keeps the place its table gives it")
         return self._steps
 
     @mcp
     @agent_tool
     @persisted
     def new_step(self, step_type: str, text: str) -> "StoryMap":
-        """Add a step saying text, of step_type (given, when or then), after this scenario's steps; save its story map
-        and return it. Every practice linking the scenario's steps is told (*LinksFollowed*), so a UX interaction
+        """Add a step saying text, of step_type (given, when or then, in any case), after this scenario's steps; save
+        its story map and return it. Any other step_type is refused with StoryMapEditRefused. Every practice linking the scenario's steps is told (*LinksFollowed*), so a UX interaction
         pairing the When a new Then answers takes it among its Thens."""
+        kinds = [kind.value for kind in StepType]
+        if step_type.strip().lower() not in kinds:
+            raise StoryMapEditRefused(self, "new_step", f"a step is a Given, When or Then, not {step_type}")
         followed = self.story_map.opened.links_followed()
-        added = type(self).step_class(text, StepType(step_type), len(self.steps) + 1)
+        added = type(self).step_class(text, StepType(step_type.strip().lower()), len(self.steps) + 1)
         self.steps.append(added)
-        return followed.saved_with(lambda: self.story_map.opened.save_added(added, self), [self])
+        left = self.browser_tests_not_taking(added)
+        return _told_left_alone(followed.saved_with(lambda: self.story_map.opened.save_added(added, self), [self]), left)
 
     @mcp
     @agent_tool
@@ -2844,7 +2932,7 @@ class Scenario(Grounded):
         added = Example(named, row)
         added.sequential_order = len(self.examples) + 1
         self.examples[named] = added
-        return self.story_map.opened.save_example_added(self, added)
+        return _told_left_alone(self.story_map.opened.save_example_added(self, added), self.browser_tests_left_without(added))
 
     @mcp
     @agent_tool
@@ -2970,10 +3058,6 @@ class Scenario(Grounded):
             return ["example"]
         return [column for column in first.cells() if column != "group"]
 
-    def drawn_in(self, format: str, change: NodeChange) -> bool:
-        """A drawing of a story map draws no scenario, so a scenario's edit has nothing to write there."""
-        return True
-
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the scenario's edit in each block the story tests of format write it as: its name, the scenario
         rendered through the format's adapter (``rendered_in_code``); a step added put in after its last step
@@ -3051,7 +3135,7 @@ class Scenario(Grounded):
         written = self.rendered_in_code(path, format, "rename", {"name": self.name})
         if left:
             root = Path(self.persisted_on.practices.named(change.practice).reading.in_graph.source_root)
-            self.persisted_on.reads.refresh([str(root / file) for file in dict.fromkeys(files)], apart=False, checks=False)
+            self.persisted_on.reads.refresh([str(root / file) for file in dict.fromkeys(files)], checks=False)
         return written
 
     def _replayed_as(self, files: Iterable[str], format: str, old: str, new: str) -> None:
@@ -3081,7 +3165,7 @@ class Scenario(Grounded):
         if len(files) < 2:
             return change
         in_graph = graph.practices.named(change.practice).reading.in_graph
-        graph.reads.refresh([str(Path(in_graph.source_root) / file) for file in files], apart=False, checks=False)
+        graph.reads.refresh([str(Path(in_graph.source_root) / file) for file in files], checks=False)
         held_in = {node.source_file for node in in_graph.nodes_at_path(change.node_path)}
         ordered = sorted(files, key=lambda file: file not in held_in)
         return replace(change, written_at=replace(change.written_at, code={**change.written_at.code, format: ordered}))
@@ -3192,7 +3276,8 @@ class Scenario(Grounded):
         from the map as it now stands, puts no step twice and still puts each one it lacks. Where the story test leaves
         out other steps too, or says others, only the step an edit added, saying text, is put, and an And or a But only
         where the step it continues is written (``steps_not_continued``): the rest are left out on purpose. A scenario with no steps, such as one made
-        again from its change alone, has none to put."""
+        again from its change alone, has none to put. A browser story test with no step to write one like is left as it
+        is and holds back no later edit: the answer names it (``browser_tests_not_taking``)."""
         if not self.steps:
             return True
         opened = self.story_map.opened
@@ -3209,7 +3294,7 @@ class Scenario(Grounded):
                     before = None
                     continue
                 held = opened.lines_holding(part, format, at.file)
-                if not held and part in put:
+                if not held and part in put and not self._left_by_browser_test(holder, at, part):
                     after = None if before is None else before - at.line
                     if not self.put_in_code(holder, at, "step_put", {"step": part.said_in_code(), "after": after}, part):
                         written = False
@@ -3217,6 +3302,40 @@ class Scenario(Grounded):
                     held = opened.lines_holding(part, format, at.file)
                 before = max(held) if held else before
         return written
+
+    def _left_by_browser_test(self, holder: Node, at: Location, step: Step) -> bool:
+        """Whether its block at at is of a browser story test that has no place CDD can write step in."""
+        return SCREEN_SPEC_STEM in at.file and not self.put_taken_by(holder, at, "step_put", {"step": step.said_in_code(), "after": None})
+
+    def browser_tests_not_taking(self, step: Step) -> List[str]:
+        """Each browser story test that holds this scenario and has no place CDD can write step in, with the step for
+        the person to write there, under which an edit's answer says so: one that calls no step of the scenario, or
+        says none of the values the step names."""
+        opened = self.story_map.opened
+        return [
+            f"{at.file}\n{at.line}: holds no step CDD can write one like, so write this one there yourself: {step.keyword} {step.words_in_code}"
+            for format in opened.code_formats_written(self)
+            for holder, at in opened.code_places_of(self.read_path, format)
+            if self._left_by_browser_test(holder, at, step)
+        ]
+
+    def browser_tests_left_without(self, example: "Example") -> List[str]:
+        """Each browser story test that holds this outline, under which a new example's answer says the test was left as
+        it is, with example for the person to add: to the rows its own code holds, where it runs the outline in a loop
+        over them, its test's name saying a row's value (``${row.kind}``), else to the test of the outline that runs it
+        once. Each test is told once, whichever formats write it."""
+        opened, cells = self.story_map.opened, ", ".join(f"{column}={cell}" for column, cell in example.cells().items()) or example.name
+        told: Dict[Tuple[str, int], str] = {}
+        for format in opened.code_formats_written(self):
+            for block in opened.story_test_blocks(self.read_path, format):
+                if SCREEN_SPEC_STEM not in block.file:
+                    continue
+                if _TESTED_BY_ROW.search("\n".join(block.text)):
+                    said = f"runs {self.name} in a loop over rows its own code holds, so add this example to them yourself: {cells}"
+                else:
+                    said = f"holds one test of {self.name}, no loop over its rows, so CDD writes no example there: add this one yourself: {cells}"
+                told.setdefault((block.file, block.line), f"{block.file}\n{block.line}: {said}")
+        return list(told.values())
 
     def steps_not_continued(self, step: Step) -> List[str]:
         """Each story test that writes steps of this scenario but none for step, under which an edit's answer says that
@@ -3234,9 +3353,11 @@ class Scenario(Grounded):
         each story test of format, or first in its block when it carries none, the scenario rendered through the
         format's adapter (``rendered_in_code``); whether every block was written. A fixture its story test takes from
         its examples module is written there already, in the import that names it, so it is none of them. A scenario no
-        story test writes has nothing to write."""
+        story test writes has nothing to write. A browser story test carries no examples on comment lines, so its block
+        is left as it is and holds back no later edit; a new example's answer says what the person adds there
+        (``browser_tests_left_without``)."""
         examples = {example.name: example.cells() or example.name for example in self._own_rows()}
-        return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline})
+        return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline}, skipping=SCREEN_SPEC_STEM)
 
     def steps_in(self, step_type: StepType) -> List[Step]:
         return [step for step in self.steps if step.step_type == step_type]
@@ -3514,6 +3635,13 @@ class Story(Grounded):
         """user, system or technical."""
         return StoryType(self.story_type).value
 
+    def value_to_edit(self, fact: str) -> Any:
+        """Its actors on one line, as ``change_actor`` takes them, and the lists its notes hold under their headings."""
+        if fact in _NOTES_HEADINGS:
+            return NotesListing(self.notes, _NOTES_HEADINGS[fact]).items
+        held = super().value_to_edit(fact)
+        return _ACTORS_PARTED.join(held) if fact == ACTORS_FACT and held else held
+
     @property
     @data_field
     def actor(self) -> str:
@@ -3568,10 +3696,26 @@ class Story(Grounded):
     @persisted
     def new_scenario(self, name: str) -> "StoryMap":
         """Add a scenario called name after this story's scenarios; save its story map and return it. A scenario of that
-        name only a story test of the story writes is taken in with its steps and examples, the story test left as it is."""
+        name only a story test of the story writes is taken in with its steps and examples, the story test left as it is.
+        A browser story test of the story is not written, since only the person knows how a page shows the scenario:
+        ``code_left`` names it."""
         added = type(self).scenario_class(name, len(self.scenarios) + 1)
         self.scenarios.append(added)
-        return self.story_map.opened.save_added(added, self)
+        left = self.browser_tests_lacking([added])
+        return _told_left_alone(self.story_map.opened.save_added(added, self), left)
+
+    def browser_tests_lacking(self, scenarios: List["Scenario"]) -> List[str]:
+        """Each browser story test of the story that holds no test of some of scenarios, nor one for each of their rows,
+        with those for the person to write there, under which an edit's answer says so: CDD writes no scenario in one."""
+        opened, told = self.story_map.opened, []
+        for format in opened.code_formats_written(self):
+            for file in opened.story_names_in(format).browser_tests_of(self.read_path):
+                runs = OutlineRuns(self.persisted_on, self._practice_key, format, self.read_path)
+                owed = [scenario for scenario in scenarios if not runs.of(scenario.name)]
+                lacking = [each.name for each in owed if not any(at.file == file for _, at in opened.code_places_of(f"{self.read_path}/{Name(each.name).kebab}", format))]
+                if lacking:
+                    told.append(f"{file}\nholds no test of {', '.join(lacking)}, and CDD writes no scenario in a browser story test: write it there yourself")
+        return told
 
     @mcp
     @agent_tool
@@ -3763,7 +3907,8 @@ class Story(Grounded):
         scenario goes after the story's last one, or, where a story test names the sub-epic's other stories and not
         this one, after those of the story before it; each step raises NotImplementedError until its code is written,
         and no line already there changes. The scenarios file is left as it is. A scenario whose ``Test:`` line names a
-        test in another language is left out, and ``scenarios_left`` names it; written once, asking again changes
+        test in another language is left out, and ``scenarios_left`` names it; a browser story test is left as it is,
+        and ``code_left`` names it with each scenario it lacks; written once, asking again changes
         nothing. Returns the story map. A story no story test of its sub-epic could hold is refused with
         StoryMapEditRefused."""
         return self.story_map.opened.missing_scenarios_told(self)
@@ -3787,7 +3932,8 @@ class Story(Grounded):
         story map. Refused with StoryMapEditRefused when no story test in language writes the story, when the file
         writes another story too, and, unless with_code is true, when it holds anything a person wrote, which would be
         lost where no commit holds it: the code of a step, a helper, an import, a set-up outside the steps, a comment or a
-        test of their own. The refusal names the first such line."""
+        test of their own. The refusal names the first such line. Open the story from its scenarios file: the story map
+        shows none of its scenarios, so it is refused there."""
         return self.story_map.opened.story_test_removal_told(self, language, with_code)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
@@ -3807,29 +3953,28 @@ class Story(Grounded):
         scenario (``put_in_code``). A move writes nothing in code, which keeps no order of
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
         left; a move of its scenarios to another scenarios file writes nothing in code either (``writes_edit_in``), since
-        the move itself gives each story test named for the file it leaves its new name. A move under another epic, or before a story of one, moves the story tests of format in the story's own folder under
-        story_tests to the folder its new path names (``OpenedStoryMap.story_folder_moved``), and its block out of a
-        story test it shares with its sub-epic's other stories into its own there (``story_blocks_moved``). A story no story test
+        the move itself gives each story test named for the file it leaves its new name. A move under another epic, or before a story of one, moves its block out of a story test of format it shares with its
+        sub-epic's other stories into its own, in the folder its new path names (``story_blocks_moved``); its own folder
+        went there when the move was made (``OpenedStoryMap.story_folder_moved``). A story no story test
         writes has nothing to write there; a story test that writes none of its scenarios has no place for a new one,
         and fails loudly."""
         if change.operation in ("move_under", "move_before"):
-            self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
             self.story_map.opened.story_blocks_moved(self, change.node_path, self.read_path, format)
             return True
         if change.operation in ("make_story_test", "remove_story_test"):
             opened = self.story_map.opened
             if format != change.arguments.get("language", "python"):
                 return True
-            return opened.story_test_made(self, format) if change.operation == "make_story_test" else opened.story_test_taken_away(self, format)
+            if change.operation == "make_story_test":
+                return opened.story_test_made(self, format)
+            return opened.story_test_taken_away(self, format, bool(change.arguments.get("with_code", False)))
         if change.operation in ("remove", "move_scenarios_to"):
             return True
         if change.operation == "rename":
             opened = self.story_map.opened
             now = opened.path_now(self)
             named = opened.story_names_in(format).named(now, self.name)
-            written = self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
-            opened.story_folder_moved(change.node_path, now, Format(format).extension)
-            return written
+            return self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
         if change.operation == "change_actor":
             return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": self.actor})
         if change.operation in ("change_kind", "edit_field"):
@@ -3848,12 +3993,6 @@ class Story(Grounded):
     @property
     def moves_its_folder(self) -> bool:
         return True
-
-    def _story_folder_moved_from(self, change: NodeChange) -> str | None:
-        """The story's path before its rename, or before a move under another epic or before a story of one, each of
-        which moves its own folder; none for any other change. A move among its siblings keeps its path, and moves
-        nothing."""
-        return change.node_path if change.operation in ("rename", "move_under", "move_before") else None
 
     def _missing_put_in_code(self, format: str, scenario: "Scenario") -> bool:
         """Put what the story tests of format lack of scenario in them: the scenario of each row of an outline whose
@@ -3884,7 +4023,8 @@ class Story(Grounded):
         each later edit of it finds it there, with none of its steps, then each step it has, each put at its own
         path (``steps_put_in_code``), so a change written again, as a replay writes one from the map as it now stands,
         puts no scenario or step twice. A story no story test of format could hold has nothing to write there,
-        and passes; a story test that writes none of its scenarios has no place for a new one."""
+        and passes, as does one only a browser story test holds, which the answer names (``browser_tests_lacking``); a
+        story test that writes none of its scenarios has no place for a new one."""
         opened = self.story_map.opened
         names = opened.story_names_in(format)
         path = added.read_path
@@ -3893,7 +4033,7 @@ class Story(Grounded):
         places = opened.code_places_of(self.read_path, format)
         beside = [] if places else names.last_naming(self.read_path, path) or names.last_beside(self)
         if not beside and (not places or not any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format))):
-            return not opened.files_under(self, frozenset({Format(format).extension}))
+            return all(SCREEN_SPEC_STEM in str(file) for file in opened.files_under(self, frozenset({Format(format).extension})))
         shell = added.without_steps()
         put = all([self.put_in_code(holder, at, "scenario_put", {"scenario": shell}, shell) for holder, at in places])
         for block in beside:
@@ -4045,7 +4185,7 @@ class Epic(CodeHeld):
     @persisted
     def move_story_tests(self, old_path: str) -> "StoryMap":
         """Move the story files a move left in the folder old_path names under story_tests, this epic's path before the
-        move, to the folder its path names now, each format its own files, as a move under another epic now moves them
+        move, to the folder its path names now, as a move under another epic now moves them
         (``OpenedStoryMap.story_folder_moved``); save the map and return it. A folder that holds none of them, as once
         they moved, changes nothing."""
         return self.story_map.opened.save_story_tests_moved(self, old_path)
@@ -4056,38 +4196,16 @@ class Epic(CodeHeld):
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the epic's edit in the story tests of format, which write no estimate: a new sub-epic or story has no story test yet, and a
-        removal leaves the story tests under it for the person to keep or delete, so neither writes anything; a move
-        under another epic or before an epic of another parent moves the story tests of format from the folder its path
-        named under story_tests to the folder its path names now, and so does a move of story files a move left behind
-        (``OpenedStoryMap.story_folder_moved``), so the folder still gives each its path; a move among its siblings
-        changes no path and moves nothing. A rename writes the epic's new name where they name it, then moves them
-        alike."""
-        if change.operation in ("new_epic", "new_story", "remove", "edit_field"):
-            return True
-        if change.operation == "rename":
-            written, opened = super().code_edit_written(format, change), self.story_map.opened
-            opened.story_folder_moved(change.node_path, opened.path_now(self), Format(format).extension)
-            return written
-        if change.operation in ("move_under", "move_before"):
-            self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
-            return True
-        if change.operation == "move_story_tests":
-            self.story_map.opened.story_folder_moved(str(change.arguments["old_path"]), self.read_path, Format(format).extension)
+        removal leaves the story tests under it for the person to keep or delete, so neither writes anything; a move of
+        the epic, or of story files a move left behind, took its story tests with its folder when it was made
+        (``OpenedStoryMap.story_folder_moved``). A rename writes the epic's new name where they name it."""
+        if change.operation in ("new_epic", "new_story", "remove", "edit_field", "move_under", "move_before", "move_story_tests"):
             return True
         return super().code_edit_written(format, change)
 
     @property
     def moves_its_folder(self) -> bool:
         return True
-
-    def _story_folder_moved_from(self, change: NodeChange) -> str | None:
-        """The epic's path before its rename, or before a move under another epic or before an epic of another parent, or
-        the folder a move of the story files left behind names (``move_story_tests``); none for any other change."""
-        if change.operation in ("rename", "move_under", "move_before"):
-            return change.node_path
-        if change.operation == "move_story_tests":
-            return str(change.arguments["old_path"])
-        return None
 
     @property
     def is_off_the_map(self) -> bool:
@@ -4408,6 +4526,7 @@ class StoryMap(StoryNode, FormatAdapter):
         them is taken out (``Step.remove``), since it may set up that one; each line of a story test an edit of a step
         left as it is, since it says another step (*SaidOtherwise*); and, of a scenario made plain
         (``Scenario.make_plain``), each line that still runs it for each row or stands in a step that names a column;
+        and each browser story test that cannot take a step or a scenario the edit puts in, with what to write there;
         empty on every other answer."""
         return self.opened.code_left
 

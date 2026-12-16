@@ -26,7 +26,7 @@ with story("Place Ticket In Column"):
             pass
     with scenario("Place a ticket with no move in the earliest stage it has work in"):
         # Evidence: observed: kanban_spec 'with its first logged work on a Specification fidelity' — 'should be in Specification'; 'that has just been started' — 'should be in Discovery, in progress'.
-        with given("the [session log](../../../../.context/kanban-model.md#session) of the [ticket](../../../../.context/kanban-model.md#ticket--card) pet-visits has one line, generate /work/ux ux mockup html ux"):
+        with given("the session log of the ticket pet-visits has one line, generate /work/ux ux mockup html ux"):
             pass
         with but_("it has no move line"):
             pass
@@ -35,5 +35,5 @@ with story("Place Ticket In Column"):
             # Ticket -> Ticket.progress
             # Ticket <- the first stage with work done: Specification
             pass
-        with then("pet-visits shows in the Specification [stage](../../../../.context/kanban-model.md#stage--column)"):
+        with then("pet-visits shows in the Specification stage"):
             pass

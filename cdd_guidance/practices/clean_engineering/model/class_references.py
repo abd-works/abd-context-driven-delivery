@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator
 
 from cdd_guidance.practices.clean_engineering.model.code_names import TYPED, WORD, CodeNames, CodePlace
+from cdd_guidance.practices.clean_engineering.model.kept_of_text import KeptOfText
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.source_code import STAR, ClassReference, ImportRoots, ScriptImports, files_importing, module_name
 from harness.annotations.name import Name
@@ -47,6 +48,11 @@ _IMPORTED_BY_SPEC = "imported_classes"
 # practice's root, for a file in no folder read, by file with the module that holds it.
 _IMPORTED_BY_FILE = "imported_classes_by_file"
 _IMPORTED_OUTSIDE = "imported_classes_outside"
+# An import of everything a file holds, which may bring in any class.
+_IMPORTS_ALL = re.compile(r"import\s*\*")
+# What each Python file's text imports, from one edit to the next. A script's is kept for one edit alone, since it
+# depends on the aliases its project's config gives too.
+_PYTHON_IMPORTS: KeptOfText[list[ClassReference]] = KeptOfText()
 
 
 class ClassNotRenamable(ValueError):
@@ -98,6 +104,7 @@ class ClassReferences:
         # What each file's code names, by the file, as long as its lines stay as they were read.
         self._names_read: dict[Path, CodeNames] = {}
         self._importers_found: dict[tuple, tuple[list[str], set[str]]] = {}
+        self._script_imports: KeptOfText[list[ClassReference]] = KeptOfText()
 
     @property
     def code_formats(self) -> list[str]:
@@ -185,7 +192,7 @@ class ClassReferences:
         for file in named:
             relative = file.relative_to(self._root).as_posix()
             if relative not in kept:
-                kept[relative] = _called(ScriptImports("".join(self._texts.of(file))).class_references(file, self._root), old)
+                kept[relative] = _called(self._imports_in(file, "".join(self._texts.of(file)).replace("\r\n", "\n")), old)
         importing = files_importing(PurePosixPath(declared).suffix)
         # By each file imported from, the files still to be found to import it.
         waiting = {file: {each for reference in references for each in self.import_roots.files_of(reference, file)} for file, references in kept.items() if PurePosixPath(file).suffix in importing}
@@ -194,10 +201,24 @@ class ClassReferences:
             imported = asked.pop()
             for file in [file for file, sources in waiting.items() if imported in sources and file != declared]:
                 importers.append(file)
-                if file not in passing and self.names_in(self._root / file).passes_on(old, {imported}):
+                if file not in passing and self._passes_on(file, old, imported):
                     passing.add(file)
                     asked.append(file)
         return sorted(set(importers)), passing
+
+    def _passes_on(self, file: str, name: str, imported: str) -> bool:
+        """Whether file, one that imports the class called name from imported, has it under that name, so a file that
+        imports it from this one gets the same class. The text of a Python file that imports one class of the name, by a
+        `from` import and as no other name, says so; any other is read whole, which takes 10 ms a file."""
+        path = self._root / file
+        text = self.text_of(path)
+        if path.suffix == ".py" and [each.name for each in _called(self.imports_in(path), name)] == [name] and not re.search(rf"\b{re.escape(name)}\s+as\b", text):
+            importing = ScriptImports(text).lines_importing(name, path)
+            before = "".join(text.splitlines(keepends=True)[: min(importing, default=0)])
+            # One in a text of several lines, such as the code a spec writes to a file, is no import of this file.
+            if not any(before.count(quotes) % 2 for quotes in ('"""', "'''")):
+                return bool(importing)
+        return self.names_in(path).passes_on(name, {imported})
 
     def files_declaring(self, name: str) -> list[str]:
         """Each code file of the class's languages, the specs and the tests left out, whose text declares a class or
@@ -207,7 +228,7 @@ class ClassReferences:
             return []
         declaring = re.compile(rf"^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|interface|enum|type)\s+{re.escape(name)}(?![\w$])", re.MULTILINE)
         reads = self._clean_engineering.reading.may_read
-        return sorted(self.relative(path) for path, text in self.code_texts() if not _TEST_FILE.search(path.stem) and declaring.search(text) and reads([path]))
+        return sorted(self.relative(path) for path, text in self.code_texts() if name in text and not _TEST_FILE.search(path.stem) and declaring.search(text) and reads([path]))
 
     def imports_called(self, old: str) -> dict[str, list[ClassReference]]:
         """The imports called old, and the star imports, each production file and each spec writes, as the reads of the
@@ -225,13 +246,21 @@ class ClassReferences:
         for file, held in (outside or {}).items():
             kept.setdefault(file, _called(held.get("classes", []), old))
         # A graph opened by names keeps the imports of the files it has read alone: the others say theirs themselves.
-        for file in self._unread_naming(_imports_naming(old)):
-            kept[self.relative(file)] = _called(ScriptImports(self.text_of(file)).class_references(file, self._root), old)
+        for file in self._unread_where(lambda text: old in text or _IMPORTS_ALL.search(text) is not None):
+            kept[self.relative(file)] = _called(self.imports_in(file), old)
         for practice in self._persisted_on.practices.opened.values():
             for spec in practice.reading.in_graph.nodes(_SPEC):
                 if spec.has_fact(_IMPORTED_BY_SPEC):
                     kept.setdefault(spec.source.file, _called(spec.get_fact(_IMPORTED_BY_SPEC), old))
         return {file: references for file, references in kept.items() if references}
+
+    def imports_in(self, file: Path) -> list[ClassReference]:
+        """Each class file's code imports, as the text an edit searches says it."""
+        return self._imports_in(file, self.text_of(file))
+
+    def _imports_in(self, file: Path, text: str) -> list[ClassReference]:
+        kept = _PYTHON_IMPORTS if file.suffix == ".py" else self._script_imports
+        return kept.of(file, self._root, text, lambda: ScriptImports(text).class_references(file, self._root))
 
     def imports_written(self, file: str) -> None:
         """Keep what file, by its path from the project, imports once an edit wrote an import in it."""
@@ -254,19 +283,19 @@ class ClassReferences:
         the class, whose text an edit before this one may not have written yet, or one of declaring."""
         named = re.compile(rf"\.\s*{re.escape(name)}(?![\w$])")
         own = {*(self._root / self._places[format].file for format in self.code_formats), *(self._root / each.source.file for each in declaring)}
-        return [path for path in self._code_files if path in own or named.search(self.text_of(path))]
+        return [path for path in self._code_files if path in own or name in (text := self.text_of(path)) and named.search(text)]
 
     def files_giving_argument(self, field: str, classes: set[str]) -> list[Path]:
         """Each file that may give field, of one of classes, its value by name: one that writes `name=` and names one of
         the classes, or copies an object with other values (`replace(line, price=3)`)."""
         giving = re.compile(rf"\b{re.escape(field)}\s*=(?!=)")
         built = re.compile(rf"\b(?:{'|'.join(map(re.escape, sorted(classes)))}|_replace|(?:dataclasses|copy)\b[^\n]*\breplace)\b|\b(?:dataclasses|copy)\.replace\b")
-        return [path for path in self._code_files if giving.search(text := self.text_of(path)) and built.search(text)]
+        return [path for path in self._code_files if field in (text := self.text_of(path)) and giving.search(text) and built.search(text)]
 
     def files_naming_class(self, name: str) -> dict[Path, set[int]]:
         """Each file whose text names a class called name, with no line of it."""
-        named = re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
-        return {path: set() for path in self._code_files if named.search(self.text_of(path))}
+        is_named = _naming(name)
+        return {path: set() for path in self._code_files if is_named(self.text_of(path))}
 
     @property
     def code(self) -> "CodeApart | CodeHeld":
@@ -298,7 +327,7 @@ class ClassReferences:
         imports = ScriptImports(self.text_of(file))
         # What one imported under another name is called where it is declared.
         words |= {imported.name for name, imported in imports.renamed_on_import(file, self._root).items() if name in words}
-        references = imports.class_references(file, self._root)
+        references = self.imports_in(file)
         relative = self.relative(file)
         found = [self._root / each for reference in references if words & {reference.name, *reference.names()} for each in self.import_roots.files_of(reference, relative)]
         return [path for path in dict.fromkeys(found) if path.is_file() and (self._is_unread(path) if has_read is None else not has_read(path))]
@@ -328,7 +357,7 @@ class ClassReferences:
         another's: an import from a module called as the class's own, which leads to no file of the project, may be
         this one's."""
         text = self.text_of(file)
-        imported = ScriptImports(text).class_references(file, self._root)
+        imported = self.imports_in(file)
         return re.search(rf"\b(?:class|interface|enum|struct|record|type)\s+{re.escape(name)}\b", text) is not None or any(reference.name == name and not self._may_be_own(reference, self.relative(file)) for reference in imported)
 
     def imports_another(self, file: Path, name: str) -> bool:
@@ -337,7 +366,7 @@ class ClassReferences:
         text, relative = self.text_of(file), self.relative(file)
         if name not in text or not Format.from_extension(file.suffix).is_code:
             return False
-        sources = [each for reference in ScriptImports(text).class_references(file, self._root) if reference.name == name for each in self.import_roots.files_of(reference, relative)]
+        sources = [each for reference in self.imports_in(file) if reference.name == name for each in self.import_roots.files_of(reference, relative)]
         own = {place.file for place in self.code_places.values()}
         return any((self._root / each).is_file() for each in sources) and not any(each in own or self._passes_on_own(each, name) for each in sources)
 
@@ -510,24 +539,25 @@ class ClassReferences:
         reads = self._persisted_on.reads
         return reads.opened_by_names and not reads.has_read(path)
 
-    def _unread_naming(self, naming: re.Pattern[str]) -> list[Path]:
-        """Each file of the class's languages not read yet whose text naming finds."""
+    def _unread_where(self, is_asked: Callable[[str], bool]) -> list[Path]:
+        """Each file of the class's languages not read yet whose text is_asked says yes to."""
         if not self._persisted_on.reads.opened_by_names:
             return []
-        return [path for path in self._code_files if naming.search(self.text_of(path)) and self._is_unread(path)]
+        return [path for path in self._code_files if is_asked(self.text_of(path)) and self._is_unread(path)]
 
     def _unimported_read(self, name: str) -> None:
         """Have a graph opened by names read each file whose code names the class called name and imports nothing of
         that name, since only the graph's links say whether it means this class."""
-        named = re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
-        self.read(path for path in self._unread_naming(named) if not _called(ScriptImports(self.text_of(path)).class_references(path, self._root), name) and named.search(self.names_in(path).code))
+        is_named = _naming(name)
+        self.read(path for path in self._unread_where(is_named) if not _called(self.imports_in(path), name) and is_named(self.names_in(path).code))
 
     def declaring_files_read(self, folder: str) -> None:
         """Have a graph opened by names read each code file under folder, by its path from the project, whose text
         declares a class of this one's name and which it has not read, so a card added for that class finds it."""
         declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(self._node.name)}\b")
         under = [path for path in GraphSources(self._persisted_on).files if Format.from_extension(path.suffix).is_code and path.is_relative_to(self._root / folder)]
-        self.read(path for path in under if declaring.search(self.text_of(path)))
+        name = self._node.name
+        self.read(path for path in under if name in (text := self.text_of(path)) and declaring.search(text))
 
     def importing_files(self) -> set[Path]:
         """Each file that imports the class, or one passing it on, from a file of its languages that declares it."""
@@ -573,7 +603,7 @@ class ClassReferences:
         except FileChangedOutside:
             if file in {self._root / place.file for place in self._places.values()}:
                 raise
-            self._persisted_on.reads.refresh([str(file)], apart=False, checks=False)
+            self._persisted_on.reads.refresh([str(file)], checks=False)
             return self._texts.of(file)
 
     def _put(self, written: dict[Path, list[str]]) -> list[Path]:
@@ -622,6 +652,8 @@ def _called(references: Iterable, name: str) -> list[ClassReference]:
     return [reference for reference in (ClassReference(*each) for each in references) if reference.name in (name, STAR)]
 
 
-def _imports_naming(name: str) -> re.Pattern[str]:
-    """What a file that may import the class called name writes: its name, or an import of everything a file holds."""
-    return re.compile(rf"\b{re.escape(name)}\b|\bimport\s*\*")
+def _naming(name: str) -> Callable[[str], bool]:
+    """Whether a text writes name as a word of its own. The plain search for its letters comes first: it rules out nearly
+    every file in a hundredth of the time the word takes to look for."""
+    word = re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
+    return lambda text: name in text and word.search(text) is not None

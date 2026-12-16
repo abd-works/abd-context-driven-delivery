@@ -125,9 +125,8 @@ class ChangedArtifact:
         the graph places it at is the one the edit made, not the one it was read at before: a spec whose examples
         gained bodies moves from behavior to development. The refresh joins those of the other after-edit checks
         waiting for the graph, as each check's validate does, so a burst of edits still costs one build each round."""
-        apart = self._call is not None and self._call.request.answers_a_chat
         named = self._session.session_files.written_from_root(path)
-        self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+        self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, joins=True)
 
     def _to_check(self, files: list[Path]) -> list[Path]:
         """Those of files the session's areas hold, asked once the graph has read the edit, so a file that now holds a

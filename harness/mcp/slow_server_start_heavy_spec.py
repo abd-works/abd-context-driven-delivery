@@ -104,7 +104,7 @@ class _Lane:
         self.log = CappedLogFile(home.log_path)
         self.port = _LANE_PORT
         self.front_door = _FrontDoor()
-        self.front_door_runs_older_code = False
+        self.front_door_renewal_reason = ""
         self.server_environment = {**os.environ, "SLOW_SERVER_ANSWERS_AFTER": str(answers_after), "SLOW_SERVER_BEATS": "1" if beats else "0"}
 
 

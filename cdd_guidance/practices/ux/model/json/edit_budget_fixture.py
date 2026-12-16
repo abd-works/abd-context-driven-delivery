@@ -50,7 +50,7 @@ def _screen(number: int) -> dict:
     """Screen number of the map: three regions of three controls, the screen and each control carrying out one pair."""
     regions = [{"name": f"Region {area}", "area": "main", "controls": [
         {"name": f"Control {area}.{each}", "control_type": "button", "label": f"Do {each}", "interactions": [_pair()]} for each in range(3)]} for area in range(3)]
-    return {"name": f"Screen {number}", "story_keys": [f"[Browse Book List](#{shop.BROWSE})"], "state": {"page": f"screen {number}"},
+    return {"name": f"Screen {number}", "shows": [f"[Browse Book List](#{shop.BROWSE})"], "state": {"page": f"screen {number}"},
             "regions": regions, "interactions": [_pair()]}
 
 
@@ -102,7 +102,7 @@ class EditCell:
 # What each relation is linked to and then pointed at: two stories, two scenarios, and the steps of a pair.
 _TARGETS = {
     "shows": (f"{_STOCK}/shelf-7/stock-shelf-7-book-3", f"{_STOCK}/shelf-31/stock-shelf-31-book-12"),
-    "showsScenarios": (f"{_STOCK}/shelf-7/stock-shelf-7-book-3/book-3-on-its-shelf", f"{_STOCK}/shelf-31/stock-shelf-31-book-12/book-12-in-the-store"),
+    "shows_scenarios": (f"{_STOCK}/shelf-7/stock-shelf-7-book-3/book-3-on-its-shelf", f"{_STOCK}/shelf-31/stock-shelf-31-book-12/book-12-in-the-store"),
     "showsSteps": (f"{shop.SCENARIO}/step-4", f"{shop.SCENARIO}/step-5"),
 }
 _OPERATIONS = ("link", "relink", "unlink")
@@ -121,7 +121,7 @@ def _edit(kind: str, relation: str, operation: str, path: str) -> dict:
 def edit_cells(keeping: str) -> Iterator[EditCell]:
     """Each combination on a map kept as keeping says (nested or sliced), in an order where each has what it needs: a
     link is added, then pointed at another node, then taken out, on the same nodes, and nodes are renamed last."""
-    relations = ("shows", "showsScenarios", *(("showsSteps",) if keeping == "sliced" else ()))
+    relations = ("shows", "shows_scenarios", *(("showsSteps",) if keeping == "sliced" else ()))
     paths = {"screen": "shop/screen-38", "control": "shop/screen-39/region-1/control-1-1"}
     for kind, path in paths.items():
         for relation in relations:
