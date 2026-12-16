@@ -505,7 +505,7 @@ Built (2026-11-12): on the board, driven by its screen story in `story_tests/mov
 
 ### (S) Board App --> [Place Parent At Leftmost Child Stage](../story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md#story-place-parent-at-leftmost-child-stage)
 
-Intended (`harness/.context/ux/ticket-ui.drawio` "parents cant be dragged; they change stage by taking on the stage of the leftmost ticket"): a parent sits in the stage of its child furthest back on the board and moves only as its children move. Changed (2026-12-16, card 65f1510b86a4, after the person asked to move graph-fixes to Implementation and no tool could): a parent dragged or moved into a stage takes each of its open children there with it, in one move (`TicketMoves._placed_with_children`); Move next and Move previous still refuse a parent.
+Intended (`harness/.context/ux/ticket-ui.drawio` "parents cant be dragged; they change stage by taking on the stage of the leftmost ticket"): a parent sits in the stage of its child furthest back on the board and moves only as its children move. Changed (2026-12-16, cards 65f1510b86a4 and d02277c6d140, after the person asked to move graph-fixes to Implementation and no tool could): a parent dragged or moved into a stage takes each open child of its family that stands behind that stage there with it, in one move, and leaves a child at or past it where it is (`TicketMoves._placed_with_children`); Move next and Move previous still refuse a parent.
 
 Built (2026-11-12): on the board, driven by its screen story in `story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize-ticket-hierarchy.story.ui.spec.ts`, and by the domain and server tiers.
 
