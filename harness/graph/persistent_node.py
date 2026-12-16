@@ -481,17 +481,20 @@ class PersistentNode(ModelNode):
         key = graph.graph.practices.of(cls.practice_class).key
         cls._refused_before_waiting(held, file, read_path, graph.graph, key)
         graph.current_of(key, [held], call)
+        reads = graph.graph.reads
         try:
             return cls._held_now(held, file, read_path, graph.graph, key)
         except PersistentNodeNotFound:
-            if not graph.graph.reads.read_changed_by_hand([held]):
+            if not reads.read_changed_by_hand([held]):
                 raise
-        return cls._held_now(held, file, read_path, graph.graph, key)
+        return cls._held_now(held, file, read_path, graph.graph, key, opening=False)
 
     @classmethod
-    def _held_now(cls, held: Path, file: str, read_path: str, graph: Graph, key: str) -> PersistentNode:
-        """The node at read_path read from file, its files opened first (``GraphReads.open_path``)."""
-        graph.reads.open_path(key, read_path)
+    def _held_now(cls, held: Path, file: str, read_path: str, graph: Graph, key: str, *, opening: bool = True) -> PersistentNode:
+        """The node at read_path read from file, its files opened first (``GraphReads.open_path``) unless opening is
+        false, as when a path not found is looked for again after a read of its changed file, the first look having opened them."""
+        if opening:
+            graph.reads.open_path(key, read_path)
         with graph.reads.unchanging([key]):
             return cls._held_at(held, file, read_path, graph)
 
