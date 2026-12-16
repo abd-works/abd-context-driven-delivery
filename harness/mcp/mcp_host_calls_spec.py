@@ -440,6 +440,10 @@ with description("the reads the Graph app's page sends again when they get no an
         with it("should find a chat's check-in not served to the page, which is sent only a chat's send"):
             expect(self.reads.served("chat.check_in")).to(equal(False))
 
+        # A route the page sends again that its server does not serve is a dead entry: the page waits on it for nothing.
+        with it("should find every read the page lists served by its server"):
+            expect([route for route, tool in zip(self.reads.routes, self.reads.tools) if not self.reads.served(tool)]).to(equal([]))
+
         # The Stories nodes' routes are a list of the server's own, spread into its routes whole.
         with it("should find the file manager's read served, through the Stories nodes' routes"):
             expect(self.reads.served("file-manager.read")).to(equal(True))
@@ -471,4 +475,12 @@ with description("the reads the Graph app's page sends again when they get no an
     with context("with a filter whose list of paths no source holds"):
         with it("should refuse to read which routes are served, naming the list"):
             server = "const routes = [...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path))];\n"
+            expect(lambda: PanelReads(_PAGE, [server])).to(raise_error(ServedRoutesUnreadable, contain("TICKET_ROUTES")))
+
+    with context("with a filter whose list of paths is empty"):
+        with it("should refuse to read which routes are served, rather than count it as serving every route"):
+            server = (
+                "const TICKET_ROUTES = []\n"
+                "const routes = [...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path))];\n"
+            )
             expect(lambda: PanelReads(_PAGE, [server])).to(raise_error(ServedRoutesUnreadable, contain("TICKET_ROUTES")))

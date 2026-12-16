@@ -8,9 +8,10 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.agent_tools.agent_tools import ToolsetReference
 from harness.installation.data_class import data_of
 from space.repo.mock_repo import MockGit
-from space.session.sessions import UnknownSessionError
+from space.session.sessions import Sessions, UnknownSessionError
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ExampleHome
 
@@ -84,3 +85,15 @@ with description("the sessions a page can open") as self:
     with context("asked to open a session there is none of"):
         with it("should refuse it, naming the sessions there are"):
             expect(lambda: self.home.sessions(self.repo).open("billing")).to(raise_error(UnknownSessionError, contain("graph-fixes")))
+
+    # The Graph app's page sends sessions.current again whenever it gets no answer, so a line for each send would fill
+    # the session's log with reads nobody asked for.
+    with context("asked for the open session through its tool, twice"):
+        with before.each:
+            tool = ToolsetReference.of(Sessions).made().tools["current"]
+            tool.invoke({}, project=self.repo)
+            tool.invoke({}, project=self.repo)
+
+        with it("should write no line of the ask to the session's log"):
+            logged = [entry.text for entry in self.home.sessions(self.repo).current().log.entries]
+            expect([text for text in logged if "sessions.current" in text]).to(equal([]))

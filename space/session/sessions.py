@@ -210,6 +210,7 @@ class Sessions:
         return session
 
     @idempotent
+    @noSessionLog
     @mcp
     @command(name="current-session")
     @agent_tool

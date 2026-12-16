@@ -101,7 +101,7 @@ class PanelReads:
 
     def _kept_by(self, name: str, filtered: str) -> set[str]:
         """The tools a filter of name's routes keeps; none for a spread that keeps them all. A filter of another shape,
-        or one whose list of paths no source holds, is refused."""
+        or one whose list of paths no source holds or holds empty, is refused, since an empty set means every route."""
         if not filtered:
             return set()
         kept = _KEPT_BY_LIST.match(filtered)
@@ -110,7 +110,10 @@ class PanelReads:
         paths = re.fullmatch(r"\s*((?:'[^']*'\s*,?\s*)*)", self._arrays.get(kept.group(1), "\0"))
         if kept.group(1) not in self._arrays or paths is None:
             raise ServedRoutesUnreadable(f"{name}{filtered} keeps the paths of {kept.group(1)}, which no source lists as paths")
-        return {self.tool_of(path) for path in re.findall(r"'([^']+)'", paths.group(1))}
+        listed = re.findall(r"'([^']+)'", paths.group(1))
+        if not listed:
+            raise ServedRoutesUnreadable(f"{name}{filtered} keeps the paths of {kept.group(1)}, which lists none")
+        return {self.tool_of(path) for path in listed}
 
     def _toolset_of(self, name: str) -> str:
         """The toolset a list of routes is named for, ``paneLayoutRoutes`` for ``pane-layout``; a name that does not end
