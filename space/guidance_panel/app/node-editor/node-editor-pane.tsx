@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { ChosenNodes } from '../shared/files/chosen-nodes';
 import type { WindowSync } from '../shared/sync/window-sync';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
-import { PaneActions } from '@panes-app/pane-actions';
+import { PaneSync } from '@panes-app/pane-actions';
 import { api } from '../knowledge-graph/graph/graph-page';
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views';
 import { NodeEditorView } from './node-editor-view';
@@ -21,9 +21,9 @@ export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: Wind
   const { edited } = nodes;
   return (
     <section className="node-editor-pane" data-testid="node-editor" aria-label="Node Editor">
-      <PaneActions>
+      <PaneSync>
         <WindowSyncBar sync={sync} />
-      </PaneActions>
+      </PaneSync>
       {edited?.node ? (
         <NodeEditorView node={edited.node} editing={{ views: NODE_VIEWS, api, sending: sentThenReadAgain(nodes) }} />
       ) : (

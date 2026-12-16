@@ -12,7 +12,7 @@ import { SiteNav } from './SiteNav';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
 import type { EditSending, Saving } from '../shared/graph/drawn-edits';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
-import { PaneActions } from '@panes-app/pane-actions';
+import { PaneActions, PaneSync } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
 
 // The Knowledge Graph pane: the graph of the session open in the page as a tree, whose entries offer Edit, which shows
@@ -37,8 +37,10 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
-        <PaneActions>
+        <PaneSync>
           <WindowSyncBar sync={sync} />
+        </PaneSync>
+        <PaneActions>
           <SiteNav canReload={!status.loading} onReload={() => void graph.load()} />
         </PaneActions>
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}

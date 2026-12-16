@@ -1,9 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-// What a pane's header offers the UI it shows: the place beside the title its actions go, whether the page's layout marks
-// the pane the parent, and how it makes the pane the parent the other panes follow, or a parent no longer.
-export type PaneHead = { actions: HTMLElement | null; isParent: boolean; makeParent: (isParent: boolean) => void }
+// What a pane's header offers the UI it shows: the place beside the title its actions go, the place after them its sync
+// toggle goes, whether the page's layout marks the pane the parent, and how it makes the pane the parent the other panes
+// follow, or a parent no longer.
+export type PaneHead = { actions: HTMLElement | null; sync: HTMLElement | null; isParent: boolean; makeParent: (isParent: boolean) => void }
 
 export const PaneHeadContext = createContext<PaneHead | null>(null)
 
@@ -14,6 +15,15 @@ export function PaneActions({ children }: { children: ReactNode }) {
   const head = useContext(PaneHeadContext)
   if (!head) return <>{children}</>
   return head.actions ? createPortal(children, head.actions) : null
+}
+
+// A pane's window sync toggle: drawn in its header after every other action, just before the close button, so Tab
+// reaches it where a person sees it, whichever action the pane put in its header first. A UI drawn in no pane shows it
+// where it stands.
+export function PaneSync({ children }: { children: ReactNode }) {
+  const head = useContext(PaneHeadContext)
+  if (!head) return <>{children}</>
+  return head.sync ? createPortal(children, head.sync) : null
 }
 
 // The pane's place as the parent of the layout: whether it is marked the parent, and how the UI makes it the parent

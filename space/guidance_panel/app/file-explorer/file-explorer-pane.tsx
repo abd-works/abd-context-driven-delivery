@@ -1,7 +1,7 @@
 import type { FilesPage } from '../shared/files/files-page'
 import { useFilesState } from '../shared/files/use-files-state'
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar'
-import { PaneActions } from '@panes-app/pane-actions'
+import { PaneSync } from '@panes-app/pane-actions'
 import '../shared/files/files.css'
 import './file-explorer.css'
 import { FileBarButtonsView, FileListView } from './file-list-view'
@@ -15,9 +15,9 @@ import { ViolationsPanelView } from './violations-view'
 export function FileExplorerPane({ page }: { page: FilesPage }) {
   return (
     <div className="files-ui file-explorer">
-      <PaneActions>
+      <PaneSync>
         <WindowSyncBar sync={page.sync} />
-      </PaneActions>
+      </PaneSync>
       <FileExplorerHeadView page={page} />
       <ViolationsPanelView page={page} />
       <FormatAlignmentView page={page} />

@@ -20,7 +20,7 @@ vi.mock('@panes-app/pane-actions', async (original) => await original());
 // Its header holds what the real pane puts there (knowledge-graph-pane.test.tsx): its window's toggle and Force reload.
 vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
   const { useEffect, useState } = await import('react');
-  const { PaneActions } = await import('@panes-app/pane-actions');
+  const { PaneActions, PaneSync } = await import('@panes-app/pane-actions');
   const { WindowSyncBar } = await import('./shared/sync/WindowSyncBar');
   const { SiteNav } = await import('./knowledge-graph/SiteNav');
   const { sync } = await import('./knowledge-graph/graph/graph-page');
@@ -32,8 +32,10 @@ vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
       const project = new URL(window.location.href).searchParams.get('project');
       return (
         <>
-          <PaneActions>
+          <PaneSync>
             <WindowSyncBar sync={sync} />
+          </PaneSync>
+          <PaneActions>
             <SiteNav canReload onReload={() => undefined} />
           </PaneActions>
           <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(rulesShownOf(STORY_WITH_RULE).length)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>
@@ -959,10 +961,31 @@ async function turnSync(title: string, state: string): Promise<void> {
 const chosenSyncs = () => PANE_TITLES.map((title) => within(paneHead(title)).queryByRole('button', { name: /^Sync this window/ })?.textContent ?? '');
 
 describe("each pane's header", () => {
-  it('should hold one sync toggle button in every pane header, no radio choices, and none in a pane body', async () => {
+  async function eachPane<T>(of: (title: string) => T): Promise<T[]> {
     await openPage();
     for (const title of PANE_TITLES) await syncToggle(title);
-    expect(PANE_TITLES.map((title) => [within(paneHead(title)).getAllByRole('button', { name: /^Sync this window/ }).length, within(paneOf(title)).getAllByRole('button', { name: /^Sync this window/ }).length, within(paneOf(title)).queryAllByRole('radio').length])).toEqual(PANE_TITLES.map(() => [1, 1, 0]));
+    return PANE_TITLES.map(of);
+  }
+
+  it('should hold one sync toggle button in every pane header', async () => {
+    expect(await eachPane((title) => within(paneHead(title)).getAllByRole('button', { name: /^Sync this window/ }).length)).toEqual(PANE_TITLES.map(() => 1));
+  });
+
+  it('should hold no sync toggle in any pane body', async () => {
+    expect(await eachPane((title) => within(paneOf(title)).getAllByRole('button', { name: /^Sync this window/ }).length)).toEqual(PANE_TITLES.map(() => 1));
+  });
+
+  it('should hold no radio choices in any pane', async () => {
+    expect(await eachPane((title) => within(paneOf(title)).queryAllByRole('radio').length)).toEqual(PANE_TITLES.map(() => 0));
+  });
+
+  // Card cca7f15a0a3a: Tab reaches each header's buttons in the order a person sees them, so the sync toggle is last in
+  // the page's order too, just before the close button, whichever action its pane put in the header first.
+  it('should put the sync toggle last before the close button in every pane header, in page order', async () => {
+    await openPage();
+    await waitFor(() => within(paneHead('File Explorer')).getByRole('button', { name: 'Diagnose' }));
+    const lastTwo = await eachPane((title) => within(paneHead(title)).getAllByRole('button').slice(-2).map((button) => /^Sync this window/.test(button.getAttribute('aria-label') ?? '') ? 'sync' : button.getAttribute('aria-label')));
+    expect(lastTwo).toEqual(PANE_TITLES.map((title) => ['sync', `Turn off ${title}`]));
   });
 
   it('should make the File Explorer the parent and every other pane a child once its toggle is turned to Parent', async () => {
@@ -1011,16 +1034,47 @@ describe("each pane's header", () => {
   // The person, 2026-12-16, of the actions floating in dark boxes over the headers: "are u druk or unfiniehed". The
   // Knowledge Graph's own stylesheet still placed .pane-actions (sticky, negative margins, its own background), a name
   // from its old toolbar that the page's pane header now uses; the page's stylesheet alone may place it.
+  // Card cca7f15a0a3a: a rule nested under another selector, such as .explorer .pane-actions button, places the header's
+  // actions as much as one of its own, so every selector naming them counts.
+  const sheetsIn = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? (entry.name === 'node_modules' || entry.name === 'dist' ? [] : sheetsIn(join(folder, entry.name))) : entry.name.endsWith('.css') ? [join(folder, entry.name)] : []));
+  const placesHeaderActions = (css: string): boolean => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*\}/g)].some(([, selectors]) => /\.pane-(actions|sync|off)(?![\w-])/.test(selectors!));
+
   it("should leave the header's actions to the page's stylesheet, placed by no UI's own", () => {
-    const sheets = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? (entry.name === 'node_modules' || entry.name === 'dist' ? [] : sheets(join(folder, entry.name))) : entry.name.endsWith('.css') ? [join(folder, entry.name)] : []));
-    const placing = sheets(APP_FOLDER).filter((sheet) => !sheet.endsWith('guidance-page.css') && /\.pane-actions\s*[{,]/.test(readFileSync(sheet, 'utf-8')));
-    expect(placing).toEqual([]);
+    expect(sheetsIn(APP_FOLDER).filter((sheet) => !sheet.endsWith('guidance-page.css') && placesHeaderActions(readFileSync(sheet, 'utf-8')))).toEqual([]);
   });
 
-  it('should hold Force reload in the Knowledge Graph header and Diagnose in the File Explorer header', async () => {
+  it('should count a rule nested under another selector as placing the actions', () => {
+    expect(placesHeaderActions('@media (max-width: 30em) { .explorer .pane-actions > button { margin: 0 } }')).toBe(true);
+  });
+
+  // Card cca7f15a0a3a: in a narrow pane a crowded header pushed the close button out of view. The actions now give way,
+  // wrapping inside their own place, and the close button never shrinks.
+  describe('in a narrow pane', () => {
+    const PAGE_RULES = [...readFileSync(join(APP_FOLDER, 'guidance-page.css'), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const declared = (selector: string): string => PAGE_RULES.filter(([, selectors]) => selectors!.split(',').map((each) => each.trim()).includes(selector)).map(([, , body]) => body).join(';');
+
+    it('should let the actions shrink below their width', () => {
+      expect(declared('.pane-actions')).toMatch(/min-width:\s*0/);
+    });
+
+    it('should let the actions wrap inside their place', () => {
+      expect(declared('.pane-actions')).toMatch(/flex-wrap:\s*wrap/);
+    });
+
+    it('should never shrink the close button', () => {
+      expect(declared('.pane-off')).toMatch(/flex:\s*none/);
+    });
+  });
+
+  it('should hold Force reload in the Knowledge Graph header', async () => {
+    await openPage();
+    await waitFor(() => expect(within(paneHead('Knowledge Graph')).queryByRole('button', { name: 'Force reload' })).not.toBeNull());
+  });
+
+  it('should hold Diagnose in the File Explorer header', async () => {
     await openPage();
     await syncToggle('File Explorer');
-    await waitFor(() => expect([within(paneHead('Knowledge Graph')).queryByRole('button', { name: 'Force reload' }) !== null, within(paneHead('File Explorer')).queryByRole('button', { name: 'Diagnose' }) !== null]).toEqual([true, true]));
+    await waitFor(() => expect(within(paneHead('File Explorer')).queryByRole('button', { name: 'Diagnose' })).not.toBeNull());
   });
 });
 

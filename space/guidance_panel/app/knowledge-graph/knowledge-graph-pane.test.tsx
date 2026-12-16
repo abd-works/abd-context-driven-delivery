@@ -1097,16 +1097,35 @@ it('should show each load step while the graph is loading', async () => {
 // below the graph?"
 // The pane's own actions sit in its header beside its title, as every pane's do (the person, 2026-12-16: "KG looks
 // weird next to the other: force reload top"), and its body holds the tree alone.
-it("should draw Force reload and its window's one toggle in its pane's header, none in its body", async () => {
-  render(
-    <PaneView pane={{ kind: 'knowledge-graph', title: 'Knowledge Graph', is_in_app: true, is_on: true, is_parent: false }} onMakeParent={() => undefined} onTurnOff={() => undefined}>
-      <PanesOfPage />
-    </PaneView>,
-  );
-  const head = document.querySelector<HTMLElement>('.pane-head')!;
-  await waitFor(() => within(head).getByRole('button', { name: /^Sync this window/ }));
-  const body = document.querySelector<HTMLElement>('.pane-ui')!;
-  expect([within(head).queryByRole('button', { name: 'Force reload' }) !== null, within(body).queryByRole('button', { name: 'Force reload' }), within(body).queryAllByRole('button', { name: /^Sync this window/ }).length]).toEqual([true, null, 0]);
+describe("the Knowledge Graph's pane header", () => {
+  async function drawnInPane(): Promise<{ head: HTMLElement; body: HTMLElement }> {
+    render(
+      <PaneView pane={{ kind: 'knowledge-graph', title: 'Knowledge Graph', is_in_app: true, is_on: true, is_parent: false }} onMakeParent={() => undefined} onTurnOff={() => undefined}>
+        <PanesOfPage />
+      </PaneView>,
+    );
+    const head = document.querySelector<HTMLElement>('.pane-head')!;
+    await waitFor(() => within(head).getByRole('button', { name: /^Sync this window/ }));
+    return { head, body: document.querySelector<HTMLElement>('.pane-ui')! };
+  }
+
+  it('should hold Force reload', async () => {
+    expect(within((await drawnInPane()).head).queryByRole('button', { name: 'Force reload' })).not.toBeNull();
+  });
+
+  it('should hold no Force reload in its body', async () => {
+    expect(within((await drawnInPane()).body).queryByRole('button', { name: 'Force reload' })).toBeNull();
+  });
+
+  it("should hold no sync toggle in its body", async () => {
+    expect(within((await drawnInPane()).body).queryAllByRole('button', { name: /^Sync this window/ })).toEqual([]);
+  });
+
+  // Card cca7f15a0a3a: Tab reaches the header's buttons in the order a person sees them, the sync toggle last before ✕.
+  it('should put the sync toggle after Force reload, just before the close button, in page order', async () => {
+    const names = within((await drawnInPane()).head).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent ?? '');
+    expect(names.slice(-2).map((name) => name.replace(/^Sync this window: .*/, 'sync'))).toEqual(['sync', 'Turn off Knowledge Graph']);
+  });
 });
 
 it('should show the load steps under the tree while the graph is read again, the tree staying at the top', async () => {

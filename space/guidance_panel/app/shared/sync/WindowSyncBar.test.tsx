@@ -38,7 +38,7 @@ function InPane({ made, children }: { made: boolean[]; children: ReactNode }) {
     made.push(parent);
     setIsParent(parent);
   };
-  return <PaneHeadContext.Provider value={{ actions: null, isParent, makeParent }}>{children}</PaneHeadContext.Provider>;
+  return <PaneHeadContext.Provider value={{ actions: null, sync: null, isParent, makeParent }}>{children}</PaneHeadContext.Provider>;
 }
 
 describe('the window sync bar', () => {
@@ -65,16 +65,47 @@ describe('the window sync bar', () => {
   // window's sync alone, each press turning it to the next, Parent, Child, Off and round again.
   const toggle = () => screen.getByRole('button', { name: /^Sync this window/ });
 
-  it('should show one button for this window, no radio choices', () => {
-    expect([screen.getAllByRole('button').length, screen.queryAllByRole('radio').length]).toEqual([1, 0]);
+  it('should show one button for this window', () => {
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('should show no radio choices', () => {
+    expect(screen.queryAllByRole('radio')).toEqual([]);
   });
 
   it('should show how this window is synchronized', () => {
     expect(toggle().textContent).toBe('Parent');
   });
 
-  it('should hold no Synchronize windows switch and no list of the window that drives', () => {
-    expect([screen.queryAllByRole('checkbox').length, screen.queryAllByRole('combobox').length]).toEqual([0, 0]);
+  it('should hold no Synchronize windows switch', () => {
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+  });
+
+  it('should hold no list of the window that drives', () => {
+    expect(screen.queryAllByRole('combobox')).toEqual([]);
+  });
+
+  // Card cca7f15a0a3a: a person on the keyboard reaches the toggle with Tab and turns it with Enter or Space.
+  describe('turned from the keyboard', () => {
+    it('should be reached with Tab', async () => {
+      await userEvent.setup().tab();
+      expect(document.activeElement).toBe(toggle());
+    });
+
+    it('should turn to Child with Enter', async () => {
+      const user = userEvent.setup();
+      await user.tab();
+      await user.keyboard('{Enter}');
+      expect(toggle().textContent).toBe('Child');
+    });
+
+    it('should turn to Off with Space after Enter', async () => {
+      const user = userEvent.setup();
+      await user.tab();
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+      expect(toggle().textContent).toBe('Off');
+    });
   });
 
   // From the review of card 36356da691fc: the hub's answer alone says which pane is the parent, so the pane marked

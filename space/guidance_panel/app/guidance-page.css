@@ -100,16 +100,18 @@
 .pane-head { gap: var(--space-xs); }
 /* The header is one line: the title gives way, ending in an ellipsis, before the actions wrap under it. */
 .pane-head .pane-title { margin-right: auto; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pane-actions { flex: none; display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: var(--space-xs); font-size: var(--text-xs); white-space: nowrap; }
-.pane-actions:empty { display: none; }
+/* In a narrow pane the actions give way after the title, wrapping inside their own place, so the sync toggle and the close
+   button stay in view and the header never scrolls sideways. */
+.pane-actions { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2xs) var(--space-xs); font-size: var(--text-xs); white-space: nowrap; }
+.pane-actions:empty, .pane-sync:empty { display: none; }
+/* The sync toggle has its own place after the actions, so it is last in the page's order as it is on screen. */
+.pane-sync { flex: none; display: flex; align-items: center; font-size: var(--text-xs); }
 /* Every action a pane puts in its header reads alike, on the header's own background: Force reload and Diagnose as
    the sync toggle and the comment buttons are. */
-.pane-actions button { font: inherit; font-size: var(--text-xs); line-height: 1.4; padding: 0 var(--space-xs); border-radius: var(--radius-sm); letter-spacing: normal; text-transform: none; }
+.pane-actions button, .pane-sync button { font: inherit; font-size: var(--text-xs); line-height: 1.4; padding: 0 var(--space-xs); border-radius: var(--radius-sm); letter-spacing: normal; text-transform: none; }
 .pane-actions .btn-refresh { background: transparent; color: var(--text); }
-/* The sync toggle comes last in every pane, beside the close button, whichever action the pane put first. */
-.pane-actions .window-sync-bar { order: 1; }
 .pane-actions .comment-toolbar { margin: 0; }
-.pane-off { font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 0 var(--space-2xs); }
+.pane-off { flex: none; font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 0 var(--space-2xs); }
 .pane-off:hover { color: var(--text); }
 .pane-ui { min-height: 0; min-width: 0; overflow: hidden; }
 .guidance-panel-sending .theme-toggle { margin-left: auto; padding: 1px var(--space-2xs); border-color: transparent; border-radius: 0; background: transparent; color: var(--muted); }
