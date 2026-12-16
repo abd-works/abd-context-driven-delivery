@@ -436,6 +436,9 @@ class DiagramStoryMap(StoryMap):
         return owners
 
     def _place_stories(self, cells: List[DiagramStoryCell], owners: List[DiagramStoryCell]) -> None:
+        """Each story cell read as a story of the bar it belongs under; a second card of a story that bar already holds,
+        such as one an earlier draw left beside it, is the same story, since one path names one story, and reading it
+        as a second one made every save of the map draw one element id twice (card bc3891711224)."""
         stories = sorted((c for c in cells if c.role == "story"), key=lambda c: (c.x, c.y))
         actors, bars = self._actors_of(stories, [cell for cell in cells if cell.role == "actor"]), BarsInColumns(owners)
         for cell in stories:
@@ -443,6 +446,8 @@ class DiagramStoryMap(StoryMap):
             if owner is None:
                 continue
             story = self.story_class(cell.text, len(owner.node.stories) + 1, cell.story_type)
+            if any(held.name == story.name for held in owner.node.stories):
+                continue
             actor = actors[id(cell)].text.strip() if id(cell) in actors else cell.actor
             if actor:
                 story.actors = actors_in(actor)

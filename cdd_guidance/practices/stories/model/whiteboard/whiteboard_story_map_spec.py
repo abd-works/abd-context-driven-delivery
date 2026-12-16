@@ -3,6 +3,7 @@
 A whiteboard story map holds epics, stories, their kind, and their actors; scenarios live in the story files, as they
 do for drawio and miro."""
 
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 from expects import be_a, be_below, equal, expect, raise_error
@@ -12,9 +13,10 @@ from harness.guidance.practice_formats import Rendered, Written
 from harness.markdown.format import Format
 # Imported with the spec, not in its first example, which would otherwise pay the render action's import time.
 from cdd_guidance.actions.render.rendered_file import RenderedFile
-from harness.whiteboard.whiteboard import UnreadableBoard, Whiteboard
+from harness.whiteboard.whiteboard import ElementId, UnreadableBoard, Whiteboard
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramIncrement
+from cdd_guidance.practices.stories.model.story_map import Story, StoryType
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStory, WhiteboardStoryMap
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -78,6 +80,26 @@ with description("a story map drawn on a Claude whiteboard") as self:
         with it("should give each epic and story the same element id both times"):
             again = WhiteboardStoryMap().copy_of(round_trip_story_map())
             expect(again.board().order).to(equal(self.story_map.board().order))
+
+    # A board in Claude can hold a second card for one story beside its own, under another id that still names a story:
+    # this repository's board did once, and every render of the whole map over it failed, since the map read back held
+    # two stories at one path and drawing it put one id on the board twice (card bc3891711224).
+    with context("that is read from a board holding a second card of one story under its bar"):
+        with before.each:
+            board = self.story_map.board()
+            story = self.story_map.epics[0].epics[0].stories[0]
+            card = board.element(story.board_elements()[0].id)
+            board.add(replace(card, id=ElementId("story", "user", "0123456789"), box=replace(card.box, y=card.box.y + 2 * WhiteboardStory.pitch)))
+            self.held = board.save()
+
+        with it("should read the two cards back as one story"):
+            expect(outline(WhiteboardStoryMap().parse(self.held), with_scenarios=False)).to(equal(outline(self.story_map, with_scenarios=False)))
+
+        with it("should draw the map with a new story over that board"):
+            grown = WhiteboardStoryMap().copy_of(round_trip_story_map())
+            grown.epics[0].epics[0].stories.append(Story("Refund Payment", 3, StoryType.USER))
+            drawn = WhiteboardStoryMap().render(grown, Written(previous=self.held))
+            expect("Refund Payment" in [story.name for story in WhiteboardStoryMap().parse(drawn).descendants.stories()]).to(equal(True))
 
     with context("that is read from a board with no story-map elements"):
         with it("should refuse the board"):
