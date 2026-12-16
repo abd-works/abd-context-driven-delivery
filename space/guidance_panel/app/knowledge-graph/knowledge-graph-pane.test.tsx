@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { StrictMode, useLayoutEffect, useRef, useState } from 'react';
+import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KnowledgeGraphPane } from './KnowledgeGraphPane';
 import { ContentViewerPane } from '../content-viewer/content-viewer-pane';
@@ -12,6 +12,8 @@ import { linkTo } from '../shared/files/panel-of-files';
 import { ExplorerTrees } from '../shared/graph/explorer-trees';
 import { GraphView } from './graph/GraphView';
 import type { ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
+import type { GuidanceSelectionData } from '@cdd/space/session/session';
+import { useFilesState } from '../shared/files/use-files-state';
 import { SourceView } from '../shared/source/SourceView';
 import type { Monaco } from '@monaco-editor/react';
 import type { SourceCallout } from '../shared/source/source-callouts';
@@ -1351,6 +1353,36 @@ describe('the Knowledge Graph of the page\'s own session', () => {
   });
 });
 
+// The Knowledge Graph as the guidance page draws it (KnowledgeGraphOfPage, useSessionFiles): on the files the page lists and
+// with the rules the guidance panel has on, both as the page's FilesPage holds them, the page started and handed each
+// selection the panel reads, so a collection of rules turned on lists the files again and reads them with their rules.
+function PaneOnPageFiles({ files, selection }: { files: FilesPage; selection: GuidanceSelectionData }) {
+  useFilesState(files);
+  useEffect(() => files.start(), [files]);
+  useEffect(() => void files.guidance.accept(selection), [files, selection]);
+  return <KnowledgeGraphPane practicesOn="clean_engineering" patternsOn="" nodeFilter="{}" rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} />;
+}
+
+// The session's guidance selection with Clean Engineering on, its code rules on or off.
+function selectionWithRules(version: number, isOn: boolean): GuidanceSelectionData {
+  return {
+    version,
+    is_stage_chosen: true,
+    stages: [],
+    covered_stages: [],
+    practices: [{ key: 'clean_engineering', short_name: 'CE', colour: '#888', is_selected: true }],
+    formats: [],
+    fidelities: [],
+    files_shown: 'session',
+    rules: [{ key: 'clean_engineering/code', is_on: isOn, violation_count: 0, rules: [{ slug: 'limit-operation-parameters', body: '', is_on: isOn }] }],
+    is_cross_file: false,
+    change_count: 0,
+    changes_mark: '',
+    node_filter: {},
+    commands: {},
+  } as GuidanceSelectionData;
+}
+
 describe('the Knowledge Graph with a branch open', () => {
   const openAccount = async () => {
     const user = userEvent.setup();
@@ -1371,10 +1403,34 @@ describe('the Knowledge Graph with a branch open', () => {
   });
 
   it('should keep the branch open when the guidance panel turns its rules on', async () => {
-    const { rerender } = await openAccount();
-    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} rulesShown={false} />);
-    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} rulesShown />);
+    const user = userEvent.setup();
+    answeredInstead.set('files_under_workpath', () => [{ path: 'src', exists: true, is_changed: false, link: '', format: 'code', fidelities: [], is_listed: true, is_in_changes: true, hidden_by_formats: [] }]);
+    const files = new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, () => undefined);
+    const { rerender } = render(<PaneOnPageFiles files={files} selection={selectionWithRules(1, false)} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await expand(user, 'clean_engineering');
+    await expand(user, 'account');
+    const listings = calls.filter((call) => call.operation === 'files_under_workpath').length;
+    rerender(<PaneOnPageFiles files={files} selection={selectionWithRules(2, true)} />);
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'files_under_workpath').length).toBeGreaterThan(listings));
     expect(await screen.findByText('AccountCredentials')).toBeTruthy();
+  });
+
+  it("should keep an entry's metrics, warnings and rules open once the page lists files again after All files is pressed", async () => {
+    const user = userEvent.setup();
+    const total = sent({ type: 'Operation', name: 'total', node_id: 'op-total', children: [], rules: [{ slug: 'limit-operation-parameters', status: 'passing' }] }) as ExplorerEntryData;
+    const measured = {
+      ...total,
+      metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }],
+      warnings: [{ fidelity: 'code', kept_in: 'src/old', message: 'code still keeps total in src/old' }],
+    } as ExplorerEntryData;
+    const shown = (trees: ExplorerTrees) => <GraphView trees={trees} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />;
+    const { rerender } = render(shown(new ExplorerTrees([measured])));
+    await user.click(screen.getByRole('button', { name: 'Expand total' }));
+    for (const row of ['metrics', 'warnings', 'rules']) await user.click(screen.getByRole('button', { name: `Expand ${row}` }));
+    rerender(shown(ExplorerTrees.NONE));
+    rerender(shown(new ExplorerTrees([measured])));
+    expect([screen.queryByText('lines in a function: 62, limit 50, past the limit'), screen.queryByText('code still keeps total in src/old'), screen.queryByText('limit-operation-parameters')].map(Boolean)).toEqual([true, true, true]);
   });
 
   it('should keep the branch open when the guidance panel changes the formats shown', async () => {

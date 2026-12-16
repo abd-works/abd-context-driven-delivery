@@ -26,7 +26,8 @@ type GraphViewProps = {
 
 // The entries of the tree a person opened, by their key, kept by the tree rather than by each entry: a read that answers
 // no tree for a moment, such as All files while the session lists its files, takes every entry away, and each that comes
-// back opens again as the person left it.
+// back opens again as the person left it. A node's relationship, metrics, warnings and rules rows are kept under the
+// node's key and the row's name (<node>:metrics).
 class OpenEntries {
   constructor(private readonly state: [ReadonlySet<string>, (change: (open: ReadonlySet<string>) => ReadonlySet<string>) => void]) {}
 
@@ -121,9 +122,9 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
               <TreeNode key={below.entry.node.node_id || below.entry.node.name} node={below.entry} {...row} />
             ),
           )}
-          {entry.metrics.length > 0 ? <MetricsNode metrics={entry.metrics} /> : entry.is_unread ? <NotKnownNode of="metrics" /> : null}
-          {entry.warnings.length > 0 ? <WarningsNode warnings={entry.warnings} /> : entry.is_unread ? <NotKnownNode of="warnings" /> : null}
-          {rules.length > 0 ? <RulesNode ownerId={shown.node_id} rules={rules} {...row} /> : null}
+          {entry.metrics.length > 0 ? <MetricsNode ownerKey={key} opened={opened} metrics={entry.metrics} /> : entry.is_unread ? <NotKnownNode of="metrics" /> : null}
+          {entry.warnings.length > 0 ? <WarningsNode ownerKey={key} opened={opened} warnings={entry.warnings} /> : entry.is_unread ? <NotKnownNode of="warnings" /> : null}
+          {rules.length > 0 ? <RulesNode ownerKey={key} ownerId={shown.node_id} rules={rules} {...row} /> : null}
         </ul>
       ) : null}
     </li>
@@ -179,14 +180,16 @@ function RelationNode({ ownerKey, relation, entries, ...row }: TreeRowProps & { 
   );
 }
 
-// A node's metrics, one row a person opens to see each metric as the graph says it, with its value and its limit.
-function MetricsNode({ metrics }: { metrics: NodeMetricData[] }) {
-  const [open, setOpen] = useState(false);
+// A node's metrics, one row a person opens to see each metric as the graph says it, with its value and its limit; kept
+// open by the tree under its node's key, as the node's own entry is.
+function MetricsNode({ ownerKey, opened, metrics }: { ownerKey: string; opened: OpenEntries; metrics: NodeMetricData[] }) {
+  const key = `${ownerKey}:metrics`;
+  const open = opened.isOpen(key);
   return (
     <li data-kind="metrics">
       <div className="tree-row">
-        <TreeTwist opens open={open} label="metrics" testId="tree-expand-metrics" onToggle={() => setOpen((value) => !value)} />
-        <button type="button" onClick={() => setOpen((value) => !value)}>
+        <TreeTwist opens open={open} label="metrics" testId="tree-expand-metrics" onToggle={() => opened.toggle(key)} />
+        <button type="button" onClick={() => opened.toggle(key)}>
           <KindMark label="Metrics" />
           <span className="node-name">metrics</span>
         </button>
@@ -212,13 +215,14 @@ function MetricsNode({ metrics }: { metrics: NodeMetricData[] }) {
 
 // A node's warnings, one row a person opens to see each as the graph says it, such as a fidelity that still keeps the
 // node in a folder named as it was before a rename. A warning is no violation, so its row is drawn as a warning.
-function WarningsNode({ warnings }: { warnings: ExplorerEntryData['warnings'] }) {
-  const [open, setOpen] = useState(false);
+function WarningsNode({ ownerKey, opened, warnings }: { ownerKey: string; opened: OpenEntries; warnings: ExplorerEntryData['warnings'] }) {
+  const key = `${ownerKey}:warnings`;
+  const open = opened.isOpen(key);
   return (
     <li data-kind="warnings">
       <div className="tree-row">
-        <TreeTwist opens open={open} label="warnings" testId="tree-expand-warnings" onToggle={() => setOpen((value) => !value)} />
-        <button type="button" className="tree-warning" onClick={() => setOpen((value) => !value)}>
+        <TreeTwist opens open={open} label="warnings" testId="tree-expand-warnings" onToggle={() => opened.toggle(key)} />
+        <button type="button" className="tree-warning" onClick={() => opened.toggle(key)}>
           <KindMark label="Warnings" />
           <span className="node-name">warnings</span>
         </button>
@@ -243,13 +247,14 @@ function WarningsNode({ warnings }: { warnings: ExplorerEntryData['warnings'] })
 }
 
 // The rules a node runs, one row a person opens to see each rule's row.
-function RulesNode({ ownerId, rules, ...row }: TreeRowProps & { ownerId: string; rules: RuleOnNodeData[] }) {
-  const [open, setOpen] = useState(false);
+function RulesNode({ ownerKey, ownerId, rules, ...row }: TreeRowProps & { ownerKey: string; ownerId: string; rules: RuleOnNodeData[] }) {
+  const key = `${ownerKey}:rules`;
+  const open = row.opened.isOpen(key);
   return (
     <li data-kind="rules" data-testid="tree-rules">
       <div className="tree-row">
-        <TreeTwist opens open={open} label="rules" testId="tree-expand-rules" onToggle={() => setOpen((value) => !value)} />
-        <button type="button" onClick={() => setOpen((value) => !value)}>
+        <TreeTwist opens open={open} label="rules" testId="tree-expand-rules" onToggle={() => row.opened.toggle(key)} />
+        <button type="button" onClick={() => row.opened.toggle(key)}>
           <KindMark label="Rules" />
           <span className="node-name">rules</span>
         </button>
