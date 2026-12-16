@@ -59,7 +59,7 @@ DELETE_LINES = ["        self.close()", "        reread_all(board)", "        Bo
 # Manage Tickets and Remove Tickets, as the Python tiers' Stories tree holds it; story-review's map, in its own review
 # folder, places nothing for checkout-flow. The story test is a shared story file named delete-ticket in the folder
 # remove-tickets, so it is a sub-epic of its own, Delete Ticket, holding the story Delete Ticket: each opens in turn.
-DELETE_TICKET_BRANCHES = ["Manage Tickets", "Remove Tickets", "Delete Ticket", "Delete Ticket"]
+DELETE_TICKET_BRANCHES = ["Manage Tickets", "Remove Tickets", "Delete Ticket"]
 # Seed: a markdown file beside board.py, which the page renders as a page, and its text.
 README = str(Path(BOARD_CODE).with_name("README.md").as_posix())
 README_TEXT = "# Checkout\n\nPlace an order from a [cart](cart.md).\n"
@@ -537,9 +537,13 @@ def graph_view(page: Page) -> None:
 
 
 def open_branches(page: Page, *names: str) -> None:
+    """Each branch of names opened inside the one opened before it, so a name two branches share, such as Remove Tickets
+    under stories and under Manage Tickets, opens the one on the path."""
+    scope = page.locator("ul.graph-tree")
     for name in names:
-        page.get_by_role("button", name=f"Open {name}", exact=True).first.click()
-        page.get_by_role("button", name=f"Close {name}", exact=True).first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
+        scope.locator(f'.tree-row > button[aria-label="Open {name}"]').first.click()
+        scope = scope.locator(f'li.graph-entry:has(> .tree-row > button[aria-label="Close {name}"])').first
+        scope.wait_for(timeout=GRAPH_READ_MILLISECONDS)
 
 
 def select(page: Page, title: str) -> None:
@@ -557,15 +561,21 @@ def chosen_nodes(page: Page) -> list[list[str]]:
     return page.locator(".chosen-node-part").evaluate_all("parts => parts.map(part => [part.getAttribute('aria-label'), part.querySelector('.chosen-node-path').textContent])")
 
 
+# A callout mark's text at the end of a line, a no-break space then the mark and the name it opens.
+CALLOUT_MARK_TEXT = r"(?:\s+▸\s.*)?\s*"
+
+
 def line(page: Page, text: str):
     """The editor's line reading text and nothing else, its indent aside: Monaco keeps its lines' elements in no order,
     so a line that only holds text, such as reread_all's definition holding reread_all(board), must never answer. Its
-    spaces are no-break spaces, which the page's whitespace class matches."""
-    return page.locator(".view-lines .view-line", has_text=re.compile(r"^\s*" + r"\s".join(re.escape(word) for word in text.split(" ")) + r"\s*$")).first
+    spaces are no-break spaces, which the page's whitespace class matches. A callout mark the line carries (``▸ Ticket.close``)
+    is not part of its text."""
+    return page.locator(".view-lines .view-line", has_text=re.compile(r"^\s*" + r"\s".join(re.escape(word) for word in text.split(" ")) + CALLOUT_MARK_TEXT + r"$")).first
 
 
 def shown_lines(page: Page) -> list[str]:
-    return [line.replace(NBSP, " ") for line in page.locator(".view-lines .view-line").all_inner_texts()]
+    """The editor's lines as the file holds them: the callout mark a line carries is left off."""
+    return [re.sub(CALLOUT_MARK_TEXT + r"$", "", line.replace(NBSP, " ")) for line in page.locator(".view-lines .view-line").all_inner_texts()]
 
 
 def lines_in_order(page: Page, path: str) -> list[str]:
