@@ -19,7 +19,8 @@ _RENAMED = NodeChange("Cart", "m/order", "cart.md", "rename", {"name": "Purchase
 
 def _told(drawing: Path) -> str:
     """What the chat is told of drawing refusing the rename's draw."""
-    return HandEdit.of(_RENAMED, FileChangedOutside(drawing, [], []), "drawio").said
+    now = drawing.read_text(encoding="utf-8").splitlines(keepends=True) if drawing.is_file() else []
+    return HandEdit.of(_RENAMED, FileChangedOutside(drawing, [], now), "drawio").said
 
 
 with description("a drawing changed by hand that refused an edit's draw"):

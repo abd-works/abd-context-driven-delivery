@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 
 from harness.graph.change_log import NodeChange
 from harness.graph.drawn_mark import DrawnMark
-from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
 from harness.markdown.format import Format
 
@@ -162,7 +161,7 @@ class HandEdit:
     def of(cls, change: NodeChange, refused: FileChangedOutside, format: str) -> "HandEdit":
         """The hand edit a write refused, the difference read from the text kept and the file now."""
         if Format(format).is_drawing_board_or_page:
-            return cls(change, str(refused.path), format, "", _carries_a_mark(refused.path))
+            return cls(change, str(refused.path), format, "", _carries_a_mark(refused))
         difference = "".join(difflib.unified_diff(refused.kept, refused.now, fromfile=f"{refused.path} (kept)", tofile=f"{refused.path} (now)"))
         return cls(change, str(refused.path), format, difference)
 
@@ -187,13 +186,14 @@ class HandEdit:
         return "Call graph.synch to keep the hand edit and write the change on top of it, or make the hand edit through the node tools"
 
 
-def _carries_a_mark(path: object) -> bool:
-    """Whether the drawing at path carries a mark of a tool's draw, holding or not (*DrawnMark*); a drawing that is gone
-    is told as one that does, since nothing tells what it held."""
-    file = long_path(path)
-    if not file.is_file():
+def _carries_a_mark(refused: FileChangedOutside) -> bool:
+    """Whether the drawing a write refused carries a mark of a tool's draw, holding or not (*DrawnMark*), as the refusal
+    read it (``now``, read as *RenderStamps* reads every drawing), so the file is not read a second, other way (card
+    31469da3fb10); a drawing that is gone, or that could not be read, is told as one that does, since nothing tells
+    what it held."""
+    if not refused.now:
         return True
-    return DrawnMark(file.read_bytes().decode("utf-8", errors="replace")).carries_a_mark
+    return DrawnMark("".join(refused.now)).carries_a_mark
 
 
 @dataclass(frozen=True)
