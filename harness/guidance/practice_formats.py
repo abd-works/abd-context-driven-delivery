@@ -323,16 +323,23 @@ class ExistingText:
 
     def lines_not_in(self, text: str) -> list[str]:
         """Each line this text holds, blank lines aside, that text has nowhere: the lines a render would lose. Each line
-        text writes the same is one copy, so a line this text writes twice, such as `+ said: str` on two class cards,
-        that text writes once is lost once; a line text writes inside a longer one of its own is not lost."""
+        text writes, the same or inside a longer one of its own, is one copy, so a line this text writes twice, such as
+        `+ said: str` on two class cards, that text writes once is lost once, whether text writes it alone or within
+        `<< composition >> + said: str`; and a bare `---` this text writes more times than text writes it, alone or in a
+        table rule, is lost for each one more."""
         held = text.splitlines()
         copies = Counter(kept.strip() for kept in held)
+        inside: dict[str, int] = {}
         lost = []
         for line in (each for each in self.lines if each.strip()):
             stripped = line.strip()
+            if stripped not in inside:
+                inside[stripped] = sum(1 for kept in held if stripped in kept and kept.strip() != stripped)
             if copies[stripped]:
                 copies[stripped] -= 1
-            elif not any(stripped in kept and kept.strip() != stripped for kept in held):
+            elif inside[stripped]:
+                inside[stripped] -= 1
+            else:
                 lost.append(line)
         return lost
 

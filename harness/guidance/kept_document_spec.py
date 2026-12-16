@@ -22,6 +22,7 @@ MODEL = "# Domain Model\n\n## Cart\n\nA cart holds lines.\n"
 STORY_MAP = SourceDocument(Format("markdown"), "# Story Map\n\nPeople buy books.\n")
 MODEL_WITH_NOTES = f"# Domain Model\n\n## Cart\n\nA cart holds lines.\n\n{NOTE}.\n\n## Open questions\n\n- Who owns returns?\n"
 TWO_CARDS_SAYING = "# Stories\n\n## Taken\n\n+ said: str\n\n## Given\n\n+ said: str\n"
+SEPARATED = "# Notes\n\n---\n\n```\nrun\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\n```\nstop\n```\n"
 
 
 def _drawing(cart_x: str, *more: str) -> str:
@@ -105,6 +106,33 @@ with description("a document rendered onto one that is already there") as self:
         with it("should keep the second copy, since the render loses it"):
             # Two class cards each write `+ said: str`; a render of the first from its model writes it no more.
             kept = KeptDocument(Format("markdown")).onto(TWO_CARDS_SAYING, TWO_CARDS_SAYING.replace("## Taken\n\n+ said: str\n", "## Taken\n\n"))
+            expect(kept.kept).to(equal(["+ said: str"]))
+
+    with context("in markdown, whose file and render write the same lines more than once"):
+        with it("should set nothing apart"):
+            # The render writes the two cards in the other order; each `+ said: str` is still written once for each copy.
+            kept = KeptDocument(Format("markdown")).onto(TWO_CARDS_SAYING, "# Stories\n\n## Given\n\n+ said: str\n\n## Taken\n\n+ said: str\n")
+            expect(kept.kept).to(equal([]))
+
+    with context("in markdown, whose file and render write the same separators and code fences beside a table rule"):
+        with it("should set nothing apart"):
+            kept = KeptDocument(Format("markdown")).onto(SEPARATED, SEPARATED)
+            expect(kept.kept).to(equal([]))
+
+        with context("that writes more bare separators than the render"):
+            with it("should set apart each separator past those the render writes alone or inside its table rule"):
+                # The file writes `---` three times; the render writes it once alone and once inside `|---|---|`, so the
+                # third is set apart, where a person sees it and deletes it, rather than dropped without a word.
+                file = "# Notes\n\n---\n\n| a | b |\n|---|---|\n\n---\n\n---\n"
+                kept = KeptDocument(Format("markdown")).onto(file, "# Notes\n\n---\n\n| a | b |\n|---|---|\n")
+                expect(kept.kept).to(equal(["---"]))
+
+    with context("in markdown, whose file writes a line twice that the render writes once inside a longer line"):
+        with it("should keep the second copy, since the longer line holds only one"):
+            # The render writes Taken's field with its relationship on it, and Given's not at all: the longer line keeps
+            # one `+ said: str`, and the other is set apart, as render-keeps-every-line asks.
+            rendered = "# Stories\n\n## Taken\n\n<< composition >> + said: str\n\n## Given\n"
+            kept = KeptDocument(Format("markdown")).onto(TWO_CARDS_SAYING, rendered)
             expect(kept.kept).to(equal(["+ said: str"]))
 
     with context("in markdown, whose file holds nothing the render does not write"):
