@@ -37,7 +37,7 @@ from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.story_map_files import SCREEN_SPEC_STEM, StoryMapFiles, is_story_map_file, map_files_beside, story_path_in
-from cdd_guidance.practices.stories.model.term_links import ModelLinkText, ModelLinks, term_targets
+from cdd_guidance.practices.stories.model.term_links import ModelLinkText, term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
 from .estimate_line import as_estimate
@@ -542,7 +542,8 @@ class StoryNode(PersistentNode, ABC):
         raise StoryMapEditRefused(self, "edit_field", f"a {self.semantic_type()} has no way to save its {field}")
 
     def linked(self, relation: str, target: str) -> "StoryNode":
-        """Link this node to target by relation, one its kind declares (``editable_links``); answer it. Each edit of a
+        """Link this node to target by relation, one the ``written:`` block of its type in the Stories schema names
+        (``link_fields``); answer it. Each edit of a
         link is checked first, as every practice's is (*LinkEdit* ``checked``)."""
         self._link_checked(relation, "", target)
         self._link_saved(relation, "", target)
@@ -574,7 +575,8 @@ class StoryNode(PersistentNode, ABC):
         """The target its file writes the link of relation to the class taken_out names with, and the one it writes a link
         to the class put_in names with (*ModelLinks*), either of them empty when the edit names none. Refused when it
         holds no such link, or no one model document writes such a class."""
-        links, node = self.editable_links[relation], self.story_map.opened.node_in_graph(self)
+        node = self.story_map.opened.node_in_graph(self)
+        links = type(self).named(self.name).standing_on(node).link_fields[relation]
         operation = "relink" if taken_out and put_in else "link" if put_in else "unlink"
         try:
             out = links.target_taken_out(node, taken_out) if taken_out else ""
@@ -1149,7 +1151,6 @@ class Example(StoryNode):
         "description_text": "an example is one line of its table, which holds no description",
         "retrievedUsing": "derived: the operation the example's code in its examples module calls to fetch it, which that code changes",
     }
-    editable_links = {"demonstrates": ModelLinks("demonstrates", ""), "refersTo": CellLinks("refersTo", "")}
     tool_details = {
         "link": "demonstrates leads to the class its table holds the examples of, linked by the heading of the table's group, else by its "
                 "first column's header, so every example of the table is linked alike, to one class; give the path alone to link all the "
@@ -1573,7 +1574,6 @@ class Increment(StoryNode):
     _semantic_type_name = "Increment"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"stories": "add_story"}
-    editable_links = {"retires": JoinedLinks("retires", "")}
     facts_not_edited = {
         "belongsTo": "an increment sits under its story map, the only one",
         "decomposedInto": "an increment lists stories (stories), it holds no nodes under it",
@@ -1734,7 +1734,6 @@ class Step(CodeHeld):
         "description_text": "a step says only what its line says",
         "belongsTo": "a step stays in its scenario: take it out with step.remove and add it to the other with scenario.new_step or step.new_continuation",
     }
-    editable_links = {"names": ModelLinks("names", "")}
     tool_details = {
         "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already, code marks and a column's name; they are underlined and linked to the class's heading in its model document. Where two model documents write a class at one path, name the document too, as [words](../.context/cart-model.md#cart).",
     }
@@ -2534,6 +2533,7 @@ class Background(CodeHeld):
         "belongsTo": "a background is written under the story or scenario it was added to; add it there instead",
         "sequential_order": "a background stands above the steps or scenarios that start from it",
         "description_text": "a background says only what is given",
+        "names": "a background's givens link the classes they name, each by step.link",
     }
     on_the_thin_slice = False
     step_class = Step

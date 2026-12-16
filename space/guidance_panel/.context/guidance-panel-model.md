@@ -74,7 +74,8 @@ The *GuidancePanel* is the view model of the panel's pane. It is made with the g
 	// shown only when the session works on a branch of its own, never on main
 ----
 + refresh(): void
-	-> SessionsClientGenerated.load
+	// reads the page's own session again by its name, kept in the page's address, so another page or chat opening a session on the same checkout leaves it as it is
+	-> SessionClientGenerated.show
 	-> GuidanceSelectionClientGenerated.load
 	-> PaneLayoutClientGenerated.load
 + failed(failure: string, context: string, retry: () => Promise<unknown>): void
@@ -240,7 +241,7 @@ The views of the sessions and of the open session (`space/session/app/`). *Sessi
 
 ## Constraint
 
-*Sessions* gains `@language_adapter(language="typescript")`, with `show`, `open` and `restrict_to_active` returning the Sessions, so a page can list, open and restrict sessions; today only the chat bar can, by tool name. `open` is the page's: it names the checkout the session works in, which the page names in every call from then on. `switch` stays the chat's, and answers what the chat is told to do there.
+*Sessions* gains `@language_adapter(language="typescript")`, with `show` and `restrict_to_active` returning the Sessions and `open` the Session opened, so a page can list, open and restrict sessions; today only the chat bar can, by tool name. `open` is the page's: it answers the session as the checkout it works in reads it, which the page names in every call from then on, and keeps nothing for the checkout, so each page keeps its own session by its name. `switch` stays the chat's, and answers what the chat is told to do there.
 
 *Session* gains `version` and `after(version)`, the one change notice every pane follows, moved on by every change to what the panes show, and `selection` with `select(node_ids)`, what the parent pane selected; the window hub's `selection` topic and `since` go with them.
 
@@ -258,8 +259,8 @@ The *SessionsClientGenerated* is the browser's Sessions, written by the installe
 	-> Sessions.restrict_to_active
 + show(): SessionsClientGenerated
 	-> Sessions.show
-+ open(name: string): SessionsClientGenerated
-	// answers the sessions of the checkout that session works in, which the page names from then on
++ open(name: string): SessionData
+	// answers that session as the checkout it works in reads it; the page names that checkout from then on and keeps the session by its name, and nothing is kept for the checkout
 	-> Sessions.open
 
 ## SessionsView

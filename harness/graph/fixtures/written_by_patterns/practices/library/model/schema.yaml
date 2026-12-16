@@ -1,0 +1,22 @@
+shelf:
+  fidelity: plan
+  name: string
+  books?: [book]
+  recommends?: [book]
+  visits?: [reader]
+  written:
+    - recommends: recommended_keys
+
+book:
+  fidelity: plan
+  name: string
+  belongsTo: shelf
+
+reader:
+  fidelity: plan
+  name: string
+  belongsTo: room
+
+room:
+  fidelity: plan
+  name: string

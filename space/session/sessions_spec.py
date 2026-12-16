@@ -54,20 +54,32 @@ with description("the sessions a page can open") as self:
             self.opened = self.home.sessions(self.repo).open("graph-fixes")
 
         with it("should answer the checkout that session works in"):
-            expect(Path(data_of(self.opened)["open_session"]["root"])).to(equal(self.worktree))
+            expect(Path(data_of(self.opened)["root"])).to(equal(self.worktree))
 
     with context("with the main session opened from a ticket's worktree"):
         with before.each:
             self.opened = self.home.sessions(self.worktree).open("main")
 
-        with it("should have main open"):
-            expect(self.opened.open_session.name).to(equal("main"))
+        with it("should answer main"):
+            expect(self.opened.name).to(equal("main"))
 
         with it("should answer the main clone"):
-            expect(Path(data_of(self.opened)["open_session"]["root"])).to(equal(self.repo))
+            expect(Path(data_of(self.opened)["root"])).to(equal(self.repo))
 
         with it("should leave the ticket's session open in its worktree"):
             expect(self.home.sessions(self.worktree).open_session.name).to(equal("graph-fixes"))
+
+    with context("with main opened by one page, and a session of no worktree of its own by another, on the main clone"):
+        with before.each:
+            self.home.sessions(self.repo).create("loose")
+            self.first_page = self.home.sessions(self.repo).open("main")
+            self.second_page = self.home.sessions(self.repo).open("loose")
+
+        with it("should answer the second page the session it opened, in the main clone"):
+            expect([self.second_page.name, Path(data_of(self.second_page)["root"])]).to(equal(["loose", self.repo]))
+
+        with it("should keep nothing for the checkout, so the first page's session is not swapped"):
+            expect(self.home.sessions(self.repo).open_session.name).to(equal("main"))
 
     with context("asked to open a session there is none of"):
         with it("should refuse it, naming the sessions there are"):

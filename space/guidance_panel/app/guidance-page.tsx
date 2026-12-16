@@ -59,11 +59,11 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
   };
 }
 
-// The Knowledge Graph on the page's files: the nodes chosen are the page's, and its rules show while the panel's Rules
-// is on.
+// The Knowledge Graph on the page's files: it reads the page's session for the files the page lists, the nodes chosen
+// are the page's, and its rules show while the panel's Rules is on.
 function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, files }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; files: FilesPage }) {
   const { reads } = useFilesState(files);
-  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} showsRules={reads.rules} nodes={files.nodes} />;
+  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} showsRules={reads.rules} nodes={files.nodes} session={files.session} paths={files.graph.paths} />;
 }
 
 // A failure nothing caught is shown on the page and sent to the chat that opened it.

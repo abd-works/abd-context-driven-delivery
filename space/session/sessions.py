@@ -90,8 +90,8 @@ class Sessions:
     @property
     @data_field
     def open_session(self) -> Session:
-        """The session open in this checkout for a call that names no chat, as a page's: the ticket whose own worktree
-        this is, else the one opened here last, else main."""
+        """The session open in this checkout for a call that names no chat, as a page's first read before it opens one of
+        its own: the ticket whose own worktree this is, else the one a call naming no chat switched to here, else main."""
         return self.opened.current("")
 
     @property
@@ -241,18 +241,17 @@ class Sessions:
     @mcp
     @agent_tool
     @noSessionLog
-    def open(self, name: str, call: ToolCall | None = None) -> Sessions:
-        """Open the session called ``name`` in the page that asks, and answer the sessions of the checkout it works in:
-        its own worktree, else the repository's main clone, where it is open from then on for a call that names no chat.
-        The page names that checkout in every call it makes next, so each of them works on this session. It changes no
-        chat's session: a chat opens one with ``sessions.switch``. A name no open session has is refused, naming those
-        there are."""
+    def open(self, name: str) -> Session:
+        """Open the session called ``name`` in the page that asks: answer it as the checkout it works in reads it, its own
+        worktree, else the repository's main clone. The page keeps the session by its name and names that checkout in
+        every call it makes next, so each of them works on this session. Nothing is kept for the checkout or any chat, so
+        two pages on one checkout keep a session each: a chat opens one with ``sessions.switch``. A name no open session
+        has is refused, naming those there are."""
         if name not in self.names:
             raise UnknownSessionError(name, self.names)
         worktree = self.held.load(self.folder_of(name)).placed().checkout.own_worktree
         there = SERVED_SESSIONS.of_project(worktree.root if worktree is not None else self.repo.main_clone.root)
-        there.opened.open(there.held.load(there.folder_of(name)), call.chat_id if call is not None else "")
-        return there
+        return there.held.load(there.folder_of(name))
 
 
 class SessionsRead:

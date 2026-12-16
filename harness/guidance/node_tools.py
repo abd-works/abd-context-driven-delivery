@@ -2,10 +2,12 @@
 those tools write, which nobody edits by hand."""
 from __future__ import annotations
 
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.agent_tools import AgentToolSet, AgentToolSetAnnotation, ToolsetMembers
 from harness.annotations.name import Name
+from harness.guidance.written_blocks import WrittenBlocks
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
@@ -50,6 +52,12 @@ class PracticeNodeTools:
     def schema(self) -> Schema:
         """The practice's schema, which says how its node classes' types are written."""
         return self._practice.schema
+
+    @cached_property
+    def written_blocks(self) -> WrittenBlocks:
+        """How the practice's files write each relationship as links, as the ``written:`` blocks of its schema and of
+        the patterns shipped beside it say (*WrittenBlocks*)."""
+        return WrittenBlocks.of_practice(self._practice)
 
     def of_fidelity(self, fidelity: str) -> list[str]:
         """The published name of each node tool that changes a node type fidelity creates, such as ``epic.new_story``

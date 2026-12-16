@@ -11,11 +11,11 @@ const graph = vi.hoisted(() => ({ fails: false, made: 0 }));
 vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
   const { useState } = await import('react');
   return {
-    KnowledgeGraphPane: ({ practicesOn, nodeFilter, showsRules }: { practicesOn: string | null; nodeFilter: string | null; showsRules: boolean }) => {
+    KnowledgeGraphPane: ({ practicesOn, nodeFilter, showsRules, paths }: { practicesOn: string | null; nodeFilter: string | null; showsRules: boolean; paths: string[] }) => {
       const [made] = useState(() => (graph.made += 1));
       if (graph.fails) throw new Error('the tree has no root');
       const project = new URL(window.location.href).searchParams.get('project');
-      return <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(showsRules)}>{`${project} with ${practicesOn} made ${made}`}</p>;
+      return <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(showsRules)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>;
     },
   };
 });
@@ -54,7 +54,10 @@ const opened = (path: string) => ({ path, text: `# What ${path} says\n`, languag
 
 // The server as the page meets it: abd-cdd with main in the repository and graph-fixes in a checkout of its own.
 class GuidancePageServer {
-  sessions: Record<string, SessionData> = { main: session('main', REPOSITORY), 'graph-fixes': session('graph-fixes', WORKTREE) };
+  sessions: Record<string, SessionData> = { main: session('main', REPOSITORY), 'graph-fixes': session('graph-fixes', WORKTREE), loose: session('loose', REPOSITORY) };
+  // The session a call naming no chat finds open in a checkout, by the checkout, as another chat or page may leave it;
+  // else the first session working there.
+  openInCheckout: Record<string, string> = {};
   selections: Record<string, GuidanceSelectionData> = { main: selection(1, ['stories', 'ux']), 'graph-fixes': selection(41, ['stories', 'clean_engineering']) };
   // What each session's selection narrows the graph to, which a press in the panel changes.
   graphFilters: Record<string, Record<string, string[]> | null> = { main: { types: ['Epic'] }, 'graph-fixes': { types: ['Epic', 'Story'] } };
@@ -79,8 +82,8 @@ class GuidancePageServer {
 
   private async answer(path: string, body: Record<string, unknown>, project: string | null): Promise<unknown> {
     const names = Object.keys(this.sessions);
-    if (path === '/sessions/show') return { names, open_session: Object.values(this.sessions).find(({ root }) => root === project) };
-    if (path === '/sessions/open') return { names, open_session: this.sessions[String(body.name)] };
+    if (path === '/sessions/show') return { names, open_session: this.sessions[this.openInCheckout[project ?? '']] ?? Object.values(this.sessions).find(({ root }) => root === project) };
+    if (path === '/sessions/open') return this.sessions[String(body.name)];
     if (/^\/ticket\/.+\/(overlay-choices|choose-overlays)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: ((body.overlays as string[]) ?? ['cdd_architecture']).includes(pattern) }));
     if (path === '/pane-layout/show') return { panes: this.panes };
     if (path === '/board/show') return { sends_fixes_directly: this.sendsFixesDirectly };
@@ -145,6 +148,12 @@ describe('the guidance page opened on the session graph-fixes', () => {
     await waitFor(() => expect(screen.getByTestId('graph').dataset.filter).toBe('{"types":["Epic","Story"]}'));
   });
 
+  it('should give the Knowledge Graph the files the session lists, with no other pane on', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_on: pane.kind === 'knowledge-graph' }));
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.paths).toBe('docs/cart.md,docs/order.md'));
+  });
+
   it('should give the Knowledge Graph what the session narrows the graph to once a stage is pressed', async () => {
     await openPage();
     await screen.findByTestId('graph');
@@ -166,7 +175,7 @@ describe('the guidance page opened on the session graph-fixes', () => {
   it('should offer every session with the open one chosen', async () => {
     await openPage();
     const picker = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' });
-    expect([picker.value, Array.from(picker.options).map((option) => option.value)]).toEqual(['graph-fixes', ['main', 'graph-fixes']]);
+    expect([picker.value, Array.from(picker.options).map((option) => option.value)]).toEqual(['graph-fixes', ['main', 'graph-fixes', 'loose']]);
   });
 
   it('should show the stage and the practices the session saved', async () => {
@@ -310,11 +319,11 @@ describe('the guidance page with the File Explorer and the Content Viewer on', (
       expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' })).value).toBe('main');
     });
 
-    it('should ask for the session and the panes once, so a reload keeps what the person left', async () => {
+    it('should keep the session it opened in its address and ask for the panes once, so a reload keeps what the person left', async () => {
       await openPage();
       await within(await screen.findByRole('region', { name: 'Content Viewer' })).findByRole('heading', { name: 'What docs/shipping.md says' });
       const address = new URLSearchParams(window.location.search);
-      expect([address.get('project'), address.get('session'), address.get('panes')]).toEqual([REPOSITORY, null, null]);
+      expect([address.get('project'), address.get('session'), address.get('panes')]).toEqual([REPOSITORY, 'main', null]);
     });
 
     it('should forget the file once the person opens another session', async () => {
@@ -376,6 +385,30 @@ describe('the guidance page with the File Explorer and the Content Viewer on', (
     await userEvent.click(await within(explorer()).findByRole('button', { name: 'List' }));
     await within(explorer()).findByTitle('docs/shipping.md');
     expect(within(explorer()).queryByTitle('docs/cart.md')).toBeNull();
+  });
+});
+
+describe('the guidance page keeping its own session on a checkout another page works in', () => {
+  beforeEach(() => window.history.replaceState(null, '', `/?project=${REPOSITORY}&session=loose`));
+
+  async function openLoose() {
+    await openPage();
+    await waitFor(() => expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Session' }).value).toBe('loose'));
+  }
+
+  it('should keep loose open when another page opens main there and the person comes back', async () => {
+    await openLoose();
+    server.openInCheckout[REPOSITORY] = 'main';
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(server.calls.filter(({ path }) => path === '/session/loose/show')).toHaveLength(1));
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Session' }).value).toBe('loose');
+  });
+
+  it('should name loose in its address once another session is chosen and back again', async () => {
+    await openLoose();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Session' }), 'main');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Session' }), 'loose');
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('session')).toBe('loose'));
   });
 });
 

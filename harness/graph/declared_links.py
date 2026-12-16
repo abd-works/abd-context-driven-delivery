@@ -54,7 +54,7 @@ class DeclaredLinks:
     def _own_keeping(self, practice: PracticeGuidance, key: str, relation: str) -> str:
         """``WRITTEN`` when a kind that loads key writes relation, ``DERIVED`` when one says it leaves it to the reading;
         empty when neither."""
-        if relation in self._written_by_schema(practice, key):
+        if relation in practice.node_tools.written_blocks.of(key):
             return WRITTEN
         loading = _kinds_loading(practice, key)
         if any(relation in _writers_of(kind) for kind in loading):
@@ -99,16 +99,6 @@ class DeclaredLinks:
                     return True
         return False
 
-    def _written_by_schema(self, practice: PracticeGuidance, key: str) -> dict[str, str]:
-        """The relationships the ``written:`` blocks of key and of each type its ``is:`` chain reaches say how the files
-        write (``SchemaType.written``)."""
-        types, seen, found = practice.schema.types, set(), {}
-        while key in types and key not in seen:
-            seen.add(key)
-            found = {**types[key].written, **found}
-            key = types[key].supertype
-        return found
-
     @cached_property
     def _backs_written(self) -> frozenset[str]:
         """Every relation a writer of any practice's kinds records back on the node it links to."""
@@ -117,9 +107,10 @@ class DeclaredLinks:
 
     @property
     def _schema_writers(self) -> list[WrittenLinks]:
-        """The writer of each relationship the ``written:`` blocks of any practice's schema name."""
+        """The writer of each relationship the ``written:`` blocks of any practice's schema, and of the patterns' that add
+        to it, name (*WrittenBlocks*)."""
         return [links_written_as(relation, written, practice.reading.writers_named)
-                for practice in self._practices for kind in practice.schema.types.values() for relation, written in kind.written.items()]
+                for practice in self._practices for key in practice.schema.types for relation, written in practice.node_tools.written_blocks.of(key).items()]
 
     def _family(self, practice: PracticeGuidance, key: str) -> set[str]:
         """key, each type its ``is:`` chain names in practice, and each type whose chain reaches key: a link to a When is

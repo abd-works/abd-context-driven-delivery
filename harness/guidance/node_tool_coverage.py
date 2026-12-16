@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import re
 from collections import ChainMap
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator
 from functools import cached_property
 from typing import TYPE_CHECKING
 
@@ -49,7 +49,8 @@ class KindTools:
         self.part_types = tuple(getattr(node_class, "part_types", ()))
         self._tools = frozenset(tools.tools_of(node_class))
         self._fields = getattr(node_class, "editable_fields", {})
-        self._links = {**_written_facts(tools.schema.types, self.own_types), **{links.relation: links.fact for links in getattr(node_class, "editable_links", {}).values()}}
+        written = {relation: _WRITTEN_FIELD.match(how).group(1) for relation, how in tools.written_blocks.of(*self.own_types).items()}
+        self._links = {**written, **{links.relation: links.fact for links in getattr(node_class, "editable_links", {}).values()}}
         self._named: ChainMap[str, str] = self._marks_of(node_class, "fact_tools")
         self._left: ChainMap[str, str] = self._marks_of(node_class, "facts_not_edited")
 
@@ -138,21 +139,6 @@ class KindTools:
     def removes(self, key: str, names: Iterable[str]) -> bool:
         """Whether a tool removes a node of the type key: ``remove``, or ``remove_member`` for a part called a member."""
         return "remove" in self._tools if key in self.own_types else any(f"remove_{name}" in self._tools for name in names)
-
-
-def _written_facts(types: Mapping[str, SchemaType], keys: Iterable[str]) -> dict[str, str]:
-    """Each relationship the ``written:`` blocks of the types keys name, and of each type their ``is:`` chains reach,
-    say how the files write as links, with the fact that holds them: the field a line names, alone or in its writer's
-    brackets (``DomainTermLinks(domain_terms)``)."""
-    found: dict[str, str] = {}
-    for key in keys:
-        seen: set[str] = set()
-        while key in types and key not in seen:
-            seen.add(key)
-            for relation, written in types[key].written.items():
-                found.setdefault(relation, _WRITTEN_FIELD.match(written).group(1))
-            key = types[key].supertype
-    return found
 
 
 class NodeToolCoverage:

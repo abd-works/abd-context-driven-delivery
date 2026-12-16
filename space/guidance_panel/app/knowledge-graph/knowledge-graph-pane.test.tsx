@@ -17,13 +17,16 @@ import { FoldKeys, VS_CODE_FOLD_KEYS } from '../shared/source/source-folding';
 import { NodeGraphViews } from './graph/node-graph-views';
 import type { NodeEditing } from './graph/node-graph-view';
 
+// The files the page lists, which the Knowledge Graph reads the session's graph for.
+const PAGE_FILES = ['src'];
+
 // The Knowledge Graph app beside the Content Viewer, as the guidance page draws them: a node chosen in the one shows in
 // the other.
-function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', showsRules = true }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; showsRules?: boolean }) {
+function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', showsRules = true, paths = PAGE_FILES }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; showsRules?: boolean; paths?: string[] }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow')));
   return (
     <>
-      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} showsRules={showsRules} nodes={files.nodes} />
+      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} showsRules={showsRules} nodes={files.nodes} session={files.session} paths={paths} />
       <ContentViewerPane page={files} tellsFailures />
     </>
   );
@@ -377,7 +380,7 @@ const storiesTree = {
 
 const practiceTrees: Record<string, Entry> = { clean_engineering: engineeringTree, ddd: domainTree, stories: storiesTree };
 
-const calls: { operation: string; body: Record<string, unknown> }[] = [];
+const calls: { operation: string; body: Record<string, unknown>; url?: string }[] = [];
 // What one test makes the server answer an operation with, in place of its fixture's answer.
 const answeredInstead = new Map<string, (body: Record<string, unknown>) => unknown>();
 
@@ -397,7 +400,7 @@ beforeEach(() => {
     vi.fn(async (url: string, init?: RequestInit) => {
       const operation = operationOf(url, init);
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
-      calls.push({ operation, body });
+      calls.push({ operation, body, url: String(url) });
       const instead = answeredInstead.get(operation);
       const payload = instead ? await instead(body) : answer(operation, body);
       const serialized = JSON.stringify(payload);
@@ -439,7 +442,7 @@ it('should read the entries a closed entry left out when it is opened', async ()
   await openPane(user);
   await expand(user, 'clean_engineering');
   await expand(user, 'account');
-  expect(calls.filter((call) => call.operation === 'explorer_branch').map((call) => call.body.node_id)).toEqual(['module-1']);
+  expect(calls.filter((call) => call.operation === 'graph_branch').map((call) => call.body.node_id)).toEqual(['module-1']);
 });
 
 it('should show the customer aggregate with its entity, repository, and value objects', async () => {
@@ -777,9 +780,8 @@ it("should load the open session's graph as it opens and show its classes", asyn
   await expand(user, 'account');
   expect(screen.getByText('AccountCredentials')).toBeTruthy();
   expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress' && operation !== 'since' && !WINDOW_OPERATIONS.includes(operation))).toEqual([
-    'load_practice_roots',
-    'explorer_trees',
-    'explorer_branch',
+    'graph_trees',
+    'graph_branch',
   ]);
 });
 
@@ -790,11 +792,11 @@ it('should show the backend traceback instead of loading forever', async () => {
       const operation = operationOf(url, init);
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       calls.push({ operation, body });
-      if (operation === 'load_practice_roots') {
+      if (operation === 'graph_trees') {
         const payload = {
           error: 'No working copy for stories.',
           diagnosis:
-            'I just encountered an error doing load_practice_roots on C:\\repo. Please diagnose and fix.\n\nTraceback (most recent call last):\n  File "host.py", line 1, in handle\nQueryFailure: missing',
+            'I just encountered an error doing graph_trees on C:\\repo. Please diagnose and fix.\n\nTraceback (most recent call last):\n  File "host.py", line 1, in handle\nQueryFailure: missing',
         };
         const serialized = JSON.stringify(payload);
         return { ok: false, text: async () => serialized, json: async () => payload };
@@ -806,7 +808,7 @@ it('should show the backend traceback instead of loading forever', async () => {
   );
   render(<PanesOfPage />);
   const error = await screen.findByTestId('scan-error');
-  expect(error.textContent).toContain('I just encountered an error doing load_practice_roots');
+  expect(error.textContent).toContain('I just encountered an error doing graph_trees');
   expect(error.textContent).toContain('Please diagnose and fix');
   expect(error.textContent).toContain('Traceback (most recent call last)');
   expect(screen.getByRole('button', { name: 'Copy for AI' })).toBeTruthy();
@@ -820,7 +822,7 @@ it('should force a reload from the top right of the page', async () => {
   calls.length = 0;
   await user.click(screen.getByRole('button', { name: 'Force reload' }));
   await waitFor(() =>
-    expect(calls.some((call) => call.operation === 'load_practice_roots')).toBe(true),
+    expect(calls.some((call) => call.operation === 'graph_trees')).toBe(true),
   );
 });
 
@@ -833,7 +835,7 @@ it('should load the graph once when the pane opens in StrictMode', async () => {
     </StrictMode>,
   );
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
-  expect(calls.filter((call) => call.operation === 'load_practice_roots').length).toBe(1);
+  expect(calls.filter((call) => call.operation === 'graph_trees').length).toBe(1);
 });
 
 it('should draw no source of its own, the Content Viewer waiting for a node or a file', () => {
@@ -1003,12 +1005,12 @@ it('should show each load step while the graph is loading', async () => {
       const operation = operationOf(url, init);
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       calls.push({ operation, body });
-      if (operation === 'load_practice_roots') {
+      if (operation === 'graph_trees') {
         await gate;
       }
       if (operation === 'progress') {
         const steps = ['Reading classes', 'Recording stories'];
-        const payload = [{ tool: 'graph.load_practice_roots', message: steps[Math.min(polled++, steps.length - 1)] }];
+        const payload = [{ tool: 'session.graph_trees', message: steps[Math.min(polled++, steps.length - 1)] }];
         const serialized = JSON.stringify(payload);
         return { ok: true, text: async () => serialized, json: async () => payload };
       }
@@ -1063,11 +1065,11 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
   if (operation === 'filter_choices') {
     return { node_types: [], offered_node_types: [], relationships: ['contains', 'invokes'], rules: [] };
   }
-  if (operation === 'explorer_trees') {
-    return treesFor((body.filter as { types?: string[] }).types ?? []).map(opened).map((tree) => sent(tree));
+  if (operation === 'graph_trees') {
+    return treesSent(treesFor((body.node_filter as { types?: string[] }).types ?? []).map(opened).map((tree) => sent(tree)));
   }
-  if (operation === 'explorer_branch') {
-    const trees = treesFor((body.filter as { types?: string[] }).types ?? []);
+  if (operation === 'graph_branch') {
+    const trees = treesFor((body.node_filter as { types?: string[] }).types ?? []);
     const home = trees.flatMap((tree) => [...walked(tree)]).find((entry) => entry.node_id === body.node_id && entry.children.length > 0);
     return home ? sent(opened(home)) : null;
   }
@@ -1101,13 +1103,15 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
       ],
     };
   }
-  if (operation === 'load_practice_roots') {
-    return { message: 'Reloaded the working copy' };
-  }
   if (operation === 'progress') {
     return [];
   }
   return 'ok';
+}
+
+// The trees as session.graph_trees answers them: every file listed read, and the graph not read whole again.
+function treesSent(trees: unknown[], filesWaiting: string[] = []) {
+  return { trees, files_waiting: filesWaiting, rebuilt_because: '' };
 }
 
 // A rule as the fixtures write it: its slug and status, and the violations it found.
@@ -1118,7 +1122,7 @@ type FixtureRule = { slug: string; status: string; violations?: { rule: string; 
 type Entry = { type: string; name: string; node_id: string; children: Entry[]; rules?: FixtureRule[]; edge?: string; children_left_out?: number };
 
 // An entry as Python's explorer answers send it: the entries below it, each closed, keeping its rules and counting the
-// entries it left out, which explorer_branch answers.
+// entries it left out, which graph_branch answers.
 function opened(entry: Entry): Entry {
   return { ...entry, children: entry.children.map(closed), children_left_out: 0 };
 }
@@ -1149,7 +1153,7 @@ function* walked(entry: Entry): Generator<Entry> {
   for (const child of entry.children) yield* walked(child);
 }
 
-// Graph.explorer_trees as Python answers it: each practice's tree, keeping its root, the nodes of the types asked for with
+// The trees session.graph_trees answers: each practice's tree, keeping its root, the nodes of the types asked for with
 // their rules, and the nodes on the way to them.
 function treesFor(types: string[]): Entry[] {
   return Object.values(practiceTrees).map((tree) => keptBy(tree, (entry) => !types.length || types.includes(entry.type))).filter((tree): tree is Entry => tree !== null);
@@ -1259,7 +1263,7 @@ it('should say why reading a source failed', async () => {
 describe('the Knowledge Graph while the graph has not read everything', () => {
   // An entry as the explorer sends it, changed where a test needs it to be.
   function shownAs(entry: Entry, changed: Record<string, unknown>) {
-    answeredInstead.set('explorer_trees', () => [{ ...(sent(entry) as object), ...changed }]);
+    answeredInstead.set('graph_trees', () => treesSent([{ ...(sent(entry) as object), ...changed }]));
   }
 
   it('should say it opens an entry until the entries below it arrive', async () => {
@@ -1267,7 +1271,7 @@ describe('the Knowledge Graph while the graph has not read everything', () => {
     await openPane(user);
     await expand(user, 'clean_engineering');
     let arrive: (branch: unknown) => void = () => undefined;
-    answeredInstead.set('explorer_branch', () => new Promise((resolve) => (arrive = resolve)));
+    answeredInstead.set('graph_branch', () => new Promise((resolve) => (arrive = resolve)));
     await user.click(screen.getByRole('button', { name: 'Expand account' }));
     expect((await screen.findByTestId('tree-opening')).textContent).toBe('Opening account…');
     act(() => arrive(sent(opened(engineeringTree.children[0] as Entry))));
@@ -1302,22 +1306,48 @@ describe('the Knowledge Graph while the graph has not read everything', () => {
 
   it('should show what the load said of the files it has not read', async () => {
     const user = userEvent.setup();
-    answeredInstead.set('load_practice_roots', () => ({ message: '12 files are not read yet' }));
+    answeredInstead.set('graph_trees', (body) => ({ ...(answer('graph_trees', body) as object), files_waiting: Array.from({ length: 12 }, (_, at) => `src/file${at}.ts`) }));
     await openPane(user);
     expect((await screen.findByText('12 files are not read yet')).className).toBe('load-said');
   });
 });
 
 it('should load the graph again when the practices on in the guidance panel change', async () => {
-  const loads = () => calls.filter((call) => call.operation === 'load_practice_roots').length;
+  const loads = () => calls.filter((call) => call.operation === 'graph_trees').length;
   const { rerender } = render(<PanesOfPage practicesOn="stories" />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
   rerender(<PanesOfPage practicesOn="stories,ux" />);
   await waitFor(() => expect(loads()).toBe(2));
 });
 
+describe('the Knowledge Graph of the page\'s own session', () => {
+  it('should read the trees of the session open in the page, for the files the page lists', async () => {
+    render(<PanesOfPage practicesOn="clean_engineering" paths={['src/account.ts', 'docs']} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    const read = calls.find((call) => call.operation === 'graph_trees');
+    expect([decodeURIComponent(read?.url ?? ''), read?.body.paths]).toEqual(['/api/session/.sessions/checkout-flow/session.json/graph-trees', ['src/account.ts', 'docs']]);
+  });
+
+  it('should read the trees again when the page lists other files', async () => {
+    const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" paths={['src/account.ts']} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src/token.ts']} />);
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees').at(-1)?.body.paths).toEqual(['src/token.ts']));
+  });
+
+  it('should open a branch in the session open in the page, for the files its tree was read for', async () => {
+    const user = userEvent.setup();
+    render(<PanesOfPage practicesOn="clean_engineering" paths={['src/account.ts']} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await expand(user, 'clean_engineering');
+    await expand(user, 'account');
+    const opened = calls.find((call) => call.operation === 'graph_branch');
+    expect([decodeURIComponent(opened?.url ?? ''), opened?.body.paths]).toEqual(['/api/session/.sessions/checkout-flow/session.json/graph-branch', ['src/account.ts']]);
+  });
+});
+
 describe('the Knowledge Graph narrowed by the guidance panel', () => {
-  const filters = () => calls.filter((call) => call.operation === 'explorer_trees').map((call) => call.body.filter);
+  const filters = () => calls.filter((call) => call.operation === 'graph_trees').map((call) => call.body.node_filter);
   const MODULES = { types: ['Package', 'Module'] };
 
   it('should ask for the nodes the panel shows alone, as it opens', async () => {
@@ -1326,12 +1356,11 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     expect(filters()).toEqual([MODULES]);
   });
 
-  it('should read the trees again, and load nothing, when what the panel shows changes', async () => {
+  it('should read the trees again when what the panel shows changes', async () => {
     const { rerender } = render(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(MODULES)} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ formats: ['markdown'] })} />);
     await waitFor(() => expect(filters().at(-1)).toEqual({ formats: ['markdown'] }));
-    expect(calls.filter((call) => call.operation === 'load_practice_roots')).toHaveLength(1);
   });
 
   it('should open a branch with the filter its tree was read with', async () => {
@@ -1340,7 +1369,7 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     await expand(user, 'clean_engineering');
     await expand(user, 'account');
-    await waitFor(() => expect(calls.filter((call) => call.operation === 'explorer_branch').at(-1)?.body.filter).toEqual({ formats: ['python'] }));
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_branch').at(-1)?.body.node_filter).toEqual({ formats: ['python'] }));
   });
 
   it('should show an opened entry again with the new filter once what the panel shows changes', async () => {
@@ -1358,9 +1387,9 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
   it('should leave out the entries of the filter before when they arrive after it changed', async () => {
     const user = userEvent.setup();
     const held: (() => void)[] = [];
-    answeredInstead.set('explorer_branch', async (body) => {
+    answeredInstead.set('graph_branch', async (body) => {
       if (!held.length) await new Promise<void>((resolve) => held.push(resolve));
-      return answer('explorer_branch', body);
+      return answer('graph_branch', body);
     });
     const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ types: ['Module', 'OoadClass'] })} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
@@ -1369,7 +1398,7 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     rerender(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ types: ['Module', 'OoadClass', 'Operation'] })} />);
     await waitFor(() => expect(filters()).toHaveLength(2));
     await act(async () => held[0]!());
-    await waitFor(() => expect(calls.filter((call) => call.operation === 'explorer_branch' && call.body.node_id === 'module-1').at(-1)?.body.filter).toEqual({ types: ['Module', 'OoadClass', 'Operation'] }));
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_branch' && call.body.node_id === 'module-1').at(-1)?.body.node_filter).toEqual({ types: ['Module', 'OoadClass', 'Operation'] }));
     expect(screen.getByText('AccountCredentials')).toBeTruthy();
   });
 
@@ -1377,13 +1406,13 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     const user = userEvent.setup();
     const held: Record<string, () => void> = {};
     const hold = (name: string) => new Promise<void>((resolve) => (held[name] = resolve));
-    answeredInstead.set('explorer_branch', async (body) => {
+    answeredInstead.set('graph_branch', async (body) => {
       if (body.node_id === 'module-1' && !held.branch) await hold('branch');
-      return answer('explorer_branch', body);
+      return answer('graph_branch', body);
     });
-    answeredInstead.set('explorer_trees', async (body) => {
+    answeredInstead.set('graph_trees', async (body) => {
       if (filters().length === 2) await hold('trees');
-      return answer('explorer_trees', body);
+      return answer('graph_trees', body);
     });
     const CLASSES = { types: ['Module', 'OoadClass'] };
     const WITH_OPERATIONS = { types: ['Module', 'OoadClass', 'Operation'] };
@@ -1398,7 +1427,7 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
       held.trees!();
     });
     expect(await screen.findByText('AccountCredentials')).toBeTruthy();
-    expect(calls.filter((call) => call.operation === 'explorer_branch').at(-1)?.body.filter).toEqual(WITH_OPERATIONS);
+    expect(calls.filter((call) => call.operation === 'graph_branch').at(-1)?.body.node_filter).toEqual(WITH_OPERATIONS);
     expect(screen.queryByTestId('tree-opening')).toBeNull();
   });
 
@@ -1410,7 +1439,6 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
 
   it('should read the trees once the panel says what it narrows the graph to, after the graph has loaded', async () => {
     const { rerender } = render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={null} />);
-    await waitFor(() => expect(calls.map((call) => call.operation)).toContain('load_practice_roots'));
     await waitFor(() => expect(screen.queryByText(/Loading the graph/)).toBeNull());
     rerender(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
     expect(await screen.findByRole('button', { name: 'Expand clean_engineering' })).toBeTruthy();
@@ -1436,7 +1464,7 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
     const { rerender } = render(<PanesOfPage />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     rerender(<PanesOfPage patternsOn="lern_domain_driven" />);
-    await waitFor(() => expect(calls.filter((call) => call.operation === 'load_practice_roots')).toHaveLength(2));
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees')).toHaveLength(2));
   });
 
   it('should load nothing until the panel has read what is on', async () => {
@@ -1457,8 +1485,8 @@ function answerStoriesToEdit() {
     return entry;
   };
   const epic = placed(sent(storiesTree.children[0] as Entry) as ExplorerEntryData, '');
-  answeredInstead.set('explorer_trees', () => [{ ...(sent(storiesTree as Entry) as ExplorerEntryData), children: [epic] }]);
-  answeredInstead.set('explorer_branch', (body) => branches.get(String(body.node_id)));
+  answeredInstead.set('graph_trees', () => treesSent([{ ...(sent(storiesTree as Entry) as ExplorerEntryData), children: [epic] }]));
+  answeredInstead.set('graph_branch', (body) => branches.get(String(body.node_id)));
 }
 
 describe('a Stories node in the Knowledge Graph', () => {

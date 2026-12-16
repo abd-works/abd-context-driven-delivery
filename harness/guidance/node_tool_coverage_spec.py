@@ -2,6 +2,7 @@
 changed or removed, a child added, moved or removed, read from the schema, the node classes' tools and the marks each
 class keeps beside its graph facts."""
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from expects import contain, equal, expect
@@ -45,6 +46,8 @@ loan:
 class _Library:
     """A practice of shelves and books, enough of one for its node tools to be read: its schema and its tools."""
 
+    key = "library"
+    module_dir = Path(__file__).resolve().parent
     schema = Schema(_SCHEMA)
     extends = ""
 
@@ -143,6 +146,8 @@ class Shelf(_LibraryNode):
 class _School:
     """A practice that extends the library's, whose desks are shelves."""
 
+    key = "school"
+    module_dir = Path(__file__).resolve().parent
     schema = Schema("desk:\n  is: shelf\n  fidelity: plan\n  name: string\n")
     extends = "library"
 

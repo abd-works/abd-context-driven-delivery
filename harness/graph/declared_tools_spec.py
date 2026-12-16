@@ -7,10 +7,15 @@ from expects import be, contain, equal, expect, have_key, have_keys
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.bdd.model.nodes import Description, Observation
+from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
+from cdd_guidance.practices.stories.model.story_map import CellLinks, Example, Increment, Step
+from cdd_guidance.practices.stories.model.term_links import ModelLinks
 
 from harness.agent_tools.agent_tools import ToolsetMembers
 from harness.agent_tools.parameter_schema import ParameterSchema
 from harness.graph.declared_kinds_spec_support import Shelf, asked_by
+from harness.graph.kind_schema import KindSchema
+from harness.graph.node_links import JoinedLinks, links_written_as
 from harness.graph.persistent_node import PersistentNode
 from harness.mcp.mcp_annotations import mcp
 
@@ -107,6 +112,27 @@ with description("a kind of persistent node whose links its practice's schema de
 
     with it("should name the relation its type's written block declares"):
         expect(Description.link.__doc__).to(contain("by relation, one of alignsWith"))
+
+
+with description("the kinds of Stories, whose links the Stories schema declares"):
+    with it("should declare no links of their own"):
+        expect([kind.__name__ for kind in (Example, Increment, Step) if "editable_links" in vars(kind)]).to(equal([]))
+
+    with it("should read each relation from the written block of its type"):
+        expect(KindSchema(Example).written()).to(equal({"demonstrates": "ModelLinks()", "refersTo": "CellLinks()"}))
+        expect(KindSchema(Increment).written()).to(equal({"retires": "JoinedLinks()"}))
+        expect(KindSchema(Step).written()).to(equal({"names": "ModelLinks()"}))
+
+    with it("should write each by the writer the schema names, which holds its links in no field"):
+        writers = {writer.__name__: writer for writer in StoriesReading.link_writers}
+        written = [links_written_as(relation, how, writers) for kind in (Example, Increment, Step) for relation, how in KindSchema(kind).written().items()]
+        expect([(type(links), links.relation, links.fact) for links in written]).to(equal([
+            (ModelLinks, "demonstrates", ""), (CellLinks, "refersTo", ""), (JoinedLinks, "retires", ""), (ModelLinks, "names", "")]))
+
+    with it("should keep a tool to link, unlink and relink each"):
+        expect({kind.__name__: {"link", "unlink", "relink"} - ToolsetMembers.of(kind).tool_names for kind in (Example, Increment, Step)}).to(
+            equal({"Example": set(), "Increment": set(), "Step": set()}))
+        expect(Example.link.__doc__).to(contain("demonstrates or refersTo"))
 
 
 with description("a kind of persistent node that declares nothing edited"):

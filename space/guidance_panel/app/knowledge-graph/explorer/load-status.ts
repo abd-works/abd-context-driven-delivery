@@ -3,7 +3,7 @@ import type { Held } from './held';
 import { LOADING_GRAPH } from '../../shared/graph/query-progress';
 import type { CddProgress } from '@cdd/cdd-shared';
 import { reasonOf } from '@cdd/cdd-page-failures';
-import { failures, graphs } from '../graph/graph-page';
+import { api, failures } from '../graph/graph-page';
 
 // How often the page reads the cdd server's progress while it shows.
 const PROGRESS_READ_MS = 400;
@@ -107,7 +107,7 @@ export function useServerProgress(status: LoadStatus): void {
 
 async function readProgress(status: LoadStatus): Promise<void> {
   try {
-    const steps = (await graphs.api.post<CddProgress[]>('/cdd/progress', {})) ?? [];
+    const steps = (await api.post<CddProgress[]>('/cdd/progress', {})) ?? [];
     const newest = steps[steps.length - 1]?.message;
     if (newest) status.logLine(newest, true);
   } catch (cause) {

@@ -43,9 +43,10 @@ The work sessions of one checkout: open ones in `.sessions/{name}/`, closed ones
 	-> OpenSessions.switch
 + show(): Sessions
 	// an MCP tool, sessions.show
-+ open(name: str, call: ToolCall | None = None): Sessions
-	// an MCP tool, sessions.open: the page's, where switch is the chat's; answers the sessions of the checkout the session called name works in, with it open there
-	-> OpenSessions.open
++ open(name: str): Session
+	// an MCP tool, sessions.open: the page's, where switch is the chat's; answers the session called name as the checkout it works in reads it, keeping nothing for the checkout, so two pages on one checkout keep a session each
+	-> CallSessions.of_project
+	-> HeldSessions.load
 ---<<creates>>--> Name
 ---<<calls of_project on>>--> Repo
 ---<<creates>>--> Session
