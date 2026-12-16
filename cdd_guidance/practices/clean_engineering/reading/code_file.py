@@ -110,6 +110,9 @@ _BRACKET = re.compile(r"[()\[\]{}<]")
 _NAME_CHARACTERS = re.compile(r"[\w$.]")
 # A field a class declares with the value it starts with: `readonly fileBar = new FileBar(this)`, `lines: list = []`.
 _INITIALIZED = r"(?<![\w$.]){name}[ \t]*[?!]?[ \t]*(?::[ \t]*([^=\n]+?))?[ \t]*=(?![=>])[ \t]*"
+# An operation's assignment to a field of its object, `self.lines: list[Line] = []` or `this.lines = []`: the field's
+# name, and the type it writes.
+_FIELD_ASSIGNED = re.compile(r"(?<![\w$.])(?:self|this)\.(?P<name>[A-Za-z_$][\w$]*)(?![\w$])[ \t]*(?::[ \t]*(?P<hint>[^=\n]+?))?[ \t]*=(?![=>])[ \t]*")
 # A function a file declares, the end of a Python signature with the return type it writes, and a script function.
 _OPTIONAL = re.compile(r"^(?:Optional\[(.+)\]|(.+?)\s*\|\s*(?:None|null|undefined)|(?:None|null|undefined)\s*\|\s*(.+))$")
 _GENERIC = re.compile(r"^([A-Za-z_][\w.]*)\s*[\[<](.*)[\]>]$")
@@ -761,6 +764,10 @@ class MemberAnswers:
         # Why a field or a module variable the code assigns has no class, when what it assigns has none, by its key.
         self._field_causes: dict[tuple[str, str], str] = {}
         self._module_causes: dict[tuple[str, str], str] = {}
+        # Each assignment to a field of a class its operations write, by the class's id, then by the field's name, in
+        # the order they are written (``_assignments_in``): each operation's code is read once per index, not once for
+        # every field asked of its class and every round of a group (card 525fa4fadece).
+        self._assignments: dict[str, dict[str, list[tuple["Node", CodeSpan, re.Match]]]] = {}
 
     def answer_of(self, operation: "Node") -> "Typed | None":
         """What calling operation answers: what its return type names, else what every `return` it writes that the code
@@ -850,19 +857,30 @@ class MemberAnswers:
 
     def _assigned_in_operations(self, holder: "Node", name: str) -> "Typed | None":
         """What an operation of holder assigns the field: the type the assignment writes, else what it assigns."""
-        assigned = re.compile(rf"(?<![\w$.])(?:self|this)\.{re.escape(name)}[ \t]*(?::[ \t]*([^=\n]+?))?[ \t]*=(?![=>])[ \t]*")
-        for assigning in self._assigning_operations(holder):
-            span = self._index.span_of(assigning)
+        for assigning, span, match in self._assignments_in(holder).get(name, []):
             file = self._index.file(assigning.source.file)
-            for match in assigned.finditer(span.text):
-                found = file.hints.typed(match.group(1), holder) if match.group(1) else None
-                read = _SpanCalls(file, self._index, span).expressions.typed_at(match.end()) if found is None else None
-                if read is not None:
-                    self._field_causes.setdefault((holder.node_id, name), read.cause)
-                    found = read.value
-                if found is not None:
-                    return found
+            hint = match.group("hint")
+            found = file.hints.typed(hint, holder) if hint else None
+            read = _SpanCalls(file, self._index, span).expressions.typed_at(match.end()) if found is None else None
+            if read is not None:
+                self._field_causes.setdefault((holder.node_id, name), read.cause)
+                found = read.value
+            if found is not None:
+                return found
         return None
+
+    def _assignments_in(self, holder: "Node") -> "dict[str, list[tuple[Node, CodeSpan, re.Match]]]":
+        """Each assignment to a field of holder its operations write (``_assigning_operations``), by the field's name, in
+        the order the operations and their lines write them, with the operation and its code; worked out once per index."""
+        kept = self._assignments.get(holder.node_id)
+        if kept is None:
+            kept = {}
+            for assigning in self._assigning_operations(holder):
+                span = self._index.span_of(assigning)
+                for match in _FIELD_ASSIGNED.finditer(span.text):
+                    kept.setdefault(match.group("name"), []).append((assigning, span, match))
+            self._assignments[holder.node_id] = kept
+        return kept
 
     def _assigning_operations(self, holder: "Node") -> "list[Node]":
         """The operations of holder that may assign its fields: its constructor first, then each other operation it
