@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from harness.graph.every_file_read import EveryFileRead
 from harness.graph.files_since_check import FilesSinceCheck
 from harness.graph.graph_manifest import content_hash
 from harness.graph.graph_sources import GraphSources
@@ -26,13 +27,13 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
 
 
-def files_left_said(left: int) -> str:
+def files_left_said(left: int, every_file: str = "") -> str:
     """What a check of named files says of the files a practice reads that its graph has not read, which the rules that
-    compare files did not see; nothing for none."""
-    if not left:
-        return ""
+    compare files did not see, then every_file, what the read of every file a check at hardening or with the Cross-file
+    switch on began says of itself (*EveryFileRead*); nothing for neither."""
     files = "1 file was" if left == 1 else f"{left} files were"
-    return f"{files} not read, so the rules that compare files did not see them."
+    said = f"{files} not read, so the rules that compare files did not see them." if left else ""
+    return " ".join(part for part in (said, every_file) if part)
 
 
 class BrokenInFile(NamedTuple):
@@ -56,7 +57,8 @@ class WholeCheck:
     no rule has judged as they are now (``_judged``), then what they use and what uses them (``GraphReads.checked_at``),
     never every file: a file judged as it is now keeps what its rules found, in this process and, saved in the graph's
     file, in the next, so a check of the repository is a check of the files changed since the last. A read of every file
-    took this repository four minutes (card 23b4b00b0916).
+    took this repository four minutes (card 23b4b00b0916), so it is made only at hardening or with the Cross-file switch
+    on, in the background (*EveryFileRead*), and a check that asks for it answers without waiting.
 
     A rule that reads more than its node's own file may find otherwise once one of those files changed: the files
     changed since the last check (*FilesSinceCheck*) say so (``is_behind``)."""
@@ -72,11 +74,18 @@ class WholeCheck:
         self._uses: dict[Path, FileUses] = {}
         # The files a check named that a practice read no node from, by its key, each with its content then.
         self._without_nodes: dict[str, dict[Path, str]] = {}
+        # The read of every file a check at hardening, or with the Cross-file switch on, begins in the background.
+        self.every_file_read = EveryFileRead(names, self._every_file_read_ended)
 
-    def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path | None) -> int:
+    def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path | None, every_file: bool = False) -> int:
         """Run the rules of practices, or of every practice, on what is at paths, as ``GraphReads.checked_at`` does, reading
         only the files no rule has judged as they are now and those a changed file bears on, and write their nodes at
-        checked; how many files a practice reads the graph has not read, which the rules that compare files did not see."""
+        checked; how many files a practice reads the graph has not read, which the rules that compare files did not see.
+        With every_file, as a check at hardening or with the Cross-file switch on asks, begin the read of every file in
+        the background first (*EveryFileRead*), unless it runs already, and answer without waiting for it: once it ended,
+        the rules that compare files saw every file, and none is left."""
+        if every_file:
+            self.every_file_read.start()
         names = self._names
         keys = [key for key in names.practices.held if practices is None or key in practices]
         under = self._files_under(paths)
@@ -93,17 +102,23 @@ class WholeCheck:
             self._look()
         return left
 
+    def _every_file_read_ended(self) -> None:
+        """Every file is read and every rule has run on it: the files changed since are those changed from now."""
+        names = self._names
+        self._checked_as = names.manifest.file_key if names.manifest is not None else None
+        self._look()
+
     def checked_as_saved(self, key: FileKey) -> None:
         """The graph was opened from its saved file, whose manifest is key: what its rules found was found on the files as
         key keeps them, so the files changed since are those changed since it was saved."""
         self._checked_as = key
         self._look()
 
-    def broken_in(self, file: Path) -> BrokenInFile:
+    def broken_in(self, file: Path, every_file: bool = False) -> BrokenInFile:
         """What the rules find broken in file as it reads now, for a view of it, with the changed files that bear on it read
-        first and the others left out, as a check that names it does (``checked_at``)."""
+        first and the others left out, as a check that names it does (``checked_at``), every_file as it asks."""
         path = Path(os.path.relpath(file, self._names.folder)).as_posix()
-        left = self.checked_at([path], None, None)
+        left = self.checked_at([path], None, None, every_file)
         with self._names.reads.taken():
             return BrokenInFile.in_graph(self._names, file, left)
 

@@ -444,8 +444,9 @@ class SessionFile:
     @data_field
     def files_left(self) -> str:
         """With cross_file, how many files a practice reads the check did not read: none of them uses this file or is used
-        by it, but the rules that compare files did not see them. Empty when none is left."""
-        return files_left_said(self._broken_over_all.files_left) if self._cross_file else ""
+        by it, but the rules that compare files did not see them; and, while it runs, how far the read of every file the
+        Cross-file switch began is. Empty when none is left and no read runs."""
+        return files_left_said(self._broken_over_all.files_left, self._session.graph.reads.every_file_said) if self._cross_file else ""
 
     def _guidance_stating(self, violation: Violation) -> str:
         """The slug of the guidance that states the rule violation breaks, of the session's practice that checks it;

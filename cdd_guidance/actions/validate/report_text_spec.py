@@ -24,7 +24,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 class _CheckedGraph:
     """The graph a validate checked, as a report reads it: the session it was checked in, its violations, the files it
     was read from, nothing held beside them, no named path it read no node from, no changed file left to be read after
-    the answer, and the violations a person accepted, which it leaves out."""
+    the answer, no read of every file under way, and the violations a person accepted, which it leaves out."""
 
     def __init__(self, session: Session, violations: list[Violation], accepted: list[Violation] | None = None) -> None:
         self.session = session
@@ -36,6 +36,7 @@ class _CheckedGraph:
         self.files_built_from: list[str] = []
         self.unread: list[str] = []
         self.files_left = 0
+        self.every_file_said = ""
         self.outside_areas: list = []
 
     def violations(self) -> list[Violation]:
@@ -147,6 +148,20 @@ with description("a validation report"):
 
             with it("should say how many, so nobody reads it as a check of everything"):
                 expect(self.report).to(contain("**Not a check of everything:** 3 files were not read, so the rules that compare files did not see them."))
+
+        # The person, 2026-12-16: at hardening the rules that compare files see every file, read in the background.
+        with context("with changed files it did not read, at hardening while the read of every file runs"):
+            with before.each:
+                session = Sessions(self.root).named("main")
+                session.workpath = self.root
+                session.work_folder = self.session_dir
+                checked = _CheckedGraph(session, self.violations)
+                checked.files_left = 3
+                checked.every_file_said = "A read of every file for the rules that compare files is under way: 25 of 40 files read. Check again once it ends."
+                self.report = ReportText([], checked).for_saving()
+
+            with it("should say how far the read of every file is, after the files left"):
+                expect(self.report).to(contain("3 files were not read, so the rules that compare files did not see them. A read of every file for the rules that compare files is under way: 25 of 40 files read."))
 
         # The answer to a validate of a whole repository's code named 7,300 hits in 2.4 million characters, more than a
         # chat holds: the judge is answered the counts and the first hits in full, and the saved report keeps every one.

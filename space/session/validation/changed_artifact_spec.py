@@ -62,7 +62,7 @@ class RefreshesJoining:
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, joins=False, practices=None) -> int:
+        def refreshed(paths, checked, joins=False, practices=None, every_file=False) -> int:
             self.joins.append(joins)
             return refreshes(paths, checked, joins=joins, practices=practices)
 
@@ -124,7 +124,7 @@ class ChangingAfterFirstRefresh:
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, joins=False, practices=None) -> int:
+        def refreshed(paths, checked, joins=False, practices=None, every_file=False) -> int:
             left = refreshes(paths, checked, joins=joins, practices=practices)
             if self._started is None:
                 self._start(reads.changing)

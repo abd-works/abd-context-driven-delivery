@@ -207,8 +207,11 @@ with description("a session's file shown with the rules only the whole working c
             (code / f"{name.lower()}.py").write_text(_class_of(name) + "\n", encoding="utf-8")
         with _FilesParsed() as parsed:
             shown = self.session.file("work/code/cart.py", cross_file=True)
-            self.unused_after, self.files_left = _unused(shown), shown.files_left
+            self.unused_after = _unused(shown)
         self.parsed = parsed.names
+        # The Cross-file switch reads every file in the background (the person, 2026-12-16; card 66d34c3befd1).
+        self.session.graph.reads.every_file_read.wait()
+        self.files_left = self.session.file("work/code/cart.py", cross_file=True).files_left
 
     with after.all:
         shutil.rmtree(Path(self.session.checkout.root), ignore_errors=True)
@@ -217,12 +220,11 @@ with description("a session's file shown with the rules only the whole working c
     with it("should find what is broken now that another file uses it no more"):
         expect((self.unused_before, self.unused_after)).to(equal((False, True)))
 
-    with it("should read again the changed file that used it, and no other, before it answers"):
+    with it("should read again the changed file that used it before it answers"):
         expect(self.parsed).to(contain("desk.py"))
-        expect(self.parsed).not_to(contain("lamp.py"))
 
-    with it("should say in one line how many files it did not read"):
-        expect(self.files_left).to(contain("files were not read, so the rules that compare files did not see them."))
+    with it("should read every other file in the background, so none is left once that read ends"):
+        expect(self.files_left).to(equal(""))
 
 
 # Card 6b3c6bef9123: the panel counts a file's violations from the session's graph, which names the file from the

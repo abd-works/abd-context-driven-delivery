@@ -291,6 +291,31 @@ with description("a validate action on practice guidance") as self:
         with it("should not write the workspace graph"):
             expect((self.edited / ".context" / "graph.json").exists()).to(equal(False))
 
+    # The person, 2026-12-16: the rules that compare files see every file at hardening, or with the Cross-file switch on
+    # (card 66d34c3befd1).
+    with context("with the edited files, in a session at hardening"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            self.hardened_project = ThrowawayProject()
+            self.hardened = Path(SPEC_FOLDERS.made(prefix="validate-"))
+            _write(self.hardened, "src/orders/order.ts", OVER_LIMIT.format(name="Order"))
+            _write(self.hardened, "src/billing/invoice.ts", OVER_LIMIT.format(name="Invoice"))
+            session = working_in(self.hardened_project, self.hardened, self.hardened)
+            session.toggle_guidance("stage", "hardening")
+            Validate(session=session).validate(guidance=["clean-engineering-code"], paths=["src/orders/order.ts"])
+            session.graph.reads.every_file_read.wait()
+            self.hardened_report = Validate(session=session).validate(guidance=["clean-engineering-code"], paths=["src/orders/order.ts"])
+
+        with after.all:
+            self.hardened_project.close()
+            shutil.rmtree(self.hardened, ignore_errors=True)
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
+
+        with it("should read every file in the background, so the next check leaves none unread"):
+            expect(self.hardened_report).not_to(contain("not read, so the rules that compare files did not see them"))
+
     # The person (2026-12-14): a validate runs on the files it names, or on the session's areas when it names none.
     with context("naming no file, in a session whose primary area of change holds one of its two packages"):
         with before.all:

@@ -72,7 +72,10 @@ class Validate(GuidanceAction):
         found at paths, and what a rule of scope all finds elsewhere, marked. A path that is not there, or not under the
         session's root, is refused. With no paths, the folders holding the fidelity's written output are checked, narrowed to what the
         session's areas hold once it has areas; when they hold none of them, the call is refused. A graph rule of scope
-        all runs over the whole working copy whatever paths are given, and what it finds outside them is reported, marked.
+        all compares what the graph holds: the files read for this check, with what they use and what uses them, and what
+        it finds outside paths is reported, marked; the report says how many files it did not read. At hardening (a
+        Hardening fidelity listed, or the session's selection at Hardening) the call also begins a read of every file in
+        the background and answers at once, saying how far that read is; once it ends, the rules of scope all see every file.
         judge_all: true to run the judged pass, which lists for the judge the candidates of the judged rules of scope all,
         over the whole working copy. Without it those rules list their candidates inside paths only; checked rules run on
         every validate.

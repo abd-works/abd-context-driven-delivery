@@ -36,6 +36,7 @@ from harness.graph.whole_check import BrokenInFile, WholeCheck
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
+    from harness.graph.every_file_read import EveryFileRead
     from harness.graph.graph import Graph, Node
     from harness.graph.practice_reading import PracticeReading
     from harness.graph.render_stamps import SavedStamps
@@ -1068,11 +1069,23 @@ class GraphReads:
             return True
         return not any(practice.reading.may_read([file]) for practice in opened)
 
-    def broken_in(self, file: Path) -> BrokenInFile:
+    def broken_in(self, file: Path, every_file: bool = False) -> BrokenInFile:
         """What every rule, those that link files and practices too, finds broken in file, for a caller that shows it: on a
-        graph opened by names once its whole check read the file and what bears on it (*WholeCheck*), and on any other graph
-        as it holds it."""
-        return self.whole_check.broken_in(file) if self.opened_by_names else BrokenInFile.in_graph(self._graph, file)
+        graph opened by names once its whole check read the file and what bears on it (*WholeCheck*), with the read of
+        every file begun first when every_file asks it, as the Cross-file switch does; and on any other graph as it holds
+        it."""
+        return self.whole_check.broken_in(file, every_file) if self.opened_by_names else BrokenInFile.in_graph(self._graph, file)
+
+    @property
+    def every_file_read(self) -> EveryFileRead:
+        """The read of every file a check at hardening, or with the Cross-file switch on, begins (*EveryFileRead*)."""
+        return self.whole_check.every_file_read
+
+    @property
+    def every_file_said(self) -> str:
+        """What a check says of the read of every file: how far it is while it runs, or that it failed; nothing on a graph
+        not opened by names, before it began, or once it ended well."""
+        return self.every_file_read.said if self.opened_by_names else ""
 
     def checked_at(self, named: list[Path], paths: list[str], practices: list[str] | None, checked: Path | None) -> int:
         """Check named, the files at paths no rule has judged as they are now, on this graph, opened by names: read again each file it read that changed since, read named, then what
@@ -1137,7 +1150,7 @@ class GraphReads:
                 not_run.keep_made_by(code)
                 self.changed_unsaved()
 
-    def refreshed(self, paths: list[str], checked: Path, joins: bool = False, practices: list[str] | None = None) -> int:
+    def refreshed(self, paths: list[str], checked: Path, joins: bool = False, practices: list[str] | None = None, every_file: bool = False) -> int:
         """Refresh the graph with exactly the files at paths and write the nodes read from them, as they save, at
         checked, as one change: no other call's load or refresh comes between the two, so a call that checks the files
         it names sees the graph its own refresh left, whatever other calls in the session do at the same time. The build
@@ -1159,10 +1172,11 @@ class GraphReads:
 
         On a graph opened by names, a refresh that joins reads and checks its files in that graph, against what it has
         read; one that does not asks for a whole check, which reads them, and what bears on them, into that graph too,
-        for the rules of practices alone when the call judges no other (``WholeCheck.checked_at``). Answers how many files changed since the last check
-        were left out of it; none for any other refresh."""
+        for the rules of practices alone when the call judges no other (``WholeCheck.checked_at``), beginning the read of every
+        file in the background first when every_file asks it, as a validate at hardening does (*EveryFileRead*). Answers how
+        many files changed since the last check were left out of it; none for any other refresh."""
         if not joins and self.opened_by_names:
-            return self.whole_check.checked_at(paths, practices, checked)
+            return self.whole_check.checked_at(paths, practices, checked, every_file)
         if not joins:
             with self.taken():
                 self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked)))

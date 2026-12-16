@@ -11,6 +11,7 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
+from cdd_guidance.practices.clean_engineering.rules.fixtures.cross_file_examples import TWO_VERBS_FOR_ORDER
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
@@ -18,6 +19,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 UNUSED, TOO_MANY, NO_TYPE, UNREADABLE = "delete-unused-classes", "limit-operation-parameters", "use-typed-signatures", "source-parses"
+TWO_VERBS = "use-consistent-naming"
 CART = "class Cart:\n    def add(self, title: str) -> str:\n        return title\n"
 UNTYPED = "class Cart:\n    def add(self, title) -> str:\n        return title\n"
 DESK = "from shop.cart import Cart\n\n\nclass Desk:\n    def open(self, cart: Cart) -> str:\n        return cart.add('a')\n"
@@ -49,19 +51,31 @@ class CheckedShop:
         (self.root / file).parent.mkdir(parents=True, exist_ok=True)
         (self.root / file).write_text(text, encoding="utf-8")
 
-    def validated(self, *paths: str) -> dict[str, list[str]]:
-        """The rules a chat's validate of paths finds broken in each file it reports."""
+    def validated(self, *paths: str, every_file: bool = False) -> dict[str, list[str]]:
+        """The rules a chat's validate of paths finds broken in each file it reports; with every_file, as a validate at
+        hardening asks, once a read of every file has begun."""
         checked, parsed = self.root / "checked.json", CodeRead._parsed
         self.parsed = []
         with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
             with patch.object(CodeRead, "_parsed", lambda read, file, resolved: (self.parsed.append(file.name), parsed(read, file, resolved))[1]):
-                self.left = self.names.reads.refreshed(list(paths), checked)
+                self.left = self.names.reads.refreshed(list(paths), checked, every_file=every_file)
         found: dict[str, list[str]] = {}
         for practice in SavedGraph.from_file(checked).practices.values():
             files = {node.node_id: node.file for node in practice.nodes}
             for violation in practice.violations:
                 found.setdefault(files[violation.node_id], []).append(violation.rule)
         return {file: sorted(set(rules)) for file, rules in found.items()}
+
+    def validated_holding_reads(self, path: str) -> str:
+        """What a validate of path at hardening says of the read of every file it begins, with the graph's reads held, so
+        the read waits to begin while the check answers."""
+        held = self.names.reads.taken()
+        held.__enter__()
+        try:
+            self.validated(path, every_file=True)
+            return self.names.reads.every_file_said
+        finally:
+            held.__exit__(None, None, None)
 
     def filtered(self) -> dict[str, list[str]]:
         """The rules a filter for broken rules shows broken in each file."""
@@ -215,3 +229,43 @@ with description("the filter for broken rules after a check of files no class is
 
     with it("should say no graph rule ran on an empty file it names"):
         expect(self.unchecked).to(contain("No graph rule ran on 1 file: shop/empty.py"))
+
+
+# The person, 2026-12-16: the rules that compare files see every file only when the panel's Cross-file switch is on, or at
+# hardening; any other check reads the files it names and those that bear on them (card 66d34c3befd1).
+with description("a check of a till that fetches the order a cart in another file gets, neither using the other") as self:
+    with context("of the named file alone"):
+        with before.all:
+            self.shop = CheckedShop(TWO_VERBS_FOR_ORDER)
+            self.found = self.shop.validated("store/till.py")
+            self.left = self.shop.left
+            self.said = self.shop.names.reads.every_file_said
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should not see the two verbs, as the cart's file was not read"):
+            expect([file for file, rules in self.found.items() if TWO_VERBS in rules]).to(be_empty)
+
+        with it("should say the file it did not read, and no read of every file"):
+            expect((self.left, self.said)).to(equal((1, "")))
+
+    with context("at hardening, or with the Cross-file switch on, which read every file in the background"):
+        with before.all:
+            self.shop = CheckedShop(TWO_VERBS_FOR_ORDER)
+            self.under_way = self.shop.validated_holding_reads("store/till.py")
+            self.shop.names.reads.every_file_read.wait()
+            self.found = self.shop.validated("store/till.py", every_file=True)
+            self.left, self.said = self.shop.left, self.shop.names.reads.every_file_said
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should answer at once, saying a read of every file is under way"):
+            expect(self.under_way).to(contain("A read of every file for the rules that compare files is under way"))
+
+        with it("should find the two verbs in the cart's file, which the check did not name, once every file is read"):
+            expect([file for file, rules in self.found.items() if TWO_VERBS in rules]).to(equal(["store/cart.py"]))
+
+        with it("should leave no file unread, and say nothing more once the read ended"):
+            expect((self.left, self.said)).to(equal((0, "")))

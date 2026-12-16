@@ -85,8 +85,19 @@ always loads the graph. This reverses both changes of 2026-12-15 above:
   paths it names, or at the folders its fidelities have written, narrowed to the session's areas. A rule that compares
   files (scope `all`) runs over what the graph holds: the files read for this check, with what they use and what uses
   them, and the nodes held as saved. It does not see a file the graph has not read, and the report counts those files
-  (`files_left_said`). Nothing yet reads the rest of the working copy for those rules, under the panel's Cross-file
-  switch or at hardening.
+  (`files_left_said`).
+- **Every file is read only at hardening or with Cross-file on** (the person, 2026-12-16: the rules that compare files
+  run on the whole working copy only when the guidance panel's Cross-file switch is on, or at hardening). A validate at
+  hardening, one that lists a fidelity of the Hardening stage or runs in a session whose guidance selection selects
+  Hardening (as it does, before anyone chose, while the session's ticket stands there; `CheckedGraph._at_hardening`), and
+  a file shown with Cross-file on (`SessionGraph.broken_over_all`), begin *EveryFileRead* (`WholeCheck.every_file_read`)
+  and answer at once. It reads every file a practice reads that the graph has not read, 25 files a step, then runs every
+  rule left not run a batch at a time (`GraphReads.run_rules_batch_not_yet_run`), on a thread of its own that gives way
+  before each step to every call waiting for the graph's reads, so no call waits out the whole read, which took this
+  repository about four minutes (card 23b4b00b0916). While it runs, a report and the file view say how far it is
+  (`GraphReads.every_file_said`, after the files left); once it ended no file is left and the rules that compare files
+  saw every one. A later start reads only what came or changed since. Any other check reads the files it names and
+  those that bear on them, as above (card 66d34c3befd1).
 
 ### 2. A session is a filter of the graph, by three areas, in place of its roots
 

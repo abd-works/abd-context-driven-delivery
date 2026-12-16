@@ -534,9 +534,10 @@ class SessionGraph(WriteFailuresTold):
     def broken_over_all(self, file: Path) -> BrokenInFile:
         """What every rule, run over the working copy, finds broken in file as it is now: what the rules that link files and
         practices find for a file a viewer shows. Read by the whole check beside the session's graph, which has run no rule
-        on the files it opened by names (*WholeCheck*)."""
+        on the files it opened by names (*WholeCheck*). As the guidance panel's Cross-file switch asks it, it begins the read
+        of every file in the background first (*EveryFileRead*), and answers without waiting for it."""
         self.current()
-        return self.graph.reads.broken_in(file)
+        return self.graph.reads.broken_in(file, every_file=True)
 
 
 def _whole(root: Path, violation: Violation) -> Path | None:

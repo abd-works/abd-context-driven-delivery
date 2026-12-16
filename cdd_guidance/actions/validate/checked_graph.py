@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.tool_call import ToolCall
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
+from harness.guidance.stages import HARDENING
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.violation import Violation
 
@@ -303,9 +304,25 @@ class CheckedGraph:
         waiting for the graph, so a burst of edits costs one more build, not one each (defect #129); every other call is
         a whole check of its files, which reads with them what they use and what uses them (*WholeCheck*)."""
         practices = [practice.key for practice in self._scoped_practices]
-        self.files_left = self._session.graph.reads.refreshed(self._built_from, destination, joins=self._joins, practices=practices)
+        self.files_left = self._session.graph.reads.refreshed(self._built_from, destination, joins=self._joins, practices=practices, every_file=not self._joins and self._at_hardening)
         self._checked = SavedGraph.from_file(destination)
         return destination
+
+    @property
+    def _at_hardening(self) -> bool:
+        """Whether the check is made at hardening: a fidelity it checks is in the Hardening stage, or the session's guidance
+        selection selects Hardening, as it does before anyone chose while the session's ticket stands there. Only then, or
+        with the guidance panel's Cross-file switch on, do the rules that compare files see every file (the person,
+        2026-12-16), so the check begins the read of every file in the background (*EveryFileRead*)."""
+        if any(checked.fidelity.stage == HARDENING for checked in self._checked_fidelities):
+            return True
+        return any(stage.name == HARDENING and stage.is_selected for stage in self._session.guidance.stages)
+
+    @property
+    def every_file_said(self) -> str:
+        """What the read of every file a check at hardening began says of itself: how far it is while it runs, or that it
+        failed; nothing when no read runs, or once it ended well."""
+        return self._session.graph.reads.every_file_said
 
     def _from_session_root(self, paths: list[str] | None) -> list[str]:
         """Each named path as graph node files record it, relative to the session's root.
