@@ -155,6 +155,33 @@ class SelectionFields:
         self._raw["files_shown"] = chosen
 
     @property
+    def rules_on(self) -> list[str]:
+        """The collections of rules every pane shows, by key, such as `stories/story_map`: none before anyone chose."""
+        return [str(key) for key in self._raw.get("rules_on") or []]
+
+    @rules_on.setter
+    def rules_on(self, keys: list[str]) -> None:
+        self._raw["rules_on"] = list(keys)
+
+    @property
+    def rules_off(self) -> list[str]:
+        """The rules turned off alone, by key, such as `stories/story_map/verb-noun-format`."""
+        return [str(key) for key in self._raw.get("rules_off") or []]
+
+    @rules_off.setter
+    def rules_off(self, keys: list[str]) -> None:
+        self._raw["rules_off"] = list(keys)
+
+    @property
+    def cross_file(self) -> bool:
+        """Whether every pane shows the rules only the whole working copy finds."""
+        return bool(self._raw.get("cross_file", False))
+
+    @cross_file.setter
+    def cross_file(self, is_on: bool) -> None:
+        self._raw["cross_file"] = is_on
+
+    @property
     def version(self) -> int:
         return int(self._raw.get("version", 0))
 

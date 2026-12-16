@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Callable, ClassVar, Literal
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.graph.schema_edges import SchemaKey
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
+from harness.guidance.rule import RulesCollection
 from harness.guidance.stages import STAGES
 from harness.installation.data_class import data_field
 from space.session.practices.file_listing import FileListing
@@ -34,8 +35,10 @@ GUIDANCE_CHECK_SECONDS = 1.0
 # Wakes every waiting read of a guidance selection this server changed, so none of them checks the disk in a loop.
 _GUIDANCE_CHANGED = threading.Condition()
 
-# The part of the selection a press toggles: a stage, a practice, a format group, or which files every pane shows.
-SelectionPart = Literal["stage", "practice", "format", "files"]
+# The part of the selection a press toggles: a stage, a practice, a format group, which files every pane shows, a
+# collection of rules, one rule, or the rules only the whole working copy finds.
+SelectionPart = Literal["stage", "practice", "format", "files", "rules", "rule", "cross_file"]
+SELECTION_PARTS = ("stage", "practice", "format", "files", "rules", "rule", "cross_file")
 
 # Which files every pane shows, one of them at a time: every file in the session's folders, whatever else is chosen; those
 # of the chosen stages, practices, fidelities and formats; or of these, the ones changed since the last commit.
@@ -47,7 +50,7 @@ class UnknownSelectionPart(ValueError):
     """A press named a part of the guidance selection there is none of: the parts are stage, practice, format, and files."""
 
     def __init__(self, part: str) -> None:
-        super().__init__(f"no part {part!r} of the guidance selection; the parts are stage, practice, format, and files")
+        super().__init__(f"no part {part!r} of the guidance selection; the parts are {', '.join(SELECTION_PARTS)}")
         self.part = part
 
 
@@ -256,6 +259,23 @@ class GuidanceSelection:
 
     @property
     @data_field
+    def rules(self) -> list[RulesCollection]:
+        """The rules every pane can show for this selection, each collection on or off with its rules and how many
+        violations the live graph holds of them: each selected practice's shared rules, then each covered fidelity's own,
+        in stage order."""
+        covered = self.covered
+        practices = list({id(fidelity.practice_guidance): fidelity.practice_guidance for fidelity in covered}.values())
+        collections = [*(practice.rules for practice in practices), *(fidelity.rules for fidelity in covered)]
+        return [collection for collection in collections if isinstance(collection, RulesCollection) and collection.entries]
+
+    @property
+    @data_field
+    def is_cross_file(self) -> bool:
+        """Whether every pane shows, beside each file's own broken rules, those only the whole working copy finds."""
+        return self._session.rules_chosen.is_cross_file
+
+    @property
+    @data_field
     def change_count(self) -> int:
         """How many files of the session's folders changed since the last commit, whatever is chosen."""
         return len(self._uncommitted.files())
@@ -381,13 +401,36 @@ class GuidanceSelection:
         every pane shows, name takes the place of the one before, and pressed again leaves Session files. The selection
         it toggles is read while session.json is held, so a press another chat or page makes at the same moment is kept
         beside this one."""
-        if part not in ("stage", "practice", "format", "files"):
+        if part not in SELECTION_PARTS:
             raise UnknownSelectionPart(part)
         if part == "files":
             self._show_files(name)
             return self
+        if part in ("rules", "rule", "cross_file"):
+            self._turn_rules(part, name)
+            return self
         self._select_while_held(lambda: self._toggled(part, name, alone), f"guidance {part} {name} toggled")
         return self
+
+    def _turn_rules(self, part: SelectionPart, name: str) -> None:
+        """Turn the collection of rules known by name, such as stories/story_map, or the rule known by name, such as
+        stories/story_map/verb-noun-format, the other way, or Cross-file; a name the selection does not show is refused
+        (*UnknownSelectionName*), so nothing is written."""
+        chosen = self._session.rules_chosen
+        if part == "cross_file":
+            chosen.turn_cross_file_on(not chosen.is_cross_file)
+            return
+        collections = self.rules
+        if part == "rules":
+            found = next((collection for collection in collections if collection.key == name), None)
+            if found is None:
+                raise UnknownSelectionName(part, name, [collection.key for collection in collections])
+            found.turn_on(not found.is_on)
+            return
+        rule = next((rule for collection in collections for rule in collection if rule.key == name), None)
+        if rule is None:
+            raise UnknownSelectionName(part, name, [rule.key for collection in collections for rule in collection])
+        rule.turn_on(chosen.rule_off(rule.key))
 
     def _show_files(self, name: str) -> None:
         if name not in FILES_SHOWN:

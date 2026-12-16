@@ -5,7 +5,7 @@ import fnmatch
 import re
 import functools
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterator
+from typing import TYPE_CHECKING, Any, Iterator, Protocol
 
 from harness.agent_tools.agent_tools import (
     agent_instructions,
@@ -78,11 +78,62 @@ class AppliesTo:
         return cls.from_value(MarkdownText(text).yaml_fields)
 
 
+class RulesChosen(Protocol):
+    """Which rules the panes of a session show, as the session keeps it (space/session's *SessionRulesChosen*): each
+    collection of rules turned on, off until the person turns it on, since browsing never waits for a rule; each rule
+    turned off alone; and how many violations of some rules its live graph holds."""
+
+    def collection_on(self, key: str) -> bool:
+        """Whether the collection known by key, such as `stories/story_map`, is turned on."""
+
+    def turn_collection_on(self, key: str, is_on: bool) -> None:
+        """Turn the collection known by key on or off."""
+
+    def rule_off(self, key: str) -> bool:
+        """Whether the rule known by key, such as `stories/story_map/verb-noun-format`, is turned off alone."""
+
+    def turn_rule_off(self, key: str, is_off: bool) -> None:
+        """Turn the rule known by key off alone, or on again."""
+
+    def violation_count(self, practice: str, slugs: list[str]) -> int:
+        """How many violations of the rules called slugs, of the practice whose key is practice, the live graph holds."""
+
+
 class Rule:
     def __init__(self, slug: str, body: str, fidelity: str | None = None) -> None:
         self._slug = slug
         self._body = body
         self.fidelity = fidelity
+        # The collection that holds this rule, which says whether it is on; none for a rule no collection holds yet.
+        self._collection: RulesCollection | None = None
+
+    def held_by(self, collection: RulesCollection) -> None:
+        """Be one of collection's rules."""
+        self._collection = collection
+
+    @property
+    def key(self) -> str:
+        """What the session knows this rule by: its collection's key and its slug, such as
+        `stories/story_map/verb-noun-format`."""
+        return f"{self._collection.key}/{self._slug}" if self._collection is not None else self._slug
+
+    @property
+    @data_field
+    def is_on(self) -> bool:
+        """Whether the panes show what this rule finds: while its collection is on and it is not turned off alone."""
+        collection = self._collection
+        if collection is None or not collection.is_on:
+            return False
+        chosen = collection.chosen
+        return chosen is None or not chosen.rule_off(self.key)
+
+    def turn_on(self, is_on: bool) -> Rule:
+        """Turn this rule on or off alone, leaving the other rules of its collection as they are; a rule of no session's
+        practice has no choice to keep and stays as it is."""
+        chosen = self._collection.chosen if self._collection is not None else None
+        if chosen is not None:
+            chosen.turn_rule_off(self.key, not is_on)
+        return self
 
     @property
     @data_field
@@ -133,6 +184,9 @@ class RulesCollection(MarkdownCollection[Owner, "Rule | RulesCollection"]):
     ) -> None:
         super().__init__(dict(entries or {}), parent=parent)
         self._applies_to = applies_to if applies_to is not None else AppliesTo()
+        for entry in self.entries.values():
+            if isinstance(entry, Rule):
+                entry.held_by(self)
 
     @property
     def applies_to(self) -> AppliesTo:
@@ -156,6 +210,55 @@ class RulesCollection(MarkdownCollection[Owner, "Rule | RulesCollection"]):
         """The rules that apply to the file the agent just edited, as context for its next step. The session notes
         them even while the hook is turned off, so its log still names the rules each edit was checked against."""
         return self.injection.after_edit(tool_use)
+
+    @property
+    @data_field
+    def key(self) -> str:
+        """What the session knows these rules by: their practice's key, then the fidelity that holds them, such as
+        `stories/story_map`; the practice's key alone for its shared rules."""
+        parent = self.parent
+        if parent is None or parent is self.owner_practice:
+            return self.practice_key
+        return f"{self.practice_key}/{getattr(parent, 'name', '')}"
+
+    @property
+    def chosen(self) -> RulesChosen | None:
+        """The choice of the session the practice works in, which keeps whether these rules are on; none for rules of no
+        session's practice."""
+        practice = self.owner_practice
+        session = getattr(practice, "session", None) if practice is not None else None
+        return getattr(session, "rules_chosen", None) if session is not None else None
+
+    @property
+    @data_field
+    def is_on(self) -> bool:
+        """Whether the panes show what these rules find: off until the person turns them on, so opening a file never
+        waits for a rule; off for rules of no session's practice."""
+        chosen = self.chosen
+        return chosen is not None and chosen.collection_on(self.key)
+
+    def turn_on(self, is_on: bool) -> RulesCollection:
+        """Turn these rules on or off for every pane of the session; a rule turned off alone stays off."""
+        chosen = self.chosen
+        if chosen is not None:
+            chosen.turn_collection_on(self.key, is_on)
+        return self
+
+    @property
+    @data_field
+    def violation_count(self) -> int:
+        """How many violations of these rules the session's live graph holds, whether they are shown or not, leaving out
+        a rule turned off alone: what the panel's count, the chat bar's dot and the board's tile show."""
+        chosen = self.chosen
+        if chosen is None:
+            return 0
+        return chosen.violation_count(self.practice_key, [rule.slug for rule in self if not chosen.rule_off(rule.key)])
+
+    @property
+    @data_field
+    def rules(self) -> list[Rule]:
+        """Each of its rules, in the order its markdown writes them."""
+        return list(self)
 
     @property
     def practice_key(self) -> str:

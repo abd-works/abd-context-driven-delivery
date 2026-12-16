@@ -434,7 +434,7 @@ class SessionFile:
         its own read finds and the session's last validate saved; with cross_file, those only the whole working copy
         finds."""
         own = self._own_violations() if self._reads_rules else []
-        found = self._unique([*own, *(self._cross_file_violations() if self._cross_file else [])])
+        found = [violation for violation in self._unique([*own, *(self._cross_file_violations() if self._cross_file else [])]) if self._shown.shows_violation(violation)]
         return [FileViolation(violation, self.range(violation.line or 1, violation.end_line or violation.line or 1), self._guidance_stating(violation)) for violation in found]
 
     @property

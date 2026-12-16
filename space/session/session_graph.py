@@ -147,6 +147,11 @@ class SessionGraph(WriteFailuresTold):
         self._warm_call = ToolCall()
 
     @property
+    def made(self) -> Graph | None:
+        """The graph once it is made, never making it: what a count that must not wait for a graph reads."""
+        return self._graph
+
+    @property
     def graph(self) -> Graph:
         """The graph of every practice the session has (``SessionPractices.every``), opened on its root: made once, so
         switching a practice on or off never makes it again."""

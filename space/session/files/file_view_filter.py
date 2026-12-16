@@ -9,6 +9,7 @@ from space.session.files.file_manager import FileEntry
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+    from harness.graph.violation import Violation
     from space.session.practices.file_listing import FileListing
     from space.session.session import Session
 
@@ -37,6 +38,11 @@ class FileViewFilter:
         if path not in self._shown:
             self._shown[path] = self._selection_listing.shows(FileEntry(path, True).belonging_to(self._fidelities_holding(path)))
         return self._shown[path]
+
+    def shows_violation(self, violation: Violation) -> bool:
+        """Whether a broken rule of the file shows: every one while the read does not follow the selection, as an
+        agent's; else only a rule the session's panes show (*SessionRulesChosen*)."""
+        return not self._follows_selection or self._session.rules_chosen.shows(violation)
 
     def shows(self, connector: str, reached: Node) -> bool:
         """Whether what a step reaches by connector, such as invokes or observes, shows: the file it sits in shows."""
