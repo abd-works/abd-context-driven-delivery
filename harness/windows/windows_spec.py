@@ -164,6 +164,19 @@ with describe(Windows):
             self.pair.leave("explorer-1")
             expect(syncs(self.pair)).to(equal([("graph-1", PARENT)]))
 
+    # From the review of d3f8c9ab4cb8: a hand-over after a new parent leaves still never goes to a window a person made a
+    # child, even one that joined before the window that takes it.
+    with describe("a window a person made a child, beside a parent made a child by another window made the parent"):
+        with it("should stay a child when the new parent leaves"):
+            pair = Windows(self.clock)
+            pair.join("explorer-1", "file-explorer", "File Explorer")
+            pair.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            pair.choose_sync("explorer-1", CHILD)
+            pair.join("viewer-1", "content-viewer", "Content Viewer")
+            pair.choose_sync("viewer-1", PARENT)
+            pair.leave("viewer-1")
+            expect(syncs(pair)).to(equal([("explorer-1", CHILD), ("graph-1", PARENT)]))
+
     with describe("a window turned off and on again, made a child by another window made the parent"):
         with it("should take the parent again when the new parent leaves"):
             pair = Windows(self.clock)
