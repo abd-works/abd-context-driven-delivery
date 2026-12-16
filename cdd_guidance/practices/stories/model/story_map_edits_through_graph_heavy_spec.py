@@ -95,8 +95,9 @@ with description("A story map edit called through a cdd server, saved through th
         with it("should answer the rename"):
             expect(self.error).to(equal(""))
 
-        with it("should rename the story on the story map"):
-            expect(_lines_naming(self.project, _MAP, "Story Through Artifacts")).to(equal(["#### (S) Person --> Follow Story Through Artifacts"]))
+        # A rename links a story that links nowhere to the scenarios file the graph holds for it (ea481c6a0).
+        with it("should rename the story on the story map, linked to its scenarios file"):
+            expect(_lines_naming(self.project, _MAP, "Story Through Artifacts")).to(equal([f"#### (S) Person --> [Follow Story Through Artifacts](../{_SCENARIOS}#story-follow-story-through-artifacts)"]))
 
         with it("should rename the story's heading in its scenarios file"):
             expect(len([line for line in _lines_naming(self.project, _SCENARIOS, "Follow Story Through Artifacts") if line.startswith("## Story: ")])).to(equal(1))
