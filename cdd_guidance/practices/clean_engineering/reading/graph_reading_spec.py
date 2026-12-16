@@ -12,6 +12,7 @@ from cdd_guidance.practices.clean_engineering.model.python.python_class_model im
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS
 from cdd_guidance.practices.clean_engineering.reading.code_file import REACHED_FACT, THROUGH_FACT
 from cdd_guidance.practices.clean_engineering.reading.code_read import PUBLIC_SOURCES_NOT_READ, PUBLIC_SOURCES_READ, ClassNodes
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
 from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
@@ -1322,3 +1323,72 @@ with description("Clean Engineering naming the class a member belongs to"):
 
     with it("should name none for a module's function"):
         expect(self.reading.owner_of(self.nodes["total"])).to(equal(""))
+
+
+# Card 9b2cfd0d65ad: the TDD overlay walks a test file again only when its text is not the text Clean Engineering's
+# nodes of it were parsed from, so it asks the digest of that text for every code file, test code included.
+_PARSED_CART = "class Cart:\n    def total(self) -> int:\n        return 1\n"
+# A test file an editor saved with a byte-order mark, which the parse reads as the file's start.
+_PARSED_SPEC = "﻿from shop.cart import Cart\n\n\ndef test_total():\n    Cart().total()\n"
+_PARSED = {"shop/cart.py": _PARSED_CART, "shop/cart_spec.py": _PARSED_SPEC}
+
+
+def _parsed_from(text: str) -> str:
+    """The digest of text as a parse reads it, its byte-order mark left out."""
+    return text_digest(text.removeprefix("﻿")).hex()
+
+
+def _clean_engineering() -> Graph:
+    return Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+
+
+with description("the text Clean Engineering parsed each code file from"):
+    with context("of a test file a read parsed"):
+        with it("should be the digest of the text the parse read"):
+            reading = practice_from_files(_PARSED).practice.reading
+            expect(reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(_PARSED_SPEC)))
+
+    with context("of a file no read parsed"):
+        with it("should be none"):
+            reading = practice_from_files(_PARSED).practice.reading
+            expect(reading.parsed_digest("shop/basket.py")).to(equal(None))
+
+    with context("after a refresh of another file of its folder"):
+        with it("should be the digest of the text the first read parsed"):
+            fixture = practice_from_files(_PARSED)
+            (fixture.root / "shop/cart.py").write_text(_PARSED_CART.replace("return 1", "return 2"), encoding="utf-8")
+            fixture.practice.reading.graph.refresh([str(fixture.root / "shop/cart.py")])
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(_PARSED_SPEC)))
+
+    with context("after a refresh of another file that runs no rules"):
+        with it("should be the digest of the text the first read parsed"):
+            fixture = practice_from_files(_PARSED)
+            (fixture.root / "shop/cart.py").write_text(_PARSED_CART.replace("return 1", "return 2"), encoding="utf-8")
+            fixture.practice.reading.graph.reads.refresh([str(fixture.root / "shop/cart.py")], checks=False)
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(_PARSED_SPEC)))
+
+    with context("after a refresh of the file itself"):
+        with it("should be the digest of the text the refresh parsed"):
+            fixture = practice_from_files(_PARSED)
+            edited = _PARSED_SPEC + "    Cart().total()\n"
+            (fixture.root / "shop/cart_spec.py").write_text(edited, encoding="utf-8")
+            fixture.practice.reading.graph.refresh([str(fixture.root / "shop/cart_spec.py")])
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(edited)))
+
+    with context("in a graph opened from its save"):
+        with it("should be the digest of the text the saved graph parsed"):
+            fixture = practice_from_files(_PARSED)
+            named = _clean_engineering()
+            named.load_json(fixture.root)
+            named.reads.open_files([fixture.root / path for path in _PARSED])
+            named.save_json()
+            opened = _clean_engineering()
+            opened.load_json(fixture.root)
+            expect(opened.practices.named("clean_engineering").reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(_PARSED_SPEC)))
+
+    with context("in a graph of files loaded by name"):
+        with it("should be the digest of the text the load parsed"):
+            fixture = practice_from_files(_PARSED)
+            graph = Graph()
+            graph.load_files(str(fixture.root), ["clean_engineering"], ["shop"])
+            expect(graph.practices.named("clean_engineering").reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(_PARSED_SPEC)))

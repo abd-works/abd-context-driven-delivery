@@ -56,11 +56,11 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments, is_drawing
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles, member_type
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles, member_type, own_fact
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers, ModuleDeclarations
-from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, PUBLIC_SOURCES_READ, SOURCE_ENCODING, ClassNodes, CodeFolders, CodeRead, DescribedClasses, FilesByFolder, described_folder, is_scanned
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PARSED_TEXTS, PRODUCTION_FACT, PUBLIC_SOURCES_READ, SOURCE_ENCODING, ClassNodes, CodeFolders, CodeRead, DescribedClasses, FilesByFolder, described_folder, is_scanned
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT, is_under
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
@@ -100,7 +100,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     # Code in any other file, a spec and a step of a story may use a class or a member.
     linked_with = ("clean_engineering", "bdd", "stories")
     # A folder's digests of its files change with each edit of one; its rules read what the files document, kept apart.
-    facts_of_the_reading = frozenset({PUBLIC_SOURCES_READ})
+    facts_of_the_reading = frozenset({PUBLIC_SOURCES_READ, PARSED_TEXTS})
     member_types = ("Operation", "Property")
     # A refresh makes each edge into a class or member it read again to the node read under the same identity, so the
     # files that call or name it keep their links (``PracticeLoading.carry_edges``).
@@ -680,6 +680,20 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         reaches another class's member now (*ChangedDeclarations* ``files_calling_retyped``)."""
         held = self._types_before
         return held[1] if held is not None and held[0] is self.graph.scope else {}
+
+    def parsed_digest(self, relative: str) -> str | None:
+        """The digest of the text (``text_digest``, as hex) Clean Engineering's last parse of the code file at relative,
+        its path from the source root, was made from, read as a parse reads it, a byte-order mark left out; none for a
+        file no read parsed (``PARSED_TEXTS``). Kept on the nearest folder that holds the file, else the practice's root,
+        so it stays through refreshes of other files and is saved with the graph."""
+        folder = str(PurePosixPath(relative).parent)
+        while folder not in ("", "."):
+            for kind in FOLDER_TYPES:
+                node = self.in_graph.node(f"clean_engineering:{kind}:{folder}")
+                if node is not None and relative in (kept := own_fact(node, PARSED_TEXTS) or {}):
+                    return kept[relative]
+            folder = str(PurePosixPath(folder).parent)
+        return (own_fact(self.in_graph.root, PARSED_TEXTS) or {}).get(relative)
 
 
 class CodeIndex:

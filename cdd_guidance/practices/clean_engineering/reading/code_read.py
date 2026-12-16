@@ -87,6 +87,11 @@ UNREADABLE_SOURCE, DOES_NOT_PARSE = "UnreadableSource", "does_not_parse"
 # they were.
 PUBLIC_SOURCES_READ = "public_sources_read"
 SOURCE_DIGEST, SOURCE_NOTES, UNREADABLE_REASON = "digest", "internal_notes", "reason"
+# The digest of the text each code file was last parsed from, test and example code included, kept by the file's path
+# from the source root on the folder that holds it, the practice's root for a file in no folder read, and saved with the
+# graph: a reader that works something out from a file's text, as the TDD overlay walks each test file, does it again
+# only when the text is no longer the one the file's nodes were read from (card 9b2cfd0d65ad).
+PARSED_TEXTS = "parsed_texts"
 # How many public source files of a folder no read has taken yet, on a graph opened by names: its count of public files
 # (``public_source_files``) and what they document leave them out until the folder is opened.
 PUBLIC_SOURCES_NOT_READ = "public_sources_not_read"
@@ -145,6 +150,7 @@ class CodeRead:
             for cls in module.classes:
                 classes.add(relative, folder, cls)
         DescribedClasses(self._reading, classes).add()
+        self._folders.keep_parsed(self._parsed_now())
         # Every node the read adds is added now: the edges a refresh dropped into the nodes it read again reach the nodes
         # read under their identities again, so only the files whose node lost one link again.
         self._reading.in_graph.loading.carry_edges()
@@ -153,6 +159,14 @@ class CodeRead:
         classes.link_types(self._reading.relinked_files)
         self._folders.link()
         self._folders.keep_unreadable({file.relative_to(self._root).as_posix(): self._unreadable.get(file) for file in self._decided | set(self._unreadable)})
+
+    def _parsed_now(self) -> dict[str, str | None]:
+        """The digest of the text each file this read parsed was parsed from, by its path from the source root, and none
+        for each file it was asked to read that is gone, so what was kept of it goes too."""
+        parsed: dict[str, str | None] = {file.relative_to(self._root).as_posix(): self._parsed_texts[whole_path(file)] for file in self._files if whole_path(file) in self._parsed_texts and whole_path(file) in self._tried}
+        named = self._reading.in_graph.loading.from_root([Path(file) for file in self._reading.graph.scope.named or []])
+        parsed.update({relative: None for relative in named if relative not in parsed and not (self._root / relative).is_file()})
+        return parsed
 
     def _parse(self) -> None:
         for index, file in enumerate(self._files, start=1):
@@ -1020,3 +1034,18 @@ class CodeFolders:
         """The files of the folder that are not its source code, a README, or hidden; names can hold folders too."""
         kept = (name for name in names if name not in sources and not name.startswith(".") and Path(name).stem.lower() != _README)
         return sorted(name for name in kept if (folder / name).is_file())
+
+    def keep_parsed(self, parsed: dict[str, str | None]) -> None:
+        """Keep on the folder that holds each file of parsed the digest of the text it was parsed from, by its path from
+        the source root, letting go of each file parsed gives none (``PARSED_TEXTS``): the practice's root holds a file in
+        no folder read. A folder keeps what it kept of its other files, so a refresh of one file changes one entry."""
+        changes: dict[int, tuple["Node", dict[str, str | None]]] = {}
+        for relative, digest in parsed.items():
+            owner = self._nearest(str(PurePosixPath(relative).parent), self._modules)
+            holder = self._nodes[owner] if owner in self._nodes else self._in_graph.root
+            changes.setdefault(id(holder), (holder, {}))[1][relative] = digest
+        for holder, now in changes.values():
+            held = holder.get_fact(PARSED_TEXTS) if holder.has_fact(PARSED_TEXTS) else {}
+            kept = {file: digest for file, digest in {**held, **now}.items() if digest is not None}
+            if kept != held:
+                holder.set_fact(PARSED_TEXTS, dict(sorted(kept.items())))
