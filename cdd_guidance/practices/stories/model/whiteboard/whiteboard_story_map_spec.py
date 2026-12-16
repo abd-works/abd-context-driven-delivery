@@ -9,6 +9,7 @@ from unittest.mock import patch
 from expects import be_a, be_below, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Rendered, Written
 from harness.markdown.format import Format
 # Imported with the spec, not in its first example, which would otherwise pay the render action's import time.
@@ -20,6 +21,14 @@ from cdd_guidance.practices.stories.model.diagram_story_map import DiagramIncrem
 from cdd_guidance.practices.stories.model.story_map import Story, StoryType
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStory, WhiteboardStoryMap
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+
+def _render_answer(story_map, held: str) -> tuple:
+    """What a render of story_map over the board held names as dropped in its answer, and the board it saves."""
+    with RewrittenLines.gathering() as taken_off:
+        drawn = WhiteboardStoryMap().render(WhiteboardStoryMap().copy_of(story_map), Written(previous=held))
+    saved = KeptDocument(Format("claude_artifact"), rewritten=tuple(taken_off)).onto(held, drawn)
+    return saved.dropped, saved.text
 
 
 with description("a story map drawn on a Claude whiteboard") as self:
@@ -119,6 +128,40 @@ with description("a story map drawn on a Claude whiteboard") as self:
             with RewrittenLines.gathering() as taken_off:
                 WhiteboardStoryMap().parse(self.held)
             expect(taken_off).to(equal(["story.system.0123456789"]))
+
+    # From the review of card 48f28c2d4c45: a render over a board holding a second card of a story leaves it off and says
+    # so in its answer (the migrate entry the save makes of what KeptDocument names as dropped), the card's kind, the edit
+    # made on it, in its id, so an edit on it is not lost unseen.
+    with context("that is rendered over a board holding, before a story's own card, a second card of it of another kind"):
+        with before.each:
+            board = self.story_map.board()
+            story = self.story_map.epics[0].epics[0].stories[0]
+            self.own = story.board_elements()[0]
+            board.add(replace(self.own, id=ElementId("story", "system", "0123456789"), box=replace(self.own.box, y=self.own.box.y - 1)))
+            self.held = board.save()
+            self.dropped, self.drawn = _render_answer(self.story_map, self.held)
+
+        with it("should name the second card in its answer, with its kind and the card the story is drawn as"):
+            expect(self.dropped).to(equal([f"story.system.0123456789 '{self.own.text}', a second card of the story drawn as {self.own.id}, taken off by the render"]))
+
+        with it("should leave the second card off the board"):
+            expect(Whiteboard.from_text(self.drawn).element("story.system.0123456789")).to(equal(None))
+
+    # A story's card renamed or moved has an id that is no longer the story's, so neither card says which is the story's:
+    # the read takes the first, and the answer names both and the one read.
+    with context("that is rendered over a board holding two cards of a story, neither under the story's id"):
+        with before.each:
+            board = self.story_map.board()
+            story = self.story_map.epics[0].epics[0].stories[0]
+            self.own = story.board_elements()[0]
+            self.read = replace(self.own, id=ElementId("story", "user", "9876543210"))
+            board.taken_off([str(self.own.id)])
+            board.add(self.read)
+            board.add(replace(self.own, id=ElementId("story", "system", "0123456789"), box=replace(self.own.box, y=self.own.box.y + 1)))
+            self.dropped, _ = _render_answer(self.story_map, board.save())
+
+        with it("should name the card it took off, the card the story was read from, and the card it is drawn as"):
+            expect(self.dropped[0]).to(equal(f"story.system.0123456789 '{self.own.text}', a second card of the story read from {self.read.id} and drawn as {self.own.id}, taken off by the render"))
 
     # Found on card 48f28c2d4c45: a new bar with no bar before it, after it or over it, as the one epic of a map renamed,
     # had no place to start from, and the render failed on an AttributeError.

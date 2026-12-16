@@ -54,6 +54,7 @@ from typing import Optional
 from harness.drawio.drawio import KeepsDocumentInDrawing
 from harness.guidance.kept_drawing import KeptDrawing
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
+from harness.guidance.second_cards import SecondCards
 from harness.markdown.format import Format, SourceDocument
 from harness.whiteboard import Arrow, ElementId, Whiteboard
 
@@ -100,6 +101,8 @@ class KeptDocument:
         if self._format.name == "markdown":
             return self._markdown(existing, rendered)
         try:
+            if self._format.name == "miro":
+                return self._miro(existing, rendered)
             return self._drawio(existing, rendered) if self._format.name == "drawio" else self._whiteboard(existing, rendered)
         except (ET.ParseError, json.JSONDecodeError, KeyError, TypeError) as unreadable:
             raise ExistingFileUnreadable(self._path, str(unreadable)) from unreadable
@@ -148,6 +151,15 @@ class KeptDocument:
             return reshaped
         return replace(reshaped, text=drawing.keeping(reshaped.text, document))
 
+    def _miro(self, existing: str, rendered: str) -> Reshaped:
+        """rendered as it is, a Miro board, which a render draws whole every time, with each shape of the board already
+        there that it does not draw named as dropped, with its kind, so nothing the file held leaves it unseen."""
+        held, drawn = _MiroShapes(existing), _MiroShapes(rendered)
+        gone = [name for name in held.words if name not in drawn.words]
+        second = SecondCards(held.words, drawn.words, gone)
+        dropped = [f"{name} '{held.words[name]}' ({held.roles[name]}), {second.why_taken_off(name)}" for name in gone]
+        return Reshaped(rendered, [], [], dropped=dropped)
+
     def _are_mostly_drawn(self, held: dict, drawn: dict) -> bool:
         """Whether the render drew at least half of what the file holds under the names the file gives it: a format that
         keeps its names. One that names its cells anew draws few or none of them."""
@@ -170,13 +182,14 @@ class KeptDocument:
         again = self._drawn_again(held, drawn)
         keeps_names = self._are_mostly_drawn(held, drawn)
         taken_off = [name for name in held if name in self._rewritten and name not in drawn]
+        second = SecondCards({name: str(element.get("text") or "") for name, element in held.items()}, {name: str(element.get("text") or "") for name, element in drawn.items()}, taken_off)
         only_in_file = [
             name for name in before.get("order", list(held))
             if name in held and name not in drawn and name not in taken_off and name not in again and (held[name].get("text") or keeps_names or not ElementId.read(name).is_given_by_a_render)
         ]
         placed = {} if self._layout_kept else {name: self._place_kept(held, drawn, name) for name in held if name in drawn}
         moved = {name: place for name, place in placed.items() if any(drawn[name].get(side) != at for side, at in place.items())}
-        dropped = [f"{name} '{held[name].get('text', '')}', taken off by the render" for name in taken_off]
+        dropped = [f"{name} '{held[name].get('text', '')}', {second.why_taken_off(name)}" for name in taken_off]
         dropped += [f"{name} '{held[name].get('text', '')}', drawn again as {new}" for name, new in again.items() if name not in taken_off]
         if not only_in_file and not moved:
             return Reshaped(rendered, [], [], dropped=dropped)
@@ -228,3 +241,13 @@ class KeptDocument:
         replaced an element kept."""
         before = {str(element.get("text") or "") for element in held.values()}
         return [f"{name} '{element.get('text')}'" for name, element in drawn.items() if element.get("text") and str(element.get("text")) not in before]
+
+
+class _MiroShapes:
+    """The shapes of a Miro board, an SVG page, by id: the words each says (``data-content``) and its kind
+    (``data-role``)."""
+
+    def __init__(self, text: str) -> None:
+        shapes = [element for element in ET.fromstring(text).iter() if element.get("id")]
+        self.words = {str(shape.get("id")): shape.get("data-content") or "" for shape in shapes}
+        self.roles = {str(shape.get("id")): shape.get("data-role") or "" for shape in shapes}

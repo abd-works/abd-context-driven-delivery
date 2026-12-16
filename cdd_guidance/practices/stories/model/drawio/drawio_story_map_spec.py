@@ -12,7 +12,9 @@ for _candidate in _HERE.parents:
         break
 
 from mamba import description, context, it, before
-from expects import equal, have_len, be_true, be_false, expect, raise_error
+import re
+
+from expects import contain, equal, have_len, be_true, be_false, expect, raise_error
 
 from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryType
 from cdd_guidance.practices.stories.model.story_map import Increment
@@ -27,10 +29,34 @@ from cdd_guidance.practices.stories.model.drawio.nodes import (
 )
 from harness.drawio import UnreadableDrawio
 from harness.graph.drawn_ids import DrawnPaths
+from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Written
+from harness.guidance.rewritten_lines import RewrittenLines
+from harness.markdown.format import Format
+from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
 LEFT_MARGIN_X = DiagramEpic.left_margin
 SUBEPIC_DEPTH_GAP = DiagramEpic.depth_gap
 SUBEPIC_HEIGHT = DiagramEpic.bar_height
+
+
+def _with_second_card(text: str, own: str, second: str, below: bool, own_now: str = "") -> str:
+    """The drawing text with a second card of the story whose card is called own, a system story's card called second,
+    one point above or below it; the story's own card called own_now instead, when given, as after it was moved."""
+    start = text.index(f'<mxCell id="{own}" ')
+    cell = text[start:text.index("</mxCell>", start) + len("</mxCell>")]
+    top = float(re.search(r' y="([^"]+)"', cell).group(1))
+    card = re.sub(r'style="story:\w+;', 'style="story:system;', cell.replace(f'id="{own}"', f'id="{second}"', 1), count=1)
+    card = re.sub(r' y="[^"]+"', f' y="{top + (1 if below else -1):g}"', card, count=1)
+    kept = cell.replace(f'id="{own}"', f'id="{own_now}"', 1) if own_now else cell
+    return text.replace(cell, kept + card if below else card + kept)
+
+
+def _render_answer(story_map: StoryMap, held: str) -> tuple:
+    """What a render of story_map over the drawing held names as dropped in its answer, and the drawing it saves."""
+    with RewrittenLines.gathering() as taken_off:
+        drawn = DrawIOStoryMap().render(DrawIOStoryMap().copy_of(story_map), Written(previous=held))
+    saved = KeptDocument(Format("drawio"), rewritten=tuple(taken_off)).onto(held, drawn)
+    return saved.dropped, saved.text
 
 
 def first_slug(story_map: StoryMap) -> str:
@@ -164,23 +190,32 @@ with description("a DrawIO Story Map") as self:
                 equal(["Customer"])
             )
 
-    # From the review of card bc3891711224: a second card of one story under its bar, before the story's own card, is
-    # told from it by its id, never by which sits first.
-    with context("that is read from a drawing holding, before a story's own card, a second card of it of another kind"):
+    # From the reviews of cards bc3891711224 and 48f28c2d4c45: a second card of one story under its bar is told from the
+    # story's own card by its id, never by which sits first, and a render over it takes it off and names it in its answer
+    # (what KeptDocument names as dropped, which the save makes the migrate entry of), with the edit made on it, its kind.
+    with context("that holds, before a story's own card, a second card of it of another kind"):
         with before.each:
-            from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
-
             self.drawn = DrawIOStoryMap().copy_of(round_trip_story_map())
-            own = 'id="pay-bills/enter-payment/submit-payment" value="Submit Payment" style="story:user;'
-            text = self.drawn.save()
-            start = text.index(f"<mxCell {own}")
-            cell = text[start:text.index("</mxCell>", start) + len("</mxCell>")]
-            stray = cell.replace('id="pay-bills/enter-payment/submit-payment"', 'id="stray-card"').replace("story:user;", "story:system;").replace('y="345"', 'y="344"')
-            self.read = self.drawio.parse(text.replace(cell, stray + cell))
-            self.outline = outline
+            self.own = self.drawn.epics[0].epics[0].stories[0].drawn_id
+            self.held = _with_second_card(self.drawn.save(), self.own, "stray-card", below=False)
 
         with it("should read the story from its own card"):
-            expect(self.outline(self.read, with_scenarios=False)).to(equal(self.outline(self.drawn, with_scenarios=False)))
+            expect(outline(self.drawio.parse(self.held), with_scenarios=False)).to(equal(outline(self.drawn, with_scenarios=False)))
+
+        with it("should name the second card in a render's answer, with its kind and the card the story is drawn as"):
+            expect(_render_answer(self.drawn, self.held)[0]).to(equal([f"stray-card 'Submit Payment' (story:system), a second card of the story drawn as {self.own}, taken off by the render"]))
+
+        with it("should leave the second card off the drawing a render saves"):
+            expect('id="stray-card"' in _render_answer(self.drawn, self.held)[1]).to(be_false)
+
+    with context("that holds two cards of a story, neither under the story's id, as after its card was moved"):
+        with before.each:
+            self.drawn = DrawIOStoryMap().copy_of(round_trip_story_map())
+            self.own = self.drawn.epics[0].epics[0].stories[0].drawn_id
+            self.held = _with_second_card(self.drawn.save(), self.own, "stray-card", below=True, own_now="moved-card")
+
+        with it("should name, in a render's answer, the card it took off, the card the story was read from, and the card it is drawn as"):
+            expect(_render_answer(self.drawn, self.held)[0]).to(contain(f"stray-card 'Submit Payment' (story:system), a second card of the story read from moved-card and drawn as {self.own}, taken off by the render"))
 
     with context("that holds a Story directly under a top-level Epic"):
         with before.each:

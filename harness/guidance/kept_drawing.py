@@ -34,6 +34,7 @@ from functools import cached_property
 from typing import Dict, List, Optional, Tuple
 
 from harness.guidance.practice_formats import Reshaped
+from harness.guidance.second_cards import TAKEN_OFF, SecondCards
 
 # The two cells every draw.io page holds, which no one draws.
 _PAGE_CELLS = frozenset({"0", "1"})
@@ -57,6 +58,12 @@ def is_drawn_by_a_person(cell_id: str) -> bool:
 
 def _words_of(cell: ET.Element) -> str:
     return cell.get("value") or cell.get("label") or ""
+
+
+def _kind_of(cell: ET.Element) -> str:
+    """The first part of the style of the cell, which says what a story map's card draws, such as story:system."""
+    inner = _cell_in(cell)
+    return ((inner.get("style") if inner is not None else "") or "").split(";")[0]
 
 
 def _cell_in(element: ET.Element) -> Optional[ET.Element]:
@@ -326,7 +333,8 @@ class _PageKept:
                 continue
             words = _words_of(cell)
             if why := self._left_out(name):
-                self.dropped.append(f"{cell.get('id')} '{words}', {why}")
+                kind = f" ({_kind_of(cell)})" if why != TAKEN_OFF and name in self._taken_off else ""
+                self.dropped.append(f"{cell.get('id')} '{words}'{kind}, {why}")
             else:
                 own_cells[name] = copy.deepcopy(cell)
                 self._drawn.root.append(own_cells[name])
@@ -341,7 +349,7 @@ class _PageKept:
     def _left_out(self, name: str) -> str:
         """Why the cell called name, one only the file holds, is not put back on the page; empty when it is."""
         if name in self._taken_off:
-            return "taken off by the render"
+            return self._second_cards.why_taken_off(name)
         if is_drawn_by_a_person(name) or self._joins_cells_that_stay(name):
             return ""
         if again := self._rejoined.drawn_again_as(name):
@@ -349,6 +357,12 @@ class _PageKept:
         if _words_of(self._by_name[name]) or self._keeps_names:
             return ""
         return "with no words, on a page whose cells the render named anew"
+
+    @cached_property
+    def _second_cards(self) -> SecondCards:
+        """The cards of the page with their words, held and drawn, to tell a second card of a story the render takes off."""
+        held = {name: _words_of(cell) for name, cell in self._by_name.items()}
+        return SecondCards(held, {name: _words_of(cell) for name, cell in self._drawn.cells.items()}, self._taken_off)
 
     def _joins_cells_that_stay(self, name: str) -> bool:
         """Whether the cell called name is an arrow between two cells that stay on the page under their own names, with no

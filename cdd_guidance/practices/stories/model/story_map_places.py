@@ -57,6 +57,12 @@ class HeldStoryMap(NamedTuple):
     def bars(self) -> List[DiagramStoryCell]:
         return [cell for cell in self.cells.values() if cell.role in ("epic", "subepic")]
 
+    @property
+    def holds_a_story_twice(self) -> bool:
+        """Whether two of its story cards say one story's name, as a second card of a story beside its own does."""
+        names = [cell.text for cell in self.cells.values() if cell.role == "story"]
+        return len(names) != len(set(names))
+
     def cells_drawn(self, others: Collection[str] = frozenset()) -> List[DrawnCell]:
         """Its bars, cards and estimates, each in the column of the bar a reader takes it to be under, without others."""
         cells = {name: cell for name, cell in self.cells.items() if name not in others and cell.role != "actor"}
@@ -226,7 +232,10 @@ class StoryMapDrawnAgain:
 
     def text(self) -> str:
         """The drawing: a map whose one epic is drawn alone and that has to be laid out whole is refused
-        (*PartDrawnWhole*)."""
+        (*PartDrawnWhole*). A drawing that holds two cards of a story is read first, which leaves the second card off and
+        says so (*SecondCards*), so the save does not put it back as a card of the person's."""
+        if self._held.holds_a_story_twice:
+            self._held.laid_out()
         drawn, misplaced = self._map.drawn_keeping(frozenset())
         bars = RoomForBars(self._map, self._held)
         keeps_every_place = not misplaced and not bars.has_new_bar and not StoryMapPlaces(self._map, self._held).has_new_card
