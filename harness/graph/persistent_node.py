@@ -259,6 +259,10 @@ class PersistentNode(ModelNode):
     # formats write them, such as an interaction's When→Then pair, which its screen or control sets whole; none for most
     # kinds. The graph reads them as edges like any other, so a removal takes them out (``link_fields``).
     links_written_elsewhere: Mapping[str, WrittenLinks] = {}
+    # What its ``load`` raises for a node its tools name by another file than the graph reads it from, such as a Stories
+    # increment read from the thin slice, which its tools name by the story map: a removal leaves such a link to the
+    # removal itself and refuses it only if it is still held (*LinksToRemoved*); every other failure stops the removal.
+    named_elsewhere: tuple[type[Exception], ...] = ()
     # The types of node its kind's ``new_<type>`` tools add under it, each as its practice's schema names it, with the
     # fields an add of one takes beside its name and the type each holds, such as ``{"Region": {"area": str}}``
     # (``added``, *NodeAdd*); none for a kind with no such tools.

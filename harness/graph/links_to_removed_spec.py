@@ -7,10 +7,12 @@ could not be removed at all."""
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import be_empty, contain, equal, expect, raise_error
 from mamba import after, before, description, it
 
+from harness.graph.links_to_removed import LinksToRemoved
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
@@ -82,6 +84,35 @@ _TOOLSETS = (
     f"{_DDD}.nodes:Aggregate",
     f"{_DDD}.nodes:BoundedContext",
 )
+
+
+class _NamedByTheMap(LookupError):
+    """What a kind's load raises for a holder its tools name by another file than the graph read it from."""
+
+
+class _HeldBy:
+    """A link a removal takes out, whose holder's edit fails with failure."""
+
+    def __init__(self, failure: Exception) -> None:
+        self.kind = SimpleNamespace(named_elsewhere=(_NamedByTheMap,))
+        self._failure = failure
+
+    def taken_out(self, call, graph) -> None:
+        raise self._failure
+
+
+def _links_taken_out(*held: _HeldBy) -> list:
+    """What LinksToRemoved leaves of held, each link's edit failing as it says."""
+    return LinksToRemoved(SimpleNamespace(persisted_on=SimpleNamespace(scope=SimpleNamespace(folder=".")))).taken_out(list(held))
+
+
+with description("a link to a removed node whose holder's edit fails"):
+    with it("should be left, with why, when the holder's kind names it by another file"):
+        named_elsewhere = _NamedByTheMap("named by the story map")
+        expect([failure for _, failure in _links_taken_out(_HeldBy(named_elsewhere))]).to(equal([named_elsewhere]))
+
+    with it("should stop the removal with any other failure"):
+        expect(lambda: _links_taken_out(_HeldBy(KeyError("relation")))).to(raise_error(KeyError))
 
 
 def _paths_linked(text: str) -> list[str]:

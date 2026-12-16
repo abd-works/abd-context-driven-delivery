@@ -59,6 +59,10 @@ class WrittenBlocks:
                 key = self._supertypes.get(key, "")
         return found
 
+    def declares(self, key: str) -> bool:
+        """Whether the practice's schema, or a pattern's, declares the type key."""
+        return any(key in schema.types for schema in self._schemas)
+
     @cached_property
     def _supertypes(self) -> dict[str, str]:
         """Each type with the type its ``is:`` names in this practice (``when`` is a ``step``, ``ux.control`` a

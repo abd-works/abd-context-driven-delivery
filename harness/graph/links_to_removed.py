@@ -82,24 +82,25 @@ class LinksToRemoved:
                         found.setdefault((id(edge.parent), edge.kind, target.path), HeldLink(kind, edge.parent.source.file, edge.parent.path, edge.kind, target.path, edge.parent))
         return list(found.values())
 
-    def taken_out(self, held: list[HeldLink]) -> list[tuple[HeldLink, LookupError]]:
+    def taken_out(self, held: list[HeldLink]) -> list[tuple[HeldLink, Exception]]:
         """Take each link of held out through its holder's ``unlink`` edit, an edit of its own in the change log written
         in every format, never refused as the last link of a relation its schema requires, since the node it leads to is
         going. Each holder is loaded just before its edit, as an earlier edit may have read its file again. Answer each
         link whose holder its tools do not load by the file it is read from, with why: a Stories increment read from the
         thin slice, which its tools name by the story map, whose removal of a story takes the story's bullets out of
-        the thin slice itself (``left_checked``)."""
+        the thin slice itself (``left_checked``). Only the failure the holder's kind declares for that
+        (``PersistentNode.named_elsewhere``) leaves a link; any other stops the removal."""
         call = CALLS_BEING_ANSWERED.current or ToolCall({}, Path(self._graph.scope.folder))
         left = []
         with TAKING_OUT_LINKS_TO_REMOVED.taking_out():
             for link in held:
                 try:
                     link.taken_out(call, self._graph)
-                except LookupError as not_loaded:
+                except link.kind.named_elsewhere as not_loaded:
                     left.append((link, not_loaded))
         return left
 
-    def left_checked(self, left: list[tuple[HeldLink, LookupError]]) -> None:
+    def left_checked(self, left: list[tuple[HeldLink, Exception]]) -> None:
         """Refuse, with why its holder could not be loaded, a link of left that the removal itself has not taken out, so
         no link to the removed node is left without a word, and the removal is put back with it."""
         for link, not_loaded in left:

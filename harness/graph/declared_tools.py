@@ -83,12 +83,21 @@ class DeclaredTools:
         return tuple(dict.fromkeys((*schema, *self._kind.editable_links)))
 
     @property
+    def _relations_said(self) -> str:
+        """The relations its link tools edit, as a sentence lists them: those every type it edits writes, then each that
+        only some write, with them, ``and boundField on a story demo control only``."""
+        only_on = KindSchema(self._kind).written_only_on()
+        every = [relation for relation in self._links if relation not in only_on]
+        some = [f"{relation} on {_with_article(' or '.join(_words(key) for key in keys))} only" for relation, keys in only_on.items()]
+        return ", and ".join(part for part in (_listed(dict.fromkeys(every)) if every else "", *some) if part)
+
+    @property
     def _links_inherited(self) -> tuple[str, ...]:
         """The relations of the link tool the kind takes from a base class, made for that class; none when it takes none."""
         return getattr(getattr(self._kind, "link", None), _RELATIONS, ())
 
     def _link_tools(self) -> Iterator[Callable[..., Any]]:
-        relations = _listed(dict.fromkeys(self._links))
+        relations = self._relations_said
         written = f"written in its own lines and on the knowledge graph; answer the {self._called}"
 
         def link(self: PersistentNode, relation: str, target: str) -> PersistentNode:

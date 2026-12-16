@@ -7,6 +7,7 @@ from expects import be, contain, equal, expect, have_key, have_keys
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.bdd.model.nodes import Description, Observation
+from cdd_guidance.practices.ux.model.nodes import Control
 from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
 from cdd_guidance.practices.stories.model.story_map import CellLinks, Example, Increment, Step
 from cdd_guidance.practices.stories.model.term_links import ModelLinks
@@ -133,6 +134,11 @@ with description("the kinds of Stories, whose links the Stories schema declares"
         expect({kind.__name__: {"link", "unlink", "relink"} - ToolsetMembers.of(kind).tool_names for kind in (Example, Increment, Step)}).to(
             equal({"Example": set(), "Increment": set(), "Step": set()}))
         expect(Example.link.__doc__).to(contain("demonstrates or refersTo"))
+
+
+with description("a kind of persistent node that edits two types, one of which writes a link the other does not"):
+    with it("should name that link in its link tools as the one type's only"):
+        expect(Control.link.__doc__).to(contain("shows_scenarios or showsSteps, and boundField on a story demo control only"))
 
 
 with description("a kind of persistent node that declares nothing edited"):

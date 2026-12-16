@@ -6,6 +6,7 @@ other declarations make theirs (*DeclaredTools*)."""
 from __future__ import annotations
 
 from harness.annotations.class_folder import class_folder
+from harness.graph.schema_edges import SchemaKey
 from harness.guidance.node_tools import edited_types
 from harness.guidance.written_blocks import WrittenBlocks
 
@@ -27,3 +28,14 @@ class KindSchema:
         found = self._blocks.of(*edited_types(self._kind)) if self._blocks is not None else {}
         left = {mark for base in self._kind.__mro__ for mark in vars(base).get("facts_not_edited", {})}
         return {relation: written for relation, written in found.items() if relation not in left}
+
+    def written_only_on(self) -> dict[str, tuple[str, ...]]:
+        """Each relationship of ``written`` that not every type the kind edits writes, with the types that write it: a
+        control's tools edit a plain control and a Story Demo control, and only a Story Demo control writes boundField,
+        so its link tools say so and a plain control refuses it. Only the types of the nodes its tools load count, not
+        a type every node of the practice is, such as ``storyNode``."""
+        if self._blocks is None:
+            return {}
+        types = [key for key in edited_types(self._kind) if self._blocks.declares(key) and self._kind.loads_type(SchemaKey(key).node_type)]
+        writing = {relation: tuple(key for key in types if relation in self._blocks.of(key)) for relation in self.written()}
+        return {relation: keys for relation, keys in writing.items() if len(keys) < len(types)}

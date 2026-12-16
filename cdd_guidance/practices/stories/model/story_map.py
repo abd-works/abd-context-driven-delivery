@@ -284,6 +284,8 @@ class StoryNode(PersistentNode, ABC):
     """
 
     _semantic_type_name: str = "StoryNode"
+    # An increment read from the thin slice is named by the story map, so loading it by the thin slice finds none.
+    named_elsewhere = (StoryNodeNotFound,)
     # Whether a rename or removal of it changes the thin slice's drawing, whose lane cards draw its stories, so its change
     # keeps what that drawing drew before (``other_drawings_before``).
     on_the_thin_slice = True
