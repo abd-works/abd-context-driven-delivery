@@ -6,7 +6,7 @@ import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type Gr
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures } from './graph-page';
 import { LoadProgressView } from '../../shared/graph/LoadProgressView';
-import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
+import { NodeGraphView, nodeDragging, useDragEndedWhenGone, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
 
 type GraphViewProps = {
   trees: ExplorerTrees;
@@ -109,6 +109,7 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
   const violating = rules.some((rule) => rule.status === 'violating');
   const isSelected = selectedIds.includes(shown.node_id);
   const [drop, setDrop] = useState<NodeDrop | null>(null);
+  useDragEndedWhenGone(shown);
   const below = rowsBelow(entry);
   const children = below.flatMap((each) => ('entry' in each ? [each.entry] : []));
   return (

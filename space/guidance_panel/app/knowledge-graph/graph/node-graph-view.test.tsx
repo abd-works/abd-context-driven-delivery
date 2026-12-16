@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DragEvent } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
+import { failures } from './graph-page';
 import { nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
 import { NodeGraphViews } from './node-graph-views';
 
@@ -114,6 +115,19 @@ describe('A tree entry of the Knowledge Graph', () => {
 
     it('should show a line under the entry while the epic is dragged over it', () => {
       expect(dragOver(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), EDITING, 0.9, { parent: nodeOf('RootArea', '') }).shown).toEqual(['after']);
+    });
+
+    // From the review of card 8a9da626cc14: the move to the end is two moves, and the second can fail on its own.
+    describe('whose second move, of the last epic back before it, fails', () => {
+      it('should say in the failure that the dropped epic stands before the last one, not after it', async () => {
+        const failed = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+        const refusing: NodeEditing = { ...EDITING, api: { post: async (path) => { if (path === moved('epic', 'three', 'move-before')) throw new Error('refused'); return null; } } };
+        dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), refusing, 0.9, { parent: nodeOf('RootArea', '') });
+        await new Promise((settled) => setTimeout(settled, 0));
+        const failure = failed.mock.calls[0]?.[0] as Error | undefined;
+        failed.mockRestore();
+        expect(String(failure?.message)).toMatch(/^one was moved before three, but three could not then be moved before it, so one stands before three, not after it: .*refused/);
+      });
     });
   });
 

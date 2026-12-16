@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react';
+import { useEffect, useState, type DragEvent } from 'react';
 import type { CddApi } from '@cdd/cdd-shared';
 import { GraphClientGenerated, type NodeCreationData, type NodeData } from '@cdd/harness/graph/graph';
 import { failures } from './graph-page';
@@ -109,6 +109,24 @@ function dragEnded(): void {
   draggedNow = null;
 }
 
+// The dragged entry, gone from the tree while it is dragged, as when its node is removed meanwhile, ends the drag: the
+// browser tells an entry no longer on the page nothing, so its end of the drag never comes and the cue it led to stays.
+export function useDragEndedWhenGone(node: NodeData): void {
+  useEffect(() => () => {
+    if (draggedNow?.read_path === node.path) dragEnded();
+  }, [node.path]);
+}
+
+// The second of the two moves that take a node to the end where the parent has no path: the entry moved back before
+// it. Its failure says so, since the node then stands before the entry, not after it, and nothing undoes the first move.
+function movedBackBefore(entry: NodeData, dragged: Dragged, move: () => Promise<unknown>): () => Promise<unknown> {
+  const name = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+  return () => move().catch((error: unknown) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`${name(dragged.read_path)} was moved before ${entry.name}, but ${entry.name} could not then be moved before it, so ${name(dragged.read_path)} stands before ${entry.name}, not after it: ${reason}`);
+  });
+}
+
 // The place a node moved before other is at: beside other, under other's parent.
 function besidePlace(moved: Dragged, other: NodeData): NodePlace {
   const parent = other.path.includes('/') ? `${other.path.slice(0, other.path.lastIndexOf('/'))}/` : '';
@@ -141,7 +159,8 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
     const before = client?.moveBefore && dragged.type === node.type ? (other: NodeData) => () => client.moveBefore!(placeOf(other)) : null;
     const under = (parent: NodeData | null | undefined) => (client?.moveUnder && parent?.path && moved?.movesUnder?.includes(parent.type) ? () => client.moveUnder!(placeOf(parent)) : undefined);
     const next = around.next?.type === node.type ? around.next : null;
-    const last = before ? under(around.parent) ?? (() => client!.moveBefore!(placeOf(node)).then(() => views.client(editing.api, node.source?.file ?? '', node.path).moveBefore!(besidePlace(dragged, node)))) : undefined;
+    const back = movedBackBefore(node, dragged, () => views.client(editing.api, node.source?.file ?? '', node.path).moveBefore!(besidePlace(dragged, node)));
+    const last = before ? under(around.parent) ?? (() => client!.moveBefore!(placeOf(node)).then(back)) : undefined;
     return {
       before: before?.(node),
       after: next ? (next.path === dragged.read_path ? null : before?.(next)) : last,

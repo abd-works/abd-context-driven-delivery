@@ -41,9 +41,14 @@ describe('The Knowledge Graph tree, an epic dragged over another', () => {
     cleanup();
   });
 
-  function shown(): void {
-    render(<GraphView trees={new ExplorerTrees([epic('One'), epic('Two'), epic('Three')])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />);
+  function tree(names: string[]) {
+    return <GraphView trees={new ExplorerTrees(names.map(epic))} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={EDITING} />;
+  }
+
+  function shown() {
+    const drawn = render(tree(['One', 'Two', 'Three']));
     dragged('dragStart', rowOf('One'));
+    return drawn;
   }
 
   describe('near the top edge of the third', () => {
@@ -77,6 +82,16 @@ describe('The Knowledge Graph tree, an epic dragged over another', () => {
       dragged('dragOver', rowOf('Three'), 0.5);
       dragged('dragOver', rowOf('Two'), 0.5);
       expect(cues()).toEqual({ One: '', Two: 'is-drop-over', Three: '' });
+    });
+  });
+
+  // From the review of card 8a9da626cc14: the dragged entry's own end of the drag never comes once it has left the page.
+  describe('then the tree drawn again without the dragged entry, as when its node is removed meanwhile', () => {
+    it('should draw no cue on the entries left', () => {
+      const drawn = shown();
+      dragged('dragOver', rowOf('Three'), 0.1);
+      drawn.rerender(tree(['Two', 'Three']));
+      expect([rowOf('Two').className, rowOf('Three').className]).toEqual(['tree-row', 'tree-row']);
     });
   });
 
