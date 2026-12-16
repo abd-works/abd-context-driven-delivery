@@ -250,81 +250,6 @@ with description("a validate action on practice guidance") as self:
             expect(self.both_report).to(contain("do-not-invent-requirements"))
             expect(self.both_report).to(contain("verb-noun-format"))
 
-    with context("with graph JSON paths"):
-        with it("should append a graph-rule report from summary JSON and still include AI rules"):
-            fixture = Path(__file__).resolve().with_name("fixtures") / "sample-graph-violations.json"
-            report = self.action.validate(
-                guidance=[self.guidance],
-                graph=str(fixture),
-            )
-            expect(report).to(contain("Graph rule validation"))
-            expect(report).to(contain("limit-operation-parameters"))
-            expect(report).to(contain("**[graph rule]**"))
-            expect(report).to(contain("sample-rule-one"))
-            expect(report).not_to(contain("vscode://"))
-            expect(report).not_to(contain("file://"))
-            expect(report).to(contain("#L10"))
-            expect(report).to(contain("[src/example.ts]("))
-            expect(report).not_to(contain("[src\\example.ts]"))
-
-        with it("should return the graph-rule report when the MCP prompt expands validate"):
-            fixture = Path(__file__).resolve().with_name("fixtures") / "sample-graph-violations.json"
-            prose = _expanded_validate(
-                self.action,
-                {"guidance": [self.guidance], "graph": str(fixture)},
-            )
-            expect(prose).to(contain("limit-operation-parameters"))
-            expect(prose).to(contain("[src/example.ts]("))
-            expect(prose).to(contain("sample-rule-one"))
-
-    with context("with a graph named by a path that is not there"):
-        with it("should refuse the path by name, read from the project"):
-            validate = lambda: self.action.validate(guidance=["clean-engineering-code"], graph="no/such/graph.json")
-            expect(validate).to(raise_error(NamedPathNotFoundError, contain("nothing at no/such/graph.json")))
-
-    # Each validate below reads a graph, so each runs once, in before.all.
-    with context("with the saved graph"):
-        with before.all:
-            self.saved_project = ThrowawayProject()
-            folder = Path(__file__).resolve().with_name("fixtures") / "saved-graph"
-            graph = folder / ".context" / "graph.json"
-            action = Validate(session=working_in(self.saved_project, folder, folder))
-            # A session's graph is the one created for it in its own folder, so the fixture's graph is put there.
-            session = Path(action.session.work_folder)
-            session.mkdir(parents=True, exist_ok=True)
-            shutil.copy(graph, session / "graph.json")
-            self.prose = _expanded_validate(action, {"guidance": ["ddd-tactics"], "graph": True})
-            self.named_report = action.validate(guidance=["clean-engineering-code"], graph=str(graph))
-
-        with after.all:
-            self.saved_project.close()
-
-        with it("should report the guidance practice's graph hits from graph.json when graph is true"):
-            expect(self.prose).to(contain("load-with-identity-in-hand"))
-            expect(self.prose).to(contain("[src/orders/order.ts]("))
-            expect(self.prose).not_to(contain("sampleOp"))
-
-        with it("should read a saved graph document passed as the graph path"):
-            expect(self.named_report).to(contain("sampleOp"))
-            expect(self.named_report).not_to(contain("OrderRepository"))
-
-    with context("with a clean-engineering-violations.json left in the session and no saved graph"):
-        with before.all:
-            self.left_project = ThrowawayProject()
-            self.left_folder = Path(SPEC_FOLDERS.made(prefix="validate-"))
-            action = Validate(session=working_in(self.left_project, self.left_folder, self.left_folder))
-            session = Path(action.session.work_folder)
-            session.mkdir(parents=True, exist_ok=True)
-            shutil.copy(Path(__file__).resolve().with_name("fixtures") / "sample-graph-violations.json", session / "clean-engineering-violations.json")
-            self.left_report = action.validate(guidance=["clean-engineering-code"], graph=True)
-
-        with after.all:
-            self.left_project.close()
-            shutil.rmtree(self.left_folder, ignore_errors=True)
-
-        with it("should not report that file's hits when graph is true"):
-            expect(self.left_report).not_to(contain("sampleOp"))
-
     # Each validate below builds a graph, so each context makes its files and validates once, in before.all, and its
     # examples read what that left; a context whose examples change what the next would see makes files of its own.
     with context("with the edited files"):
@@ -348,15 +273,20 @@ with description("a validate action on practice guidance") as self:
             expect(self.edited_report).to(contain("limit-operation-parameters"))
             expect(self.edited_report).to(contain("[src/orders/order.ts]("))
 
-        # A rule of scope all runs over the whole working copy whatever paths are given, and what it finds outside them is
-        # reported, marked: Invoice, which nothing uses, is reported by delete-unused-classes, which judges the model
-        # fidelity too since one thing is one node. Every other finding in a file outside the paths is left out.
-        with it("should leave each finding in files outside the edited paths out, but a whole working copy rule's"):
-            outside = [line for line in self.edited_report.splitlines() if "src/billing/invoice.ts" in line]
-            expect([line for line in outside if "*(outside the paths this validate was given)*" not in line]).to(equal([]))
+        with it("should write each graph rule's finding as a link to its file and line, beside the rules the judge reads"):
+            report = self.edited_report
+            expect((
+                "Graph rule validation" in report, "**[graph rule]**" in report, "#L" in report,
+                "vscode://" in report, "file://" in report, "[src\\orders" in report,
+            )).to(equal((True, True, True, False, False, False)))
 
-        with it("should mark a whole working copy rule's finding outside the edited paths as outside them"):
-            expect(self.edited_report).to(contain("delete it with its specs. No class uses it or is used by it, nothing calls into it, and none of the `code_reach` ways its `.context/config.json` names reaches it. *(outside the paths this validate was given)*"))
+        # The person, 2026-12-16: the check reads the files it names, with what they use and what uses them, never every
+        # file: Invoice, which neither uses the order nor is used by it, is not read, and the report says so.
+        with it("should leave out every finding in a file outside the edited paths that bears on none of them"):
+            expect([line for line in self.edited_report.splitlines() if "src/billing/invoice.ts" in line]).to(equal([]))
+
+        with it("should say how many files it did not read, which the rules that compare files did not see"):
+            expect(self.edited_report).to(contain("1 file was not read, so the rules that compare files did not see them."))
 
         with it("should not write the workspace graph"):
             expect((self.edited / ".context" / "graph.json").exists()).to(equal(False))
@@ -369,7 +299,6 @@ with description("a validate action on practice guidance") as self:
             session = self.copy.session
             session.add_to_area("primary_area_of_change", "clean_engineering", ["orders"])
             self.of_areas = self.copy.files_over_limit()
-            self.of_areas_on_graph = self.copy.files_over_limit(graph=True)
             self.of_whole = self.copy.files_over_limit(whole=True)
             self.of_named = self.copy.files_over_limit(paths=["src/returns/refund.ts"])
             self.partly_held = self.copy.report("clean-engineering-code", "stories-story-map")
@@ -384,7 +313,7 @@ with description("a validate action on practice guidance") as self:
             session.set_area("primary_area_of_change", "clean_engineering", ["returns"])
             shutil.rmtree(self.copy.root / "src" / "returns")
             before_refusal = self.copy.saved_reports
-            self.refused = _refusal_of(self.copy.report), _refusal_of(lambda: self.copy.report(graph=True))
+            self.refused = _refusal_of(self.copy.report)
             self.saved_by_refused = [name for name in self.copy.saved_reports if name not in before_refusal]
 
         with after.all:
@@ -394,9 +323,6 @@ with description("a validate action on practice guidance") as self:
         with it("should report only the violations in the area's files"):
             expect(self.of_areas).to(equal(["src/orders/order.ts"]))
 
-        with it("should report only those when it names the session's graph too"):
-            expect(self.of_areas_on_graph).to(equal(["src/orders/order.ts"]))
-
         with it("should report every package's violations when it asks for the whole"):
             expect(self.of_whole).to(equal(["src/orders/order.ts", "src/returns/refund.ts"]))
 
@@ -405,11 +331,8 @@ with description("a validate action on practice guidance") as self:
 
         # The lead (2026-12-15): a validate that checked no file never answers as if the files had passed.
         with it("should refuse to check once no file of the areas is there, naming the fidelity and what to name instead"):
-            expect(self.refused[0]).to(contain("the session's areas hold no file of clean-engineering-code"))
-            expect(self.refused[0]).to(contain("whole: true"))
-
-        with it("should refuse it when it names the session's graph too"):
-            expect(self.refused[1]).to(equal(self.refused[0]))
+            expect(self.refused).to(contain("the session's areas hold no file of clean-engineering-code"))
+            expect(self.refused).to(contain("whole: true"))
 
         with it("should save no report of the validate it refused"):
             expect(self.saved_by_refused).to(equal([]))
@@ -602,16 +525,6 @@ with description("a validate action on practice guidance") as self:
             with after.all:
                 self.declared.close()
 
-            # graph: true names the session's graph, "created for the session and loaded when it is missing": with
-            # nothing saved yet, the call builds it from what the fidelity has written instead of checking nothing.
-            with context("that is validated with the session's graph before one is saved"):
-                with before.all:
-                    self.unsaved_report = self.declared.action.validate(guidance=["stories-story-map"], graph=True)
-
-                with it("should check the graph built from the files the fidelity has written"):
-                    expect(self.unsaved_report).not_to(contain("No saved graph found"))
-                    expect(self.unsaved_report).to(contain("Boarding Stuff"))
-
             with context("that is validated with no paths named"):
                 with before.all:
                     self.declared_report = self.declared.action.validate(guidance=["stories-story-map"])
@@ -636,14 +549,14 @@ with description("a validate action on practice guidance") as self:
                     with it("should judge only the markdown the fidelity writes by default"):
                         expect(self.both_report).to(contain("Judge only the checked format's files (markdown: "))
 
-                # A call that names only files of the format the fidelity does not check, with the session's graph,
-                # still checks the session's graph; reported 2026-11-18: a domain model validated on its markdown, with
-                # drawio checked, answered "No saved graph found" and ran no graph rule.
-                with context("that is validated on only its drawio with the session's graph"):
+                # A call that names only files of the format the fidelity does not check still checks what the fidelity
+                # has written; reported 2026-11-18: a domain model validated on its markdown, with drawio checked,
+                # answered "No saved graph found" and ran no graph rule.
+                with context("that is validated on only its drawio"):
                     with before.all:
                         self.drawio_only = _StoryMapFolder(declared=True, drawio=True)
                         self.drawio_only_report = self.drawio_only.action.validate(
-                            guidance=["stories-story-map"], paths=["board/.context/story-map.drawio"], graph=True)
+                            guidance=["stories-story-map"], paths=["board/.context/story-map.drawio"])
 
                     with after.all:
                         self.drawio_only.close()
@@ -825,7 +738,6 @@ with description("a validate action on practice guidance") as self:
             self.written = Path(SPEC_FOLDERS.made(prefix="validate-"))
             _write(self.written, "src/orders/order.ts", OVER_LIMIT.format(name="Order"))
             session = working_in(self.written_project, self.written, self.written)
-            self.session_graph_report = Validate(session=session).validate(guidance=["clean-engineering-code"], graph=True)
             self.no_argument_report = Validate(session=session).validate(guidance=["clean-engineering-code"])
             self.one_rule_report = Validate(session=session).validate(guidance=["clean-engineering-code"], rule="limit-comments")
 
@@ -833,10 +745,7 @@ with description("a validate action on practice guidance") as self:
             self.written_project.close()
             shutil.rmtree(self.written, ignore_errors=True)
 
-        with it("should check the session's graph, built from what the fidelity has written, when graph is true"):
-            expect(self.session_graph_report).to(contain("limit-operation-parameters"))
-
-        with it("should check the folders holding the fidelity's written output when no graph is named either"):
+        with it("should check the folders holding the fidelity's written output"):
             expect(self.no_argument_report).to(contain("limit-operation-parameters"))
 
         with it("should hand the judge the one rule the call names"):

@@ -188,7 +188,7 @@ with description("this repository's story map, with every format of it chosen") 
         self.added_took, _ = self.project.timed("scenario.new_step", **scenario, step_type="then", text="the second step added is shown")
         self.change_lines = [len(line) for log in self.project.root.glob(f".sessions/**/{CHANGE_LOG_FILE_NAME}") for line in log.read_text(encoding="utf-8").splitlines()]
         self.scenarios = self.project.text_of(step["file"])
-        self.validate_took, self.report = self.project.timed("validate.validate", guidance=["stories-story-map"], graph=True)
+        self.validate_took, self.report = self.project.timed("validate.validate", guidance=["stories-story-map"])
         self.drawings_took, self.files_read = self.project.refreshed_after_drawings_change(self.story_name, f"{self.story_name} Drawn")
 
     with it("should write the story's name back in the story map's drawing"):

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.tool_call import ToolCall
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
-from harness.graph.saved_graph import SavedGraph, SavedGraphUnusable
+from harness.graph.saved_graph import SavedGraph
 from harness.graph.violation import Violation
 
 from cdd_guidance.actions.validate.checked_fidelity import CheckedFidelity
@@ -21,15 +21,13 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class NamedToCheck:
-    """What one validate call names to check: the files being edited (paths), the graph it names (graph: true for the
-    session's saved graph, or the graph files), the call naming them, which says where a graph build runs, none in
-    process; whether it asks for the judged pass (judge_all), which lists the candidates of the judged rules that
+    """What one validate call names to check: the files being edited (paths), the call naming them, which says where a
+    graph build runs, none in process; whether it asks for the judged pass (judge_all), which lists the candidates of the judged rules that
     run over the whole working copy; and whether it checks the edited files alone (edited_only), as the check after
     each edit does, refreshing just them in the graph as it stands without reading the whole working copy first. whole
     checks everything the listed fidelities have written, though the session has areas."""
 
     paths: list[str] | None = None
-    graph: bool | str | list[str] | None = None
     call: ToolCall | None = None
     judge_all: bool = False
     edited_only: bool = False
@@ -42,10 +40,11 @@ class NamedToCheck:
         return not self.paths and not self.whole
 
     @property
-    def holds_whole(self) -> bool:
-        """Whether the graph must hold the whole working copy before the edited files are refreshed: for every call but
-        one that checks the edited files alone, and always for the judged pass, which lists candidates over the whole."""
-        return self.judge_all or not self.edited_only
+    def joins(self) -> bool:
+        """Whether the check joins the after-edit checks waiting for the graph, reading the edited files alone in the
+        graph as it stands: only a call that checks the edited files alone, and never the judged pass, which lists
+        candidates over the whole."""
+        return self.edited_only and not self.judge_all
 
 
 class NothingInAreas(ValueError):
@@ -62,10 +61,10 @@ class NothingInAreas(ValueError):
 
 
 class CheckedGraph:
-    """The graph a validate call checks: built from just the files the call names, or from the folders its fidelities
-    have written when it names none, narrowed to the session's areas once it has any, and written beside the call's
-    reports; or the saved graph or node lists the call names. Graph node files are named from the session's root, so
-    every path is kept that way here too.
+    """The graph a validate call checks: the checkout's graph, checked at just the files the call names, or at the
+    folders its fidelities have written when it names none, narrowed to the session's areas once it has any, its nodes
+    there written beside the call's reports. Graph node files are named from the session's root, so every path is kept
+    that way here too.
 
     It holds each fidelity the call checks (its *CheckedFidelity*), which says the format the call checks and where each
     of its formats is written, and the report files it claims for them, which it saves the call's report into."""
@@ -74,9 +73,8 @@ class CheckedGraph:
         self._session = session
         self._call = to_check.call
         self._checked_fidelities = list(checked)
-        self._named = to_check.graph
         self._judge_all = to_check.judge_all
-        self._holds_whole = to_check.holds_whole
+        self._joins = to_check.joins
         # Read now, so a path that is not there is refused before the call claims any report file.
         self._named_paths = self._from_session_root(to_check.paths)
         self._edited = self._edited_in_checked_format()
@@ -111,9 +109,8 @@ class CheckedGraph:
 
     @property
     def files(self) -> list[Path]:
-        """The graph files this call checks: a graph built from the files it was built from and written where its
-        reports keep the call's graph, the session's saved graph when the call names true and no file, or the graph
-        files it names."""
+        """The graph file this call checks, written where its reports keep the call's graph; none when nothing was
+        checked."""
         return list(self._files)
 
     @property
@@ -148,12 +145,9 @@ class CheckedGraph:
         return [path for path in self._named_paths if path not in other_formats]
 
     def _graph_prefixes(self) -> list[str]:
-        """The files the graph is built from: the paths the call names in the checked format, with the folders holding
+        """The files the graph is checked at: the paths the call names in the checked format, with the folders holding
         what each fidelity named only in formats it does not check has written, as a call listing that fidelity alone
-        checks; else the folders holding what each graph-backed fidelity has written, when the call names no graph, or
-        names the session's graph and paths that are all in a format it does not check, since the session's graph is
-        still what it asks to check, or names the session's graph alone in a session with areas, since the saved graph
-        is the whole working copy's."""
+        checks; else the folders holding what each graph-backed fidelity has written."""
         written = self._from_session_root(self._written_by(self._checked_as_written))
         return [*self._edited, *(folder for folder in written if folder not in self._edited)]
 
@@ -162,9 +156,7 @@ class CheckedGraph:
         """The fidelities the call names no file of in the format it checks, so it checks what each has written."""
         if self._edited:
             return [checked for checked in self._checked_fidelities if checked.is_named_only_in_other_formats(self._named_paths)]
-        follows_areas = any(checked.follows_areas for checked in self._checked_fidelities)
-        builds_written = self._named is None or (self._named is True and (bool(self._named_paths) or follows_areas))
-        return self._checked_fidelities if builds_written else []
+        return self._checked_fidelities
 
     def _found_outside_areas(self) -> list[FidelityGuidance]:
         """The fidelities the session's areas hold no file of, when the call checks what is written in them; refused
@@ -239,9 +231,8 @@ class CheckedGraph:
     def unread(self) -> list[str]:
         """The paths the call names, or those of the session's areas when it names none, that gave the graph it built
         from them no node of a listed practice, such as a sketch or a document no graph reading reads: no graph rule ran
-        on them, so a report with no violation says nothing about them. None for a graph the call did not build from
-        either."""
-        if self._checked is None or self._named not in (None, True):
+        on them, so a report with no violation says nothing about them."""
+        if self._checked is None:
             return []
         keys = [checked.fidelity.practice_guidance.key for checked in self._checked_fidelities]
         practices = [self._checked.practices[key] for key in keys if key in self._checked.practices]
@@ -271,14 +262,13 @@ class CheckedGraph:
     @property
     def held_beside(self) -> list[str]:
         """The folders of the other files the session's graph held when this call checked its files, which a rule over a
-        whole practice compared them with; none for a graph this call did not build."""
+        whole practice compared them with."""
         return self._checked.held_beside if self._checked is not None else []
 
     def save_at(self, destination: Path) -> None:
         """Keep the violations of the graph this call checked at destination, beside a report, each with the node it
-        was found on, so the board shows the report's violations on their nodes: of the graph it built, the session's
-        saved graph, or the graph files it was named. Only those, since the whole graph of a repository runs to a hundred
-        megabytes and the board reads none of the rest; a graph file the call was named is left as it is."""
+        was found on, so the board shows the report's violations on their nodes. Only those, since the whole graph of a
+        repository runs to a hundred megabytes and the board reads none of the rest."""
         if destination in self._files or self._checked is None:
             return
         destination.write_text(self._checked.violated.text, encoding="utf-8")
@@ -297,77 +287,23 @@ class CheckedGraph:
         return "; ".join(checked.judged_files(self._edited) for checked in judged)
 
     def _graph_files(self) -> list[Path]:
-        if self._built_from and self._named in (None, True) and self._checked_fidelities:
+        if self._built_from and self._checked_fidelities:
             return [self._built_at(self._reports.graph_file())]
-        if self._named is True:
-            return self._session_saved() or self._built_from_written()
-        return self._read_named()
-
-    def _built_from_written(self) -> list[Path]:
-        """The session's graph when none is saved yet, "created for the session and loaded when it is missing": built
-        from what each listed fidelity has written, so a call naming the session's graph checks it instead of nothing."""
-        self._built_from = self._from_session_root(self._written_outputs())
-        if not (self._built_from and self._checked_fidelities):
-            return []
-        return [self._built_at(self._reports.graph_file())]
-
-    def _session_saved(self) -> list[Path]:
-        """The session's graph. One opened by names is checked as a check of the repository: every file whose findings no
-        longer stand is read, with what it uses and what uses it, and every other file is reported from what was kept
-        (*WholeCheck*), written at this call's graph file. Any other: the checked practices of the graph this process
-        holds, when it holds the whole working copy as a current read left it, since the file holds the same once a read
-        writes the changes the graph keeps unsaved (*GraphReads* ``read_held``); else read from the file its graph saves
-        in; none when nothing that can be used is saved there, so the graph is built from what the fidelities wrote
-        instead."""
-        graph = self._session.graph
-        if graph.reads.opened_by_names:
-            self._holds_whole, self._built_from = True, ["."]
-            return [self._built_at(self._reports.graph_file())]
-        saved_file = graph.saved_file
-        keys = [checked.fidelity.practice_guidance.key for checked in self._checked_fidelities]
-        held = graph.reads.read_held(lambda whole: SavedGraph.from_graph(whole, practices=keys))
-        if held is not None:
-            self._checked = held
-            return [saved_file.path]
-        try:
-            self._checked = saved_file.read()
-        except SavedGraphUnusable:
-            return []
-        return [saved_file.path]
-
-    def _read_named(self) -> list[Path]:
-        """The graph files the call names, one path or several, each read as the graph it holds: one file is checked as
-        its graph, and several as one graph of all their violations. None for nothing. Each is named from the project's
-        root, or absolute, and one that is not there is refused by name."""
-        named = self._named
-        entries = [named] if isinstance(named, str) else list(named or [])
-        files = [self._session.session_files.existing(str(entry).strip()) for entry in entries if str(entry).strip()]
-        graphs = [SavedGraph.from_file(file) for file in files]
-        if len(graphs) == 1:
-            self._checked = graphs[0]
-        elif graphs:
-            self._checked = SavedGraph.from_violations([violation for graph in graphs for violation in graph.violations()])
-        return files
+        return []
 
     def _built_at(self, destination: Path) -> Path:
-        """Refresh the session's graph with the edited files, read as they are now, keep the nodes read from them as this
-        call's graph, written at destination for the report; the saved graph stays as it is. The refresh and the nodes
-        it keeps are one change to the graph (``graph.refreshed``), so another call's refresh never comes between them,
-        and each call writes its own file, so calls running at once never read each other's report graph. For a chat's
-        call the graph's worker writes the file, so the server answering chats never serialises the nodes; this call
-        reads back only the nodes of the files it names.
+        """Check the files the call names in the session's graph, keep the nodes read from them as this call's graph,
+        written at destination for the report. The check and the nodes it keeps are one change to the graph
+        (``graph.refreshed``), so another call's refresh never comes between them, and each call writes its own file, so
+        calls running at once never read each other's report graph.
 
         The session's graph holds every practice, because one builds on another (DDD building blocks come from the
         clean engineering classes); the report keeps only the listed guidance's practice. A call that checks the edited
-        files alone refreshes just them, with what a practice reads together with them, in the graph as it stands: the
-        whole working copy is read first only for every other call, since on a large checkout that read takes minutes.
-        Such a call also joins the refreshes of the other after-edit checks waiting for the graph, so a burst of edits
-        costs one more build, not one each (defect #129); every other call refreshes its files alone."""
-        reads = self._session.graph.reads
-        if self._holds_whole and not reads.opened_by_names:
-            reads.hold_whole()
+        files alone refreshes just them in the graph as it stands, and joins the refreshes of the other after-edit checks
+        waiting for the graph, so a burst of edits costs one more build, not one each (defect #129); every other call is
+        a whole check of its files, which reads with them what they use and what uses them (*WholeCheck*)."""
         practices = [practice.key for practice in self._scoped_practices]
-        self.files_left = reads.refreshed(self._built_from, destination, joins=not self._holds_whole, practices=practices)
+        self.files_left = self._session.graph.reads.refreshed(self._built_from, destination, joins=self._joins, practices=practices)
         self._checked = SavedGraph.from_file(destination)
         return destination
 
@@ -378,10 +314,6 @@ class CheckedGraph:
         session's files refuse a path that is not there, or not under the session's root: the graph would be built
         from nothing, and its empty report would read as a clean validate."""
         return [self._session.session_files.from_root(item) for item in paths or []]
-
-    def _written_outputs(self) -> list[str]:
-        """The folders holding what each listed fidelity declares in its checked format and has already written."""
-        return self._written_by(self._checked_fidelities)
 
     @staticmethod
     def _written_by(fidelities: list[CheckedFidelity]) -> list[str]:

@@ -104,7 +104,7 @@ with description("a render and a validate called through a cdd server, on a sess
         code.write_text(code.read_text(encoding="utf-8") + _CALLED_ON_IMPORT, encoding="utf-8")
         # A second server, as after a restart, opens the session's graph from the graph the first one saved.
         render = ("render.render", {"guidance": "stories-story-map", "format": "drawio", "paths": [_STORY_MAP], "source": "markdown"})
-        validate = ("validate.validate", {"guidance": "stories-story-map", "graph": True, "paths": [_STORY_MAP]})
+        validate = ("validate.validate", {"guidance": "stories-story-map", "paths": [_STORY_MAP]})
         held = ("graph.save_json", {})
         refresh_code = ("graph.refresh", {"paths": [_CODE]})
 

@@ -93,10 +93,6 @@ with description("A guidance action called through a cdd server") as self:
             code.parent.mkdir(parents=True)
             code.write_text(_OVER_LIMIT, encoding="utf-8")
 
-        with it("should check the session's graph, built from what is written, when validate names graph true and no paths"):
-            failed, answer = self.call("validate.validate", {"guidance": "clean-engineering-code", "graph": True})
-            expect((failed, "limit-operation-parameters" in answer and "src/orders/order.ts" in answer)).to(equal((False, True)))
-
-        with it("should check the written folders when validate names no graph and no paths"):
+        with it("should check the written folders when validate names no paths"):
             failed, answer = self.call("validate.validate", {"guidance": "clean-engineering-code"})
             expect((failed, "src/orders/order.ts" in answer)).to(equal((False, True)))

@@ -236,7 +236,7 @@ class ValidatesWhilePinging(RefreshesWhilePinging):
     async def _refreshed(self, validator, files: tuple[str, ...]) -> str:
         """Whether the validate answered with its graph report: a call that outlives the seconds the server waits is
         called again, as an agent does."""
-        arguments = {"guidance": _VALIDATED_GUIDANCE, "graph": True, "paths": list(files)}
+        arguments = {"guidance": _VALIDATED_GUIDANCE, "paths": list(files)}
         while True:
             result = await validator.call_tool("validate.validate", arguments=arguments)
             answer = result.content[0].text
