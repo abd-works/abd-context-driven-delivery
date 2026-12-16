@@ -69,6 +69,10 @@ screen:
     - state is where the screen opens for its story; each interaction keeps where the screen is while its pair runs
   written:
     - domainTerms: DomainTermLinks(domain_terms)
+    - shows: ServedLinks(shows)
+    - shows_scenarios: ServedLinks(shows_scenarios)
+    - showsSteps: ShownStepLinks()
+    - chromeOf: ScreenLinks(chrome_of)
   rules:
     - screen-is-a-combination-of-views
     - story-is-a-user-goal
@@ -127,6 +131,10 @@ control:
     - shows and shows_scenarios are the stories and scenarios this control serves, each a markdown link to its path; each one records shownOn this control
     - showsSteps are the steps of its interactions' pairs it shows itself, kept only by a map that is the knowledge graph's slice
     - interactions are the When→Then pairs this control sets off
+  written:
+    - shows: ServedLinks(shows)
+    - shows_scenarios: ServedLinks(shows_scenarios)
+    - showsSteps: ShownStepLinks()
   rules:
     - controls-match-interaction-decisions
     - interaction-names-are-unique
@@ -176,6 +184,10 @@ interaction:
     - a When alone or a Then alone is never linked to an interaction; a pair whose steps are no When→Then pair links no step, and step_pair_broken says why
     - it belongs to the control that sets it off, or to its screen when no control does
     - state is where the screen is while its pair runs; example_states is each outline row's own, by the row's node id
+  written:
+    - destination: ScreenLinks(destination)
+    - whenStep: PairLinks(step_pair)
+    - thenSteps: PairLinks(step_pair)
   rules:
     - key-interactions-wired
     - controls-match-interaction-decisions
@@ -194,6 +206,9 @@ transition:
   where:
     - from and to are screens on this map
     - nav_type is "Quick Action" | "top nav" | "drawer nav" | "secondary nav" | "action" | "system"
+  written:
+    - from: ScreenLinks(from_screen)
+    - to: ScreenLinks(to_screen)
   rules:
 
 contentType:
@@ -214,6 +229,8 @@ navComponent:
   ux_type?: string
   destinations?: [screen]
   where:
+  written:
+    - destinations: ScreenLinks(destinations)
   rules:
 
 uxContext:

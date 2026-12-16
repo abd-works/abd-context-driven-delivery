@@ -157,7 +157,7 @@ def _kind_writing(holder: Node, relation: str, target: str) -> type[PersistentNo
         return None
     written = holder.schema.written_links(holder.type)
     kinds = [kind for kind in holder.practice.node_tools.toolset_classes() if hasattr(kind, "editable_links")
-             and (relation in kind.editable_links or relation in kind.links_written_elsewhere or relation in written)]
+             and (relation in kind.editable_links or relation in written)]
     # The kind the graph read it as first, as a markdown step is a step; else the kind whose tools name its type.
     kind = next((kind for kind in kinds if isinstance(holder, kind)), None) or next((kind for kind in kinds if kind.loads_type(holder.type)), None)
     if kind is None:

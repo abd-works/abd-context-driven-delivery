@@ -30,10 +30,8 @@ from harness.graph.graph import Graph, Node
 from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
-from .pair_links import PAIR_LINKS
 from .served import NavType, Served
-from .screen_links import ScreenLinks
-from .shown_links import SERVED_LINKS, SHOWN_LINK_DETAILS, SHOWN_LINKS
+from .shown_links import SERVED_LINKS, SHOWN_LINK_DETAILS, SHOWN_RELATIONS
 from .story_link import SERVED_KINDS, SHOWS_STEPS, StepPair, StepPlaceOutOfRange, StepServedAlone, StoryLink, StoryLinkWithoutTarget
 from .ux_node import UxNode
 
@@ -92,9 +90,6 @@ class Interaction(UxNode):
     _semantic_type_name = "Interaction"
     graph_facts = ("trigger", "effect", "step_pair", "state", "example_states")
     editable_fields = {"trigger": str, "effect": str, "state": dict, "example_states": dict}
-    editable_links = {"destination": ScreenLinks("destination", "destination")}
-    # Its pair, which its screen or control sets whole; a link of it is taken out as a step it links is removed.
-    links_written_elsewhere = PAIR_LINKS
     movable_under = ("Control", "StoryDemoControl", "Screen")
     ordered_under = ("Screen", "Control")
     tool_details = {
@@ -183,7 +178,7 @@ class LinkNotShown(ValueError):
     """A move names a link the screen does not show."""
 
     def __init__(self, holder: "ServesStories", written: str) -> None:
-        shown = [link for links in holder.editable_links.values() for link in links.held_by(holder)]
+        shown = [link for relation in SHOWN_RELATIONS for link in holder.link_fields[relation].held_by(holder)]
         super().__init__(f"{holder.name!r} does not show {written!r}; it shows {', '.join(shown) or 'nothing'}")
 
 
@@ -473,7 +468,7 @@ class ServesStories(UxNode):
 
     def _not_shown(self, written: str) -> ValueError:
         """Why a move of written is refused: a step this node shows, or a link it does not show."""
-        steps = self.editable_links[SHOWS_STEPS]
+        steps = self.link_fields[SHOWS_STEPS]
         shows_step = steps.named_by(self, written) in (LinkText(link).path for link in steps.held_by(self))
         return StepNotMoved(self, written) if shows_step else LinkNotShown(self, written)
 
@@ -598,7 +593,6 @@ class Control(ServesStories):
     # The fields a Story Demo control holds besides, which a plain control refuses.
     STORY_DEMO_FIELDS = ("set_input", "item_value", "item_label")
     editable_fields = {"control_type": str, "label": str, "bound_field": str, "states": list, **dict.fromkeys(STORY_DEMO_FIELDS, str)}
-    editable_links = SHOWN_LINKS
     movable_under = ("Region",)
     ordered_under = ("Region",)
     tool_details = {
@@ -832,7 +826,6 @@ class Screen(ServesStories):
     view_component = "{name}View"
     editable_fields = {"slug": str, "layout": str, "image": str, "prototype": str, "view": str, "state": dict,
                        "inactive_tabs": list, "domain_concepts": list}
-    editable_links = {**SHOWN_LINKS, "chromeOf": ScreenLinks("chromeOf", "chrome_of")}
     child_kinds = {"Region": {"area": str}}
     ordered_under = ("UxMap",)
     tool_details = {
@@ -1073,11 +1066,10 @@ class Transition(UxComponent):
     _semantic_type_name = "Transition"
     graph_facts = ("trigger", "nav_type")
     editable_fields = {"trigger": str, "nav_type": str}
-    editable_links = {"from": ScreenLinks("from", "from_screen"), "to": ScreenLinks("to", "to_screen")}
     # The screens it joins are links, not fields: a field edit of one is refused naming the tools that set it.
     _SCREEN_TOOLS = "transition.link or transition.relink"
     ordered_under = ("UxMap",)
-    fact_tools = {"from": _SCREEN_TOOLS, "to": _SCREEN_TOOLS, "from_screen": _SCREEN_TOOLS, "to_screen": _SCREEN_TOOLS}
+    fact_tools = {"from_screen": _SCREEN_TOOLS, "to_screen": _SCREEN_TOOLS}
     tool_details = {
         "edit_field": "nav_type is the kind of navigation it is: action, tab, or another kind a sketch names, such as top nav. The "
                       "screens it leaves from and goes to are no fields: transition.link sets each, with relation from or to, and "
@@ -1178,7 +1170,6 @@ class NavComponent(UxComponent):
     _semantic_type_name = "NavComponent"
     graph_facts = ("ux_type",)
     editable_fields = {"ux_type": str}
-    editable_links = {"destinations": ScreenLinks("destinations", "destinations")}
     ordered_under = ("UxMap",)
     tool_details = {
         "edit_field": "ux_type is the kind of navigation it is, such as top nav, side nav, tabs or footer.",

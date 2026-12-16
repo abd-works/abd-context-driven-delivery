@@ -255,10 +255,6 @@ class PersistentNode(ModelNode):
     # The relations its kind's link, unlink and relink tools edit, each with how its formats write the relation's links
     # (``linked``, *WrittenLinks*); none for a kind with no such tools.
     editable_links: Mapping[str, WrittenLinks] = {}
-    # The relations its formats write as links that another tool writes, not its own link tools, each with how its
-    # formats write them, such as an interaction's When→Then pair, which its screen or control sets whole; none for most
-    # kinds. The graph reads them as edges like any other, so a removal takes them out (``link_fields``).
-    links_written_elsewhere: Mapping[str, WrittenLinks] = {}
     # What its ``load`` raises for a node its tools name by another file than the graph reads it from, such as a Stories
     # increment read from the thin slice, which its tools name by the story map: a removal leaves such a link to the
     # removal itself and refuses it only if it is still held (*LinksToRemoved*); every other failure stops the removal.
@@ -780,27 +776,33 @@ class PersistentNode(ModelNode):
 
     @property
     def link_fields(self) -> Mapping[str, WrittenLinks]:
-        """Every relation its formats write as links, each with how they write it: those its link tools edit
-        (``editable_links``) and those another tool writes (``links_written_elsewhere``). A link edit of any of them is
-        written on its own lines, as the graph's edges to a removed node are taken out (*LinksToRemoved*)."""
-        return {**self.editable_links, **self.links_written_elsewhere, **self._links_schema_writes}
+        """Every relation its formats write as links, each with how they write it: those its own table declares
+        (``editable_links``) and those the ``written:`` blocks of its schema declare, whichever tool puts them in, such as
+        an interaction's When→Then pair, which its screen or control sets whole. A link edit of any of them is written on
+        its own lines, as the graph's edges to a removed node are taken out (*LinksToRemoved*)."""
+        return {**self.editable_links, **self._links_schema_writes}
 
     @property
     def linked_relations(self) -> Mapping[str, WrittenLinks]:
         """The relations of ``link_fields`` its own ``link`` and ``relink`` tools put links of in: all but those whose
         links another tool puts in (``WrittenLinks.put_in_by``), such as an interaction's When→Then pair."""
-        return {relation: links for relation, links in self.link_fields.items() if relation not in self.links_written_elsewhere and not links.put_in_by}
+        return {relation: links for relation, links in self.link_fields.items() if not links.put_in_by}
 
     @property
     def _links_schema_writes(self) -> dict[str, WrittenLinks]:
         """Each relation the ``written:`` block of its type's schema, or of a type its ``is:`` chain reaches, says how its
-        files write (``PracticeSchema.written_links``), with that writer; none for a node no practice of the graph
-        holds."""
+        files write, with that writer (``links_written_by``)."""
+        return self.links_written_by(self._graph_node.type)
+
+    def links_written_by(self, node_type: str) -> dict[str, WrittenLinks]:
+        """Each relation a node of node_type, of this node's practice, writes as links, as the ``written:`` block of its
+        type, or of a type its ``is:`` chain reaches, says (``PracticeSchema.written_links``), with that writer, such as
+        the screens a transition the map adds joins; none for a node no practice of the graph holds."""
         node = self._graph_node
         if node.practice is None:
             return {}
         writers = node.practice.reading.writers_named
-        return {relation: links_written_as(relation, written, writers) for relation, written in node.schema.written_links(node.type).items()}
+        return {relation: links_written_as(relation, written, writers) for relation, written in node.schema.written_links(node_type).items()}
 
     def linked(self, relation: str, target: str) -> PersistentNode:
         """Link this node by relation, one its kind's formats write as links (``editable_links``), to the node target

@@ -2,12 +2,14 @@
 under it and the kinds it moves under, with no tool written by hand (card beaf0683a530)."""
 
 import inspect
+from pathlib import Path
 
 from expects import be, contain, equal, expect, have_key, have_keys
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.bdd.model.nodes import Description, Observation
-from cdd_guidance.practices.ux.model.nodes import Control
+from cdd_guidance.practices.ux.model.graph_reading import UxReading
+from cdd_guidance.practices.ux.model.nodes import Control, Interaction, NavComponent, Screen, Transition
 from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
 from cdd_guidance.practices.stories.model.story_map import CellLinks, Example, Increment, Step
 from cdd_guidance.practices.stories.model.term_links import ModelLinks
@@ -18,8 +20,10 @@ from harness.graph.declared_kinds_spec_support import Shelf, asked_by
 from harness.graph.kind_schema import KindSchema
 from harness.graph.node_links import JoinedLinks, links_written_as
 from harness.graph.persistent_node import PersistentNode
+from harness.guidance.written_blocks import WrittenBlocks
 from harness.mcp.mcp_annotations import mcp
 
+_UX_KINDS = (Screen, Control, Interaction, Transition, NavComponent)
 _DECLARED = {"edit_field", "link", "unlink", "relink", "move_under", "move_before", "remove", "new_drawer", "new_price_tag"}
 
 
@@ -134,6 +138,29 @@ with description("the kinds of Stories, whose links the Stories schema declares"
         expect({kind.__name__: {"link", "unlink", "relink"} - ToolsetMembers.of(kind).tool_names for kind in (Example, Increment, Step)}).to(
             equal({"Example": set(), "Increment": set(), "Step": set()}))
         expect(Example.link.__doc__).to(contain("demonstrates or refersTo"))
+
+
+with description("the kinds of UX, whose links the UX schema declares"):
+    with it("should declare no links of their own"):
+        expect([kind.__name__ for kind in _UX_KINDS if "editable_links" in vars(kind) or "links_written_elsewhere" in vars(kind)]).to(equal([]))
+
+    with it("should read each relation its link tools edit from the written block of its type"):
+        expect({kind.__name__: list(KindSchema(kind).written()) for kind in _UX_KINDS}).to(equal({
+            "Screen": ["domainTerms", "shows", "shows_scenarios", "showsSteps", "chromeOf"],
+            "Control": ["shows", "shows_scenarios", "showsSteps", "boundField"],
+            "Interaction": ["destination"],
+            "Transition": ["from", "to"],
+            "NavComponent": ["destinations"]}))
+
+    with it("should write each link its files hold by the writer the schema names, with the field that holds it"):
+        writers = UxReading.link_writers
+        written = [(type(links).__name__, links.relation, links.fact or getattr(links, "attribute", ""))
+                   for relation, how in WrittenBlocks.beside(Path(inspect.getfile(Interaction)).parent).of("interaction").items()
+                   for links in (links_written_as(relation, how, {writer.__name__: writer for writer in writers}),)]
+        expect(written).to(equal([("ScreenLinks", "destination", "destination"), ("PairLinks", "whenStep", "step_pair"), ("PairLinks", "thenSteps", "step_pair")]))
+
+    with it("should leave the interaction's pair to the tool that sets it whole"):
+        expect(Interaction.link.__doc__).to(contain("one of destination, after"))
 
 
 with description("a kind of persistent node that edits two types, one of which writes a link the other does not"):
