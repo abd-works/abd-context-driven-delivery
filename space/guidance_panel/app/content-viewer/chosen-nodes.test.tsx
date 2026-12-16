@@ -66,6 +66,29 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+// The pane takes the keys once pressed in, as a page does, so the arrows, Page Up and Page Down scroll what it shows
+// (the person, 2026-12-16: "Content Viewer can't scroll with keyboard or touchpad").
+describe('The Content Viewer', () => {
+  it('should take focus, so the arrow keys and Page Up and Page Down scroll it', () => {
+    expect(document.querySelector<HTMLElement>('.content-viewer')?.tabIndex).toBe(0)
+  })
+
+  // Cursor's Fold All, Ctrl+M then Ctrl+0, opens and closes every callout of a page drawn rendered, as it folds the source
+  // (the person, 2026-12-16: "ctrl m + 0 no longer toggling expand and collapse callouts"): a node chosen opens rendered.
+  it('should open every callout of the rendered page on Ctrl+M Ctrl+0, and close them on it again', async () => {
+    await choose('scenario')
+    const viewer = document.querySelector<HTMLElement>('.content-viewer')!
+    const foldAll = () => {
+      fireEvent.keyDown(viewer, { key: 'm', ctrlKey: true })
+      fireEvent.keyDown(viewer, { key: '0', ctrlKey: true })
+    }
+    foldAll()
+    const opened = document.querySelectorAll('.callout-section').length
+    foldAll()
+    expect([opened, document.querySelectorAll('.callout-section').length]).toEqual([1, 0])
+  })
+})
+
 describe('A node chosen in a markdown file', () => {
   it('should open rendered, its own lines alone, with Source a press away', async () => {
     await choose('scenario')

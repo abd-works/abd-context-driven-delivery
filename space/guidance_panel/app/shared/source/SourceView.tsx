@@ -66,7 +66,7 @@ type SourceViewProps = SourceHostProps & {
 
 export function SourceView({ source, note = '', violation, rules = [], activeRule = '', onSelectRule = () => undefined, fixes, ...host }: SourceViewProps) {
   return (
-    <div className="panel" data-testid="source-file">
+    <div className="source-file" data-testid="source-file">
       {source ? (
         <SourceEditor source={source} violation={violation} rules={rules} activeRule={activeRule} onSelectRule={onSelectRule} fixes={fixes} {...host} />
       ) : (
@@ -105,6 +105,7 @@ function SourceEditor({ source, violation, rules, activeRule, onSelectRule, fixe
     foldMarkdownHeadings(monacoApi);
     made.onDidContentSizeChange((size) => setContentHeight(size.contentHeight));
     made.getDomNode()?.addEventListener('wheel', (event) => scrollSideways(made, event), { passive: false });
+    made.getDomNode()?.addEventListener('keydown', scrollPaneByKey, true);
     setEditor(made);
     onEditor?.(made, monacoApi);
   };
@@ -243,6 +244,36 @@ function scrollSideways(editor: SourceEditorInstance, event: WheelEvent): void {
   const before = editor.getScrollLeft();
   editor.setScrollLeft(before + sideways);
   if (editor.getScrollLeft() !== before) event.preventDefault();
+}
+
+// How far the arrow keys scroll the pane around the source, and how much of the pane Page Up and Page Down keep in view,
+// as a browser scrolls a page.
+const LINE_SCROLL_PIXELS = 40;
+const PAGE_SCROLL_SHARE = 0.9;
+
+// The arrow keys, Page Up and Page Down scroll the pane around the source, as they scroll a page (the person, 2026-12-16:
+// "Content Viewer can't scroll with keyboard or touchpad"): the source is as tall as its lines, so it never scrolls
+// itself, and Monaco would only move its cursor, which a read-only source hides. A key held with shift, ctrl, alt or
+// cmd stays the source's, which selects and folds with it.
+function scrollPaneByKey(event: KeyboardEvent): void {
+  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+  const pane = scrollingAround(event.currentTarget as HTMLElement);
+  if (!pane) return;
+  const page = pane.clientHeight * PAGE_SCROLL_SHARE;
+  const by = ({ ArrowDown: LINE_SCROLL_PIXELS, ArrowUp: -LINE_SCROLL_PIXELS, PageDown: page, PageUp: -page } as Record<string, number>)[event.key];
+  if (!by) return;
+  event.preventDefault();
+  event.stopPropagation();
+  pane.scrollBy({ top: by });
+}
+
+// The nearest element around the source that scrolls what it holds.
+function scrollingAround(source: HTMLElement): HTMLElement | null {
+  for (let around = source.parentElement; around; around = around.parentElement) {
+    const overflow = getComputedStyle(around).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && around.scrollHeight > around.clientHeight) return around;
+  }
+  return null;
 }
 
 function sourceHeight(text: string): number {

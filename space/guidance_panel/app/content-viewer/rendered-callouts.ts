@@ -35,6 +35,14 @@ function codeLines(text: string, startLine: number, markedLines: number[]): stri
   return text.split('\n').map((line, index) => `<div class="callout-text">${escaped(line) || ' '}${mark(startLine + index)}</div>`).join('')
 }
 
+// Opens every callout drawn in within, or closes them all when any is open, as Fold All in the source view folds every
+// section: only the marks of the pages themselves, so the callouts inside one opened stay as they were.
+export function toggleEveryCallout(within: HTMLElement): void {
+  const marks = [...within.querySelectorAll<HTMLElement>(`.${RENDERED_CALLOUT_MARK}`)].filter(mark => !mark.closest(`.${RENDERED_CALLOUT_BLOCK}`))
+  const isAnyOpen = marks.some(mark => mark.classList.contains(OPEN))
+  for (const mark of marks) if (mark.classList.contains(OPEN) === isAnyOpen) mark.click()
+}
+
 // The callouts of a rendered page, opened in place as the source view opens them. A line that holds callouts ends in a
 // mark naming them; a press opens them under the line and a second press closes them. An open callout shows what it
 // names, shaded once: a markdown section as the page it describes, code as its lines, and a missing one what is not

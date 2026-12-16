@@ -7,7 +7,7 @@
 .files-ui .drawio-tab-link { color: var(--muted); text-decoration: none; padding: 0 var(--space-2xs); }
 .files-ui .drawio-tab-link:hover { color: var(--select); }
 .files-ui .source-path { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--muted); padding: var(--space-2xs) var(--space-sm); }
-.files-ui .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-xs); }
+.files-ui .source-file { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-xs); }
 .files-ui .empty-state { color: var(--muted); }
 .files-ui .copy-prompt { align-self: center; }
 .files-ui .toasts { position: fixed; right: var(--space-md); bottom: var(--space-md); display: grid; gap: var(--space-xs); max-width: 28rem; }

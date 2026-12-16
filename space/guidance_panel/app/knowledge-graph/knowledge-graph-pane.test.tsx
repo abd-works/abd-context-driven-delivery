@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -617,6 +617,49 @@ it('should leave the wheel without shift to the page', async () => {
   const editor = await screen.findByTestId('source-editor');
   const wheel = turnWheel(editor, { deltaY: 120 });
   expect([foldMarks.scrollLeft, wheel.defaultPrevented]).toEqual([0, false]);
+});
+
+// The Content Viewer's pane scrolls the source, which is as tall as its lines: the wheel and the touchpad reach the pane
+// only while nothing between them holds the scroll, as the Knowledge Graph's own .panel does with its overscroll
+// contained (the person, 2026-12-16: "Content Viewer can't scroll with keyboard or touchpad").
+it('should wrap the source in no Knowledge Graph panel, whose contained scroll keeps the wheel and the touchpad from the pane', async () => {
+  render(<SourceView source={longLine} violation={null} rules={[]} activeRule="" />);
+  await screen.findByTestId('source-editor');
+  expect(screen.getByTestId('source-file').closest('.panel')).toBeNull();
+});
+
+// A pane around the source that scrolls, as the Content Viewer does, with its height and how far it is scrolled.
+function scrollingPane(height: number): HTMLElement {
+  const pane = document.createElement('div');
+  pane.className = 'file-pane';
+  pane.style.overflowY = 'auto';
+  Object.defineProperty(pane, 'clientHeight', { value: height });
+  Object.defineProperty(pane, 'scrollHeight', { value: height * 10 });
+  pane.scrollTop = 0;
+  pane.scrollBy = ((options: ScrollToOptions) => { pane.scrollTop += options.top ?? 0; }) as typeof pane.scrollBy;
+  document.body.append(pane);
+  return pane;
+}
+
+it.each([
+  ['PageDown', 900],
+  ['ArrowDown', 40],
+])('should scroll the pane around the source with %s pressed in the source', async (key, scrolled) => {
+  const pane = scrollingPane(1000);
+  render(<SourceView source={longLine} violation={null} rules={[]} activeRule="" />, { container: pane });
+  const editor = await screen.findByTestId('source-editor');
+  const pressed = fireEvent.keyDown(editor, { key });
+  expect([pane.scrollTop, pressed]).toEqual([scrolled, false]);
+  pane.remove();
+});
+
+it('should leave a key with shift held to the source, which selects with it', async () => {
+  const pane = scrollingPane(1000);
+  render(<SourceView source={longLine} violation={null} rules={[]} activeRule="" />, { container: pane });
+  const editor = await screen.findByTestId('source-editor');
+  fireEvent.keyDown(editor, { key: 'PageDown', shiftKey: true });
+  expect(pane.scrollTop).toBe(0);
+  pane.remove();
 });
 
 it('should leave long lines unwrapped until the page asks to wrap them', async () => {

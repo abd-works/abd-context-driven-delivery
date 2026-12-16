@@ -97,6 +97,8 @@
 /* The pane in the guidance page: the open file as tall as the pane, which scrolls it; a file a link opened beside it
    scrolls on its own. */
 .content-viewer .file-pane-head { background: var(--surface); }
+/* Focused, it takes the arrow keys and Page Up and Page Down as a page does, with no ring around the whole pane. */
+.files-ui.content-viewer:focus { outline: none; }
 .files-ui.content-viewer { position: static; height: 100%; max-height: none; overflow: auto; padding: var(--space-xs) var(--space-md) var(--space-md); background: var(--surface); color: var(--text); font-size: var(--text-sm); }
 .content-viewer .file-panes { height: 100%; }
 .content-viewer .file-panes > .file-pane { position: static; max-height: none; }
@@ -110,9 +112,8 @@
 .content-viewer .file-render-toggle button { margin-right: var(--space-2xs); }
 .content-viewer :is(.file-render-toggle button.is-on, .file-wrap.is-on) { border-color: transparent transparent var(--accent); border-bottom-width: 2px; color: var(--text); font-weight: 600; }
 /* The source fills the pane: the pane already says the file's name and draws the only frame. */
-.content-viewer .panel { padding: 0; border: 0; background: transparent; }
-.content-viewer .panel::before { content: none; }
-.content-viewer .panel .source-path { display: none; }
+.content-viewer .source-file { padding: 0; border: 0; background: transparent; }
+.content-viewer .source-file .source-path { display: none; }
 /* The nodes chosen: each part's file and what opens it, its rules, then its lines. */
 .chosen-node-part + .chosen-node-part { margin-top: var(--space-md); padding-top: var(--space-xs); border-top: 1px solid var(--border); }
 .chosen-node-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-sm); font-size: var(--text-xs); }

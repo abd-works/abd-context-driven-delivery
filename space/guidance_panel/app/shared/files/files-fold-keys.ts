@@ -68,6 +68,12 @@ export class FilesFoldKeys {
     this.bind(monacoApi)
   }
 
+  // The key bound to command, such as `ctrl+m ctrl+0` for editor.foldAll, as the source views bind it, so a page drawn
+  // rendered answers the same keys; empty when none is.
+  keyOf(command: string): string {
+    return this.keys.keys.find(each => each.command === command)?.key ?? ''
+  }
+
   // A key Monaco has no code for keeps Cursor's, which the page says.
   private bind(monacoApi: Monaco): void {
     const bound = this.keys.bindIn(monacoApi)
