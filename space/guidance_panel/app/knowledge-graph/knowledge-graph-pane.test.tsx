@@ -19,11 +19,11 @@ import type { NodeEditing } from './graph/node-graph-view';
 
 // The Knowledge Graph app beside the Content Viewer, as the guidance page draws them: a node chosen in the one shows in
 // the other.
-function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}' }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null }) {
+function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', showsRules = true }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; showsRules?: boolean }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow')));
   return (
     <>
-      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} nodes={files.nodes} />
+      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} showsRules={showsRules} nodes={files.nodes} />
       <ContentViewerPane page={files} tellsFailures />
     </>
   );
@@ -858,6 +858,17 @@ it('should show a passing rule and a violating rule under the operation', async 
   expect(violating?.textContent).toContain('limit-operation-parameters');
 });
 
+it("should show no rule and mark no node violating while the guidance panel's Rules is off", async () => {
+  const user = userEvent.setup();
+  render(<PanesOfPage showsRules={false} />);
+  await screen.findByRole('button', { name: 'Expand clean_engineering' });
+  await expand(user, 'clean_engineering');
+  await expand(user, 'account');
+  await expand(user, 'AccountCredentials');
+  await expand(user, 'failure');
+  expect([screen.queryAllByTestId('tree-expand-rules'), document.querySelectorAll('.tree-violating').length]).toEqual([[], 0]);
+});
+
 it('should expose the violation message when hovering a violating rule', async () => {
   const user = userEvent.setup();
   await openPane(user);
@@ -958,7 +969,7 @@ it('should show invokes, observes, and demonstrates on a step', async () => {
       },
     ],
   };
-  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedIds={[]} activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedIds={[]} activeRule="" showsRules onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand when the User enters valid account credentials' }));
   expect(document.querySelector('[data-relation="invokes"]')).toBeTruthy();
   expect(document.querySelector('[data-relation="observes"]')).toBeTruthy();
@@ -974,7 +985,7 @@ it("should show a node's metrics, each as the graph says it, under a metrics row
   const user = userEvent.setup();
   const total = sent({ type: 'Operation', name: 'total', node_id: 'op-total', children: [] }) as ExplorerEntryData;
   const measured = { ...total, metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }] };
-  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedIds={[]} activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedIds={[]} activeRule="" showsRules onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand total' }));
   await user.click(screen.getByRole('button', { name: 'Expand metrics' }));
   expect(screen.getByText('lines in a function: 62, limit 50, past the limit')).toBeTruthy();

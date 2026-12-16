@@ -18,9 +18,10 @@ const NODE_VIEWS = registerStoriesNodeViews(new NodeGraphViews());
 
 // The Knowledge Graph pane: the graph of the session open in the page as a tree, and the chosen node's fields.
 // The tree follows the guidance panel: it holds the practices and patterns the panel has on (practicesOn, patternsOn), loaded
-// once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter. The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
+// once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter;
+// its rules and violations show only while the panel's Rules is on (showsRules). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, nodes }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; nodes: ChosenNodes }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, showsRules, nodes }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; showsRules: boolean; nodes: ChosenNodes }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const filter = useExplorerFilter(status, nodeFilter);
@@ -33,7 +34,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, nodes 
         <WindowSyncBar sync={sync} />
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes) }} />
+        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} showsRules={showsRules} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes) }} />
       </div>
     </div>
   );
@@ -45,7 +46,7 @@ async function readEdited(filter: ExplorerFilter, nodes: ChosenNodes): Promise<v
 }
 
 // The tree of the graph, under the fields of the node chosen last.
-function ExplorerSplit({ status, filter, nodes, following, editing }: { status: LoadStatus; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; editing: NodeEditing }) {
+function ExplorerSplit({ status, filter, nodes, following, showsRules, editing }: { status: LoadStatus; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; showsRules: boolean; editing: NodeEditing }) {
   const { ids, rule } = useChosenNodes(nodes, sync);
   const { trees } = filter;
   // Another window names a node without its rules, and a tree read again may hold others.
@@ -61,6 +62,7 @@ function ExplorerSplit({ status, filter, nodes, following, editing }: { status: 
         error={status.error}
         selectedIds={ids}
         activeRule={rule}
+        showsRules={showsRules}
         onSelect={(selection, also) => void following.choose(selection, also)}
         onOpenBranch={(nodeId) => filter.openBranch(nodeId)}
         editing={editing}

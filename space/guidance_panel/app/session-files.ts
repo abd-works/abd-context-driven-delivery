@@ -27,6 +27,8 @@ export function useSessionFiles(panel: GuidancePanel): FilesPage | null {
     [session?.root, session?.name],
   );
   useEffect(() => void page?.drawFiles(isViewing), [page, isViewing]);
+  // Where fixes go is on the panel's last line, so it is read as the page is made, whichever panes are on.
+  useEffect(() => void page?.fixSending.read(), [page]);
   useEffect(() => {
     if (page && isShown && guidance) void page.guidance.accept(guidance);
   }, [page, isShown, guidance]);

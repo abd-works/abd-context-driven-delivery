@@ -117,7 +117,6 @@ export class FilesPage {
     void this.list()
     void this.readPlace()
     void this.foldKeys.read()
-    void this.fixSending.read()
     void this.readWorkpathFiles()
     const stopFollowing = this.follow()
     const stopSyncing = this.followWindows()

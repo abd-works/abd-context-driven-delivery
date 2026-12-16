@@ -163,8 +163,14 @@ export class FilesGraph {
     return new ExplorerTrees([...Object.values(branches), ...(trees ?? [])]).rulesHeldBy(nodeId)
   }
 
+  // The rules the graph list shows under entry: its rules while the guidance panel's Rules is on, else none.
+  rulesShownOf(entry: ExplorerEntryData): RuleOnNodeData[] {
+    return this.store.state.reads.rules ? this.rulesOf(entry) : []
+  }
+
+  // Whether the graph list marks entry as breaking a rule, which it does only while Rules is on.
   breaksARule(entry: ExplorerEntryData): boolean {
-    return this.rulesOf(entry).some(isFailing)
+    return this.rulesShownOf(entry).some(isFailing)
   }
 
   isOpen(entry: ExplorerEntryData): boolean {

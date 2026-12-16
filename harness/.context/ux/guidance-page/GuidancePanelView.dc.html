@@ -14,7 +14,7 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- GuidancePanelView: where you are and what is wrong, the panes you can open, and the chat: the repository and session, the stages, the status row with the CDD server's health, the version and the failure icon, the formats, fidelities and git rows a step opens, the pane bar with each app's dot, the practices, and the chat box -->
+<!-- GuidancePanelView: where you are and what is wrong, the panes you can open, and the chat: the repository and session, the stages, the status row with the CDD server's health, the version and the failure icon, the formats with which files every pane shows (All files, Session files, Changes) and Rules and Cross-file beside them, the git row a step opens, the pane bar with each app's dot, the practices, and the chat box -->
 <div style="background: #111113; border: 1px solid #2A2A2A; border-radius: 4px; display: flex; flex-direction: column">
 <div style="display: flex; align-items: center; gap: 16px; padding: 8px 12px; flex-wrap: wrap">
 <span style="display: flex; align-items: baseline; gap: 6px; font-size: 15px">
@@ -42,14 +42,24 @@ body{margin:0}
 </sc-if>
 </span>
 </div>
-<sc-if value="{{hasFormats}}" hint-placeholder-val="{{false}}">
 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px">
+<sc-if value="{{hasFormats}}" hint-placeholder-val="{{false}}">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8; margin-right: 4px">Formats</span>
 <sc-for list="{{formats}}" as="format" hint-placeholder-count="4">
 <button type="button" title="{{format.tip}}" style="{{format.style}}">{{format.mark}} {{format.name}}</button>
 </sc-for>
-</div>
 </sc-if>
+<span role="group" aria-label="Files shown" style="display: flex; gap: 4px; margin-left: 8px">
+<sc-for list="{{filesShown}}" as="shown" hint-placeholder-count="3">
+<button type="button" title="{{shown.tip}}" style="{{shown.style}}">{{shown.label}}<sup>{{shown.count}}</sup></button>
+</sc-for>
+</span>
+<span role="group" aria-label="Read the open file with" style="display: flex; gap: 4px; margin-left: 8px">
+<sc-for list="{{reads}}" as="read" hint-placeholder-count="2">
+<button type="button" title="{{read.tip}}" style="{{read.style}}">{{read.label}}</button>
+</sc-for>
+</span>
+</div>
 <sc-if value="{{hasGit}}" hint-placeholder-val="{{false}}">
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 12px 8px">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Branch</span><span style="font-weight: 600">{{gitBranch}}</span>
@@ -159,7 +169,8 @@ class Component extends DCLogic {
       hasOnlyActive: typeof s.onlyActive === 'boolean',
       onlyActiveLabel: s.onlyActive ? 'on' : 'off',
       onlyActiveStyle: 'display: flex; gap: 6px; align-items: center; font-size: 11px; border-radius: 4px; padding: 3px 8px; white-space: nowrap; ' + (s.onlyActive ? ('color: ' + BRAND.success + '; border: 1px solid ' + BRAND.success + '; font-weight: 600;') : ('color: ' + BRAND.muted + '; border: 1px solid ' + BRAND.border + ';')),
-      // Board.set_sends_fixes_directly: work goes into the chat box for the person to send, or straight to the chat
+      // Board.set_sends_fixes_directly, the repository's one setting, which left the File Explorer's head: work goes into
+      // the chat box for the person to send, or straight to the chat
       sendLabel: s.sendsDirectly ? '⇢ direct to chat' : '✎ through you',
       sendTip: s.sendsDirectly ? 'Work goes straight to the chat: click to put it in the chat box for you to send instead' : 'Work goes into the chat box for you to send: click to send it straight to the chat',
       sendStyle: 'border-radius: 4px; padding: 4px 10px; white-space: nowrap; ' + (s.sendsDirectly ? ('color: ' + BRAND.success + '; background: transparent; border: 1px solid ' + BRAND.success + '; font-weight: 600;') : ('color: ' + BRAND.muted + '; background: transparent; border: 1px solid ' + BRAND.border + ';')),
@@ -199,6 +210,14 @@ class Component extends DCLogic {
       healthLabel: 'CDD', repoLabel: s.repo || 'abd-cdd', sessionLabel: s.session === null ? 'main' : (s.session || 'graph-fixes'),
       healthTip: health.tip || (!health.text || health.text === 'server healthy' ? 'The CDD server is running.' : 'The CDD server: ' + health.text + '.'),
       healthStyle: 'font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; cursor: default; color: ' + tone(health.tone || 'green') + ';',
+      // Which files every pane shows (GuidanceSelection.files_shown), one at a time, Session files as the page opens, and
+      // what they are read with: Rules, and Cross-file beside it, both off as the page opens (FilesPage.toggleRules,
+      // toggleCrossFile); they left the File Explorer's head.
+      filesShown: [['all', 'All files', "Every file in the session's folders"], ['session', 'Session files', 'The files of the stages, practices and formats chosen'], ['changes', 'Changes', 'The files changed since the last commit']].map(([key, label, tip]) => ({
+        label, tip, count: key === 'changes' ? String(ui.changeCount == null ? 0 : ui.changeCount) : '',
+        style: pill((ui.filesShown || 'session') === key, BRAND.accent) + ' font-size: 11px;' })),
+      reads: [['rules', 'Rules', "The open file's own rules, and the rules and violations in every pane's graph"], ['crossFile', 'Cross-file', 'Only the rules that link files and practices: the graph reads the whole working copy first']].map(([key, label, tip]) => ({
+        label, tip, style: pill(!!(ui.reads || {})[key], BRAND.accent) + ' font-size: 11px;' })),
       hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, BRAND.accent) + ' font-size: 11px;' })),
       hasGit: !!git,
       gitBranch: git ? git.branch || 'graph-fixes' : '',

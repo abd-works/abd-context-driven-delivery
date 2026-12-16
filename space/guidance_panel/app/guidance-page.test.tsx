@@ -11,11 +11,11 @@ const graph = vi.hoisted(() => ({ fails: false, made: 0 }));
 vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
   const { useState } = await import('react');
   return {
-    KnowledgeGraphPane: ({ practicesOn, nodeFilter }: { practicesOn: string | null; nodeFilter: string | null }) => {
+    KnowledgeGraphPane: ({ practicesOn, nodeFilter, showsRules }: { practicesOn: string | null; nodeFilter: string | null; showsRules: boolean }) => {
       const [made] = useState(() => (graph.made += 1));
       if (graph.fails) throw new Error('the tree has no root');
       const project = new URL(window.location.href).searchParams.get('project');
-      return <p data-testid="graph" data-filter={nodeFilter ?? undefined}>{`${project} with ${practicesOn} made ${made}`}</p>;
+      return <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(showsRules)}>{`${project} with ${practicesOn} made ${made}`}</p>;
     },
   };
 });
@@ -58,6 +58,8 @@ class GuidancePageServer {
   selections: Record<string, GuidanceSelectionData> = { main: selection(1, ['stories', 'ux']), 'graph-fixes': selection(41, ['stories', 'clean_engineering']) };
   // What each session's selection narrows the graph to, which a press in the panel changes.
   graphFilters: Record<string, Record<string, string[]> | null> = { main: { types: ['Epic'] }, 'graph-fixes': { types: ['Epic', 'Story'] } };
+  // The repository's Send fixes directly, as the board keeps it.
+  sendsFixesDirectly = false;
   panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind), is_parent: false }));
   // The checkout each call named, beside its path.
   readonly calls: { path: string; project: string | null; body: Record<string, unknown> }[] = [];
@@ -81,6 +83,8 @@ class GuidancePageServer {
     if (path === '/sessions/open') return { names, open_session: this.sessions[String(body.name)] };
     if (/^\/ticket\/.+\/(overlay-choices|choose-overlays)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: ((body.overlays as string[]) ?? ['cdd_architecture']).includes(pattern) }));
     if (path === '/pane-layout/show') return { panes: this.panes };
+    if (path === '/board/show') return { sends_fixes_directly: this.sendsFixesDirectly };
+    if (path === '/board/set-sends-fixes-directly') return (this.sendsFixesDirectly = Boolean(body.sends));
     // The project's windows (harness/windows): synchronized, with no window driving, as the hub starts.
     if (path === '/windows/since') return [];
     if (path.startsWith('/windows/')) return { is_on: true, parent: '', version: 0, windows: [] };
@@ -222,6 +226,45 @@ describe('the guidance panel choosing which files every pane shows', () => {
     await userEvent.click(await within(panel()).findByRole('button', { name: /^Changes/ }));
     await waitFor(() => expect(pressed('Files shown')).toEqual(['Changes0']));
     expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'files', name: 'changes' }]);
+  });
+});
+
+describe('the guidance panel choosing how the open file is read and where fixes go', () => {
+  const explorer = () => screen.getByRole('region', { name: 'File Explorer' });
+  const fileReads = () => server.calls.filter(({ path }) => path.endsWith('/file') && path.startsWith('/session/'));
+
+  it('should offer Rules and Cross-file in the panel, both off, and neither in the File Explorer', async () => {
+    await openPage();
+    await screen.findByRole('group', { name: 'Read the open file with' });
+    expect([within(panel()).getByRole('group', { name: 'Read the open file with' }) !== null, pressed('Read the open file with'), within(explorer()).queryByRole('group', { name: 'Read the open file with' })]).toEqual([true, [], null]);
+  });
+
+  it('should read the open file with its rules once Rules is pressed in the panel', async () => {
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&file=docs/cart.md`);
+    await openPage();
+    await waitFor(() => expect(fileReads().length).toBeGreaterThan(0));
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Rules' }));
+    await waitFor(() => expect(fileReads().at(-1)?.body.rules).toBe(true));
+  });
+
+  it('should show the Knowledge Graph its violations only while Rules is on in the panel', async () => {
+    await openPage();
+    expect((await screen.findByTestId('graph')).dataset.rules).toBe('false');
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Rules' }));
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.rules).toBe('true'));
+  });
+
+  it("should say on the panel's last line that fixes go through you, and none in the File Explorer", async () => {
+    await openPage();
+    const sending = await within(panel()).findByRole('button', { name: /through you/ });
+    expect([sending.textContent, within(explorer()).queryByText('Send fixes directly')]).toEqual(['✎ through you', null]);
+  });
+
+  it('should send fixes direct to chat once pressed, as the repository keeps it', async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByRole('button', { name: /through you/ }));
+    await within(panel()).findByRole('button', { name: /direct to chat/ });
+    expect(server.sendsFixesDirectly).toBe(true);
   });
 });
 

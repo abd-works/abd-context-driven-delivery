@@ -221,8 +221,8 @@ class FakeFilesServer implements CddApi {
     const label = node.label ?? node.name
     const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, practice: '', path: '', source: null }
     const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
-    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length, is_unread: false } as ExplorerEntryData
-    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0, is_unread: false } as ExplorerEntryData
+    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length, is_unread: false } as unknown as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0, is_unread: false } as unknown as ExplorerEntryData
   }
 
   private trees(paths: string[]): ExplorerEntryData[] {
@@ -779,6 +779,19 @@ describe('Show Rules Only When Asked', () => {
       stop()
       expect([page.state.reads.rules, page.state.file?.violations]).toEqual([false, []])
     })
+
+    it('should mark no node of the graph list as breaking a rule, and offer no rules under activate once opened', async () => {
+      const { page, stop } = await showingGraph()
+      await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
+      await page.graph.toggle(entryNamed(page, 'Ticket'))
+      stop()
+      const view = render(createElement(FilesGraphView, { page }))
+      const marked = view.getAllByTitle(/^Operation /).filter(node => node.className.includes('tree-violating')).length
+      fireEvent.click(view.getByRole('button', { name: 'Open activate' }))
+      const offered = view.queryByRole('button', { name: 'Open rules' })
+      view.unmount()
+      expect([marked, offered]).toEqual([0, null])
+    })
   })
 })
 
@@ -812,6 +825,7 @@ describe('See Rules Under Node', () => {
   describe("with Ticket open in checkout-flow's graph", () => {
     async function ticketOpen() {
       const shown = await showingGraph()
+      await shown.page.toggleRules()
       await shown.page.graph.toggle(entryNamed(shown.page, 'Clean Engineering'))
       await shown.page.graph.toggle(entryNamed(shown.page, 'Ticket'))
       shown.stop()
@@ -911,6 +925,7 @@ describe('Fix Graph Violations From Files App', () => {
   describe("with activate's broken rule shown in checkout-flow's graph, opened from chat-1", () => {
     async function activateShown() {
       const shown = await showingGraph()
+      await shown.page.toggleRules()
       await shown.page.graph.toggle(entryNamed(shown.page, 'Clean Engineering'))
       await shown.page.graph.toggle(entryNamed(shown.page, 'Ticket'))
       shown.stop()

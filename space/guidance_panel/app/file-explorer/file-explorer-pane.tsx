@@ -7,7 +7,7 @@ import '../shared/files/files.css'
 import './file-explorer.css'
 import { FileBarButtonsView, FileListView } from './file-list-view'
 import { FileMenuView } from './file-menu-view'
-import { LookToggleView, ReadsTogglesView, SendsDirectlyView } from './files-head-view'
+import { LookToggleView } from './files-head-view'
 import { FormatAlignmentView } from './format-alignment-view'
 import { ViolationsPanelView } from './violations-view'
 
@@ -30,7 +30,8 @@ export function FileExplorerPane({ page, look }: { page: FilesPage; look: PageLo
   )
 }
 
-// The pane's head: where the files are, which of them it lists, what the open file is read with, and how the page looks.
+// The pane's head: where the files are and how the page looks; which files it lists, what they are read with and where
+// fixes go are chosen in the guidance panel.
 function FileExplorerHeadView({ page, look }: { page: FilesPage; look: PageLook }) {
   useFilesState(page)
   return (
@@ -42,8 +43,6 @@ function FileExplorerHeadView({ page, look }: { page: FilesPage; look: PageLook 
         </span>
       </div>
       <div className="files-head-controls">
-        <ReadsTogglesView page={page} />
-        <SendsDirectlyView page={page} />
         <LookToggleView look={look} />
       </div>
       <WindowSyncBar sync={page.sync} />

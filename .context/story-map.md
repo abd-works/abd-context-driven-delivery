@@ -1409,7 +1409,7 @@ Requested (2026-11-06, "have format saved across actions in fidelity"): the form
 
 ### (S) Person --> Toggle Rules And Violations
 
-Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window.
+Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window. Observed (2026-12-15): Rules, with Cross-file beside it, sit in the guidance panel beside the formats, one choice for the page, both off as it opens; the File Explorer keeps no copy. Rules on reads the open file with its own rules and shows the rules and violations in the Knowledge Graph's tree and the File Explorer's graph list; Cross-file adds the rules only the whole working copy finds, and opening a file never waits for it.
 
 Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/toggle_rules_and_violations_story.test.md#story-toggle-rules-and-violations); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
@@ -1591,7 +1591,7 @@ Requested (2026-12-07, the chat bar's Chat picker): the chat every message, fix 
 
 ### (S) Person --> Send To Chat Directly Or To Prompt First
 
-Requested (2026-12-07, "send chat messages to user first (same as toggle fixes)"): with Send fixes directly off, every message a window sends to the chat, a fix or not, waits in the chat's prompt for the person to edit and send; on, it is sent. Today the switch is the repository's one setting in the Files app's head and the CDD Kanban's, and covers fixes and comments only (`space/session/fix_sending.py` *FixSending*).
+Requested (2026-12-07, "send chat messages to user first (same as toggle fixes)"): with Send fixes directly off, every message a window sends to the chat, a fix or not, waits in the chat's prompt for the person to edit and send; on, it is sent. Today the switch is the repository's one setting, on the guidance panel's last line, reading "through you" or "direct to chat", and in the CDD Kanban's head; the File Explorer keeps no copy (2026-12-15). It covers fixes and comments only (`space/session/fix_sending.py` *FixSending*).
 
 Replaces Fill Prompt With Fidelity Action, [Send Tile Action To Chat](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-send-tile-action-to-chat); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 

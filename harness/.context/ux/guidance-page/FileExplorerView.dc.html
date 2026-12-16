@@ -14,14 +14,12 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- FileExplorerView: the File Explorer pane, once the Files app (space/guidance_panel/app/file-explorer/: files-head-view.tsx FilesHeadView, format-alignment-view.tsx FormatAlignmentView, violations-view.tsx ViolationsPanelView, and files-graph-view.tsx): its title and where the files are, the scope toggles, Cross-file, the theme, Diagnose, a violations panel when a file's menu opened one, the file bar and folder tree, then the Knowledge Graph app's practice trees under a Filters toggle for their connectors. As a pane it leaves out the stage, practice and format toggles, Rules, Send fixes directly, its failure band and its sync bar -->
+<!-- FileExplorerView: the File Explorer pane, once the Files app (space/guidance_panel/app/file-explorer/: files-head-view.tsx FilesHeadView, format-alignment-view.tsx FormatAlignmentView, violations-view.tsx ViolationsPanelView, and files-graph-view.tsx): its title and where the files are, the theme, Diagnose, a violations panel when a file's menu opened one, the file bar and folder tree, then the Knowledge Graph app's practice trees. As a pane it leaves out the stage, practice and format toggles, which files it lists (All files, Session files, Changes), Rules and Cross-file, Send fixes directly, and its failure band: the guidance panel draws them for every pane -->
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
 <div style="display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; color: #E8E8ED">FILE EXPLORER</span>
 <span style="color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{subject}}</span>
 <span style="flex-grow: 1"></span>
-<span role="group" aria-label="Files listed" style="display: flex; border: 1px solid #2A2A2A; border-radius: 4px; overflow: hidden"><span title="All files" style="{{scopeAll}}">All files</span><span title="All session files" style="{{scopeSession}}">▤</span><span title="This session" style="{{scopeWork}}">Δ<sup>{{workCount}}</sup></span></span>
-<span title="Only the rules that link files and practices" style="{{crossStyle}}">Cross-file</span>
 <span title="Light look" style="color: #9B9BA8; padding: 0 4px">☀</span>
 </div>
 <div style="display: flex; align-items: center; gap: 6px; font-size: 11px">
@@ -193,14 +191,9 @@ class Component extends DCLogic {
     const kind = this.props.kind || '';
     const colors = BRAND.practices;
     const head = this.props.head || {};
-    const scope = head.scope || 'session';
-    const on = ('padding: 0 6px; color: ' + BRAND.text + '; background: ' + BRAND.raised + ';'), off = ('padding: 0 6px; color: ' + BRAND.muted + ';');
     const violations = head.violations || null;
     return {
       subject: head.subject || 'abd-cdd · graph-fixes',
-      scopeAll: scope === 'everything' ? on : off, scopeSession: scope === 'all' ? on : off, scopeWork: scope === 'session' ? on : off,
-      workCount: head.workCount == null ? 0 : head.workCount,
-      crossStyle: ('border-radius: 4px; padding: 0 6px; border: 1px solid ' + BRAND.border + '; color: ') + (head.crossFile ? (BRAND.text + '; background: ' + BRAND.raised + ';') : (BRAND.muted + ';')),
       diagnose: head.diagnose || 'Diagnose', alignment: head.alignment || '',
       hasViolations: !!violations, violationsTitle: violations ? 'Violations of ' + violations.path : '', violations: violations ? violations.rules : [],
       rows: withStatus(lines.map((l, i, all) => l.bar ? fileBarRow(l, colors) : isFileTreeLine('files', l) ? fileTreeRow(l) : plainRow(kind, l, colors)), lines),

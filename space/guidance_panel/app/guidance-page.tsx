@@ -12,6 +12,7 @@ import { look } from './page-look';
 import { PaneErrorBoundary } from './pane-error-boundary';
 import { useSessionFiles } from './session-files';
 import type { FilesPage } from './shared/files/files-page';
+import { useFilesState } from './shared/files/use-files-state';
 import './guidance-page.css';
 
 const UNCAUGHT = 'An uncaught failure in the guidance page';
@@ -35,7 +36,7 @@ export function GuidancePage() {
   const files = useSessionFiles(panel);
   return (
     <div className="guidance-page">
-      <GuidancePanelView panel={panel} />
+      <GuidancePanelView panel={panel} files={session ? files : null} />
       <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
       <FailureToasts failures={failures} />
     </div>
@@ -52,10 +53,17 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
   );
   const isExplorerOn = (panel.panes ?? []).some((pane) => pane.kind === 'file-explorer' && pane.is_on);
   return {
-    'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} nodes={files.nodes} />),
+    'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} files={files} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} look={look} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} tellsFailures={!isExplorerOn} />),
   };
+}
+
+// The Knowledge Graph on the page's files: the nodes chosen are the page's, and its rules show while the panel's Rules
+// is on.
+function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, files }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; files: FilesPage }) {
+  const { reads } = useFilesState(files);
+  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} showsRules={reads.rules} nodes={files.nodes} />;
 }
 
 // A failure nothing caught is shown on the page and sent to the chat that opened it.

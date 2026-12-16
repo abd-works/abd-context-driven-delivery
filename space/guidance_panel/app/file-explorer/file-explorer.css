@@ -67,7 +67,6 @@
 .files-ui .file-tree { display: grid; gap: 1px; }
 .files-ui a.file-entry.is-published { display: block; color: var(--select); text-decoration: none; padding: 2px var(--space-xs); }
 .files-ui a.file-entry.is-published:hover { text-decoration: underline; }
-.files-ui .reads-toggles { display: flex; gap: var(--space-2xs); align-self: center; }
 /* A node's rules in the graph view, marked as the Graph app marks them: passing, broken, or left to the agent's
    judgement; a node that breaks one of them is marked in the tree. */
 .files-ui .graph-tree .rule-status.passing { color: var(--success); }
@@ -76,9 +75,6 @@
 .files-ui .graph-tree .graph-node.tree-violating,
 .files-ui .graph-tree .graph-node.tree-violating .kind-mark { color: var(--error); }
 .files-ui .graph-tree .rules-group { cursor: default; }
-/* Send fixes directly in the page's head (files/fix-sending.ts), as the CDD Kanban's header shows it. */
-.files-ui .files-head .sends-directly { display: inline-flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-xs); color: var(--muted); cursor: pointer; white-space: nowrap; }
-.files-ui .files-head .sends-directly input { accent-color: var(--accent); cursor: pointer; }
 /* The pane in the guidance page: one quiet line of head, then the list, which scrolls on its own. A control is words on
    the page with no box of its own; the one in use is marked by its colour, as the Knowledge Graph's tree marks a node. */
 .file-explorer { display: flex; flex-direction: column; gap: var(--space-2xs); height: 100%; min-width: 0; overflow: hidden; background: var(--surface); color: var(--text); font-size: var(--text-sm); }
@@ -91,7 +87,6 @@
 .file-explorer :is(.file-bar-view, .theme-toggle, .format-alignment-button):hover { color: var(--text); }
 .file-explorer .file-bar-view[aria-pressed='true'] { border-color: transparent transparent var(--accent); border-bottom-width: 2px; background: transparent; color: var(--text); font-weight: 600; }
 .file-explorer .file-entry.is-open { border-color: transparent; background: color-mix(in srgb, var(--select) 12%, transparent); }
-.file-explorer .sends-directly { display: inline-flex; align-items: center; gap: var(--space-2xs); }
 .file-explorer .theme-toggle { margin-left: auto; }
 .file-explorer .window-sync-bar { display: flex; flex-wrap: wrap; gap: 0 var(--space-sm); padding-top: var(--space-2xs); font-size: var(--text-xs); color: var(--muted); }
 .file-explorer .format-alignment { margin: 0 var(--space-md); font-size: var(--text-xs); }

@@ -42,7 +42,7 @@ function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: Explo
 function GraphEntryView({ page, entry }: { page: FilesPage; entry: ExplorerEntryData }) {
   useFilesState(page)
   const below = page.graph.childrenOf(entry)
-  const rules = page.graph.rulesOf(entry)
+  const rules = page.graph.rulesShownOf(entry)
   const metrics = entry.metrics
   const isOpen = page.graph.isOpen(entry)
   return (
