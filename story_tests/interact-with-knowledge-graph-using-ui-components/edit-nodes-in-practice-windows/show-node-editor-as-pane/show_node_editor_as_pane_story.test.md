@@ -1,3 +1,10 @@
+---
+fidelity: [specification]
+artifact: [story-scenarios]
+format: md
+section: body
+---
+
 ## Story: Show Node Editor As Pane
 
 ### Behaviors
