@@ -113,7 +113,7 @@ Intended (the Repair Guidance From Mistakes increment; the person, 2026-11-11: n
 
 ### (S) Author --> Register Agent Instructions
 
-### (S) Agent Toolset --> Validate Instruction Body
+### (S) Author --> Register Action Prompt
 
 ## (E) Register Guidance And Actions
 
@@ -123,11 +123,11 @@ Intended (the Repair Guidance From Mistakes increment; the person, 2026-11-11: n
 
 ### (S) Author --> Register Action Tools
 
-### (S) Author --> Register Action Prompt
-
 ### (S) Agent Instructions --> Build Instruction Expansion
 
 ### (S) Agent Instructions --> Collect Deferred Tools
+
+### (S) Agent Toolset --> Validate Instruction Body
 
 ## (E) Install Markdown Files
 
@@ -181,7 +181,6 @@ Intended (requested 2026-11-16; `harness/mcp/.context/cdr/0003-two-lanes-main-st
 
 ### (S:system) CDD Server --> [Keep A Lane's Server Running After Its Chat Ends](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends/keep_a_lanes_server_running_after_its_chat_ends_story.test.py)
 
-# (E) Start Session
 # (E) Work In Session
 
 ## (E) Select Repo
