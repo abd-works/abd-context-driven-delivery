@@ -1,47 +1,69 @@
 import type { ExplorerTrees } from './explorer-trees';
 
-// What an edit draws on the trees the moment it is sent, such as a node added, moved or removed, before the graph
-// answers it; it is drawn again on every read of the trees until a read made after the edit answered shows it.
-export type TreeDrawing = (trees: ExplorerTrees) => ExplorerTrees;
+// What an edit draws on what a view shows the moment it is sent, such as a node added, moved or removed, before the
+// graph answers it; it is drawn again on every read until a read made after the edit answered shows it. The Knowledge
+// Graph draws on its trees (TreeDrawing), the Story UI on its story map.
+export type Drawing<Shown> = (shown: Shown) => Shown;
+
+// What an edit draws on the Knowledge Graph's trees.
+export type TreeDrawing = Drawing<ExplorerTrees>;
 
 // What the pane says of the edits sent: nothing before the first, Saving while one is unanswered, Saved once all are,
 // or why the last one failed, until the next is sent.
 export type Saving = { state: 'idle' } | { state: 'saving' } | { state: 'saved' } | { state: 'failed'; reason: string };
 
 // How a view sends an edit of the graph: drawn at once, then sent, then drawn as the graph answered it.
-export interface EditSending {
-  // Draws drawing on the trees at once and sends send. Once it answers, draws answered(answer) in its place, when
-  // given, and the trees are read again; when send fails, takes the drawing back and throws the failure.
-  sent<T>(drawing: TreeDrawing, send: () => Promise<T>, answered?: (answer: T) => TreeDrawing): Promise<T>;
+export interface EditSending<Shown = ExplorerTrees> {
+  // Draws drawing on what the view shows at once and sends send. Once it answers, draws answered(answer) in its place,
+  // when given, and the view reads again; when send fails, takes the drawing back and throws the failure.
+  sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>): Promise<T>;
 }
 
-// The same drawing, for an edit that draws nothing on the trees, such as one made where no tree shows.
-export const DRAWS_NOTHING: TreeDrawing = (trees) => trees;
+// The same drawing, for an edit that draws nothing, such as one made where no tree shows, or one whose answer is the
+// whole map holding the edit, as every Story UI edit's is: drawn again on that answer, an added node would show twice.
+export const DRAWS_NOTHING = <Shown>(shown: Shown): Shown => shown;
 
-type Drawn = { draw: TreeDrawing; answeredAt: number | null };
+// What a read keeps of the drawings on it: the Knowledge Graph's trees keep the first id of each node a rename gave
+// another, so a renamed node the person had open stays open (carryFirstIds); a read of another view keeps nothing.
+export type CarriedOnRead<Shown> = (read: Shown, drawn: Shown) => Shown;
+
+export const carryFirstIds: CarriedOnRead<ExplorerTrees> = (read, drawn) => read.withFirstIdsOf(drawn);
+
+type Drawn<Shown> = { draw: Drawing<Shown>; answeredAt: number | null };
 
 // A read of the trees, numbered when it starts, with how many edits had answered then: each of them it shows.
 export type ReadStarted = { number: number; answersBefore: number };
 
-// The trees as the graph last read them, with every edit drawn on them that no read has shown yet, as the story editor
-// draws a card moved before its save answers (the person, 2026-12-16: "THE KG should work like story editor ALL
+// What a view shows as the graph last read it, with every edit drawn on it that no read has shown yet: the Knowledge
+// Graph's trees, the Node Editor's node with no tree beside it, and the Story UI's story map, so each draws an edit at
+// once and says Saving and Saved the same way. The story editor drew a card moved before its save answers first (the person, 2026-12-16: "THE KG should work like story editor ALL
 // changes drawn right away"). Reading the trees again after an edit took 10-18 s on this repository's graph, and for
 // that long a node added or moved was not shown, so the person dropped again on places that were gone (card
 // 283f5dc7c4af, GitHub #269). Each drawing gives the same trees drawn twice, so a read that shows it already is drawn
 // on harmlessly. Every edit starts a read of its own, so reads answer out of order: one that started before the read
 // shown now is dropped, since it would draw over the newer trees and take away a node just added or moved (card
 // a3baa9fdbf12).
-export class DrawnEdits {
-  #read: ExplorerTrees;
-  #drawn: Drawn[] = [];
+export class DrawnEdits<Shown = ExplorerTrees> implements EditSending<Shown> {
+  #read: Shown;
+  #drawn: Drawn<Shown>[] = [];
   #answers = 0;
   #readsStarted = 0;
   #readShown = 0;
   #saving: Saving = { state: 'idle' };
 
-  // shown is told the trees to show and what the pane says of the edits, each time either changes.
-  constructor(read: ExplorerTrees, private readonly shown: (trees: ExplorerTrees, saving: Saving) => void) {
+  // shown is told what to show and what the pane says of the edits, each time either changes; carried says what a read
+  // keeps of the drawings on it.
+  constructor(
+    read: Shown,
+    private readonly shown: (shown: Shown, saving: Saving) => void,
+    private readonly carried: CarriedOnRead<Shown> = (each) => each,
+  ) {
     this.#read = read;
+  }
+
+  // What the pane says of the edits sent.
+  get saving(): Saving {
+    return this.#saving;
   }
 
   // A read of the trees starting now, given back to read with the trees it answers.
@@ -51,10 +73,10 @@ export class DrawnEdits {
 
   // The trees the read started answered: the drawings it shows are no longer drawn, and the rest are drawn on it. A
   // read that started before the one shown now is dropped.
-  read(trees: ExplorerTrees, started: ReadStarted): void {
+  read(read: Shown, started: ReadStarted): void {
     if (started.number < this.#readShown) return;
     this.#readShown = started.number;
-    this.#read = trees.withFirstIdsOf(this.#drawnOnRead());
+    this.#read = this.carried(read, this.#drawnOnRead());
     this.#drawn = this.#drawn.filter((each) => each.answeredAt === null || each.answeredAt > started.answersBefore);
     this.#show();
   }
@@ -62,14 +84,14 @@ export class DrawnEdits {
   // The trees last read, changed, as a branch read into them is; the drawings stay drawn on them. A branch read is
   // numbered as a whole read is: one that started before the read shown now is dropped, since its children are older
   // than those trees and would take away a node an answered edit added (card bb0bf9742c04).
-  readInto(change: (trees: ExplorerTrees) => ExplorerTrees, started: ReadStarted): void {
+  readInto(change: Drawing<Shown>, started: ReadStarted): void {
     if (started.number < this.#readShown) return;
     this.#read = change(this.#read);
     this.#show();
   }
 
-  async sent<T>(drawing: TreeDrawing, send: () => Promise<T>, answered?: (answer: T) => TreeDrawing): Promise<T> {
-    const drawn: Drawn = { draw: drawing, answeredAt: null };
+  async sent<T>(drawing: Drawing<Shown>, send: () => Promise<T>, answered?: (answer: T) => Drawing<Shown>): Promise<T> {
+    const drawn: Drawn<Shown> = { draw: drawing, answeredAt: null };
     this.#drawn = [...this.#drawn, drawn];
     this.#saving = { state: 'saving' };
     this.#show();
@@ -98,7 +120,7 @@ export class DrawnEdits {
     this.shown(this.#drawnOnRead(), this.#saving);
   }
 
-  #drawnOnRead(): ExplorerTrees {
-    return this.#drawn.reduce((trees, each) => each.draw(trees), this.#read);
+  #drawnOnRead(): Shown {
+    return this.#drawn.reduce((shown, each) => each.draw(shown), this.#read);
   }
 }

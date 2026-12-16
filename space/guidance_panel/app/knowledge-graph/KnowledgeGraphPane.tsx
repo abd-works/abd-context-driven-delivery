@@ -10,7 +10,8 @@ import type { NodeEditing } from './graph/node-graph-view';
 import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
-import type { EditSending, Saving } from '../shared/graph/drawn-edits';
+import type { EditSending } from '../shared/graph/drawn-edits';
+import { SavingView } from '../shared/graph/SavingView';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { PaneActions, PaneSync } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
@@ -49,14 +50,6 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
       </div>
     </div>
   );
-}
-
-// What the pane says of the edits sent, as the story editor says it: Saving while one is unanswered, Saved once every
-// one is, or why the last failed; nothing before the first.
-function SavingView({ saving }: { saving: Saving }) {
-  if (saving.state === 'idle') return null;
-  const said = saving.state === 'saving' ? 'Saving…' : saving.state === 'saved' ? 'Saved' : `Not saved: ${saving.reason}`;
-  return <p className={`edit-saving is-${saving.state}`} role="status" data-testid="edit-saving">{said}</p>;
 }
 
 // An edit is drawn on the tree at once and the tree read again once it answers (ExplorerFilter.sent); the lines of the

@@ -4,7 +4,7 @@ import { reasonOf } from '@cdd/cdd-page-failures';
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
-import { DrawnEdits, type EditSending, type Saving, type TreeDrawing } from '../../shared/graph/drawn-edits';
+import { DrawnEdits, carryFirstIds, type EditSending, type Saving, type TreeDrawing } from '../../shared/graph/drawn-edits';
 import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
 
@@ -130,7 +130,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   const [, showTrees] = trees;
   const [, showSaving] = saving;
   const drawn = useRef<DrawnEdits | null>(null);
-  drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { showTrees(shown); showSaving(said); });
+  drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { showTrees(shown); showSaving(said); }, carryFirstIds);
   const filter = new ExplorerFilter({
     trees,
     saving,
