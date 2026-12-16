@@ -512,6 +512,9 @@ class OoadClass(OoadNode):
             other_cards = [*self.references.listed_above_sections(named)[: None if named else 1], *other_cards]
         left = next((place.file for place in self.references.code_places.values()), "") if change.operation == _MOVE_TO and not replaying else ""
         imports_left = ImportsLeft(self.references, change.node_name, left) if left else None
+        # What the code of each file names is kept for one edit alone, its writes put off until after it included: it is
+        # worked out from the other files too.
+        self._graph_node.__dict__.pop("_names_read", None)
         answer = super().persist(change, made, replaying)
         edited = self._edited
         if is_told and isinstance(edited, OoadClass):
@@ -634,9 +637,16 @@ class OoadClass(OoadNode):
         return self.lines_format == "markdown" or not self.formats_active or "markdown" in self.formats_active
 
     @property
+    def _names_read(self) -> dict:
+        """What each file's code names as this edit has read it, kept on the class's node, which every format's model of
+        the class stands on: a rename reads each file that names the class once to check it can be made, from its card's
+        model, and again to write it, from its code's (*ClassReferences*)."""
+        return self._graph_node.__dict__.setdefault("_names_read", {})
+
+    @property
     def references(self) -> ClassReferences:
         """The places in other code that name this class or its members (*ClassReferences*)."""
-        return ClassReferences(self._graph_node, self._source_root, self.persisted_on)
+        return ClassReferences(self._graph_node, self._source_root, self.persisted_on, self._names_read)
 
     @mcp
     @agent_tool

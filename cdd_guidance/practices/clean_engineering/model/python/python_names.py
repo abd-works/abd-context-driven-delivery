@@ -239,7 +239,7 @@ class PythonNames(CodeNames):
     def _uses(self, name: str) -> set[CodePlace]:
         named = {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, ast.Name) and node.id == name}
         written = re.compile(rf"(?<![\w.]){re.escape(name)}(?!\w)")
-        return named | {place for text in self._names_as_text() for place in self._in_text(text, written)}
+        return named | {place for text in self._names_as_text for place in self._in_text(text, written)}
 
     def through_modules(self, name: str, files: set[str]) -> set[CodePlace]:
         modules = dict(self._modules())
@@ -263,13 +263,14 @@ class PythonNames(CodeNames):
             module = _module(node)
             yield from ((alias.asname or alias.name, f"{module}{'' if module.endswith('.') else '.'}{alias.name}") for alias in node.names)
 
-    def _names_as_text(self) -> Iterator[ast.Constant]:
-        """Each string that names classes: in a type annotation, or among the names `__all__` lists."""
+    @cached_property
+    def _names_as_text(self) -> list[ast.Constant]:
+        """Each string that names classes: in a type annotation, or among the names `__all__` lists; found once, since
+        a rename asks it of every class name, once to check and again to write (card 70f94bcaf3b0)."""
         assigned = (node for node in self._nodes if isinstance(node, (ast.Assign, ast.AugAssign)))
         listed = [node.value for node in assigned if any(isinstance(each, ast.Name) and each.id == "__all__" for each in getattr(node, "targets", None) or [node.target])]
         # The syntax tree of the whole file is the first node of the walk.
-        for holder in (*annotations_of(self._nodes[0]), *listed):
-            yield from (node for node in ast.walk(holder) if isinstance(node, ast.Constant) and isinstance(node.value, str))
+        return [node for holder in (*annotations_of(self._nodes[0]), *listed) for node in ast.walk(holder) if isinstance(node, ast.Constant) and isinstance(node.value, str)]
 
     def _in_text(self, text: ast.Constant, written: re.Pattern) -> Iterator[CodePlace]:
         first, last = self._at(text.lineno, text.col_offset), self._at(text.end_lineno, text.end_col_offset)

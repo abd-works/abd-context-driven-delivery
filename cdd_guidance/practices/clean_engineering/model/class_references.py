@@ -92,17 +92,19 @@ class KeptCalls:
 
 class ClassReferences:
     """The places in other code that name the class node is, or one of its members: root is the project's folder, and
-    persisted_on what an edit of the class works on, its files' texts, the graph's practices and its reads."""
+    persisted_on what an edit of the class works on, its files' texts, the graph's practices and its reads; names_read,
+    what each file's code names as the edit has read it so far."""
 
-    def __init__(self, node: "Node", root: Path, persisted_on: Any) -> None:
+    def __init__(self, node: "Node", root: Path, persisted_on: Any, names_read: "dict[Path, CodeNames] | None" = None) -> None:
         self._node = node
         self._root = Path(root)
         self._persisted_on = persisted_on
         self._texts = persisted_on.file_texts
         # The text of each file an edit searches, read once for it, and the importers it finds, by what it asks.
         self._searched: dict[Path, str] = {}
-        # What each file's code names, by the file, as long as its lines stay as they were read.
-        self._names_read: dict[Path, CodeNames] = {}
+        # What each file's code names, by the file, as long as its lines stay as they were read: those of one edit, which
+        # asks them once to check a rename and again to write it, when it hands them over.
+        self._names_read: dict[Path, CodeNames] = names_read if names_read is not None else {}
         self._importers_found: dict[tuple, tuple[list[str], set[str]]] = {}
         self._script_imports: KeptOfText[list[ClassReference]] = KeptOfText()
         # Each line its edits wrote, by the file's path from the project and the line's number, as it was and as it is.
