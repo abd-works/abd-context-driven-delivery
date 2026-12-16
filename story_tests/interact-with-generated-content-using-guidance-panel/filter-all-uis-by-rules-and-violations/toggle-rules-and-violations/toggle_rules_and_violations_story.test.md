@@ -124,4 +124,4 @@ An agent, or a page that lists no session's files, reads a file without the file
 *When* the Person turns Cross-file on in the guidance panel  
 *Then* ++ticket code++ shows, beside its own broken rules, those only the rules that compare files find, such as operation-has-a-proving-test on ++Ticket.activate++  
 *When* the Person opens ++board code++ with Cross-file on  
-*Then* ++board code++ shows its text, its own broken rules and those the rules that compare files find in one read, under a second, without a read of the whole working copy, and says how many files those rules did not read
+*Then* ++board code++ shows its text, its own broken rules and those the rules that compare files find in one read, under a second, without waiting for the read of every file the switch begins, and says how far that read has come

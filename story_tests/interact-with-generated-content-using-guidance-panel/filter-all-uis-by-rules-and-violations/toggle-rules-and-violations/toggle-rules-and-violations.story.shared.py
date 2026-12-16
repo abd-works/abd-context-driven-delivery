@@ -347,8 +347,10 @@ def _(s):
         world.board_seconds = time.perf_counter() - started
         world.board_own = broken_rules_of(world, BOARD_CODE)
 
-    @s.then("board code shows its text, its own broken rules and those the rules that compare files find in one read, under a second, without a read of the whole working copy, and says how many files those rules did not read")
+    @s.then("board code shows its text, its own broken rules and those the rules that compare files find in one read, under a second, without waiting for the read of every file the switch begins, and says how far that read has come")
     def _(world):
         shown = sorted({violation["violation"]["rule"] for violation in world.board["violations"]})
         expect([world.board["text"], shown, world.board_seconds < OPENS_WITHIN_SECONDS]).to(equal([BOARD_TEXT, world.board_own, True]))
-        expect(world.board["files_left"]).to(contain("not read"))
+        every_file = session_of(world).graph.reads.every_file_read
+        said = world.board["files_left"]
+        expect("under way" in said or "not read" in said or (not every_file.is_running and said == "")).to(equal(True))
