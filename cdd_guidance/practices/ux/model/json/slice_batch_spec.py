@@ -22,7 +22,7 @@ from harness.graph.graph_reads import GraphReads
 
 @cache
 def _slice_text() -> str:
-    return UxGraphSlice(shop.graph_read_from(shop.FILES)).text_of("ux.json")
+    return UxGraphSlice(shop.graph_read_from(shop.FILES)).text_of(shop.MAP_FILE)
 
 
 def _edit(tool: str, path: str, **arguments: object) -> dict:

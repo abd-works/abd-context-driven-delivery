@@ -62,7 +62,7 @@ class LinkedMapProject(ShopProject):
         stories = _story_files()
         shown = JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [_screen(number) for number in range(SCREENS)]}))
         nested = shown.save()
-        super().__init__(ux_map=UxGraphSlice(shop.graph_read_from({**shop.FILES, **stories, MAP_FILE: nested})).text_of("ux.json") if sliced else nested, files=stories, beside={"ux/shop.html": HtmlUxMap().copy_of(shown).save()})
+        super().__init__(ux_map=UxGraphSlice(shop.graph_read_from({**shop.FILES, **stories, MAP_FILE: nested})).text_of(shop.MAP_FILE) if sliced else nested, files=stories, beside={"ux/shop.html": HtmlUxMap().copy_of(shown).save()})
 
 
 @dataclass(frozen=True)

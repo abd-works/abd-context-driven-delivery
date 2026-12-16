@@ -130,7 +130,7 @@ REFUSED = (
 
 def sliced_map() -> str:
     """The map kept as the knowledge graph's slice, as a write of it from the graph writes it."""
-    return UxGraphSlice(graph_read_from(FILES, folders={"ddd": "."})).text_of("ux.json")
+    return UxGraphSlice(graph_read_from(FILES, folders={"ddd": "."})).text_of(MAP_FILE)
 
 
 _PAGE_IS_CURRENT = '{"formats": {"ux.mockup": {"current": "html"}}}\n'

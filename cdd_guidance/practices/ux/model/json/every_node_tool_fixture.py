@@ -220,7 +220,7 @@ class StaleSlice:
     def __init__(self) -> None:
         graph = graph_read_from(FILES)
         self.old_when = next(node for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == f"when {REWORDED[0]}").node_id
-        written = UxGraphSlice(graph).of_file("ux.json")
+        written = UxGraphSlice(graph).of_file(MAP_FILE)
         for edge in written["practices"]["ux"]["edges"]:
             if edge["kind"] == "whenStep" and edge["child"] == self.old_when:
                 edge.pop("facts", None)
