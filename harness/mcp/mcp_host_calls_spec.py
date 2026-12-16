@@ -4,7 +4,6 @@ import asyncio
 import json
 import logging
 import os
-import re
 import shutil
 import socket
 import sys
@@ -29,7 +28,8 @@ from harness.mcp.cdd_home import CddHome
 from harness.mcp.front_door import CALLER_PORT_HEADER
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, VIEW_HEADER
 from harness.mcp.mcp_address import LONG_CALL_SECONDS, McpAddress
-from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ProjectToolsets, ToolNotEnrolled
+from harness.mcp.examples.panel_reads_examples import PanelReads, RouteNotShapedAsTool, ServedRoutesUnreadable
+from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ToolNotEnrolled
 from harness.mcp.server_lanes import ServerLanes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -92,45 +92,6 @@ def _reads_of_lanes_and_git(calls: Callable[[], object]) -> dict[str, int]:
     with patch.object(Checkout, "commit", property(git_read)), patch.object(CddHome, "_runtime", record_read):
         calls()
     return reads
-
-
-class _PanelReads:
-    """The reads the Graph app's page sends again when they get no answer (READ_ROUTES in page-api.ts), and the tools its
-    server serves the page, each as the tool its route names: a route names its tool's toolset first and its operation
-    last, as the same verb runs from page to domain (``/session/:session/graph-trees`` is ``session.graph_trees``)."""
-
-    _APP = _REPO / "space" / "guidance_panel" / "app"
-
-    def __init__(self) -> None:
-        listed = re.search(r"const READ_ROUTES = \[(.*?)\];", (self._APP / "page-api.ts").read_text(encoding="utf-8"), re.S)
-        self.routes = re.findall(r"'([^']+)'", listed.group(1)) if listed else []
-        self._servers = [(self._APP / "server.ts").read_text(encoding="utf-8"), (self._APP / "server" / "files-routes.ts").read_text(encoding="utf-8")]
-
-    @property
-    def tools(self) -> list[str]:
-        return [self.tool_of(route) for route in self.routes]
-
-    def tool_of(self, route: str) -> str:
-        parts = route.strip("/").split("/")
-        return f"{parts[0]}.{parts[-1].replace('-', '_')}"
-
-    def served(self, tool: str) -> bool:
-        """Whether the page's server serves tool's route: its toolset's routes are imported there, and, where only some
-        of them are served (``chatRoutes.filter(route => CHAT_ROUTES.includes(route.path))``), its route is one of those."""
-        toolset = tool.split(".")[0]
-        for server in self._servers:
-            for names in re.findall(r"import \{([^}]*)\} from '@cdd/", server):
-                for name in re.findall(r"\b(\w+)Routes\b", names):
-                    if re.sub(r"(?<!^)([A-Z])", r"-\1", name).lower() == toolset:
-                        return self._passes_filter(f"{name}Routes", tool, server)
-        return False
-
-    def _passes_filter(self, routes: str, tool: str, server: str) -> bool:
-        kept = re.search(rf"{routes}\.filter\(\(?route\)? => (\w+)\.includes\(route\.path\)\)", server)
-        if kept is None:
-            return True
-        listed = re.search(rf"const {kept.group(1)} = \[(.*?)\]", server, re.S)
-        return tool in [self.tool_of(route) for route in re.findall(r"'([^']+)'", listed.group(1) if listed else "")]
 
 
 def _pin(home: CddHome, branch: str, commit: str) -> None:
@@ -448,24 +409,66 @@ with description("a cdd server answering a chat's tool calls") as self:
 
 # A read the page sends again is one a call can make twice with the same outcome, which the server marks @idempotent, so
 # a restart that cuts one off answers it again; the page kept its own list, which nothing held to the marks (review of
-# card 6d5bbd5793f6).
+# card 6d5bbd5793f6). The examples that hold the list to the marks of every toolset the server enrols load them all, so
+# they are in mcp_host_calls_heavy_spec.py.
+_PAGE = "const READ_ROUTES = [\n  '/ticket/:ticket/violations-of',\n];\n"
+_IMPORTED_NOT_SERVED = (
+    "import { graphRoutes } from '@cdd/harness/graph/graph';\n"
+    "import { ticketRoutes } from '@cdd/space/kanban/ticket';\n"
+    "const routes = [...graphRoutes];\n"
+)
+_KEPT_BY_PATHS = (
+    "const TICKET_ROUTES = ['/ticket/:ticket/violations-of']\n"
+    "const routes = [...graphRoutes, ...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path))];\n"
+)
+
+
 with description("the reads the Graph app's page sends again when they get no answer") as self:
-    with before.all:
-        self.reads = _PanelReads()
-        self.toolsets = ProjectToolsets.of_repo(_REPO)
+    with context("as the Graph app's page and server list them"):
+        with before.all:
+            self.reads = PanelReads.of_app()
 
-    with it("should list reads"):
-        expect(len(self.reads.routes)).to(be_above(0))
+        with it("should list reads"):
+            expect(len(self.reads.routes)).to(be_above(0))
 
-    with it("should each be a tool the server marks @idempotent"):
-        expect([tool for tool in self.reads.tools if not self.toolsets.is_idempotent(tool)]).to(equal([]))
+        with it("should name a tool for each read it lists"):
+            expect(len(self.reads.tools)).to(equal(len(self.reads.routes)))
 
-    with it("should find the session's guidance selection served to the page"):
-        expect(self.reads.served("session.guidance_selection_after")).to(equal(True))
+        with it("should find the session's guidance selection served to the page"):
+            expect(self.reads.served("session.guidance_selection_after")).to(equal(True))
 
-    with it("should find a chat's check-in not served to the page, which is sent only a chat's send"):
-        expect(self.reads.served("chat.check_in")).to(equal(False))
+        with it("should find a chat's check-in not served to the page, which is sent only a chat's send"):
+            expect(self.reads.served("chat.check_in")).to(equal(False))
 
-    with it("should hold every tool the server marks @idempotent that the page's server serves"):
-        marked = [name for name in self.toolsets.tools if self.toolsets.is_idempotent(name) and self.reads.served(name)]
-        expect(sorted(set(marked) - set(self.reads.tools))).to(equal([]))
+        # The Stories nodes' routes are a list of the server's own, spread into its routes whole.
+        with it("should find the file manager's read served, through the Stories nodes' routes"):
+            expect(self.reads.served("file-manager.read")).to(equal(True))
+
+    with context("with a toolset's routes the server imports but leaves out of its routes"):
+        with it("should find its tools not served"):
+            expect(PanelReads(_PAGE, [_IMPORTED_NOT_SERVED]).served("ticket.violations_of")).to(equal(False))
+
+    with context("with a toolset's routes kept by a list of paths"):
+        with before.each:
+            self.reads = PanelReads(_PAGE, [_KEPT_BY_PATHS])
+
+        with it("should find a tool whose path the list holds served"):
+            expect(self.reads.served("ticket.violations_of")).to(equal(True))
+
+        with it("should find a tool whose path the list leaves out not served"):
+            expect(self.reads.served("ticket.move_next")).to(equal(False))
+
+    with context("with a route the page lists that is not shaped /toolset/.../operation"):
+        with it("should refuse it, naming the route, rather than guess a tool"):
+            reads = PanelReads("const READ_ROUTES = ['/progress'];\n", [_KEPT_BY_PATHS])
+            expect(lambda: reads.tools).to(raise_error(RouteNotShapedAsTool, contain("/progress")))
+
+    with context("with a filter of another shape"):
+        with it("should refuse to read which routes are served, rather than count it as serving every route"):
+            server = "const routes = [...ticketRoutes.filter(route => route.path.startsWith('/ticket'))];\n"
+            expect(lambda: PanelReads(_PAGE, [server])).to(raise_error(ServedRoutesUnreadable, contain("ticketRoutes.filter")))
+
+    with context("with a filter whose list of paths no source holds"):
+        with it("should refuse to read which routes are served, naming the list"):
+            server = "const routes = [...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path))];\n"
+            expect(lambda: PanelReads(_PAGE, [server])).to(raise_error(ServedRoutesUnreadable, contain("TICKET_ROUTES")))
