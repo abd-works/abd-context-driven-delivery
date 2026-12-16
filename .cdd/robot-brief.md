@@ -42,6 +42,8 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 
 ## Decisions for the person
 
+- Make the decisions yourself and finish the card (the person, 2026-12-16: "just finish these cards already, make the decisions without me, this is taking way too long"). Take the choice you would recommend, write it on the card in one line with why, and go on; stop for the person only before something that loses their work or cannot be undone, or a merge to main. The lead decides the same way and asks nothing it can decide itself.
+
 - Give every decision a real one-line title (`item-step.set_title`), never its first sentence cut short.
 - When a decision is about practice content (a story, scenario, step, screen, class or any other node), name the node's full path from its root, such as `Sell Books › Fill Cart › Add Book To Cart › Add one book`. The band colours that path, so the person sees at a glance where to look.
 - Before any `[human review]` step or decision reaches the person, look at the output yourself: open the published canvas version (or the running UI), walk every Given, When and Then the review names, and check each thing the review asks the person to look for. A review whose output was never looked at wastes the person's time on gaps anyone would have seen. A robot that cannot publish says so and leaves the review to the lead, who walks it before sending it on.
