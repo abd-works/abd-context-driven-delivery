@@ -12,7 +12,6 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep, BuildTask
-from harness.graph.load_scope import LoadScope
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.saved_graph import SavedGraph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -98,12 +97,14 @@ def _names_graph_whose_refresh_failed(folder: Path) -> tuple[Graph, _BuildsInPro
     return graph, builds
 
 
-def _graph_whose_refresh_failed(folder: Path) -> tuple[Graph, _FailingRefresh]:
+def _graph_whose_refresh_failed(folder: Path, named: tuple[str, ...] = ("src/cart.py",)) -> tuple[Graph, _FailingRefresh]:
+    """A graph of Clean Engineering that load_files named the files of named, whose refresh of the shop's cart failed."""
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open(folder)
-    # As load_files leaves it: naming the files it read.
-    graph.scope = LoadScope(folder, [folder / "src" / "cart.py"])
     build = graph.build = _FailingRefresh(graph)
+    graph.load_files(str(folder), ["clean_engineering"], list(named))
+    build.steps.clear()
+    build.named.clear()
     try:
         graph.refresh(["src/cart.py"])
     except ValueError:
@@ -160,6 +161,17 @@ with description("a graph whose refresh failed"):
 
         with it("should no longer be stale"):
             expect(self.graph.reads.stale_because).to(be_none)
+
+    with context("that load_files named two files, refreshed next with a third"):
+        with before.all:
+            self.graph, self.build = _graph_whose_refresh_failed(self.folder, ("src/cart.py", "src/shelf.py"))
+            self.build.refresh_fails = False
+            self.graph.refresh(["src/till.py"])
+
+        # The review of card 48f115024e9d: the failed refresh left the scope naming only its own file, so the read
+        # again named the cart and the till, and the shelf's nodes went.
+        with it("should name in the read again both files load_files named and the file refreshed"):
+            expect(self.build.named[-1]).to(equal(["src/cart.py", "src/shelf.py", "src/till.py"]))
 
 with description("a graph whose refresh worked"):
     with before.all:

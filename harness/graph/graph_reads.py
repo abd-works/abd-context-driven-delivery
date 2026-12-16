@@ -195,6 +195,11 @@ class GraphReads:
         self.files_not_read = FilesNotRead(graph)
         # The folders the names were read from (``_folders_held``).
         self._folders_named: list[Path] = []
+        # The files the last load of named files named (``edited_files``, ``load_practice_roots``), with every file a
+        # refresh named since, kept apart from the graph's scope, which keeps only its last read's: a stale graph not
+        # opened by names reads them all again (``_named_read_again_stale``), so a failed refresh, which left the scope
+        # naming only its own files, never drops the nodes of the others (the review of card 48f115024e9d).
+        self._loaded_named = LoadScope(None, [])
         # Why each file whose names could not be held last was not, by its path, so its chat is told once.
         self._names_not_listed: dict[str, str] = {}
         # The files an edit wrote since the graph opened by names last read them, each whole: what the edit's nodes hold is
@@ -240,6 +245,7 @@ class GraphReads:
         with self.taken():
             # Holding no node yet, the graph stands on none of the working copy until a load reads it.
             graph.scope = LoadScope(folder, [])
+            self._loaded_named = graph.scope
             graph.manifest = None
             self.opened_by_names = False
             EditsLeftHalfway(graph).taken_back()
@@ -496,6 +502,7 @@ class GraphReads:
         """Build each chosen practice from only the files the graph's scope names, as they are now, and run its rules
         on them; the saved graph is never touched."""
         with self.taken():
+            self._loaded_named = self._graph.scope
             return GraphLoaded(f"Loaded {self._read_named('Reading the edited files')} edited files.")
 
     def practice_roots(self) -> GraphLoaded:
@@ -525,7 +532,7 @@ class GraphReads:
             chosen = {practice: whole_path(folder) for practice in roots}
             if self._holds_roots(scope, chosen):
                 return GraphLoaded(f"The {len(scope.edited_files)} files under the practice roots are held as they are now, so nothing was read again.")
-            graph.scope = scope
+            graph.scope = self._loaded_named = scope
             graph.practices.choose(chosen)
             states = RefreshedFiles.states_of(scope.named or [])
             read = self._read_named("Reading the practice roots")
@@ -1341,6 +1348,8 @@ class GraphReads:
                 return GraphLoaded(f"The {len(scope.named)} files are held as they are now, so nothing was refreshed.")
             report_progress(f"Refreshing {len(scope.named)} files")
             graph.scope = refreshing
+            if not self.opened_by_names:
+                self._loaded_named = self._loaded_named.also_naming(refreshing.named or [])
             states = RefreshedFiles.states_of(refreshing.named or [])
             self._built_reading_ahead(task, manifest if manifest is not None else self._read_again(graph.scope.named or []))
             self.changed_unsaved()
@@ -1378,16 +1387,14 @@ class GraphReads:
             raise
 
     def _named_read_again_stale(self, scope: LoadScope, task: BuildTask) -> GraphLoaded:
-        """Read again every file the stale graph, not opened by names, was named, with those of scope, instead of
-        refreshing the files in scope alone, saying why, then write the nodes read from the files task checks. A graph
-        named no file, which stands on its whole folder, reads it all again: naming only scope's files dropped every
-        other file's nodes (the review of card 4a228d61e170)."""
+        """Read again every file the stale graph, not opened by names, was named by its last load and each refresh
+        since (``_loaded_named``), with those of scope, instead of refreshing the files in scope alone, saying why, then
+        write the nodes read from the files task checks. Naming only the last read's files dropped every other file's
+        nodes (the reviews of cards 4a228d61e170 and 48f115024e9d)."""
         graph = self._graph
         rebuilt = self._stale_because
         report_progress(rebuilt.progress)
-        named = graph.scope.named
-        if named is not None:
-            graph.scope = graph.scope.also_naming(file for file in scope.named or [] if file not in set(named))
+        graph.scope = self._loaded_named = self._loaded_named.also_naming(scope.named or [])
         read = self._read_named(rebuilt.progress)
         self._stale_because = None
         if task.checked is not None:
