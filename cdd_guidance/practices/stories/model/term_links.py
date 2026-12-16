@@ -72,6 +72,17 @@ def documents_linked_in(scenarios_file: Path) -> list[Path]:
     return list(dict.fromkeys((scenarios_file.parent / found.group("file")).resolve() for found in _TERM_LINK.finditer(written)))
 
 
+def heading_target(node: "Node", named: "Node") -> str:
+    """The target a link in node's file writes to named, a node a model document writes under a heading of its own:
+    the document, from the folder of node's file, and the anchor of named's heading there
+    (``../.context/domain-model.md#cart-entity``)."""
+    place = _place_in_document(named)
+    document = (Path(named.practice.reading.in_graph.source_root) / place.file).resolve()
+    folder = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve().parent
+    section = next(each for each in MarkdownText(text_at(document)).sections() if each.start_line == place.line)
+    return f"{Path(os.path.relpath(document, folder)).as_posix()}#{section.anchor}"
+
+
 class TermLink(NamedTuple):
     """One domain term a step links to a heading of a model document: the term as the link writes it, the document,
     the heading's anchor, and the path of the example linked straight after it; empty when none is."""
@@ -205,13 +216,13 @@ class ModelLinks(JoinedLinks):
         return next(iter(self._classes_led_to(node._graph_node, link.path)), None)
 
     def refused(self, node: PersistentNode, path: str) -> str:
-        return super().refused(node, path) or self._refused_as_several([self._target_to(node._graph_node, each) for each in self._classes_named(node._graph_node, path)])
+        return super().refused(node, path) or self._refused_as_several([heading_target(node._graph_node, each) for each in self._classes_named(node._graph_node, path)])
 
     def target_put_in(self, node: "Node", written: str) -> str:
         """What a link in node's file names the class that written names by: the model document that writes it, from the
         file's folder, and the anchor of its heading there; empty when no model document writes one class there."""
         named = self._classes_named(node, written)
-        return self._target_to(node, named[0]) if len(named) == 1 else ""
+        return heading_target(node, named[0]) if len(named) == 1 else ""
 
     def target_taken_out(self, node: "Node", written: str) -> str:
         """The target of the link node writes to the class that written names, as its file writes it; refused
@@ -248,13 +259,6 @@ class ModelLinks(JoinedLinks):
         written = "\n".join([written_by(node), *(link for links in (tables or {}).values() for link in links)])
         targets = [f"{found.group('file')}#{found.group('anchor')}" for found in _TERM_LINK.finditer(written)]
         return [(target, self._classes_led_to(node, target)) for target in targets]
-
-    def _target_to(self, node: "Node", named: "Node") -> str:
-        place = _place_in_document(named)
-        document = (Path(named.practice.reading.in_graph.source_root) / place.file).resolve()
-        folder = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve().parent
-        section = next(each for each in MarkdownText(text_at(document)).sections() if each.start_line == place.line)
-        return f"{Path(os.path.relpath(document, folder)).as_posix()}#{section.anchor}"
 
     def _is_class_of_document(self, node: "Node", found: "Node") -> bool:
         """Whether found is of a type the relation leads node to, written in a model document: a parameter or a method can

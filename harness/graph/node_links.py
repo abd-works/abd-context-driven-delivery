@@ -190,6 +190,11 @@ class WrittenLinks:
         """The link to target, as the formats write one."""
         return f"[{target.name}](#{target.path})"
 
+    def text_from(self, node: PersistentNode, target: Node) -> str:
+        """The link node writes to target, as its formats write one: the link to target for links written alike from
+        every node."""
+        return self.text_of(target)
+
     def refused(self, node: PersistentNode, path: str) -> str:
         """Why node cannot be linked to the node at path; empty when it can. A graph that has no practice open that holds
         a node of a type the relation leads to cannot tell, so it refuses none, as a read of the link joins none."""
@@ -436,7 +441,7 @@ class LinkEdit:
         if self._put_in.is_link:
             return self._put_in.written
         target = self._links.target_of(self._node, self._put_in.path)
-        return self._links.text_of(target) if target is not None else f"[{self._put_in.path}](#{self._put_in.path})"
+        return self._links.text_from(self._node, target) if target is not None else f"[{self._put_in.path}](#{self._put_in.path})"
 
     def _paths(self, links: list[str]) -> list[str]:
         return [self._links.path_of(self._node, link) for link in links]

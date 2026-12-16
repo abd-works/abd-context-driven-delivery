@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any
 
 from harness.graph.node_links import LinkText, WrittenLinks
 
+from cdd_guidance.practices.stories.model.term_links import heading_target
+
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.moved_in_graph import MovedInGraph
@@ -29,6 +31,27 @@ class _HeadingLinks(WrittenLinks):
     def path_of(self, node: PersistentNode, link: str) -> str:
         led = self._led_to(node._graph_node, link)
         return led[0].path if led else LinkText(link).path
+
+    def named_by(self, node: PersistentNode, written: str) -> str:
+        """The path of the node of the model written leads to, a link to its heading as the UX map writes one, or the
+        node's path."""
+        return self.path_of(node, written)
+
+    def target_of(self, node: PersistentNode, path: str) -> Node | None:
+        """The node of the model path names: by its path, or by a link to its heading as the UX map writes one, which a
+        caller may give a link tool as it reads in the map."""
+        led = self._led_to(node._graph_node, path)
+        return led[0] if len(led) == 1 else super().target_of(node, LinkText(path).path)
+
+    def text_from(self, node: PersistentNode, target: Node) -> str:
+        """The link node writes to target as the UX map writes it, a link to the heading that writes it in the domain
+        model from the map's folder, which a read of the map follows (``_led_to``): a path link is followed by none, so
+        a link tool that wrote one left the screen or the control joined to nothing (card 741197a3e3a9)."""
+        return f"[{target.name}]({heading_target(node._graph_node, self._headed(target))})"
+
+    def _headed(self, target: Node) -> Node:
+        """The node whose heading the link to target names."""
+        return target
 
     def taken(self, moved: MovedInGraph, node: PersistentNode, links: list[str]) -> None:
         """Have the knowledge graph's node hold links, and lead to the nodes of the model they name, as a read gives it."""
@@ -66,3 +89,7 @@ class BoundPropertyLinks(_HeadingLinks):
 
     def _led_to(self, node: Node, link: str) -> list[Node]:
         return node.practice.reading.properties_named(node, link)
+
+    def _headed(self, target: Node) -> Node:
+        """The class that holds target, a property, whose heading the link names."""
+        return target.practice.reading.in_graph.edge_index.direct_parent(target)
