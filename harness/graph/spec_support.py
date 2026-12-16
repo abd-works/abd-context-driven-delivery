@@ -26,15 +26,15 @@ from harness.whiteboard import Box
 _LISTED = ("nodes", "edges", "violations")
 
 
-def saved_by_names(folder: Path | str) -> Graph:
+def saved_by_names(folder: Path | str, rules: bool = True) -> Graph:
     """The graph of folder opened the one way, by names (``load_json``), with every file under folder that a practice
-    reads opened, as views opening its nodes read them, and every rule run on them, so the facts the rules work out are
-    worked out, then saved, as a server holds it before it restarts."""
+    reads opened, as views opening its nodes read them, and, unless rules is false, every rule run on them, so the facts
+    the rules work out are worked out, then saved, as a server holds it before it restarts."""
     folder = Path(folder)
     saved = Graph()
     saved.load_json(folder)
     saved.reads.open_files(sorted(path for path in folder.rglob("*") if path.is_file() and ".git" not in path.parts))
-    while saved.reads.run_rules_batch_not_yet_run():
+    while rules and saved.reads.run_rules_batch_not_yet_run():
         pass
     saved.save_json()
     return saved
