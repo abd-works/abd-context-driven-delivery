@@ -3,9 +3,10 @@
 **Status: decided by the person on 2026-12-14 (issue #224, card d1966d5d81a2); §1 changed on 2026-12-15 (card
 23b4b00b0916) and again on 2026-12-16 (card 11adf1e4b698), which reverses the 2026-12-15 changes: see "One graph,
 opened from its json" below.** Built: one graph per checkout, saved in `<checkout>/.sessions/main/graph.json` and opened
-from it by every session working on the whole checkout; the session's three areas narrow what it sees. Still to build: a
-session working in a folder of its own (`workpath`) as a filter on the checkout's graph, and any limit on the rules that
-compare files.
+from it by every session working on the whole checkout; the session's three areas narrow what it sees. Decided on
+2026-12-16 and being built (card 0d38fec00410, see "One graph in memory" below): the sessions of one checkout hold
+its one graph in memory, not a copy each. Still to build: a session working in a folder of its own (`workpath`) as a
+filter on the checkout's graph, and any limit on the rules that compare files.
 
 ## The problem
 
@@ -66,8 +67,8 @@ always loads the graph. This reverses both changes of 2026-12-15 above:
   drawn at already share (*DrawnPlaces*), so each opens from the graph any of them saved. A session's change log and
   its drawings last drawn stay in its own work folder. A session working in a folder of its own (`workpath`) still has
   its graph rooted at that folder and saved in its work folder: making it a filter on the checkout's graph is still to
-  build. Two sessions of one checkout each still hold the graph in memory; the last to save wins, and the manifest
-  makes either save current when it is opened.
+  build. Two sessions of one checkout each held the graph in memory until "One graph in memory" below, the last to
+  save winning.
 - **Opened the same way every time** (`GraphReads.open_names`): when the saved graph holds the practices chosen, on the
   same roots, with the same overlays, and keeps a manifest of the same graph key, it is held as saved; the files that
   hold the hierarchy (`PracticeReading.files_of_names`: the story map and thin slices, each module card, the domain
@@ -117,6 +118,42 @@ session edits as the work goes on:
   Rules and links still run on the whole graph, so a rename or a broken link outside the areas is still caught;
   validate reaches the whole repository with one switch.
 - Every session root goes, with no legacy name kept (`coding.md`).
+
+### 3. One graph in memory per checkout, held by its sessions (card 0d38fec00410)
+
+Decided 2026-12-16 from the person's words above ("we don't create session specific graphs anymore"). Until then each
+session working on the whole checkout opened from the one `graph.json` but restored a graph of its own into memory: on
+this repository a second session restored the whole saved graph again (57.6 MB at 29a502967), and its edits went to a
+change log of its own, while the saved graph it shared recorded a position in whichever session's log saved it last.
+
+- **The checkout holds the graph.** *Sessions*, one for each checkout, holds a *CheckoutGraph* (space/session): the
+  checkout's one *Graph*, made once with the practices of the checkout's main session, which always exists and works
+  on the checkout's top, and opened there by names. Every session working on the whole checkout holds that graph
+  (`SessionGraph.graph`); a second session adds its own objects and its filter, never a graph. A session working in a
+  folder of its own keeps a graph rooted there until that, too, is a filter.
+- **What differs by session is asked of the calling session.** The graph keeps no session's choices. The practices
+  switched on (*SwitchedOn*), the areas (*NarrowedBy*) and the formats chosen for each fidelity (*FormatsChosen*,
+  read through `Graph.formats_chosen` wherever the graph and its nodes read `fidelity.session_output.chosen_formats`
+  today) are asked of the session the call being answered is for, the main session when no call is answered. A view a
+  session draws reads its own session's switches and areas (`SessionGraph.viewed`), whichever call asks for it. The
+  overlays applied are those the sessions holding the graph chose, together.
+- **Told to the sessions.** *CheckoutGraph* is the *WriteFailuresTold* and *MovesTold* of every graph of its checkout:
+  a failure goes to the call's chat, else the checkout's chat, as before; a renamed or moved story is followed in the
+  idea file of every session of the checkout, since each may name it.
+- **One log beside the saved graph.** The graph's change log, its drawing stamps and its last drawings are kept in
+  `.sessions/main` with `graph.json` (`Graph.kept_in` is `Graph.saved_in`), so the position a save records is a
+  position of the log it is read with. As the graph is made, a session's log, stamps and last drawings kept in its own
+  work folder are taken in: moved as they are when `.sessions/main` keeps none, the case of every ticket worktree, so
+  every position, waiting file and edit left halfway stays as it was; when the main session keeps a log of its own,
+  the session's is first taken back and written through the graph (*EditsLeftHalfway*, `graph.synch`) and removed once
+  it keeps nothing still needed. One that still waits on a hand edit is kept where it is and the chat is told its file,
+  so nothing CDD wrote is lost; making such a log's changes again is a Backlog case.
+- **Let go per checkout.** The graph keeps when any session last asked for it; the idle sweep lets it go once none has
+  in `IDLE_GRAPH_SECONDS`, writing what its file does not hold yet, and the next ask restores it from `graph.json`. A
+  session's `forget` and `let_go_when_idle` never drop the graph another session holds.
+- **Held to it.** `space/session/session_graph_memory_heavy_spec.py` (74251b17d): a second session of the same folder
+  holds the same graph and adds under 20 MB; the graph let go and restored keeps under 5% of its objects and under
+  150 MB once let go again.
 
 ## Why
 

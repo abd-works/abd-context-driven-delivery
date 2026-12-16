@@ -253,6 +253,10 @@ class Sessions:
         there = SERVED_SESSIONS.of_project(worktree.root if worktree is not None else self.repo.main_clone.root)
         return there.held.load(there.folder_of(name))
 
+    @property
+    def graph(self) -> CheckoutGraph:
+        raise NotImplementedError
+
 
 class SessionsRead:
     """*SessionsRead* is one read of a checkout's sessions that went on past a session.json it could not read: the
