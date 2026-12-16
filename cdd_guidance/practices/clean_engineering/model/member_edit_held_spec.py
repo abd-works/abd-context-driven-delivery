@@ -43,6 +43,8 @@ _LEDGER = "shop/ledger"
 _CARD = "# shop\n\n## Ledger\n\n------\n----\n+ record(entry: str): str\n+ close(): None\n"
 # The code of the class, which declares record and no close, as code a person took close out of by hand.
 _CODE_TEXT = "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n"
+# The same class inheriting from a base whose code already calls close by its new name, shut.
+_INHERITING_CODE = "class Book:\n    def shut(self) -> None:\n        pass\n\n\n" + _CODE_TEXT.replace("class Ledger:", "class Ledger(Book):")
 
 
 class _Told(WriteFailuresTold):
@@ -183,6 +185,19 @@ with description("a member edit on a class's card, its code already as the edit 
         with it("should tell no failed write"):
             expect(self.shop.failures.told).to(be_empty)
 
+    # Issue #255: ooad-class.rename_member of story-keys on Screen, which inherits it from ServesStories, whose code had
+    # renamed it already: "MemberNotOnClass: Screen holds no property or operation at 'practices/ux/model/screen/story-keys'".
+    with context("that renames a member the class inherits, which the code already writes by its new name in the base"):
+        with before.all:
+            self.shop = _Shop(card=_CARD.replace("## Ledger", "## Ledger : Book"), code=_INHERITING_CODE)
+            self.refusal = _refusal(lambda: self.shop.edited("rename_member", "close", name="shut"))
+
+        with it("should rename it on the card"):
+            expect((self.refusal, self.shop.text(_MODEL))).to(equal((None, _CARD.replace("## Ledger", "## Ledger : Book").replace("close", "shut"))))
+
+        with it("should leave no change waiting for a format, and tell no failed write"):
+            expect((self.shop.waiting(), self.shop.failures.told, self.shop.text(_CODE))).to(equal(([], [], _INHERITING_CODE)))
+
     with context("that renames, through the code, a private member the card never wrote"):
         # Change 2101: Graph._synched_all renamed to synched_in_turn in the code, a member no card of Graph lists.
         with before.all:
@@ -236,6 +251,15 @@ with description("a member edit on a class's card, its code already as the edit 
 
         with it("should keep no change in the log"):
             expect(self.shop.graph.changes.last_position).to(equal(0))
+
+    # Issue #255: rename_member and remove_member refused `story_keys` for the path `story-keys`, without saying why.
+    with context("that names a member by its path spelled as the code writes its name"):
+        with before.all:
+            self.shop = _Shop(card=_CARD.replace("close", "last_entry"))
+            self.refusal = _refusal(lambda: self.shop.edited("remove_member", "last_entry"))
+
+        with it("should make the edit on the member at that path"):
+            expect((self.refusal, self.shop.text(_MODEL))).to(equal((None, _CARD.replace("+ close(): None\n", ""))))
 
     # Card 9e5b5dbe06a5: member="formats_chosen", the member's name where its path was asked for, was refused naming only
     # what was given, so the robot could not tell what to pass and wrote the card by hand.

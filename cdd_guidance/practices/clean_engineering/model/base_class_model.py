@@ -71,6 +71,8 @@ _MEMBER_RENAMES = ("rename_member", "rename_override")
 _CARD_EDITS = ("rename", "set_bases", "set_stereotypes", "new_member", "edit_member", "remove_member", "move_member_to", *_MEMBER_RENAMES)
 # The edits that name, by its path, a member the class holds before the edit.
 _HELD_MEMBER_EDITS = tuple(edit for edit in _MEMBER_EDITS if edit != "new_member")
+# The arguments of an edit of a class that name a member of it by its path.
+MEMBER_PATHS = ("member", "other")
 # The edits that keep a member as it stands but for what they declare, made on a card as *MemberEdits* makes them.
 _KEPT_MEMBER_EDITS = ("edit_member", "move_member_before", "move_member_to")
 # The steps a member is handed to another class's card in: read off the one, written on the other, then taken off.
@@ -877,6 +879,7 @@ class OoadClass(OoadNode):
     def _member_rendered(self, operation: str, **arguments: str) -> OoadClass:
         """Make operation, an edit of a member this class holds, in each format (``PersistentNode.rendered``), each
         member it names kept by the name it has before the edit."""
+        arguments = self._paths_held(arguments)
         self._refused_if_card_lists_none(self._member_at(arguments["member"]).name)
         return self.rendered(operation, named_before=self.names_before_edit(operation, arguments), **arguments)
 
@@ -945,8 +948,24 @@ class OoadClass(OoadNode):
         return found
 
     def _member_held(self, path: str) -> Any:
-        """The graph's node of the property or operation of this class at path; none when it holds none there."""
-        return next((each for each in self._members_held() if each.path == path), None)
+        """The graph's node of the property or operation of this class at path, its last part spelled as the code writes
+        the member's name or as the graph writes a path (`story_keys` or `story-keys`); none when it holds none there."""
+        held = self._members_held()
+        under, _, last = path.rpartition("/")
+        spelled = f"{under}/{Name(last).kebab}" if under else Name(last).kebab
+        return next((each for each in held if each.path == path), None) or next((each for each in held if each.path == spelled), None)
+
+    def change(self, operation: str, arguments: dict[str, Any]) -> NodeChange:
+        """The change operation makes on this class, each member it names by a path (``MEMBER_PATHS``) kept at the path
+        the graph holds it by (``_paths_held``), so the change log and every replay of it name the member as the graph
+        does, whichever way the call spelled its path."""
+        return super().change(operation, self._paths_held(arguments))
+
+    def _paths_held(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """arguments with each member path it names (``MEMBER_PATHS``) the path the graph holds that member by; a path
+        naming no member this class holds is left as given, for the edit to refuse naming it."""
+        held = {name: self._member_held(arguments[name]) for name in MEMBER_PATHS if isinstance(arguments.get(name), str) and arguments[name]}
+        return {**arguments, **{name: node.path for name, node in held.items() if node is not None}}
 
     def _members_held(self) -> list[Any]:
         """The graph's node of each property and operation of this class."""
