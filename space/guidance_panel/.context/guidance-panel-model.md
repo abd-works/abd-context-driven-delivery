@@ -619,6 +619,8 @@ The *FixSending* is where the page's messages go: the chat chosen for them and w
 // Sending
 + sends_directly: boolean
 	// off until a person turns it on
++ show_file(path: str, opened_from: str): ChatMessage
++ tell_failure(failure: str, context: str, opened_from: str): ChatMessage
 + send_directly(is_on: boolean): FixSending
 + send(text: string): ChatMessage
 	-> Chat.send
@@ -640,6 +642,8 @@ The *FixSendingClientGenerated* is the browser's FixSending, written by the inst
 	-> FixSending.send
 + openFrom(chat: string): FixSendingClientGenerated
 + show(): FixSendingClientGenerated
++ tellFailure(failure: string, context: string, openedFrom: string): ChatMessageData
++ showFile(path: string, openedFrom: string): ChatMessageData
 
 ## FixSendingView
 

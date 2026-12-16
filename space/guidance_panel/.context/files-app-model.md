@@ -77,8 +77,8 @@ The *File Explorer* and the *Content Viewer* show the files of the session open 
 
 ### FilesNotices (`shared/files/files-notices.ts`)
 
-- What the page tells the person. `toast(text)` shows a toast once while it shows; `fail(failure, context)` shows a failure and sends it to the chat that opened the page, once, so its chat bar shows it too.
-  - -> Chat.send("failure")
+- What the page tells the person. `toast(text)` shows a toast once while it shows; `fail(failure, context)` shows a failure and tells it to the chat chosen for messages, once, so its chat bar shows it too; while no chat is chosen it is only shown.
+  - -> FixSending.tell_failure
 
 ### FidelityFiles (`shared/files/files-state.ts`)
 
