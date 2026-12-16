@@ -17,7 +17,7 @@ from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
 
-from expects import be_false, be_true, contain, equal, expect, have_key, have_keys, have_length, match, raise_error
+from expects import be_below_or_equal, be_false, be_true, contain, equal, expect, have_key, have_keys, have_length, match, raise_error
 from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -41,7 +41,7 @@ from space.session.session_graph import IDLE_GRAPH_SECONDS, SessionGraph  # noqa
 from harness.guidance.practice_formats import RenderRequest  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
-from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from harness.mcp.mcp_server import McpHost, ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten
 from cdd_guidance.practices.stories.model.name_facts import NameFacts  # noqa: E402
@@ -391,6 +391,10 @@ class StoryMapProject:
     def call_from_chat(self, tool: str, **arguments):
         """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""
         return self._answered(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True)))
+
+    def batch_from_chat(self, edits: list[dict]):
+        """edits made in one graph.batch, as an agent in a chat calls it: the cdd server answers each edit of it."""
+        return self._answered("graph.batch", ToolCall({"edits": edits}, self.root, ToolRequest(tool="graph.batch", mcp_host=McpHost(self.server), answers_a_chat=True)))
 
     def _answered(self, tool: str, call: ToolCall):
         """call answered as the cdd server answers it, the call being answered while it runs, and the writes put off
@@ -1174,6 +1178,28 @@ with description("a story map edited through its tools") as self:
 
         with it("should answer the story map as its file now holds it"):
             expect(self.project.story_names(self.renamed)).to(contain("Open Board Side Panel From Chat Bar"))
+
+    # Card 33c0429ed024: a batch of 26 story renames on a map of 640 stories took 6.6 s, 10 s on the cdd server, as each
+    # edit but the last left the map it edited behind and the next edit's load made the map from the graph again
+    # (GraphStoryMap.story_map, cProfile: 26 makes, 16,641 stories, 3 of the 6.6 s); each write of a change in another
+    # format then took the map kept for the next edit and made it again too, 13 makes for 3 renames here.
+    with context("whose stories are renamed in one batch"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            names = ("Open Story UI Side Panel From Chat Bar", "Open Kanban Side Panel From Chat Bar", "Trace Story Through Artifacts")
+            edits = [{"tool": "story.rename", "arguments": {**self.project.named(name), "name": f"Again {name}"}} for name in names]
+            with patch.object(GraphStoryMap, "story_map", autospec=True, side_effect=GraphStoryMap.story_map) as self.made:
+                self.batch = self.project.batch_from_chat(edits)
+
+        with it("should make the map from the graph at most once, each edit and each write in another format taking the map the edit before saved"):
+            expect(self.made.call_count).to(be_below_or_equal(1))
+
+        with it("should write each new name in story-map.md"):
+            expect([line for line in self.project.text(MAP_FILE).splitlines() if line.startswith("### ")]).to(equal([
+                "### (S) Person --> Again Open Story UI Side Panel From Chat Bar",
+                "### (S) Person --> Again Open Kanban Side Panel From Chat Bar",
+                "### (S) Person --> Again Trace Story Through Artifacts",
+            ]))
 
     # A drawing chosen for a story map no render has drawn yet is drawn whole by the next edit, rather than left unwritten
     # while its badge says it holds every change.

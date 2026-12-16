@@ -1965,6 +1965,12 @@ class OpenedStoryMap(OpenedSections):
             MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
         return self._model
 
+    def kept_again(self) -> None:
+        """Keep the map an edit saved for the next call again, once a call that only reads it took it, while the graph
+        has changed in nothing since (*MapsKeptAfterEdits*); nothing for a map no edit kept."""
+        if self._still_as_saved:
+            MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
+
     def keep_held_still(self) -> None:
         """Keep the map last shown as the model a render of its file draws while the graph is held still (*HeldStill*
         ``keep``), when the graph took no edit since it was shown, so the drawings' renders before an edit draw it rather
@@ -2012,6 +2018,16 @@ class OpenedStoryMap(OpenedSections):
             return self._shown_as_held()
         with self.graph.reads.unchanging([self._practice.key]):
             return self._kept_for_next_call(self._showing(self._model)) if self._takes_in_place(edit) else self._shown_as_held()
+
+    def _taken_in_batch(self, edit: LinesEdit, edited: StoryMap) -> StoryMap:
+        """The map a batch's edit but its last stands for: the map edited, kept for the next edit of the batch when the
+        graph takes the edit on it in place (``_takes_in_place``), so that edit's load does not make the map from the
+        graph again. Each edit of a batch of 26 story renames on a map of 640 stories made it again, 3 of the batch's
+        6.6 s (card 33c0429ed024)."""
+        if edit.kind is None or self._model is not self._shown or not is_story_map_file(self._path):
+            return edited
+        with self.graph.reads.unchanging([self._practice.key]):
+            return self._kept_for_next_call(self._showing(self._model)) if self._takes_in_place(edit) else edited
 
     def _takes_in_place(self, edit: LinesEdit) -> bool:
         """Whether the map last shown, with edit made on it, is the one the graph now holds, the part renamed or added

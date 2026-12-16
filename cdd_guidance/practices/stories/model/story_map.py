@@ -513,12 +513,16 @@ class StoryNode(PersistentNode, ABC):
     def replayed_at(cls, change: NodeChange, call: ToolCall) -> "StoryNode":
         """The node at the change's path on the story map in its file, as the session's knowledge graph holds it now;
         refused, when no map holds it, naming each scenarios file left in the folder of the story's old path, as ``load``
-        does."""
+        does. A replay only reads the map, so the map an edit kept for the next call is kept for it again
+        (``OpenedStoryMap.kept_again``): each write of a batch's change in another format took it, and the next edit
+        made the map from the graph again (card 33c0429ed024)."""
         shown = StoryMap.load(change.file, call=call)
         try:
             return shown.part_with(change.node_path)
         except StoryNodeNotFound as gone:
             raise StoryNodeNotFound(change.node_path, cls, astray=shown.opened.scenarios_files_astray(change.node_path)) from gone
+        finally:
+            shown.opened.kept_again()
 
     @classmethod
     def moved_to_file(cls, change: NodeChange, graph: Any, file: str) -> Optional[Tuple[str, str]]:
