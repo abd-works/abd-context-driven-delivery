@@ -1,15 +1,22 @@
 """The graph's node, edge and source as the data every view is sent: one shape for each, the model's own fields under
 the model's own names, so a view outside Python reads the same objects the agent does (card 7f8b9ec61c8f)."""
 
+from pathlib import Path
+
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import FILES as SHOP_FILES, MAP, SLICE
 
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode
 from harness.graph.graph import Node, Source
 from harness.graph.node_metric import NodeMetric
 from harness.graph.saved_graph import NodeIdentity
+from harness.graph.spec_support import reopened_from_save
 from harness.installation.data_class import data_field, data_of
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Seed: Lamp.switch_on, on lines 10 to 16 of desk/lamp.py, calls Bulb.light on line 14; neither is held by a practice.
 SWITCH_ON = NodeIdentity(type="Operation", node_id="desk/lamp.py::Lamp.switch_on", name="switch_on", identity="op-swon01")
@@ -78,3 +85,25 @@ with description("a node of the graph sent as data"):
 
         with it("should name the nodes below it by their ids"):
             expect(self.found["children"]).to(equal(["desk/lamp.py::Bulb.light"]))
+
+
+# Card bb0bf9742c04, from the review of 8b9213ee7496: a restarted server holds each node as graph.json saved it, a plain
+# node and not the practice's own kind, and the page still has to send an increment's tools the story map's file.
+with description("a Stories increment opened again from the graph's save, as a restarted server holds it"):
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        folder = Path(SPEC_FOLDERS.made(prefix="node-data-"))
+        for file in (MAP, SLICE):
+            (folder / file).parent.mkdir(parents=True, exist_ok=True)
+            (folder / file).write_text(SHOP_FILES[file], encoding="utf-8")
+        stories = reopened_from_save(folder).practices.opened["stories"].reading.in_graph
+        self.sent = data_of(stories.nodes("Increment")[0])
+
+    with after.all:
+        self.made.remove()
+
+    with it("should send the thin slice it is written in as its source"):
+        expect(self.sent["source"]["file"]).to(equal(SLICE))
+
+    with it("should send the story map as the file its tools name it by"):
+        expect(self.sent["file_named_by_tools"]).to(equal(MAP))
