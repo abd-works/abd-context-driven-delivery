@@ -1648,6 +1648,29 @@ describe('a Stories node in the Knowledge Graph', () => {
     expect([showEditor.mock.calls.length, within(screen.getByTestId('node-editor')).getByRole('heading').textContent]).toEqual([1, 'Edit Onboard']);
   });
 
+  // The person, 2026-12-16: "why is the word edit at the end of every title? we have an edit image".
+  it('should draw one ✎ on an entry, titled Edit and its name, and no word Edit', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    const row = screen.getByText('Onboard').closest('.tree-row') as HTMLElement;
+    const buttons = [...row.querySelectorAll('button')];
+    expect([buttons.filter((button) => button.textContent === '✎').map((button) => button.getAttribute('aria-label')), buttons.some((button) => button.textContent === 'Edit')]).toEqual([['Edit Onboard'], false]);
+  });
+
+  it('should rename the node from Rename in the Node Editor, and the tree reads it again', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    await user.click(screen.getByText('Onboard'));
+    const editor = await screen.findByTestId('node-editor');
+    const treesRead = calls.filter((call) => call.operation === 'graph_trees').length;
+    const name = within(editor).getByRole('textbox', { name: 'Rename' });
+    await user.clear(name);
+    await user.type(name, 'Join{Enter}');
+    await waitFor(() => expect([calls.find((call) => call.operation === 'rename')?.body.name, calls.filter((call) => call.operation === 'graph_trees').length > treesRead]).toEqual(['Join', true]));
+  });
+
   it('should leave the Node Editor saying to choose a node until one is chosen', async () => {
     const user = userEvent.setup();
     answerStoriesToEdit();
@@ -1670,7 +1693,7 @@ describe('a Stories node in the Knowledge Graph', () => {
     for (const entry of above) await expand(user, entry);
     await user.click(screen.getByText(name));
     const editor = await screen.findByTestId('node-editor');
-    expect([editor.querySelectorAll('input, textarea, select').length, editor.querySelector('.node-editor-note')?.textContent]).toEqual([0, "The node's other values, such as its description, cannot be shown or changed here yet."]);
+    expect([editor.querySelectorAll('.cdd-fields input, .cdd-fields textarea, .cdd-fields select').length, editor.querySelector('.node-editor-note')?.textContent]).toEqual([0, "The node's other values, such as its description, cannot be shown or changed here yet."]);
   });
 
   it.each([['Onboard', []], ['Create Account', ['Onboard']], ['Create account', ['Onboard', 'Create Account']], ['when the User creates their account', ['Onboard', 'Create Account', 'Create account']]])('should offer no Remove for %s, which its tree entry asks about first', async (name, above) => {
