@@ -80,14 +80,17 @@ class RenderOverHandEdit(ValueError):
     """A render was asked to save a drawing, a board or a page that a person changed by hand since a tool last drew it,
     and the call did not say to replace it: drawn over, the words, colours and boxes they changed would be lost (card
     e2a3eca59432). One that carries no mark of a tool's draw at all may be a tool's draw from before tools marked their
-    draws, which nothing can tell from a person's save in draw.io, so the refusal says both."""
+    draws, which nothing can tell from a person's save in draw.io, so the refusal says both. One with no stamp, whose
+    checkout git did not answer for in time, is not known to be a tool's draw, so the refusal says that (card
+    6c0ce42c10d4)."""
 
-    def __init__(self, file: Path, carries_a_mark: bool) -> None:
-        why = (
-            f"{file} was changed by hand since a tool last drew it"
-            if carries_a_mark
-            else f"{file} carries no mark of a tool's draw: it was drawn before tools marked their draws, or a person saved it in draw.io"
-        )
+    def __init__(self, file: Path, carries_a_mark: bool, git_unanswered: bool = False) -> None:
+        if git_unanswered:
+            why = f"{file} has no stamp and git did not answer in time what the checkout holds, so nothing tells whether a person changed it"
+        elif carries_a_mark:
+            why = f"{file} was changed by hand since a tool last drew it"
+        else:
+            why = f"{file} carries no mark of a tool's draw: it was drawn before tools marked their draws, or a person saved it in draw.io"
         super().__init__(
             f"{why}, so the render did not draw over it. Make what was changed there in the model, through the node tools, "
             "then render again with replace=true, which draws the model over it and marks it as a tool's draw: a box or an "
@@ -439,8 +442,8 @@ class Render(GuidanceAction):
         in the fidelity's current format is the graph's source, read rather than drawn, and a render in no session has
         no stamps to tell a hand edit by. A file no tool marked that the render, drawn, would write as it is, is a
         tool's draw from before tools marked their draws, as *DrawnAgain* ``claimed`` takes it before a node edit; and
-        a file with no stamp whose checkout git did not answer for in time is not known to be changed, so the render
-        goes on and logs that (card 31469da3fb10)."""
+        a file with no stamp whose checkout git did not answer for in time is drawn over only when it holds a tool's
+        draw (``_refuse_unless_a_tools_draw``, cards 31469da3fb10, 6c0ce42c10d4)."""
         session = worked.practice_guidance.session if isinstance(worked, FidelityGuidance) else None
         file = saved.path
         format = Format.from_extension(file.suffix)
@@ -448,7 +451,7 @@ class Render(GuidanceAction):
             return
         stamps = session.graph.render_stamps
         if stamps.cannot_tell(file):
-            _LOGGER.warning("%s has no stamp and git did not answer what the checkout holds, so the render could not tell whether a person changed it, and drew over it", file)
+            self._refuse_unless_a_tools_draw(file, DrawnMark(stamps.as_it_is(file)), saved.written_text(drawn))
             return
         if not stamps.changed_past_its_layout(file):
             return
@@ -456,3 +459,12 @@ class Render(GuidanceAction):
         if not on_disk.carries_a_mark and on_disk.draws_as(saved.written_text(drawn)):
             return
         raise RenderOverHandEdit(file, on_disk.carries_a_mark)
+
+    def _refuse_unless_a_tools_draw(self, file: Path, on_disk: DrawnMark, written: str) -> None:
+        """Refuse a render into file, which has no stamp and whose checkout git did not answer for in time, unless what
+        it holds, on_disk, is a tool's draw as it is, its mark holding, or draws what the render would write: anything
+        else may be a person's edit git was never asked to hold, and drawn over it would be lost with only a log line
+        (card 6c0ce42c10d4). A file drawn over is logged, since nothing told whether a person changed it."""
+        if not on_disk.is_drawn_by_a_tool and not on_disk.draws_as(written):
+            raise RenderOverHandEdit(file, on_disk.carries_a_mark, git_unanswered=True)
+        _LOGGER.warning("%s has no stamp and git did not answer what the checkout holds; it holds a tool's draw of it, so the render drew over it", file)

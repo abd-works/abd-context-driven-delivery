@@ -66,6 +66,7 @@ Convert already-generated content into another format.
 + answer_board_comment(board: str, anchor: str): str
 	// the board's comment is answered in the file it was drawn from, never on the board alone
 - _refuse_over_hand_edit(worked: WorkedGuidance, saved: RenderedFile, drawn: Rendered): None
+- _refuse_unless_a_tools_draw(file: Path, on_disk: DrawnMark, written: str): None
 
 ## Satisfy : GuidanceAction
 

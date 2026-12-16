@@ -46,6 +46,9 @@ _LOGGER = logging.getLogger(__name__)
 _CLOCK_TICK_NS = 100_000_000
 # Bytes of the hash of what was written: enough that two different texts of one file never share it by chance.
 _HASH_BYTES = 16
+# How long git is not asked again after it did not answer in time what the checkout holds: each render and each edit's
+# draw of a drawing with no stamp otherwise waited out git's whole timeout again (card 6c0ce42c10d4).
+GIT_UNANSWERED_FOR_NS = 60_000_000_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -329,6 +332,8 @@ class RenderStamps:
         self._file: RenderStampsFile | None = None
         # The checkout whose drawings with no stamp are still to be stamped (``opened_on``); none once they are.
         self._in_git: DrawingsInGit | None = None
+        # When git last did not answer in time what that checkout holds, by the clock; none while it answers.
+        self._git_unanswered_at: int | None = None
         # The hash of the text each drawing held when it was last compared with the model's draw (``first_compared``).
         self._compared: dict[Path, str] = {}
 
@@ -646,19 +651,22 @@ class RenderStamps:
         not be asked of, is stamped once a drawing with no stamp is asked for (``changed_by_hand``)."""
         with self._guard:
             self._in_git = in_git
+            self._git_unanswered_at = None
             self._read_kept()
             self._stamp_unstamped()
 
     def _stamp_unstamped(self) -> None:
         """Stamp the drawings of the checkout opened that have no stamp (``opened_on``), once it is there and git answers."""
         in_git = self._in_git
-        if in_git is None or not in_git.is_there:
+        if in_git is None or not in_git.is_there or self._git_waited_on():
             return
         try:
             unstamped = [drawing for drawing in in_git.all() if drawing not in self._stamps]
             uncommitted = set(in_git.uncommitted()) if unstamped else set()
         except RepoConnectError as unanswered:
-            # Asked again for the next drawing with no stamp, which counts as changed by hand until git answers.
+            # Asked again for a drawing with no stamp once GIT_UNANSWERED_FOR_NS has passed; until git answers, each
+            # counts as changed by hand.
+            self._git_unanswered_at = self._clock()
             _LOGGER.warning("the drawings with no stamp were not stamped: %s", unanswered)
             return
         for drawing in unstamped:
@@ -673,6 +681,10 @@ class RenderStamps:
                 # What git holds counts as what a tool drew, so a hand edit made from now on is told from it.
                 self._last_drawn.keep(drawing, text)
         self._in_git = None
+
+    def _git_waited_on(self) -> bool:
+        """Whether git did not answer in time less than GIT_UNANSWERED_FOR_NS ago, so it is not asked again yet."""
+        return self._git_unanswered_at is not None and self._clock() - self._git_unanswered_at < GIT_UNANSWERED_FOR_NS
 
     def _as_a_tool_drew_it(self, drawing: Path, text: bytes) -> bool:
         """Whether text, a drawing, a board or a page git holds as it is, is as a tool drew it: only while its mark holds

@@ -1080,6 +1080,32 @@ with description("Render asked for a path, in a session") as self:
         with it("should log that it could not tell whether a person changed it"):
             expect(str(self.logger.warning.call_args)).to(contain("story-map.drawio"))
 
+    # Card 6c0ce42c10d4: with git slow, a person's uncommitted edit of a drawing with no stamp was drawn over at once,
+    # and only a log line told of it.
+    with context("that is under the session's root, whose drawing has no stamp, a person changed, and whose checkout git does not answer in time"):
+        with before.all:
+            self.drawn = _SessionProject()
+            self.drawn.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            self.edited = DrawnMark((self.drawn.folder / "story-map.drawio").read_text(encoding="utf-8")).unmarked.replace("Browse Product Catalog", "Browse The Catalog")
+            self.own = _SessionProject()
+            self.drawing = self.own.folder / "story-map.drawio"
+            self.drawing.write_text(self.edited, encoding="utf-8")
+            self.own.action.session.graph.render_stamps.opened_on(_DrawingsCommitted([self.drawing], answers=False))
+            self.refused = _refusal_of(lambda: self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown"))
+
+        with after.all:
+            self.drawn.close()
+            self.own.close()
+
+        with it("should refuse to draw over it, saying git did not answer"):
+            expect(str(self.refused)).to(contain("git did not answer"))
+
+        with it("should say a render that replaces it draws over it"):
+            expect(str(self.refused)).to(contain("replace=true"))
+
+        with it("should leave the person's edit as it was"):
+            expect(self.drawing.read_text(encoding="utf-8")).to(equal(self.edited))
+
     # Card e2a3eca59432: a board is marked as a drawing is, and keeping its address in the file keeps it the tool's.
     with context("that is under the session's root, rendered to a whiteboard and published to its board"):
         with before.all:

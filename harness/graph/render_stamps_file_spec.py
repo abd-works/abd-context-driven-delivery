@@ -12,7 +12,7 @@ from harness.graph import render_stamps_file
 from harness.graph.drawings_last_drawn import LAST_DRAWN_FOLDER
 from harness.graph.drawn_mark import DrawnMark
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.render_stamps import RenderedBy, RenderStamps, RenderStampsUnreadable
+from harness.graph.render_stamps import GIT_UNANSWERED_FOR_NS, RenderedBy, RenderStamps, RenderStampsUnreadable
 from harness.graph.render_stamps_file import RENDER_STAMPS_FILE_NAME
 from harness.guidance.practice_formats import DrawnPart
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -33,9 +33,11 @@ class _InGit:
     def __init__(self, drawings: list[Path], uncommitted: list[Path]) -> None:
         self._drawings, self._uncommitted = drawings, uncommitted
         self.times_asked_uncommitted = 0
+        self.times_asked_all = 0
         self.is_there, self.answers = True, True
 
     def all(self) -> list[Path]:
+        self.times_asked_all += 1
         if not self.answers:
             raise RepoConnectError("Cannot connect git: git status exceeded 10 seconds.")
         return [each.resolve() for each in self._drawings]
@@ -144,14 +146,22 @@ with description("the stamps of a project's drawings, kept on disk"):
                 self.late.write_text(_TOOLS_DRAW, encoding="utf-8")
                 self.in_git = _InGit([self.late], [])
                 self.in_git.answers = False
-                self.first.opened_on(self.in_git)
+                self.now = [2**62]
+                self.slow = RenderStamps(clock=lambda: self.now[0], kept_in=lambda: self.root / ".sessions" / "main")
+                self.slow.opened_on(self.in_git)
 
             with it("should count a drawing with no stamp as changed by hand"):
-                expect(self.first.changed_by_hand(self.late)).to(be_true)
+                expect(self.slow.changed_by_hand(self.late)).to(be_true)
 
-            with it("should find no hand edit in it once git answers"):
+            # Card 6c0ce42c10d4: each render waited out git's whole timeout again.
+            with it("should not ask git again while it has only just failed to answer"):
+                self.slow.changed_by_hand(self.late)
+                expect(self.in_git.times_asked_all).to(equal(1))
+
+            with it("should find no hand edit in it once git answers, after the wait"):
                 self.in_git.answers = True
-                expect(self.first.changed_by_hand(self.late)).to(be_false)
+                self.now[0] += GIT_UNANSWERED_FOR_NS
+                expect(self.slow.changed_by_hand(self.late)).to(be_false)
 
         # Card c51ea64a8c6e: draw.io writes its top elements anew as a person saves, so the mark goes with their edit.
         with context("with a person's edit committed, whose mark draw.io dropped as they saved it"):
