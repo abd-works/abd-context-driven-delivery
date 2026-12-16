@@ -18,11 +18,11 @@ const DRAGGED = 'application/x-cdd-node-place';
 // The edits on one entry of the tree, each through its node's generated client: the ✎, which shows the node in the
 // Node Editor, where it is renamed (the person, 2026-12-16: "why is the word edit at the end of every title? we have an
 // edit image"), remove, add a child, and drag the entry before another of its kind. A node whose practice registered no
-// views offers none.
-export function NodeGraphView({ node, editing, creations = [] }: { node: NodeData; editing: NodeEditing; creations?: NodeCreationData[] }) {
+// views offers none. shownUnder is told the entries to open so a node added shows (added).
+export function NodeGraphView({ node, editing, creations = [], shownUnder }: { node: NodeData; editing: NodeEditing; creations?: NodeCreationData[]; shownUnder?: (nodeIds: string[]) => void }) {
   const views = editing.views.of(node);
   const [adding, setAdding] = useState('');
-  if (!views) return creations.length > 0 ? <NodeCreationsView node={node} editing={editing} creations={creations} /> : null;
+  if (!views) return creations.length > 0 ? <NodeCreationsView node={node} editing={editing} creations={creations} shownUnder={shownUnder} /> : null;
   const client = () => views.client(editing.api, node.source?.file ?? '', node.path);
   const edit = async (what: string, drawing: TreeDrawing, run: () => Promise<unknown>) => {
     try {
@@ -40,7 +40,7 @@ export function NodeGraphView({ node, editing, creations = [] }: { node: NodeDat
       <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void edit('remove', (trees) => trees.withRemoved(node.node_id), () => client().remove()); }}>✕</button>
       {views.children.length > 0 ? (
         adding ? (
-          <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node.node_id, creation, name).catch((error) => failures.failWith(error, `add ${creation.label} to ${node.name}`)); }} />
+          <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node.node_id, creation, name, shownUnder).catch((error) => failures.failWith(error, `add ${creation.label} to ${node.name}`)); }} />
         ) : (
           <NodeAddView name={node.name} labels={views.children.map((child) => child.label)} onChoose={setAdding} />
         )
@@ -56,7 +56,7 @@ export function NodeGraphView({ node, editing, creations = [] }: { node: NodeDat
 // A refusal written for the person, such as a name the map already holds, is shown beside the + until they try again,
 // close it, press Escape, or press anywhere else on the page, as they do to edit elsewhere; any other failure goes to
 // the failure pane, named by its kind.
-function NodeCreationsView({ node, editing, creations }: { node: NodeData; editing: NodeEditing; creations: NodeCreationData[] }) {
+function NodeCreationsView({ node, editing, creations, shownUnder }: { node: NodeData; editing: NodeEditing; creations: NodeCreationData[]; shownUnder?: (nodeIds: string[]) => void }) {
   const [adding, setAdding] = useState('');
   const [refusal, setRefusal] = useState('');
   const shown = useRef<HTMLSpanElement>(null);
@@ -73,7 +73,7 @@ function NodeCreationsView({ node, editing, creations }: { node: NodeData; editi
   }, [refusal]);
   const create = async (creation: NodeCreationData, name: string) => {
     try {
-      await added(editing, node.node_id, creation, name);
+      await added(editing, node.node_id, creation, name, shownUnder);
     } catch (error) {
       if (error instanceof NodeEditRefused) return setRefusal(error.message);
       failures.failWith(error, `add ${creation.label} ${name} to ${node.name}`);

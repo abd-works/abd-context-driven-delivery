@@ -36,6 +36,11 @@ class OpenEntries {
     return this.state[0].has(key);
   }
 
+  // Opens each entry of keys, so a node added under it shows; one open already stays open.
+  opened(keys: string[]): void {
+    this.state[1]((open) => (keys.every((key) => open.has(key)) ? open : new Set([...open, ...keys])));
+  }
+
   toggle(key: string): void {
     this.state[1]((open) => {
       const changed = new Set(open);
@@ -134,7 +139,7 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
           <span className="node-name">{labelOf(entry)}</span>
           <ViolationTotal entry={entry} />
         </button>
-        <NodeGraphView node={shown} editing={editing} creations={entry.creations} />
+        <NodeGraphView node={shown} editing={editing} creations={entry.creations} shownUnder={(ids) => opened.opened(ids)} />
       </div>
       {open && opens ? (
         <ul aria-busy={opening}>

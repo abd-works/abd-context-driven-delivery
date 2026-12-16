@@ -131,6 +131,38 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
     });
   });
 
+  // Found walking the served Graph app, 2026-12-16: a new Increment added through the + of the closed Increments area
+  // said Saved, but showed nowhere until the person opened the area.
+  describe('with the Story Map closed when the + adds to it', () => {
+    const shownNow = (id: string) => document.querySelector(`li[data-node-id="${id}"]`) !== null;
+
+    it('should open the Story Map so the new epic shows at once, before the graph answers', async () => {
+      const { again } = created('Gift Books', 'Enter', 'unanswered');
+      await settled();
+      again();
+      expect(shownNow('drawn:stories:Area:Story Map/Gift Books')).toBe(true);
+    });
+  });
+
+  describe('with a new Epic added through the + of the practice, the Story Map under it closed', () => {
+    it('should open the entry the graph put the epic under, so it shows once the graph answers', async () => {
+      const practice = entry({ node_id: 'stories:Practice:stories', name: 'stories', type: 'Practice', type_label: 'Practice', practice: 'stories', source: null, path: '' } as unknown as NodeData, [storyMap('Sell Books')], [{ label: 'Epic', tool: 'story-map.new_epic', arguments: { file: MAP } }]);
+      let trees = new ExplorerTrees([practice]);
+      const drawn = new DrawnEdits(trees, (shown) => { trees = shown; });
+      const editing: NodeEditing = { views: registerStoriesNodeViews(new NodeGraphViews()), api: { post: async <Result,>() => MADE as Result }, sending: drawn };
+      const shown = () => <GraphView trees={trees} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={editing} />;
+      const view = render(shown());
+      fireEvent.click(screen.getByRole('button', { name: 'Add to stories' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add Epic to stories' }));
+      const name = screen.getByRole('textbox', { name: 'New Epic' });
+      fireEvent.change(name, { target: { value: 'Gift Books' } });
+      fireEvent.keyDown(name, { key: 'Enter' });
+      await settled();
+      view.rerender(shown());
+      expect(document.querySelector('li[data-node-id="stories:Epic:.context:Gift Books"]')).not.toBeNull();
+    });
+  });
+
   describe('with the new epic dropped on the Story Map itself', () => {
     it('should move it first among the epics, before Sell Books, drawn there at once', async () => {
       const { again, posted } = created('Gift Books', 'Enter', MADE);
