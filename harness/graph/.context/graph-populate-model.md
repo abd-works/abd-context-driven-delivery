@@ -854,6 +854,7 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 + restored_still_matching(stamps: dict[Path, RenderStamp])
 	// as restored, only the stamps whose drawing still matches: what a graph read whole again under another key keeps
 + opened_on(in_git: DrawingsInGit)
+	// a page carrying no mark at all, which no tool drew, is left unstamped, as most HTML a repository holds is no render's
 + let_go_of_deleted(): list[Path]
 + holds_changes_by_hand(file: Path): bool
 	// changed by hand since the last write, or before and still beside what it wrote

@@ -17,9 +17,12 @@ from harness.markdown.format import Format
 # The drawings and boards a person changes on a canvas, by their suffix in small letters: a file a person saved as
 # MAP.DRAWIO is a drawing all the same (card 31469da3fb10).
 CANVAS_SUFFIXES = frozenset({Format("drawio").extension, Format("claude_artifact").extension})
+# The pages a render draws, by their suffix in small letters; only one carrying a mark was drawn by a tool, since most
+# HTML a repository holds no tool drew (card 31469da3fb10).
+PAGE_SUFFIXES = frozenset({Format("html").extension})
 # The drawings, boards and pages a tool marks as its draw, by their suffix in small letters: a page is drawn by a render
 # as a drawing is, so a person's committed edit of one is kept the same way (card e2a3eca59432).
-MARKED_SUFFIXES = CANVAS_SUFFIXES | {Format("html").extension}
+MARKED_SUFFIXES = CANVAS_SUFFIXES | PAGE_SUFFIXES
 
 
 def suffix_of(path: "str | PurePath") -> str:

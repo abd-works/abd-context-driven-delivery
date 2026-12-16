@@ -27,7 +27,7 @@ from harness.graph.drawing_content import DrawingUnreadable
 from harness.graph.drawing_merge import DrawingMerge
 from harness.graph.drawings_in_git import DrawingsInGit
 from harness.graph.drawings_last_drawn import DrawingsLastDrawn
-from harness.graph.drawn_mark import MARKED_SUFFIXES, DrawnMark, suffix_of
+from harness.graph.drawn_mark import MARKED_SUFFIXES, PAGE_SUFFIXES, DrawnMark, suffix_of
 from harness.graph.drawn_places import DrawnPlaces
 from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
@@ -663,6 +663,9 @@ class RenderStamps:
             return
         for drawing in unstamped:
             text = long_path(drawing).read_bytes()
+            if suffix_of(drawing) in PAGE_SUFFIXES and not DrawnMark(text.decode("utf-8", errors="replace")).carries_a_mark:
+                # A page no tool ever drew, as most HTML a repository holds is, is no render's (card 31469da3fb10).
+                continue
             if drawing in uncommitted or not self._as_a_tool_drew_it(drawing, text):
                 self._hold(drawing, RenderStamp.of_no_known_text())
             else:

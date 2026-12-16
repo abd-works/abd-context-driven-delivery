@@ -4,7 +4,7 @@ running at the same time, knows of them (card 335eeb2ad3ed)."""
 import shutil
 from pathlib import Path
 
-from expects import be_false, be_true, contain, equal, expect, raise_error
+from expects import be_false, be_true, contain, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
 
 from harness.git.git import RepoConnectError
@@ -212,6 +212,14 @@ with description("the stamps of a project's drawings, kept on disk"):
                 page.write_text(_TOOLS_PAGE.replace("<p>Cart</p>", "<p>My cart</p>"), encoding="utf-8")
                 self.first.opened_on(_InGit([page], []))
                 expect(self.first.changed_by_hand(page)).to(be_true)
+
+        # Card 31469da3fb10: every committed page was stamped, a page no tool ever drew among them.
+        with context("with a page no tool drew committed, carrying no mark"):
+            with it("should keep no stamp of it"):
+                page = self.root / "notes.html"
+                page.write_text("<!doctype html>\n<html><body><p>Notes</p></body></html>\n", encoding="utf-8")
+                self.first.opened_on(_InGit([page], []))
+                expect(self.first.kept()).not_to(have_key(page.resolve()))
 
         with context("the checkout not made yet, as a new ticket's worktree"):
             with it("should stamp its drawings once one is asked for"):
