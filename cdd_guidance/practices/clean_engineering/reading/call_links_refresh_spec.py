@@ -192,6 +192,27 @@ with description("the calls a refresh links after a member another file calls is
         expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
 
 
+# Seed: a store whose items are a basket, then a crate, and a function that calls first on what items returns.
+_BASKET = "class Basket:\n    def first(self) -> int:\n        return 1\n"
+_CRATE = "class Crate:\n    def first(self) -> int:\n        return 2\n"
+_STORE_OF = "from shop.{0} import {1}\n\n\nclass Store:\n    def items(self) -> {1}:\n        return {1}()\n"
+_USE = "from shop.store import Store\n\n\ndef use():\n    return Store().items().first()\n"
+_STORE_SHOP = {"shop/basket.py": _BASKET, "shop/crate.py": _CRATE, "shop/use.py": _USE}
+
+with description("the calls a refresh links after a member another file calls changes the class it returns"):
+    with before.all:
+        self.fixture = practice_from_files({**_STORE_SHOP, "shop/store.py": _STORE_OF.format("basket", "Basket")})
+        (self.fixture.root / "shop/store.py").write_text(_STORE_OF.format("crate", "Crate"), encoding="utf-8")
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/store.py")])
+        self.fresh = practice_from_files({**_STORE_SHOP, "shop/store.py": _STORE_OF.format("crate", "Crate")})
+
+    with it("should link again the file whose call is chained after it"):
+        expect(self.fixture.practice.reading.relinked_files.files).to(contain("shop/use.py"))
+
+    with it("should leave the calls a fresh build of the files leaves, the chained call on the class it returns now"):
+        expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+
+
 with description("the edges into a class a refresh reads again under the same identity"):
     with before.all:
         self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/till.py": _TILL})

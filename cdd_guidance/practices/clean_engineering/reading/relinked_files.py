@@ -4,7 +4,8 @@ file whose text names a class or a module function the files read again declare 
 imports or its folder lead to one of those files; and each file whose code looks a member up on a class related to one that now declares a
 member name a different number of times than before, related as the class itself, a class it extends or satisfies at
 any depth, or a class extending or satisfying one of those, since a lookup there may find that member now, or another
-one now that one is gone.
+one now that one is gone; and each file whose code calls a member read again that returns or holds another type than
+before, since a call chained after it reaches another class's member now (card f879a1cd4b1a).
 
 A file's code joins a member it looks up and reaches by an edge (``invokes``), and keeps each lookup that reached no
 member, as the class and the name it asked (``looked_up_unreached``), so the files a new member of a class can change
@@ -64,6 +65,11 @@ def own_fact(node: "Node", key: str) -> object:
     return node.get_fact(key) if node.has_fact(key) else None
 
 
+def member_type(member: "Node") -> str:
+    """The type member, an operation or a property, returns or holds, as its code writes it; empty when it writes none."""
+    return str(own_fact(member, "return_type" if member.type == "Operation" else "value_type") or "")
+
+
 class RelinkedFiles:
     """The files a read links, worked out once for the read, and the reads of the same graph before it back to the
     last whole read (``since``), so a reader that did not read beside each refresh, as the TDD overlay reads only beside
@@ -105,7 +111,7 @@ class RelinkedFiles:
         held = in_graph.files_read(*_LINKED_TYPES) - {"", None}
         text_of = reading.code_index.answers.text_of
         naming = {file for file in held - files if declared.are_named_in(file, text_of(file))} if declared.names_found_by_word else set()
-        looking_up = declared.files_looking_up() & held
+        looking_up = (declared.files_looking_up() | declared.files_calling_retyped()) & held
         past_read = [node for node in added if node.source.file and node.source.file not in files]
         self._added_past_read = {id(node) for node in past_read}
         self._past_read = (loading.unlinked_files & held) | looking_up | naming | {node.source.file for node in past_read}
@@ -226,6 +232,8 @@ class ChangedDeclarations:
         self._owners: dict[str, set[str]] = {}
         self._related: "tuple[set[str], dict[int, Node]] | None" = None
         self.names_found_by_word: set[str] = set()
+        # The members the read read, whose type may have changed (``files_calling_retyped``).
+        self._read_members = [node for node in read_now if node.type in _MEMBER_TYPES]
         now = [(node.type, node.name, node.get_fact("owner")) for node in read_now if node.type in _LINKED_TYPES and node.name in changed]
         before = [held for held in forgotten if held[0] in _LINKED_TYPES and held[1] in changed]
         for kind, name, owner in [*now, *before]:
@@ -336,6 +344,19 @@ class ChangedDeclarations:
             holder = self._index.class_declaring(member)
             if holder is not None and self._index.is_protocol(holder):
                 found.add(holder.name)
+        return found
+
+    def files_calling_retyped(self) -> set[str]:
+        """The files whose code calls a member the read read again that returns or holds another type than before
+        (``GraphReading.types_before_refresh``): a call chained after it reaches the other class's member now, though the
+        file names nothing the read declares a different number of times and keeps its edge to the member read again
+        under its identity (card f879a1cd4b1a)."""
+        before = self._reading.types_before_refresh()
+        edges = self._reading.in_graph.edge_index
+        found: set[str] = set()
+        for member in self._read_members:
+            if member.node_id in before and before[member.node_id] != member_type(member):
+                found.update(edge.parent.source.file for edge in edges.reaching(member) if edge.kind == _INVOKES and edge.parent.source.file)
         return found
 
 

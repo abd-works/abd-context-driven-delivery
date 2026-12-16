@@ -56,7 +56,7 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments, is_drawing
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles, member_type
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers, ModuleDeclarations
@@ -147,6 +147,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         # What each member of the files the refresh under way reads again called before it dropped them, with the scope
         # of that refresh (``refresh_begins``).
         self._calls_before: tuple[object, dict[str, set[str]]] | None = None
+        # The class each member of those files returned or held before the refresh dropped them, by the member's identity,
+        # with the scope of that refresh (``refresh_begins``).
+        self._types_before: tuple[object, dict[str, str]] | None = None
         # The files the last read links, worked out once for its linking passes.
         self.relinked_files: RelinkedFiles | None = None
         # The attributes each class's own body assigns, by the class's id with the class and the text they were read
@@ -171,17 +174,15 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         drops them: a member read again that calls what it called before drives what it drove, so the specs reaching
         code through it need not be linked again (``CallLinks.link``). What an earlier refresh found changed
         (``calls_changed``) is let go of, unless a practice still owes the links it made: kept, each story opened after
-        a folder of code had BDD link again every spec the graph held."""
+        a folder of code had BDD link again every spec the graph held. Note too the type each returned or held
+        (``types_before_refresh``)."""
         if not self.graph.build.links_owed.owed:
             self.calls_changed = None
         read_from = self.in_graph.loading.from_root(files)
         edges = self.in_graph.edge_index
-        calls = {
-            node.node_id: {edge.child.node_id for edge in edges.from_parent("invokes", node)}
-            for node in self.in_graph.naming_lines_where(read_from.__contains__)
-            if node.type in ("Operation", "Property") and node.source.file in read_from
-        }
-        self._calls_before = (self.graph.scope, calls)
+        members = [node for node in self.in_graph.naming_lines_where(read_from.__contains__) if node.type in ("Operation", "Property") and node.source.file in read_from]
+        self._calls_before = (self.graph.scope, {node.node_id: {edge.child.node_id for edge in edges.from_parent("invokes", node)} for node in members})
+        self._types_before = (self.graph.scope, {node.node_id: member_type(node) for node in members})
 
     def calls_before_refresh(self) -> dict[str, set[str]]:
         """What each member the refresh under way reads again called before it, by the member's identity; none on any
@@ -194,6 +195,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         next record reads (``KeptOperations.settle``), so the nodes the refresh replaced are freed now (card
         8ec20655334b)."""
         self._calls_before = None
+        self._types_before = None
         for kept in self.kept_operations.values():
             kept.settle(self.in_graph)
 
@@ -671,6 +673,13 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             if (not self.test_code.is_test_code(node.source.file) and node.get_fact(PRODUCTION_FACT, True)):
                 continue
             node.merge_fact(EXEMPT_FACT, list(fields))
+
+    def types_before_refresh(self) -> dict[str, str]:
+        """The type each member the refresh under way reads again returned or held before it, as its code wrote it, by the
+        member's identity (``member_type``); none on any other read. A call chained after a member whose type changed
+        reaches another class's member now (*ChangedDeclarations* ``files_calling_retyped``)."""
+        held = self._types_before
+        return held[1] if held is not None and held[0] is self.graph.scope else {}
 
 
 class CodeIndex:

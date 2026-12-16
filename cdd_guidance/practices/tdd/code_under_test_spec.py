@@ -4,7 +4,7 @@ test reaches it, as a fresh read finds it, without working it out again over eve
 that changed what a test reaches works it out again (card 2f5349326f11)."""
 
 from expects import equal, expect
-from mamba import _it, before, context, description, it
+from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices and TDD with the practice catalogue
 from cdd_guidance.practices.bdd.bdd import Bdd
@@ -227,13 +227,12 @@ with description("what test functions reach in the code under test, through a re
         with it("should hold whether a test reaches each operation as a fresh read does"):
             expect(self.refreshed.reached).to(equal(self.refreshed.fresh))
 
-    # Clean Engineering keeps the call a chained call made before the member before it changed its return type, in a
-    # test function as in production code, so a fresh read reaches Crate.first and the refresh Basket.first: reported to
-    # the lead as Clean Engineering's relinking (relinked_files.py), whose card makes this example run.
+    # Clean Engineering links again the files calling a member whose return type changed, in a test function as in
+    # production code, so the refresh reaches Crate.first as a fresh read does (card f879a1cd4b1a).
     with context("that changes the return type of a member under a test function's chained call"):
         with before.all:
             shop = {"shop/basket.py": _BASKET, "shop/crate.py": _CRATE, "shop/store.py": _STORE_BASKET, "tests/store_spec.py": _STORE_TEST}
             self.refreshed = _Refreshed({"shop/store.py": _STORE_CRATE}, shop=shop)
 
-        with _it("should hold whether a test reaches each operation as a fresh read does"):
+        with it("should hold whether a test reaches each operation as a fresh read does"):
             expect(self.refreshed.reached).to(equal(self.refreshed.fresh))
