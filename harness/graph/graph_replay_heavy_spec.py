@@ -1,7 +1,8 @@
 """A graph replaying its change log as it loads, inside the chat's call that loaded it, on a throwaway project whose
 story map draws in drawio: a drawing changed by hand after the load read it is not read again in that call, since on a
 large project reading a story map's drawing again reads every story for minutes and the call never answers
-meanwhile (the epic.new_story that hung on 2026-12-09). The hand edit is told and the change waits for graph.synch."""
+meanwhile (the epic.new_story that hung on 2026-12-09). The change is drawn onto the drawing with what the person
+changed put back onto it (*DrawingMerge*, card 8821c7a75dd6), so nothing waits for graph.synch."""
 
 import json
 import sys
@@ -125,5 +126,5 @@ with description("a graph replaying its change log as a chat's call loads it, on
     with it("should keep the hand edit in the drawing"):
         expect((self.project.root / _DRAWING).read_text(encoding="utf-8")).to(contain("drawn by hand"))
 
-    with it("should keep the change waiting for the drawing, for graph.synch"):
-        expect(self.project.drawio_behind).to(equal(1))
+    with it("should draw the change onto the drawing, the hand edit kept"):
+        expect(self.project.drawio_behind).to(equal(0))
