@@ -95,6 +95,25 @@ describe('The Knowledge Graph tree, an epic dragged over another', () => {
     });
   });
 
+  // From the review of card 85ef451324b4: the tree is drawn again on every answer from the server, each entry under a
+  // new object, and the dragged entry drawn again so has not left the tree.
+  describe('then the tree drawn again with every entry under a new object, the dragged one included', () => {
+    it('should keep the cue where it was', () => {
+      const drawn = shown();
+      dragged('dragOver', rowOf('Three'), 0.1);
+      drawn.rerender(tree(['One', 'Two', 'Three']));
+      expect(cues()).toEqual({ One: '', Two: '', Three: 'is-drop-before' });
+    });
+
+    it('should go on with the drag over the next entry', () => {
+      const drawn = shown();
+      dragged('dragOver', rowOf('Three'), 0.1);
+      drawn.rerender(tree(['One', 'Two', 'Three']));
+      dragged('dragOver', rowOf('Two'), 0.5);
+      expect(cues()).toEqual({ One: '', Two: 'is-drop-over', Three: '' });
+    });
+  });
+
   describe('then the drag ends without a drop, as Escape or a drop outside the tree ends it', () => {
     it('should draw no cue on any entry', () => {
       shown();
