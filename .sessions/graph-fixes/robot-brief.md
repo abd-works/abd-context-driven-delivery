@@ -54,6 +54,14 @@ From the person on 2026-12-15: the cards of this run need no human review. Put n
 
 From the person, 2026-12-16: a card the person marks URGENT FIX is fixed at once, ahead of every other card, without spoiling work in progress.
 
+- The person, 2026-12-16, later: "from now on a defect affecting node edits in KG are all URGENT". Every defect in making, renaming, moving or removing a node in the Knowledge Graph app is an urgent fix by this rule, whether or not the person names it so, and is fixed once in the common Knowledge Graph code so every practice's tree gets it.
+
 - The lead starts a robot on it straight away, beside the robots already working, and never stops a robot mid-card for it. The urgent robot touches only the files its fix needs, re-reads a shared file just before editing it, and commits only its own paths, so nobody's unfinished work is lost.
 - It is deployed as soon as it is done: the robot pushes, and the lead at once repins the dev lane (`python scripts/install.py --ide Claude --pin-runtime`), reopens any app the fix changed, and tells the person it is live. This is the one exception to "the lead restarts once for many", because the person is waiting on it.
 - Failing test first still holds, since a fix made in a hurry without one comes back.
+
+- The person, 2026-12-16: "bring it up after every build". After every install or repin, whether it worked or failed, the lead reopens the Graph app (`app.open` Graph), checks it answers with the panel, not a 404 or an empty page, and shows it in the browser pane, so the person never finds the panel down after a build. A failed install is reported to the person at once with its error, and the app is brought back on the last lane that worked.
+
+- The person, 2026-12-16: "stay consistent with branding guidelines and across interface". A count, badge, state or button that already has a look somewhere in the interface takes that same shared class, never a new style of its own: before styling one, find where the interface already shows it and reuse that class from the shared stylesheet and the brand tokens. A new look is a change to the brand, made once in the shared stylesheet for every pane, and only when a card asks for it.
+
+- The person, 2026-12-16: "leave speed issues for now - focus on functional". Until the person says otherwise, work only on what is broken or missing: a speed or memory card waits, a slow call is noted on the slow-calls card and not worked, and no robot spends time timing, profiling or moving examples between tiers for speed. A test file that fails only on its time budget is reported and left; a failing outcome is still fixed.
