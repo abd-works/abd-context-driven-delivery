@@ -33,7 +33,6 @@ from harness.guidance.practice_formats import FormatAdapter
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
 from cdd_guidance.practices.clean_engineering.model.card_calls import CardCalls
-from cdd_guidance.practices.clean_engineering.model.card_headings import CardHeadings
 from cdd_guidance.practices.clean_engineering.model.card_references import CardReferences
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
@@ -78,8 +77,6 @@ _HANDED_OVER = ("member_read", "member_taken_in", "member_handed_over")
 # The edits a class writes by rendering its card and its declaration through each format's adapter.
 # A class moved to another file, which writes every file it changes as it is made (*ClassMove*).
 _MOVE_TO = "move_to"
-# The edits, besides a rename, that give a card's heading other words.
-_HEADING_EDITS = ("set_stereotypes", "set_bases")
 _CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "edit_description", *_MEMBER_EDITS)
 
 
@@ -862,23 +859,7 @@ class OoadClass(OoadNode):
             return self.member_edits.handed_over(format, place, arguments, logged)
         if operation in _MEMBER_EDITS and Format(format).is_code:
             return self.member_edits.written_in_code(format, place, operation, arguments, logged)
-        if operation in _HEADING_EDITS and format == "markdown" and self.references.card is not None:
-            return self._heading_written(place, operation, arguments, logged)
         return super()._span_rendered(format, place, operation, arguments, logged)
-
-    def _heading_written(self, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool) -> bool:
-        """Write operation, which gives the heading of the card at place, or of its own when place is none, other words,
-        with each link of any document to the heading, which the graph reads again once every format has written the
-        edit."""
-        references = self.references
-        card = place or references.card
-        document = references.file_at(card.file)
-        was = references.document_lines(document)[card.line - 1]
-        if not super()._span_rendered("markdown", place, operation, arguments, logged):
-            return False
-        files = CardHeadings(references).led_to_again(document, card.line, was)
-        self._read_once_written(files)
-        return True
 
     def _bases_written_in_code(self, format: str, place: Location | None, arguments: dict[str, Any], logged: bool) -> bool:
         """Write the bases on the class's declaration in format's code, then import each base the code does not have

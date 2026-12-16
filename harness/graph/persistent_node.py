@@ -35,6 +35,7 @@ from harness.graph.practice_drawings import PracticeDrawings
 from harness.graph.removal_places import RemovalPlaces
 from harness.graph.held_still import HeldStill
 from harness.graph.removal_written import RemovalWritten
+from harness.graph.heading_links import HeadingLinks
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
 from harness.graph.links_to_moved import LinksToMoved, LinksToRenumbered
 from harness.graph.links_to_removed import LinksToRemoved
@@ -96,11 +97,13 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             said = {name: _said(value) for name, value in handed.items()}
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
             renumbered = _renumbering(node, edit.__name__, handed)
-            if edit.__name__ == _REMOVE:
-                return _with_links_to_removed_taken_out(node, (lambda: _with_links_led_on(renumbered, persisted)) if renumbered else persisted)
-            if edit.__name__ in _MOVES:
-                return _with_links_led_on(LinksToMoved(node), persisted)
-            return _with_links_led_on(renumbered, persisted) if renumbered else persisted()
+            # One edit in the change log with the links of markdown documents to each heading it rewords (*HeadingLinks*).
+            with edit_whole(node.persisted_on), HeadingLinks(node.persisted_on, node._source_root).led_on():
+                if edit.__name__ == _REMOVE:
+                    return _with_links_to_removed_taken_out(node, (lambda: _with_links_led_on(renumbered, persisted)) if renumbered else persisted)
+                if edit.__name__ in _MOVES:
+                    return _with_links_led_on(LinksToMoved(node), persisted)
+                return _with_links_led_on(renumbered, persisted) if renumbered else persisted()
 
     return logged
 

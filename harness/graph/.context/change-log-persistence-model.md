@@ -233,6 +233,10 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 ----
 + starts(): list[Node]
 
+## HeadingLinks
+
+*HeadingLinks* leads the links of markdown documents to a heading an edit gives other words: a link to `#late--job` leads nowhere once `## Late : Job` reads `## Late : Task`, whether the edit renames the node or only rewords its heading, as setting a class's bases does. `persisted` wraps every saved edit in it, inside one `edit_whole`: it notes what each file the edit writes held before and after (`FileTexts.noted`, as a reader, not an edit that puts files back), pairs the headings of each markdown file written by their place when the file keeps as many and a heading's words are gone (a move only reorders them), and leads each link of every markdown document of the project, in the same file too, to the new anchor, its words given the node's new name when they were its old name alone. In a file the edit wrote, a link to an anchor some heading still has may be one the edit led already, so it is left. Links in code files are code's to write, and a link the graph holds as an edge is led by its holder's relink (*LinksToMoved*) before this reads it. It took the place of Clean Engineering's own rewrite (`CardHeadings.followed`), so one markdown writer leads every practice's heading links (card a8a4d9d9dfb9).
+
 ## MovesTold
 
 *MovesTold* is who is told each rename or move of a node, by the practice's key and the path each node is at now: nobody on a graph alone; a session's graph tells its idea file, whose Story links the knowledge graph does not hold (`SessionGraph.moved`). It is told on every rename or move, whether or not a link the graph holds reaches the node.

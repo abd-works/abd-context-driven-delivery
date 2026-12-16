@@ -270,7 +270,7 @@ The names that type an object in a Python file: each parameter, field, local and
 
 ## CardHeadings
 
-The headings of a project's markdown documents and the links that lead to them: which card a link names, and each link that follows a heading an edit gives other words (card_headings.py).
+The headings of a project's markdown documents and the links that lead to them: which card a link names (card_headings.py). A link to a heading an edit gives other words is led to it by the markdown writer every edit is wrapped in (*HeadingLinks*, harness/graph/heading_links.py), not by Clean Engineering.
 
 ## CardCalls
 

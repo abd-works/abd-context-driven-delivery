@@ -9,7 +9,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Iterator
 
-from cdd_guidance.practices.clean_engineering.model.card_headings import Called, CardHeadings
+from cdd_guidance.practices.clean_engineering.model.card_headings import CardHeadings
 from cdd_guidance.practices.clean_engineering.model.source_facts import BodyFingerprint
 
 if TYPE_CHECKING:
@@ -65,13 +65,14 @@ class CardReferences:
         self.files_written: list[str] = []
 
     def renamed(self, new: str, are_written: bool = True) -> list[str]:
-        """Write new in each line that means the class, with what the graph holds of the card's class and its members,
-        and have each link of any document to a heading the rename gives other words lead to it still; answer each other
-        line whose card and code do not say which class it means, such as one no code declares yet, as
+        """Write new in each line that means the class, with what the graph holds of the card's class and its members;
+        answer each other line whose card and code do not say which class it means, such as one no code declares yet, as
         `desk/.context/desk-model.md line 6: + last: OrderLine`. When no card is written, each line that means the class
-        is answered with them."""
+        is answered with them. The links of markdown documents to a heading the rename gives other words are the
+        markdown writer's to lead (*HeadingLinks*), not this card's."""
         written: dict[Path, list[str]] = {}
-        reworded: dict[Path, dict[int, str]] = self._own_heading_named(new) if are_written else {}
+        if are_written:
+            self._own_heading_read_as_linked(new)
         left, cards = [], set()
         # The lines that mean another class, by document.
         self.others: dict[Path, set[int]] = {}
@@ -82,16 +83,10 @@ class CardReferences:
                 now = line.renamed(self._old, new, self._links_to_others(line))
                 lines[line.at - 1] = lines[line.at - 1].replace(line.text, now)
                 cards.add((line.document, line.heading))
-                if line.at == line.heading:
-                    reworded.setdefault(line.document, {})[line.at] = lines[line.at - 1]
             elif means is not False:
                 left.append(f"{self._references.relative(line.document)} line {line.at}: {line.text.strip()}")
             else:
                 self.others.setdefault(line.document, set()).add(line.at)
-        for document, lines in (self._headings.followed(reworded, written, Called(self._own_heading, self._old, new)) if reworded else {}).items():
-            # Read again first when another hand changed it, which leaves its links where they stand on their lines.
-            self._references.lines_now(document)
-            written[document] = lines
         for document, lines in written.items():
             self._references.texts.write(document, lines)
         for document, heading in cards:
@@ -105,17 +100,17 @@ class CardReferences:
         place = self._references.card
         return (self._references.file_at(place.file), place.line) if place is not None else None
 
-    def _own_heading_named(self, new: str) -> dict[Path, dict[int, str]]:
-        """The heading of the class's own card as its rename to new writes it, by its document and line."""
+    def _own_heading_read_as_linked(self, new: str) -> None:
+        """Read the heading of the class's own card as the links to it were written, by its old name, so a link of a
+        card line is known to lead to the class's own card whether the rename to new wrote the heading first or not."""
         place = self._references.card
         if place is None:
-            return {}
+            return
         document = self._references.file_at(place.file)
         text = self._references.document_lines(document)[place.line - 1]
         # A rename made on the card writes its heading first; one made by the code comes before it.
         names_new = _word(self._old).search(text.partition(":")[0]) is None
         self._headings.read_as(document, place.line, _word(new).sub(self._old, text, count=1) if names_new else text)
-        return {document: {place.line: text if names_new else _word(self._old).sub(new, text, count=1)}}
 
     def _lines(self) -> Iterator[CardLine]:
         """Each line of a card that names old as a class: its heading, after the class's own name, and each line under
