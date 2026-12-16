@@ -448,6 +448,82 @@ describe('an edit through the story map tools', () => {
   })
 })
 
+// The Story UI says Saving and Saved, or why an edit was not saved, through the shared sending every node view uses
+// (DrawnEdits), as the Knowledge Graph and the Node Editor say it.
+describe('the saying of an edit in the Story UI', () => {
+  const RENAMED = 'Trace Story Across Artifacts'
+
+  it('should say nothing before the first edit', () => {
+    expect(mapOf(CHECKOUT_FLOW).saving).toEqual({ state: 'idle' })
+  })
+
+  it('should say Saving while a rename saves', () => {
+    const server = savingUntilAnswered(CHECKOUT_FLOW)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+    void storyNamed(client, 'Trace Story Through Artifacts').rename(RENAMED)
+    expect(client.saving).toEqual({ state: 'saving' })
+  })
+
+  it('should say Saved once the rename answers', async () => {
+    const server = savingUntilAnswered(CHECKOUT_FLOW)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+    const renamed = storyNamed(client, 'Trace Story Through Artifacts').rename(RENAMED)
+    server.answerNow()
+    await renamed
+    expect(client.saving).toEqual({ state: 'saved' })
+  })
+
+  it('should tell the views holding the map that the rename was saved', async () => {
+    const server = savingUntilAnswered(CHECKOUT_FLOW)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+    const said: string[] = []
+    client.onChanged(() => said.push(client.saving.state))
+    const renamed = storyNamed(client, 'Trace Story Through Artifacts').rename(RENAMED)
+    server.answerNow()
+    await renamed
+    expect(said.at(-1)).toBe('saved')
+  })
+
+  it('should take a refused rename back', async () => {
+    const server = savingUntilAnswered(null)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+    const renamed = storyNamed(client, 'Trace Story Through Artifacts').rename(RENAMED)
+    server.answerNow()
+    await renamed
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
+  })
+
+  it('should say why a refused rename was not saved', async () => {
+    const server = savingUntilAnswered(null)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+    const renamed = storyNamed(client, 'Trace Story Through Artifacts').rename(RENAMED)
+    server.answerNow()
+    await renamed
+    expect(client.saving).toEqual({ state: 'failed', reason: `The server answered 500 to /story/${encodeURIComponent(FILE)}/${TRACE_STORY}/rename.` })
+  })
+
+  it('should show an added epic once after its add answers', async () => {
+    const WITH_EPIC: StoryMapData = { ...CHECKOUT_FLOW, epics: [...CHECKOUT_FLOW.epics, { ...node('ep-epic02', 'Trace Work', 'Epic'), stories: [], epics: [] }] }
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-epic': WITH_EPIC })), CHECKOUT_FLOW)
+    await client.addEpic('Trace Work')
+    expect(client.epicsOnPage.map(each => each.name)).toEqual(['Move Work Forward From Chat Bar', 'Trace Work'])
+  })
+
+  it('should say Saving while a new step saves, which draws nothing before its answer', () => {
+    const server = savingUntilAnswered(WITH_EXAMPLES)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), WITH_EXAMPLES)
+    void rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('given', 'the editor shows')
+    expect(client.saving).toEqual({ state: 'saving' })
+  })
+
+  it('should say Saving while a format is turned off', () => {
+    const server = savingUntilAnswered(CHECKOUT_FLOW.formats)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+    void client.chooseFormat('drawio', false)
+    expect(client.saving).toEqual({ state: 'saving' })
+  })
+})
+
 // Each format the fidelity offers shows one badge, coloured by where it stands against the session graph's change log;
 // clicking a format that is off, behind or failed activates it, which writes every change it is missing.
 describe("a story map's format badges", () => {
@@ -507,7 +583,7 @@ describe("a story map's format badges", () => {
     await screen.findAllByText('Move Work Forward From Chat Bar')
     fireEvent.click(within(screen.getByRole('group', { name: 'Formats saved' })).getByRole('button', { name: /^markdown/ }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'markdown' }).classList.contains('caught-up')).toBe(true))
-    expect(screen.getByText('saved')).toBeTruthy()
+    expect(screen.getByText('Saved')).toBeTruthy()
   })
 
   it('should turn off a format caught up when clicked', async () => {
@@ -1523,7 +1599,7 @@ describe('an epic dragged onto another epic on the page', () => {
         await answeringMovesInTurn([WAITS], [])
         dropVersionEpicOnFirst()
         await screen.findByText(/waits in the change log/)
-        expect(screen.queryByText('saved')).toBeNull()
+        expect(screen.queryByText('Saved')).toBeNull()
       })
 
       it('should offer no Retry', async () => {
@@ -2350,7 +2426,7 @@ describe('a sub-epic added at the head of its epic\'s row', () => {
 
   it('should show it saved once the move answers', async () => {
     await addedFirst([])
-    await waitFor(() => expect(screen.getByText(/^saved$/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/^Saved$/)).toBeTruthy())
   })
 })
 

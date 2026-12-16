@@ -78,6 +78,10 @@ export class StoryMapApi implements CddApi {
   // brings the map.
   catchingUp: string | null = null
 
+  // What the server said when it last refused a call, as the page shows it: the reason an edit the Story UI drew was
+  // not saved (StoryMapClient.edited).
+  refusal: string | null = null
+
   // A call refused while the server restarts is called again once it is back, as callingAgain says, before its
   // refusal is shown. A read answered that the map is catching up answers no map, and says so in catchingUp.
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
@@ -125,6 +129,7 @@ export class StoryMapApi implements CddApi {
   // The chat told of a refused call is told the call itself, its path and what it sent, so it can fix the cause and
   // make the same call again, which saves the edit the person made.
   private refused(message: string, path: string, body: Record<string, unknown> = {}): null {
+    this.refusal = message
     const context = `Calling ${path} with ${JSON.stringify(body)} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.`
     this.failed(message, context)
     return null

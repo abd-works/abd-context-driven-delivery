@@ -17,6 +17,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@cdd': resolved('../../../../.claude/language-adapters/typescript'),
+      // The shared sending every node view draws and says its edits with, and its Saving view (space/guidance_panel).
+      '@graph-shared': resolved('../../../../space/guidance_panel/app/shared/graph'),
       react: resolved('./node_modules/react'),
       '@monaco-editor/react': resolved('./node_modules/@monaco-editor/react'),
     },

@@ -6,6 +6,7 @@
 import React, { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
+import { SavingView } from '@graph-shared/SavingView';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
 import { StoryMapClient } from './story-map-client';
@@ -27,8 +28,6 @@ import {
 // The page reads its map again this often, so an edit the agent made through the tools shows without a reload, and a
 // page following the open session shows the ticket activated last.
 const READ_EVERY_MILLISECONDS = 2_000;
-
-type EditStatus = 'synced' | 'saving' | 'waiting' | 'error';
 
 // An edit a view makes: a call on a node, or on the map, that answers the map as its file now holds it.
 type Change = () => Answer;
@@ -105,21 +104,10 @@ async function savedOnTheMapShownAgain(client: StoryMapClient, change: Change, s
   return change();
 }
 
-// What the status says once an edit is answered: not saved when it was refused, saving while later edits still save,
-// waiting in the change log while a format active for the map failed to write, as its red badge shows, else saved.
-function statusAnswered(client: StoryMapClient, answered: StoryMapClient | null): EditStatus {
-  if (!answered) return 'error';
-  if (client.isSavingAny) return 'saving';
-  return answered.formatStates.some(state => state.active && state.failure) ? 'waiting' : 'synced';
-}
-
 // An edit answers the map as the session's knowledge graph holds it once the edit is made; one that fails leaves the map
-// as it was and says why. An edit a format active for the map could not write, as on a file changed by hand, waits in
-// the change log: Python tells the chat and answers the map with that format's badge red, so the status says the edit
-// waits there, never that it is saved, and nothing is asked here. Every other refused edit is kept with its failure,
-// whose Retry shows the map again and repeats it.
+// as it was and says why, as the map's shared sending says Saving, Saved or why it was not saved (StoryMapClient.saving).
+// Every refused edit is kept with its failure, whose Retry shows the map again and repeats it.
 function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls) {
-  const [status, setStatus] = useState<EditStatus>('synced');
   const [refused, setRefused] = useState<{ change: Change; failure: string } | null>(null);
   // A refused save has shown its failure already; the edit is kept with it for its Retry.
   const keptWithItsFailure = useCallback((change: Change) => {
@@ -130,14 +118,11 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
     if (!client) return false;
     const { failures, editing } = calls;
     editing.current = true;
-    setStatus('saving');
     try {
       const answered = await savedOnTheMapShownAgain(client, change, showFirst);
-      setStatus(statusAnswered(client, answered));
       if (!answered) keptWithItsFailure(change);
       return !!answered;
     } catch (thrown) {
-      setStatus('error');
       failures.failWith(thrown, 'An edit in the Story UI');
       keptWithItsFailure(change);
       return false;
@@ -156,7 +141,7 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
   const retryOf = (failure: string | null) => (refused && refused.failure === failure ? () => repeat(refused.change) : null);
   // A save refused only because the server was away is saved again by itself once the server answers again.
   const repeatOnceServerAnswers = refused && isServerAway(refused.failure) ? () => void repeat(refused.change) : null;
-  return { status, edit, retryOf, repeatOnceServerAnswers };
+  return { edit, retryOf, repeatOnceServerAnswers };
 }
 
 // The story map a page shows: the file its link names, else the story map of the session open in the project. Every
@@ -176,7 +161,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
   }, [failures]);
   const { api } = calls;
   const { client, failedRead, catchingUp, readAgain } = useStoryMapReading(file, calls);
-  const { status, edit, retryOf, repeatOnceServerAnswers } = useStoryMapEdit(client, calls);
+  const { edit, retryOf, repeatOnceServerAnswers } = useStoryMapEdit(client, calls);
   useEffect(() => { serverAnswered.current = repeatOnceServerAnswers ?? (() => {}); });
   // Every failure shown has a Retry: a refused edit saves again, a failed read reads again.
   const retry = retryOf(failure) ?? (failure !== null && failure === failedRead ? readAgain : null);
@@ -192,7 +177,7 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
   // The page sends the failure it shows to the chat chosen for messages again from the failure band.
   const sendToChat = () => void failures.sendShownToChat();
 
-  return { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure: () => failures.dismiss() };
+  return { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure: () => failures.dismiss() };
 }
 
 // Which nodes the person has opened, by id.
@@ -2278,7 +2263,7 @@ function FormatBadgesView({ map, edit }: { map: StoryMapClient; edit: (change: C
         const caughtUp = state.active && !state.behind && !state.failure;
         return (
           <button key={state.format} type="button" className={`format-badge ${formatStanding(state)}`} aria-pressed={state.active}
-            title={formatSaid(state)} onClick={() => void edit(() => (caughtUp ? map.chooseFormat(state.format, false) : map.activateFormat(state.format)))}>
+            title={formatSaid(state)} onClick={() => void edit(() => (caughtUp ? map.chooseFormat(state.format, false) : map.writeFormat(state.format)))}>
             {state.format}{state.behind > 0 && <span className="format-behind">{state.behind}</span>}
           </button>
         );
@@ -2344,7 +2329,7 @@ function useCanvasPanning() {
 }
 
 export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewProps) {
-  const { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure } = useStoryMapPage(file, failures);
+  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure } = useStoryMapPage(file, failures);
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const [theme, setTheme] = useState<ColorMode>(themeOnOpen);
   const panning = useCanvasPanning();
@@ -2365,7 +2350,7 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
           <div className="loading"><span className="status-dot pending" />Loading story map…</div>
         </>;
   }
-  return <StoryMapCanvasView client={client} failure={failure} fix={fix} status={status} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
+  return <StoryMapCanvasView client={client} failure={failure} fix={fix} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} catchingUp={catchingUp} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
 }
 
 type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandNode' | 'collapseNode' | 'expandDescendants' | 'collapseAll'> & {
@@ -2432,19 +2417,20 @@ function CatchingUpView({ said }: { said: string }) {
   return <div className="catching-up" role="status" aria-label="The story map is catching up"><span className="status-dot pending" />{said}</div>;
 }
 
-function SaveStatusView({ status }: { status: EditStatus }) {
+// What the page says of the edits sent, as every node view says it (SavingView), except that an edit a format active
+// for the map could not write, as on a file changed by hand, waits in the change log: Python tells the chat and answers
+// the map with that format's badge red, so the page says the edit waits there, never that it is saved.
+function MapSavingView({ map }: { map: StoryMapClient }) {
+  const waits = map.saving.state === 'saved' && map.formatStates.some(state => state.active && state.failure);
   return (
     <div className="status-rail">
-      {status === 'synced' && <span><span className="status-dot" />saved</span>}
-      {status === 'saving' && <span><span className="status-dot pending" />saving…</span>}
-      {status === 'waiting' && <span><span className="status-dot pending" />waits in the change log: click its format's badge to write it</span>}
-      {status === 'error' && <span><span className="status-dot error" />not saved</span>}
+      {waits ? <p className="edit-saving is-saving" role="status" data-testid="edit-saving">waits in the change log: click its format's badge to write it</p> : <SavingView saving={map.saving} />}
     </div>
   );
 }
 
 function StoryMapCanvasView(props: StoryMapCanvasProps) {
-  const { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
+  const { client, failure, fix, edit, retry, sendToChat, sentToChat, showInChat, catchingUp, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
   const map = useStoryMap(client);
   // The epics are made once from each answer the map holds; reading them again draws the same nodes.
   const epics = map.epicsShown(props.scoped);
@@ -2453,7 +2439,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
   useUnfoldWhereNodesLand(map.epicsShown(false), folds);
   // A save that runs long shows what the server is doing in the message area.
-  const saveShown = useWaitShown(status === 'saving');
+  const saveShown = useWaitShown(map.saving.state === 'saving');
   const scenariosFiles = useMemo(() => new ScenariosFilesOpened(map.api), [map.api]);
 
   return (
@@ -2468,7 +2454,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
           <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={showInChat} folds={folds} />
         </ScenariosFilesContext.Provider>
       </div>
-      <SaveStatusView status={status} />
+      <MapSavingView map={map} />
     </main>
   );
 }

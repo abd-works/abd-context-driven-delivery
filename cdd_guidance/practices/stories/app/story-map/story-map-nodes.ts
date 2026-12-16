@@ -10,6 +10,7 @@ import { ScenarioClientGenerated, type ScenarioData } from '@cdd/practices/stori
 import { StepClientGenerated, type StepData } from '@cdd/practices/stories/model/step'
 import { StoryClientGenerated, type StoryData } from '@cdd/practices/stories/model/story'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
+import { DRAWS_NOTHING } from '@graph-shared/drawn-edits'
 
 import type { StoryMapClient } from './story-map-client'
 import { changed, delivered, described, movedAfter, movedBefore, movedUnder, removed, renamed, type ShownEdit } from './story-map-shown-edits'
@@ -427,7 +428,7 @@ export class ScenarioOnPage extends StoryNodeOnPage {
   newStep(keyword: StepKeyword, text: string): Answer {
     const last = this.steps.at(-1)
     if ((keyword === 'and' || keyword === 'but') && last) return last.continueWith(keyword, text)
-    return this.map.answerTo(this.tools().newStep(keyword === 'and' || keyword === 'but' ? 'given' : keyword, text))
+    return this.map.edited(this.id, DRAWS_NOTHING, () => this.map.answerTo(this.tools().newStep(keyword === 'and' || keyword === 'but' ? 'given' : keyword, text)))
   }
 
   // The scenario's steps in the order a drag left them.
@@ -465,7 +466,7 @@ export class StepOnPage extends StoryNodeOnPage {
 
   // An And or But line chained onto this step, after the ones chained onto it already.
   continueWith(keyword: 'and' | 'but', text: string): Answer {
-    return this.map.answerTo(this.tools().newContinuation(keyword, text))
+    return this.map.edited(this.id, DRAWS_NOTHING, () => this.map.answerTo(this.tools().newContinuation(keyword, text)))
   }
 
   // The And and But steps chained onto this step in the order a drag left them.

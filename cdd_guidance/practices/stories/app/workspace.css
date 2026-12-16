@@ -909,6 +909,10 @@ body {
 }
 
 .status-rail span { display: flex; align-items: center; gap: var(--space-2xs); }
+/* What the page says of the edits sent, drawn by the shared SavingView every node view uses: muted as the Knowledge
+   Graph's, red when an edit was not saved. */
+.status-rail .edit-saving { margin: 0; }
+.status-rail .edit-saving.is-failed { color: var(--error); }
 
 .status-dot {
   width: 6px;

@@ -3,23 +3,32 @@ import { EpicClientGenerated } from '@cdd/practices/stories/model/epic'
 import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
+import { DRAWS_NOTHING, DrawnEdits, type Saving } from '@graph-shared/drawn-edits'
+
+import { StoryMapApi } from './story-map-api'
 import { BEING_NAMED, EpicOnPage, IncrementOnPage, addedBefore, addedIn, shownAdding, type Adding, type Answer, type StoryNodeOnPage, type StoryOnPage } from './story-map-nodes'
 import { added as addedTo, delivered, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
+
+// An edit the server refused: its drawing is taken back and the page says why it was not saved.
+class NotSaved extends Error {}
 
 // The story map the Story UI shows: the one the Python story model holds in its file, which every edit changes through
 // that node's own tool and answers again. The map holds its nodes, made once from each answer, each knowing its kind
 // and its own edits (story-map-nodes.ts); what only the page knows is here: the part of the map a ticket's scope shows,
 // and how a drag the views report as a new order becomes one move before a sibling.
 export class StoryMapClient extends StoryMapClientGenerated {
-  private made: { state: StoryMapData; epics: EpicOnPage[]; increments: IncrementOnPage[] } | null = null
-  // Each edit made on the page whose save has not answered yet, in the order made: the page draws the map last answered
-  // with each of them made on it, so an edit shows the moment it is made and stays shown whatever the page reads
-  // meanwhile (story-map-shown-edits.ts).
-  private readonly shownEdits: ShownEdit[] = []
+  private made: { shown: StoryMapData; beingNamed: ShownEdit | null; epics: EpicOnPage[]; increments: IncrementOnPage[] } | null = null
+  // The map last answered with each edit made on the page that no answer holds yet, drawn on it, and what the page says
+  // of the edits sent: the shared sending every node view draws and says its edits with (DrawnEdits), made on the first
+  // edit, so an edit shows the moment it is made and stays shown whatever the page reads meanwhile.
+  private drawn: DrawnEdits<StoryMapData> | null = null
+  private drawnMap: StoryMapData | null = null
+  // The map last answered or read since the shared sending was made, which drawnOn gives the base to keep.
+  private answered: StoryMapData | null = null
   // The path of the node each edit still saving was made on, once for each such edit.
-  private readonly saving: string[] = []
+  private readonly savingPaths: string[] = []
   // The saves sent so far, one after another: an edit made while others still save goes to the server once they have
   // answered, in the order made, so each is made on the file as the one before it left it and none is refused for
   // meeting another's change.
@@ -39,34 +48,72 @@ export class StoryMapClient extends StoryMapClientGenerated {
 
   // Whether an edit's save on the node at path is still running.
   isSaving(path: string): boolean {
-    return this.saving.includes(path)
+    return this.savingPaths.includes(path)
   }
 
   // Whether any edit made on the page is still waiting to save or saving.
   get isSavingAny(): boolean {
-    return this.saving.length > 0
+    return this.savingPaths.length > 0
   }
 
-  // The one way every edit on the page is made, whatever its node and kind: shown made on the map the page draws at
-  // once, kept shown while save waits for the edits made before it and runs, then dropped once save answers, since the map it answers holds the edit; a
-  // refused save answers null and the page shows the map as it was, its failure shown by the page (useStoryMapEdit).
-  // settled is told the answer before the edit is dropped.
+  // What the page says of the edits sent: nothing before the first, Saving while one is unanswered, Saved once every
+  // one is, or why the last was not saved.
+  get saving(): Saving {
+    return this.drawn?.saving ?? { state: 'idle' }
+  }
+
+  // The one way every edit on the page is made, whatever its node and kind, through the shared sending: shown made on
+  // the map the page draws at once, kept shown while save waits for the edits made before it and runs, and drawn as
+  // nothing once save answers, since the map it answers holds the edit and an added node would otherwise show twice. A
+  // refused save answers null: its drawing is taken back, the page says why it was not saved, and the failure is shown
+  // by the page (useStoryMapEdit). settled is told the answer before the map answered is drawn.
   async edited(path: string, shown: ShownEdit, save: () => Answer, settled: (answered: StoryMapClient | null) => void = () => {}): Answer {
-    this.shownEdits.push(shown)
-    this.saving.push(path)
-    this.made = null
-    let answered: StoryMapClient | null = null
+    this.savingPaths.push(path)
     const sent = this.sending.then(save)
     this.sending = sent.catch(() => null)
     try {
+      return await this.drawnEdits.sent(map => shown(map, this.saved), () => this.settledOn(path, sent, settled), () => DRAWS_NOTHING)
+    } catch (failure) {
+      if (failure instanceof NotSaved) return null
+      throw failure
+    }
+  }
+
+  // The answer of the save of the edit made on the node at path, told to settled, the node no longer saving when the
+  // shared sending draws the answer; a refusal is thrown as NotSaved with the reason the server gave.
+  private async settledOn(path: string, sent: Answer, settled: (answered: StoryMapClient | null) => void): Promise<StoryMapClient> {
+    let answered: StoryMapClient | null = null
+    try {
       answered = await sent
-      return answered
     } finally {
       settled(answered)
-      this.shownEdits.splice(this.shownEdits.indexOf(shown), 1)
-      this.saving.splice(this.saving.indexOf(path), 1)
+      this.savingPaths.splice(this.savingPaths.indexOf(path), 1)
       this.made = null
     }
+    if (!answered) throw new NotSaved((this.api instanceof StoryMapApi && this.api.refusal) || 'The server refused the edit.')
+    return answered
+  }
+
+  // The shared sending, made on the first edit over the map shown then.
+  private get drawnEdits(): DrawnEdits<StoryMapData> {
+    this.drawn ??= new DrawnEdits<StoryMapData>(this.toJSON(), shown => this.drawnOn(shown))
+    return this.drawn
+  }
+
+  // The map with every edit drawn on it, as the shared sending gives it: the views holding the map draw it again. Told
+  // through the base's changed, with the map as last answered, so taking it on never sends it round again.
+  private drawnOn(shown: StoryMapData): void {
+    this.drawnMap = shown
+    this.made = null
+    super.changed(this.answered ?? this.toJSON())
+  }
+
+  // A map answered or read, taken on: the edits no answer holds yet are drawn on it, and the views told once.
+  protected override changed(state: StoryMapData): this {
+    if (!this.drawn) return super.changed(state)
+    this.answered = state
+    this.drawn.read(state, this.drawn.reading())
+    return this
   }
 
   // The path a node is shown with now: the one its file gave it, for a node the page showed as being added.
@@ -211,19 +258,25 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // The nodes of the map the page draws: the map last answered with every edit still saving made on it, made again
   // once another answer arrives or an edit is made or answered.
   private nodes(): { epics: EpicOnPage[]; increments: IncrementOnPage[] } {
-    const state = this.toJSON()
-    if (this.made?.state !== state) {
-      const edits = this.beingNamed ? [...this.shownEdits, this.beingNamed.shown] : this.shownEdits
-      const shown = edits.reduce((map, edit) => edit(map, this.saved), state)
-      this.made = { state, epics: shown.epics.map(epic => EpicOnPage.of(this, epic)), increments: shown.increments.map(increment => new IncrementOnPage(this, increment)) }
+    const drawn = this.drawnMap ?? this.toJSON()
+    const beingNamed = this.beingNamed?.shown ?? null
+    if (this.made?.shown !== drawn || this.made.beingNamed !== beingNamed) {
+      const shown = beingNamed ? beingNamed(drawn, this.saved) : drawn
+      this.made = { shown: drawn, beingNamed, epics: shown.epics.map(epic => EpicOnPage.of(this, epic)), increments: shown.increments.map(increment => new IncrementOnPage(this, increment)) }
     }
     return this.made
   }
 
   // A format turned on or off here is the session's choice for the fidelity, the one the chat bar's chips show, and the
   // next edit renders to it.
-  async chooseFormat(format: string, isChosen: boolean): Promise<this | null> {
+  chooseFormat(format: string, isChosen: boolean): Answer {
     const formats = new FidelitySessionOutputClientGenerated(this.api, this.formats)
-    return (await formats.chooseFormat(format, isChosen)) ? this.show() : null
+    return this.edited('', DRAWS_NOTHING, async () => ((await formats.chooseFormat(format, isChosen)) ? this.show() : null))
+  }
+
+  // A format that is off, behind or failed written: it writes every change it is missing, and the map answered says
+  // where it stands.
+  writeFormat(format: string): Answer {
+    return this.edited('', DRAWS_NOTHING, () => this.activateFormat(format))
   }
 }
