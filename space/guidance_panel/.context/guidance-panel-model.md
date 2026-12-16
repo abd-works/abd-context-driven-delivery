@@ -48,6 +48,15 @@ The *GuidancePage* is the page of the master app (`space/guidance_panel/app`), t
 	-> PanesView.render
 	-> RightPanelView.render
 
+## PageApi
+
+The page's one way to its server: every call names the checkout the page is open on; a read with no answer, or one the cdd server cut off by restarting, is sent again through the few seconds a restart takes; and once a newer build of the server answers, the page is told once that it must be reloaded.
+
+------
+----
++ onServerUpdated(listener: (notice: string) => void): () => void
++ post(path: string, body: Record<string, unknown>): Result
+
 ## GuidancePanel
 
 The *GuidancePanel* is the view model of the panel's pane. It is made with the generated client of each domain object at the top of the panel, handed in by the page, and keeps them while the page is open. It does no object's work: each operation belongs to the client of the object it changes.
