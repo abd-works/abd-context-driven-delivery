@@ -23,7 +23,9 @@ practice trees of the files listed, and the lines a selected node covers in each
 
 from __future__ import annotations
 
-from expects import be_empty, be_true, contain, equal, expect
+import time
+
+from expects import be_empty, contain, equal, expect
 from space.kanban.story_test import SharedStories
 from space.kanban.graph_view_examples import (
     STORY_MAP,
@@ -103,6 +105,15 @@ STORY_MAP_RULES = "stories/story_map"
 
 
 CODE_RULES = "clean_engineering/code"
+
+
+# A rule only the rules that compare files find: Ticket.activate, which no test proves, breaks it.
+CROSS_FILE_RULE = "operation-has-a-proving-test"
+
+
+# How long a file read with Cross-file on may take to open: under a second, as a file read on its own does, since
+# it reads the file and what is around it, never the whole working copy.
+OPENS_WITHIN_SECONDS = 1.0
 
 
 # A rule of the story map the panel lists with a switch of its own.
@@ -312,7 +323,7 @@ def _(s):
         expect(world.shown_on).to(equal(world.shown))
 
 
-@shared_stories.scenario("Toggle Rules And Violations", "Cross-file adds the rules only the whole working copy finds, and a file opens without waiting for them")
+@shared_stories.scenario("Toggle Rules And Violations", "Cross-file adds the rules that compare files, and a file opens with them at once")
 def _(s):
     @s.given("the guidance panel shows the Clean Engineering code's rules on and Cross-file off, so ticket code shows only the rules its own read finds")
     def _(world):
@@ -325,15 +336,19 @@ def _(s):
         world.selection = session_of(world).toggle_guidance(part="cross_file", name="")
         world.with_cross_file = broken_rules_of(world, TICKET_CODE, cross_file=True)
 
-    @s.then("ticket code shows, beside its own broken rules, those only the whole working copy finds, such as delete-unused-operations on Ticket.activate")
+    @s.then("ticket code shows, beside its own broken rules, those only the rules that compare files find, such as operation-has-a-proving-test on Ticket.activate")
     def _(world):
-        expect(world.data_of(world.selection)["is_cross_file"]).to(be_true)
-        expect(world.with_cross_file).to(contain(*world.own))
+        expect([world.data_of(world.selection)["is_cross_file"], world.with_cross_file]).to(equal([True, sorted({*world.own, CROSS_FILE_RULE})]))
 
-    @s.when("the Person opens board code while the working copy is still being read")
+    @s.when("the Person opens board code with Cross-file on")
     def _(world):
-        world.board = world.data_of(session_of(world).file(path=BOARD_CODE, rules=True, follows_selection=True))
+        started = time.perf_counter()
+        world.board = world.data_of(session_of(world).file(path=BOARD_CODE, rules=True, cross_file=True, follows_selection=True))
+        world.board_seconds = time.perf_counter() - started
+        world.board_own = broken_rules_of(world, BOARD_CODE)
 
-    @s.then("board code shows its text and its own broken rules at once, and the cross-file rules join them once the read ends")
+    @s.then("board code shows its text, its own broken rules and those the rules that compare files find in one read, under a second, without a read of the whole working copy, and says how many files those rules did not read")
     def _(world):
-        expect([world.board["text"], world.board["files_left"]]).to(equal([BOARD_TEXT, ""]))
+        shown = sorted({violation["violation"]["rule"] for violation in world.board["violations"]})
+        expect([world.board["text"], shown, world.board_seconds < OPENS_WITHIN_SECONDS]).to(equal([BOARD_TEXT, world.board_own, True]))
+        expect(world.board["files_left"]).to(contain("not read"))

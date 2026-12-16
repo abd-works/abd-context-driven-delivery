@@ -118,10 +118,10 @@ An agent, or a page that lists no session's files, reads a file without the file
 *When* the Person turns story-name-captures-system-mechanic on again  
 *Then* every pane shows it on ++Delete Ticket++ again
 
-#### Scenario: Cross-file adds the rules only the whole working copy finds, and a file opens without waiting for them
+#### Scenario: Cross-file adds the rules that compare files, and a file opens with them at once
 
 *Given* the guidance panel shows the Clean Engineering code's rules on and Cross-file off, so ++ticket code++ shows only the rules its own read finds  
 *When* the Person turns Cross-file on in the guidance panel  
-*Then* ++ticket code++ shows, beside its own broken rules, those only the whole working copy finds, such as delete-unused-operations on ++Ticket.activate++  
-*When* the Person opens ++board code++ while the working copy is still being read  
-*Then* ++board code++ shows its text and its own broken rules at once, and the cross-file rules join them once the read ends
+*Then* ++ticket code++ shows, beside its own broken rules, those only the rules that compare files find, such as operation-has-a-proving-test on ++Ticket.activate++  
+*When* the Person opens ++board code++ with Cross-file on  
+*Then* ++board code++ shows its text, its own broken rules and those the rules that compare files find in one read, under a second, without a read of the whole working copy, and says how many files those rules did not read
