@@ -1,0 +1,3 @@
+# session_spec example opens a whole graph: 106-133 ms
+
+Near miss (up to 33% over the 100 ms unit budget, 111 ms at HEAD before card dd89677e9b0e). space/session/session_spec.py "a practice / that a practice has been invoked / with a class written in its workpath / it should hold the class once another process first opens the session and opens the class's file" opens a whole graph and pays the first graph's ~230 ms of git rule-version reads (rules_code, 5d7979798) when it runs first. Move it to space/session/session_graph_heavy_spec.py, or call RULES_OF_PRACTICES.read_ahead() in a before.all. Keel left it because session_spec.py holds another chat's uncommitted examples.
