@@ -9,7 +9,8 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 from expects import contain, equal, expect, raise_error
 
 from guidance_page_project import CHECKOUT_FLOW, GuidancePageProject, formats_chosen, write_checkout_flow
-from space.session.practices.guidance_selection import GuidanceSelection, UnknownSelectionName
+from space.session.practices.guidance_selection import UnknownSelectionName
+from space.session.session_record import SessionRecord
 from story_test import and_, but_, given, scenario, story, then, when
 
 # Epic: Filter All UIs By Format
@@ -30,16 +31,24 @@ with story("Toggle Formats"):
             self.before = self.page.guidance()
             expect(formats_chosen(self.before)).to(equal(["markdown"]))
         with when("the Person presses the markdown chip on the chat bar while another chat presses the diagram chip on the same session"):
-            # the other chat's press is written after this press was sent and before it holds session.json
-            select = GuidanceSelection._select_while_held
+            # the other chat's press, served by another process, is written to session.json once this press has read the
+            # selection and is about to hold the file for its write: this press works out its chips from the file it
+            # holds, not from what it read before
+            update = SessionRecord.update
 
-            def after_the_other_chat(selection, choice, said):
-                GuidanceSelection._select_while_held = select
-                self.page.press("format", "diagram")
-                select(selection, choice, said)
+            def after_the_other_chat(record, change, said):
+                SessionRecord.update = update
+                record_file = self.page.repository / CHECKOUT_FLOW
+                written = json.loads(record_file.read_text(encoding="utf-8"))
+                written["guidance"] = {**written["guidance"], "version": written["guidance"]["version"] + 1, "chips": {"diagram": True, "markdown": True}}
+                record_file.write_text(json.dumps(written), encoding="utf-8")
+                update(record, change, said)
 
-            GuidanceSelection._select_while_held = after_the_other_chat
-            self.page.press("format", "markdown")
+            SessionRecord.update = after_the_other_chat
+            try:
+                self.page.press("format", "markdown")
+            finally:
+                SessionRecord.update = update
         with then("checkout-flow's format chips show diagram chosen and markdown not"):
             expect(formats_chosen(self.page.guidance())).to(equal(["diagram"]))
         with and_("the guidance selection's version is raised once for each press"):
