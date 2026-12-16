@@ -14,7 +14,7 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import noSessionLog, tool_subject
 from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.installation.files import command
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from harness.annotations.name import Name
 from harness.chat.chat import Chats
 from space.repo.repo import Repo
@@ -209,6 +209,7 @@ class Sessions:
         session.log.seed_first_loop()
         return session
 
+    @idempotent
     @mcp
     @command(name="current-session")
     @agent_tool
@@ -234,6 +235,7 @@ class Sessions:
         worktree holds only that ticket's work; the answer says so when it asked for another."""
         return self.opened.switch(name, workpath, create, call).instructions
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

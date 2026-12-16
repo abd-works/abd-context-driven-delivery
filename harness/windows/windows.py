@@ -18,7 +18,7 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import data_field, language_adapter
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import idempotent, mcp
 
 # A window that has not asked for two minutes is closed, such as a tab a person shut without its leave reaching the
 # hub; a browser slows the timers of a tab out of view to about one a minute, so a shorter wait would drop a window
@@ -209,6 +209,7 @@ class Windows:
             del self._messages[:-KEPT_MESSAGES]
             return self
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

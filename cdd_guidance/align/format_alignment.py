@@ -47,7 +47,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.markdown.format import Format
 from harness.whiteboard import Whiteboard
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from cdd_guidance.align.callout_alignment import CalloutAlignment
 from space.session.session_graph import DocumentGraph
 
@@ -553,6 +553,7 @@ class FormatAlignment:
     def session_file(self) -> str:
         return self._session.session_file_from_project
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool

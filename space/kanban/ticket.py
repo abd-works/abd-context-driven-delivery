@@ -18,7 +18,7 @@ from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.markdown.format import Format
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from space.kanban.board import (
     RequiredFidelity,
     BACKLOG_COLUMN,
@@ -798,6 +798,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
         """Return the rules broken on every fidelity of the ticket's stage left with violations, across its practices, each rule naming its fidelity, in the shape of fidelity_progress.report. path is the folder the reports sit in. A saved graph holds its whole practice's hits, so a rule two fidelities share is listed once. has_saved_graph is false when a report has no saved graph, so its rules are missing."""
         return self.work.violations
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -1593,6 +1594,7 @@ class FidelityProgress(Work):
         self._ticket.forget_reads()
         return FidelityProgress(self._required, self._logged, self._ticket).report()
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -1601,6 +1603,7 @@ class FidelityProgress(Work):
         latest = self.latest_report
         return latest.report() if latest is not None else Report()
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -1608,6 +1611,7 @@ class FidelityProgress(Work):
         """Return the overview, guidance, and rules of this fidelity, with its stage and its page on the forge."""
         return Help(self._practice, self._ticket.board.catalogued_practices.of(type(self._practice)), self._required)
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

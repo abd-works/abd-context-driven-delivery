@@ -13,7 +13,7 @@ import json
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool
 from harness.installation.data_class import data_field, language_adapter
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import idempotent, mcp
 
 # The slash command of space/session's debug_session skill, which the chat bar's Fix buttons start too
 # (harness/chat-ui/pane/hooks/shared/debug-command.ts): it captures what went wrong, then fixes it.
@@ -142,6 +142,7 @@ class Failure:
         self._kind = kind or FAILURE_KINDS.named("")
 
     @classmethod
+    @idempotent
     @mcp
     @agent_tool
     def describe(cls, failure: str, context: str, kind: str = "") -> Failure:

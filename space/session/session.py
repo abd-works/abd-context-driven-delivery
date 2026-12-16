@@ -96,6 +96,7 @@ class SessionFileTools:
 
     session_files: SessionFiles
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -105,6 +106,7 @@ class SessionFileTools:
         files = self.session_files
         return files.every_one_by(self.guidance.listing(self.guidance.fidelities_of_practices), files.in_roots())
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -135,6 +137,7 @@ class SessionFileTools:
         """Run the graph rules on path, a file just edited or a file or folder the Files app's file menu validates, named as read_file names it, with no explicit validate: Validate runs on that path alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it (for a folder, any file in it), saving a report and logging its validate line, so the chat bar's violation count follows the edit. Returns the file and the slug of each fidelity checked; none for a file no such fidelity declares, or one outside the session's roots. The chat bar calls it after each edit the agent makes. Once the session has areas, a file none of them holds is not checked after an edit; named_by_person says the person chose the path, as the file menu's Validate does, so it is checked wherever it lies."""
         return ChangedArtifact(self, path, call, named_by_person).check()
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -145,6 +148,7 @@ class SessionFileTools:
         reasons = (output.guidance.hand_edit_refusal(path) for output in self.own_practices.values())
         return next((reason for reason in reasons if reason), "")
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -170,6 +174,7 @@ class SessionGuidanceTools:
 
     guidance: GuidanceSelection
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -177,6 +182,7 @@ class SessionGuidanceTools:
         """Return the session's guidance selection: each stage and practice selected or not, the formats the selected stages' fidelities of the selected practices offer, each selected or not, those fidelities by slug, and the version every change raises. The chat bar's stage buttons, practice dots and format chips and the Files app's toggles all show it."""
         return self.guidance
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -240,6 +246,7 @@ class SessionFilterTools:
     session_files: SessionFiles
     session_graph: SessionGraph
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -271,6 +278,7 @@ class SessionFilterTools:
         """Take paths, node paths of practice, out of area, such as a story the work no longer touches or a node renamed or removed since; keep it in session.json and return every area."""
         return self.filter.remove(area, practice, paths)
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -281,6 +289,7 @@ class SessionFilterTools:
             self.session_graph.current(call)
         return self.filter.nodes
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -291,6 +300,7 @@ class SessionFilterTools:
         self.graph.reads.open_files_naming(text)
         return self.filter.matching(text)
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -322,6 +332,7 @@ class SessionLogTools:
         on the call; the ``--- N`` marker carries that chat's pointer."""
         return str(self.log.by(call.request.chat).next_loop().number)
 
+    @idempotent
     @mcp
     @command(name="read-loop")
     @agent_tool
@@ -421,6 +432,7 @@ class SessionDecisionTools:
         Read this before offering or writing a CDR."""
         return FORMAT_FILE.read_text(encoding="utf-8")
 
+    @idempotent
     @mcp
     @skill
     @agent_tool
@@ -907,6 +919,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         self.record.save()
         return self
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

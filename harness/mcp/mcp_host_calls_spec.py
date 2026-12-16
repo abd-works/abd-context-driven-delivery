@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import sys
@@ -28,7 +29,7 @@ from harness.mcp.cdd_home import CddHome
 from harness.mcp.front_door import CALLER_PORT_HEADER
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, VIEW_HEADER
 from harness.mcp.mcp_address import LONG_CALL_SECONDS, McpAddress
-from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ToolNotEnrolled
+from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ProjectToolsets, ToolNotEnrolled
 from harness.mcp.server_lanes import ServerLanes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -91,6 +92,45 @@ def _reads_of_lanes_and_git(calls: Callable[[], object]) -> dict[str, int]:
     with patch.object(Checkout, "commit", property(git_read)), patch.object(CddHome, "_runtime", record_read):
         calls()
     return reads
+
+
+class _PanelReads:
+    """The reads the Graph app's page sends again when they get no answer (READ_ROUTES in page-api.ts), and the tools its
+    server serves the page, each as the tool its route names: a route names its tool's toolset first and its operation
+    last, as the same verb runs from page to domain (``/session/:session/graph-trees`` is ``session.graph_trees``)."""
+
+    _APP = _REPO / "space" / "guidance_panel" / "app"
+
+    def __init__(self) -> None:
+        listed = re.search(r"const READ_ROUTES = \[(.*?)\];", (self._APP / "page-api.ts").read_text(encoding="utf-8"), re.S)
+        self.routes = re.findall(r"'([^']+)'", listed.group(1)) if listed else []
+        self._servers = [(self._APP / "server.ts").read_text(encoding="utf-8"), (self._APP / "server" / "files-routes.ts").read_text(encoding="utf-8")]
+
+    @property
+    def tools(self) -> list[str]:
+        return [self.tool_of(route) for route in self.routes]
+
+    def tool_of(self, route: str) -> str:
+        parts = route.strip("/").split("/")
+        return f"{parts[0]}.{parts[-1].replace('-', '_')}"
+
+    def served(self, tool: str) -> bool:
+        """Whether the page's server serves tool's route: its toolset's routes are imported there, and, where only some
+        of them are served (``chatRoutes.filter(route => CHAT_ROUTES.includes(route.path))``), its route is one of those."""
+        toolset = tool.split(".")[0]
+        for server in self._servers:
+            for names in re.findall(r"import \{([^}]*)\} from '@cdd/", server):
+                for name in re.findall(r"\b(\w+)Routes\b", names):
+                    if re.sub(r"(?<!^)([A-Z])", r"-\1", name).lower() == toolset:
+                        return self._passes_filter(f"{name}Routes", tool, server)
+        return False
+
+    def _passes_filter(self, routes: str, tool: str, server: str) -> bool:
+        kept = re.search(rf"{routes}\.filter\(\(?route\)? => (\w+)\.includes\(route\.path\)\)", server)
+        if kept is None:
+            return True
+        listed = re.search(rf"const {kept.group(1)} = \[(.*?)\]", server, re.S)
+        return tool in [self.tool_of(route) for route in re.findall(r"'([^']+)'", listed.group(1) if listed else "")]
 
 
 def _pin(home: CddHome, branch: str, commit: str) -> None:
@@ -327,7 +367,6 @@ with description("a cdd server answering a chat's tool calls") as self:
                 with it("should log it again"):
                     expect(self.logged.lines).to(equal(2))
 
-        # Every failing call read git and both lanes' records again to build the same long answer.
         # Every failing call read git and both lanes' runtime records again to build the same long answer.
         with context("met again while neither lane's code changed"):
             with before.each:
@@ -405,3 +444,28 @@ with description("a cdd server answering a chat's tool calls") as self:
         with it("should open each with the options it worked out for the first"):
             protocol = self.chat.protocol
             expect(protocol.create_initialization_options() is protocol.create_initialization_options()).to(equal(True))
+
+
+# A read the page sends again is one a call can make twice with the same outcome, which the server marks @idempotent, so
+# a restart that cuts one off answers it again; the page kept its own list, which nothing held to the marks (review of
+# card 6d5bbd5793f6).
+with description("the reads the Graph app's page sends again when they get no answer") as self:
+    with before.all:
+        self.reads = _PanelReads()
+        self.toolsets = ProjectToolsets.of_repo(_REPO)
+
+    with it("should list reads"):
+        expect(len(self.reads.routes)).to(be_above(0))
+
+    with it("should each be a tool the server marks @idempotent"):
+        expect([tool for tool in self.reads.tools if not self.toolsets.is_idempotent(tool)]).to(equal([]))
+
+    with it("should find the session's guidance selection served to the page"):
+        expect(self.reads.served("session.guidance_selection_after")).to(equal(True))
+
+    with it("should find a chat's check-in not served to the page, which is sent only a chat's send"):
+        expect(self.reads.served("chat.check_in")).to(equal(False))
+
+    with it("should hold every tool the server marks @idempotent that the page's server serves"):
+        marked = [name for name in self.toolsets.tools if self.toolsets.is_idempotent(name) and self.reads.served(name)]
+        expect(sorted(set(marked) - set(self.reads.tools))).to(equal([]))

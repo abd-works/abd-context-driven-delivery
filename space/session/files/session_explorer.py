@@ -10,7 +10,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource, ViolationTotals
 from harness.graph.node_filter import FilterChoices, FilterRequest
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from space.session.files.file_range import Range
 from space.session.files.node_spans import NodeSpans
 
@@ -36,6 +36,7 @@ class SessionExplorer:
     own_practices: dict
     file: Callable[[str], SessionFile]
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -50,6 +51,7 @@ class SessionExplorer:
         waiting = set(self.graph.reads.waiting_among(named))
         return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, named) if file in waiting]).totalled(self._violation_totals())
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -62,6 +64,7 @@ class SessionExplorer:
         branch = self.graph.explorer_branch(node_id, viewed)
         return None if branch is None else branch.totalled(self._violation_totals())
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -69,6 +72,7 @@ class SessionExplorer:
         """Return the node types the graph view's node filter offers and those it chooses, with the connectors and rules of the chosen ones, as graph.filter_choices answers them on this session's graph, of the practices switched on when practices names none."""
         return self.graph.filter_choices(practices, node_types, practices_before)
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -82,6 +86,7 @@ class SessionExplorer:
         chosen: FilterRequest = {**viewed, "rules": [rule]} if rule else viewed
         return self.graph.fix_prompt(chosen, node_id)
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -94,6 +99,7 @@ class SessionExplorer:
         spans = NodeSpans(self.graph, viewed, self.work_root).collect(node_id).spans
         return [self.file(self.paths.from_project(path)).range(start, end) for path, (start, end) in spans.items()]
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

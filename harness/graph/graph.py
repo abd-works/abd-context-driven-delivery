@@ -22,7 +22,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import SourceFile, attribute_data, data_field, language_adapter
 from harness.installation.files import command, skill
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from harness.graph.drawn_file import DrawnFile
 from harness.graph.editable_facts import EditableFact, EditableFacts
 from harness.graph.edge import CAME, GATHERED, WENT, Edge, EdgeFacts, EdgeIndex, EdgeType
@@ -1408,18 +1408,21 @@ class GraphExplorer:
     applied_patterns: PatternOverlays
     node: Callable[[str], "Node | None"]
 
+    @idempotent
     @mcp
     @agent_tool
     def practice_names(self) -> list[str]:
         """Return the name of every practice the graph can load, in the order the approach walks them."""
         return list(self.practices.held)
 
+    @idempotent
     @mcp
     @agent_tool
     def inventory(self) -> Inventory:
         """Return each loaded practice's node and edge counts, node types, and rules, with the overlays applied and those available; explorer_trees answers the trees."""
         return Inventory(self)
 
+    @idempotent
     @mcp
     @agent_tool
     def overlay_of(self, folder: str) -> Overlay:
@@ -1429,6 +1432,7 @@ class GraphExplorer:
             raise GraphFailure("overlay_of", f"Not an overlay root (missing practices/): {folder}")
         return Overlay(str(root))
 
+    @idempotent
     @mcp
     @agent_tool
     def filter_choices(self, practices: list[str], node_types: list[str], practices_before: list[str] | None = None) -> FilterChoices:
@@ -1438,6 +1442,7 @@ class GraphExplorer:
         new practices still hold stay chosen, and every node type of each practice added is chosen."""
         return FilterChoices(self, practices, node_types, practices_before)
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -1451,6 +1456,7 @@ class GraphExplorer:
         reached = LinesReached([node, *self.member_nodes()])
         return NodeSource(node, members=self._sources_of(reached.members_from([node]), reached), reached=reached)
 
+    @idempotent
     @mcp
     @agent_tool
     def editable_facts(self, node_id: str) -> list[EditableFact] | None:
@@ -1461,6 +1467,7 @@ class GraphExplorer:
         self.reads.open_viewed(node)
         return list(EditableFacts(self.node(node_id) or node))
 
+    @idempotent
     @mcp
     @agent_tool
     def correction_prompt(self, node_id: str, rule: str) -> str:
@@ -1508,6 +1515,7 @@ class GraphExplorer:
         classes = {node_type for practice in self.practices.opened.values() for node_type in practice.reading.class_types}
         return [NodeSource(node, owner="" if node.type in classes else str(node.get_fact("owner", "") or ""), reached=reached) for node in members]
 
+    @idempotent
     @mcp
     @agent_tool
     @skill(name="read-graph")
@@ -1530,6 +1538,7 @@ class GraphExplorer:
         roots = [(practice.reading.in_graph.root, unchecked.said(practice), "" if wanted.violations else unchecked.not_read(practice)) for practice in opened]
         return [*wanted.collect(root for root, *_said in roots), *(FilteredNode(root, [], [], unchecked=said, not_read=not_read) for root, said, not_read in roots if said or not_read)]
 
+    @idempotent
     @mcp
     @agent_tool
     def explorer_trees(self, filter: FilterRequest | None = None) -> list[ExplorerEntry]:
@@ -1546,6 +1555,7 @@ class GraphExplorer:
         level = ExplorerLevel(wanted)
         return [tree for practice in named if (tree := level.opened(practice.reading.in_graph.root)) is not None]
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -3393,6 +3403,7 @@ class Graph(GraphExplorer):
 
     ## loading and refreshing: each is one of the graph's reads (``reads``)
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool

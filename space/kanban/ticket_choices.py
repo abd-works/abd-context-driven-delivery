@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog
 from harness.annotations.annotation import hosted_only
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from space.kanban.format_choice import FormatChoice
 from space.kanban.overlay_choice import OverlayChoice
 from space.session.files.file_manager import FileEntry
@@ -35,6 +35,7 @@ class TicketChoices:
     session: Session
     forget_reads: Callable[[], None]
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -46,6 +47,7 @@ class TicketChoices:
             for slug in fidelities
         }
 
+    @idempotent
     @long_call
     @mcp
     @agent_tool
@@ -75,6 +77,7 @@ class TicketChoices:
         chip.choose(is_chosen)
         return self.format_choices(fidelities)
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

@@ -19,7 +19,7 @@ from harness.agent_tools.agent_tools import agent_tool
 from harness.installation.data_class import data_field, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import idempotent, mcp
 
 FIXING = "fixing"
 FIXED = "fixed"
@@ -92,6 +92,7 @@ class FailureFix:
         return cls(failure, FailureFixes().report(failure, state, root_cause, note))
 
     @classmethod
+    @idempotent
     @mcp
     @agent_tool
     def of(cls, failure: str) -> FailureFix:

@@ -14,7 +14,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.chat.chat import Chat, ChatMessage, Chats
 from harness.installation.data_class import data_field, language_adapter
 from harness.installation.json_file import JsonFile
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import idempotent, mcp
 
 # The file in a repository's `.sessions` folder that keeps what its sessions share on the board.
 BOARD_FILE = "_board.json"
@@ -79,6 +79,7 @@ class FixSending:
         """The kind of chat message a fix or a comment is sent as."""
         return "command" if self.sends_directly else "fill"
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

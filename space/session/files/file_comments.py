@@ -15,7 +15,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.chat.chat import DONE, FAILED, Chat
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from space.session.files.file_range import LineSpan, Range
 
 if TYPE_CHECKING:
@@ -314,6 +314,7 @@ class FileComments:
         """Each file the comments are on as it reads now, read once however many comments are on it."""
         return {path: self._held_session.session_files.read(path) for path in {comment.path for comment in comments if comment.path}}
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -321,6 +322,7 @@ class FileComments:
         """List the comments on path, a file named from the project, each with the lines it is on and whether it is not sent, sent, or processed."""
         return [comment for comment in self.comments if comment.path == path]
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog
@@ -328,6 +330,7 @@ class FileComments:
         """Return every comment of the session, on lines of files and on subjects such as violations and tickets, each with whether it is not sent, sent, or processed."""
         return self
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

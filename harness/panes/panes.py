@@ -8,7 +8,7 @@ from harness.agent_tools.agent_tools import noSessionLog, tool_subject
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import idempotent, mcp
 from space.repo.repo import Repo
 
 # The file under ``~/.cdd`` that keeps each repository's layout, by the folder of its main clone.
@@ -105,6 +105,7 @@ class PaneLayout:
     def _write(self, name: str, value: object) -> None:
         self._file.write({**self._file.read(), str(self._repository): {**self._kept(), name: value}})
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

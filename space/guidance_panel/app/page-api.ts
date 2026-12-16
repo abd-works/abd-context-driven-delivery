@@ -46,13 +46,15 @@ class CallUnanswered extends PageCallFailure {
 // Every call the page and its panes make to their server. The page shows a failure where the operation that met it was
 // started, so a failed call throws its diagnosis instead of answering null.
 // Every call names the project the page is open on, a checkout, so it works in the session open there.
-// The routes of the reads the page sends, which change nothing, so each is safe to send again: one that got no answer is
-// sent once more, as a browser does for a GET, and a second silence means the server is not running. A route's :name
-// stands for one part of the path, such as the session's name. Every other call may change something, so one with no
-// answer is never sent again. The generated routes carry no mark of which are reads, so they are listed here.
+// The reads the page sends, which change nothing, so each is safe to send again: one that got no answer is sent once more,
+// as a browser does for a GET, and a second silence means the server is not running. Every other call may change
+// something, so one with no answer is never sent again.
+// The page's server answers these itself, with no tool behind them.
+const PAGE_SERVER_READS = ['/cdd/progress', '/page-files'];
+// The routes of the tools the server marks @idempotent that the page sends, each named as its tool is, toolset first and
+// operation last; a :name stands for one part of the path, such as the session's name. The generated routes carry no
+// mark of which are reads, so they are listed here, and mcp_host_calls_spec.py holds this list to the server's marks.
 const READ_ROUTES = [
-  '/cdd/progress',
-  '/page-files',
   '/graph/correction-prompt',
   '/graph/editable-facts',
   '/graph/explorer-branch',
@@ -103,7 +105,7 @@ const READ_ROUTES = [
   '/failure-fix/of',
   '/fix-sending/show',
 ];
-const READS = READ_ROUTES.map((route) => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`));
+const READS = [...PAGE_SERVER_READS, ...READ_ROUTES].map((route) => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`));
 const isRead = (path: string): boolean => READS.some((read) => read.test(path));
 
 export class PageApi implements CddApi {
