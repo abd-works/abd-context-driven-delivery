@@ -16,7 +16,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from harness.agent_tools.tool_call import ToolCall  # noqa: E402
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest  # noqa: E402
 from harness.graph.graph_reads import GraphReads  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
@@ -89,7 +89,10 @@ class LinkedProject:
         target.write_text(text, encoding="utf-8")
 
     def call(self, tool: str, **arguments):
-        return self.server.invoke(tool, arguments)
+        """tool called with arguments while it is answered, as the cdd server answers every call (``McpHost``)."""
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool))
+        with CALLS_BEING_ANSWERED.answering(call):
+            return self.server.answer(tool, call)
 
     @property
     def links(self) -> list[str]:
