@@ -222,7 +222,7 @@ with description("a session's file shown with the rules only the whole working c
         expect(self.parsed).not_to(contain("lamp.py"))
 
     with it("should say in one line how many files it did not read"):
-        expect(self.files_left).to(contain("files were not read, so the rules that compare files did not see them."))
+        expect(self.files_left).to(contain("files were not read, so the rules that compare files did not see them: they are checked at hardening, which reads every file."))
 
 
 # Card 6b3c6bef9123: the panel counts a file's violations from the session's graph, which names the file from the

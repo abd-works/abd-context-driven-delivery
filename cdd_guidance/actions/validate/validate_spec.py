@@ -286,7 +286,7 @@ with description("a validate action on practice guidance") as self:
             expect([line for line in self.edited_report.splitlines() if "src/billing/invoice.ts" in line]).to(equal([]))
 
         with it("should say how many files it did not read, which the rules that compare files did not see"):
-            expect(self.edited_report).to(contain("1 file was not read, so the rules that compare files did not see them."))
+            expect(self.edited_report).to(contain("1 file was not read, so the rules that compare files did not see them: they are checked at hardening, which reads every file."))
 
         with it("should not write the workspace graph"):
             expect((self.edited / ".context" / "graph.json").exists()).to(equal(False))
