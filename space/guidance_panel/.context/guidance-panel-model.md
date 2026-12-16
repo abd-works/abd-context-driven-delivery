@@ -593,7 +593,7 @@ Where the panel's messages go (`space/session/fix_sending.py`, its view in `spac
 
 ## Constraint
 
-*FixSending* becomes a toolset with `@language_adapter` and `@identity`, and `Board.set_sends_fixes_directly` goes: the board's switch, the Files app's `fix-sending.ts` and the chat bar's chat folder read and turn the one FixSending.
+*FixSending* is the fix-sending toolset, with `@language_adapter`: the chat chosen for every window's messages, the chats checking in, and Send directly, kept beside the board's file (`chat_for_messages`, `sends_fixes_directly`). `Board.set_sends_fixes_directly` is gone: the guidance panel's FixSendingView, the CDD Kanban's header switch and chat picker, and every pane's sends read and turn the one FixSending.
 
 ## FixSending
 
@@ -606,7 +606,9 @@ The *FixSending* is where the page's messages go: the chat chosen for them and w
 ------
 
 // Choosing the Chat
++ chats: list[Chat]
 + << association >> chat: Chat
++ open_from(chat: str): FixSending
 + choose_chat(chat: str): FixSending
 	-> Chats.show
 
@@ -625,16 +627,19 @@ The *FixSendingClientGenerated* is the browser's FixSending, written by the inst
 ------
 + chat: ChatData
 + sendsDirectly: boolean
++ chats: ChatData[]
 + chooseChat(chat: string): FixSendingClientGenerated
 	-> FixSending.choose_chat
 + sendDirectly(isOn: boolean): FixSendingClientGenerated
 	-> FixSending.send_directly
 + send(text: string): ChatMessageData
 	-> FixSending.send
++ openFrom(chat: string): FixSendingClientGenerated
++ show(): FixSendingClientGenerated
 
 ## FixSendingView
 
-The *FixSendingView* draws the chat chosen, the list to choose another from, and the Send directly switch. It composes `FixSendingViewGenerated`, replacing the chat field with a picker of the open chats.
+The *FixSendingView* draws, on the guidance panel's last line, the Send directly switch ("through you" while a message waits in the chat's prompt, "direct to chat" while it is sent) and a picker of the chats checking in, a busy chat marked (busy), Pick a chat while none is chosen, and No chat connected while none checks in. It is written by hand, started from the CDD Kanban's ChatPickerView, and reads FixSending through `useFixSending`; the GuidancePanel chooses and turns through the same client (onChoose, onTurn), so the panes send where it shows. The mockup's "{{chatName}} ▾" button, which stepped to the next chat of the session, is a picker here, as the card asked.
 
 + FixSendingView(fixSending: FixSendingClientGenerated)
 ------

@@ -1,8 +1,8 @@
 """Send Comments To Chat As Draft, and Send fixes directly, in a real browser on the Files app served for real
 (files_app_browser.FilesStack, files_app_comments): a comment on text selected in the rendered view is sent to the chat
-that opened the page (file-comments.send), which a chat checking in with the cdd server takes from its mailbox: as a fill,
-for the person to edit in its prompt, until Send fixes directly is turned on in the page's head
-(board.set_sends_fixes_directly), then as a command.
+chosen for messages, the chat that opened the page (fix-sending.open_from, then file-comments.send), which a chat checking
+in with the cdd server takes from its mailbox: as a fill, for the person to edit in its prompt, until Send directly is
+turned on on the guidance panel's last line (fix-sending.send_directly), then as a command.
 
 Scenarios: comment_on_any_window_story.test.md, in the comment-on-any-window folder above."""
 
@@ -37,14 +37,14 @@ with description("Story: Send Comments To Chat As Draft") as self:
             checked_in(self.stack)
             commented(self.page, SELECTED_TO, SELECTED_TO, TO_EDIT, "Add and send")
             self.while_off = taken_with(checked_in(self.stack), TO_EDIT)
-            switch = self.page.get_by_role("switch")
+            switch = self.page.locator(".fix-sending")
             switch.click()
-            self.page.wait_for_function("() => document.querySelector('.sends-directly input').checked", timeout=SHOWN_MILLISECONDS)
+            self.page.wait_for_function("() => document.querySelector('.fix-sending').getAttribute('aria-pressed') === 'true'", timeout=SHOWN_MILLISECONDS)
             self.kept = json.loads((self.stack.project / ".sessions" / "_board.json").read_text(encoding="utf-8"))
             commented(self.page, ARCHIVE, ARCHIVE, TO_RUN, "Add and send")
             self.while_on = taken_with(checked_in(self.stack), TO_RUN)
             switch.click()
-            self.page.wait_for_function("() => !document.querySelector('.sends-directly input').checked", timeout=SHOWN_MILLISECONDS)
+            self.page.wait_for_function("() => document.querySelector('.fix-sending').getAttribute('aria-pressed') === 'false'", timeout=SHOWN_MILLISECONDS)
 
         with after.all:
             self.page.close()
@@ -53,7 +53,7 @@ with description("Story: Send Comments To Chat As Draft") as self:
             expect(self.while_off).to(equal(["fill"]))
 
         with it("And turning Send fixes directly on keeps it for the repository, the switch the CDD Kanban shows too"):
-            expect(self.kept).to(equal({"sends_fixes_directly": True}))
+            expect(self.kept.get("sends_fixes_directly")).to(equal(True))
 
         with it("And the next comment is sent to lens-chat as a command, to run without editing"):
             expect(self.while_on).to(equal(["command"]))
