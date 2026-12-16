@@ -1586,9 +1586,22 @@ class GraphExplorer:
 
     def made_in_tree(self, nodes: list[Node]) -> list[MadeInTree]:
         """Where the explorer tree shows each of nodes, which an edit made, read as explorer_trees reads them with no
-        filter but the session's areas; none for a node the tree keeps nothing of."""
+        filter but the session's areas; none for a node the tree keeps nothing of, nor for one below another of nodes,
+        which that one's entry holds, as a member's holds its parameter: sent again on its own, a member's parameters
+        and each rule's text made a batch's answer of two members over 60 KB (card 5fa4d5351c19)."""
         level = ExplorerLevel(Filter(self, self.practices.narrowed(None)))
-        return [made for node in nodes if (made := MadeInTree.of(node, level)) is not None]
+        made = {id(node) for node in nodes}
+        return [placed for node in nodes if not _below_any(node, made) and (placed := MadeInTree.of(node, level)) is not None]
+
+
+def _below_any(node: Node, held: set[int]) -> bool:
+    """Whether a node above node, its home parent or one above that, is one of held, by ``id``."""
+    parent = node.parent
+    while parent is not None:
+        if id(parent) in held:
+            return True
+        parent = parent.parent
+    return False
 
 
 class PracticeNodes:
@@ -2132,6 +2145,24 @@ class PracticeNodes:
         """The file node was read from, from the project: its source's file under the folder the practice is read from."""
         under = self._folder_under_project()
         return node.source.file if under == "." else f"{under}/{node.source.file}"
+
+    def held_ids(self) -> set[str]:
+        """The id of each node the practice holds now, by its name only too, which ``held_since_ids`` finds the nodes
+        held after by: a copy of the keys it finds nodes by, never a walk of the nodes."""
+        return set(self._by_id)
+
+    def held_since_ids(self, before: set[str]) -> list[Node]:
+        """The nodes held now, but for those held by their names only, under an id none held when before was taken
+        (``held_ids``), in the order the practice holds them; none when an id held then is held no more, as after a rename
+        or a move, which holds its node again under another id. A node read again from its file, or read in place of one
+        held by its name only, keeps its id, so it is not among them, where a count of the nodes of each type
+        (``held_since``) took a read of a file as nodes made (card 5fa4d5351c19)."""
+        held = self._by_id.keys()
+        if before - held:
+            return []
+        since = [node for key in held - before if not (node := self._by_id[key]).is_named_only]
+        self.in_held_order([since])
+        return since
 
 
 @dataclass(frozen=True)

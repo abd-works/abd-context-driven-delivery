@@ -488,10 +488,11 @@ class ExplorerLevel:
     def __init__(self, wanted: Filter) -> None:
         self._wanted = wanted
 
-    def opened(self, node: Node, via: Node | None = None) -> ExplorerEntry | None:
+    def opened(self, node: Node, via: Node | None = None, is_answer: bool = True) -> ExplorerEntry | None:
         """node's entry at via, its home parent, or at the top of its tree when none, opened one level as the filter
         keeps it; None when the filter keeps nothing there or below it. An area of a practice's root opens to the entries
-        the root shows in it."""
+        the root shows in it. An entry that is not a tool's answer, such as one an edit made and a view puts in the tree
+        it holds (*MadeInTree*), sends no rule's text (``ExplorerEntry.rule_texts``)."""
         if node.is_area:
             return self._area_opened(node)
         walk = _KeptWalk(self._wanted, node)
@@ -501,8 +502,8 @@ class ExplorerLevel:
         below = _RootAreas(node).holding([self._closed(placed, labels) for placed in walk.first_level if placed.kept])
         label = self.label_at(node, via)
         if not walk.top_matched:
-            return ExplorerEntry(node, below, label=label, is_answer=True)
-        return ExplorerEntry(node, below, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), is_answer=True, warnings=FidelitiesDisagree(node).warnings)
+            return ExplorerEntry(node, below, label=label, is_answer=is_answer)
+        return ExplorerEntry(node, below, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), is_answer=is_answer, warnings=FidelitiesDisagree(node).warnings)
 
     def _area_opened(self, area: Node) -> ExplorerEntry | None:
         """area's entry as its root's opened entry holds it, with the entries the filter keeps in it; None when the
@@ -554,7 +555,7 @@ class MadeInTree:
         """node's place at its home parent, its entry as level keeps it; None for a practice's root, or a node the
         level keeps nothing of."""
         parent = node.parent
-        entry = level.opened(node, parent) if parent is not None else None
+        entry = level.opened(node, parent, is_answer=False) if parent is not None else None
         if parent is None or entry is None:
             return None
         under, beside = _RootAreas(parent).holding_node(node)

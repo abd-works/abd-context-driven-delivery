@@ -429,6 +429,17 @@ class EditTurn:
         self._lock.give_way()
 
 
+class _AppendsTold:
+    """A listener of the changes a thread appends (``ChangeLog.appends_told``), taking each as ``appended_here``'s list
+    does."""
+
+    def __init__(self, told: Callable[[NodeChange], None]) -> None:
+        self._told = told
+
+    def append(self, change: NodeChange) -> None:
+        self._told(change)
+
+
 class ChangeLog:
     """*ChangeLog* keeps every change made on the graph's persistent nodes in one file of JSON lines in the graph's
     folder: a change is appended, flushed and synced to disk before it is answered, and each format records the last
@@ -894,6 +905,17 @@ class ChangeLog:
         self._making.appended = (*before, appended)
         try:
             yield appended
+        finally:
+            self._making.appended = before
+
+    @contextmanager
+    def appends_told(self, told: Callable[[NodeChange], None]) -> Iterator[None]:
+        """Tell told each change this thread appends while the block runs, as it is appended, such as a batch that
+        counts the nodes its edit makes from its first change on (``NodeBatch``)."""
+        before = getattr(self._making, "appended", ())
+        self._making.appended = (*before, _AppendsTold(told))
+        try:
+            yield
         finally:
             self._making.appended = before
 

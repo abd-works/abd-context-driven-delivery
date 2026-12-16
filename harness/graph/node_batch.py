@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format
+from harness.process.whole_path import whole_path
 
 from harness.graph.change_log import FidelityFormat, HeldPasses
 from harness.graph.explorer import MadeInTree
@@ -18,7 +19,9 @@ from harness.graph.write_failures import FailedWrite, HandEdit
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
-    from harness.graph.graph import Graph, Node
+    from harness.graph.change_log import NodeChange
+    from harness.graph.file_texts import FilesNoted
+    from harness.graph.graph import Graph, Node, PracticeNodes
 
 
 class NoServerToAnswer(LookupError):
@@ -292,12 +295,14 @@ class NodeBatch:
         host = self._call.request.mcp_host
         # Each edit notes the node it changed on the call being answered, the batch's, so it is read after each edit.
         self._call.edited = None
-        held = _HeldBefore(self._graph)
         try:
             if host is None:
                 raise NoServerToAnswer()
             request = ToolRequest(self._call.request.chat, tool, host, self._call.request.answers_a_chat, self._call.request.from_a_view)
-            answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
+            with self._graph.file_texts.noted(is_edit=False) as written:
+                held = _HeldBefore(self._graph, written)
+                with self._graph.changes.appends_told(held.marked):
+                    answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
         except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
             return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}", refusal=_meant_for_the_person(failure))
         edited = self._call.edited
@@ -307,20 +312,35 @@ class NodeBatch:
 
 
 class _HeldBefore:
-    """How many nodes each practice open held before an edit, which finds the nodes the edit made: those held since,
-    when the practice holds that many more, read off the end of each type's nodes (``PracticeNodes.held_since``). A
-    rename or a move holds a node again in place of the one let go of, and so makes none."""
+    """The id of each node each practice open held as an edit kept its first change in the change log (``marked``),
+    which finds the nodes the edit made: those held since under an id none held then
+    (``PracticeNodes.held_since_ids``), in a file the edit wrote (written). A node read again keeps its id, and a rename
+    or a move lets go of the id it held, so it makes none. Nodes the edit only read are not made: the file of the node
+    its tool loads, read before its first change, when the graph held it by name only or not at all, and a file read
+    while it is made, such as that of a class it extends, read to know what the class inherits. Each was answered as
+    made, every node of the file with it, 1.4 MB for three members added (card 5fa4d5351c19)."""
 
-    def __init__(self, graph: Graph) -> None:
-        self._marks = {key: (practice.reading.in_graph, practice.reading.in_graph.holding_mark()) for key, practice in graph.practices.opened.items()}
+    def __init__(self, graph: Graph, written: FilesNoted) -> None:
+        self._graph = graph
+        self._written = written
+        self._marks: list[tuple[PracticeNodes, set[str]]] | None = None
+
+    def marked(self, change: NodeChange) -> None:
+        """Mark the ids each practice open holds, at the edit's first change."""
+        if self._marks is None:
+            self._marks = [(practice.reading.in_graph, practice.reading.in_graph.held_ids()) for practice in self._graph.practices.opened.values()]
 
     def made(self) -> list[Node]:
-        made: list[Node] = []
-        for nodes, mark in self._marks.values():
-            since = nodes.held_since(mark)
-            if since and sum(nodes.holding_mark().values()) - sum(mark.values()) == len(since):
-                made.extend(since)
-        return made
+        written = {whole_path(path) for path in self._written.before}
+        return [node for nodes, before in self._marks or [] for node in nodes.held_since_ids(before) if _written_in(node, written)]
+
+
+def _written_in(node: Node, written: set[Path]) -> bool:
+    """Whether node is written in one of the files written, by its own place or another; true for a node of no file,
+    and when no file was noted, as for writes made on another thread."""
+    if not written or node.source is None or not node.source.root:
+        return True
+    return any(whole_path(Path(node.source.root, place.file)) in written for place in node.places.values())
 
 
 class _WritesTaken:
