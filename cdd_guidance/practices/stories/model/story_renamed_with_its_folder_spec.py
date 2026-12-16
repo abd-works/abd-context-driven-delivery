@@ -134,6 +134,17 @@ with description("a story renamed that has a folder of its own") as self:
         with it("should lead the map's link to the moved scenarios file"):
             expect(self.renamed.map).to(contain(f"](../{MOVED_FILES[1]})"))
 
+    # Seen probing card 7cb1cce2f532: story.new_scenario naming the moved scenarios file answered StoryNodeNotFound naming
+    # the old story path (card 967f33d57d1f).
+    with context("then given a scenario by the scenarios file it moved, by the server that renamed it"):
+        with before.all:
+            self.shop = Shop(LINKED)
+            self.shop.answer("story.rename", file=MAP, read_path=STORY, name="Put Book In")
+            self.refused = _failure(lambda: self.shop.answer("story.new_scenario", file=MOVED_FILES[1], read_path=MOVED_STORY, name="Add a second book"))
+
+        with it("should write the scenario in the moved scenarios file"):
+            expect([self.refused, self.shop.text(MOVED_FILES[1]).count("### Scenario: Add a second book\n")]).to(equal(["", 1]))
+
     with context("by the scenarios file it shares with its sub-epic's other stories"):
         with before.all:
             self.renamed = Renamed(FILES, SCENARIOS, SCENARIOS)
