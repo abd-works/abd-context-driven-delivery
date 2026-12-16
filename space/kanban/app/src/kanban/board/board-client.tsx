@@ -34,14 +34,6 @@ export class BoardClient extends BoardClientGenerated {
     return this.heldPractices
   }
 
-  // Set once for the repository: Python keeps it in the board's file and answers the setting alone, and the board is
-  // read again to show it.
-  override async setSendsFixesDirectly(sends: boolean): Promise<boolean | null> {
-    const kept = await super.setSendsFixesDirectly(sends)
-    await this.page.reader.refresh()
-    return kept
-  }
-
   // A save git refused stays on disk; saving again runs on Python's saving thread, so Python answers the failure still
   // recorded, and the board is read again to show whether it went through.
   override async saveAgain(): Promise<SaveFailureData | null> {

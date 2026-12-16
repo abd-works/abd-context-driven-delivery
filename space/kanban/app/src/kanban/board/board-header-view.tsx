@@ -25,10 +25,10 @@ function HeaderActionsView() {
   )
 }
 
-// The header's switches: Active session only for this page, Send fixes directly for the repository.
+// The header's switches: Active session only for this page, Send fixes directly for every window, the guidance panel's
+// Send directly, kept by FixSending.
 function HeaderSwitchesView() {
   const { page, state } = useBoard()
-  const { board } = page
   return (
     <>
       <label className="header-field" title="Actions only run on the active session's ticket">
@@ -37,7 +37,7 @@ function HeaderSwitchesView() {
       </label>
       <label className="header-field" title="Off: a report's Fix goes into the chat's prompt for you to edit and send. On: it is sent to the chat directly.">
         <span>Send fixes directly</span>
-        <input type="checkbox" role="switch" className="practice-switch" checked={board.sendsFixesDirectly} onChange={() => void board.setSendsFixesDirectly(!board.sendsFixesDirectly)} />
+        <input type="checkbox" role="switch" className="practice-switch" checked={state.sendsDirectly} onChange={() => void page.chat.sendDirectly(!state.sendsDirectly)} />
       </label>
     </>
   )

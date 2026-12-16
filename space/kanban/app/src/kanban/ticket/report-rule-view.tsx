@@ -61,10 +61,10 @@ function ViolationView({ panel, rule, listed, isOff }: { panel: ReportPanel; rul
             <div className="violation-message">{violation.message}</div>
           </div>
           <div className="violation-actions">
-            <button className="fix-button" aria-label={`Fix ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send fixes' : fixTitleOn(page.board)} onClick={() => void panel.report.fixViolation(listed)}>
+            <button className="fix-button" aria-label={`Fix ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send fixes' : fixTitleOn(page.store.state.sendsDirectly)} onClick={() => void panel.report.fixViolation(listed)}>
               Fix
             </button>
-            <button className="ghost-button false-button" aria-label={`False ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send this' : falseTitleOn(page.board)} onClick={() => void panel.report.reportFalseViolation(listed)}>
+            <button className="ghost-button false-button" aria-label={`False ${locationOf(violation)}`} disabled={isOff} title={isOff ? 'Connect a chat to send this' : falseTitleOn(page.store.state.sendsDirectly)} onClick={() => void panel.report.reportFalseViolation(listed)}>
               False
             </button>
             <button className="ghost-button accept-button" aria-label={`Accept ${locationOf(violation)}`} disabled={panel.ticket.isLocked} title={ACCEPT_TITLE} onClick={() => void panel.report.acceptViolation(rule, listed)}>

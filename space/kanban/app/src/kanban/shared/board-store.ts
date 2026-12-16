@@ -82,10 +82,10 @@ export type BoardState = {
   hidesDisabled: boolean
   editingLimit: string | null
   toasts: Toast[]
+  // The chats checking in, the one chosen for every window's messages and Send directly, as FixSending last answered.
   chats: ChatData[]
   targetChat: string | null
-  // The chat a person chose, kept while it is away so it is chosen again when it reconnects.
-  pickedChat: string | null
+  sendsDirectly: boolean
   // When each ticket's new chat was opened, by ticket name, so a person clicking again does not open a second one.
   startingChats: Record<string, number>
   // The progress of each ticket in Complete a person has opened, by ticket name: Complete sends its tickets as summaries
@@ -106,7 +106,7 @@ const TOAST_MILLISECONDS = 3200
 const FAILURE_TOAST_MILLISECONDS = 6000
 const SAVED_KEY = 'cdd-session-board'
 
-type SavedLayout = Pick<BoardState, 'boardHeight' | 'panelWidths' | 'hidesDisabled' | 'pickedChat'>
+type SavedLayout = Pick<BoardState, 'boardHeight' | 'panelWidths' | 'hidesDisabled'>
 
 const initialState = (): BoardState => ({
   board: null,
@@ -131,7 +131,7 @@ const initialState = (): BoardState => ({
   toasts: [],
   chats: [],
   targetChat: null,
-  pickedChat: null,
+  sendsDirectly: false,
   startingChats: {},
   openedProgress: {},
   messages: [],
@@ -162,9 +162,9 @@ function storedLayout(): string {
   }
 }
 
-function saveLayout({ boardHeight, panelWidths, hidesDisabled, pickedChat }: BoardState): void {
+function saveLayout({ boardHeight, panelWidths, hidesDisabled }: BoardState): void {
   try {
-    globalThis.localStorage?.setItem(SAVED_KEY, JSON.stringify({ boardHeight, panelWidths, hidesDisabled, pickedChat }))
+    globalThis.localStorage?.setItem(SAVED_KEY, JSON.stringify({ boardHeight, panelWidths, hidesDisabled }))
   } catch (refusal) {
     // The layout simply is not remembered in this browser.
     if (!(refusal instanceof DOMException)) throw refusal

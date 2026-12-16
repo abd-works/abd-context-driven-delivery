@@ -27,7 +27,7 @@ import { PageLinks } from './page-links'
 import { SidePanelClient } from './side-panel-client'
 
 const CHAT_POLL_MILLISECONDS = 2000
-const NOT_READ_YET: BoardData = { project: '', practices: [], open_tickets: [], active: null, columns: [], fidelities: [], sends_fixes_directly: false, unsaved: null, unreadable: [] }
+const NOT_READ_YET: BoardData = { project: '', practices: [], open_tickets: [], active: null, columns: [], fidelities: [], unsaved: null, unreadable: [] }
 
 // Everything the page's views act through, wired once.
 // How much of a chat's id tells two chats with the same name apart.
@@ -94,7 +94,7 @@ export class BoardPage {
   // the board sends its commands there from now on; with no ticket selected it is only the chat commands go to when no
   // ticket has one.
   async pickChat(chat: string): Promise<void> {
-    this.chat.choose(chat)
+    await this.chat.choose(chat)
     const selected = this.board.tickets.find(ticket => ticket.address === this.store.state.selected)
     if (!selected) return
     this.chat.assignments.assign(selected.name, chat)

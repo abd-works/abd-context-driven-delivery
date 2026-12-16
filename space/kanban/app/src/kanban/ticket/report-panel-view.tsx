@@ -87,7 +87,7 @@ export function ReportPanelBodyView({ panel }: { panel: ReportPanel }) {
     <div className="panel-body report-body" key={state.board?.project}>
       <ReportStandingView panel={panel} isOff={isOff} />
       {panel.report.rules.length ? (
-        <button className="ghost-button" disabled={isOff} title={isOff ? 'Connect a chat to send fixes' : fixTitleOn(page.board)} onClick={() => void panel.report.fixReport()}>
+        <button className="ghost-button" disabled={isOff} title={isOff ? 'Connect a chat to send fixes' : fixTitleOn(page.store.state.sendsDirectly)} onClick={() => void panel.report.fixReport()}>
           Fix all violations
         </button>
       ) : null}
