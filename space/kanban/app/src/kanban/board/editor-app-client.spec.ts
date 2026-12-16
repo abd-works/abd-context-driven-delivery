@@ -11,9 +11,11 @@ const PROJECT = 'C:/dev/checkout-flow'
 // The project the board shows, whose .sessions folder holds each ticket's session.json.
 const BOARD_PROJECT = 'C:/dev/shop'
 const SERVER = { folder: 'space/kanban/app', command: ['node', '--import', 'tsx', 'packages/session-board/serve.ts'] }
+// An app running on port, as Python's app.open answers it, with no server of an earlier start left running.
+const running = (label: string, port: number, url: string): AppData => ({ label, status: 'running', port, url, server: SERVER, left_running: null })
 // The Story UI editor as BoardFidelity.editor sends it for the Stories story-map row.
-const STORY_UI: AppData = { label: 'Story UI', status: 'running', port: 8778, url: 'http://127.0.0.1:8778/story-map', server: SERVER }
-const GRAPH: AppData = { label: 'Graph', status: 'running', port: 5173, url: 'http://127.0.0.1:5173/', server: SERVER }
+const STORY_UI = running('Story UI', 8778, 'http://127.0.0.1:8778/story-map')
+const GRAPH = running('Graph', 5173, 'http://127.0.0.1:5173/')
 
 // What Python's app.open answers for an app, as the generated client posts it.
 const answering = (app: AppData, status: AppData['status']): { api: CddApi; posted: string[] } => {
