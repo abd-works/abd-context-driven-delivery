@@ -23,8 +23,8 @@ from space.work_state import SESSIONS_FOLDER
 
 if TYPE_CHECKING:
     from harness.graph.edits_taken_out import EditsTakenOutTold
-    from harness.guidance.guidance import FidelityGuidance
-    from space.session.practices.practice_session_output import FidelitySessionOutput
+    from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
+    from space.session.practices.practice_session_output import FidelitySessionOutput, PracticeSessionOutput
     from space.session.sessions import Sessions
 
 
@@ -160,16 +160,23 @@ class CheckoutGraph(WriteFailuresTold):
         """The node paths of every area the calling session holds, by practice key (*NarrowedBy*)."""
         return self._calling.filter.shown_areas
 
-    def session_output_of(self, fidelity: FidelityGuidance) -> FidelitySessionOutput | None:
-        """What fidelity, of one of the graph's practices, has in the calling session (*SessionOutputs*): the formats it
-        chose, its folders and its reports. None for the main session, whose output the practice works in, and for a
-        session holding another instance of the practice."""
+    def practice_output_of(self, practice: PracticeGuidance) -> PracticeSessionOutput | None:
+        """What practice, one of the graph's, has in the calling session (*SessionOutputs*): that session, its folder and
+        its log. None for the main session, whose output the practice works in, and for a session holding another
+        instance of the practice."""
         calling = self._calling
         if calling is self.main:
             return None
+        output = calling.session_practices.every.get(practice.key)
+        return output if output is not None and output.guidance is practice else None
+
+    def session_output_of(self, fidelity: FidelityGuidance) -> FidelitySessionOutput | None:
+        """What fidelity, of one of the graph's practices, has in the calling session (*SessionOutputs*): the formats it
+        chose, its folders and its reports. None where its practice has no output of the calling session's own
+        (``practice_output_of``)."""
         practice = fidelity.practice_guidance
-        output = calling.session_practices.every.get(practice.key) if practice is not None else None
-        return output.of_fidelity(fidelity) if output is not None and output.guidance is practice else None
+        output = self.practice_output_of(practice) if practice is not None else None
+        return output.of_fidelity(fidelity) if output is not None else None
 
     def overlay(self) -> None:
         """Lay on the graph, when it is made, the overlays every session holding it chose, together; a graph made later
@@ -187,15 +194,15 @@ class CheckoutGraph(WriteFailuresTold):
     @property
     def _calling(self) -> Session:
         """The session the call being answered is for: the one whose chat's edit this thread draws after its answer, worked
-        out once for each drawing (*WritesAfterAnswer* ``kept_while_drawn``), else
-        the call's own; outside any call, the session that last asked for the graph, else main; the main session when
+        out once for each drawing (*WritesAfterAnswer* ``kept_while_drawn``), else the one the call works for, the
+        session it names or else its chat's (``ToolCall.session_worked_for``); outside any call, the session that last asked for the graph, else main; the main session when
         that session holds another graph."""
         drawn_for = WritesAfterAnswer.drawn_for()
         call = CALLS_BEING_ANSWERED.current
         if drawn_for is not None:
             session = WritesAfterAnswer.kept_while_drawn((id(self), drawn_for), lambda: self._sessions.opened.current(drawn_for))
         elif call is not None and call.project is not None:
-            session = call.session
+            session = call.session_worked_for
         else:
             session = self._last_asked_by
             if session is None:

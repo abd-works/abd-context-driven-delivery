@@ -486,8 +486,12 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @classmethod
     @tool_subject
     def load(cls, ticket: str, *, project: Path | str, call: ToolCall | None = None) -> Ticket:
-        """The ticket named ticket on the board of project, read for call from its own session alone."""
-        return Board.load(project, call).placement.ticket_called(ticket)
+        """The ticket named ticket on the board of project, read for call from its own session alone: call then works
+        for that session (``ToolCall.works_for``), whichever chat sent it, so what differs by session is the ticket's."""
+        found = Board.load(project, call).placement.ticket_called(ticket)
+        if call is not None:
+            call.works_for(found.session)
+        return found
 
     @classmethod
     @mcp
@@ -1097,8 +1101,8 @@ class TicketWork:
     def _required(self) -> list[RequiredFidelity]:
         """Each fidelity a stage requires, as this ticket's session holds it, with its stage: one object per fidelity in
         a session, which finds its own files and reports there and is the one an action on it works with."""
-        fidelities = [fidelity for practice in self._ticket.session.own_practices.values() for fidelity in practice.fidelities]
-        return [RequiredFidelity(stage, fidelity) for stage in self._ticket.board.stages for fidelity in fidelities if stage.requires(fidelity)]
+        outputs = [practice.of_fidelity(fidelity) for practice in self._ticket.session.own_practices.values() for fidelity in practice.fidelities]
+        return [RequiredFidelity(stage, output.fidelity, output) for stage in self._ticket.board.stages for output in outputs if stage.requires(output.fidelity)]
 
     @property
     def progress(self) -> list[FidelityProgress]:
@@ -1339,10 +1343,10 @@ class FidelityProgress(Work):
 
     @classmethod
     @tool_subject
-    def load(cls, ticket: str, fidelity: str, *, project: Path | str) -> FidelityProgress:
+    def load(cls, ticket: str, fidelity: str, *, project: Path | str, call: ToolCall | None = None) -> FidelityProgress:
         """The progress of fidelity, a slug such as stories-story-map, on the ticket named ticket on the board of
-        project."""
-        return Ticket.load(ticket, project=project).work.progress_of(fidelity)
+        project, read for call, which then works for the ticket's session."""
+        return Ticket.load(ticket, project=project, call=call).work.progress_of(fidelity)
 
     @property
     @data_field(reference=True)
@@ -1412,12 +1416,10 @@ class FidelityProgress(Work):
         """Read once per reading of the progress, since the board and its stage's work both ask. A file named by its
         whole path, such as one a person wrote, is looked for on every read; a pattern's search walks folders, so it runs
         again only after Generate or Validate logs a line on the fidelity or its session declares other paths for it."""
-        output = self._required.fidelity.session_output
-        if output is None:
-            return False
+        output = self._required.output
         if output.written.has_named_output():
             return True
-        key = json.dumps([self._required.fidelity.session_output.written.output_paths(), self._logged.lines_logged], sort_keys=True)
+        key = json.dumps([output.written.output_paths(), self._logged.lines_logged], sort_keys=True)
         return PROGRESS_CACHES.of(self._ticket.session).of(self._required.fidelity.slug).answer(HAS_OUTPUT, key, output.written.has_found_output)
 
     @property
@@ -1468,7 +1470,7 @@ class FidelityProgress(Work):
     def latest_report(self) -> ReportFile | None:
         """Its latest validation report in its ticket's session that has its result, else its latest; none when it has
         none. Found once per reading of the progress."""
-        return ReportFile.from_fidelity(self._required.fidelity)
+        return ReportFile.from_output(self._required.output)
 
     @property
     @data_field
@@ -1569,7 +1571,7 @@ class FidelityProgress(Work):
     @noSessionLog
     def files(self) -> dict[str, list[FileEntry]]:
         """List the files a person reviews for this fidelity by format in its ticket's session, each with its path from the project, whether it exists, and the published link of a design canvas, formats in the order files are shown (``Format.file_order``: markdown, code, diagrams). They are the files it declares, or those of the fidelities its practice document says it reviews files of (UX front-end code: its IA and mockup). A pattern lists the files the ticket worked on, not every match in the repository."""
-        files = self._required.fidelity.session_output.written.files_to_review()
+        files = self._required.output.written.files_to_review()
         return dict(sorted(files.items(), key=lambda formats: Format(formats[0]).file_order))
 
     def _with_violations(self) -> FidelityProgress:

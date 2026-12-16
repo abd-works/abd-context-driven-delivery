@@ -23,6 +23,7 @@ from space.kanban.progress_cache import PROGRESS_CACHES  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest  # noqa: E402
 from harness.apps.app import AppServer  # noqa: E402
+from harness.graph.rules_code import RULES_OF_PRACTICES  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.files.working_copy_files import WORKING_COPY_FILES  # noqa: E402
 from space.session.sessions import SERVED_SESSIONS  # noqa: E402
@@ -141,6 +142,9 @@ class ProjectTools:
     def started_server(cls) -> ProjectToolsets:
         """The MCP server with the board's toolsets enrolled, started the first time a project asks."""
         if cls._started is None:
+            # The guidance's rule files and git's versions of them are listed once for the process, as the server lists
+            # them before anyone waits on a graph, so the first example that opens a session's graph does not wait on git.
+            RULES_OF_PRACTICES.read_ahead()
             cls._started = ProjectToolsets()
             cls._started.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         return cls._started

@@ -854,7 +854,10 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
 
     def practice(self, name: str) -> PracticeSessionOutput:
         """The practice called name in this session, on or off for it: the session's one instance of it, so a practice
-        turned off can be turned on again. It is opened in the session's graph first, which holds every practice."""
+        turned off can be turned on again. It is opened in the session's graph first, which holds every practice; a
+        name the session has no practice of is refused before the graph is opened, since no graph holds it."""
+        if name not in self.session_practices.every:
+            raise UnknownPracticeError(name)
         found = self.practices.get(name)
         if found is None:
             raise UnknownPracticeError(name)

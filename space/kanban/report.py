@@ -20,6 +20,7 @@ from space.session.validation.validation_report import ValidationReport
 if TYPE_CHECKING:
     from space.repo.repo import Repo
     from space.session import Session
+    from space.session.practices.practice_session_output import FidelitySessionOutput
     from space.session.validation.accepted_violations import AcceptedViolations
 
 
@@ -61,10 +62,11 @@ _KEEP_BEHAVIOUR = (
 _LINE = "\n"
 
 
-def _in_session(prompt: str, fidelity: FidelityGuidance) -> str:
-    """prompt naming the session of fidelity's ticket: a prompt runs in whichever chat it is sent to, whose open session
-    can be another ticket's, as the session's action commands name it."""
-    return f"{prompt} session={fidelity.practice_guidance.session.session_file_from_project}"
+def _in_session(prompt: str, session_file: str) -> str:
+    """prompt naming the session of the report's ticket by session_file, its session.json as a path from the project: a
+    prompt runs in whichever chat it is sent to, whose open session can be another ticket's, as the session's action
+    commands name it."""
+    return f"{prompt} session={session_file}"
 
 
 def _error_lines(violation: Violation) -> list[str]:
@@ -79,12 +81,14 @@ class ReportedViolation:
     in the report's own words, so the agent needs no second validate to find out what failed, and what a comment on it
     is on."""
 
-    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violation: Violation, report_path: str) -> None:
+    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violation: Violation, report_path: str, session_file: str) -> None:
         self._fidelity = fidelity
         self._rule = rule
         self._violation = violation
         # The report, as a path from the project, that lists the violation, which a comment on it names.
         self._report_path = report_path
+        # The session.json, as a path from the project, of the session the report was kept in, which its prompts name.
+        self._session_file = session_file
 
     @property
     @data_field
@@ -106,7 +110,7 @@ class ReportedViolation:
             f"1. {_LINE.join(_error_lines(self._violation))}",
             "",
             f"Change each file so the content marked > follows the rule, and change nothing the errors do not name. {_EVERY_FORMAT} {_KEEP_BEHAVIOUR} Then validate {slug} with rule {rule} on the files you changed.",
-        ]), self._fidelity)
+        ]), self._session_file)
 
     @property
     @data_field(key="false")
@@ -122,7 +126,7 @@ class ReportedViolation:
             _LINE.join(_error_lines(self._violation)),
             "",
             f"Find why {rule} reported this: read the rule's text and the check that judges it, and run it on the content marked >. Say whether the rule's wording, its check, or what the check read is wrong, then correct that test first. Change none of the content the finding names. If the finding turns out to be right, say why and change nothing.",
-        ]), self._fidelity)
+        ]), self._session_file)
 
     @property
     @data_field
@@ -147,12 +151,19 @@ class ReportRule:
     """One rule a report finds broken, in the one shape the board reads for graph hits and judged findings alike, with
     the prompts its Fix buttons send."""
 
-    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violations: list[Violation], report_path: str) -> None:
+    def __init__(self, fidelity: FidelityGuidance, rule: Rule, violations: list[Violation], report_path: str, session_file: str) -> None:
         self._fidelity = fidelity
         self._rule = rule
         self._violations = list(violations)
         # The report, as a path from the project, that found the rule broken, which a fix of the whole rule reads.
         self._report_path = report_path
+        # The session.json, as a path from the project, of the session the report was kept in, which its prompts name.
+        self._session_file = session_file
+
+    @property
+    def session_file(self) -> str:
+        """The session.json, as a path from the project, of the session whose report found the rule broken."""
+        return self._session_file
 
     @property
     @data_field(reference=True)
@@ -184,19 +195,19 @@ class ReportRule:
     @data_field
     def violations(self) -> list[ReportedViolation]:
         """Each violation of the rule, with what its Fix and False send."""
-        return [ReportedViolation(self._fidelity, self._rule, violation, self._report_path) for violation in self._violations]
+        return [ReportedViolation(self._fidelity, self._rule, violation, self._report_path, self._session_file) for violation in self._violations]
 
     @property
     @data_field
     def fix_prompt(self) -> str:
         """Fix every violation of the rule the report found, read from the report itself."""
-        return _in_session(f"Fix all violations of {self._rule.slug} found in this report: {self._report_path}. {_EVERY_FORMAT} {_KEEP_BEHAVIOUR}", self._fidelity)
+        return _in_session(f"Fix all violations of {self._rule.slug} found in this report: {self._report_path}. {_EVERY_FORMAT} {_KEEP_BEHAVIOUR}", self._session_file)
 
     def within(self, place: PurePosixPath, nodes: set[str]) -> ReportRule:
         """This rule holding only its violations in place, a file or a folder named from the project: each on one of
         nodes, the nodes the graph places there, or naming a file there."""
         inside = [violation for violation in self._violations if (violation.node_id and violation.node_id in nodes) or PurePosixPath(violation.location) == place or place in PurePosixPath(violation.location).parents]
-        return ReportRule(self._fidelity, self._rule, inside, self._report_path)
+        return ReportRule(self._fidelity, self._rule, inside, self._report_path, self._session_file)
 
     @property
     def identity(self) -> tuple:
@@ -298,7 +309,7 @@ class Report:
         from a copy in the message. It names the session of the report's rules' ticket; empty for a report of none."""
         if not self._rules:
             return ""
-        return _in_session(f"Fix all violations found in this report: {self._path}. {_EVERY_FORMAT} {_KEEP_BEHAVIOUR}", self._rules[0].fidelity)
+        return _in_session(f"Fix all violations found in this report: {self._path}. {_EVERY_FORMAT} {_KEEP_BEHAVIOUR}", self._rules[0].session_file)
 
     @property
     @data_field
@@ -346,28 +357,31 @@ class ReportFile:
     rules it answers for, and describes each from its practice, since the saved report points at a rule's text instead
     of copying it."""
 
-    # The report's fidelity is the one its session holds, so it lists its own reports; the session its practice works
-    # in names the folder the saved graph names its files from, and its repository names the report's files from its top.
+    # The report is read from what its fidelity has in one session (output), which lists the reports kept there: that
+    # session names the folder the saved graph names its files from, and its repository names the report's files from
+    # its top. The sessions of one checkout share the fidelity, so a board reading every ticket's reports in one call
+    # reads each from its ticket's own output.
 
-    def __init__(self, report: ValidationReport) -> None:
+    def __init__(self, report: ValidationReport, output: FidelitySessionOutput) -> None:
         self._report = report
         self._file = report.file
         self._fidelity = report.fidelity
+        self._output = output
 
     @classmethod
-    def from_fidelity(cls, fidelity: FidelityGuidance) -> ReportFile | None:
-        """The latest report of fidelity in the session its practice works in when its validate never finished, so the
-        board says so; else the latest that has its result, else its latest; none when it has none. Validate saves a
-        report before the agent judges it, so a report with no judgment and no saved graph yet does not hide an earlier
-        one that has its result."""
-        own = fidelity.session_output.validation_reports.listed()
+    def from_output(cls, output: FidelitySessionOutput) -> ReportFile | None:
+        """The latest report of output's fidelity in output's session when its validate never finished, so the board says
+        so; else the latest that has its result, else its latest; none when it has none. Validate saves a report before
+        the agent judges it, so a report with no judgment and no saved graph yet does not hide an earlier one that has
+        its result."""
+        own = output.validation_reports.listed()
         if not own:
             return None
-        latest = cls(own[-1])
+        latest = cls(own[-1], output)
         if not latest.is_finished:
             return latest
         # Read from the newest back, so a session with hundreds of reports opens only those after the one it answers.
-        return next((cls(report) for report in reversed(own) if report.has_result), latest)
+        return next((cls(report, output) for report in reversed(own) if report.has_result), latest)
 
     @property
     def file(self) -> Path:
@@ -493,7 +507,7 @@ class ReportFile:
             for rules, wanted in ((still_open, False), (accepted, True)):
                 shown = [violation.shown for violation, out in zip(listed, is_left_out) if out is wanted]
                 if shown:
-                    rules.append(ReportRule(self._fidelity, self._rule_named(name), shown, self._source.path))
+                    rules.append(ReportRule(self._fidelity, self._rule_named(name), shown, self._source.path, self._output.session_file))
         return still_open, accepted
 
     @cached_property
@@ -506,7 +520,7 @@ class ReportFile:
 
     @property
     def _session(self) -> Session:
-        return self._practice.session
+        return self._output.practice.session
 
     @property
     def _repo(self) -> Repo:
@@ -543,7 +557,7 @@ class ReportFile:
 
     def _has_newer_report(self, earlier: FidelityGuidance) -> bool:
         """Whether an earlier fidelity was validated after this report was written, so its own report answers for its rules."""
-        latest = ReportFile.from_fidelity(earlier)
+        latest = ReportFile.from_output(self._output.practice.of_fidelity(earlier))
         return latest is not None and latest.is_finished and latest._report.is_newer_than(self._report)
 
     def _rule_named(self, name: str) -> Rule:

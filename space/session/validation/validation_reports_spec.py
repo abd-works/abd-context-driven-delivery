@@ -23,11 +23,10 @@ SLUGS = ("stories-scenarios", "ddd-model")
 REPORTS_PER_FIDELITY = 12
 
 
-def _fidelity(folder: Path, slug: str) -> SimpleNamespace:
-    """A fidelity whose session output keeps its reports in folder, as FidelitySessionOutput does."""
+def _output(folder: Path, slug: str) -> SimpleNamespace:
+    """What a fidelity has in a session that keeps its reports in folder, as FidelitySessionOutput does."""
     fidelity = SimpleNamespace(slug=slug)
-    fidelity.session_output = SimpleNamespace(validation_reports=ValidationReports(SimpleNamespace(reports_folder=folder, fidelity=fidelity)))
-    return fidelity
+    return SimpleNamespace(fidelity=fidelity, validation_reports=ValidationReports(SimpleNamespace(reports_folder=folder, fidelity=fidelity)))
 
 
 def _report(folder: Path, slug: str, number: int, text: str = "# Graph rule validation\n") -> Path:
@@ -132,24 +131,24 @@ with description("a session's validation reports folder holding many reports") a
 
     with context("that nothing is added to between readings"):
         with it("should list the folder once for every fidelity that reads it"):
-            readings = lambda: [_fidelity(self.folder, slug).session_output.validation_reports.listed() for _ in range(3) for slug in SLUGS]
+            readings = lambda: [_output(self.folder, slug).validation_reports.listed() for _ in range(3) for slug in SLUGS]
             _while_patched(validation_report.os, "scandir", _counted("scandir", os.scandir), readings)
             expect(counts.get("scandir", 0)).to(equal(1))
 
         with it("should list each fidelity's own reports alone, oldest first"):
-            listed = _fidelity(self.folder, "ddd-model").session_output.validation_reports.listed()
+            listed = _output(self.folder, "ddd-model").validation_reports.listed()
             expect([report.name for report in listed][:2]).to(equal(["ddd-model-20261204T000001.md", "ddd-model-20261204T000002.md"]))
 
     with context("that a report is added to after it was listed"):
         with it("should list the added report"):
-            reports = _fidelity(self.folder, "ddd-model").session_output.validation_reports
+            reports = _output(self.folder, "ddd-model").validation_reports
             reports.listed()
             added = reports.new()
             expect([report.file for report in reports.listed()][-1]).to(equal(added.file))
 
     with context("whose fidelity's newest report has its result"):
         with it("should open only the newest report file to find the fidelity's latest"):
-            _while_patched(Path, "open", _opening(Path.open), lambda: ReportFile.from_fidelity(_fidelity(self.folder, "stories-scenarios")))
+            _while_patched(Path, "open", _opening(Path.open), lambda: ReportFile.from_output(_output(self.folder, "stories-scenarios")))
             expect(len(opened)).to(equal(1))
 
     with context("whose fidelity's newest reports have no result yet"):
@@ -158,11 +157,11 @@ with description("a session's validation reports folder holding many reports") a
                 _report(self.folder, "ddd-model", number).with_suffix(".json").unlink()
 
         with it("should answer the newest report that has its result"):
-            latest = ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model"))
+            latest = ReportFile.from_output(_output(self.folder, "ddd-model"))
             expect(latest.file.name).to(equal(f"ddd-model-20261204T{REPORTS_PER_FIDELITY:06d}.md"))
 
         with it("should open only the report files back to that one"):
-            _while_patched(Path, "open", _opening(Path.open), lambda: ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")))
+            _while_patched(Path, "open", _opening(Path.open), lambda: ReportFile.from_output(_output(self.folder, "ddd-model")))
             expect(len(opened)).to(equal(3))
 
     # Every fidelity of every ticket asks for its latest report on each board reading, so a report is read again only
@@ -172,10 +171,10 @@ with description("a session's validation reports folder holding many reports") a
             for number in (REPORTS_PER_FIDELITY + 1, REPORTS_PER_FIDELITY + 2):
                 _report(self.folder, "ddd-model", number).with_suffix(".json").unlink()
             _all_settled(self.folder)
-            ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model"))
+            ReportFile.from_output(_output(self.folder, "ddd-model"))
 
         with it("should open no report file to find it again"):
-            expect(_opened_by(lambda: ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")))).to(equal(set()))
+            expect(_opened_by(lambda: ReportFile.from_output(_output(self.folder, "ddd-model")))).to(equal(set()))
 
         with context("that its newest report has since been given its result"):
             with before.each:
@@ -184,7 +183,7 @@ with description("a session's validation reports folder holding many reports") a
                 newest.with_suffix(".json").write_text("{}", encoding="utf-8")
 
             with it("should find that report"):
-                latest = ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model"))
+                latest = ReportFile.from_output(_output(self.folder, "ddd-model"))
                 expect(latest.file.name).to(equal(f"ddd-model-20261204T{REPORTS_PER_FIDELITY + 2:06d}.md"))
 
     # A report removed is forgotten, so one written again under its name later, even with the time and size the first
@@ -194,14 +193,14 @@ with description("a session's validation reports folder holding many reports") a
             _all_settled(self.folder)
             self.newest = self.folder / f"stories-scenarios-20261204T{REPORTS_PER_FIDELITY:06d}.md"
             finished = self.newest.stat()
-            ReportFile.from_fidelity(_fidelity(self.folder, "stories-scenarios"))
+            ReportFile.from_output(_output(self.folder, "stories-scenarios"))
             self.newest.unlink()
-            ReportFile.from_fidelity(_fidelity(self.folder, "stories-scenarios"))
+            ReportFile.from_output(_output(self.folder, "stories-scenarios"))
             self.newest.write_bytes(_claimed_as_long_as(finished.st_size))
             os.utime(self.newest, ns=(finished.st_atime_ns, finished.st_mtime_ns))
 
         with it("should say its validate did not finish"):
-            expect(ReportFile.from_fidelity(_fidelity(self.folder, "stories-scenarios")).is_finished).to(equal(False))
+            expect(ReportFile.from_output(_output(self.folder, "stories-scenarios")).is_finished).to(equal(False))
 
     # The same report can be named by two paths to one folder, such as one through its parent's ``..``, so a report
     # removed is forgotten by whichever path it was asked by.
@@ -223,8 +222,8 @@ with description("a session's validation reports folder holding many reports") a
 
     with context("whose fidelity's newest report was claimed and never finished"):
         with it("should answer that report, so the board says its validate did not finish"):
-            claimed = _fidelity(self.folder, "ddd-model").session_output.validation_reports.new()
-            expect(ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")).file).to(equal(claimed.file))
+            claimed = _output(self.folder, "ddd-model").validation_reports.new()
+            expect(ReportFile.from_output(_output(self.folder, "ddd-model")).file).to(equal(claimed.file))
 
     # Every validate saves a report and nothing else removed one, so a session's folder grew past two gigabytes. Once
     # the violation history has recorded a run, which folds in the judgment of the run before it, only the saved report
@@ -232,21 +231,21 @@ with description("a session's validation reports folder holding many reports") a
     # result yet.
     with context("that a fidelity's newest report has been saved and recorded in the violation history"):
         with before.each:
-            self.ddd = _fidelity(self.folder, "ddd-model")
-            self.saved = validation_report.ValidationReport(self.folder / f"ddd-model-20261204T{REPORTS_PER_FIDELITY:06d}.md", self.ddd)
+            self.ddd = _output(self.folder, "ddd-model")
+            self.saved = validation_report.ValidationReport(self.folder / f"ddd-model-20261204T{REPORTS_PER_FIDELITY:06d}.md", self.ddd.fidelity)
             self.kept = [f"ddd-model-20261204T{number:06d}.md" for number in (REPORTS_PER_FIDELITY - 1, REPORTS_PER_FIDELITY)]
 
         with it("should keep only that report and the one before it of its fidelity"):
-            self.ddd.session_output.validation_reports.drop_older(self.saved)
-            expect([report.name for report in self.ddd.session_output.validation_reports.listed()]).to(equal(self.kept))
+            self.ddd.validation_reports.drop_older(self.saved)
+            expect([report.name for report in self.ddd.validation_reports.listed()]).to(equal(self.kept))
 
         with it("should remove the violations saved beside each report it drops"):
-            self.ddd.session_output.validation_reports.drop_older(self.saved)
+            self.ddd.validation_reports.drop_older(self.saved)
             expect(sorted(file.name for file in self.folder.glob("ddd-model-*.json"))).to(equal([Path(name).with_suffix(".json").name for name in self.kept]))
 
         with it("should leave every report of another fidelity in place"):
-            self.ddd.session_output.validation_reports.drop_older(self.saved)
-            expect(len(_fidelity(self.folder, "stories-scenarios").session_output.validation_reports.listed())).to(equal(REPORTS_PER_FIDELITY))
+            self.ddd.validation_reports.drop_older(self.saved)
+            expect(len(_output(self.folder, "stories-scenarios").validation_reports.listed())).to(equal(REPORTS_PER_FIDELITY))
 
         # On Windows another process reading a report holds it, and its removal fails: the validate has saved its result
         # by then, so the report is left for the next validate to remove instead of failing it.
@@ -261,7 +260,7 @@ with description("a session's validation reports folder holding many reports") a
                         raise PermissionError(13, "The process cannot access the file because it is being used by another process", str(path))
                     return real_unlink(path, *args, **kwargs)
 
-                self.dropping = lambda: _while_patched(Path, "unlink", unlinking, lambda: self.ddd.session_output.validation_reports.drop_older(self.saved))
+                self.dropping = lambda: _while_patched(Path, "unlink", unlinking, lambda: self.ddd.validation_reports.drop_older(self.saved))
 
             with it("should leave the held report in place"):
                 self.dropping()
@@ -273,7 +272,7 @@ with description("a session's validation reports folder holding many reports") a
 
             with it("should still remove every other report it drops"):
                 self.dropping()
-                expect([report.name for report in self.ddd.session_output.validation_reports.listed()]).to(equal([self.locked, *self.kept]))
+                expect([report.name for report in self.ddd.validation_reports.listed()]).to(equal([self.locked, *self.kept]))
 
             with it("should log the report it could not remove, naming its file"):
                 self.logged.during(self.dropping)
@@ -292,7 +291,7 @@ with description("a session's validation reports folder holding many reports") a
                         raise PermissionError(13, "The process cannot access the file because it is being used by another process", str(path))
                     return real_unlink(path, *args, **kwargs)
 
-                self.dropping = lambda: _while_patched(Path, "unlink", unlinking, lambda: self.ddd.session_output.validation_reports.drop_older(self.saved))
+                self.dropping = lambda: _while_patched(Path, "unlink", unlinking, lambda: self.ddd.validation_reports.drop_older(self.saved))
 
             with it("should log nothing, as the report is gone"):
                 self.logged.during(self.dropping)
@@ -300,7 +299,7 @@ with description("a session's validation reports folder holding many reports") a
 
         with context("with an older report whose file is already gone"):
             with it("should drop it and log no warning"):
-                gone = validation_report.ValidationReport(self.folder / "ddd-model-20261204T000001.md", self.ddd)
+                gone = validation_report.ValidationReport(self.folder / "ddd-model-20261204T000001.md", self.ddd.fidelity)
                 gone.file.unlink()
                 gone.saved_graph.unlink()
                 logged = _LoggedRecords()
@@ -312,7 +311,7 @@ with description("a session's validation reports folder holding many reports") a
                 self.running = [f"ddd-model-20261204T{number:06d}_2.md" for number in (REPORTS_PER_FIDELITY - 3, REPORTS_PER_FIDELITY - 1)]
                 for name in self.running:
                     (self.folder / name).write_bytes(_claimed_as_long_as(40))
-                self.ddd.session_output.validation_reports.drop_older(self.saved)
+                self.ddd.validation_reports.drop_older(self.saved)
 
             with it("should keep each report still running"):
                 expect(all((self.folder / name).is_file() for name in self.running)).to(equal(True))
@@ -321,22 +320,22 @@ with description("a session's validation reports folder holding many reports") a
                 expect((self.folder / self.kept[0]).is_file()).to(equal(True))
 
             with it("should remove every other finished report older than that one"):
-                finished = [report.name for report in self.ddd.session_output.validation_reports.listed() if report.is_finished]
+                finished = [report.name for report in self.ddd.validation_reports.listed() if report.is_finished]
                 expect(finished).to(equal(self.kept))
 
         with context("with reports of a fidelity whose slug begins with this fidelity's"):
             with it("should leave them alone while dropping this fidelity's older reports"):
-                longer = _fidelity(self.folder, "ddd-model-something")
+                longer = _output(self.folder, "ddd-model-something")
                 for number in range(1, 6):
                     _report(self.folder, "ddd-model-something", number)
-                self.ddd.session_output.validation_reports.drop_older(self.saved)
-                expect(len(longer.session_output.validation_reports.listed())).to(equal(5))
+                self.ddd.validation_reports.drop_older(self.saved)
+                expect(len(longer.validation_reports.listed())).to(equal(5))
 
         with context("with a newer report a validate still running has claimed"):
             with it("should keep the newer report"):
-                claimed = self.ddd.session_output.validation_reports.new()
-                self.ddd.session_output.validation_reports.drop_older(self.saved)
-                expect([report.name for report in self.ddd.session_output.validation_reports.listed()]).to(equal([*self.kept, claimed.name]))
+                claimed = self.ddd.validation_reports.new()
+                self.ddd.validation_reports.drop_older(self.saved)
+                expect([report.name for report in self.ddd.validation_reports.listed()]).to(equal([*self.kept, claimed.name]))
 
 
 # How long the board's other reading may take to ask about its report while the kept reports are looked through.

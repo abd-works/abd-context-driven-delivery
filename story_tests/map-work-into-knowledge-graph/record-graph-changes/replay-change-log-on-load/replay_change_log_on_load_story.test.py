@@ -67,9 +67,15 @@ class StoppedProject:
         self.server.invoke("sessions.switch", {"name": SESSION, "create": True})
         return json.loads(json.dumps(self.server.invoke("story-map.show", {"file": STORY_MAP}), default=data_of))
 
+    @property
+    def kept_log(self) -> Path:
+        """Where the checkout's one graph keeps its Change Log once it loads, beside its saved graph in .sessions/main:
+        the log the session kept in its own folder is moved there as it is (CDR 0007 of harness/graph, section 3)."""
+        return self.root / ".sessions" / "main" / CHANGE_LOG_FILE_NAME
+
     def lines_at(self, position: int) -> list[str]:
-        """The changes the log keeps at position."""
-        return [line for line in self.log.read_text(encoding="utf-8").splitlines() if line.strip() and json.loads(line).get("position") == position]
+        """The changes the graph's log keeps at position."""
+        return [line for line in self.kept_log.read_text(encoding="utf-8").splitlines() if line.strip() and json.loads(line).get("position") == position]
 
 
 def story_names(shown: dict) -> list[str]:

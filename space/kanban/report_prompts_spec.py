@@ -81,7 +81,7 @@ with description("a comment subject of a violation on a folder") as self:
     with it("should name the folder, with no line, and the rule's message"):
         fidelity, rule = SimpleNamespace(slug="clean-engineering-code"), SimpleNamespace(slug="limit-module-file-lines", body="Keep every file of a module short.")
         on_folder = Violation(FoundBy("limit-module-file-lines", "clean_engineering", FoundOn("")), "lizard is not installed", Location("cdd_guidance/practices/ux"))
-        subject = ReportedViolation(fidelity, rule, on_folder, ".sessions/pet-visits/validation-reports/clean-engineering-code-20261130T043017.md").comment_subject
+        subject = ReportedViolation(fidelity, rule, on_folder, ".sessions/pet-visits/validation-reports/clean-engineering-code-20261130T043017.md", ".sessions/pet-visits/session.json").comment_subject
         expect((subject.anchor, subject.about.splitlines()[-1])).to(equal((
             "clean-engineering-code violation limit-module-file-lines on cdd_guidance/practices/ux: lizard is not installed",
             "cdd_guidance/practices/ux: lizard is not installed",
@@ -98,7 +98,7 @@ _GWT = (SimpleNamespace(slug="stories-scenarios"), SimpleNamespace(slug="plain-e
 
 def _step_violation(node_id: str, message: str, line: int) -> ReportedViolation:
     found = Violation(FoundBy("plain-english-gwt-steps", "stories", FoundOn(node_id)), message, Location(_SCENARIOS, line))
-    return ReportedViolation(*_GWT, found, ".sessions/pet-visits/validation-reports/stories-scenarios-20261206T021842.md")
+    return ReportedViolation(*_GWT, found, ".sessions/pet-visits/validation-reports/stories-scenarios-20261206T021842.md", ".sessions/pet-visits/session.json")
 
 
 with description("a comment subject of a violation on a node whose lines move") as self:

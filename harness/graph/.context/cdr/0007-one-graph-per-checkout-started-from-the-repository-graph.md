@@ -133,12 +133,18 @@ change log of its own, while the saved graph it shared recorded a position in wh
   folder of its own keeps a graph rooted there until that, too, is a filter.
 - **What differs by session is asked of the calling session.** The graph keeps no session's choices. The practices
   switched on (*SwitchedOn*), the areas (*NarrowedBy*) and the formats chosen for each fidelity (*SessionOutputs*:
-  each of the main session's practices asks it, `PracticeGuidance.outputs_asked_of`, so `fidelity.session_output`
-  answers the calling session's own output wherever it is read, the graph's and its nodes' formats, a ticket's chips
-  and a validate's reports alike) are asked of the session the call being answered is for, else of the session that
-  last asked for the graph, as a spec or a script asks in process, else of the main session. A view a
-  session draws reads its own session's switches and areas (`SessionGraph.viewed`), whichever call asks for it. The
-  overlays applied are those the sessions holding the graph chose, together.
+  each of the main session's practices asks it, `PracticeGuidance.outputs_asked_of`, so `fidelity.session_output`,
+  and the practice's own `session_output`, `session` and `session_folders`, answer the calling session's own wherever
+  they are read, the graph's and its nodes' formats, a ticket's chips, an action made for the practice and a
+  validate's reports alike) are asked of the session the call being answered is for, else of the session that last
+  asked for the graph, as a spec or a script asks in process, else of the main session. The session a call is for is
+  the one it names, by `session` or by the ticket it acts on (`ToolCall.works_for`, `ToolCall.session_worked_for`),
+  else its chat's open session; a tool reached in process (`ProjectToolsets.answer`) is answered as the call being
+  answered too. What reads one named session's outputs whatever session calls, such as the board's column of a
+  ticket (*RequiredFidelity*) and its reports (`ReportFile.from_output`), holds that session's own output and never
+  asks the shared practice. A view a session draws reads its own session's switches and areas
+  (`SessionGraph.viewed`), whichever call asks for it. The overlays applied are those the sessions holding the graph
+  chose, together.
 - **Told to the sessions.** *CheckoutGraph* is the *WriteFailuresTold* and *MovesTold* of every graph of its checkout:
   a failure goes to the call's chat, else the checkout's chat, as before; a renamed or moved story is followed in the
   idea file of every session of the checkout, since each may name it.

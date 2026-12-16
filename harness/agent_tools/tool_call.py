@@ -261,6 +261,8 @@ class ToolCall:
         self.files_not_written: list[str] = []
         """Each file the call's edits changed whose text waits to be written, as its answer says it, with why."""
         self._session: CallSession | None = None
+        # The session the call names, as a board command names its ticket's (``session_named``), which it works for.
+        self._named_session: CallSession | None = None
         self._made_while_loading: dict[str, Any] | None = None
 
     @contextmanager
@@ -349,5 +351,21 @@ class ToolCall:
 
     def session_named(self, session_file: str) -> CallSession | None:
         """The session whose session.json is session_file, a path from the project or an absolute one, for this call.
-        A board command names its ticket's session this way, because it runs in whichever chat it is sent to."""
-        return SESSION_OPENING.named_in(session_file, self)
+        A board command names its ticket's session this way, because it runs in whichever chat it is sent to, so the
+        call then works for that session (``session_worked_for``)."""
+        named = SESSION_OPENING.named_in(session_file, self)
+        self.works_for(named)
+        return named
+
+    def works_for(self, session: CallSession | None) -> None:
+        """Have this call work for session, which it names or whose object it loads, such as a ticket's: what differs by
+        session is then session's (``session_worked_for``). None leaves it working for the one it did."""
+        if session is not None:
+            self._named_session = session
+
+    @property
+    def session_worked_for(self) -> CallSession | None:
+        """The session this call works for: the one it names (``session_named``), as a board command run in any chat
+        names its ticket's, else the session its chat has open (``session``). What differs by session, such as the
+        formats chosen and the reports kept, is that session's."""
+        return self._named_session if self._named_session is not None else self.session

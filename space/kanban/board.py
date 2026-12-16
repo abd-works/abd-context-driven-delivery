@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from space.kanban.ticket import Ticket
     from space.repo.repo import Branch, Repo
     from space.session import Session
+    from space.session.practices.practice_session_output import FidelitySessionOutput
 
 BACKLOG_COLUMN = "Backlog"
 COMPLETE_COLUMN = "Complete"
@@ -739,17 +740,20 @@ class Card(ABC):
 
 
 class RequiredFidelity:
-    """A fidelity one of the board's stages requires, as a ticket's session holds it, with that stage."""
+    """A fidelity one of the board's stages requires, with that stage and what the fidelity has in a ticket's session
+    (``output``): its files, its formats and its reports there. The sessions of one checkout share the fidelity, whose
+    own ``session_output`` answers the session a call works for, so a board that shows every ticket in one call reads
+    each ticket's from the output it holds."""
 
-    def __init__(self, stage: Stage, fidelity: FidelityGuidance) -> None:
+    def __init__(self, stage: Stage, fidelity: FidelityGuidance, output: FidelitySessionOutput) -> None:
         self.stage = stage
         self.fidelity = fidelity
+        self.output = output
 
     @property
     def is_enabled(self) -> bool:
-        """Whether the ticket's session works on this fidelity's practice, as the fidelity, which works in that session,
-        answers it."""
-        return self.fidelity.session_output.is_enabled
+        """Whether the ticket's session works on this fidelity's practice."""
+        return self.output.is_enabled
 
 
 class Help:

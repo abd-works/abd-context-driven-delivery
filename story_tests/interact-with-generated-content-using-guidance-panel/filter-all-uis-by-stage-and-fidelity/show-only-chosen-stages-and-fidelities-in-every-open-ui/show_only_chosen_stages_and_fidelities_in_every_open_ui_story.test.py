@@ -32,11 +32,14 @@ def open_with_scenarios() -> GuidancePageProject:
 
 
 # The story Remove Book's scenario, which only its test in code holds, as a person's project in TypeScript writes it.
+# Its steps have bodies, so the graph places the test at acceptance tests: a story test whose steps do nothing yet is
+# read as scenarios written in code (StoriesReading.fidelities_shown).
 STORY_TEST = "story_tests/sell-books/fill-cart/remove-book/remove_book_story.test.ts"
 STORY_TEST_TEXT = """/**
  * Epic: Fill Cart
  */
 import { scenario, story } from "../../../story-test";
+import { Cart } from "../cart";
 
 /**
  * Story: Remove Book
@@ -44,9 +47,10 @@ import { scenario, story } from "../../../story-test";
  */
 story("Remove Book", () => {
   scenario("Remove the only book", ({ given, when, then }) => {
-    given("a cart with one book", () => {});
-    when("the Customer removes it", () => {});
-    then("the cart is empty", () => {});
+    const cart = new Cart();
+    given("a cart with one book", () => { cart.add("Dune"); });
+    when("the Customer removes it", () => { cart.remove("Dune"); });
+    then("the cart is empty", () => { expect(cart.books).toEqual([]); });
   });
 });
 """

@@ -235,8 +235,9 @@ class Ux(PracticeGuidance):
         """Where a path a UX fidelity declares lands under root. A design canvas (``design-canvas/...``) lands in the
         UX practice's own root, the folder the repository's ``.context/config.json`` names for it (``ux`` by default), where
         ``CanvasVersions.in_practice_root`` keeps its versions, rather than in the session's root."""
-        if declared.parts[:1] == (DESIGN_CANVAS_FOLDER,) and self._session_output is not None:
-            return Path(self._session_output.folder) / declared
+        output = self.session_output
+        if declared.parts[:1] == (DESIGN_CANVAS_FOLDER,) and output is not None:
+            return Path(output.folder) / declared
         return super().placed_under(declared, root)
 
     @agent_tool
@@ -275,7 +276,7 @@ class Ux(PracticeGuidance):
         fixtures.check()
         graph = self.session.session_graph
         graph.current(call)
-        canvas = ProjectStoryCanvas(project_root=root, ux_root=Path(self._session_output.folder),
+        canvas = ProjectStoryCanvas(project_root=root, ux_root=Path(self.session_output.folder),
                                     stories_root=Path(self.session.practices["stories"].folder),
                                     graph=self.session.graph, fixtures=fixtures, new_version=new_version)
         rendered = canvas.render()

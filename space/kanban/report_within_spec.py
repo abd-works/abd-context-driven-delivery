@@ -16,7 +16,7 @@ _ON_NO_NODE = Violation(FoundBy("verb-noun-format"), "Name the epic with a verb"
 
 
 def _report() -> Report:
-    rule = ReportRule(SimpleNamespace(slug="stories-story-map"), SimpleNamespace(slug="verb-noun-format"), [_ON_STORY, _ON_NO_NODE], "")
+    rule = ReportRule(SimpleNamespace(slug="stories-story-map"), SimpleNamespace(slug="verb-noun-format"), [_ON_STORY, _ON_NO_NODE], "", ".sessions/sign-up/session.json")
     return Report(ReportSource(".sessions/sign-up/validation-reports"), [rule])
 
 
