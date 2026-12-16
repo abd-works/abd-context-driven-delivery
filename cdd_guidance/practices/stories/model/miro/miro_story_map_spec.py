@@ -144,6 +144,22 @@ with description("a Miro Story Map (story-map fidelity)") as self:
             first_story = self.parsed.epics[0].epics[0].stories[0]
             expect(first_story.scenarios).to(have_len(0))
 
+    # From the review of card bc3891711224: a second card of one story under its bar, before the story's own card, is
+    # told from it by its id, never by which sits first.
+    with context("that is read from a board holding, before a story's own card, a second card of it of another kind"):
+        with before.each:
+            from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
+
+            self.drawn = MiroStoryMap().copy_of(round_trip_story_map())
+            text = self.drawn.save()
+            own = next(line for line in text.splitlines() if 'data-content="Submit Payment"' in line)
+            stray = own.replace('id="epic-1-pay-bills/sub-1-enter-payment-d0/story-1-submit-payment"', 'id="stray-card"').replace('data-role="story:user"', 'data-role="story:system"').replace('y="345"', 'y="344"')
+            self.read = MiroStoryMap().parse(text.replace(own, f"{stray}\n{own}"))
+            self.outline = outline
+
+        with it("should read the story from its own card"):
+            expect(self.outline(self.read, with_scenarios=False)).to(equal(self.outline(self.drawn, with_scenarios=False)))
+
     with context("that is not a valid Miro story map SVG"):
         with context("the parse"):
             with it("should be rejected"):

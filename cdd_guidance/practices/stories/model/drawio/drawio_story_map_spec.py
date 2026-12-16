@@ -164,6 +164,24 @@ with description("a DrawIO Story Map") as self:
                 equal(["Customer"])
             )
 
+    # From the review of card bc3891711224: a second card of one story under its bar, before the story's own card, is
+    # told from it by its id, never by which sits first.
+    with context("that is read from a drawing holding, before a story's own card, a second card of it of another kind"):
+        with before.each:
+            from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
+
+            self.drawn = DrawIOStoryMap().copy_of(round_trip_story_map())
+            own = 'id="pay-bills/enter-payment/submit-payment" value="Submit Payment" style="story:user;'
+            text = self.drawn.save()
+            start = text.index(f"<mxCell {own}")
+            cell = text[start:text.index("</mxCell>", start) + len("</mxCell>")]
+            stray = cell.replace('id="pay-bills/enter-payment/submit-payment"', 'id="stray-card"').replace("story:user;", "story:system;").replace('y="345"', 'y="344"')
+            self.read = self.drawio.parse(text.replace(cell, stray + cell))
+            self.outline = outline
+
+        with it("should read the story from its own card"):
+            expect(self.outline(self.read, with_scenarios=False)).to(equal(self.outline(self.drawn, with_scenarios=False)))
+
     with context("that holds a Story directly under a top-level Epic"):
         with before.each:
             self.source = DrawIOStoryMapFixture().with_4_epics_and_3_epics_and_1_story()

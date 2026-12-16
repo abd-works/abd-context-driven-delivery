@@ -65,9 +65,13 @@ class _BoardStoryNode(WhiteboardNode):
     def element_id(self, role: str, *parts: str) -> ElementId:
         """This node's element id as role, then parts, then the key its path of names hashes to, said to draw the node
         at its path (*DrawnPaths*)."""
-        element = ElementId.of(role, *self.path_names, length=self.KEY_LENGTH, parts=parts)
+        element = self.own_id(role, *parts)
         DrawnPaths.drawn(str(element), self.read_path, part=role)
         return element
+
+    def own_id(self, role: str, *parts: str) -> ElementId:
+        """This node's element id as role, then parts, then the key its path of names hashes to, said to draw nothing."""
+        return ElementId.of(role, *self.path_names, length=self.KEY_LENGTH, parts=parts)
 
 
 class WhiteboardStory(LaidOutStory, _BoardStoryNode):
@@ -95,6 +99,10 @@ class WhiteboardStory(LaidOutStory, _BoardStoryNode):
     @property
     def drawn_id(self) -> str:
         return str(self.element_id("story", self.story_type.value))
+
+    def draws_card(self, card_id: str) -> bool:
+        # Read back from a board, a story draws nothing: its id is only compared.
+        return str(self.own_id("story", self.story_type.value)) == card_id
 
     @property
     def drawn_ids(self) -> List[str]:
@@ -561,7 +569,7 @@ class _BoardCell(DiagramStoryCell):
         self.depth = int(element.id.parts[0]) if self.role == "subepic" else -1
         self.kind = element.id.parts[0] if self.role in ("story", "estimate") else ""
         # A bar is named by its key, and an estimate by the key of its epic's bar, the same on both elements.
-        self.cell_id = {"epic": element.id.key, "subepic": element.id.key, "estimate": f"{element.id.key}/estimate"}.get(self.role, "")
+        self.cell_id = {"epic": element.id.key, "subepic": element.id.key, "estimate": f"{element.id.key}/estimate", "story": str(element.id)}.get(self.role, "")
         lines = [line.strip() for line in element.text.strip().splitlines() if line.strip()]
         actor = re.match(r"^\*([^*].*)\*$", lines[0]) if self.role == "story" and len(lines) > 1 else None
         self.actor = actor.group(1).strip() if actor else ""

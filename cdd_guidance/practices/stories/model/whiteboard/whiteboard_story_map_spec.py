@@ -13,6 +13,7 @@ from harness.guidance.practice_formats import Rendered, Written
 from harness.markdown.format import Format
 # Imported with the spec, not in its first example, which would otherwise pay the render action's import time.
 from cdd_guidance.actions.render.rendered_file import RenderedFile
+from harness.guidance.rewritten_lines import RewrittenLines
 from harness.whiteboard.whiteboard import ElementId, UnreadableBoard, Whiteboard
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramIncrement
@@ -100,6 +101,24 @@ with description("a story map drawn on a Claude whiteboard") as self:
             grown.epics[0].epics[0].stories.append(Story("Refund Payment", 3, StoryType.USER))
             drawn = WhiteboardStoryMap().render(grown, Written(previous=self.held))
             expect("Refund Payment" in [story.name for story in WhiteboardStoryMap().parse(drawn).descendants.stories()]).to(equal(True))
+
+    # From the review of card bc3891711224: which of the two cards is the story's is told by its id, never by which
+    # sits first, and the other is said, so an edit made on it does not vanish unseen.
+    with context("that is read from a board holding, before a story's own card, a second card of it of another kind"):
+        with before.each:
+            board = self.story_map.board()
+            story = self.story_map.epics[0].epics[0].stories[0]
+            card = board.element(story.board_elements()[0].id)
+            board.add(replace(card, id=ElementId("story", "system", "0123456789"), box=replace(card.box, y=card.box.y - 1)))
+            self.held = board.save()
+
+        with it("should read the story from its own card"):
+            expect(outline(WhiteboardStoryMap().parse(self.held), with_scenarios=False)).to(equal(outline(self.story_map, with_scenarios=False)))
+
+        with it("should take the second card off the board, naming it in what the render says it took off"):
+            with RewrittenLines.gathering() as taken_off:
+                WhiteboardStoryMap().parse(self.held)
+            expect(taken_off).to(equal(["story.system.0123456789"]))
 
     with context("that is read from a board with no story-map elements"):
         with it("should refuse the board"):

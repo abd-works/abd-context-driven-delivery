@@ -299,6 +299,11 @@ class LaidOutStory(DiagramStory):
         """The id the story's card has on a drawing of its format."""
         raise NotImplementedError(f"{type(self).__name__} must name its card")
 
+    def draws_card(self, card_id: str) -> bool:
+        """Whether card_id is the id its format draws this story's card with, where the story stands in the map: the
+        story's own card, not a second card of it under another id."""
+        return self.drawn_id == card_id
+
     @property
     def drawn_ids(self) -> List[str]:
         """The id of each element the story is drawn as: its card, its actor and its screens."""
@@ -436,22 +441,41 @@ class DiagramStoryMap(StoryMap):
         return owners
 
     def _place_stories(self, cells: List[DiagramStoryCell], owners: List[DiagramStoryCell]) -> None:
-        """Each story cell read as a story of the bar it belongs under; a second card of a story that bar already holds,
-        such as one an earlier draw left beside it, is the same story, since one path names one story, and reading it
-        as a second one made every save of the map draw one element id twice (card bc3891711224)."""
+        """Each story cell read as a story of the bar it belongs under. Two cards of one story under one bar are one
+        story, since one path names one story: reading them as two made every save of the map draw one element id twice
+        (card bc3891711224). Which card is the story's is told by its id (``_one_card_kept``)."""
         stories = sorted((c for c in cells if c.role == "story"), key=lambda c: (c.x, c.y))
         actors, bars = self._actors_of(stories, [cell for cell in cells if cell.role == "actor"]), BarsInColumns(owners)
+        cards: Dict[int, DiagramStoryCell] = {}
         for cell in stories:
             owner = cell.owner_among(bars)
             if owner is None:
                 continue
             story = self.story_class(cell.text, len(owner.node.stories) + 1, cell.story_type)
-            if any(held.name == story.name for held in owner.node.stories):
-                continue
             actor = actors[id(cell)].text.strip() if id(cell) in actors else cell.actor
             if actor:
                 story.actors = actors_in(actor)
-            owner.node.stories.append(story)
+            held = next((each for each in owner.node.stories if each.name == story.name), None)
+            if held is None:
+                owner.node.stories.append(story)
+                cards[id(story)] = cell
+                continue
+            self._one_card_kept(owner.node.stories, held, story, cards, cell)
+
+    def _one_card_kept(self, stories: List[Story], held: Story, other: Story, cards: Dict[int, DiagramStoryCell], card: DiagramStoryCell) -> None:
+        """Keep, of held, the story stories holds already, and other, the same story read from card, the one read from
+        the card whose id is the id its format draws that story with, never the one that sits first (review of card
+        bc3891711224); held, while neither is. The card of the other is noted as taken off the drawing (*RewrittenLines*),
+        so the render leaves it off and names it as dropped, and an edit made on it is not lost unseen."""
+        place = stories.index(held)
+        if not held.draws_card(cards[id(held)].cell_id):
+            stories[place] = other
+            if other.draws_card(card.cell_id):
+                cards[id(other)] = card
+                RewrittenLines.note(cards[id(held)].cell_id)
+                return
+            stories[place] = held
+        RewrittenLines.note(card.cell_id)
 
     def _actors_of(self, stories: List[DiagramStoryCell], actors: List[DiagramStoryCell]) -> Dict[int, DiagramStoryCell]:
         """The actor cell of each story cell, by the story cell's id: the actor drawn for the story, whose id is the

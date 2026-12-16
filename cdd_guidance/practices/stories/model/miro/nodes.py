@@ -92,11 +92,18 @@ class MiroStory(LaidOutStory):
     actor_height = size
     column_pad = 5
 
-    def shapes(self, parent_id: str) -> List[_MiroShape]:
+    @property
+    def drawn_id(self) -> str:
+        """Its card's id: its epic's, then its place among the epic's stories and its slug."""
+        parent = self.parent
+        index = parent.stories.index(self) + 1 if isinstance(parent, Epic) else 1
+        return f"{parent.own_id if isinstance(parent, Epic) else ''}/story-{index}-{self.slug}"
+
+    def shapes(self) -> List[_MiroShape]:
         parent = self.parent
         index = parent.stories.index(self) + 1 if isinstance(parent, Epic) else 1
         actor = self.actor
-        story_id = f"{parent_id}/story-{index}-{self.slug}"
+        story_id = self.drawn_id
         shapes: List[_MiroShape] = []
         if actor and actor != self._previous_actor(index):
             shapes.append(self._actor_shape(story_id, actor))
@@ -144,33 +151,40 @@ class MiroEpic(LaidOutEpic):
             return DiagramEpic.fill
         return f"#{max(red - darken, 0xa0):02x}{max(green - darken, 0xc0):02x}{max(blue - darken, 0xa0):02x}"
 
-    def shapes(self, parent_id: str = "") -> List[_MiroShape]:
+    @property
+    def own_id(self) -> str:
+        """Its bar's id: a top epic's place among the map's epics and its slug, a sub-epic's under its parent's id."""
+        parent = self.parent
+        siblings = parent.epics if parent is not None else [self]
+        index = siblings.index(self) + 1
+        if not isinstance(parent, Epic):
+            return f"epic-{index}-{self.slug}"
+        return f"{parent.own_id}/sub-{index}-{self.slug}-d{self.depth}"
+
+    def shapes(self) -> List[_MiroShape]:
         if not isinstance(self.parent, Epic):
             return self._top_shapes()
-        siblings = self.parent.epics if self.parent is not None else [self]
-        index = siblings.index(self) + 1
-        sub_epic_id = f"{parent_id}/sub-{index}-{self.slug}-d{self.depth}"
+        sub_epic_id = self.own_id
         shapes: List[_MiroShape] = [_MiroShape(
             id=sub_epic_id, box=Box(self.x + self.tighten, self.y, self.width - self.tighten, self.height),
             rx=_SUB_EPIC_CORNER, fill=self.fill, stroke=self.stroke, stroke_width=1,
             content=self.name, role=f"subepic:{self.depth}", font_size=_SUB_EPIC_FONT_SIZE,
         )]
-        return shapes + self._children_shapes(sub_epic_id)
+        return shapes + self._children_shapes()
 
     def _top_shapes(self) -> List[_MiroShape]:
-        index = self.parent.epics.index(self) + 1 if self.parent is not None else 1
-        epic_id = f"epic-{index}-{self.slug}"
+        epic_id = self.own_id
         shapes: List[_MiroShape] = [_MiroShape(
             id=epic_id, box=Box(self.x, self.y, self.width, self.height), rx=_EPIC_CORNER,
             fill=self.fill, stroke=self.stroke, stroke_width=_EPIC_STROKE_WIDTH,
             content=self.name, role="epic", font_size=_EPIC_FONT_SIZE,
         )]
-        return shapes + self._children_shapes(epic_id)
+        return shapes + self._children_shapes()
 
-    def _children_shapes(self, own_id: str) -> List[_MiroShape]:
-        """The cards of its stories, then of its sub-epics, drawn under the card called own_id."""
-        stories = [shape for story in self.stories for shape in story.shapes(own_id)]
-        return stories + [shape for child in self.epics for shape in child.shapes(own_id)]
+    def _children_shapes(self) -> List[_MiroShape]:
+        """The cards of its stories, then of its sub-epics, drawn under its own card."""
+        stories = [shape for story in self.stories for shape in story.shapes()]
+        return stories + [shape for child in self.epics for shape in child.shapes()]
 
 
 # -- Root node + I/O -----------------------------------------------------------
