@@ -228,10 +228,13 @@ class Filter:
     def may_keep_below(self, node: Node) -> bool:
         """Whether the files behind node the graph has not read yet may hold a node this filter keeps, so a tree shows node
         as the way to them. Not where the filter asks what only a file read can tell, such as a broken rule, a relationship
-        or a name, or names the files it lists: every folder not read yet would stand in the tree of three nodes found,
-        so the tree's root says how many files are not read instead. Nor where the files a view of node reads, told by
-        their names, are all of formats not chosen."""
-        if node.is_group or node.practice is None or self.name or self.violations or self.relationships or self.paths:
+        or a name, or, where it names the files it lists, for a node neither read from one of them nor below one that is:
+        every folder not read yet would stand in the tree of three nodes found, so the tree's root says how many files are
+        not read instead, while a story its listed story map holds keeps the way to the scenarios files behind it. Nor
+        where the files a view of node reads, told by their names, are all of formats not chosen."""
+        if node.is_group or node.practice is None or self.name or self.violations or self.relationships:
+            return False
+        if self.paths and not self._listed_at_or_above(node):
             return False
         if self.practices and node.practice.key not in self.practices:
             return False

@@ -43,6 +43,7 @@ from space.kanban.graph_view_examples import (
     WITH_LISTED,
     WITH_STORY,
     node_id_of,
+    opened_entries,
     seed_checkout_flow_with_graph_files,
     session_of,
 )
@@ -153,7 +154,10 @@ def _(s):
     @s.when("the Person selects the Given step a ticket on the board")
     def _(world):
         listed = [STORY_MAP, SCENARIOS]
-        ranges = world.data_of(session_of(world).graph_node_ranges(node_id=node_id_of(world, "given a ticket on the board", listed), paths=listed))
+        # Delete Ticket holds the scenarios of its story tests too, each with a Given of the same words; the Person selects
+        # the one its scenarios file holds.
+        given = next(node_sent(entry)["node_id"] for entry, _above in opened_entries(world, listed) if node_sent(entry)["name"] == "given a ticket on the board" and f":{SCENARIOS}:" in node_sent(entry)["node_id"])
+        ranges = world.data_of(session_of(world).graph_node_ranges(node_id=given, paths=listed))
         world.lines = [(found["path"], found["start_line"]) for found in ranges]
 
     @s.then("the scenarios file opens at the Given's own line")
