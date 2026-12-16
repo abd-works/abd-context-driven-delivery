@@ -47,6 +47,29 @@ describe('Edits drawn on the Knowledge Graph trees', () => {
     });
   });
 
+  // Card bb0bf9742c04: a branch read is numbered as a whole read is, so one that started before the read shown now
+  // never puts its older children over the node an answered edit added.
+  describe('with a branch read started before the read shown now, answering after it', () => {
+    it('should keep the epic the newer read shows', async () => {
+      const { drawn, epics } = editsOnTwoEpics();
+      const branch = drawn.reading();
+      await drawn.sent((trees) => trees.withAdded('map', entry('gift'), null), async () => null);
+      drawn.read(mapOf('sell', 'ship', 'gift'), drawn.reading());
+      drawn.readInto(() => mapOf('sell', 'ship'), branch);
+      expect(epics()).toEqual(['sell', 'ship', 'gift']);
+    });
+  });
+
+  describe('with a branch read started after the read shown now', () => {
+    it('should draw the branch it read', async () => {
+      const { drawn, epics } = editsOnTwoEpics();
+      drawn.read(mapOf('sell', 'ship'), drawn.reading());
+      const branch = drawn.reading();
+      drawn.readInto(() => mapOf('ship', 'sell'), branch);
+      expect(epics()).toEqual(['ship', 'sell']);
+    });
+  });
+
   describe('with two edits sent quickly, the second answering first', () => {
     it('should draw both until a read shows them', async () => {
       const { drawn, epics } = editsOnTwoEpics();

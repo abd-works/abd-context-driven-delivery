@@ -59,8 +59,11 @@ export class DrawnEdits {
     this.#show();
   }
 
-  // The trees last read, changed, as a branch read into them is; the drawings stay drawn on them.
-  readInto(change: (trees: ExplorerTrees) => ExplorerTrees): void {
+  // The trees last read, changed, as a branch read into them is; the drawings stay drawn on them. A branch read is
+  // numbered as a whole read is: one that started before the read shown now is dropped, since its children are older
+  // than those trees and would take away a node an answered edit added (card bb0bf9742c04).
+  readInto(change: (trees: ExplorerTrees) => ExplorerTrees, started: ReadStarted): void {
+    if (started.number < this.#readShown) return;
     this.#read = change(this.#read);
     this.#show();
   }
