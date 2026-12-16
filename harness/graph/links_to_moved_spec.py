@@ -47,6 +47,10 @@ _TERM_LINE = "[CartLine](../.context/domain-model.md#cartline-value-object)"
 _CODE_MODEL = "tools/.context/tools-model.md"
 _OTHER_MODEL = "other/.context/other-model.md"
 _SPEC = "tools/queue_spec.py"
+# The module card of tools, whose prose links the headings of two classes of its model document.
+_CODE_CARD = "tools/.context/module-context.md"
+_QUEUE_LINE = "[Queue](tools-model.md#queue)"
+_ANSWER_LINE = "[GivenAnswer](tools-model.md#givenanswer--queue)"
 _MAP_DRAWING = ".context/story-map.drawio"
 # The session's idea file, which names the stories its ticket covers by a `Story:` link to each.
 _IDEA = f"#### Story: [Add Book To Cart](#{_STORY})\n\n#### Story: [Pay For Cart](#sell-books/pay/pay-for-cart)\n"
@@ -86,7 +90,7 @@ _FILES = {
         "shows_scenarios": [f"[Add Book To Cart › Add one book](#{_ADD_ONE})"],
         "domain_terms": [_TERM_LINE], "regions": [],
     }]}, indent=2),
-    "tools/.context/module-context.md": "# tools\n",
+    _CODE_CARD: f"# tools\n\nEach chat keeps a {_QUEUE_LINE}, and each answer waits as a {_ANSWER_LINE}.\n",
     _CODE_MODEL: "# tools\n\n## Queue\n\nThe work a chat has queued.\n\n## GivenAnswer : Queue\n\nAn answer waiting to be sent.\n\n"
                  "------\n+ << composition >> queue: Queue\n",
     "other/.context/module-context.md": "# other\n",
@@ -298,6 +302,23 @@ with description("a node a node tool renames or moves, another file linking it")
 
         with it("should lead the describe's link to the class's new path"):
             expect(self.project.text_of(_SPEC)).to(contain("# aligns with: [WorkQueue](#tools/work-queue)"))
+
+        with it("should lead the module card's prose link to the class's new heading, in the class's new name"):
+            expect(self.project.text_of(_CODE_CARD)).to(contain("Each chat keeps a [WorkQueue](tools-model.md#workqueue), "))
+
+        with it("should lead the module card's prose link to the heading of the class that extends it, which the rename rewords"):
+            expect(self.project.text_of(_CODE_CARD)).to(contain("waits as a [GivenAnswer](tools-model.md#givenanswer--workqueue).\n"))
+
+    with description("a Clean Engineering class given other bases, a module card's prose linking its heading"):
+        with before.all:
+            self.project = _project("ooad-class.set_bases", file=_CODE_MODEL, read_path="tools/given-answer", bases=[])
+            self.card = self.project.text_of(_CODE_CARD)
+
+        with it("should lead the prose link to the heading as the edit rewords it"):
+            expect(self.card).to(contain("waits as a [GivenAnswer](tools-model.md#givenanswer).\n"))
+
+        with it("should leave the prose link to the heading the edit leaves as it was"):
+            expect(self.card).to(contain(f"Each chat keeps a {_QUEUE_LINE}, "))
 
     with description("a Clean Engineering class a BDD describe aligns with, moved to another module"):
         with before.all:
