@@ -300,35 +300,47 @@ class ClassCard:
         return props, ops
 
     def _read_properties(self, text: str) -> List[Property]:
+        """The properties written between ``------`` and ``----``, each with the notes and calls under it. A member line
+        read as no property, such as a private `- _file: Path`, ends the property above it, so the notes under that
+        line are never that property's."""
         props: List[Property] = []
+        last: Optional[Property] = None
         for line in text.splitlines():
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
-            if _takes_arrow(props[-1] if props else None, line):
+            if _takes_arrow(last, line):
                 continue
             if stripped.startswith((NOTE, CALL)):
-                _note_on_property(props[-1] if props else None, stripped)
+                _note_on_property(last, stripped)
                 continue
             prop = _property_in(stripped)
             if prop is not None:
                 props.append(prop)
+            if prop is not None or _is_member_line(stripped):
+                last = prop
         return props
 
     def _read_operations(self, text: str) -> List[Operation]:
+        """The operations written under ``----``, each with the notes and calls under it. A member line read as no
+        operation, such as a property written among them, ends the operation above it, so the notes and calls under
+        that line are never that operation's."""
         ops: List[Operation] = []
+        last: Optional[Operation] = None
         for line in text.splitlines():
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
-            if _takes_arrow(ops[-1] if ops else None, line):
+            if _takes_arrow(last, line):
                 continue
             if stripped.startswith((NOTE, CALL, "→")):
-                _note_on_operation(ops[-1] if ops else None, stripped)
+                _note_on_operation(last, stripped)
                 continue
             operation = _operation_listed(stripped)
             if operation is not None:
                 ops.append(operation)
+            if operation is not None or _is_member_line(stripped):
+                last = operation
         return ops
 
     def lines_of(self, oclass: OoadClass, properties: Optional[List[Property]] = None) -> List[str]:
@@ -500,6 +512,12 @@ def _concept_lines(lines: List[str]) -> set:
         index for index, line in enumerate(lines)
         if line.startswith(NOTE) and (not divided or index == 0 or not lines[index - 1].strip() or _DIVIDER.fullmatch(lines[index - 1]))
     }
+
+
+def _is_member_line(stripped: str) -> bool:
+    """Whether a card's line, stripped, declares a member: it leads with the `+` of a public member or the `- ` of a
+    private one."""
+    return stripped.startswith(("+", "- "))
 
 
 def _opens_members(line: str) -> bool:
