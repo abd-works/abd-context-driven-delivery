@@ -526,6 +526,7 @@ This takes the place of two things: making a tool's edit again on the file as a 
 	// all of the edit's code files are written, or all wait; with noted, an edit that cannot wait fails (*CodeFilesInConflict*)
 + not_written_of(edit: EditInLog): list[str]
 	// what the edit's own answer says, each time
++ changes_in(format: str): list[NodeChange]
 
 ## HandEdit
 
