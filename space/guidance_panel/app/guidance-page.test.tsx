@@ -213,6 +213,8 @@ async function openPage() {
 }
 const panel = () => screen.getByRole('banner', { name: 'Guidance panel' });
 const pressed = (group: string) => within(screen.getByRole('group', { name: group })).getAllByRole('button').filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => button.textContent);
+// The count of violations a person sees, without the words only a screen reader reads.
+const shownCount = (counted: HTMLElement) => counted.querySelector('.violation-count [aria-hidden="true"]')?.textContent ?? null;
 const paneSwitch = (title: string) => within(screen.getByRole('group', { name: 'Panes' })).getByRole<HTMLButtonElement>('button', { name: title });
 
 beforeEach(() => {
@@ -363,10 +365,23 @@ describe('the guidance panel of a session with Stories on', () => {
 describe('the guidance panel choosing which files every pane shows', () => {
   const chosenFiles = () => within(screen.getByRole('group', { name: 'Files shown' })).getAllByRole('button').filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => button.getAttribute('aria-label'));
 
-  it('should show Session files chosen beside the formats, with how many files changed on Changes', async () => {
+  it('should show Session files chosen beside the formats', async () => {
     await openPage();
     await screen.findByRole('group', { name: 'Files shown' });
-    expect([chosenFiles(), within(panel()).getByRole('button', { name: /^Changes/ }).getAttribute('aria-label')]).toEqual([['Session files'], 'Changes, 0 changed']);
+    expect(chosenFiles()).toEqual(['Session files']);
+  });
+
+  it('should name on Changes how many files changed', async () => {
+    await openPage();
+    await screen.findByRole('group', { name: 'Files shown' });
+    expect(within(panel()).getByRole('button', { name: /^Changes/ }).getAttribute('aria-label')).toBe('Changes, 0 changed');
+  });
+
+  // A screen reader reads each chip by its name, Session files or Changes with its count, never the mark ▤ or Δ.
+  it("should hide the chips' marks and count from a screen reader", async () => {
+    await openPage();
+    const group = await screen.findByRole('group', { name: 'Files shown' });
+    expect([...group.querySelectorAll('[aria-hidden="true"]')].map((hidden) => hidden.textContent)).toEqual(['▤', 'Δ', '0']);
   });
 
   // The person, 2026-12-16: "actual file filter e.g. all, session etc behaviour is correct but format better on mockup":
@@ -441,7 +456,7 @@ describe('the guidance panel choosing which rules every pane shows and where fix
 
   it("should show each collection's count of violations from the session", async () => {
     await openPage();
-    const counts = (await within(panel()).findAllByTitle(/violations of the .* rules in the session's live graph/)).map((count) => count.textContent);
+    const counts = (await within(panel()).findAllByTitle(/violations of the .* rules in the session's live graph/)).map(shownCount);
     expect(counts).toEqual(['2', '0']);
   });
 
@@ -449,7 +464,25 @@ describe('the guidance panel choosing which rules every pane shows and where fix
   it("should show each practice's count of violations on its chip in the practice list", async () => {
     await openPage();
     const practices = await within(panel()).findByRole('group', { name: 'Practices' });
-    expect([within(practices).getByTitle(/^2 violations of the Stories rules/).textContent, within(practices).getByTitle(/^0 violations of the Clean Eng rules/).textContent]).toEqual(['2', '0']);
+    expect([shownCount(within(practices).getByTitle(/^2 violations of the Stories rules/)), shownCount(within(practices).getByTitle(/^0 violations of the Clean Eng rules/))]).toEqual(['2', '0']);
+  });
+
+  // The person, 2026-12-16: "stay consistent with branding guidelines and across interface".
+  it('should draw each practice and collection count in the look every count of violations shares', async () => {
+    await openPage();
+    const counts = await within(panel()).findAllByTitle(/^\d+ violations of the /);
+    expect(counts.map((count) => count.querySelector('.violation-count')?.className)).toEqual(['violation-count has-violations', 'violation-count has-violations', 'violation-count', 'violation-count']);
+  });
+
+  it('should read each count to a screen reader in words, one violation or many', async () => {
+    await openPage();
+    const counts = await within(panel()).findAllByTitle(/^\d+ violations of the Stories rules/);
+    expect(counts.map((count) => count.querySelector('.visually-hidden')?.textContent)).toEqual(['2 violations']);
+  });
+
+  it('should draw Cross-file as a toggle of its own, apart from the files shown', async () => {
+    await openPage();
+    expect((await within(panel()).findByRole('button', { name: 'Cross-file' })).className).toBe('cross-file-toggle');
   });
 
   it('should draw no group of rules apart from the practice list, its switches listed under each practice', async () => {
@@ -465,6 +498,13 @@ describe('the guidance panel choosing which rules every pane shows and where fix
       await openPage();
       await userEvent.click((await within(panel()).findAllByTitle(/violations of the stories story map rules/))[0]!);
       expect(await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' })).not.toBeNull();
+    });
+
+    it('should show its count of violations in the look every count of violations shares', async () => {
+      await openPage();
+      await userEvent.click((await within(panel()).findAllByTitle(/violations of the stories story map rules/))[0]!);
+      const head = (await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' })).querySelector('.right-panel-head')!;
+      expect(head.querySelector('.violation-count')?.textContent).toBe(head.textContent?.match(/^\d+/)?.[0]);
     });
 
     it('should give the panes the whole width again once the right panel is closed', async () => {
@@ -925,5 +965,44 @@ describe("each pane's header", () => {
     await openPage();
     await syncToggle('File Explorer');
     await waitFor(() => expect([within(paneHead('Knowledge Graph')).queryByRole('button', { name: 'Force reload' }) !== null, within(paneHead('File Explorer')).queryByRole('button', { name: 'Diagnose' }) !== null]).toEqual([true, true]));
+  });
+});
+
+// The person, 2026-12-16, of the Knowledge Graph tree's red pill: "look beter for vilations why did you chan ge it in the
+// gfraph? FSS stay comnsisnte with branfding gfuideliones! and cacross interface". Every count of violations, in the
+// tree, the practice chips, the rules, the File Explorer and the right panel, wears one look, kept once in the page's
+// stylesheet from the brand's tokens: the error colour as text, the smallest text size, weight 600, no fill.
+describe('the look of every count of violations', () => {
+  // The rules of a stylesheet, each its selectors and its declarations, comments left out.
+  const rulesOf = (sheet: string): { selectors: string[]; body: string }[] =>
+    [...readFileSync(sheet, 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({ selectors: selectors!.split(',').map((each) => each.trim()), body: body!.trim() }));
+  const stylesheetsOf = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? (entry.name === 'node_modules' || entry.name === 'dist' ? [] : stylesheetsOf(join(folder, entry.name))) : entry.name.endsWith('.css') ? [join(folder, entry.name)] : []));
+  const COUNT_SELECTOR = /violation-count|violation-total|has-violations/;
+  const PAGE_SHEET = join(APP_FOLDER, 'guidance-page.css');
+  const countRulesOf = (sheet: string) => rulesOf(sheet).filter(({ selectors }) => selectors.some((selector) => COUNT_SELECTOR.test(selector)));
+
+  it("should be styled by no pane's own stylesheet", () => {
+    const styling = stylesheetsOf(APP_FOLDER).filter((sheet) => sheet !== PAGE_SHEET && countRulesOf(sheet).length > 0);
+    expect(styling).toEqual([]);
+  });
+
+  it("should be one look in the page's stylesheet, a count and a count with violations", () => {
+    expect(countRulesOf(PAGE_SHEET).map(({ selectors }) => selectors.join(', '))).toEqual(['.violation-count', '.violation-count.has-violations']);
+  });
+
+  it("should take its colour and size from the brand's tokens alone, with no fill", () => {
+    const bodies = countRulesOf(PAGE_SHEET).map(({ body }) => body).join(' ');
+    expect([/#[0-9a-f]{3,8}\b|rgb|hsl/i.test(bodies), /background/.test(bodies), /color:\s*var\(--error\)/.test(bodies), /font-size:\s*var\(--text-xs\)/.test(bodies), /font-weight:\s*600/.test(bodies)]).toEqual([false, false, true, true, true]);
+  });
+
+  // A chip a person presses is at least about 24 pixels each way, the smallest target a pointer hits reliably.
+  it('should give each chip of the files shown at least 24 pixels each way', () => {
+    const chip = rulesOf(PAGE_SHEET).find(({ selectors }) => selectors.includes('.guidance-panel .files-shown-toggle'))!.body;
+    expect([/min-height:\s*24px/.test(chip), /min-width:\s*24px/.test(chip)]).toEqual([true, true]);
+  });
+
+  it('should give Cross-file a border of its own', () => {
+    const toggle = rulesOf(PAGE_SHEET).find(({ selectors }) => selectors.includes('.guidance-panel .cross-file-toggle'))?.body ?? '';
+    expect([/border:\s*1px solid var\(--border\)/.test(toggle), /min-height:\s*24px/.test(toggle)]).toEqual([true, true]);
   });
 });

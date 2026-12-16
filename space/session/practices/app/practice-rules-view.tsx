@@ -1,5 +1,6 @@
 import type { PracticeSelectionData, RulesCollectionData } from '@cdd/space/session/session'
 import { practiceAndFidelityOf, RulesCollectionView } from '@guidance-app/rules-collection-view'
+import { ViolationCount } from '@guidance-app/violation-count'
 
 import type { SelectionPart } from './guidance-selection-view'
 
@@ -19,8 +20,8 @@ export function PracticeRulesView({ practice, collections, onToggle, onOpenViola
   const count = collections.reduce((total, collection) => total + collection.violation_count, 0)
   return (
     <details className="practice-rules">
-      <summary className={`practice-count ${count ? 'has-violations' : ''}`} title={`${count} violations of the ${practice.short_name} rules: press to list them, each fidelity's with its switch and count`}>
-        {count}
+      <summary className="practice-count" title={`${count} violations of the ${practice.short_name} rules: press to list them, each fidelity's with its switch and count`}>
+        <ViolationCount count={count} />
       </summary>
       <div className="practice-rules-list" role="group" aria-label={`${practice.short_name} rules`}>
         {collections.map(collection => (

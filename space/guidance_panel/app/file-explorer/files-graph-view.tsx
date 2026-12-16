@@ -6,6 +6,7 @@ import { isAlso } from '../shared/graph/graph-selection'
 import { labelOf, rowsBelow } from '../shared/graph/explorer-trees'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
 import { KindMark } from '../shared/labels/kind-mark'
+import { ViolationCount, violationsSaid } from '@guidance-app/violation-count'
 import { FixButton } from '../shared/source/FixButton'
 
 import { isFailing, ruleTitleOf } from '../shared/files/files-graph'
@@ -16,7 +17,8 @@ function useFilesState(page: FilesPage) {
   return useSyncExternalStore(page.store.subscribe, () => page.store.state)
 }
 
-// A node's row as the Graph app draws it: a twist while it holds entries below it, then its kind's mark and its label,
+// A node's row as the Graph app draws it: a twist while it holds entries below it, then its kind's mark, its label and
+// the violations of the node and every node under it, added up, while there are any (ExplorerEntry.violation_total),
 // which select it, and Edit, which chooses it and shows it in the Node Editor.
 function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: ExplorerEntryData; hasBelow: boolean }) {
   const isOpen = page.graph.isOpen(entry)
@@ -33,6 +35,7 @@ function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: Explo
       <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
         <KindMark label={entry.node.type_label} />
         <span className="node-name">{labelOf(entry)}</span>
+        {entry.violation_total ? <ViolationCount count={entry.violation_total} title={`${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`} /> : null}
       </button>
       <button type="button" className="node-edit" title={`Edit ${labelOf(entry)} in the Node Editor`} aria-label={`Edit ${labelOf(entry)}`} onClick={() => void page.graph.edit(entry)}>
         Edit

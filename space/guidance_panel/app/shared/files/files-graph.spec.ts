@@ -44,7 +44,7 @@ const BROKEN_RULE = { range: { path: TICKET_CODE, start_line: 460, end_line: 465
 // A node a relationship puts under another, such as the operation a step invokes, is its own node shown there: shows names
 // it, and edge the relationship's kind, which its entry carries as the edge that placed it.
 // A label is what the graph shows for a node that another beside it shares a name with; any other shows its name.
-type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; edge?: string; label?: string; rules?: RuleOnNodeData[]; metrics?: NodeMetricData[] }
+type SeedNode = { id: string; name: string; type: string; typeLabel?: string; file: string; start: number; end: number; parent: string; shows?: string; edge?: string; label?: string; rules?: RuleOnNodeData[]; metrics?: NodeMetricData[]; violationTotal?: number }
 
 // Seed: a rule a node carries, as the graph answers it in the node's rules group.
 const ruleOf = (name: string, status: string, violations: ViolationData[] = []): RuleOnNodeData => ({ slug: name, status, violations })
@@ -64,9 +64,10 @@ const CHECKOUT_FLOW_NODES: SeedNode[] = [
   // Seed: Delete Ticket's When step, on lines 316 to 318, invoking Ticket.close, which its invokes edge puts under it.
   { id: 'delete-ticket-when', name: 'when the Person deletes it', type: 'When', file: STORY_MAP, start: 316, end: 318, parent: 'delete-ticket' },
   { id: 'delete-ticket-when-invokes-close', name: 'close', type: 'Operation', file: TICKET_CODE, start: 538, end: 555, parent: 'delete-ticket-when', shows: 'ticket-close', edge: 'invokes' },
-  { id: 'clean_engineering', name: 'Clean Engineering', type: 'Practice', file: '', start: 0, end: 0, parent: '' },
-  { id: 'ticket', name: 'Ticket', type: 'OoadClass', typeLabel: 'Class', file: TICKET_CODE, start: 106, end: 670, parent: 'clean_engineering', label: 'Ticket (ticket.py)' },
-  { id: 'ticket-activate', name: 'activate', type: 'Operation', file: TICKET_CODE, start: 460, end: 465, parent: 'ticket', rules: ACTIVATE_RULES, metrics: [ACTIVATE_LINES] },
+  // Seed: activate's one violation, counted on it and on every node above it (ExplorerEntry.violation_total).
+  { id: 'clean_engineering', name: 'Clean Engineering', type: 'Practice', file: '', start: 0, end: 0, parent: '', violationTotal: 1 },
+  { id: 'ticket', name: 'Ticket', type: 'OoadClass', typeLabel: 'Class', file: TICKET_CODE, start: 106, end: 670, parent: 'clean_engineering', label: 'Ticket (ticket.py)', violationTotal: 1 },
+  { id: 'ticket-activate', name: 'activate', type: 'Operation', file: TICKET_CODE, start: 460, end: 465, parent: 'ticket', rules: ACTIVATE_RULES, metrics: [ACTIVATE_LINES], violationTotal: 1 },
   { id: 'ticket-close', name: 'close', type: 'Operation', file: TICKET_CODE, start: 538, end: 555, parent: 'ticket' },
   { id: 'board', name: 'Board', type: 'OoadClass', typeLabel: 'Class', file: BOARD_CODE, start: 104, end: 397, parent: 'clean_engineering' },
   { id: 'board-reread', name: 'reread', type: 'Operation', file: BOARD_CODE, start: 286, end: 289, parent: 'board' },
@@ -234,8 +235,9 @@ class FakeFilesServer implements CddApi {
     const label = node.label ?? node.name
     const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, practice: '', path: '', source: null }
     const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
-    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length, is_unread: false } as unknown as ExplorerEntryData
-    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0, is_unread: false } as unknown as ExplorerEntryData
+    const violation_total = node.violationTotal ?? 0
+    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length, is_unread: false, violation_total } as unknown as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0, is_unread: false, violation_total } as unknown as ExplorerEntryData
   }
 
   private trees(paths: string[]): ExplorerEntryData[] {
@@ -410,6 +412,39 @@ describe('Read Open Nodes Again For A Switched Scope', () => {
       stop()
       const readForChanged = server.posted('/graph-branch').filter(post => (post.body.paths as string[]).join() === [STORY_MAP, TICKET_CODE].join())
       expect(readForChanged.map(post => post.body.node_id)).toContain(ticket)
+    })
+  })
+})
+
+// The person, 2026-12-16: "stay consistent with branding guidelines and across interface": the File Explorer's graph
+// list shows each node's violations, added up into its parents, as the Knowledge Graph's tree does, in the one look
+// every count of violations wears.
+describe('Show Violations On Graph Nodes', () => {
+  describe("with checkout-flow's graph shown and Ticket open", () => {
+    async function drawnOpen() {
+      const shown = await showingGraph()
+      await shown.page.graph.toggle(entryNamed(shown.page, 'Clean Engineering'))
+      await settled()
+      const view = render(createElement(FilesGraphView, { page: shown.page }))
+      return { ...shown, view }
+    }
+    const countOf = (view: ReturnType<typeof render>, name: string) => (view.getByText(name, { selector: '.node-name' }).closest('.tree-row') as HTMLElement).querySelector('.violation-count')
+
+    it("should show on Ticket the violation of activate under it, in the look every count of violations shares", async () => {
+      const { view, stop } = await drawnOpen()
+      const count = countOf(view, 'Ticket (ticket.py)')
+      const shown = [count?.className, count?.querySelector('[aria-hidden="true"]')?.textContent, count?.querySelector('.visually-hidden')?.textContent]
+      view.unmount()
+      stop()
+      expect(shown).toEqual(['violation-count has-violations', '1', '1 violation'])
+    })
+
+    it('should show no count on Board, which breaks nothing', async () => {
+      const { view, stop } = await drawnOpen()
+      const count = countOf(view, 'Board')
+      view.unmount()
+      stop()
+      expect(count).toBeNull()
     })
   })
 })

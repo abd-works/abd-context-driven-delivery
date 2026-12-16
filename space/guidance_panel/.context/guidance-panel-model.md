@@ -551,6 +551,16 @@ The *RuleView* draws one rule: its slug with a switch that turns it on or off, a
 
 ---
 
+## ViolationCount
+
+The *ViolationCount* draws one count of violations in the one look every count wears across the interface: the Knowledge Graph's tree and the File Explorer's graph list (each node's violations added up, ExplorerEntry.violation_total), each practice's chip (PracticeRulesView) and each RulesCollectionView's count. It shows the number in the error colour while it is more than none, and the words a screen reader reads in its place ("1 violation", "3 violations"); the RightPanelView's sentence wears the same class around its number. Its look is the page stylesheet's alone, `.violation-count` in `guidance-page.css`, from the brand's tokens: the error colour as text, the smallest text size, weight 600, no fill (the person, 2026-12-16: "stay consistent with branding guidelines and across interface"). No pane styles a count of its own, which guidance-page.test checks.
+
+Built (2026-12-16, card 05a66fa0cf21): `harness/guidance/app/violation-count.tsx`, in place of the tree's red pill (`.tree-violation-total`) and the chips' and rules' own `.has-violations` rules.
+
+------
+----
++ render(count: number, title: string, testId: string): Element
+
 # space/repo
 
 The views of the session's repository and of the repositories beside it (`space/repo/app/`). *Repo* and *Repos* are the Python objects.

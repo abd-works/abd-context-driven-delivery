@@ -270,6 +270,25 @@ with description("a session's graph"):
         with it("should give the Clean Engineering tree the total of every node under it"):
             expect(self.root_totals["clean_engineering"]).to(equal(1))
 
+    # A violation two practices both hold, such as one found in a file both read, is one violation: it counts once, by
+    # the rule that found it, not once for each practice holding it.
+    with context("asked for the trees of both code files while two practices hold the same violation on the class Ticket"):
+        with before.all:
+            def totals(session):
+                from harness.graph.violation import FoundBy, FoundOn, Violation
+
+                paths = [TICKET_FILE, BOARD_FILE]
+                ticket = _entry_named(session, session.graph_trees(paths).trees, paths, "Ticket")
+                found = FoundBy("keep-operations-small-focused", "clean_engineering", FoundOn(ticket.node.node_id))
+                held = {"clean_engineering": [Violation(found, "too long")], "bdd": [Violation(found, "too long")]}
+                with patch.object(type(session.session_graph), "violations_held", lambda graph, practice: held.get(practice, [])):
+                    return session.graph_branch(ticket.node.node_id, paths).violation_total
+
+            self.ticket_total = _read_once(totals)
+
+        with it("should count it once on the class Ticket"):
+            expect(self.ticket_total).to(equal(1))
+
     with context("asked for the trees of both code files while only Discovery is chosen"):
         with before.all:
             def trees(session):

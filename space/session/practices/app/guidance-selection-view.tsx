@@ -44,7 +44,7 @@ export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }:
         </div>
       )}
       <FilesShownView selection={selection} onShow={name => onToggle('files', name)} />
-      <button type="button" className="files-shown-toggle" aria-pressed={selection.is_cross_file} title="Cross-file: the rules that link files and practices, beside each file's own; the graph reads the whole working copy first, which takes far longer" onClick={() => onToggle('cross_file', '')}>
+      <button type="button" className="cross-file-toggle" aria-pressed={selection.is_cross_file} title="Cross-file: the rules that link files and practices, beside each file's own; the graph reads the whole working copy first, which takes far longer" onClick={() => onToggle('cross_file', '')}>
         Cross-file
       </button>
     </>

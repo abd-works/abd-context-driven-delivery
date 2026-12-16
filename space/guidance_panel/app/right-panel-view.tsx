@@ -15,7 +15,7 @@ export function RightPanelView({ panel, files }: { panel: RightPanel | null; fil
     <aside className="right-panel" aria-label={`Violations of the ${report.title} rules`}>
       <header className="right-panel-head">
         <span>
-          {report.violations.length} violations of the {report.title} rules
+          <span className={report.violations.length ? 'violation-count has-violations' : 'violation-count'}>{report.violations.length}</span> violations of the {report.title} rules
         </span>
         <button type="button" aria-label="Close the right panel" title="Close" onClick={() => panel.close()}>
           ✕

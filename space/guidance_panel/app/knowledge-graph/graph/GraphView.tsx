@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { KindMark } from '../../shared/labels/kind-mark';
+import { ViolationCount, violationsSaid } from '@guidance-app/violation-count';
 import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees, labelOf, rowsBelow } from '../../shared/graph/explorer-trees';
 import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
@@ -93,11 +94,7 @@ const DROP_LOOKS: Record<NodeDrop, string> = { before: 'is-drop-before', after: 
 // shows on its epic while the epic is closed; nothing while none is broken.
 function ViolationTotal({ entry }: { entry: ExplorerEntryData }) {
   if (!entry.violation_total) return null;
-  return (
-    <span className="tree-violation-total" data-testid="tree-violation-total" title={`${entry.violation_total} violations in ${labelOf(entry)} and the nodes under it`}>
-      {entry.violation_total}
-    </span>
-  );
+  return <ViolationCount count={entry.violation_total} title={`${violationsSaid(entry.violation_total)} in ${labelOf(entry)} and the nodes under it`} testId="tree-violation-total" />;
 }
 
 function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: ExplorerEntryData; around?: NodeAround }) {

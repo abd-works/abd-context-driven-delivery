@@ -10,6 +10,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource, ViolationTotals
 from harness.graph.node_filter import FilterChoices, FilterRequest
+from harness.graph.violation import Violation
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from space.session.files.file_range import Range
 from space.session.files.node_spans import NodeSpans
@@ -113,5 +114,10 @@ class SessionExplorer:
         # Each entry's count of the violations on its node and every node under it, from the violations the live graph
         # holds on every practice of the session, as the panel's counts read them (the person, 2026-12-16: "violations
         # should show on graph nodes and aggregate up"). It makes no graph and reads no file.
-        held = [violation for practice in self.own_practices for violation in self.session_graph.violations_held(practice)]
-        return ViolationTotals(self.graph.node, held)
+        # A violation two practices both hold, such as one found in a file both read, counts once, by the rule that
+        # found it, the practice that checks it, and where it was found.
+        held: dict[tuple, Violation] = {}
+        for practice in self.own_practices:
+            for violation in self.session_graph.violations_held(practice):
+                held.setdefault((violation.practice, violation.rule, violation.node_id, violation.location, violation.line, violation.end_line, violation.message), violation)
+        return ViolationTotals(self.graph.node, held.values())

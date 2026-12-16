@@ -17,7 +17,9 @@ function entry(name: string, type: string, violationTotal: number, children: Exp
 }
 
 const rowOf = (name: string) => screen.getByText(name, { selector: '.node-name' }).closest('.tree-row') as HTMLElement;
-const totalOn = (name: string) => within(rowOf(name)).queryByTestId('tree-violation-total')?.textContent ?? null;
+const countOn = (name: string) => within(rowOf(name)).queryByTestId('tree-violation-total');
+// The count a person sees, without the words only a screen reader reads.
+const totalOn = (name: string) => countOn(name)?.querySelector('[aria-hidden="true"]')?.textContent ?? null;
 
 // The person, 2026-12-16: knowledge graph nodes show their violations, added up into their parents, so a broken story
 // shows on its epic while the epic is closed.
@@ -25,7 +27,7 @@ describe('The Knowledge Graph tree with violations under its nodes', () => {
   afterEach(cleanup);
 
   function shown() {
-    const trees = new ExplorerTrees([entry('Sell Books', 'Epic', 3, [entry('Fill Cart', 'Story', 3), entry('Pay', 'Story', 0)])]);
+    const trees = new ExplorerTrees([entry('Sell Books', 'Epic', 3, [entry('Fill Cart', 'Story', 3), entry('Pay', 'Story', 0)]), entry('Ship Books', 'Epic', 1)]);
     render(<GraphView trees={trees} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   }
 
@@ -37,6 +39,23 @@ describe('The Knowledge Graph tree with violations under its nodes', () => {
   it('should name what the count is', () => {
     shown();
     expect(within(rowOf('Sell Books')).getByTestId('tree-violation-total').getAttribute('title')).toBe('3 violations in Sell Books and the nodes under it');
+  });
+
+  it('should read the count to a screen reader in words', () => {
+    shown();
+    expect(countOn('Sell Books')?.querySelector('.visually-hidden')?.textContent).toBe('3 violations');
+  });
+
+  it('should say one violation of a node with one', () => {
+    shown();
+    expect(countOn('Ship Books')?.querySelector('.visually-hidden')?.textContent).toBe('1 violation');
+  });
+
+  // The person, 2026-12-16: "stay consistent with branding guidelines and across interface": the tree's count wears the
+  // look of every other count of violations, the error colour as text, not a pill of its own.
+  it('should wear the look every count of violations shares', () => {
+    shown();
+    expect(countOn('Sell Books')?.className).toBe('violation-count has-violations');
   });
 });
 
