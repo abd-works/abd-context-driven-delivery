@@ -205,6 +205,11 @@ class NamesLeft:
             yield from self._in_code(path, lines)
 
     def _in_code(self, path: Path, lines: list[str]) -> Iterator[Mention]:
+        # A file the rename left with no word of the name, as most that named the class are, is not told apart into
+        # code and words: doing so for every file the name was searched in took 0.1 s of the rename of the class with
+        # the most arrows (card 80a52d31028f).
+        if not any(self._word.search(line) for line in lines):
+            return
         text = TextOfCode.of(path.suffix, lines)
         others = [] if self._is_class else text.others_declaring(self._old, self._owners)
         for at, line in enumerate(lines, 1):

@@ -2757,9 +2757,9 @@ class Graph(GraphExplorer):
     def file_in_log(self, path: Path) -> str:
         """path as the change log names a file: from the graph's folder, so a project that was moved finds it; whole for
         one on another drive."""
-        folder = self.scope.folder
+        folder = self.scope.whole_folder
         try:
-            return Path(os.path.relpath(path, whole_path(folder))).as_posix() if folder is not None else path.as_posix()
+            return Path(os.path.relpath(path, folder)).as_posix() if folder is not None else path.as_posix()
         except ValueError:
             return path.as_posix()
 

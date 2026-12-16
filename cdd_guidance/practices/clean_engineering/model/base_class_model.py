@@ -574,8 +574,12 @@ class OoadClass(OoadNode):
             self._cards_of_others = cards.others
             # A domain block's own document is read again by its rename, which goes on with the nodes it then holds.
             self._read_once_written([file for file in cards.files_written if self._is_clean_engineering or file != self.change_file])
-        if Format(format).is_code:
-            self._read_once_written(references.renamed(format, old, new, self.code_references_in(format)))
+        # A code format that neither declares the class nor holds a line an edge says names it has nothing to rename: a
+        # Python class's rename searched the Python files again for TypeScript and JavaScript, 0.1 s of 1.5 s for the
+        # class with the most arrows (card 80a52d31028f).
+        named = self.code_references_in(format) if Format(format).is_code else {}
+        if Format(format).is_code and (format in references.code_places or named):
+            self._read_once_written(references.renamed(format, old, new, named))
             self._lines_written_kept(references.lines_written)
 
     @property
@@ -625,11 +629,13 @@ class OoadClass(OoadNode):
         if change.operation == "rename" and self._is_clean_engineering:
             self.renamed_files_taken()
             CodeNamesInPlace(self.references, NamesInPlace(change.node_name, change.arguments["name"]), lines).taken(self._graph_node)
-            return
-        if files := self.renamed_files_taken():
+        elif files := self.renamed_files_taken():
             # Its card is read with them: a member the card alone lists would else be left on the class by its old name.
             card = self._graph_node.places.get("markdown")
             self._read_from_files_again(list(dict.fromkeys([*files, *([card.file] if card is not None else [])])))
+        # What each file's code names was read for this edit alone: held on the class's node after it, the syntax of
+        # every file it read, a hundred thousand objects, stayed until the class's next edit (card 80a52d31028f).
+        self._graph_node.__dict__.pop("_names_read", None)
 
     @property
     def _writes_cards(self) -> bool:

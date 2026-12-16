@@ -40,9 +40,17 @@ class PythonNames(CodeNames):
         self._locals: dict[tuple, PythonLocals] = {}
         self._written_ways: dict[tuple, list[str]] = {}
         try:
-            self._nodes = list(ast.walk(ast.parse("".join(lines))))
+            tree = ast.parse("".join(lines))
         except SyntaxError as error:
             raise UnreadableSource(f"{file} is not valid Python at line {error.lineno}, so the names it writes cannot be changed: {error.msg}") from error
+        # The file's nodes in the order ``ast.walk`` gives them, and by their kind, each kind's in that order: a rename
+        # asks the nodes of a few kinds a dozen times for each file, and looking through every node for them, with the
+        # walk, took 0.2 s of the rename of the class with the most arrows (card 80a52d31028f).
+        self._nodes, self._of_kind = _walked(tree)
+
+    def _of(self, *kinds: type) -> list:
+        """The file's nodes of kinds, those of each kind in the order the walk met them."""
+        return self._of_kind.get(kinds[0], []) if len(kinds) == 1 else [node for kind in kinds for node in self._of_kind.get(kind, ())]
 
     def members_named(self, name: str) -> set[CodePlace]:
         return {self._end_named(node) for node in self._reads_of(name)}
@@ -53,7 +61,7 @@ class PythonNames(CodeNames):
     def _reads_of(self, member: str) -> list[ast.Attribute]:
         """Each use of a member called member on an object."""
         if member not in self._members:
-            self._members[member] = [node for node in self._nodes if isinstance(node, ast.Attribute) and node.attr == member]
+            self._members[member] = [node for node in self._of(ast.Attribute) if node.attr == member]
         return self._members[member]
 
     def names_given(self, classes: set[str]) -> set[str]:
@@ -88,7 +96,7 @@ class PythonNames(CodeNames):
         importer = self._file.relative_to(self._root).as_posix()
         modules = {each.replace("/", ".") for file in files if file.endswith(".py") for each in self._roots.modules_of(file, importer)}
         written = re.compile(rf"(?<=\.){re.escape(named)}(?!\w)")
-        texts = (node for node in self._nodes if isinstance(node, ast.Constant) and isinstance(node.value, str) and named in node.value)
+        texts = (node for node in self._of(ast.Constant) if isinstance(node.value, str) and named in node.value)
         meant = (node for node in texts if any(re.match(rf"{re.escape(module)}\.{re.escape(named)}(?:\.\w+)*$", node.value) for module in modules))
         return {CodePlace(place.line, place.column + at) for node in meant for place in self._in_text(node, written)}
 
@@ -214,11 +222,11 @@ class PythonNames(CodeNames):
     def _bound(self, name: str) -> set[CodePlace]:
         """Where the file gives name to something: an import, a parameter, a function or a class, but for one of a class,
         whose name is reached on the class alone."""
-        members = {id(each) for node in self._nodes if isinstance(node, ast.ClassDef) for each in node.body}
-        found = {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, _DECLARING) and node.name == name and id(node) not in members}
-        found |= {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, ast.arg) and node.arg == name}
-        found |= {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name == name}
-        imports = (node for node in self._nodes if isinstance(node, (ast.Import, ast.ImportFrom)))
+        members = {id(each) for node in self._of(ast.ClassDef) for each in node.body}
+        found = {self._at(node.lineno, node.col_offset) for node in self._of(*_DECLARING) if node.name == name and id(node) not in members}
+        found |= {self._at(node.lineno, node.col_offset) for node in self._of(ast.arg) if node.arg == name}
+        found |= {self._at(node.lineno, node.col_offset) for node in self._of(ast.ExceptHandler, ast.MatchAs, ast.MatchStar) if node.name == name}
+        imports = self._of(ast.Import, ast.ImportFrom)
         return found | {self._at(node.lineno, node.col_offset) for node in imports for alias in node.names if (alias.asname or alias.name.split(".")[0]) == name}
 
     def _starred_from(self, files: set[str]) -> list[CodePlace]:
@@ -242,28 +250,27 @@ class PythonNames(CodeNames):
         return bool(self._reads_of(name)) or bool(self._uses(name))
 
     def _uses(self, name: str) -> set[CodePlace]:
-        named = {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, ast.Name) and node.id == name}
+        named = {self._at(node.lineno, node.col_offset) for node in self._of(ast.Name) if node.id == name}
         written = re.compile(rf"(?<![\w.]){re.escape(name)}(?!\w)")
         return named | {place for text in self._names_as_text for place in self._in_text(text, written)}
 
     def through_modules(self, name: str, files: set[str]) -> set[CodePlace]:
         modules = dict(self._modules())
         found = {}
-        for node in self._nodes:
-            if isinstance(node, ast.Attribute) and node.attr == name and (module := _reached(node.value, modules)):
+        for node in self._of(ast.Attribute):
+            if node.attr == name and (module := _reached(node.value, modules)):
                 found.setdefault(module, set()).add(self._end_named(node))
         return {place for module, places in found.items() if self._reads(f"from {module} import Named", files) for place in places}
 
     def _from_imports(self) -> list[ast.ImportFrom]:
-        return [node for node in self._nodes if isinstance(node, ast.ImportFrom) and node.module != _FUTURE]
+        return [node for node in self._of(ast.ImportFrom) if node.module != _FUTURE]
 
     def _modules(self) -> Iterator[tuple[str, str]]:
         """Each name the file gives a module it imports, with the module, in dots."""
-        for node in self._nodes:
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    named = alias.name if alias.asname else alias.name.split(".")[0]
-                    yield alias.asname or named, named
+        for node in self._of(ast.Import):
+            for alias in node.names:
+                named = alias.name if alias.asname else alias.name.split(".")[0]
+                yield alias.asname or named, named
         for node in self._from_imports():
             module = _module(node)
             yield from ((alias.asname or alias.name, f"{module}{'' if module.endswith('.') else '.'}{alias.name}") for alias in node.names)
@@ -332,3 +339,19 @@ def _reached(value: ast.expr, modules: dict[str, str]) -> str:
     if isinstance(value, ast.Attribute) and (holder := _reached(value.value, modules)):
         return f"{holder}.{value.attr}"
     return ""
+
+
+def _walked(tree: ast.AST) -> tuple[list[ast.AST], dict[type, list[ast.AST]]]:
+    """Every node of tree, in the order ``ast.walk`` gives them, one breadth after another, and by their kind: the same
+    walk made without its generators, which took two thirds of reading a file's names."""
+    nodes: list[ast.AST] = [tree]
+    of_kind: dict[type, list[ast.AST]] = {}
+    for node in nodes:
+        of_kind.setdefault(type(node), []).append(node)
+        for field in node._fields:
+            value = getattr(node, field, None)
+            if isinstance(value, ast.AST):
+                nodes.append(value)
+            elif isinstance(value, list):
+                nodes.extend(each for each in value if isinstance(each, ast.AST))
+    return nodes, of_kind

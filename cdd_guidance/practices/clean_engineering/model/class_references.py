@@ -18,6 +18,7 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import searched_text
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph_sources import GraphSources
+from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.graph.skipped_folders import WALKS, scanned_files
 from harness.markdown.format import Format
 
@@ -462,9 +463,11 @@ class ClassReferences:
         return [self._node, *(edge.child for edge in self._persisted_on.edges.from_parent(_IS_A, self._node))]
 
     def nodes_carded_at(self, document: str, line: int) -> "list[Node]":
-        """Every practice's nodes the graph holds whose card is headed at that line of document, by its path."""
+        """Every practice's nodes the graph holds whose card is headed at that line of document, by its path. Only a node
+        written in document is asked where its card is: asking every node, which works out the format of each one's
+        file, took 0.04 s of the rename of the class with the most arrows (card 80a52d31028f)."""
         nodes = (node for practice in self._persisted_on.practices.opened.values() for node in practice.reading.in_graph.nodes())
-        return [node for node in nodes if (place := node.places.get("markdown")) is not None and (place.file, place.line) == (document, line)]
+        return [node for node in nodes if _is_written_in(node, document) and (place := node.places.get("markdown")) is not None and (place.file, place.line) == (document, line)]
 
     @property
     def card(self) -> "Location | None":
@@ -670,3 +673,9 @@ def _naming(name: str) -> Callable[[str], bool]:
     every file in a hundredth of the time the word takes to look for."""
     word = re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
     return lambda text: name in text and word.search(text) is not None
+
+
+def _is_written_in(node: "Node", document: str) -> bool:
+    """Whether document, a path from the project, is the file node is read from or one it is written in besides, read
+    from its facts alone (``Node.places``)."""
+    return node.source_file == document or any(place and place[0] == document for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())

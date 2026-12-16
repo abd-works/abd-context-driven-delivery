@@ -44,6 +44,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd
 from harness.graph.node_move import NodeMove
 from harness.graph.node_rename import NodeRename
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.writes_put_off import WRITES_PUT_OFF
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
@@ -54,7 +55,7 @@ from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAn
 from harness.installation.data_class import DataField, SourceFile, data_field, data_of, identity
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
-from harness.process.whole_path import whole_path
+from harness.process.whole_path import whole_path, whole_paths_kept
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
@@ -102,7 +103,10 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             # The project's files it searches for links to what it moves or rewords are read from disk once for the whole
             # edit (*SearchedTexts*): a story's rename searched every markdown file four times, 0.3 s of 0.55 s on this
             # repository's story map (card c682c9808a5b).
-            with SearchedTexts(), edit_whole(node.persisted_on), HeadingLinks(node.persisted_on, node._source_root).led_on():
+            # The collector waits while the edit is made (``SettledHeap.paused_while_editing``), and the disk is asked
+            # for each file's whole path once (``whole_paths_kept``): the change log names a file the edit reads or writes
+            # by it at every turn, 900 asks of 0.1 ms each in the rename of the class with the most arrows (card 80a52d31028f).
+            with SETTLED_HEAP.paused_while_editing(), whole_paths_kept(), SearchedTexts(), edit_whole(node.persisted_on), HeadingLinks(node.persisted_on, node._source_root).led_on():
                 if edit.__name__ == _REMOVE:
                     return _with_links_to_removed_taken_out(node, (lambda: _with_links_led_on(renumbered, persisted)) if renumbered else persisted)
                 if edit.__name__ in _MOVES:

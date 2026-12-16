@@ -25,7 +25,8 @@ _KEPT: ContextVar[dict[str, Path] | None] = ContextVar("whole paths kept", defau
 @contextmanager
 def whole_paths_kept(known: dict[str, Path] | None = None) -> Iterator[None]:
     """Ask the disk for each file's whole path once inside: for an answer that writes nothing and names the same few files
-    for thousands of nodes, since each ask takes Windows over a tenth of a millisecond, seconds in all. known holds the
+    for thousands of nodes, or one node edit, whose files keep their paths while it writes them, since each ask takes
+    Windows over a tenth of a millisecond, seconds in all. known holds the
     whole paths its caller has found already, by the path as it names the file, which are not asked for at all."""
     if _KEPT.get() is not None:
         yield

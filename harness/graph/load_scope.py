@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable
+from functools import cached_property
 from pathlib import Path
 
 from harness.graph.skipped_folders import SKIPPED_FOLDERS, scanned_files
@@ -54,6 +55,13 @@ class LoadScope:
         self.named = None if named is None else sorted(set(named))
         # The named files that are there to read.
         self.edited_files = None if self.named is None else [path for path in self.named if path.is_file()]
+
+    @cached_property
+    def whole_folder(self) -> Path | None:
+        """The folder from the drive, its links followed (``whole_path``), asked of the disk once for the scope: the
+        change log names every file an edit reads or writes from it, and asking for each took 0.1 s of the rename of the
+        class with the most arrows, 480 asks (card 80a52d31028f)."""
+        return whole_path(self.folder) if self.folder is not None else None
 
     @classmethod
     def of_paths(cls, folder: Path, paths: Iterable[str], skipped: frozenset[str] = frozenset()) -> LoadScope:

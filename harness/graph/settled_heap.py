@@ -106,6 +106,16 @@ class SettledHeap:
             yield
 
     @contextmanager
+    def paused_while_editing(self) -> Iterator[None]:
+        """Keep the collector from running while the block makes one node edit, as ``paused_while_decoding`` does: an
+        edit parses the code files it writes and those that name what it changes, a hundred thousand syntax nodes held
+        until it ends and let go of then, and on a heap no build settled, as a graph opened by names is, they set off a
+        full collection walking every object the process holds, 0.1 to 0.13 s of the 1 s a rename of the class with the
+        most arrows has (card 80a52d31028f)."""
+        with self._paused(collects_first=False):
+            yield
+
+    @contextmanager
     def _paused(self, collects_first: bool) -> Iterator[None]:
         """Pause the collector for the block, collecting what is new first when collects_first and no other block that
         collects is paused now."""

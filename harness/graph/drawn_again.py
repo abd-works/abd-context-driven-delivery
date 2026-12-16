@@ -233,8 +233,11 @@ class DrawnAgain:
         that holds the node, rendered alone, with the name the drawing shows the node by (``_drawn_alone``), else of the
         whole model (``ids``). The whole story map and thin slice rendered before a story's rename, for their four
         drawings, took a third of the rename (card 1c8992500983)."""
-        alone = self._drawn_alone(formats, graph, [file], path)
-        keys, name = alone if alone is not None else (self.ids(formats, graph, [file]), "")
+        # The model is made once for both: made twice, it was 0.03 s of the rename of the class with the most arrows
+        # (card 80a52d31028f).
+        drawn = formats.drawn_for(self._format, graph, [file])
+        alone = self._drawn_alone(formats, drawn, path)
+        keys, name = alone if alone is not None else (self._ids_of(formats, drawn), "")
         return DrawnBefore(_relative(self._drawing, root), _relative(file, root), keys, path, graph.changes.last_position, name)
 
     def before_removal(self, formats: Any, graph: Any, file: Path, root: Path, path: str) -> DrawnBefore:
@@ -242,17 +245,17 @@ class DrawnAgain:
         drawn for that node and the nodes under it, all a removal takes off (*DrawnBefore* ``of_its_node``), found by
         rendering the part of the model that holds them alone (``_drawn_alone``); every cell of the whole model when
         they cannot be told so."""
-        alone = self._drawn_alone(formats, graph, [file], path)
-        keys = alone[0].under(path) if alone is not None else self.ids(formats, graph, [file])
+        drawn = formats.drawn_for(self._format, graph, [file])
+        alone = self._drawn_alone(formats, drawn, path)
+        keys = alone[0].under(path) if alone is not None else self._ids_of(formats, drawn)
         return DrawnBefore(_relative(self._drawing, root), _relative(file, root), keys, path, graph.changes.last_position)
 
-    def _drawn_alone(self, formats: Any, graph: Any, files: list[Path], path: str) -> tuple[DrawnKeys, str] | None:
-        """The ids a render of the part of the model graph holds of files that holds the node at path gives its cells,
-        with the name a drawing shows the node by (empty, with no cells, when it shows no part at path or under it);
-        none when the practice draws no part alone, or another part has the name or the last part of the path of the
-        node or one under it, which the render may tell apart by their order. The render of the whole map before a
-        story's removal, for its four drawings, was half of the removal (card 2f5349326f11)."""
-        drawn = formats.drawn_for(self._format, graph, files)
+    def _drawn_alone(self, formats: Any, drawn: object | None, path: str) -> tuple[DrawnKeys, str] | None:
+        """The ids a render of the part of drawn, the model the graph holds of a drawing's files, that holds the node at
+        path gives its cells, with the name a drawing shows the node by (empty, with no cells, when it shows no part at
+        path or under it); none when the practice draws no part alone, or another part has the name or the last part of
+        the path of the node or one under it, which the render may tell apart by their order. The render of the whole
+        map before a story's removal, for its four drawings, was half of the removal (card 2f5349326f11)."""
         parts = formats.drawn_parts(drawn) if drawn is not None else None
         if parts is None:
             return None
@@ -276,7 +279,10 @@ class DrawnAgain:
         tools-model.md, where onto the drawing it took 0.05 s (card 6c328cb97f39). The render is made only to say the
         ids (*DrawnPaths* ``saying_ids_only``), so an arrow the drawing does not hold yet is not routed before the edit
         is answered: on a class diagram 44 arrows behind its model that took 65 s (card 31d9b81ec20e)."""
-        drawn = formats.drawn_for(self._format, graph, files)
+        return self._ids_of(formats, formats.drawn_for(self._format, graph, files))
+
+    def _ids_of(self, formats: Any, drawn: object | None) -> DrawnKeys:
+        """``ids`` of drawn, the model the graph holds of the drawing's files; none when it holds none."""
         if drawn is None:
             return DrawnKeys()
         onto = self._held_as_it_is if _over_drawing(formats, formats.drawn_parts(drawn)) else ""

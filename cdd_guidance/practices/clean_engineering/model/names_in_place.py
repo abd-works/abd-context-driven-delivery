@@ -49,6 +49,10 @@ def renamed(text: str, old: str, new: str, kept: "Iterable[tuple[int, int]]" = (
     """text, a line of a card or a fact of one, with new in place of old wherever it names the class: not in a text a
     parameter or a field is given by default, `"Job"`, which is no class, nor in the file or heading a link leads to,
     nor between the starts and ends of kept. A type may be written in quotes."""
+    if old not in text:
+        # Most facts a rename looks through do not name the class: 5,900 of them in the rename of the class with the
+        # most arrows (card 80a52d31028f).
+        return text
     left = [*kept, *(found.span("texts") for found in _GIVEN.finditer(text)), *(found.span() for found in _TARGET.finditer(text))]
     return word(old).sub(lambda found: found.group() if any(start <= found.start() < end for start, end in left) else new, text)
 
