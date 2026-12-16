@@ -21,6 +21,8 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject  # noqa: E402
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import DETAILS, ShopProject  # noqa: E402
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE as SHOP_MAP  # noqa: E402
+from harness.graph.node_links import LinkNotHeld  # noqa: E402
+from harness.graph.persistent_node import PersistentNode  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 
@@ -96,6 +98,17 @@ _FILES = {
 }
 
 
+_PUT_ONE = "sell-books/fill-cart/put-book-in-cart/add-one-book"
+# _FILES with an interaction of the Cart screen carrying out the scenario's When→Then pair, each step by its path.
+_PAIRED = {**_FILES, _UX_FILE: json.dumps({"name": "shop", "screens": [{
+    "type": "Screen", "name": "Cart", "slug": "cart",
+    "shows": [f"[Add Book To Cart](#{_STORY})"], "regions": [],
+    "interactions": [{"type": "Interaction", "name": "add a book", "pair": {
+        "when": f"[Add Book To Cart › Add one book › the Customer adds a book](#{_ADD_ONE}/step-2)",
+        "thens": [f"[Add Book To Cart › Add one book › the cart holds one CartLine](#{_ADD_ONE}/step-3)"]}}],
+}]}, indent=2)}
+
+
 def _paths_linked(text: str) -> list[str]:
     """The path each link of text names, in its order."""
     return re.findall(r"\]\(#([^)]*)\)", text)
@@ -168,6 +181,57 @@ with description("a node a node tool renames or moves, another file linking it")
         with it("should keep each relink once, after the rename and before the next edit"):
             relinks = self.changes[1:-1]
             expect(([self.changes[0][0], self.changes[-1][0]], {each[0] for each in relinks}, len(set(relinks)), len(relinks))).to(equal((["rename", "edit_description"], {"relink"}, 3, 3)))
+
+    with context("a Stories story a UX screen and a BDD it link, renamed, its last relink refused"):
+        with before.all:
+            relinked = PersistentNode.relinked
+            made = []
+
+            def refused_last(node, relation, old, new):
+                made.append(relation)
+                if len(made) == 3:
+                    raise LinkNotHeld(node, relation, old)
+                return relinked(node, relation, old, new)
+
+            self.project = BoardsProject(_FILES, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            _idea_file(self.project).write("Fill carts faster", _IDEA)
+            PersistentNode.relinked = refused_last
+            try:
+                self.project.call_from_chat("story.rename", file=MAP_FILE, read_path=_STORY, name="Put Book In Cart")
+            except LinkNotHeld as refused:
+                self.refused = refused
+            finally:
+                PersistentNode.relinked = relinked
+            self.relinks_made = len(made)
+
+        with it("should refuse the rename with the relink's refusal, after the relinks before it"):
+            expect((type(self.refused), self.relinks_made)).to(equal((LinkNotHeld, 3)))
+
+        with it("should put back every file the rename and its relinks wrote"):
+            expect({file: self.project.text_of(file) for file in (MAP_FILE, _UX_FILE, _SPEC, _SCENARIOS)}).to(equal({file: _FILES[file] for file in (MAP_FILE, _UX_FILE, _SPEC, _SCENARIOS)}))
+
+        with it("should leave the idea file's Story link at the story's old path"):
+            expect(_idea_file(self.project).story_paths).to(equal([_STORY, "sell-books/pay/pay-for-cart"]))
+
+        with it("should keep no change of the rename or its relinks in the log"):
+            expect([change.operation for change in self.project.changes]).to(be_empty)
+
+    with context("a Stories story a UX interaction pairs two steps of, renamed, the UX map's relinks replayed from the log"):
+        with before.all:
+            renamed = BoardsProject(_PAIRED, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            renamed.call_from_chat("story.rename", file=MAP_FILE, read_path=_STORY, name="Put Book In Cart")
+            self.relinks = [change for change in renamed.changes if change.operation == "relink"]
+            written = {**renamed.sources, _UX_FILE: _PAIRED[_UX_FILE]}
+            # The UX map's own file never took the relinks, as a write that failed leaves it: every other format passed.
+            self.project = BoardsProject(written, changes=renamed.changes, python_passed=renamed.changes[-1].position, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            self.waiting = self.project.synch()
+            self.ux = json.loads(self.project.text_of(_UX_FILE))["screens"][0]
+
+        with it("should lead the interaction's When and Then links to the story's new path"):
+            expect(_paths_linked(json.dumps(self.ux["interactions"]))).to(equal([f"{_PUT_ONE}/step-2", f"{_PUT_ONE}/step-3"]))
+
+        with it("should leave no format waiting after the synch"):
+            expect(self.waiting).to(be_empty)
 
     with description("a Stories story a UX screen and a BDD it link, moved under another sub-epic"):
         with before.all:

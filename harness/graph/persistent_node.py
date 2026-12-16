@@ -45,7 +45,7 @@ from harness.graph.node_rename import NodeRename
 from harness.graph.writes_put_off import WRITES_PUT_OFF
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
-from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
+from harness.graph.node_links import LEADING_LINKS_TO_MOVED, LINK_EDITS, LinkEdit, WrittenLinks
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import CodeFilesInConflict, EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict, NodeLeftAsItWas
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
@@ -196,6 +196,9 @@ _MOVES = (_RENAME, "move_under", "move_to")
 _MOVE_BEFORE = "move_before"
 # The edit that takes a node and every node under it out, with every link that reaches one of them (*LinksToRemoved*).
 _REMOVE = "remove"
+# The link edit a rename or a move makes on each node linking the node it moved, leading the link to its new path
+# (*LinksToMoved*).
+_RELINK = "relink"
 # The one fact each edit every kind of node has changes, as a format's adapter names the facts it leaves out.
 _FACT_EDITED = {"edit_description": "description", "move_before": "order"}
 # The edit every kind of node writes any of its ``editable_fields`` by.
@@ -1946,7 +1949,13 @@ class PersistentNode(ModelNode):
             self.persisted_on.changes.wrote(each, position)
 
     def replay(self, change: NodeChange) -> Any:
-        """Make change again on this node from the log, without appending it again."""
+        """Make change again on this node from the log, without appending it again. A relink the log keeps was checked as
+        it was made, and every one that leads a link another tool of the node puts in, as an interaction's screen sets
+        its When→Then pair, was made leading the links to a node renamed or moved (*LinksToMoved*), so it is replayed as
+        that edit made it (``LEADING_LINKS_TO_MOVED``), not refused as a relink of a link the node does not edit."""
+        if change.operation == _RELINK:
+            with LEADING_LINKS_TO_MOVED.editing():
+                return self.persist(change, self._made_again_by(change), replaying=True)
         return self.persist(change, self._made_again_by(change), replaying=True)
 
     def _made_again_by(self, change: NodeChange) -> Callable[[], Any]:
