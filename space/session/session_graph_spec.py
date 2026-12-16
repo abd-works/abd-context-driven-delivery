@@ -354,6 +354,10 @@ with description("a session's graph"):
             root = Path(SPEC_FOLDERS.made())
             (root / ".git").mkdir()
             sessions = Sessions(root)
+            sessions.switch("bench", root, create=True)
+            self.bench_log = Path(sessions.current().work_folder) / "change-log.jsonl"
+            self.bench_log.write_text('{"last": 3}\n', encoding="utf-8")
+            os.utime(self.bench_log, (1, 1))
             sessions.switch("desk", root, create=True)
             desk = sessions.current()
             self.lines = '{"position": 1}\n{"position": 2}\n'
@@ -370,6 +374,9 @@ with description("a session's graph"):
 
         with it("should keep the session's render stamps beside it"):
             expect((self.main_folder / "render-stamps.jsonl").is_file()).to(be(True))
+
+        with it("should leave the change log of another session that kept one where it was"):
+            expect(self.bench_log.read_text(encoding="utf-8")).to(equal('{"last": 3}\n'))
 
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below. A
     # session's graph opens by names (card baf9af6cecfc): it reads the files that name epics, stories, modules, contexts

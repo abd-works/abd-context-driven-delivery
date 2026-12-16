@@ -284,7 +284,8 @@ class CheckoutGraph(WriteFailuresTold):
             kept = [each for each in kept if each is not moved]
         for session, work_folder in kept:
             log = ChangeLog(work_folder / CHANGE_LOG_FILE_NAME)
-            if log.files_waiting() or log.left_halfway():
+            # Read first: what waits on a file is what the log held as it was last read.
+            if log.left_halfway or log.files_waiting:
                 session.session_graph.log_kept(log.file)
 
     def _session_logs(self) -> list[tuple[Session, Path]]:
