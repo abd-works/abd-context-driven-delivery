@@ -366,39 +366,47 @@ class AppServer:
         recorded = self._starts.folder_of(self.ports[0], listening)
         if recorded is not None:
             return recorded != self.folder
-        if self._runs_own_script(port, listening):
+        own = self._runs_own_script(listening)
+        if own:
             return True
-        _LOG.warning("left running on port %s, as it is not the server of %s: %s", port, self.folder, listening.command_line or f"process {listening.pid}")
+        if own is None:
+            _LOG.warning("left running on port %s, process %s, as the folder it works in cannot be read, so whether it is the "
+                         "server of %s is not known: %s", port, listening.pid, self.folder, listening.command_line)
+            return False
+        _LOG.warning("left running on port %s, process %s, as it is not the server of %s: %s", port, listening.pid, self.folder,
+                     listening.command_line or "its command line cannot be read")
         return False
 
-    def _runs_own_script(self, port: int, listening: RunningProcess) -> bool:
+    def _runs_own_script(self, listening: RunningProcess) -> bool | None:
         """Whether listening runs this server's script from one of its own folders (``_is_own_script``): the script its
         command line names by a whole path, or else as named from the folder the process works in. Another project
-        holds a script of the same name, such as the Graph app's start.ts, and its server is not this one's. Only when
-        the system does not say which folder the process works in is the script's name taken alone, and the log says
-        so, since a server of that name from another project is then stopped too."""
+        holds a script of the same name, such as the Graph app's start.ts, and its server is not this one's. None when
+        the script is named only relatively and the system does not say which folder the process works in: whose
+        server it is is then not known, and it is left running, since stopping another project's would end its page."""
         script = self._script.script.replace("\\", "/")
         named = [part for part in _command_parts(listening.command_line) if part == script or part.endswith(f"/{script}")]
         working = listening.working_folder
+        unknown = False
         for part in named:
             if Path(part).is_absolute():
                 ran = Path(part)
             elif working:
                 ran = Path(working) / part
             else:
-                _LOG.warning("stopping the server on port %s by its script's name alone, as the folder process %s works in "
-                             "cannot be read: %s", port, listening.pid, listening.command_line)
-                return True
+                unknown = True
+                continue
             if self._is_own_script(ran):
                 return True
-        return False
+        return None if unknown else False
 
     def _is_own_script(self, ran: Path) -> bool:
         """Whether ran is this server's script in one of its own folders: the one it starts it in, the checkout's, or
         the same folder in a build of its lane (``runtime-<commit>`` in its lane's home), such as one a pin has left. A
-        script below its folder, as the board's packages/session-board/serve.ts is, is compared whole."""
+        script below its folder, as the board's packages/session-board/serve.ts is, is compared whole. Both sides are
+        read through every link to their real path, so a folder reached through a link or a short name such as JEFFA~1
+        is the same folder."""
         def said(path: Path) -> str:
-            return os.path.normcase(os.path.abspath(path))
+            return os.path.normcase(os.path.realpath(path))
 
         seen = said(ran)
         if seen in {said(self._script.folder / self._script.script), said(self._checkout_script.folder / self._checkout_script.script)}:

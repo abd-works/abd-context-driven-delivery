@@ -229,9 +229,26 @@ class LoggedLines(logging.Handler):
     def __init__(self) -> None:
         super().__init__()
         self.lines: list[str] = []
+        # The port and the process each line names, its first two values, so an example reads them without its words.
+        self.named: list[tuple[object, object]] = []
 
     def emit(self, record: logging.LogRecord) -> None:
         self.lines.append(record.getMessage())
+        self.named.append(tuple(record.args[:2]) if isinstance(record.args, tuple) else ())
+
+
+# Whether this system ignores capitals in a path, as Windows does.
+CAPITALS_IGNORED = os.path.normcase("A") == "a"
+
+
+def linked_folder(real: Path, link: Path) -> None:
+    """Make link a folder that leads to real: a junction on Windows, which needs no right to make links."""
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(real), str(link))
+        return
+    link.symlink_to(real, target_is_directory=True)
 
 
 # The board's script lies below its server's folder, as board_app.py names it.
@@ -511,7 +528,7 @@ with description("an app's server"):
             with it("should say in the log which program it left on its port"):
                 self.ports.listen(8778, 7777, "node serve.js --port 8778", str(self.other_project))
                 self.server.start()
-                expect(self.logged.lines).to(contain_exactly(contain("node serve.js --port 8778", "8778")))
+                expect(self.logged.named).to(equal([(8778, 7777)]))
 
         # A server nobody wrote down may run from a build its lane has left, started before builds were written down.
         with context("and that its own script answers on its port from a build its lane has left, where nobody wrote down starting it"):
@@ -525,22 +542,68 @@ with description("an app's server"):
                 self.server.start()
                 expect(self.server.starts).to(equal(1))
 
-        with context("and that its own script answers on its port, where nobody wrote down starting it and its folder cannot be read"):
+        # A script named by its name alone, from a folder the system does not say, may be another project's, and
+        # stopping that would end their page (review of card de1b330199ba).
+        with context("and that a script of its name answers on its port, where nobody wrote down starting it and its folder cannot be read"):
             with before.each:
                 self.ports.listen(8778, 7777, "node serve.js --port 8778")
+                self.logged = LoggedLines()
+                logging.getLogger("harness.apps.app").addHandler(self.logged)
 
-            with it("should start it again in the folder it runs in, by its script's name alone"):
+            with after.each:
+                logging.getLogger("harness.apps.app").removeHandler(self.logged)
+
+            with it("should leave it running, starting no other"):
+                self.server.start()
+                expect(self.server.starts).to(equal(0))
+
+            with it("should say in the log which port and process it left"):
+                self.server.start()
+                expect(self.logged.named).to(equal([(8778, 7777)]))
+
+            with it("should give the log the command line it left"):
+                self.server.start()
+                expect(self.logged.lines).to(contain_exactly(contain("node serve.js --port 8778")))
+
+        # A folder reached through a link, or by a short name such as JEFFA~1, names the same folder as its real path.
+        with context("and that its own script answers on its port from its folder reached through a link"):
+            with before.each:
+                self.real = Path(SPEC_FOLDERS.made(prefix="linked-app-"))
+                self.server = StartedHere(self.ports, self.clock, NodeScript(self.real, "serve.js"))
+                self.link = Path(SPEC_FOLDERS.made(prefix="app-link-")) / "app"
+                linked_folder(self.real, self.link)
+
+            with after.each:
+                os.unlink(self.link)
+
+            with it("should start it again, named from the folder it works in"):
+                self.ports.listen(8778, 7777, "node serve.js --port 8778", str(self.link))
                 self.server.start()
                 expect(self.server.starts).to(equal(1))
 
-            with it("should say in the log that it stopped the server by its script's name alone"):
-                logged = LoggedLines()
-                logging.getLogger("harness.apps.app").addHandler(logged)
-                try:
-                    self.server.start()
-                finally:
-                    logging.getLogger("harness.apps.app").removeHandler(logged)
-                expect(logged.lines).to(contain_exactly(contain("name alone", "8778", "node serve.js --port 8778")))
+            with it("should start it again, named by its whole path"):
+                self.ports.listen(8778, 7777, f"node {self.link / 'serve.js'} --port 8778")
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
+
+        # Windows ignores capitals in a path, so a folder written in other capitals is the same folder there.
+        with context("and that its own script answers on its port from its folder written in other capitals"):
+            with before.each:
+                self.real = Path(SPEC_FOLDERS.made(prefix="capitals-app-"))
+                self.server = StartedHere(self.ports, self.clock, NodeScript(self.real, "serve.js"))
+                self.ports.listen(8778, 7777, "node serve.js --port 8778", str(self.real).upper())
+
+            with it("should start it again where the system ignores capitals, and leave it running where it does not"):
+                self.server.start()
+                expect(self.server.starts).to(equal(1 if CAPITALS_IGNORED else 0))
+
+        with context("and that its own script answers on its port by its whole path, with quotes that do not pair"):
+            with before.each:
+                self.ports.listen(8778, 7777, f'node "{(Path("app") / "serve.js").absolute()} --port 8778')
+
+            with it("should split the command line at its spaces and start it again"):
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
 
         # The board's old server held its port after a repin: its script, packages/session-board/serve.ts, lies below
         # its folder, and the check compared the folder above the script with the server's (review of card b5d0dbb514f7).
@@ -620,7 +683,7 @@ with description("an app's server"):
 
             with it("should say in the log which program it left on its port"):
                 self.server.start()
-                expect(self.logged.lines).to(contain_exactly(contain("python -m http.server 8778", "8778")))
+                expect(self.logged.named).to(equal([(8778, 7777)]))
 
         # Two chats open one app at once: each saw nothing on the port, started a server, and the second stopped the
         # first's as one nobody wrote down (review of card 11caa2a0a4c0).
