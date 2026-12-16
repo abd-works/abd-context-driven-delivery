@@ -1,0 +1,3 @@
+# An acceptance can cover a same-named file in the session folder
+
+From the review of card 0cbe1c81fd73 (bb22f234c). Level 5, rare. FileNamedFrom (space/session/validation/violation_identity.py) treats x.py and work/x.py as one file when the session's folder is work/ and the project root holds an x.py too, so an acceptance of the root x.py could hide the same violation (same rule, node and message) in work/x.py. No real project holds both. Also space/kanban/report.py:49 ListedViolation.is_shown_as still compares violations by its own five fields rather than ViolationIdentity; it answers a page's request, not a count, so it is not a defect, but one rule would be cleaner.
