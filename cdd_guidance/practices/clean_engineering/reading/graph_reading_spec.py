@@ -477,6 +477,31 @@ with description("Clean Engineering reading code into its graph"):
             with it("should read the folder's model documents"):
                 expect([node.name for node in self.reading.in_graph.nodes("OoadClass")]).to(contain("Ledger"))
 
+    # Card c7d3910ee1df (Panel, card 7b577c6c43cc): holding the names of a code file in a folder the graph did not hold
+    # handed the new folder's files to LoadScope as text, so every edit told the chat "'str' object has no attribute
+    # 'is_file'" and the class was never held.
+    with context("with the names of a code file held, in a folder of a graph opened by names that it does not hold yet"):
+        with before.all:
+            self.made = SPEC_FOLDERS.temporary()
+            root = Path(self.made.name).resolve()
+            files = {"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART}
+            for path, text in files.items():
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text, encoding="utf-8")
+            self.graph = Graph(PRACTICE_CATALOGUE.create_all())
+            self.graph.reads.open_names(root)
+            self.reading = self.graph.practices.named("clean_engineering").reading
+            (root / "shop/checkout").mkdir()
+            (root / "shop/checkout/till.py").write_text(_TILL, encoding="utf-8")
+            self.reading.hold_names([root / "shop/checkout/till.py"])
+
+        with after.all:
+            self.made.cleanup()
+
+        with it("should hold the class under the folder added for it"):
+            till = next(node for node in self.reading.in_graph.named_only("OoadClass") if node.name == "Till")
+            expect(till.parent.name).to(equal("checkout"))
+
     # Card 4ce06e39d4e0: what a sibling documents is kept only while it is unchanged, and a sibling that does not parse
     # stays on its folder with the reason while it is kept.
     with context("with one file of its folder refreshed and a sibling changed"):

@@ -614,7 +614,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """What gives the folder that holds a file of code, by its path from the source root, or the practice's root for a
         file in none; a folder of code the graph does not hold yet is added first."""
         held = {node.source.file: node for node in folders_of(self.in_graph)}
-        unheld = [str(file) for relative, file in code.items() if PurePosixPath(relative).parent.as_posix() not in (".", *held)]
+        unheld = [file for relative, file in code.items() if PurePosixPath(relative).parent.as_posix() not in (".", *held)]
         if unheld:
             folders = CodeFolders(self, LoadScope(self.graph.scope.folder, unheld))
             folders.add()
