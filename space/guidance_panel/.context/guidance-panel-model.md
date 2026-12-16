@@ -47,6 +47,7 @@ The *GuidancePage* is the page of the master app (`space/guidance_panel/app`), t
 	-> GuidancePanelView.render
 	-> PanesView.render
 	-> RightPanelView.render
+	-> FailuresPaneView.render
 
 ## PageApi
 
@@ -175,7 +176,7 @@ Built (2026-12-15, card 0ef25ef78b5f): only the violations report (`app/right-pa
 
 ## RightPanelView
 
-The *RightPanelView* draws the RightPanel as the column at the right of the page, the whole height under the panel, with its title and ✕, and under them what it shows: the violations report of its practice and fidelity, one FailureView for each failure, or the QueuedCardsView. It draws nothing while the RightPanel shows nothing.
+The *RightPanelView* draws the RightPanel as the column at the right of the page, the whole height under the panel, with its title and ✕, and under them what it shows: the violations report of its practice and fidelity, or the QueuedCardsView. Failures are not its: they show in the FailuresPaneView, the column right of it. It draws nothing while the RightPanel shows nothing.
 
 + RightPanelView(panel: RightPanel, fixSending: FixSendingClientGenerated, api: CddApi)
 ------
@@ -183,9 +184,17 @@ The *RightPanelView* draws the RightPanel as the column at the right of the page
 + << association >> fixSending: FixSendingClientGenerated
 ----
 + render(): Element
-	-> FailureView.render
 	-> QueuedCardsView.render
 	-> RightPanel.close
+
+## FailuresPaneView
+
+The *FailuresPaneView* draws the failure pane, the right-most column of the page, the one place the page shows a failure: the page's own failures (GraphFailures, which takes in the guidance panel's, a pane's that stopped drawing, and any nothing caught), and the session files' problem line and failure band, each failure with ✕ to take it off, the files' with Fix, which sends it with its most common causes to the chat. No line or band at the top of the guidance panel or of a pane says a failure (the person, 2026-12-16: "panels should not display failures on the top panel and right most failure panel does that"). It draws nothing while nothing failed.
+
+------
+----
++ render(): Element
+	-> FailureView.render
 
 ## QueuedCardsView
 

@@ -747,6 +747,49 @@
               "interactions": []
             }
           ]
+        },
+        {
+          "type": "Region",
+          "name": "Failure pane",
+          "area": "right",
+          "controls": [
+            {
+              "type": "Control",
+              "name": "Failure",
+              "control_type": "list",
+              "label": "Failure",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Fix",
+              "control_type": "button",
+              "label": "Fix",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Dismiss this failure",
+              "control_type": "button",
+              "label": "Dismiss this failure",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "shows": [],
+              "shows_scenarios": [],
+              "interactions": []
+            }
+          ]
         }
       ],
       "interactions": [
