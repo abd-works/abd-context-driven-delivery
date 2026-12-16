@@ -30,6 +30,7 @@ from harness.graph.violation import UNKNOWN_LOCATION
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.practices.guidance_selection import ALL_FILES
+from space.session.validation.violation_identity import ViolationIdentity
 from space.work_state import SESSIONS_FOLDER
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
@@ -514,7 +515,7 @@ class SessionGraph(WriteFailuresTold):
         for file, violation in found:
             if violation.is_candidate or (file is not None and not there.setdefault(file, file.is_file())):
                 continue
-            held.setdefault(_told_apart(file, violation), violation)
+            held.setdefault(ViolationIdentity(violation, file).key, violation)
         return self._session.accepted_violations.open_among(list(held.values()))
 
     def _checked_on(self, practice: str) -> list[Violation]:
@@ -535,10 +536,3 @@ def _whole(root: Path, violation: Violation) -> Path | None:
     """The whole path of the file violation names from root; none when it names no file."""
     return None if violation.location == UNKNOWN_LOCATION else (root / violation.location).resolve()
 
-
-def _told_apart(file: Path | None, violation: Violation) -> tuple:
-    """What tells one violation from another, as a viewer's file does (*SessionFile*): its rule, its file and the node it
-    was found on, named without the file, which two reads name from two folders; else its lines; and its message."""
-    if violation.node_id:
-        return (violation.rule, file, violation.node_id.replace(violation.location, ""), violation.message)
-    return (violation.rule, file, violation.line, violation.end_line, violation.message)

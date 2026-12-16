@@ -28,6 +28,7 @@ from space.session.files.file_range import LineSpan, Range
 from space.session.files.file_steps import FileStep, StepCallout
 from space.session.files.file_view_filter import FileViewFilter
 from space.session.files.session_files import NamedPathNotFoundError
+from space.session.validation.violation_identity import ViolationIdentity
 
 if TYPE_CHECKING:
     from harness.graph.whole_check import BrokenInFile
@@ -493,7 +494,7 @@ class SessionFile:
 
     def _cross_file_violations(self) -> list[Violation]:
         """What the whole working copy finds broken in this file that reading it alone does not."""
-        alone = {self._key(violation) for violation in self._alone.violations()}
+        alone = {self._key(violation) for violation in self._alone.violations() if self._is_this_file(violation.location, self._alone_folder)}
         return [violation for violation in self._broken_over_all.violations if self._is_this_file(violation.location) and self._key(violation) not in alone]
 
     def _unique(self, violations: list[Violation]) -> list[Violation]:
@@ -507,12 +508,11 @@ class SessionFile:
         return kept
 
     def _key(self, violation: Violation) -> tuple:
-        """What tells one broken rule from another: the node it was found on, never its lines, when it names one, so a
-        read made before the file's lines moved, such as the session's last validate, finds the same violation on the
-        same node; else its lines. The node is named without this file's name, since the file's own read names it from
-        the project's root and the last validate from the session's folder, which differ when the session works in a
-        folder of the project."""
-        return (violation.rule, violation.node_id.replace(violation.location, ""), violation.message) if violation.node_id else (violation.rule, violation.line, violation.end_line, violation.message)
+        """What tells one broken rule in this file from another, as the session's graph tells them apart for the panel's
+        count (*ViolationIdentity*): the node it was found on, never its lines, when it names one, so a read made before
+        the file's lines moved, such as the session's last validate, finds the same violation on the same node; else its
+        lines. Every violation keyed here is in this file, whichever folder its read named the file from."""
+        return ViolationIdentity(violation, self._located).key
 
     def _in_this_file(self, graph: SavedGraph | None, folder: Path | None = None) -> list:
         return [node for practice in graph.practices.values() for node in practice.nodes if self._is_this_file(node.file, folder)] if graph else []

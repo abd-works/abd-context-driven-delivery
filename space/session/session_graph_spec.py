@@ -36,6 +36,7 @@ from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphLetGo, GraphReads
 from harness.graph.location import Location
+from harness.graph.practice_rule import SCOPE_ALL
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.violation import FoundBy, FoundOn, Violation
 from harness.graph.write_failures import FailedWrite, HandEdit, KeptByHand, PutBackOn
@@ -886,12 +887,38 @@ with description("a session's graph"):
             self.accepted.accept(self.checked[0])
             expect(self.held_by.violations_held("clean_engineering")).to(equal([]))
 
+        # Card 0cbe1c81fd73: the file's own read names the node from the project's root, the acceptance from the
+        # session's folder, and the two never matched, so every accepted violation of a file opened counted again.
+        with it("should count no violation a person accepted under the session graph's naming once its file is read on its own"):
+            self.checked.append(_held("kanban/ticket.py", "Ticket.activate"))
+            self.accepted.accept(self.checked[0])
+            self.read_alone[self.ticket.resolve()] = [_held("work/kanban/ticket.py", "Ticket.activate")]
+            expect(self.held_by.violations_held("clean_engineering")).to(equal([]))
 
-def _held(file: str, node: str = "", line: int | None = None, candidate: bool = False) -> Violation:
+        with it("should count no finding on a line a person accepted under the session graph's naming once its file is read on its own"):
+            self.checked.append(_held("kanban/ticket.py", line=2))
+            self.accepted.accept(self.checked[0])
+            self.read_alone[self.ticket.resolve()] = [_held("work/kanban/ticket.py", line=2)]
+            expect(self.held_by.violations_held("clean_engineering")).to(equal([]))
+
+        with it("should still count a violation accepted on the same node of another file"):
+            (self.work / "kanban" / "board.py").write_text(TICKET_TEXT, encoding="utf-8")
+            self.accepted.accept(_held("kanban/board.py", "Ticket.activate"))
+            self.read_alone[self.ticket.resolve()] = [_held("work/kanban/ticket.py", "Ticket.activate")]
+            expect(len(self.held_by.violations_held("clean_engineering"))).to(equal(1))
+
+        with it("should keep a finding of a rule over the whole working copy beside the file's own read"):
+            self.checked.append(_held("kanban/ticket.py", "Ticket.activate", over_all=True))
+            self.read_alone[self.ticket.resolve()] = [_held("work/kanban/ticket.py", "Ticket.close")]
+            expect(len(self.held_by.violations_held("clean_engineering"))).to(equal(2))
+
+
+def _held(file: str, node: str = "", line: int | None = None, candidate: bool = False, over_all: bool = False) -> Violation:
     """A violation of one rule with one message, on node of file when one is named (its id names the file, as the
-    graph's do), else on line of it."""
+    graph's do), else on line of it; over_all, of a rule that runs over the whole working copy."""
     found_on = FoundOn(f"{file}#{node}", node) if node else FoundOn()
-    return Violation(FoundBy("keep-operations-small-focused", "clean_engineering", found_on, requires_judge=candidate), "too long", Location(file, line))
+    scope = {"scope": SCOPE_ALL} if over_all else {}
+    return Violation(FoundBy("keep-operations-small-focused", "clean_engineering", found_on, requires_judge=candidate, **scope), "too long", Location(file, line))
 
 
 with description("a document read on its own"):

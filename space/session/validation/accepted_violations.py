@@ -9,6 +9,7 @@ from typing import TypedDict
 from harness.graph.violation import UNKNOWN_LOCATION, Violation
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.process.log_timestamp import LogTimestamp
+from space.session.validation.violation_identity import FileNamedFrom, node_within_file
 
 ACCEPTED_VIOLATIONS_FILE = "violations-accepted.json"
 # The one key of the file: the list of acceptances.
@@ -43,12 +44,16 @@ class AcceptanceData(TypedDict, total=False):
 
 
 class Acceptance:
-    """One violation accepted as it is. It covers the same rule on the same node with the same message; for a finding
-    that names no node, the same rule in the same file on the same judged content, whatever line that content is on
-    now and however the judge words the finding, or the same message when the finding names no line."""
+    """One violation accepted as it is. It covers the same rule on the same node of the same file with the same
+    message; for a finding that names no node, the same rule in the same file on the same judged content, whatever line
+    that content is on now and however the judge words the finding, or the same message when the finding names no
+    line. The file is the same whichever of the session's folders names it (*FileNamedFrom*), and the node is compared
+    without the file its id names, so a violation a report accepted from the session's folder stays accepted when a
+    file read on its own names it from the project's root."""
 
-    def __init__(self, kept: AcceptanceData) -> None:
+    def __init__(self, kept: AcceptanceData, files: FileNamedFrom) -> None:
         self._kept = kept
+        self._files = files
 
     @property
     def kept(self) -> AcceptanceData:
@@ -58,16 +63,19 @@ class Acceptance:
     def covers(self, found: Acceptance) -> bool:
         """Whether found, a violation read as an acceptance of itself, is the violation this one accepts."""
         mine, theirs = self._kept, found._kept
-        if mine.get("rule") != theirs.get("rule"):
+        if mine.get("rule") != theirs.get("rule") or not self._files.same_file(mine.get("file", ""), theirs.get("file", "")):
             return False
         if mine.get("node_id") or theirs.get("node_id"):
-            return self._same(theirs, "node_id", "message")
+            return self._node(mine) == self._node(theirs) and self._same(theirs, "message")
         if mine.get("content") or theirs.get("content"):
-            return self._same(theirs, "file", "content")
-        return self._same(theirs, "file", "message")
+            return self._same(theirs, "content")
+        return self._same(theirs, "message")
 
     def _same(self, theirs: AcceptanceData, *fields: str) -> bool:
         return all(self._kept.get(field, "") == theirs.get(field, "") for field in fields)
+
+    def _node(self, kept: AcceptanceData) -> str:
+        return node_within_file(kept.get("node_id", ""), kept.get("file", ""))
 
 
 class AcceptedViolations:
@@ -79,6 +87,7 @@ class AcceptedViolations:
     def __init__(self, file: Path, folders: list[Path]) -> None:
         self._file = JsonFile(file, AcceptedViolationsUnreadable)
         self._folders = list(folders)
+        self._files_named = FileNamedFrom(self._folders)
 
     @property
     def file(self) -> Path:
@@ -95,7 +104,7 @@ class AcceptedViolations:
         if any(acceptance.covers(accepted) for acceptance in acceptances):
             return
         why: AcceptanceData = {"reason": reason} if reason else {}
-        stamped = Acceptance({**accepted.kept, "accepted_at": str(LogTimestamp.now()), **why})
+        stamped = Acceptance({**accepted.kept, "accepted_at": str(LogTimestamp.now()), **why}, self._files_named)
         self._write([*acceptances, stamped])
 
     def reopen(self, violation: Violation) -> None:
@@ -127,8 +136,8 @@ class AcceptedViolations:
         file = violation.location.replace("\\", "/")
         named: AcceptanceData = {"rule": violation.rule, "file": file, "message": violation.message}
         if violation.node_id:
-            return Acceptance({**named, "node_id": violation.node_id, "subject": violation.subject})
-        return Acceptance({**named, "content": self._judged_content(violation)})
+            return Acceptance({**named, "node_id": violation.node_id, "subject": violation.subject}, self._files_named)
+        return Acceptance({**named, "content": self._judged_content(violation)}, self._files_named)
 
     def _judged_content(self, violation: Violation) -> str:
         """The text of the line a finding names, without the space around it; nothing when it names no line or its
@@ -145,7 +154,7 @@ class AcceptedViolations:
         listed = self._file.read().get(ACCEPTED, [])
         if not isinstance(listed, list) or not all(isinstance(entry, dict) and entry.get("rule") for entry in listed):
             raise AcceptedViolationsUnreadable(self.file, TypeError(f'"{ACCEPTED}" is not a list of acceptances'))
-        return [Acceptance(entry) for entry in listed]
+        return [Acceptance(entry, self._files_named) for entry in listed]
 
     def _write(self, acceptances: list[Acceptance]) -> None:
         self._file.write({ACCEPTED: [{name: value for name, value in acceptance.kept.items() if value} for acceptance in acceptances]})

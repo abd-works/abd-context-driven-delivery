@@ -32,6 +32,11 @@ def judged(message: str = "`Handle Payment`: no source names this story.", line:
     return Violation(FoundBy("do-not-invent-requirements"), message, Location(STORY_MAP, line))
 
 
+def in_code(file: str) -> Violation:
+    """A graph rule's hit on Ticket.activate, its id naming file as the read that found it named it."""
+    return Violation(FoundBy("keep-operations-small-focused", "clean_engineering", FoundOn(f"{file}#Ticket.activate", "Operation `activate`")), "too long", Location(file))
+
+
 with description("a project's accepted violations"):
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
@@ -103,6 +108,22 @@ with description("a project's accepted violations"):
 
             with it("should keep no acceptance of it in the file"):
                 expect(json.loads(self.file.read_text(encoding="utf-8"))["accepted"]).to(equal([]))
+
+    # Card 0cbe1c81fd73: a session working in work/ of its project names a file from work/ in its graph and report, and
+    # a file read on its own names it from the project's root.
+    with context("in a session working in a folder of its project, with a violation on a node accepted as its report names it"):
+        with before.each:
+            work = self.root / "work"
+            (work / "kanban").mkdir(parents=True)
+            self.in_work = AcceptedViolations(work / ".context" / ACCEPTED_VIOLATIONS_FILE, [work, self.root])
+            self.in_work.accept(in_code("kanban/ticket.py"))
+
+        with it("should leave it out when a file read on its own names it from the project's root"):
+            expect(self.in_work.open_among([in_code("work/kanban/ticket.py")])).to(equal([]))
+
+        with it("should show the same node's violation in another file"):
+            other = in_code("work/kanban/board.py")
+            expect(self.in_work.open_among([other])).to(equal([other]))
 
     # A person says why a violation stands, so the next reader of the file knows why it is not fixed.
     with context("with a violation on a node accepted for a reason"):
