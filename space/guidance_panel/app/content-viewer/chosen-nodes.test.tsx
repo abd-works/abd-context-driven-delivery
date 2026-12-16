@@ -197,4 +197,29 @@ describe('Show Node Editor As Pane', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit scenario' }))
     await waitFor(() => expect([showEditor.mock.calls.length, page.nodes.edited?.nodeId, page.nodes.edited?.node?.source?.file]).toEqual([1, 'scenario', SCENARIOS]))
   })
+
+  // With no Knowledge Graph tree beside it to draw on, the Node Editor still says Saving and Saved, or why an edit was not
+  // saved, through a shared sending of its own (DrawnEdits), as every node view says it.
+  describe('with no tree beside it', () => {
+    it('should say Saving while an edit is unanswered', () => {
+      void page.nodes.sending.sent(trees => trees, () => new Promise(() => {}))
+      expect(page.nodes.saving).toEqual({ state: 'saving' })
+    })
+
+    it('should say Saved once the edit answers', async () => {
+      await page.nodes.sending.sent(trees => trees, async () => 'answered')
+      expect(page.nodes.saving).toEqual({ state: 'saved' })
+    })
+
+    it('should say why an edit was not saved', async () => {
+      await page.nodes.sending.sent(trees => trees, async () => { throw new Error('the rename was refused') }).catch(() => undefined)
+      expect(page.nodes.saving).toEqual({ state: 'failed', reason: 'the rename was refused' })
+    })
+
+    it('should say nothing of its own while a tree sends its edits', () => {
+      page.nodes.sendEditsThrough({ sent: () => new Promise(() => {}) })
+      void page.nodes.sending.sent(trees => trees, () => new Promise(() => {}))
+      expect(page.nodes.saving).toEqual({ state: 'idle' })
+    })
+  })
 })

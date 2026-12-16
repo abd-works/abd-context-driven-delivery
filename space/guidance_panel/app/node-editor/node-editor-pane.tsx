@@ -6,6 +6,7 @@ import { PaneSync } from '@panes-app/pane-actions';
 import { api } from '../knowledge-graph/graph/graph-page';
 import { NODE_VIEWS } from '../knowledge-graph/graph/practice-node-views';
 import { NodeEditorView } from './node-editor-view';
+import { SavingView } from '../shared/graph/SavingView';
 import './node-editor.css';
 
 const CHOOSE_ONE = 'Choose a node in any pane, or press Edit on one, to edit it here.';
@@ -13,7 +14,7 @@ const CHOOSE_ONE = 'Choose a node in any pane, or press Edit on one, to edit it 
 // The Node Editor pane: the node chosen last in any pane of the page (ChosenNodes.edited), as its practice edits it.
 // With none chosen it says to choose one; while the graph reads a node another window named, it says so. Each edit is
 // sent as the Knowledge Graph sends its own, drawn on its tree at once with Saving and Saved, while its pane shows
-// (ChosenNodes.sending), and a node an edit renamed is edited as it is now (ChosenNodes.nodeChanged).
+// (ChosenNodes.sending), else said under the node with the shared SavingView (ChosenNodes.saving), and a node an edit renamed is edited as it is now (ChosenNodes.nodeChanged).
 export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: WindowSync }) {
   useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state);
   // The Node Editor's window joins the others while this pane shows, and leaves once it is turned off.
@@ -25,7 +26,10 @@ export function NodeEditorPane({ nodes, sync }: { nodes: ChosenNodes; sync: Wind
         <WindowSyncBar sync={sync} />
       </PaneSync>
       {edited?.node ? (
-        <NodeEditorView node={edited.node} editing={{ views: NODE_VIEWS, api, sending: nodes.sending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node) }} />
+        <>
+          <NodeEditorView node={edited.node} editing={{ views: NODE_VIEWS, api, sending: nodes.sending, changed: (nodeId, node) => nodes.nodeChanged(nodeId, node) }} />
+          <SavingView saving={nodes.saving} />
+        </>
       ) : (
         <p className="node-editor-note" role="status">{edited ? `Reading ${edited.name || 'the node'} to edit…` : CHOOSE_ONE}</p>
       )}

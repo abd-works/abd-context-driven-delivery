@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { GraphClientGenerated, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { RangeData, SessionFileData } from '@cdd/space/session/session'
 
-import type { EditSending } from '../graph/drawn-edits'
+import { DRAWS_NOTHING, DrawnEdits, type EditSending, type Saving } from '../graph/drawn-edits'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
 import type { SyncedSelection, WindowSync } from '../sync/window-sync'
@@ -42,6 +42,9 @@ export class ChosenNodes {
   private readonly graph: GraphClientGenerated
   private timer: ReturnType<typeof setTimeout> | null = null
   private treeSending: EditSending | null = null
+  // How the Node Editor draws and says its edits with no tree beside it: drawing nothing, it says Saving, Saved or why
+  // an edit was not saved, as every node view does.
+  private readonly ownSending = new DrawnEdits<null>(null, () => this.store.change(() => ({})))
 
   // showViewer turns the Content Viewer on when it is off, so a node pressed always shows; showEditor turns the Node
   // Editor on, as Edit on a node does.
@@ -87,9 +90,15 @@ export class ChosenNodes {
   }
 
   // How the Node Editor sends an edit: through the Knowledge Graph's, while its pane shows a tree to draw the edit on at
-  // once and to say Saving and Saved over, else sent and, once it answers, the chosen nodes read again.
+  // once and to say Saving and Saved over, else through its own, which draws nothing and says Saving and Saved in the
+  // Node Editor, the chosen nodes read again once the edit answers.
   get sending(): EditSending {
-    return this.treeSending ?? { sent: async (_drawing, send) => { const answer = await send(); await this.readAgain(); return answer } }
+    return this.treeSending ?? { sent: (_drawing, send) => this.ownSending.sent(DRAWS_NOTHING, async () => { const answer = await send(); await this.readAgain(); return answer }) }
+  }
+
+  // What the Node Editor says of its edits: nothing while a tree sends them, which says it in its own pane.
+  get saving(): Saving {
+    return this.treeSending ? { state: 'idle' } : this.ownSending.saving
   }
 
   // The Knowledge Graph pane sends the Node Editor's edits through sending while it shows; the call answered stops it.
