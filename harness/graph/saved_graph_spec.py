@@ -580,6 +580,23 @@ with description("a saved graph"):
             saved.write_text(json.dumps(self.old), encoding="utf-8")
             expect(SavedGraphFile(self.root / "unmarked", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 9, not {SAVED_SHAPE_VERSION}")))
 
+    # Card ce3357000228: shape 14 kept an interaction's When→Then pair as the fact step_pair and the UX links' edges as
+    # whenStep, thenSteps, chromeOf, from, to, navComponents and contentTypes, which no read asks for since d857e0192.
+    with context("in the shape saved before the UX links took the names the UX maps write"):
+        with before.all:
+            interaction = {"node_id": "ux:Interaction:trip/plan/pick", "name": "pick", "type": "Interaction", "practice": "ux",
+                           "facts": {"step_pair": {"whenStep": "[When](#plan/pick/step-2)", "thenSteps": ["[Then](#plan/pick/step-3)"]}}}
+            self.old = {"version": 14, "overlays": [], "practices": {"ux": {"source_root": ".", "nodes": [interaction], "edges": []}}}
+
+        with it("should be refused by name"):
+            expect(lambda: SavedGraph.from_document(self.old, "graph.json")).to(raise_error(SavedGraphOutdated))
+
+        with it("should refuse its file with the shape it is in, so the next load rebuilds the whole graph and says why"):
+            saved = self.root / "old-ux-names" / ".context" / "graph.json"
+            saved.parent.mkdir(parents=True)
+            saved.write_text(json.dumps(self.old), encoding="utf-8")
+            expect(SavedGraphFile(self.root / "old-ux-names", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 14, not {SAVED_SHAPE_VERSION}")))
+
     with context("in a folder where no graph is saved"):
         with it("should refuse to be read, saying no graph is saved there"):
             expect(SavedGraphFile(self.root / "nothing-saved", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("no graph is saved")))
