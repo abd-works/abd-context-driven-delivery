@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { BoardApi, type Send } from './board-api'
 import { BoardPage } from './board-page'
@@ -22,6 +22,7 @@ function serverRefusing(posted: Posted[]): Send {
 }
 
 const NOT_CONNECTED = 503
+const ONE_MINUTE = 60_000
 
 // The board's server while answers.refusing is set refuses every call but the chosen chat's with status, and otherwise
 // answers each with nothing; the chosen chat always takes the failure.
@@ -38,6 +39,10 @@ const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === T
 
 // Every failure on the board page goes to the chat chosen for messages, as the guidance page sends its own.
 describe('Send A Board Failure To The Chosen Chat', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   describe('with a page a chat opened', () => {
     it('should send a refused call and where it happened to the chosen chat, naming the chat that opened the page', async () => {
       const posted: Posted[] = []
@@ -71,6 +76,7 @@ describe('Send A Board Failure To The Chosen Chat', () => {
   // that failed had answered went silent for good. It ends when the call that failed answers; met again, it is told again.
   describe('with a call that fails, answers, then fails again', () => {
     it('should send the failure to the chat each time it comes back', async () => {
+      vi.useFakeTimers()
       const posted: Posted[] = []
       const store = new BoardStore()
       const answers = { refusing: true }
@@ -81,7 +87,7 @@ describe('Send A Board Failure To The Chosen Chat', () => {
       await api.post('/board/show')
       answers.refusing = true
       await api.post('/board/show')
-      await new Promise(done => setTimeout(done))
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
       expect(failuresSent(posted)).toHaveLength(2)
     })
 
@@ -101,8 +107,69 @@ describe('Send A Board Failure To The Chosen Chat', () => {
     })
   })
 
+  // Card ad1ef258e11e: a failure ended only when the first call that met it answered, so a failure met by a click and
+  // then by the board's two-second read went silent when the read answered and failed again.
+  describe('with a failure a click met and then the two-second read met', () => {
+    it('should send it again when the read answers and fails again', async () => {
+      vi.useFakeTimers()
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      const answers = { refusing: true }
+      const send = serverAnsweringWhile(answers, posted)
+      const failures = new PageFailures(store, send, CHAT)
+      const clicked = new BoardApi(store, failures, send)
+      const read = new BoardApi(store, failures, send, '', false)
+      await clicked.post('/board/show')
+      await read.post('/board/show')
+      answers.refusing = false
+      await read.post('/board/show')
+      answers.refusing = true
+      await read.post('/board/show')
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
+      expect(failuresSent(posted)).toHaveLength(2)
+    })
+  })
+
+  // Card ad1ef258e11e: a call that fails, answers and fails again every few seconds told the chat each time.
+  describe('with a call that fails and answers again and again within a minute', () => {
+    it('should send the failure to the chat once for its first time and once more when the minute ends', async () => {
+      vi.useFakeTimers()
+      const posted: Posted[] = []
+      const store = new BoardStore()
+      const answers = { refusing: true }
+      const send = serverAnsweringWhile(answers, posted)
+      const api = new BoardApi(store, new PageFailures(store, send, CHAT), send)
+      for (let cycle = 0; cycle < 5; cycle++) {
+        answers.refusing = true
+        await api.post('/board/show')
+        answers.refusing = false
+        await api.post('/board/show')
+        await vi.advanceTimersByTimeAsync(4_000)
+      }
+      const toldWithinTheMinute = failuresSent(posted).length
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
+      expect([toldWithinTheMinute, failuresSent(posted).length]).toEqual([1, 2])
+    })
+  })
+
+  // The failure's toast goes after a few seconds; while its call goes on failing, the failure comes back on the page.
+  describe('with a failure whose toast has gone and whose call never answers again', () => {
+    it('should show it on the page again when the call fails again', async () => {
+      vi.useFakeTimers()
+      const store = new BoardStore()
+      const send = serverRefusing([])
+      const api = new BoardApi(store, new PageFailures(store, send, CHAT), send)
+      await api.post('/board/show')
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
+      const shownAfterItWent = store.state.toasts.length
+      await api.post('/board/show')
+      expect([shownAfterItWent, store.state.toasts.map(toast => toast.text)]).toEqual([0, [REFUSED]])
+    })
+  })
+
   describe('with the cdd server not connected, then answering, then not connected again', () => {
     it('should send the second outage to the chat too', async () => {
+      vi.useFakeTimers()
       const posted: Posted[] = []
       const store = new BoardStore()
       const answers = { refusing: true }
@@ -113,7 +180,7 @@ describe('Send A Board Failure To The Chosen Chat', () => {
       await api.post('/chats/list')
       answers.refusing = true
       await api.post('/board/show')
-      await new Promise(done => setTimeout(done))
+      await vi.advanceTimersByTimeAsync(ONE_MINUTE)
       expect(failuresSent(posted)).toHaveLength(2)
     })
   })
