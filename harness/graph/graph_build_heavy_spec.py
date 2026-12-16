@@ -37,7 +37,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 import anyio
-from expects import be_above, be_below, contain, equal, expect
+from expects import be_above, be_below, contain, equal, expect, start_with
 from mamba import after, before, description, _it, it
 
 from harness.installation.context_config import ContextConfig
@@ -60,7 +60,9 @@ _BUILDERS = 5
 _CROWD = 20
 _ANSWER_WITHIN_SECONDS = 2
 _BUILD_SECONDS = 900
-_LOADED = '{"message": "Loaded the working copies.", "rebuilt_because": ""}'
+# What a load of every file under a project (``graph.load_files`` of its whole folder) answers, its count of files left
+# out, since it differs with what the project holds.
+_LOADED = "Loaded "
 # The files each of the six validators refreshes in the shared graph, from the practices folder: code and specs, so
 # every practice that reads the practices folder reads a file again.
 _VALIDATED = (
@@ -140,11 +142,17 @@ class Pinging:
         return statistics.median(seconds for _tool, seconds in self.answers)
 
 
+def _message_of(answer: str) -> str:
+    """The message of a graph load's answer, as the tool writes it in JSON."""
+    return json.loads(answer)["message"]
+
+
 class BuildsWhilePinging:
     """Several chats build the graph at once, each on a project of its own, a copy of ``cdd_guidance/practices``, while
     others ask the server small things. Each chat's call works in the session its project opens, as every chat's does
-    now that the server imports the session package with the guidance at start (6c7553188): the build reads the
-    session's project and saves its graph in the session's folder, ``.sessions/main/graph.json``. Before, the builders
+    now that the server imports the session package with the guidance at start (6c7553188): the build reads every file
+    of the session's project (``graph.load_files`` of its whole folder), and the chat then saves its graph in the
+    session's folder (``graph.save_json``), ``.sessions/main/graph.json``. Before, the builders
     loaded the repository's practices folder from an empty project, which a session reads nothing of, so each build
     took seconds and saved its graph in the empty project's session."""
 
@@ -171,9 +179,10 @@ class BuildsWhilePinging:
 
     async def _build(self, project: Path) -> None:
         async with self.server.chat(project, _BUILD_SECONDS) as builder:
-            arguments = {"folder": str(project), "practices": {key: "." for key in _PRACTICE_KEYS}, "force": True}
-            result = await builder.call_tool("graph.load_working_copy", arguments=arguments, progress_callback=self._heard)
-            self.build_results.append(result.content[0].text)
+            arguments = {"folder": str(project), "practices": list(_PRACTICE_KEYS), "files": ["."]}
+            result = await builder.call_tool("graph.load_files", arguments=arguments, progress_callback=self._heard)
+            await builder.call_tool("graph.save_json", arguments={})
+            self.build_results.append(_message_of(result.content[0].text))
 
     async def _heard(self, _progress: float, _total: float | None, _message: str | None) -> None:
         self.progress_reports += 1
@@ -196,9 +205,8 @@ class RefreshesWhilePinging:
 
     async def _run(self) -> None:
         async with self.server.chat(self.project, _BUILD_SECONDS) as loader:
-            practices = {key: "." for key in _PRACTICE_KEYS}
-            arguments = {"folder": str(self.project), "practices": practices, "force": True}
-            self.loaded = (await loader.call_tool("graph.load_working_copy", arguments=arguments)).content[0].text
+            arguments = {"folder": str(self.project), "practices": list(_PRACTICE_KEYS), "files": ["."]}
+            self.loaded = _message_of((await loader.call_tool("graph.load_files", arguments=arguments)).content[0].text)
         refreshed = anyio.Event()
         async with anyio.create_task_group() as group:
             group.start_soon(self._refresh_all, refreshed)
@@ -394,7 +402,7 @@ with description("the cdd server while several chats build a graph at once") as 
             shutil.rmtree(project.parent, ignore_errors=True)
 
     with it("should finish every build"):
-        expect(self.probe.build_results).to(equal([_LOADED] * _BUILDERS))
+        expect([result.startswith(_LOADED) for result in self.probe.build_results]).to(equal([True] * _BUILDERS))
 
     with it("should save each build's graph in its session's folder, which its build writes, holding the classes it read"):
         expect([_classes_saved(project / ".sessions" / "main" / "graph.json") > _CLASSES_READ_AT_LEAST for project in self.projects]).to(equal([True] * _BUILDERS))
@@ -433,7 +441,7 @@ with description("the cdd server while several chats refresh the one graph their
             shutil.rmtree(self.project.parent, ignore_errors=True)
 
     with it("should load every practice into the shared graph first"):
-        expect(self.probe.loaded).to(equal(_LOADED))
+        expect(self.probe.loaded).to(start_with(_LOADED))
 
     # Card f4784aebb24b: a chat's second refresh answered that its files were held as they are now, which is right
     # when no other chat's refresh changed the graph between its rounds.
@@ -471,7 +479,7 @@ with description("the cdd server while several chats validate files of the one g
             shutil.rmtree(self.project.parent, ignore_errors=True)
 
     with it("should load every practice into the shared graph first"):
-        expect(self.probe.loaded).to(equal(_LOADED))
+        expect(self.probe.loaded).to(start_with(_LOADED))
 
     with it("should answer every validate with its graph report"):
         expected = [f"{' '.join(files)}: True" for files in _VALIDATED for _round in range(_ROUNDS)]

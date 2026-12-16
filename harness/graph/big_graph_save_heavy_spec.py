@@ -18,6 +18,7 @@ from mamba import after, before, description, it
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
+from harness.graph.spec_support import restored_as_saved
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -81,7 +82,7 @@ with description("a big session graph the cdd server saves in its own process, a
     with before.all:
         self.root = _big_saved_shop()
         self.graph = Graph()
-        self.graph.reads.open_saved(self.root)
+        restored_as_saved(self.graph, self.root)
         with _LongestHold() as self.hold, BACKGROUND_RUNS.running("saving the graph caught up after a restart"):
             self.graph.save_json()
 

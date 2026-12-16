@@ -1,5 +1,5 @@
-"""The check after an edit of one file, on a real-size project: this repository's own working copy, its graph read
-whole for the spec with every rule run (about 94,000 nodes over five practices), saved in a folder of the spec's own and
+"""The check after an edit of one file, on a real-size project: this repository's own working copy, its graph opened
+by names for the spec with every file opened and every rule run (about 94,000 nodes over five practices), saved in a folder of the spec's own and
 opened from there as a start opens a session's saved graph, then refreshed as ``session.check_changed_artifact``
 refreshes it (GitHub #187 and #192, card e0f2a0c3ad2f).
 
@@ -31,6 +31,7 @@ from mamba import after, before, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.rules_not_run import RulesNotRun
+from harness.graph.spec_support import opened_whole
 from harness.process.process import RunningProcess
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -59,7 +60,7 @@ _FIRST_CHECK_BUDGET_SECONDS = 5.0
 # machine: a check that reads every story file again fails here.
 _STORY_TEST_ALONE = "story_tests/author-story-maps/view-story-map/view_story_map_story.test.md"
 _STORY_TEST_BUDGET_SECONDS = 3.0
-# Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
+# Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer did not open every file.
 _NODES_OF_THE_REPOSITORY = 50_000
 
 
@@ -90,7 +91,7 @@ def _folders_of_ended_runs() -> list[Path]:
 
 
 class _CheckOfOneFile:
-    """The repository's graph read whole and saved for the spec, then opened from that saved file as a start opens it,
+    """The repository's graph opened with every file and saved for the spec, then opened from that saved file as a start opens it,
     with one file checked after a first check, and how long that check took."""
 
     def __init__(self) -> None:
@@ -134,15 +135,15 @@ class _CheckOfOneFile:
         return [path for path in named if key.keeps_as_is(_REPOSITORY / path)][:2]
 
     def _saved_for_the_spec(self) -> None:
-        """Read the working copy whole, every rule run on it, so it leaves no rule not yet run, save it in the
-        spec's own folder, then open it from there in a new graph, as a start opens the session's saved graph."""
+        """Open the working copy by names with every file opened and every rule run on it (``opened_whole``), so it
+        leaves no rule not yet run, save it in the spec's own folder, then open it from there in a new graph, as a start
+        opens the session's saved graph (``load_json``)."""
         self.graph.kept_in = self.kept
-        self.graph.reads.open_saved(_REPOSITORY)
-        self.graph.reads.current()
+        opened_whole(self.graph, _REPOSITORY, rules=True)
         self.graph.save_json()
         self.graph = Graph()
         self.graph.kept_in = self.kept
-        self.graph.reads.open_saved(_REPOSITORY)
+        self.graph.load_json(_REPOSITORY)
 
     def _not_run(self) -> list[str]:
         """The practices whose rules have not yet run anything."""

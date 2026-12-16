@@ -36,7 +36,7 @@ class _LoadOfTheGraph:
             self.graph = Graph()
             self.graph.kept_in = self.kept
             started = time.monotonic()
-            self.graph.reads.open_saved(_REPOSITORY)
+            self.graph.load_json(_REPOSITORY)
             self.seconds = time.monotonic() - started
             self.held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
         finally:

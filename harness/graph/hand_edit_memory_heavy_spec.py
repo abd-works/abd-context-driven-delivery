@@ -1,5 +1,5 @@
 """The memory a hand edit's refresh keeps and the most it takes while it runs, beside the time it takes, on a real-size
-project: a copy of this repository's files at HEAD, its graph read whole for the spec, with every rule run
+project: a copy of this repository's files at HEAD, its graph opened with every file for the spec, with every rule run
 (about 99,000 nodes over five practices), each edit read again in this process as the Story editor reads a hand edit
 (``GraphReads.read_changed_by_hand``), the first as a check reads it, with the rules the change reaches (card
 2f5349326f11). The graph is read for the spec, never taken from the main session's saved graph: that one may have not yet run the
@@ -35,6 +35,7 @@ from mamba import after, before, description, it
 
 from harness.graph.file_lines import extended_length_form
 from harness.graph.graph import Graph
+from harness.graph.spec_support import opened_whole
 from harness.graph.memory_spec_support import ProcessMemory, copy_of_repository
 from harness.graph.rules_not_run import RulesNotRun
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -45,7 +46,7 @@ _STORY_MAP = ".context/story-map.md"
 _DESCRIBED_STORY = "### (S) Person --> Organise Context Into Guideline"
 _STORY_TEST = "story_tests/author-story-maps/view-story-map/view_story_map_story.test.md"
 _REWORDED_SCENARIO = "#### Scenario: Picking a story map opens it"
-# Fewer nodes than this repository's graph holds by far: a graph holding fewer was not read whole.
+# Fewer nodes than this repository's graph holds by far: a graph holding fewer did not open every file.
 _NODES_OF_THE_REPOSITORY = 50_000
 # The first edit after the graph is opened, read with its rules: 1,415,092 blocks kept at c69b305f9; the working set rose
 # 115 MB at most while it ran then, 211 MB since 013199011 leaves no freed space for it to fill.
@@ -86,7 +87,7 @@ class _HandEdit:
 
 
 class _HandEditsOfTheRepository:
-    """A copy of this repository's files at HEAD, its graph read whole for it, with the story map and a story test
+    """A copy of this repository's files at HEAD, its graph opened with every file for it, with the story map and a story test
     edited by hand and put back, each read again as it is edited, then the rules of every node not yet run and run."""
 
     def __init__(self) -> None:
@@ -105,13 +106,12 @@ class _HandEditsOfTheRepository:
             raise
 
     def _opened(self) -> None:
-        """The graph of the copy, kept in a folder of the spec's own and read whole, every rule run on it, so
-        it leaves no rule not yet run."""
+        """The graph of the copy, kept in a folder of the spec's own and opened by names with every file opened, every
+        rule run on it (``opened_whole``), so it leaves no rule not yet run."""
         kept = self._folder / "kept"
         kept.mkdir()
         self.graph.kept_in = kept
-        self.graph.reads.open_saved(self.copy)
-        self.graph.reads.current()
+        opened_whole(self.graph, self.copy, rules=True)
         self.held = self.held_nodes
         self.not_run_at_first = self._not_run()
         self.opened_mb = self.memory.kept()

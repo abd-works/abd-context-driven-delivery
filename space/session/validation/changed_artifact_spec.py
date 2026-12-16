@@ -352,7 +352,7 @@ with description("ChangedArtifact") as self:
             expect(self.reports_after).to(equal(1))
 
     # Issue #138: on the stable lane one after-edit check held the graph while its build ran, and three
-    # more checks waited on the graph's lock (GraphReads.hold_whole), each holding a server thread; board.overview
+    # more checks waited on the graph's lock (`GraphReads.changing`), each holding a server thread; board.overview
     # stalled 60 s beside them.
     with context("that arrives while another after-edit check's build is running"):
         with before.all:

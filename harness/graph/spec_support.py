@@ -18,6 +18,7 @@ from harness.graph.change_log import ChangeLog
 from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
 from harness.graph.graph_reads import GraphReads
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.guidance.practice_formats import DrawnPart, Rendered
 from harness.markdown.format import Format
 from harness.whiteboard import Box
@@ -26,18 +27,37 @@ from harness.whiteboard import Box
 _LISTED = ("nodes", "edges", "violations")
 
 
-def saved_by_names(folder: Path | str, rules: bool = True) -> Graph:
-    """The graph of folder opened the one way, by names (``load_json``), with every file under folder that a practice
-    reads opened, as views opening its nodes read them, and, unless rules is false, every rule run on them, so the facts
-    the rules work out are worked out, then saved, as a server holds it before it restarts."""
+def saved_by_names(folder: Path | str, rules: bool = True, practices: list[str] | None = None) -> Graph:
+    """The graph of folder, of the practices called practices or every practice when none are named, opened the one
+    way, by names (``load_json``), with every file under folder that a practice reads opened, as views opening its
+    nodes read them, and, unless rules is false, every rule run on them, so the facts the rules work out are worked out,
+    then saved, as a server holds it before it restarts."""
     folder = Path(folder)
-    saved = Graph()
-    saved.load_json(folder)
-    saved.reads.open_files(sorted(path for path in folder.rglob("*") if path.is_file() and ".git" not in path.parts))
-    while rules and saved.reads.run_rules_batch_not_yet_run():
-        pass
+    saved = Graph() if practices is None else Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in practices])
+    opened_whole(saved, folder, rules)
     saved.save_json()
     return saved
+
+
+def opened_whole(graph: Graph, folder: Path | str, rules: bool = False) -> Graph:
+    """graph opened on folder the one way, by names (``load_json``), then every file under folder that a practice reads
+    opened, as views opening each of its nodes read them, and, when rules is true, every rule run on them; nothing
+    saved."""
+    folder = Path(folder)
+    graph.load_json(folder)
+    graph.reads.open_files(sorted(path for path in folder.rglob("*") if path.is_file() and ".git" not in path.parts))
+    while rules and graph.reads.run_rules_batch_not_yet_run():
+        pass
+    return graph
+
+
+def restored_as_saved(graph: Graph, folder: Path | str) -> Graph:
+    """graph opened on folder holding every node the graph saved there keeps, as ``load_json`` restores a saved graph it
+    can use (``GraphReads._restored_by_names``), with no check of its manifest: for a save a spec writes by hand, with
+    no manifest, whose restore alone is what the spec measures."""
+    graph.reads.open(Path(folder))
+    graph.practices.reopen_from(graph.saved_file)
+    return graph
 
 
 def reopened_from_save(folder: Path | str) -> Graph:

@@ -14,42 +14,43 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.graph.spec_support import saved_by_names
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _CLASSES = 4
 
-# Another process that opens the graph saved in a folder and makes it current, answering what it built to do so and
-# whether the graph it holds names the operation the last refresh read.
+# Another process that opens the graph saved in a folder the one way, by names, and opens every file, answering what
+# it built to do so and whether the graph it holds names the operation the last refresh read.
 _OPENED_ELSEWHERE = r"""
 import json, sys
 from pathlib import Path
 from harness.graph.graph import Graph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices
+folder = Path(sys.argv[1])
 graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
-graph.reads.open_saved(Path(sys.argv[1]))
 steps = []
 build = graph.build.run
 graph.build.run = lambda task, state=None: (steps.append(task.step.value), build(task, state))
-rebuilt = graph.current()
+rebuilt = graph.load_json(folder)
+graph.reads.open_files(sorted(path for path in folder.rglob("*.py")))
 names = [node.name for node in graph.practices.named("clean_engineering").reading.in_graph.nodes()]
 print(json.dumps({"rebuilt": None if rebuilt is None else str(rebuilt), "steps": steps, "names": names}))
 """
 
-# A process that reads a folder whole, refreshes one file, and exits without asking for a save.
+# A process that opens a folder by names with every file opened, refreshes one file, and exits without asking for a
+# save.
 _EXITS_UNSAVED = r"""
 import sys
 from pathlib import Path
 from harness.graph.graph import Graph
+from harness.graph.spec_support import opened_whole
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices
 folder = Path(sys.argv[1])
-graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
-graph.reads.open_saved(folder)
-graph.current()
+graph = opened_whole(Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"]), folder)
 (folder / "src" / "item_3.py").write_text("class Item3:\n    def sold_at_exit(self):\n        return 3\n", encoding="utf-8")
 graph.refresh([str(folder / "src" / "item_3.py")])
 """
@@ -68,10 +69,8 @@ def _write(folder: Path, name: str, text: str) -> None:
 
 
 def _read_whole(folder: Path) -> Graph:
-    graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
-    graph.reads.open_saved(folder)
-    graph.current()
-    return graph
+    """The Clean Engineering graph of folder opened by names with every file opened, then saved, as a server holds it."""
+    return saved_by_names(folder, rules=False, practices=["clean_engineering"])
 
 
 def _run(script: str, folder: Path) -> str:
@@ -104,7 +103,7 @@ with description("a graph whose changes are written to its file once they stop")
                 _write(self.folder, "src/item_1.py", f"class Item1:\n    def sold_{number}(self):\n        return {number}\n")
                 self.graph.refresh([str(self.folder / "src" / "item_1.py")])
 
-        with it("should leave the file as the whole read wrote it"):
+        with it("should leave the file as the first save wrote it"):
             expect(_saved_at(self.folder)).to(equal(self.written_at))
 
         with context("then opened by another process before the save"):
@@ -138,7 +137,7 @@ with description("a graph whose changes are written to its file once they stop")
         with it("should answer the call without writing the file"):
             expect(self.right_after).to(equal(self.written_at))
 
-        with it("should leave the file to another process, which reads only the changed file again, with no whole read"):
+        with it("should leave the file to another process, which reads only the changed file again, opening the saved graph"):
             expect((self.opened["rebuilt"], "sold" in self.opened["names"])).to(equal((None, True)))
 
     with context("refreshed by a process that exits without saving"):
@@ -150,5 +149,5 @@ with description("a graph whose changes are written to its file once they stop")
         with it("should have written the refresh as the process exited"):
             expect((self.opened["steps"], "sold_at_exit" in self.opened["names"])).to(equal(([], True)))
 
-        with it("should need no whole read"):
+        with it("should open the saved graph"):
             expect(self.opened["rebuilt"]).to(be_none)

@@ -81,7 +81,7 @@ class _TreesAnswered:
             shutil.copyfile(_SAVED, self.kept / "graph.json")
             self.graph = Graph()
             self.graph.kept_in = self.kept
-            self.graph.reads.open_saved(_REPOSITORY)
+            self.graph.load_json(_REPOSITORY)
             self.graph.practices.place_each_tree()
             self.seconds, self.kept_mb, self.answers = {}, {}, {}
             memory = ProcessMemory()

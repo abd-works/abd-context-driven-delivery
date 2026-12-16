@@ -20,7 +20,7 @@ class FakeGraphServer implements CddApi {
   }
 }
 
-const DIAGNOSIS = 'I just encountered an error doing load_working_copy on C:/work. Please diagnose and fix.\n\nno such folder';
+const DIAGNOSIS = 'I just encountered an error doing load_files on C:/work. Please diagnose and fix.\n\nno such folder';
 const CONTEXT = 'Loading the graph of C:/work';
 
 async function settled(): Promise<void> {

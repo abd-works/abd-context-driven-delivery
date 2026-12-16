@@ -27,6 +27,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
+from harness.graph.spec_support import restored_as_saved
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -115,7 +116,7 @@ class _RestoresAtOnce:
                 self._now += 1
                 self.most_at_once = max(self.most_at_once, self._now)
             try:
-                graph.reads.open_saved(folder)
+                restored_as_saved(graph, folder)
             finally:
                 with self._guard:
                     self._now -= 1
@@ -182,7 +183,7 @@ with description("a saved graph of tens of megabytes restored by a warm read in 
 
         def warm() -> None:
             with BACKGROUND_RUNS.running("warm-graph-restore-heavy-spec, restoring a big saved graph"):
-                self.graph.reads.open_saved(self.folder)
+                restored_as_saved(self.graph, self.folder)
 
         reading = threading.Thread(target=warm, name="warm-graph-restore-heavy-spec")
         reading.start()

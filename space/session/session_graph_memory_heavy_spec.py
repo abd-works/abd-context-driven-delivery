@@ -1,6 +1,6 @@
 """What a cdd server holds in memory on this repository's graph, against budgets set
 from what the graph needs (card e7b35642083b): a copy of this repository's files at HEAD, two sessions working on it,
-as two sessions whose worktrees are gone both work on the main checkout, the first session's graph read whole in the
+as two sessions whose worktrees are gone both work on the main checkout, the first session's graph opened with every file in the
 server, the second's restored from the first's saved graph, then let go of as the idle sweep lets it go.
 
 Measured on 2026-12-13 on that copy (101,887 nodes): one graph restored from its saved file held 880 to 960 MB in a
@@ -10,7 +10,6 @@ graphs restored and one let go of against 1,023 MB once the heap was settled who
 collector's reach (*SettledHeap*). The budgets below are those with a margin for a loaded machine."""
 
 import json
-import shutil
 import time
 from pathlib import Path
 
@@ -21,6 +20,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.agent_tools.worker_process import WORKER_PROCESSES
 from harness.graph.memory_spec_support import ProcessMemory, copy_of_repository
+from harness.graph.spec_support import opened_whole
 from space.session import Sessions
 from space.session.session_graph import IDLE_GRAPH_SECONDS
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
@@ -43,8 +43,9 @@ _LET_GO_ARENAS_BUDGET_MB = 150
 
 
 class _SessionsOfTheRepository:
-    """A copy of this repository at HEAD with two sessions working on its whole folder: the first's graph read whole in
-    the server, the second's restored from the graph the first saved, then let go of as the idle sweep lets it go."""
+    """A copy of this repository at HEAD with two sessions working on its whole folder: the first's graph opened in the
+    server with every file opened, the second's restored from the graph the first saved in the checkout's one file
+    (``Graph.saved_in``), then let go of as the idle sweep lets it go."""
 
     def __init__(self) -> None:
         self.project = ThrowawayProject()
@@ -63,19 +64,16 @@ class _SessionsOfTheRepository:
     def _read_first(self, root: Path) -> None:
         self.sessions.switch(_SESSIONS[0], root, create=True)
         first = self.sessions.current()
-        graph = first.session_graph.graph
-        graph.reads.current()
+        graph = opened_whole(first.session_graph.graph, root)
         self.nodes = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
         self.with_one_mb = self.server.kept()
         self.with_one_objects = self.server.objects_kept()
         graph.save_json()
-        self.saved = first.session_graph.saved_file
 
     def _restored_and_let_go_second(self, root: Path) -> None:
         self.sessions.switch(_SESSIONS[1], root, create=True)
         second = self.sessions.current()
-        second.session_graph.saved_file.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(self.saved, second.session_graph.saved_file)
+        # Both sessions work on the whole checkout, so the second opens the one file the first saved.
         second.session_graph.graph
         self.with_two_mb = self.server.kept()
         with_two_objects = self.server.objects_kept()

@@ -32,6 +32,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS  # noqa: E402
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, SESSION_OPENING, ToolCall, ToolRequest  # noqa: E402
 from harness.diagnostics.server_health import ServerHealth  # noqa: E402
 from harness.graph.memory_spec_support import ProcessTreeMemory  # noqa: E402
+from harness.graph.spec_support import opened_whole  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from space.kanban.board_tools_examples import ProjectTools  # noqa: E402
 from space.session.sessions import SERVED_SESSIONS  # noqa: E402
@@ -61,12 +62,12 @@ WARM_RUNS = ("warm-graph-",)
 
 
 def _shop_saved_in(project: ProjectTools, session: str) -> Path:
-    """The session's saved graph written as its own graph reads the project whole and saves it, with its manifest: the
-    saved graph holds the session's roots, so a start opens on it and catches up only what changed since."""
+    """The session's saved graph written as its own graph, opened by names, opens every file of the project and saves
+    it, with its manifest: the saved graph holds the session's roots, so a start opens on it and catches up only what
+    changed since. Every session working on the whole project saves in the one file of its checkout (Graph.saved_in)."""
     sessions = SERVED_SESSIONS.of_project(project.root.resolve())
     held = sessions.named(session) or sessions.create(session)
-    graph = held.session_graph.graph
-    graph.current()
+    graph = opened_whole(held.session_graph.graph, project.root.resolve())
     graph.save_json()
     return held.session_graph.saved_file
 
@@ -145,7 +146,8 @@ def _warmed(spec) -> None:
     # Files unchanged beside the one changed, so the catch-up reads that one again rather than the whole project.
     for index in range(UNCHANGED_FILES):
         (shop / f"shelf{index}.ts").write_text(f"export class Shelf{index} {{\n  size() {{ return {index}; }}\n}}\n", encoding="utf-8")
-    for saved in [_shop_saved_in(spec.project, session) for session in SESSIONS]:
+    # The sessions share the checkout's one saved graph, so its shop is copied once, however many sessions saved it.
+    for saved in dict.fromkeys(_shop_saved_in(spec.project, session) for session in SESSIONS):
         _shop_copied_in(saved)
     # A file changed since the graphs were saved, which each session's catch-up reads in its worker.
     (shop / "cart.ts").write_text(CART.replace("return 1", "return 12"), encoding="utf-8")

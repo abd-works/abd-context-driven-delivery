@@ -79,7 +79,7 @@ class _TreesPlacedAfterRestore:
             shutil.copyfile(_SAVED, self.kept / "graph.json")
             self.graph = Graph()
             self.graph.kept_in = self.kept
-            self.graph.reads.open_saved(_REPOSITORY)
+            self.graph.load_json(_REPOSITORY)
             self.held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
             self.rounds = self._rounds_beside(self._placing())
             started = time.perf_counter()

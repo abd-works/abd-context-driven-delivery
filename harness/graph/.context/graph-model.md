@@ -101,7 +101,7 @@ A practice whose class subclasses another practice the graph holds, and reads wi
 
 ## GraphReads
 
-What a graph reads, and when (`graph.reads`): open it on a folder, with or without its saved graph; load a working copy, its practices' session roots, or some files; refresh the files an action wrote; make sure it holds the whole working copy; apply pattern overlays. Each read runs alone, in the process that holds the graph (CDR 0008). The graph's load tools choose what to read while they hold its lock (`changing`), and say with `apart` whether a chat's call reads the views' practices first (*ViewsFirst*).
+What a graph reads, and when (`graph.reads`): open it on a folder by names, the one way a graph is read (`open_names`, which `Graph.load_json` calls through `load_saved`), from its saved graph when it can use it, else from the files holding the hierarchy; open the files of the nodes a view opens (`open_files`); load its practices' session roots or some files; refresh the files an action wrote; apply pattern overlays. Each read runs alone, in the process that holds the graph (CDR 0008). The graph's load tools choose what to read while they hold its lock (`changing`).
 
 + GraphReads(graph: Graph)
 ------
@@ -110,12 +110,9 @@ What a graph reads, and when (`graph.reads`): open it on a folder, with or witho
 + changing: RLock
 ----
 + open(folder: Path): None
-+ open_saved(folder: Path): None
-+ load(force: bool, apart: bool): GraphLoaded
 + edited_files(apart: bool): GraphLoaded
 + practice_roots(apart: bool): GraphLoaded
 + refresh(paths: list[str], apart: bool): GraphLoaded
-+ hold_whole(apart: bool = False): None
 + refreshed(paths: list[str], checked: Path, apart: bool = False): None
 + apply_overlays(overlays: list[str], apart: bool): Graph
 + made_current_waiting(apart: bool, practices: list[str], files: list[Path]): None
