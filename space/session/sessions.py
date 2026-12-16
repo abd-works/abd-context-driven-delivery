@@ -16,6 +16,7 @@ from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.installation.files import command
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.annotations.name import Name
+from harness.chat.chat import Chats
 from space.repo.repo import Repo
 from space.session.files.file_manager import FileManager
 from space.session.fix_sending import BOARD_FILE, FixSending
@@ -101,10 +102,9 @@ class Sessions:
 
     @cached_property
     def fix_sending(self) -> FixSending:
-        """Whether a fix or a comment sent to a chat goes straight to it or into its prompt, for every app of the
-        repository: the CDD Kanban's reports and the Files app's comments and fixes; made once, reading the board's file
-        on every ask."""
-        return FixSending(self.board_file)
+        """Where every app of the repository sends its messages: the chat chosen for them and whether each goes straight
+        to it or into its prompt; made once, reading the board's file on every ask."""
+        return FixSending(self.board_file, Chats.load())
 
     @property
     def saves(self) -> SessionSaves:

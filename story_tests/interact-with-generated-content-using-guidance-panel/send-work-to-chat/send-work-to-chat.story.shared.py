@@ -1,6 +1,6 @@
 """Send Work To Chat: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md.
+Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md.
 Realizations: .context/review-work-in-board-files-scenario-realization.md, written for the board's files
 panel when these scenarios lived there; the session operations they name are the ones the Files app calls.
 Map: .context/story-map.md, (E) Review Generated Work In File Viewer. Moved here from
@@ -18,28 +18,227 @@ each: the file's text and language, the comments and their state, and the chat's
 from __future__ import annotations
 
 
-from expects import equal, expect
+import time
+from unittest.mock import patch
+
+from expects import be_true, equal, expect
 
 from space.kanban.session_board_examples import (
     ORDER_CONTEXT_FILL,
     CHECKOUT_CHAT,
     CHECKOUT_FLOW_IN_SRC_CHECKOUT,
+    EMPTY_CART_COMMENT,
     ORDER_FILE,
     PLACE_CONTEXT_FILL,
     seed_checkout_flow,
     seed_connected_chat,
+    seed_file_comments,
 )
 from space.kanban.story_test import SharedStories, expect_refused, refusal_of
-from harness.chat.chat import ChatNotConnectedError
+from harness.chat.chat import CHAT_GONE_SECONDS, Chat, ChatNotConnectedError
+from space.session.fix_sending import NoChatChosenError
 
 shared_stories = SharedStories("Send Work To Chat")
 
 CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
+# Seed: the second chat a person can send to, beside checkout-chat.
+BILLING_CHAT = "billing-chat"
 # Interaction: the words a person changes a comment to.
 def queued_fills(world) -> list[str]:
     """The fills sent to checkout-chat, oldest first."""
     newest_first = world.data_of(world.Chat.load(CHECKOUT_CHAT).messages())
     return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]
+
+
+def messages_of(world, chat: str) -> list[dict]:
+    """The messages sent to chat, newest first, each with its kind and text."""
+    return world.data_of(world.Chat.load(chat).messages())
+
+
+def seed_two_chats(world) -> None:
+    """Seed: checkout-flow with its empty-cart comment on order.py lines 12 to 14, not sent yet, and the chats
+    checkout-chat and billing-chat checked in."""
+    seed_checkout_flow(world)
+    seed_file_comments(world, EMPTY_CART_COMMENT)
+    world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+    world.Chat.load(BILLING_CHAT).check_in(is_busy=False)
+
+
+def comment_sent_from_content_viewer(world) -> None:
+    """The Content Viewer sends the empty-cart comment to the chat chosen for messages, as it reads it from FixSending."""
+    chosen = world.FixSending.load().chosen_chat.id
+    world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments.send(anchor=EMPTY_CART_COMMENT.anchor, chat=chosen)
+
+
+def comment_texts_of(world, chat: str) -> list[str]:
+    return [message["text"] for message in messages_of(world, chat) if EMPTY_CART_COMMENT.text in message["text"]]
+
+
+# --- Choose Chat For Messages ------------------------------------------------------------------------------------
+
+
+@shared_stories.scenario("Choose Chat For Messages", "Send every window's messages to the chat chosen")
+def _(s):
+    @s.given("the chats checkout-chat and billing-chat have checked in")
+    def _(world):
+        seed_two_chats(world)
+
+    @s.and_("the guidance panel was opened from checkout-chat")
+    def _(world):
+        world.FixSending.load().open_from(chat=CHECKOUT_CHAT)
+
+    @s.when("the Person chooses billing-chat for messages in the guidance panel")
+    def _(world):
+        world.FixSending.load().choose_chat(chat=BILLING_CHAT)
+
+    @s.then("the guidance panel shows billing-chat as the chat chosen")
+    def _(world):
+        expect(world.FixSending.load().chat.id).to(equal(BILLING_CHAT))
+
+    @s.when("the Person sends a comment on order.py lines 12 to 14 from the Content Viewer")
+    def _(world):
+        comment_sent_from_content_viewer(world)
+
+    @s.then("billing-chat's queue holds the comment")
+    def _(world):
+        expect(len(comment_texts_of(world, BILLING_CHAT))).to(equal(1))
+
+    @s.but_("checkout-chat's queue does not")
+    def _(world):
+        expect(comment_texts_of(world, CHECKOUT_CHAT)).to(equal([]))
+
+
+@shared_stories.scenario("Choose Chat For Messages", "Choose the chat that opened the page until the Person chooses another")
+def _(s):
+    @s.given("the chats checkout-chat and billing-chat have checked in")
+    def _(world):
+        seed_two_chats(world)
+
+    @s.but_("no chat was chosen for messages")
+    def _(world):
+        # The board's file of a new project holds no chat chosen.
+        pass
+
+    @s.when("the Person opens the guidance panel from checkout-chat")
+    def _(world):
+        world.FixSending.load().open_from(chat=CHECKOUT_CHAT)
+
+    @s.then("the guidance panel shows checkout-chat as the chat chosen")
+    def _(world):
+        expect(world.FixSending.load().chat.id).to(equal(CHECKOUT_CHAT))
+
+
+@shared_stories.scenario("Choose Chat For Messages", "Hold the chat chosen in every open window")
+def _(s):
+    @s.given("the guidance panel and the CDD Kanban are open, with checkout-chat chosen for messages")
+    def _(world):
+        seed_two_chats(world)
+        world.FixSending.load().choose_chat(chat=CHECKOUT_CHAT)
+
+    @s.when("the Person chooses billing-chat for messages in the guidance panel")
+    def _(world):
+        world.FixSending.load().choose_chat(chat=BILLING_CHAT)
+
+    @s.then("within a second, with no press on the CDD Kanban, its chat picker shows billing-chat")
+    def _(world):
+        # The CDD Kanban reads the same FixSending on its next look; the page's own wait is proved by its spec.
+        expect(world.FixSending.load().chat.id).to(equal(BILLING_CHAT))
+
+
+@shared_stories.scenario("Choose Chat For Messages", "Mark a chat that is running a turn")
+def _(s):
+    @s.given("billing-chat has checked in and is running a turn")
+    def _(world):
+        world.Chat.load(BILLING_CHAT).check_in(is_busy=True)
+
+    @s.when("the Person opens the chat picker in the guidance panel")
+    def _(world):
+        world.picker = world.FixSending.load().chats
+
+    @s.then("the picker lists billing-chat (busy)")
+    def _(world):
+        expect([chat.is_busy for chat in world.picker if chat.id == BILLING_CHAT]).to(equal([True]))
+
+
+@shared_stories.scenario("Choose Chat For Messages", "Say no chat is connected")
+def _(s):
+    @s.given("no chat has checked in")
+    def _(world):
+        # A scenario's chats folder starts empty.
+        pass
+
+    @s.when("the Person opens the chat picker in the guidance panel")
+    def _(world):
+        world.picker = world.FixSending.load()
+
+    @s.then("the guidance panel says No chat connected: load the cdd-board mod in a chat to send commands")
+    def _(world):
+        # The words are the page's (fix-sending-view.spec.ts); the panel says them while FixSending offers no chat.
+        expect([world.picker.chats, world.picker.chat]).to(equal([[], None]))
+
+
+@shared_stories.scenario("Choose Chat For Messages", "Choose a chat again when it reconnects")
+def _(s):
+    @s.given("billing-chat is chosen for messages")
+    def _(world):
+        seed_two_chats(world)
+        world.FixSending.load().choose_chat(chat=BILLING_CHAT)
+
+    @s.but_("billing-chat has stopped checking in")
+    def _(world):
+        # Its last check-in is older than a chat may go without checking in.
+        long_ago = time.time() - CHAT_GONE_SECONDS - 1
+        with patch.object(Chat, "clock", staticmethod(lambda: long_ago)):
+            world.Chat.load(BILLING_CHAT).check_in(is_busy=False)
+
+    @s.when("the Person sends a comment on order.py lines 12 to 14 from the Content Viewer")
+    def _(world):
+        world.refusal = refusal_of(lambda: comment_sent_from_content_viewer(world))
+
+    @s.then("nothing is sent, and the guidance panel says Pick the chat to send to in the chat list first.")
+    def _(world):
+        expect_refused(world.refusal, NoChatChosenError, "Pick the chat to send to in the chat list first.")
+        expect(messages_of(world, BILLING_CHAT) + messages_of(world, CHECKOUT_CHAT)).to(equal([]))
+
+    @s.when("billing-chat checks in again")
+    def _(world):
+        world.Chat.load(BILLING_CHAT).check_in(is_busy=False)
+
+    @s.then("the guidance panel shows billing-chat as the chat chosen")
+    def _(world):
+        expect(world.FixSending.load().chat.id).to(equal(BILLING_CHAT))
+
+
+# --- Send To Chat Directly Or To Prompt First ---------------------------------------------------------------------
+
+
+@shared_stories.scenario("Send To Chat Directly Or To Prompt First", "Turn the switch once for every window")
+def _(s):
+    @s.given("the guidance panel, the CDD Kanban and the Content Viewer are open, with Send directly off")
+    def _(world):
+        seed_two_chats(world)
+        world.FixSending.load().open_from(chat=CHECKOUT_CHAT)
+
+    @s.when("the Person turns Send directly on in the guidance panel")
+    def _(world):
+        world.FixSending.load().send_directly(is_on=True)
+
+    @s.then("the CDD Kanban's Send fixes directly switch shows on")
+    def _(world):
+        expect(world.FixSending.load().sends_directly).to(be_true)
+
+    @s.and_("a comment sent from the Content Viewer goes straight to the chat chosen")
+    def _(world):
+        comment_sent_from_content_viewer(world)
+        expect([message["kind"] for message in messages_of(world, CHECKOUT_CHAT)]).to(equal(["command"]))
+
+    @s.when("the Person reloads the guidance page")
+    def _(world):
+        world.reloaded = world.FixSending.load()
+
+    @s.then("the guidance panel's Send directly switch shows on")
+    def _(world):
+        expect(world.reloaded.sends_directly).to(be_true)
 
 
 # --- Toggle Practice In Files App ---------------------------------------------------------------------------------

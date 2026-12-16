@@ -1,16 +1,17 @@
-"""FixSending: the repository's one switch for how a fix or a comment reaches a chat, which the CDD Kanban's Send fixes
-directly and the Files app's switch both turn, and which the session's file comments are sent by. The page's own
-switch is proved by space/guidance_panel/app/shared/files/fix-sending.spec.ts, and both apps on their real servers by
-story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/comment-in-rendered-view.story.ui_e2e_spec.py."""
+"""FixSending: where every window's messages go, the chat chosen for them and whether each goes straight to it, which
+the guidance panel and the CDD Kanban both read and turn, and which the session's file comments are sent by. The
+scenarios are replayed by
+story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-work-to-chat.story.domain.spec.py;
+the panel's view by space/session/app/fix-sending-view.spec.ts."""
 
 import json
 
-from expects import equal, expect
+from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from space.kanban.session_board_examples import CHECKOUT_CHAT, CHECKOUT_FLOW_IN_SRC_CHECKOUT, EMPTY_CART_COMMENT, seed_checkout_flow, seed_connected_chat, seed_file_comments
 from space.kanban.session_board_tiers import DomainTier
-from space.session.fix_sending import FixSending
+from space.session.fix_sending import NoChatChosenError
 
 CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
 # Seed: what the board's file already keeps beside the switch, a stage's WIP limit.
@@ -54,7 +55,7 @@ with description("the repository's Send fixes directly") as self:
             board_file = self.world.sessions.board_file
             board_file.parent.mkdir(parents=True, exist_ok=True)
             board_file.write_text(json.dumps({"wip_limits": WIP_LIMITS}), encoding="utf-8")
-            self.world.Board.load().set_sends_fixes_directly(sends=True)
+            self.world.FixSending.load().send_directly(is_on=True)
 
         with after.all:
             DomainTier().close(self.world)
@@ -65,16 +66,22 @@ with description("the repository's Send fixes directly") as self:
         with it("should keep what else the board's file holds"):
             expect(json.loads(self.world.sessions.board_file.read_text(encoding="utf-8"))["wip_limits"]).to(equal(WIP_LIMITS))
 
-    with context("that is turned on in the Files app"):
+    with context("that is turned on while the CDD Kanban changes a WIP limit it read before"):
         with before.all:
             self.world = DomainTier().open()
-            FixSending(self.world.sessions.board_file).set_sends_directly(True)
+            board = self.world.Board.load()
+            board.column("Discovery").set_wip_limit(3)
+            self.world.FixSending.load().send_directly(is_on=True).choose_chat(chat=CHECKOUT_CHAT)
+            board.column("Discovery").set_wip_limit(5)
 
         with after.all:
             DomainTier().close(self.world)
 
-        with it("should show on the CDD Kanban as turned on"):
-            expect(self.world.Board.load().sends_fixes_directly).to(equal(True))
+        with it("should stay on"):
+            expect(self.world.FixSending.load().sends_directly).to(equal(True))
+
+        with it("should keep the chat chosen"):
+            expect(json.loads(self.world.sessions.board_file.read_text(encoding="utf-8"))["chat_for_messages"]).to(equal(CHECKOUT_CHAT))
 
     with context("that is off while a file comment is sent to the chat"):
         with before.all:
@@ -90,7 +97,7 @@ with description("the repository's Send fixes directly") as self:
     with context("that is on while a file comment is sent to the chat"):
         with before.all:
             self.world = _world_with_comment()
-            self.world.Board.load().set_sends_fixes_directly(sends=True)
+            self.world.FixSending.load().send_directly(is_on=True)
             self.kinds = _comment_sent(self.world)
 
         with after.all:
@@ -98,3 +105,41 @@ with description("the repository's Send fixes directly") as self:
 
         with it("should send the comment straight to the chat"):
             expect(self.kinds).to(equal(["command"]))
+
+
+with description("the chat chosen for messages") as self:
+    with context("that a person chose before a page opened from another chat"):
+        with before.all:
+            self.world = DomainTier().open()
+            self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+            self.world.Chat.load("billing-chat").check_in(is_busy=False)
+            self.world.FixSending.load().choose_chat(chat="billing-chat").open_from(chat=CHECKOUT_CHAT)
+
+        with after.all:
+            DomainTier().close(self.world)
+
+        with it("should stay the chat the person chose"):
+            expect(self.world.FixSending.load().chat.id).to(equal("billing-chat"))
+
+    with context("that is not chosen while a message is sent"):
+        with before.all:
+            self.world = DomainTier().open()
+            self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+
+        with after.all:
+            DomainTier().close(self.world)
+
+        with it("should refuse to send it"):
+            expect(lambda: self.world.FixSending.load().send(text="/actions-sketch stories-story-map")).to(raise_error(NoChatChosenError))
+
+    with context("that is chosen while a message is sent with Send directly off"):
+        with before.all:
+            self.world = DomainTier().open()
+            self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+            self.world.FixSending.load().choose_chat(chat=CHECKOUT_CHAT).send(text="/actions-sketch stories-story-map")
+
+        with after.all:
+            DomainTier().close(self.world)
+
+        with it("should put it in the chat's prompt"):
+            expect(_kinds_queued(self.world)).to(equal(["fill"]))

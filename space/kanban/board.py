@@ -153,14 +153,6 @@ class Board:
 
     @property
     @data_field
-    def sends_fixes_directly(self) -> bool:
-        """Whether a report's Fix sends straight to the ticket's chat as a message, rather than putting it in the chat's
-        prompt for a person to edit before sending: set once for the repository, in the board's file, and off until a
-        person turns it on."""
-        return self.shared.sends_fixes_directly
-
-    @property
-    @data_field
     def unsaved(self) -> SaveFailure | None:
         """The latest save of the tickets' records on main that git refused, such as a push origin would not take,
         naming each change not yet saved; none while every save went through. The changes are on disk, so the board
@@ -287,14 +279,6 @@ class Board:
         self.sessions.saves.retry()
         return self.unsaved
 
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def set_sends_fixes_directly(self, sends: bool) -> bool:
-        """Set whether a report's Fix sends straight to the ticket's chat as a message, or puts it in the chat's prompt to edit before sending; kept for the repository in the board's file. Answers the setting as kept."""
-        self.shared.set_sends_fixes_directly(sends)
-        return self.sends_fixes_directly
-
     @idempotent
     @mcp
     @agent_tool
@@ -402,10 +386,9 @@ class CardPlacement:
 
 
 class BoardFile:
-    """What a repository's sessions share on its board, kept in ``.sessions/_board.json``: each stage's WIP limit, the
-    order a person placed each column's cards in, and whether a report's Fix sends straight to the chat. Read once per
-    board read. The board writes the limits and the order; whether a fix sends straight to the chat is space/session's
-    *FixSending*, which the Files app's comments and fixes read too, so one switch governs both apps."""
+    """What a repository's sessions share on its board, kept in ``.sessions/_board.json``: each stage's WIP limit and the
+    order a person placed each column's cards in. Read once per board read. The same file keeps where every app's
+    messages go, space/session's *FixSending*, which writes its own fields beside these."""
 
     def __init__(self, board: Board) -> None:
         self._board = board
@@ -418,16 +401,6 @@ class BoardFile:
     @cached_property
     def _held(self) -> dict:
         return JsonFile(self._file).read()
-
-    @property
-    def sends_fixes_directly(self) -> bool:
-        return self._board.sessions.fix_sending.sends_directly
-
-    def set_sends_fixes_directly(self, sends: bool) -> None:
-        """Keep whether a report's Fix sends straight to the ticket's chat, beside whatever else the file holds; this
-        read of the file is forgotten, so a limit or an order kept next writes the setting as it now is."""
-        self._board.sessions.fix_sending.set_sends_directly(sends)
-        self.__dict__.pop("_held", None)
 
     def wip_limit(self, stage: Stage) -> int:
         """How many tickets stage holds before its count shows as over its limit: the one a person set, else the default."""
@@ -446,10 +419,12 @@ class BoardFile:
         self._keep(order={**self._held.get("order", {}), column.name: list(keys)})
 
     def _keep(self, **values: object) -> None:
-        """Write values into the file, keeping whatever else it holds."""
-        held = self._held
+        """Write values into the file, keeping whatever else it holds now, read again so a choice another window kept
+        since this board read it, such as the chat chosen for messages, is not written back to what it was."""
+        held = JsonFile(self._file).read()
         held.update(values)
         JsonFile(self._file).write(held)
+        self.__dict__["_held"] = held
 
 
 class BoardReads:
