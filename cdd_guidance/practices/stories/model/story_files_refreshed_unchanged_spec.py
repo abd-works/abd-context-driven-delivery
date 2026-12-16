@@ -18,7 +18,9 @@ def _counts(shop: Shop) -> list[tuple[str, int]]:
 
 
 def _counted(trees: list[dict]) -> list[tuple[str, int]]:
-    return [(entry["label"], entry["children_left_out"]) for tree in trees for entry in tree["children"]]
+    """Each entry below the root, those the root shows in an area (the Story Map) counted from inside it."""
+    below = (inside for tree in trees for entry in tree["children"] for inside in (entry["children"] if entry["node"]["type"] == "Area" else [entry]))
+    return [(entry["label"], entry["children_left_out"]) for entry in below]
 
 
 with description("a story file the graph holds as it reads, refreshed again"):

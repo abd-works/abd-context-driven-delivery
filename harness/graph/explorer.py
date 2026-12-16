@@ -224,7 +224,8 @@ class ExplorerEntry(NodeAnswer):
         only the entry a tool answers with holds them, so each text is sent once whatever the number of nodes."""
         if not self._is_answer:
             return {}
-        return {rule.slug: rule.body for entry in [self, *self._children] for rule in entry._rules}
+        in_areas = (inside for entry in self._children if entry._node.is_area for inside in entry._children)
+        return {rule.slug: rule.body for entry in [self, *self._children, *in_areas] for rule in entry._rules}
 
     @property
     @data_field
@@ -432,16 +433,26 @@ class ExplorerLevel:
 
     def opened(self, node: Node, via: Node | None = None) -> ExplorerEntry | None:
         """node's entry at via, its home parent, or at the top of its tree when none, opened one level as the filter
-        keeps it; None when the filter keeps nothing there or below it."""
+        keeps it; None when the filter keeps nothing there or below it. An area of a practice's root opens to the entries
+        the root shows in it."""
+        if node.is_area:
+            return self._area_opened(node)
         walk = _KeptWalk(self._wanted, node)
         if not (walk.top_matched or walk.top_kept_below):
             return None
         labels = _LevelLabels(node)
-        below = [self._closed(placed, labels) for placed in walk.first_level if placed.kept]
+        below = _RootAreas(node).holding([self._closed(placed, labels) for placed in walk.first_level if placed.kept])
         label = self.label_at(node, via)
         if not walk.top_matched:
             return ExplorerEntry(node, below, label=label, is_answer=True)
         return ExplorerEntry(node, below, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), is_answer=True, warnings=FidelitiesDisagree(node).warnings)
+
+    def _area_opened(self, area: Node) -> ExplorerEntry | None:
+        """area's entry as its root's opened entry holds it, with the entries the filter keeps in it; None when the
+        filter keeps none of them."""
+        root = self.opened(area.parent) if area.parent is not None else None
+        held = next((entry for entry in root.children if entry.node.node_id == area.node_id), None) if root is not None else None
+        return None if held is None else ExplorerEntry(area, held.children, label=held.label, is_answer=True)
 
     def label_at(self, node: Node, via: Node | None = None) -> str:
         """The label node's entry reads at via, or at its home parent; its own name at the top of its tree, with how many
@@ -467,6 +478,32 @@ class ExplorerLevel:
         if node.is_group or node.type == "Practice":
             return []
         return answered_rules(node).chosen(self._wanted.violations, list(self._wanted.rules))
+
+
+class _RootAreas:
+    """The areas a practice's root shows its entries in (``PracticeReading.explorer_areas``), such as the Story Map
+    holding the epics and the Increments holding the thin slice's increments: each area an entry of its own, in the
+    order the reading names them, holding the root's entries its edge kind hangs under the root, in their order. An area
+    holding none is left out, and an entry no area names stays straight under the root, after the areas. Entries keep
+    their node, so each is the same node at the same path, joined by its identity, never by its name."""
+
+    def __init__(self, node: Node) -> None:
+        self._node = node
+
+    def holding(self, entries: list[ExplorerEntry]) -> list[ExplorerEntry]:
+        node = self._node
+        areas = node.practice.reading.explorer_areas if node.type == "Practice" and node.practice is not None else ()
+        if not areas:
+            return entries
+        placed: set[str] = set()
+        held: list[ExplorerEntry] = []
+        for name, kind in areas:
+            ids = {edge.child.node_id for edge in node.graph.edges.from_parent(kind, node)}
+            inside = [entry for entry in entries if entry.node.node_id in ids and entry.node.node_id not in placed]
+            if inside:
+                placed.update(entry.node.node_id for entry in inside)
+                held.append(ExplorerEntry(node.practice.reading.in_graph.area(name), inside, label=name))
+        return [*held, *(entry for entry in entries if entry.node.node_id not in placed)]
 
 
 class _LevelLabels:

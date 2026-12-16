@@ -462,6 +462,10 @@ class StoriesReading(PracticeReading):
 
     types_held_by_name = ("Epic", "SubEpic", "Story", "Increment")
 
+    # The story map's epics and the thin slice's increments, each under an area of the root of its own (the person,
+    # 2026-12-16: "increments ... and story map are separate 2nd level nodes with stories").
+    explorer_areas = (("Story Map", "decomposedInto"), ("Increments", "increments"))
+
     def files_of_names(self) -> list[Path]:
         """The nearest story map with the thin slices beside it, which name every epic, story and increment; for a
         project with none, every story file, whose folders and names are its map."""

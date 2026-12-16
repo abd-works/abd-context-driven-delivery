@@ -79,6 +79,11 @@ class PracticeReading:
     source_ordered_types: frozenset[str] = frozenset()
     """Node types the explorer lists in the order they appear in their files, not the order they were read."""
 
+    explorer_areas: tuple[tuple[str, str], ...] = ()
+    """The areas the explorer tree shows the practice's root in, each its name and the kind of direct edge that hangs
+    its entries under the root, such as Stories' Story Map of epics and Increments of its thin slice: each area lists
+    those entries, and an entry no area names stays straight under the root."""
+
     folder_types: frozenset[str] = frozenset()
     """Node types read from a folder, whose file is the folder's path; the explorer labels each by its path from the
     folder above it, so two folders of one name, such as ``src`` and ``bookshop/src``, read apart."""

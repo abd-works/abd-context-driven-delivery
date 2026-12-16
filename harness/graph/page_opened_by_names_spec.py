@@ -116,7 +116,7 @@ with description("the Graph app's page opened on a project") as self:
 
     with it("should show each practice's names, having read no code and no scenarios"):
         expect(_CODE.union({STORIES}).intersection(self.read_to_open)).to(be_empty)
-        expect(_names(self.page.trees["stories"])).to(equal(["Sell Books"]))
+        expect([_names(self.page.trees["stories"]), _names(self.page.trees["stories"]["children"][0])]).to(equal([["Story Map"], ["Sell Books"]]))
 
     with it("should show a folder of code as one to open, having searched no file for the names of its classes"):
         shop = next(child for child in self.page.trees["clean_engineering"]["children"] if child["node"]["name"] == "shop")
@@ -135,7 +135,7 @@ with description("the Graph app's page opened on a project") as self:
 
     with it("should show no folder of code as the way to a story, once the tree is kept to stories"):
         trees = self.page.asked("graph.explorer_trees", filter={"types": ["Story"]})
-        expect([child["node"]["name"] for tree in trees for child in tree["children"]]).to(equal(["Sell Books"]))
+        expect([inside["node"]["name"] for tree in trees for child in tree["children"] for inside in child["children"]]).to(equal(["Sell Books"]))
 
     with it("should show the source of a story and of a folder of code, having read no other file for either"):
         story = self.page.asked("graph.source", node_id=self.page.id_of("Story", _STORY))

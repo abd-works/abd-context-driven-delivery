@@ -396,6 +396,9 @@ class Node:
     """Whether the node is a *RelationshipGroup*, which the explorer tree makes to hold the edges of one kind; never a
     node a practice read, whatever its name, so a class named OoadClass is a class."""
 
+    is_area = False
+    """Whether the node is a *RootArea*, one of the areas the explorer tree shows a practice's root in."""
+
     # Its data, the one shape every view is sent a node in: the fields the node keeps, under their own names. Its facts
     # are not sent with it, since a view of thousands of nodes would carry every fact of each.
     _node_id_data = attribute_data("node_id", str)
@@ -981,6 +984,16 @@ class RelationshipGroup(Node):
     is_group = True
     # How the edges it holds are shown: grouped, as a class's properties, or as relationships, as an operation's invokes.
     holds_display = "relationship"
+
+
+class RootArea(RelationshipGroup):
+    """One area the explorer tree shows a practice's root in, such as the Story Map and the Increments of Stories: the
+    entries the root's direct edges of one kind hang under it, shown together under the area's name
+    (``PracticeReading.explorer_areas``). It holds no node and no edge of its own: each entry stays the root's child, at
+    its own path, so an edit, a filter or a path reads it as before, and the practice holds it as a group, so an explorer
+    opens it by its id."""
+
+    is_area = True
 
 
 def _home_rank(parent: Node) -> int:
@@ -1702,6 +1715,18 @@ class PracticeNodes:
     def hold_group(self, group: Node) -> None:
         """Hold group, a relationship group one of the practice's nodes made, so an explorer opens it by its id."""
         self._groups[group.node_id] = group
+
+    def area(self, name: str) -> Node:
+        """The area of the practice's root the explorer tree shows under name (*RootArea*), made the first time and held
+        so an explorer opens it by its id; made again under a root read again."""
+        node_id = f"{self.practice.key}:Area:{name}"
+        held = self._groups.get(node_id)
+        root = self.root
+        if held is None or held._parent is not root:
+            held = RootArea(self.practice, NodeIdentity(type="Area", node_id=node_id, name=name), root.source)
+            held._parent = root
+            self.hold_group(held)
+        return held
 
     def let_go_of_group(self, group: Node) -> None:
         """Hold group no longer, once the node that made it has left the explorer tree; a group of the same id made since
