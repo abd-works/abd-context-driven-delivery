@@ -258,6 +258,10 @@ body {
 /* What the last load said it did, on a line of its own above the tree. */
 .load-said { grid-row: 4; margin: 0; padding: var(--space-xs) var(--space-lg) 0; color: var(--muted); font-size: var(--text-sm); }
 
+/* What the pane says of the edits sent, at the right of the line the load's words take: Saving, Saved, or the failure. */
+.edit-saving { grid-row: 4; justify-self: end; margin: 0; padding: var(--space-xs) var(--space-lg) 0; font-size: var(--text-xs); color: var(--muted); }
+.edit-saving.is-failed { color: var(--error); }
+
 .split {
   grid-row: 5;
   display: grid;

@@ -15,8 +15,10 @@ export type NodeClient = {
   moveUnder?(parent: NodePlace): Promise<unknown>;
 };
 
-// One child type a node of a type may hold, added through its practice's own operation, such as Epic.new_story.
-export type ChildAdding<Client> = { label: string; add: (client: Client, name: string) => Promise<unknown> };
+// One child type a node of a type may hold, added through its practice's own node tool, such as epic.new_story, which
+// graph.batch sends with the node's file and path and the name typed, so the tree draws the new node at once; a node
+// its tools name by its file alone, such as a story map, is sent its file alone (byFileAlone).
+export type ChildAdding = { label: string; tool: string; byFileAlone?: boolean };
 
 // What a practice registers for one of its node types: how to build the generated client a tree entry edits
 // the node through, the whole view of a node as the graph answered it, the children the + on its entry offers, and the
@@ -24,7 +26,7 @@ export type ChildAdding<Client> = { label: string; add: (client: Client, name: s
 export type NodeViews<Client extends NodeClient = NodeClient> = {
   client: (api: CddApi, file: string, readPath: string) => Client;
   whole: (api: CddApi, node: NodeData) => ReactNode;
-  children: ChildAdding<Client>[];
+  children: ChildAdding[];
   movesUnder?: string[];
 };
 

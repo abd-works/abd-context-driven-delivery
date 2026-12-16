@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { NodeAddView } from '../knowledge-graph/graph/node-add-view';
 import { NameInput, type NodeEditing } from '../knowledge-graph/graph/node-graph-view';
+import { added, childCreations } from '../knowledge-graph/graph/node-edits';
 import { failures } from '../knowledge-graph/graph/graph-page';
 
 // The node's own values, drawn by its practice's generated whole view over its generated client, holding what the graph
 // answered of the node, so each is saved through the operation that changes it; the whole view shows a box only for a
 // value the page can read or one that can be added (stories-node-views.tsx). Under it, Add Child To offers the children
-// its practice allows, each added by the node's own operation, and Rename, which renames it by its own operation, as the
+// its practice allows, each added by the node's own node tool through graph.batch, and Rename, which renames it by its own operation, as the
 // ✎ on the node's tree entry, which opens it here, once did in place. It offers no Remove: the tree's ✕ removes a node,
 // and asks first. A node whose practice registered no views says so.
 export function NodeEditorView({ node, editing }: { node: NodeData; editing: NodeEditing }) {
@@ -38,8 +39,7 @@ function Renaming({ node, editing }: { node: NodeData; editing: NodeEditing }) {
     const renamed = name.trim();
     if (!renamed || renamed === node.name) return;
     try {
-      await views.client(editing.api, node.source?.file ?? '', node.path).rename(renamed);
-      await editing.onEdited();
+      await editing.sending.sent((trees) => trees.withRenamed(node.node_id, renamed), () => views.client(editing.api, node.source?.file ?? '', node.path).rename(renamed));
     } catch (error) {
       failures.failWith(error, `rename ${node.name}`);
     }
@@ -60,11 +60,10 @@ function ChildAdding({ node, editing }: { node: NodeData; editing: NodeEditing }
   const [adding, setAdding] = useState('');
   if (!views || views.children.length === 0) return null;
   const add = async (label: string, name: string) => {
-    const child = views.children.find((each) => each.label === label);
-    if (!child || !name) return;
+    const creation = childCreations(node, views.children).find((each) => each.label === label);
+    if (!creation || !name) return;
     try {
-      await child.add(views.client(editing.api, node.source?.file ?? '', node.path), name);
-      await editing.onEdited();
+      await added(editing, node.node_id, creation, name);
     } catch (error) {
       failures.failWith(error, `add ${label} to ${node.name}`);
     }

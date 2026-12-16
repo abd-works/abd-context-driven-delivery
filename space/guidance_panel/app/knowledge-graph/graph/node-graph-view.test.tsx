@@ -10,7 +10,7 @@ const FILE = 'story_tests/sell/checkout_story.test.md';
 
 // The Stories practice's own node views, as the Knowledge Graph app registers them, over an API that keeps each call.
 function editingThatKeeps(posted: { path: string; body: Record<string, unknown> }[]): NodeEditing {
-  return { views: registerStoriesNodeViews(new NodeGraphViews()), api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, onEdited: async () => undefined };
+  return { views: registerStoriesNodeViews(new NodeGraphViews()), api: { post: async (path, body) => { posted.push({ path, body }); return null; } }, sending: { sent: async (_drawing, send) => send() } };
 }
 
 const EDITING = editingThatKeeps([]);

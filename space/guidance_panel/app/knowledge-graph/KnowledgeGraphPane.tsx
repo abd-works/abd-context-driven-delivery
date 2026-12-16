@@ -10,6 +10,7 @@ import type { NodeEditing } from './graph/node-graph-view';
 import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
+import type { EditSending, Saving } from '../shared/graph/drawn-edits';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { PaneActions } from '@panes-app/pane-actions';
 import { api, sync } from './graph/graph-page';
@@ -42,15 +43,31 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
         </PaneActions>
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes), edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync) }} />
+        <SavingView saving={filter.saving} />
+        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending: sentAndShown(filter, nodes), edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync) }} />
       </div>
     </div>
   );
 }
 
-// An edit changes the tree and the lines of the nodes chosen.
-async function readEdited(filter: ExplorerFilter, nodes: ChosenNodes): Promise<void> {
-  await Promise.all([filter.showAgain(), nodes.readAgain()]);
+// What the pane says of the edits sent, as the story editor says it: Saving while one is unanswered, Saved once every
+// one is, or why the last failed; nothing before the first.
+function SavingView({ saving }: { saving: Saving }) {
+  if (saving.state === 'idle') return null;
+  const said = saving.state === 'saving' ? 'Saving…' : saving.state === 'saved' ? 'Saved' : `Not saved: ${saving.reason}`;
+  return <p className={`edit-saving is-${saving.state}`} role="status" data-testid="edit-saving">{said}</p>;
+}
+
+// An edit is drawn on the tree at once and the tree read again once it answers (ExplorerFilter.sent); the lines of the
+// nodes chosen are read again too.
+function sentAndShown(filter: ExplorerFilter, nodes: ChosenNodes): EditSending {
+  return {
+    async sent(drawing, send, answered) {
+      const answer = await filter.sent(drawing, send, answered);
+      void nodes.readAgain();
+      return answer;
+    },
+  };
 }
 
 // The tree of the graph.

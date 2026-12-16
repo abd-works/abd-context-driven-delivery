@@ -50,7 +50,7 @@ function saying(view: ReactNode): ReactNode {
 }
 
 // The Stories nodes as the Knowledge Graph Explorer draws and edits them: each node type's generated client, its
-// generated whole view, the children the + on its entry offers, each added by the node's own Stories operation, and the
+// generated whole view, the children the + on its entry offers, each added by the node's own Stories node tool through graph.batch, and the
 // types it moves under when dropped on one, as its move_under tool takes it (an epic or a story under an epic or a
 // sub-epic, a scenario under a story).
 export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews {
@@ -58,8 +58,8 @@ export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews 
     client: EpicClientGenerated.named,
     whole: (api: CddApi, node: NodeData) => saying(<EpicViewGenerated client={new EpicClientGenerated(api, known<EpicData>(node))} fields={leftOut('descriptionText', 'epics', 'stories')} operations={onlyWithoutValues()} />),
     children: [
-      { label: 'Sub-epic', add: (client: EpicClientGenerated, name: string) => client.newEpic(name) },
-      { label: 'Story', add: (client: EpicClientGenerated, name: string) => client.newStory(name) },
+      { label: 'Sub-epic', tool: 'epic.new_epic' },
+      { label: 'Story', tool: 'epic.new_story' },
     ],
     movesUnder: ['Epic', 'SubEpic'],
   };
@@ -68,8 +68,8 @@ export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews 
       client: (api, file) => StoryMapClientGenerated.named(api, file),
       whole: (api, node) => saying(<StoryMapViewGenerated client={new StoryMapClientGenerated(api, known<StoryMapData>(node))} fields={leftOut('descriptionText', 'formats', 'formatStates', 'refusal', 'textLeft', 'scenariosLeft', 'codeTaken', 'codeLeft')} operations={onlyWithoutValues('show', 'openInSession')} />),
       children: [
-        { label: 'Epic', add: (client, name) => client.newEpic(name) },
-        { label: 'Increment', add: (client, name) => client.newIncrement(name) },
+        { label: 'Epic', tool: 'story-map.new_epic', byFileAlone: true },
+        { label: 'Increment', tool: 'story-map.new_increment', byFileAlone: true },
       ],
     })
     .register('Epic', epic)
@@ -77,7 +77,7 @@ export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews 
     .register('Story', {
       client: StoryClientGenerated.named,
       whole: (api, node) => saying(<StoryViewGenerated client={new StoryClientGenerated(api, known<StoryData>(node))} fields={leftOut('descriptionText', 'scenarios', 'storyType', 'actor', 'acceptanceTests', 'scenariosFiles')} operations={onlyWithoutValues('writeMissingScenarios')} />),
-      children: [{ label: 'Scenario', add: (client, name) => client.newScenario(name) }],
+      children: [{ label: 'Scenario', tool: 'story.new_scenario' }],
       movesUnder: ['Epic', 'SubEpic'],
     })
     .register('Scenario', {

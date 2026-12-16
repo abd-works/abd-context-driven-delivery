@@ -4,6 +4,7 @@ import { reasonOf } from '@cdd/cdd-page-failures';
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { DrawnEdits, type EditSending, type Saving, type TreeDrawing } from '../../shared/graph/drawn-edits';
 import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
 
@@ -22,7 +23,11 @@ export interface SessionFiles {
 type ReadWith = { filter: Record<string, unknown>; paths: string[] };
 
 interface ExplorerFilterState {
+  // The trees shown: those last read, with every edit sent since drawn on them.
   trees: Held<ExplorerTrees>;
+  // What the pane says of the edits sent: Saving, Saved, or why one failed.
+  saving: Held<Saving>;
+  drawn: DrawnEdits;
   // The filter and the files the trees on the page were read with; null with no trees.
   shown: MutableRefObject<ReadWith | null>;
   // The panel's filter as one text.
@@ -36,11 +41,23 @@ interface ExplorerFilterState {
 
 // The trees the pane keeps and the filter they are read with: what the guidance panel has chosen, its only filter (the
 // person, 2026-12-15: "you can kill this we dont need connectors any more").
-export class ExplorerFilter {
+export class ExplorerFilter implements EditSending {
   constructor(private readonly state: ExplorerFilterState) {}
 
   get trees(): ExplorerTrees {
     return this.state.trees[0];
+  }
+
+  get saving(): Saving {
+    return this.state.saving[0];
+  }
+
+  // Draws the edit on the trees at once and sends it; once it answers, the trees are read again, which shows it as the
+  // graph holds it (DrawnEdits).
+  async sent<T>(drawing: TreeDrawing, send: () => Promise<T>, answered?: (answer: T) => TreeDrawing): Promise<T> {
+    const answer = await this.state.drawn.sent(drawing, send, answered);
+    void this.showAgain();
+    return answer;
   }
 
   // Whether no node is in what the guidance panel has chosen.
@@ -54,6 +71,7 @@ export class ExplorerFilter {
   async show(): Promise<string> {
     this.state.hasRead.current = true;
     for (;;) {
+      const answersBefore = this.state.drawn.answers;
       const asked = this.state.panelFilter.current;
       const { session, paths } = this.state.source.current;
       const wanted = JSON.parse(asked) as PanelFilter;
@@ -61,7 +79,7 @@ export class ExplorerFilter {
       const { trees, rebuiltBecause } = treesAnswered(answered);
       if (asked !== this.state.panelFilter.current || paths !== this.state.source.current.paths) continue;
       this.state.shown.current = wanted && { filter: wanted, paths };
-      this.state.trees[1](new ExplorerTrees(trees));
+      this.state.drawn.read(new ExplorerTrees(trees), answersBefore);
       const waiting = answered?.files_waiting?.length ?? 0;
       return rebuiltBecause ? `The session's graph was read whole again: ${rebuiltBecause}` : waiting ? `${waiting} files are not read yet` : '';
     }
@@ -87,7 +105,7 @@ export class ExplorerFilter {
     try {
       const { current } = this.state.shown;
       const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
-      if (branch && current === this.state.shown.current) this.state.trees[1]((trees) => trees.withBranch(branch));
+      if (branch && current === this.state.shown.current) this.state.drawn.readInto((trees) => trees.withBranch(branch));
     } catch (cause) {
       failures.fail(reasonOf(cause), `Opening ${nodeId} in the Graph app's tree`);
     }
@@ -104,8 +122,16 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
   latest.current = panelFilter ?? 'null';
   const filesKey = source.paths.join('\n');
   if (sourceNow.current.session !== source.session || sourceNow.current.paths.join('\n') !== filesKey) sourceNow.current = source;
+  const trees = useState<ExplorerTrees>(ExplorerTrees.NONE);
+  const saving = useState<Saving>({ state: 'idle' });
+  const [, showTrees] = trees;
+  const [, showSaving] = saving;
+  const drawn = useRef<DrawnEdits | null>(null);
+  drawn.current ??= new DrawnEdits(ExplorerTrees.NONE, (shown, said) => { showTrees(shown); showSaving(said); });
   const filter = new ExplorerFilter({
-    trees: useState<ExplorerTrees>(ExplorerTrees.NONE),
+    trees,
+    saving,
+    drawn: drawn.current,
     shown: useRef<ReadWith | null>(null),
     panelFilter: latest,
     source: sourceNow,

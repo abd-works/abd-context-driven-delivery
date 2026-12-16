@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { CddApi } from '@cdd/cdd-shared';
-import { GraphClientGenerated, type NodeCreationData, type NodeData } from '@cdd/harness/graph/graph';
+import type { NodeCreationData, NodeData } from '@cdd/harness/graph/graph';
+import type { EditSending, TreeDrawing } from '../../shared/graph/drawn-edits';
+import type { TreePlace } from '../../shared/graph/explorer-trees';
 import { failures } from './graph-page';
 import { NodeAddView } from './node-add-view';
+import { added, childCreations, NodeEditRefused } from './node-edits';
 import { placeOf, type NodeGraphViews, type NodePlace } from './node-graph-views';
 
-// What a tree entry edits its node with: the views its practice registered, the page's API, what to do once an edit
-// has changed the graph, which is to read the trees again, and, where the tree offers the ✎ on an entry, what it does:
-// choose the node and turn the Node Editor on.
-export type NodeEditing = { views: NodeGraphViews; api: CddApi; onEdited: () => Promise<void>; edit?: (node: NodeData) => void };
+// What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
+// draws it on the trees at once and reads them again once it answers, and, where the tree offers the ✎ on an entry,
+// what it does: choose the node and turn the Node Editor on.
+export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: EditSending; edit?: (node: NodeData) => void };
 
 const DRAGGED = 'application/x-cdd-node-place';
 
@@ -21,23 +24,23 @@ export function NodeGraphView({ node, editing, creations = [] }: { node: NodeDat
   const [adding, setAdding] = useState('');
   if (!views) return creations.length > 0 ? <NodeCreationsView node={node} editing={editing} creations={creations} /> : null;
   const client = () => views.client(editing.api, node.source?.file ?? '', node.path);
-  const edit = async (what: string, run: () => Promise<unknown>) => {
+  const edit = async (what: string, drawing: TreeDrawing, run: () => Promise<unknown>) => {
     try {
-      await run();
-      await editing.onEdited();
+      await editing.sending.sent(drawing, run);
     } catch (error) {
       failures.failWith(error, `${what} ${node.name}`);
     }
   };
+  const childAdds = childCreations(node, views.children);
   return (
     <span className="node-edits" data-testid="node-edits">
       {editing.edit ? (
         <button type="button" className="node-edit" title={`Edit ${node.name} in the Node Editor`} aria-label={`Edit ${node.name}`} data-testid="node-edit" onClick={() => editing.edit?.(node)}>✎</button>
       ) : null}
-      <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void edit('remove', () => client().remove()); }}>✕</button>
+      <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void edit('remove', (trees) => trees.withRemoved(node.node_id), () => client().remove()); }}>✕</button>
       {views.children.length > 0 ? (
         adding ? (
-          <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const child = views.children.find((each) => each.label === adding); setAdding(''); if (name && child) void edit(`add ${child.label} to`, () => child.add(client(), name)); }} />
+          <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node.node_id, creation, name).catch((error) => failures.failWith(error, `add ${creation.label} to ${node.name}`)); }} />
         ) : (
           <NodeAddView name={node.name} labels={views.children.map((child) => child.label)} onChoose={setAdding} />
         )
@@ -70,12 +73,9 @@ function NodeCreationsView({ node, editing, creations }: { node: NodeData; editi
   }, [refusal]);
   const create = async (creation: NodeCreationData, name: string) => {
     try {
-      const answer = await new GraphClientGenerated(editing.api).batch([{ tool: creation.tool, arguments: { ...creation.arguments, name } }]);
-      const failed = answer?.failed ? answer.edits.find((each) => each.failure) : undefined;
-      if (failed?.refusal) return setRefusal(failed.refusal);
-      if (failed) throw new Error(failed.failure);
-      await editing.onEdited();
+      await added(editing, node.node_id, creation, name);
     } catch (error) {
+      if (error instanceof NodeEditRefused) return setRefusal(error.message);
       failures.failWith(error, `add ${creation.label} ${name} to ${node.name}`);
     }
   };
@@ -105,12 +105,14 @@ export type NodeDrop = 'before' | 'after' | 'inside';
 // What the tree knows round an entry that a drop after it needs: the next entry of its own type under the same parent,
 // which a node dropped after it goes before, and, when there is none, the parent, which takes it last of its kind where
 // it has a path to move under; an area of the tree, such as the Stories tree's Story Map, has none.
-export type NodeAround = { next?: NodeData | null; parent?: NodeData | null };
+// An entry with no path of its own, an area such as the Story Map, gives the nodes under it, so a node dropped on it goes
+// first among those of its kind.
+export type NodeAround = { next?: NodeData | null; parent?: NodeData | null; children?: NodeData[] };
 
 // The share of an entry's height, at its top and at its bottom, where a drop goes beside it rather than inside.
 const EDGE_SHARE = 0.25;
 
-type Dragged = NodePlace & { type: string };
+type Dragged = NodePlace & { type: string; node_id: string };
 
 // The node a drag started from, read when an entry is dragged over: browsers hide a drag's data until the drop, so an
 // entry could not otherwise tell whether it can take the node, or where.
@@ -172,26 +174,29 @@ export type NodeDragging = {
   onDrop?: (event: DragEvent) => void;
 };
 
+// One move a drop could make: what it sends, and where it draws the node at once.
+type DropMove = { send: () => Promise<unknown>; to: TreePlace };
+
 export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeAround = {}, show: (drop: NodeDrop | null) => void = () => undefined): NodeDragging {
   const views = editing.views.of(node);
-  if (!views || !node.path) return {};
+  if (!views || !node.path) return around.children ? areaDropping(around.children, editing, show) : {};
   // Each move a drop of dragged here could make; after is null where dragged is next already, so a drop there moves nothing.
-  const moves = (dragged: Dragged): Partial<Record<NodeDrop, (() => Promise<unknown>) | null>> => {
+  const moves = (dragged: Dragged): Partial<Record<NodeDrop, DropMove | null>> => {
     if (dragged.read_path === node.path || node.path.startsWith(`${dragged.read_path}/`)) return {};
     const moved = editing.views.ofType(dragged.type);
     const client = moved?.client(editing.api, dragged.file, dragged.read_path);
-    const before = client?.moveBefore && dragged.type === node.type ? (other: NodeData) => () => client.moveBefore!(placeOf(other)) : null;
-    const under = (parent: NodeData | null | undefined) => (client?.moveUnder && parent?.path && moved?.movesUnder?.includes(parent.type) ? () => client.moveUnder!(placeOf(parent)) : undefined);
+    const before = client?.moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ send: () => client.moveBefore!(placeOf(other)), to: { before: other.node_id } }) : null;
+    const under = (parent: NodeData | null | undefined): DropMove | undefined => (client?.moveUnder && parent?.path && moved?.movesUnder?.includes(parent.type) ? { send: () => client.moveUnder!(placeOf(parent)), to: { under: parent.node_id } } : undefined);
     const next = around.next?.type === node.type ? around.next : null;
     const back = movedBackBefore(node, dragged, () => views.client(editing.api, node.source?.file ?? '', node.path).moveBefore!(besidePlace(dragged, node)));
-    const last = before ? under(around.parent) ?? (() => client!.moveBefore!(placeOf(node)).then(back)) : undefined;
+    const last = before ? under(around.parent) ?? { send: () => client!.moveBefore!(placeOf(node)).then(back), to: { after: node.node_id } } : undefined;
     return {
       before: before?.(node),
       after: next ? (next.path === dragged.read_path ? null : before?.(next)) : last,
       inside: under(node),
     };
   };
-  const dropAt = (event: DragEvent): { dragged: Dragged; drop: NodeDrop; move: () => Promise<unknown> } | null => {
+  const dropAt = (event: DragEvent): { dragged: Dragged; drop: NodeDrop; move: DropMove } | null => {
     const dragged = draggedNow;
     if (!dragged) return null;
     const box = event.currentTarget.getBoundingClientRect();
@@ -207,7 +212,7 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
     ...(views.client(editing.api, node.source?.file ?? '', node.path).moveBefore ? {
       draggable: true,
       onDragStart: (event: DragEvent) => {
-        draggedNow = { ...placeOf(node), type: node.type };
+        draggedNow = { ...placeOf(node), type: node.type, node_id: node.node_id };
         event.dataTransfer.setData(DRAGGED, JSON.stringify(draggedNow));
       },
       onDragEnd: dragEnded,
@@ -226,7 +231,41 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
       dragEnded();
       if (!found) return;
       event.preventDefault();
-      void found.move().then(editing.onEdited, (error) => failures.failWith(error, `move ${found.dragged.read_path}`));
+      moveSent(editing, found.dragged, found.move);
+    },
+  };
+}
+
+// The move sent, the node drawn at its new place at once; a failure goes to the failure pane, and the node back.
+function moveSent(editing: NodeEditing, dragged: Dragged, move: DropMove): void {
+  void editing.sending.sent((trees) => trees.withMoved(dragged.node_id, move.to), move.send).catch((error) => failures.failWith(error, `move ${dragged.read_path}`));
+}
+
+// An entry with no path, an area such as the Story Map, takes a node of a kind it holds dropped anywhere on it, and
+// puts it first among those of its kind, before the first of them (Moves, card 283f5dc7c4af: a drop there did nothing
+// and said nothing).
+function areaDropping(children: NodeData[], editing: NodeEditing, show: (drop: NodeDrop | null) => void): NodeDragging {
+  const moveFor = (dragged: Dragged | null): DropMove | null => {
+    const first = dragged ? children.find((each) => each.type === dragged.type) : undefined;
+    const client = dragged && first && first.node_id !== dragged.node_id ? editing.views.ofType(dragged.type)?.client(editing.api, dragged.file, dragged.read_path) : undefined;
+    return client?.moveBefore && first ? { send: () => client.moveBefore!(placeOf(first)), to: { before: first.node_id } } : null;
+  };
+  return {
+    onDragOver: (event: DragEvent) => {
+      const move = event.dataTransfer.types.includes(DRAGGED) ? moveFor(draggedNow) : null;
+      cueShown(show, move ? 'inside' : null);
+      if (move) event.preventDefault();
+    },
+    onDragLeave: (event: DragEvent) => {
+      if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) cueShown(show, null);
+    },
+    onDrop: (event: DragEvent) => {
+      const dragged = draggedNow;
+      const move = event.dataTransfer.types.includes(DRAGGED) ? moveFor(dragged) : null;
+      dragEnded();
+      if (!move || !dragged) return;
+      event.preventDefault();
+      moveSent(editing, dragged, move);
     },
   };
 }

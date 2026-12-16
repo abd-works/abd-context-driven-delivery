@@ -39,7 +39,7 @@ function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{
 }
 
 // A tree whose nodes no practice registered views for, so no entry offers edits.
-const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, onEdited: async () => undefined };
+const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send() } };
 
 // A node's source as graph.source answers it, from a fixture that names the node's place beside what the answer adds.
 type SourceFixture = { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number; owner: string; text: string; files: string[]; heading_folds: HeadingFoldData[]; members: NodeSourceData[]; reaches: ReachedOnData[] };
@@ -1774,7 +1774,7 @@ describe('a Stories node in the Knowledge Graph', () => {
     await user.click(within(editor).getByRole('button', { name: 'Add to Onboard' }));
     await user.click(within(editor).getByRole('button', { name: 'Add Story to Onboard' }));
     await user.type(within(editor).getByRole('textbox', { name: 'New Story' }), 'Reset Password{Enter}');
-    await waitFor(() => expect([calls.find((call) => call.operation === 'new_story')?.body.name, calls.filter((call) => call.operation === 'graph_trees').length > treesRead]).toEqual(['Reset Password', true]));
+    await waitFor(() => expect([storyAdded()?.arguments.name, calls.filter((call) => call.operation === 'graph_trees').length > treesRead]).toEqual(['Reset Password', true]));
   });
 
   it('should keep what the page knows of the node, its name and the link to its file', async () => {
@@ -1855,14 +1855,20 @@ describe('the + on an entry of the tree', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'New Story' }).value).toBe('Reset Pass');
   });
 
-  it("should add the child through the node's own operation", async () => {
+  it("should add the child through the node's own node tool, sent through graph.batch", async () => {
     const { user, plus } = await openOnPlus();
     await user.click(plus);
     await user.click(screen.getByRole('button', { name: 'Add Story to Onboard' }));
     await user.type(screen.getByRole('textbox', { name: 'New Story' }), 'Reset Password{Enter}');
-    await waitFor(() => expect(calls.find((call) => call.operation === 'new_story')?.body).toMatchObject({ name: 'Reset Password' }));
+    await waitFor(() => expect(storyAdded()).toMatchObject({ tool: 'epic.new_story', arguments: { name: 'Reset Password' } }));
   });
 });
+
+// The edit graph.batch was sent to add a story, as every + of the tree and the Node Editor sends one.
+function storyAdded(): { tool: string; arguments: Record<string, string> } | undefined {
+  const edits = calls.filter((call) => call.operation === 'batch').flatMap((call) => call.body.edits as { tool: string; arguments: Record<string, string> }[]);
+  return edits.find((edit) => edit.tool === 'epic.new_story');
+}
 
 // Opens the pane on its Stories tree alone.
 async function openStories(user: UserEvent) {

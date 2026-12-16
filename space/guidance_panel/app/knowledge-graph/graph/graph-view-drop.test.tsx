@@ -8,7 +8,7 @@ import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
 const FILE = '.context/story-map.md';
-const EDITING: NodeEditing = { views: registerStoriesNodeViews(new NodeGraphViews()), api: { post: async () => null }, onEdited: async () => undefined };
+const EDITING: NodeEditing = { views: registerStoriesNodeViews(new NodeGraphViews()), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send() } };
 
 function epic(name: string): ExplorerEntryData {
   const node = { node_id: `epic-${name}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: FILE, start_line: 1, end_line: 1 }, path: name.toLowerCase() } as NodeData;

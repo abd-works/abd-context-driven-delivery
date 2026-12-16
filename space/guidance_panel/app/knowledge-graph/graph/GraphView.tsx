@@ -125,7 +125,7 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
   const children = below.flatMap((each) => ('entry' in each ? [each.entry] : []));
   return (
     <li data-node-id={shown.node_id} data-kind={shown.type} className={isSelected ? 'is-selected' : undefined}>
-      <div className={['tree-row', drop ? DROP_LOOKS[drop] : ''].filter(Boolean).join(' ')} {...nodeDragging(shown, editing, around, setDrop)}>
+      <div className={['tree-row', drop ? DROP_LOOKS[drop] : ''].filter(Boolean).join(' ')} {...nodeDragging(shown, editing, shown.path ? around : { ...around, children: children.map((each) => each.node) }, setDrop)}>
         <TreeTwist opens={opens} open={open} label={labelOf(entry)} testId="tree-expand" onToggle={() => opened.toggle(key)} />
         <button
           type="button"

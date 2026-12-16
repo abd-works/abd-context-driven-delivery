@@ -7,7 +7,7 @@ import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
 const MAP = '.context/story-map.md';
-const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, onEdited: async () => undefined };
+const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send() } };
 
 // An entry as the graph answers it: violation_total the violations of the node and of every node under it, added up
 // (ExplorerEntry.violation_total).

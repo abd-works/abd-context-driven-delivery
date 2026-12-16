@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { DrawnEdits, type Saving } from '../../shared/graph/drawn-edits';
 import { GraphView } from './GraphView';
 import { failures } from './graph-page';
 import { NodeGraphViews } from './node-graph-views';
@@ -26,14 +27,18 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
   afterEach(cleanup);
 
   // The person, 2026-12-16: "we need to be able to create top level nodes e.g. Story Map needs a create Epic".
-  // The + on the Story Map, the name typed, and the key that ends it; what the graph answers the batch.
-  function created(typed = 'Gift Books', key = 'Enter', answer: Record<string, unknown> = { failed: false, edits: [] }) {
+  // The + on the Story Map, the name typed, and the key that ends it; what the graph answers the batch, or a batch
+  // that has not answered yet. The tree is never read again: each edit is drawn on it (DrawnEdits), as the pane draws it.
+  function created(typed = 'Gift Books', key = 'Enter', answer: Record<string, unknown> | 'unanswered' = { failed: false, edits: [] }) {
     const posted: { path: string; body: Record<string, unknown> }[] = [];
     let trees = new ExplorerTrees([storyMap('Sell Books')]);
+    let saving: Saving = { state: 'idle' };
+    const drawn = new DrawnEdits(trees, (shown, said) => { trees = shown; saving = said; });
+    const answered = (path: string) => (answer === 'unanswered' ? new Promise(() => undefined) : Promise.resolve(path.endsWith('/move-before') ? null : answer));
     const editing: NodeEditing = {
       views: registerStoriesNodeViews(new NodeGraphViews()),
-      api: { post: async <Result,>(path: string, body: Record<string, unknown>) => { posted.push({ path, body }); return answer as Result; } },
-      onEdited: async () => { trees = new ExplorerTrees([storyMap('Sell Books', 'Gift Books')]); },
+      api: { post: async <Result,>(path: string, body: Record<string, unknown>) => { posted.push({ path, body }); return (await answered(path)) as Result; } },
+      sending: drawn,
     };
     const shown = () => <GraphView trees={trees} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={editing} />;
     const view = render(shown());
@@ -42,7 +47,31 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
     const name = screen.getByRole('textbox', { name: 'New Epic' });
     fireEvent.change(name, { target: { value: typed } });
     fireEvent.keyDown(name, { key });
-    return { posted, again: () => view.rerender(shown()) };
+    return { posted, again: () => view.rerender(shown()), saving: () => saving };
+  }
+
+  // What the graph answers a batch that made Gift Books: the new epic whole, under the Story Map, after Sell Books.
+  const MADE = {
+    failed: false,
+    edits: [{ tool: 'story-map.new_epic', position: 1, failure: '', refusal: '', told: {}, made: [{ under: 'stories:Area:Story Map', after: 'epic-Sell Books', entry: entry({ node_id: 'stories:Epic:.context:Gift Books', name: 'Gift Books', type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: MAP, start_line: 3, end_line: 3 }, path: 'gift-books' } as NodeData) }] }],
+  };
+
+  // The ids of the epics the Story Map shows, in order, once it is opened.
+  function epicsShown(): string[] {
+    if (!document.querySelector('li[data-kind="Epic"]')) fireEvent.click(screen.getByTestId('tree-expand'));
+    return [...document.querySelectorAll('li[data-kind="Epic"], li[data-kind=""]')].map((each) => (each as HTMLElement).dataset.nodeId ?? '');
+  }
+
+  // A drag of the entry of from dropped near the top edge of the entry of to, as a browser sends it.
+  function droppedBefore(from: string, to: string): void {
+    const carried = new Map<string, string>();
+    const transfer = { setData: (kind: string, value: string) => carried.set(kind, value), getData: () => '', get types() { return [...carried.keys()]; } };
+    const row = (id: string) => document.querySelector(`[data-node-id="${id}"] > .tree-row`) as HTMLElement;
+    for (const [kind, target] of [['dragStart', row(from)], ['dragOver', row(to)], ['drop', row(to)]] as const) {
+      const event = createEvent[kind](target, { dataTransfer: transfer });
+      Object.defineProperty(event, 'clientY', { value: 0.1 });
+      fireEvent(target, event);
+    }
   }
 
   // What the graph answers a batch whose one edit it refused: the failure named by its kind, and its refusal in words.
@@ -64,12 +93,73 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       expect(posted).toEqual([{ path: '/graph/batch', body: { edits: [{ tool: 'story-map.new_epic', arguments: { file: MAP, name: 'Gift Books' } }] } }]);
     });
 
-    it('should show the new epic in the Story Map once the tree is read again', async () => {
-      const { again } = created();
+    it('should draw the new epic last in the Story Map at once, before the graph answers', async () => {
+      const { again } = created('Gift Books', 'Enter', 'unanswered');
       await settled();
       again();
-      fireEvent.click(screen.getByTestId('tree-expand'));
-      expect(screen.getByText('Gift Books')).toBeTruthy();
+      expect(epicsShown()).toEqual(['epic-Sell Books', 'drawn:stories:Area:Story Map/Gift Books']);
+    });
+
+    it('should say Saving while the graph has not answered', async () => {
+      const { saving } = created('Gift Books', 'Enter', 'unanswered');
+      await settled();
+      expect(saving()).toEqual({ state: 'saving' });
+    });
+
+    it('should draw the epic whole where the graph put it once it answers, before the tree is read again', async () => {
+      const { again } = created('Gift Books', 'Enter', MADE);
+      await settled();
+      again();
+      expect(epicsShown()).toEqual(['epic-Sell Books', 'stories:Epic:.context:Gift Books']);
+    });
+
+    it('should say Saved once the graph answers', async () => {
+      const { saving } = created('Gift Books', 'Enter', MADE);
+      await settled();
+      expect(saving()).toEqual({ state: 'saved' });
+    });
+
+    it('should move the new epic before Sell Books with no read between, naming it by the path the graph gave it', async () => {
+      const { again, posted } = created('Gift Books', 'Enter', MADE);
+      await settled();
+      again();
+      epicsShown();
+      droppedBefore('stories:Epic:.context:Gift Books', 'epic-Sell Books');
+      await settled();
+      again();
+      expect([posted[1]?.path, epicsShown()]).toEqual([`/epic/${encodeURIComponent(MAP)}/gift-books/move-before`, ['stories:Epic:.context:Gift Books', 'epic-Sell Books']]);
+    });
+  });
+
+  describe('with the new epic dropped on the Story Map itself', () => {
+    it('should move it first among the epics, before Sell Books, drawn there at once', async () => {
+      const { again, posted } = created('Gift Books', 'Enter', MADE);
+      await settled();
+      again();
+      epicsShown();
+      droppedBefore('stories:Epic:.context:Gift Books', 'stories:Area:Story Map');
+      await settled();
+      again();
+      expect([posted[1]?.body, epicsShown()]).toEqual([{ other: { file: MAP, read_path: 'sell books' } }, ['stories:Epic:.context:Gift Books', 'epic-Sell Books']]);
+    });
+  });
+
+  describe('with an edit the graph fails', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('should take the drawn epic back', async () => {
+      vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      const { again } = created('Gift Books', 'Enter', failedWith('PersistentNodeNotFound: no StoryMap at .context/story-map.md'));
+      await settled();
+      again();
+      expect(epicsShown()).toEqual(['epic-Sell Books']);
+    });
+
+    it('should say why it was not saved', async () => {
+      vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      const { saving } = created('Gift Books', 'Enter', failedWith('PersistentNodeNotFound: no StoryMap at .context/story-map.md'));
+      await settled();
+      expect(saving()).toEqual({ state: 'failed', reason: 'PersistentNodeNotFound: no StoryMap at .context/story-map.md' });
     });
   });
 
