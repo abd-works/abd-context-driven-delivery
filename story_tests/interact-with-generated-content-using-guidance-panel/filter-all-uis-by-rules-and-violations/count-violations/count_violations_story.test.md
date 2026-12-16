@@ -86,6 +86,6 @@ section: body
 
 #### Scenario: The guidance panel counts each fidelity's violations from the live graph
 
-*Given* checkout-flow's ++live graph++ holds 3 ++violation++s, and no validate has run on it  
+*Given* checkout-flow's ++live graph++ holds 2 ++violation++s of the Stories story map's rules and 1 of the Clean Engineering code's, an unnamed number in Ticket.activate, and no validate has run on it  
 *When* the Person opens checkout-flow in the guidance panel  
 *Then* the Stories story map's rules show a count of 2 and the Clean Engineering code's a count of 1, the same counts as the chat bar's dots
