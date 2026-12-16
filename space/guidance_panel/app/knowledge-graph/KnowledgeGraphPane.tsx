@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useGraphLoad } from './explorer/graph-load';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
@@ -16,15 +17,17 @@ import { api, sync } from './graph/graph-page';
 // The node views each practice registers, so the explorer draws and edits a node with its practice's generated parts.
 const NODE_VIEWS = registerStoriesNodeViews(new NodeGraphViews());
 
-// The Knowledge Graph pane: the graph of the session open in the page as a tree, and the chosen node's fields.
+// The Knowledge Graph pane: the graph of the session open in the page as a tree, and the chosen node's fields. Every
+// read names that session (session) and the files the page lists (paths), as the File Explorer's graph view does, so
+// the tree shows the nodes of those files and never the session another page or chat opened on the same checkout.
 // The tree follows the guidance panel: it holds the practices and patterns the panel has on (practicesOn, patternsOn), loaded
 // once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter;
 // its rules and violations show only while the panel's Rules is on (showsRules). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, showsRules, nodes }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; showsRules: boolean; nodes: ChosenNodes }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, showsRules, nodes, session, paths }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; showsRules: boolean; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[] }) {
   const status = useLoadStatus();
   useServerProgress(status);
-  const filter = useExplorerFilter(status, nodeFilter);
+  const filter = useExplorerFilter(status, nodeFilter, { session, paths });
   const graph = useGraphLoad(filter, status, practicesOn === null || patternsOn === null ? null : `${practicesOn};${patternsOn}`);
   const following = useWindowFollowing(filter, nodes);
   return (

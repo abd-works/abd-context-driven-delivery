@@ -11,11 +11,11 @@ const graph = vi.hoisted(() => ({ fails: false, made: 0 }));
 vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
   const { useState } = await import('react');
   return {
-    KnowledgeGraphPane: ({ practicesOn, nodeFilter, showsRules }: { practicesOn: string | null; nodeFilter: string | null; showsRules: boolean }) => {
+    KnowledgeGraphPane: ({ practicesOn, nodeFilter, showsRules, paths }: { practicesOn: string | null; nodeFilter: string | null; showsRules: boolean; paths: string[] }) => {
       const [made] = useState(() => (graph.made += 1));
       if (graph.fails) throw new Error('the tree has no root');
       const project = new URL(window.location.href).searchParams.get('project');
-      return <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(showsRules)}>{`${project} with ${practicesOn} made ${made}`}</p>;
+      return <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(showsRules)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>;
     },
   };
 });
@@ -146,6 +146,12 @@ describe('the guidance page opened on the session graph-fixes', () => {
   it('should give the Knowledge Graph what the session narrows the graph to', async () => {
     await openPage();
     await waitFor(() => expect(screen.getByTestId('graph').dataset.filter).toBe('{"types":["Epic","Story"]}'));
+  });
+
+  it('should give the Knowledge Graph the files the session lists, with no other pane on', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_on: pane.kind === 'knowledge-graph' }));
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.paths).toBe('docs/cart.md,docs/order.md'));
   });
 
   it('should give the Knowledge Graph what the session narrows the graph to once a stage is pressed', async () => {

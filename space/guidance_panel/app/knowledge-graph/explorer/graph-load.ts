@@ -1,11 +1,12 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
 import type { ExplorerFilter } from './explorer-filter';
 import { reasonOf } from '@cdd/cdd-page-failures';
-import { api, failures, graphs } from '../graph/graph-page';
+import { api, failures } from '../graph/graph-page';
 import type { LoadStatus } from './load-status';
 
-// Each load of the pane's graph: the graph of the session open in the page, on the roots its practices name, holding
-// only the practices it works on and the patterns laid over them.
+// Each load of the pane's graph: the trees of the session open in the page, for the files the page lists, holding only
+// the practices it works on and the patterns laid over them. The session makes its graph current as it answers, so a
+// load is one read of the trees.
 export class GraphLoad {
   constructor(
     // The newest load, so a load overtaken by a later one shows nothing.
@@ -20,10 +21,9 @@ export class GraphLoad {
     status.begin();
     status.clearLog();
     try {
-      const loaded = await graphs.loadPracticeRoots();
+      const said = await this.filter.show();
       if (generation !== this.generation.current) return;
-      status.say(loaded?.message ?? '');
-      await this.filter.show();
+      status.say(said);
       status.clearLog();
     } catch (cause) {
       this.failed(cause, generation);

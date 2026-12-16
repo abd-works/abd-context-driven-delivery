@@ -1,20 +1,34 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
 import { reasonOf } from '@cdd/cdd-page-failures';
-import { failures, graphs } from '../graph/graph-page';
+import type { SessionClientGenerated } from '@cdd/space/session/session';
+import { failures } from '../graph/graph-page';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
+import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
 
 // What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
 // node is in it.
 type PanelFilter = Record<string, string[]> | null;
 
+// Where the trees are read from: the session open in the page, named in every call, so a call never reads the session
+// another page or chat opened on the same checkout, and the files the page lists, the only ones whose nodes it shows.
+export interface SessionFiles {
+  session: SessionClientGenerated;
+  paths: string[];
+}
+
+// What the trees on the page were read with, which a branch opened later is read with too.
+type ReadWith = { filter: Record<string, unknown>; paths: string[] };
+
 interface ExplorerFilterState {
   trees: Held<ExplorerTrees>;
-  // The filter the trees on the page were read with, which a branch opened later is read with too; null with no trees.
-  shown: MutableRefObject<Record<string, unknown> | null>;
+  // The filter and the files the trees on the page were read with; null with no trees.
+  shown: MutableRefObject<ReadWith | null>;
   // The panel's filter as one text.
   panelFilter: MutableRefObject<string>;
+  // The session and the files the page has now.
+  source: MutableRefObject<SessionFiles>;
   // Whether a load has read the trees yet, so a filter the panel answers after it is read on its own.
   hasRead: MutableRefObject<boolean>;
   status: LoadStatus;
@@ -34,16 +48,22 @@ export class ExplorerFilter {
     return this.state.panelFilter.current === 'null';
   }
 
-  // Reads the trees the filter keeps, again when it changed while they were read.
-  async show(): Promise<void> {
+  // Reads the trees the filter keeps, of the page's session for the files the page lists, again when either changed while
+  // they were read. Answers what the read said of the session's graph: why it was read whole again, or how many of the
+  // files listed it has not read yet, empty when neither.
+  async show(): Promise<string> {
     this.state.hasRead.current = true;
     for (;;) {
       const asked = this.state.panelFilter.current;
+      const { session, paths } = this.state.source.current;
       const wanted = JSON.parse(asked) as PanelFilter;
-      const trees = wanted ? ((await graphs.explorerTrees(wanted)) ?? []) : [];
-      if (asked !== this.state.panelFilter.current) continue;
-      this.state.shown.current = wanted;
-      return this.state.trees[1](new ExplorerTrees(trees));
+      const answered = wanted && paths.length ? await session.graphTrees(paths, wanted) : null;
+      const { trees, rebuiltBecause } = treesAnswered(answered);
+      if (asked !== this.state.panelFilter.current || paths !== this.state.source.current.paths) continue;
+      this.state.shown.current = wanted && { filter: wanted, paths };
+      this.state.trees[1](new ExplorerTrees(trees));
+      const waiting = answered?.files_waiting?.length ?? 0;
+      return rebuiltBecause ? `The session's graph was read whole again: ${rebuiltBecause}` : waiting ? `${waiting} files are not read yet` : '';
     }
   }
 
@@ -66,7 +86,7 @@ export class ExplorerFilter {
   async openBranch(nodeId: string): Promise<void> {
     try {
       const { current } = this.state.shown;
-      const branch = current && (await graphs.explorerBranch(nodeId, current));
+      const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
       if (branch && current === this.state.shown.current) this.state.trees[1]((trees) => trees.withBranch(branch));
     } catch (cause) {
       failures.fail(reasonOf(cause), `Opening ${nodeId} in the Graph app's tree`);
@@ -74,24 +94,29 @@ export class ExplorerFilter {
   }
 }
 
-// panelFilter is the panel's filter as one text, null until the panel has read it: the trees are read again when it
-// changes, the first answer too when a load read them before it came, and a load under way or still to start reads
-// them with it.
-export function useExplorerFilter(status: LoadStatus, panelFilter: string | null): ExplorerFilter {
+// panelFilter is the panel's filter as one text, null until the panel has read it, and source the page's session and the
+// files it lists: the trees are read again when either changes, the first answer too when a load read them before it
+// came, and a load under way or still to start reads them with it.
+export function useExplorerFilter(status: LoadStatus, panelFilter: string | null, source: SessionFiles): ExplorerFilter {
   const latest = useRef('null');
-  const readFor = useRef(panelFilter);
+  const readFor = useRef(`${panelFilter}\n${source.paths.join('\n')}`);
+  const sourceNow = useRef(source);
   latest.current = panelFilter ?? 'null';
+  const filesKey = source.paths.join('\n');
+  if (sourceNow.current.session !== source.session || sourceNow.current.paths.join('\n') !== filesKey) sourceNow.current = source;
   const filter = new ExplorerFilter({
     trees: useState<ExplorerTrees>(ExplorerTrees.NONE),
-    shown: useRef<Record<string, unknown> | null>(null),
+    shown: useRef<ReadWith | null>(null),
     panelFilter: latest,
+    source: sourceNow,
     hasRead: useRef(false),
     status,
   });
   useEffect(() => {
-    if (readFor.current === panelFilter) return;
-    readFor.current = panelFilter;
+    const key = `${panelFilter}\n${filesKey}`;
+    if (readFor.current === key) return;
+    readFor.current = key;
     if (filter.hasRead && !status.loadingNow) void filter.showAgain();
-  }, [panelFilter]);
+  }, [panelFilter, filesKey]);
   return filter;
 }
