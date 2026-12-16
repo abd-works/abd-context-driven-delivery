@@ -478,6 +478,10 @@ class CodeFile:
         self._functions_meant: dict[str, "Node | None"] = {}
         self.members_meant: dict[tuple[int, str], tuple["Node", "Node | None"]] = {}
         self.bases_meant: dict[int, tuple["Node", "list[Node]"]] = {}
+        # The lines of this file's imports that bring in each class its code reaches, read once for the read: each
+        # member reaching the class asked again, scanning every import statement each time, 37% of a check of one
+        # file after an edit (card 33c0429ed024).
+        self._lines_importing: dict["Node", list[int]] = {}
 
     @property
     def receiver_causes(self) -> ReceiverCauses:
@@ -602,9 +606,10 @@ class CodeFile:
     def import_named_on(self, reached: "Node") -> EdgeFacts:
         """The fact of the lines this file's import statements name the class reached on, when an import brings it in
         from another file; none otherwise, as for a class declared beside it."""
-        if reached not in self.imported_classes:
-            return {}
-        lines = ScriptImports(self._index.answers.text_of(self.relative)).lines_importing(reached.name, Path(self.relative))
+        if reached not in self._lines_importing:
+            imported = reached in self.imported_classes
+            self._lines_importing[reached] = ScriptImports(self._index.answers.text_of(self.relative)).lines_importing(reached.name, Path(self.relative)) if imported else []
+        lines = self._lines_importing[reached]
         return {NAMED_ON_FACT: [str(line) for line in lines]} if lines else {}
 
     def imports_class_from_a_file_left_unread(self, name: str) -> bool:

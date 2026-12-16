@@ -7,6 +7,7 @@ from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+from cdd_guidance.practices.source_code.script_imports import ScriptImports
 
 # A car that extends a vehicle and reaches each other class of its garage one way: the engine it builds and keeps, the
 # driver it is handed and keeps, the passengers it is handed as a list, a map it builds on each call, a pump handed to
@@ -317,6 +318,17 @@ _LAMP = {
     ),
 }
 
+# A porch light whose three operations each reach the bulb its file imports, so the read joins each to the bulb on its own.
+_PORCH = {
+    "porch/bulb.py": "class Bulb:\n    def light(self) -> int:\n        return 1\n",
+    "porch/porch.py": (
+        "from porch.bulb import Bulb\n\n\n"
+        "class Porch:\n    def __init__(self) -> None:\n        self.bulb = Bulb()\n\n"
+        "    def dusk(self) -> int:\n        return self.bulb.light()\n\n"
+        "    def dawn(self) -> Bulb:\n        return Bulb()\n"
+    ),
+}
+
 
 def _classes_related(fixture, kind: str, source: str) -> list[str]:
     """The classes an edge of kind leads to from the class called source."""
@@ -581,6 +593,22 @@ with description("the edges Clean Engineering reads between classes of the code"
 
         with it("should keep on the dependsOn edge each line of the class's file that names the class it reaches"):
             expect(_named_on(self.fixture, "dependsOn", "Lamp", "Bulb")).to(equal([8]))
+
+    with context("with a class whose operations each reach a class its file imports"):
+        with before.all:
+            self.asked = []
+            self.unspied = ScriptImports.lines_importing
+            ScriptImports.lines_importing = lambda imports, name, file: self.asked.append((file.as_posix(), name)) or self.unspied(imports, name, file)
+            try:
+                self.fixture = practice_from_files(_PORCH)
+            finally:
+                ScriptImports.lines_importing = self.unspied
+
+        with it("should keep on the dependsOn edge the line of the file's imports that brings the class in"):
+            expect(_named_on(self.fixture, "dependsOn", "Porch", "Bulb")).to(contain(1))
+
+        with it("should read the file's import statements for that class once, however many of its operations reach it"):
+            expect(self.asked.count(("porch/porch.py", "Bulb"))).to(equal(1))
 
     with context("with operations whose parameters and return types a class types, each on a line of its own"):
         with before.all:
