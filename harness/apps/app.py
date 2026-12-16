@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import shutil
 import signal
@@ -9,9 +10,10 @@ import socket
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from enum import Enum
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 from urllib.parse import urlencode
 
 from harness.agent_tools import agent_toolset
@@ -19,14 +21,16 @@ from harness.agent_tools.agent_tools import agent_tool, tool_subject
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import data_field, identity, language_adapter
-from harness.installation.json_file import JsonFile
+from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.mcp.server_lanes import ServerLane
+from harness.process.lock_file import LockFile
 from harness.process.orphan_start import OrphanStart
 from harness.process.process import ExclusivePort, ProcessNotStopped, RunningProcess
 from harness.agent_tools.served_code import MissingFromServedCode
 
 _HOST = "127.0.0.1"
+_LOG = logging.getLogger(__name__)
 # What a page's link names the project it shows and the chat it sends its failures to by, as every page reads them
 # (PROJECT_QUERY and CHAT_QUERY in harness/installation/templates/typescript/cdd-shared.ts).
 PROJECT_QUERY = "project"
@@ -52,6 +56,10 @@ PROBE_KEPT_SECONDS = 5
 APP_SERVER_STARTS = "app-servers.json"
 # How long a restarted server has to answer on one of its ports, and how often it is asked.
 RESTART_SECONDS = 30
+# How long an opener waits for another holding the same app server's port: long enough for a stop and a start.
+HOLD_SECONDS = 2 * RESTART_SECONDS + 10
+# The lock file's ending beside the record of the app servers a lane started.
+LOCK_SUFFIX = ".lock"
 RESTART_CHECK_SECONDS = 0.25
 # The checkout this module is in, whose app folders an app server finds again in the code its lane's cdd server serves.
 CHECKOUT = Path(__file__).resolve().parents[2]
@@ -139,6 +147,15 @@ class PortProbe:
         return ExclusivePort(_HOST, port).holder()
 
 
+class AppServerStartsUnreadable(JsonFileUnreadable):
+    """The lane's record of the app servers it started (``app-servers.json``) holds something other than a JSON object,
+    so which folder a running server serves is not known; nothing is written over it."""
+
+    def message(self, path: Path, cause: Exception) -> str:
+        return (f"{path}, the record of the app servers this lane started, cannot be read ({cause}); remove it, and the "
+                "next app.open starts each app server again and writes it anew")
+
+
 class AppServerStarts:
     """Which folder each app server CDD started runs from, and the process it started, by the server's first port, kept
     in its lane's home (``app-servers.json``), so whoever opens an app next, a cdd server or an install, can tell a
@@ -146,8 +163,19 @@ class AppServerStarts:
     recorded starting. A pin deletes the builds no lane serves, and a server left in one serves from a folder that is
     half gone, as the board's server did from runtime-b3f3a0c777c2 (card 11caa2a0a4c0)."""
 
-    def __init__(self, file: JsonFile) -> None:
-        self._file = file
+    def __init__(self, home: Path) -> None:
+        self._home = Path(home)
+        self._file = JsonFile(self._home / APP_SERVER_STARTS, AppServerStartsUnreadable)
+
+    @contextmanager
+    def held(self, port: int) -> Iterator[None]:
+        """Hold the server whose first port is port for one opener, from its probe to the record of what it started,
+        so two chats opening one app at once never each start a server and stop the other's: the second finds the
+        first's, written down. Each hold is a *LockFile* of its own, beside the record, so two threads exclude each
+        other as two processes do; a wait longer than a stop and a start together is refused (*LockFileHeld*)."""
+        self._home.mkdir(parents=True, exist_ok=True)
+        with LockFile(self._home / f"app-server-{port}{LOCK_SUFFIX}", HOLD_SECONDS).held():
+            yield
 
     def started(self, port: int, process: RunningProcess, folder: str) -> None:
         """Write down that the server whose first port is port was started in folder, as process."""
@@ -212,7 +240,7 @@ class AppServer:
 
     @property
     def _starts(self) -> AppServerStarts:
-        return AppServerStarts(JsonFile(Path(self._lane.home.folder) / APP_SERVER_STARTS))
+        return AppServerStarts(Path(self._lane.home.folder))
 
     @property
     def ports(self) -> tuple[int, ...]:
@@ -255,23 +283,28 @@ class AppServer:
         """Stop the server while it runs and start it again in its folder, so it serves the code an install just
         wrote: a server keeps the routes and the built page it started with, and answers a path it does not know with
         another app's page. The server started again runs on its own, past the install. A server that is not running
-        is left for the chat that opens its app to start; answers whether it restarted."""
-        if not self.stop():
-            return False
-        self.start()
-        return True
+        is left for the chat that opens its app to start; answers whether it restarted. Its port is held throughout
+        (``AppServerStarts.held``)."""
+        with self._starts.held(self.ports[0]):
+            if not self._stopped():
+                return False
+            self._started()
+            return True
 
     def start(self) -> int:
         """Start it in its folder on its own, so it outlives whoever started it and opens no console window, and wait
         until it answers; answers the port it answers on. Its ports are probed afresh: a server found answering is kept
-        only when it was started in the folder this one runs in, so one left in a build its lane has left, or one
-        nobody wrote down starting, whose folder is not known, is stopped and started again here. One whose process this
-        machine cannot list, or that is the process asking, is left as it is (``_runs_here``)."""
+        unless it is to be replaced (``_is_to_replace``). Its port is held from the probe to the record of what it
+        started, so a second opener at the same moment finds this one's server."""
+        with self._starts.held(self.ports[0]):
+            return self._started()
+
+    def _started(self) -> int:
         running = self._probed()
-        if running is not None and self._runs_here(running):
+        if running is not None and not self._is_to_replace(running):
             return running
         if running is not None:
-            self.stop()
+            self._stopped()
         try:
             started = self._start_detached()
         except OSError as failed:
@@ -280,14 +313,28 @@ class AppServer:
         self._wait_until(lambda: self._probed() is not None, f"nothing answered on {', '.join(map(str, self.ports))} within {RESTART_SECONDS} s")
         return self._answering
 
-    def _runs_here(self, port: int) -> bool:
-        """Whether the server answering on port was started in the folder this one runs in; true when this machine
-        lists no process listening there, since such a server cannot be stopped either, and when the process asking
-        listens there itself, as a spec standing in for a server does, since stopping it would stop whoever asked."""
+    def _is_to_replace(self, port: int) -> bool:
+        """Whether the server answering on port is to be stopped and started again in this one's folder: one written
+        down as started in another folder, such as a build its lane has left, or one nobody wrote down whose command
+        line runs this app's own script, whose folder is not known. Another program nobody wrote down is somebody
+        else's, and is left running and logged; so is one this machine lists no process for, which cannot be stopped,
+        and the process asking, as a spec standing in for a server is, since stopping it would stop whoever asked."""
         listening = self._probe.holder(port)
         if listening is None or listening.pid == os.getpid():
+            return False
+        recorded = self._starts.folder_of(self.ports[0], listening)
+        if recorded is not None:
+            return recorded != self.folder
+        if self._runs_own_script(listening.command_line):
             return True
-        return self._starts.folder_of(self.ports[0], listening) == self.folder
+        _LOG.warning("left running on port %s, as it is not the server of %s: %s", port, self.folder, listening.command_line or f"process {listening.pid}")
+        return False
+
+    def _runs_own_script(self, command_line: str) -> bool:
+        """Whether command_line runs this server's script, named as its command names it or by a path ending in it."""
+        script = self._script.script.replace("\\", "/")
+        named = command_line.replace("\\", "/").replace('"', " ").split()
+        return any(part == script or part.endswith(f"/{script}") for part in named)
 
     def _start_detached(self) -> RunningProcess:
         """Start it as an orphan process, apart from the process tree of whoever asked: the cdd server that opens an
@@ -297,7 +344,12 @@ class AppServer:
 
     def stop(self) -> bool:
         """Stop the server while it runs, so an install can replace the code it serves; the chat that next opens its app
-        starts it again. A server that is not running needs nothing; answers whether one was stopped."""
+        starts it again. A server that is not running needs nothing; answers whether one was stopped. Its port is held
+        while it stops, so no opener starts one meanwhile."""
+        with self._starts.held(self.ports[0]):
+            return self._stopped()
+
+    def _stopped(self) -> bool:
         port = self._probed()
         if port is None:
             return False

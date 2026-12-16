@@ -4,18 +4,20 @@ and the server a chat starts it with.
 Installing again is proved with npm and the machine's ports stubbed at the boundaries *App* calls, so this spec starts
 no process; the e2e spec kanban_app_install_e2e_spec.py runs real npm."""
 import json
+import logging
 import os
 import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 from urllib.parse import urlencode
 
-from expects import be_a, be_none, contain, equal, expect, raise_error
+from expects import be_a, be_none, contain, contain_exactly, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.apps.app import APPS, CHECKOUT, App, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe, SharedPackages
+from harness.apps.app import APPS, CHECKOUT, App, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, AppServerStartsUnreadable, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe, SharedPackages
 from harness.git.folder_deletion import FolderDeletion
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -23,6 +25,10 @@ from harness.installation.data_class import data_of
 from harness.process.orphan_start import OrphanStart
 from harness.process.process import RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+
+# How long the second of two openers at once is given to start a server of its own before the first one's answers.
+OTHER_OPENER_SECONDS = 0.05
 
 
 def free_port() -> int:
@@ -38,7 +44,7 @@ class MachinePorts(PortProbe):
     list them does."""
 
     def __init__(self, lists_listeners: bool = True) -> None:
-        self._listening: dict[int, int] = {}
+        self._listening: dict[int, tuple[int, str]] = {}
         self._lists_listeners = lists_listeners
         self.probes = 0
 
@@ -49,22 +55,29 @@ class MachinePorts(PortProbe):
     def holder(self, port: int) -> RunningProcess | None:
         if not self._lists_listeners or port not in self._listening:
             return None
-        return ListeningProcess(self, port, self._listening[port])
+        process, command_line = self._listening[port]
+        return ListeningProcess(self, port, process, command_line)
 
-    def listen(self, port: int, process: int = 4242) -> None:
-        self._listening[port] = process
+    def listen(self, port: int, process: int = 4242, command_line: str = "") -> None:
+        self._listening[port] = (process, command_line)
 
     def close(self, port: int) -> None:
         self._listening.pop(port, None)
 
 
 class ListeningProcess(RunningProcess):
-    """The process the stubbed ports name as listening on a port: stopping it leaves the port closed."""
+    """The process the stubbed ports name as listening on a port, with the command line it was started by: stopping it
+    leaves the port closed."""
 
-    def __init__(self, machine: MachinePorts, port: int, process: int) -> None:
+    def __init__(self, machine: MachinePorts, port: int, process: int, command_line: str) -> None:
         super().__init__(process)
         self._machine = machine
         self._port = port
+        self._command_line = command_line
+
+    @property
+    def command_line(self) -> str:
+        return self._command_line
 
     def stop(self, wait_seconds: float) -> None:
         self._machine.close(self._port)
@@ -183,8 +196,34 @@ class StartedHere(AppServer):
     def _start_detached(self) -> RunningProcess:
         self.starts += 1
         started = 5000 + self.starts
-        self._machine.listen(self.ports[0], started)
+        self._machine.listen(self.ports[0], started, " ".join(self.command))
         return RunningProcess(started)
+
+
+class OpenedTwiceAtOnce(StartedHere):
+    """The first of two openers of one app at once: while its server is starting, the other opener asks for it too, and
+    is given a moment to start one of its own, as a second chat opening the app does."""
+
+    def __init__(self, ports: MachinePorts, clock: StoppedClock, lane: ServingLane, other: StartedHere) -> None:
+        super().__init__(ports, clock, lane=lane)
+        self.other = other
+        self.other_opening = threading.Thread(target=other.start)
+
+    def _start_detached(self) -> RunningProcess:
+        self.other_opening.start()
+        self.other_opening.join(OTHER_OPENER_SECONDS)
+        return super()._start_detached()
+
+
+class LoggedLines(logging.Handler):
+    """What the app servers write to the log, kept for an example to read."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(record.getMessage())
 
 
 def served_copy(prefix: str) -> Path:
@@ -224,11 +263,11 @@ class RunningServer(AppServer):
     def port(self) -> int | None:
         return self.ports[0] if self.is_running else None
 
-    def stop(self) -> bool:
+    def _stopped(self) -> bool:
         was_running, self.is_running = self.is_running, False
         return was_running
 
-    def start(self) -> int:
+    def _started(self) -> int:
         if self.is_running:
             return self.ports[0]
         self.starts += 1
@@ -420,13 +459,54 @@ with description("an app's server"):
                 self.server.start()
                 expect(self.ports.holder(8778).pid).to(equal(5002))
 
-        with context("and that something it did not start answers on its port"):
+        with context("and that its own script answers on its port, where nobody wrote down starting it"):
             with before.each:
-                self.ports.listen(8778, 7777)
+                self.ports.listen(8778, 7777, "node serve.js --port 8778")
 
             with it("should start it again in the folder it runs in, since which folder that one serves is not known"):
                 self.server.start()
                 expect(self.server.starts).to(equal(1))
+
+        # A program that is not this app, holding its port, is somebody else's: stopping it could end their work.
+        with context("and that another program nobody wrote down starting answers on its port"):
+            with before.each:
+                self.ports.listen(8778, 7777, "python -m http.server 8778")
+                self.logged = LoggedLines()
+                logging.getLogger("harness.apps.app").addHandler(self.logged)
+
+            with after.each:
+                logging.getLogger("harness.apps.app").removeHandler(self.logged)
+
+            with it("should leave it running, starting no other"):
+                self.server.start()
+                expect(self.server.starts).to(equal(0))
+
+            with it("should say in the log which program it left on its port"):
+                self.server.start()
+                expect(self.logged.lines).to(contain_exactly(contain("python -m http.server 8778", "8778")))
+
+        # Two chats open one app at once: each saw nothing on the port, started a server, and the second stopped the
+        # first's as one nobody wrote down (review of card 11caa2a0a4c0).
+        with context("and that two openers open at once"):
+            with before.each:
+                lane = ServingLane(Path("served"))
+                self.other = StartedHere(self.ports, self.clock, lane=lane)
+                self.first = OpenedTwiceAtOnce(self.ports, self.clock, lane, self.other)
+                self.first.start()
+                self.first.other_opening.join()
+
+            with it("should start one server between them"):
+                expect(self.first.starts + self.other.starts).to(equal(1))
+
+        with context("whose lane's record of the servers it started cannot be read"):
+            with before.each:
+                self.lane = ServingLane(Path("served"))
+                self.server = StartedHere(self.ports, self.clock, lane=self.lane)
+                self.record = self.lane.home.folder / "app-servers.json"
+                self.record.write_text("{not json", encoding="utf-8")
+
+            with it("should refuse, naming the file"):
+                expect(self.server.start).to(raise_error(AppServerStartsUnreadable, contain(str(self.record))))
 
         # A spec stands in for a server by listening from its own process, and stopping that would stop the spec.
         with context("and that the process asking answers on its port itself"):

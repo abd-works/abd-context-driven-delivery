@@ -1,8 +1,10 @@
 """An app's server restarted after an install: a server keeps the code it started with, so an install restarts each
 running one on the code it just wrote. These start real node servers on free ports."""
+import os
 import shutil
 import socket
 import subprocess
+import threading
 import time
 from urllib.request import urlopen
 from pathlib import Path
@@ -11,10 +13,37 @@ from expects import be_false, be_none, be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.apps.app import AppServer, NodeScript, PortProbe
-from harness.process.process import ExclusivePort
+from harness.process.orphan_start import OrphanStart
+from harness.process.process import ExclusivePort, RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STARTED_WITHIN_SECONDS = 15
+# The packages the board's server runs with, tsx among them, which a TypeScript server here borrows.
+BOARD_PACKAGES = Path(__file__).resolve().parents[2] / "space" / "kanban" / "app" / "node_modules"
+
+
+class CountedStarts(OrphanStart):
+    """Orphan starts as the server makes them, counted, so two openers at once can be seen to start one server."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.count = 0
+        self._counting = threading.Lock()
+
+    def start(self, command: list[str], folder: Path) -> RunningProcess:
+        with self._counting:
+            self.count += 1
+        return super().start(command, folder)
+
+
+def borrow_packages(folder: Path) -> None:
+    """Link folder's node_modules to the board's, so node --import tsx finds tsx there; a junction on Windows."""
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(BOARD_PACKAGES), str(folder / "node_modules"))
+        return
+    (folder / "node_modules").symlink_to(BOARD_PACKAGES, target_is_directory=True)
 
 
 def free_port() -> int:
@@ -115,3 +144,70 @@ with description("an app's server") as self:
             started = ExclusivePort("127.0.0.1", self.port).holder().pid
             self.server.start()
             expect(ExclusivePort("127.0.0.1", self.port).holder().pid).to(equal(started))
+
+    # The board's and the Graph app's servers are TypeScript, run by node --import tsx, whose command line names the
+    # script by its path from the folder (review of card 11caa2a0a4c0).
+    with context("that is a TypeScript server, started the way the board's is"):
+        with before.each:
+            (self.folder / "serve.ts").write_text(
+                "import { createServer } from 'node:http'\n"
+                f"createServer((_request, response) => response.end('typescript')).listen({self.port}, '127.0.0.1')\n",
+                encoding="utf-8",
+            )
+            borrow_packages(self.folder)
+            self.server = AppServer(NodeScript(self.folder, "serve.ts"), (self.port,))
+
+        with after.each:
+            os.unlink(self.folder / "node_modules")
+
+        with it("should answer once started"):
+            self.server.start()
+            expect(page_on(self.port)).to(equal("typescript"))
+
+        with it("should keep the server it started when started again"):
+            self.server.start()
+            started = ExclusivePort("127.0.0.1", self.port).holder().pid
+            self.server.start()
+            expect(ExclusivePort("127.0.0.1", self.port).holder().pid).to(equal(started))
+
+        with context("and that a chat started by hand, where nobody wrote it down"):
+            with before.each:
+                self.first = subprocess.Popen(["node", "--import", "tsx", "serve.ts"], cwd=self.folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                answering(self.port)
+
+            with after.each:
+                self.first.kill()
+
+            with it("should stop it, since its command line runs this app's script"):
+                self.server.start()
+                expect(self.first.wait(timeout=5) is not None).to(be_true)
+
+    # Two chats opening one app at once each saw nothing written down, started a server, and stopped the other's.
+    with context("that two openers open at once, while a server from another folder answers on its port"):
+        with before.each:
+            self.other = Path(SPEC_FOLDERS.made())
+            shutil.copyfile(self.folder / "serve.js", self.other / "serve.js")
+            (self.other / "version.txt").write_text("left", encoding="utf-8")
+            self.first = subprocess.Popen(["node", "serve.js"], cwd=self.other, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            answering(self.port)
+            self.starts = CountedStarts()
+            openers = [AppServer(NodeScript(self.folder, "serve.js"), (self.port,), starter=self.starts) for _ in range(2)]
+            self.answered: list[int] = []
+            opening = [threading.Thread(target=lambda opener=opener: self.answered.append(opener.start())) for opener in openers]
+            for each in opening:
+                each.start()
+            for each in opening:
+                each.join()
+
+        with after.each:
+            self.first.kill()
+            shutil.rmtree(self.other, ignore_errors=True)
+
+        with it("should start one server between them"):
+            expect(self.starts.count).to(equal(1))
+
+        with it("should both answer its port"):
+            expect(self.answered).to(equal([self.port, self.port]))
+
+        with it("should serve from its own folder"):
+            expect(page_on(self.port)).to(equal("old"))

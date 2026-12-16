@@ -23,6 +23,16 @@ _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 # id of the process that started it.
 _BASIC_INFORMATION_WORDS = 6
 _PARENT_WORD = 5
+# What NtQueryInformationProcess is asked for to answer a process's command line (ProcessCommandLineInformation).
+_COMMAND_LINE_INFORMATION = 60
+
+
+class _UnicodeString(ctypes.Structure):
+    """A UNICODE_STRING as Windows answers one: its length in bytes, its room in bytes, and where its text is."""
+
+    _fields_ = [("length", ctypes.c_ushort), ("room", ctypes.c_ushort), ("buffer", ctypes.c_void_p)]
+
+
 # The exit code Windows reports for a process that has not exited.
 _STILL_ACTIVE = 259
 # Windows counts a process's start in 100-nanosecond steps from the first day of 1601.
@@ -348,6 +358,40 @@ class RunningProcess:
             if time.monotonic() >= deadline:
                 raise ProcessNotStopped(self.pid)
             time.sleep(_POLL_SECONDS)
+
+    @property
+    def command_line(self) -> str:
+        """The command line the process was started by, as the system keeps it, such as ``node --import tsx
+        packages/session-board/serve.ts --port 9778``; empty when no process has the id or the system does not say. A
+        server on a port is told apart from another program there by it."""
+        if self.pid <= 0:
+            return ""
+        if sys.platform == "win32":
+            return self._command_line_on_windows()
+        try:
+            return Path(f"/proc/{self.pid}/cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+        except OSError:
+            return ""
+
+    def _command_line_on_windows(self) -> str:
+        """Asked through NtQueryInformationProcess, which answers the command line as a UNICODE_STRING followed by its
+        text, once it is given room for both."""
+        kernel, ntdll = ctypes.windll.kernel32, ctypes.windll.ntdll
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, self.pid)
+        if not handle:
+            return ""
+        needed = ctypes.c_ulong(0)
+        try:
+            ntdll.NtQueryInformationProcess(ctypes.c_void_p(handle), _COMMAND_LINE_INFORMATION, None, 0, ctypes.byref(needed))
+            answer = ctypes.create_string_buffer(max(needed.value, ctypes.sizeof(_UnicodeString)))
+            asked = ntdll.NtQueryInformationProcess(ctypes.c_void_p(handle), _COMMAND_LINE_INFORMATION, answer, ctypes.sizeof(answer), ctypes.byref(needed))
+        finally:
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+        if asked != 0:
+            return ""
+        text = _UnicodeString.from_buffer(answer)
+        return ctypes.wstring_at(text.buffer, text.length // ctypes.sizeof(ctypes.c_wchar)) if text.buffer else ""
 
 
 class ProcessNotStopped(Exception):

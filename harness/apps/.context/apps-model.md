@@ -3,7 +3,7 @@
 The CDD web apps a person opens beside the chat: each module that owns an app makes it once and registers it with *App*, the one registry, and `app.open` installs and readies it.
 
 - **Purpose:** Give every module that owns a web app one way to register it, install it, and say where it answers, apart from the module that diagnoses installs.
-- **Seam (terms):** App, Apps (`APPS`), AppPackage, AppPage, AppServer, NodeScript, Npm, AppSources, PortProbe, AppServerStarts, AppStatus, AppNotStarted, AppNotRegistered, PackageNotInstalled; the MCP operations `app.open` and `app.install`
+- **Seam (terms):** App, Apps (`APPS`), AppPackage, AppPage, AppServer, NodeScript, Npm, AppSources, PortProbe, AppServerStarts, AppServerStartsUnreadable, AppStatus, AppNotStarted, AppNotRegistered, PackageNotInstalled; the MCP operations `app.open` and `app.install`
 - **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/mcp, harness/process
 
 ## App
@@ -31,7 +31,7 @@ One CDD web app a person opens beside the chat (Kanban, Graph, Story UI), and th
 
 ## AppServer
 
-The server an app answers from, which whoever opens the app starts as an orphan process through OrphanStart, apart from the cdd server's process tree, so it keeps answering when its lane replaces that cdd server: the folder it runs in, the command that starts it (node on its script, through tsx for TypeScript), and the ports it tries in turn. Its folder is read from its lane's runtime record each time, so a server an install starts again after a pin runs in the new build, never in the one the pin is deleting. A server found answering on its port is kept only when *AppServerStarts* says it was started in that folder; one left in a build its lane has left, or one nobody wrote down starting, is stopped and started again there.
+The server an app answers from, which whoever opens the app starts as an orphan process through OrphanStart, apart from the cdd server's process tree, so it keeps answering when its lane replaces that cdd server: the folder it runs in, the command that starts it (node on its script, through tsx for TypeScript), and the ports it tries in turn. Its folder is read from its lane's runtime record each time, so a server an install starts again after a pin runs in the new build, never in the one the pin is deleting. Each start, stop and restart holds its port (`AppServerStarts.held`) from the probe to the record of what it started, so two chats opening one app at once start one server. A server found answering on its port is kept unless *AppServerStarts* says it was started in another folder, such as a build its lane has left, or nobody wrote it down and its command line runs this app's own script; then it is stopped and started again there. Another program nobody wrote down is somebody else's, and is left running and logged.
 
 + AppServer(folder: Path, script: str, ports: tuple[int, ...])
 ------
@@ -48,11 +48,13 @@ The server an app answers from, which whoever opens the app starts as an orphan 
 
 Which folder each app server CDD started runs from, and the process it started, by the server's first port, kept in its lane's home (app-servers.json), so whoever opens an app next can tell a server running in the folder it would start it in from one left in a build its lane has since left, or one nobody recorded starting.
 
-+ AppServerStarts(file: JsonFile)
++ AppServerStarts(home: Path)
 ------
 ----
++ held(port: int): Iterator[None]
 + started(port: int, process: RunningProcess, folder: str): None
 + folder_of(port: int, process: RunningProcess): str | None
+---<<raises>>--> AppServerStartsUnreadable
 
 ## AppPackage
 
