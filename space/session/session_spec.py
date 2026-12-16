@@ -1,4 +1,5 @@
 """BDD development — a session opens each practice with its graph."""
+import gc
 import json
 import logging
 import os
@@ -25,6 +26,7 @@ from mamba import after, before, context, description, it
 from harness.graph.graph_reads import GraphReads
 from harness.installation.context_config import ContextConfig
 from harness.graph.render_stamps import RenderedBy
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.guidance import PracticeGuidance
 from harness.installation.data_class import data_of
 from harness.guidance_actions import GuidanceAction
@@ -53,6 +55,13 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 # The first practices a process makes read and parse their guidance for every later one; made once here, before any
 # example, so no example pays for that first read.
 PRACTICE_CATALOGUE.create_all()
+
+# What is loaded by now lives as long as the run, so it is settled out of the collector's reach once, as the cdd server
+# settles its heap after a build: each graph an example makes begins with a collection of what is new
+# (SettledHeap.paused), which otherwise walked every module and class loaded, some 150 000 objects, 20 to 80 ms in each
+# of 68 examples of this file, so whichever examples made a graph went over the unit budget in turn.
+gc.collect()
+SETTLED_HEAP.settle_held()
 
 
 _HANDOFF_WITH_STEPS = """# Handoff
@@ -1383,12 +1392,13 @@ with description("a practice"):
             with before.each:
                 (self.work / "order.py").write_text("class Order:\n    def place(self) -> None:\n        pass\n", encoding="utf-8")
 
-            # A session's graph opens by names (card baf9af6cecfc): another process reads a class's file when it is
-            # opened, not from a saved graph.
-            with it("should hold the class once another process first opens the session and opens the class's file"):
-                reopened = Sessions(self.repo).current().graph
-                reopened.reads.open_files([self.work / "order.py"])
-                practice = reopened.practices.held["clean_engineering"]
+            # A session's graph opens by names (card baf9af6cecfc): it reads a class's file when the file is opened,
+            # not from a saved graph. Another process opening the session first, which builds every practice again
+            # from the files, is in session_graph_heavy_spec.py.
+            with it("should hold the class once the class's file is opened"):
+                graph = self.session.graph
+                graph.reads.open_files([self.work / "order.py"])
+                practice = graph.practices.held["clean_engineering"]
                 expect([node.name for node in practice.reading.in_graph.nodes()]).to(contain("Order"))
 
         with context("with the practice default folders"):

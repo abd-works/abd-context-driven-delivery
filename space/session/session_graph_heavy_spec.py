@@ -11,7 +11,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be_below, equal, expect
+from expects import be_below, contain, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -43,6 +43,16 @@ def _session_with_every_practice_off():
     return session
 
 
+def _session_with_ticket_code():
+    """A session working in work/, whose kanban folder holds the ticket code, every practice on."""
+    repo = Path(SPEC_FOLDERS.made())
+    (repo / ".git").mkdir()
+    (repo / "work" / "kanban").mkdir(parents=True)
+    (repo / TICKET_FILE).write_text(TICKET_TEXT, encoding="utf-8")
+    Sessions(repo).switch("checkout-flow", repo / "work", create=True)
+    return repo
+
+
 with description("a session's graph, read for a chat's page"):
     with before.each:
         self.home = ExampleHome()
@@ -56,6 +66,19 @@ with description("a session's graph, read for a chat's page"):
 
         with it("should answer no tree for the files listed, since no practice reads them"):
             expect(self.session.graph_trees([TICKET_FILE], call=FROM_A_CHAT).trees).to(equal([]))
+
+    # A session's graph opens by names (card baf9af6cecfc): another process, opening the session first, builds every
+    # practice again from the files and reads a class's file when it is opened, not from a saved graph. Making a second
+    # Sessions over the same folder stands for that process; it takes about 100 ms, past the unit budget.
+    with context("with a class written in its workpath, that another process first opens"):
+        with before.each:
+            self.repo = _session_with_ticket_code()
+
+        with it("should hold the class once that process opens the class's file"):
+            reopened = Sessions(self.repo).current().graph
+            reopened.reads.open_files([self.repo / TICKET_FILE])
+            practice = reopened.practices.held["clean_engineering"]
+            expect([node.name for node in practice.reading.in_graph.nodes()]).to(contain("Ticket"))
 
 
 # Seed: a project of many code files, each of several classes with two operations, so the session's graph holds tens of
