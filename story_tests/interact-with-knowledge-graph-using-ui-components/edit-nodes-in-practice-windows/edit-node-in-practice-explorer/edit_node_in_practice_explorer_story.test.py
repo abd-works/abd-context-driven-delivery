@@ -20,6 +20,7 @@ from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from story_test import and_, background, but_, given, scenario, story, then, when
+import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue, whose steps the board reads
 
 # The Knowledge Graph app's edits are proven in node-graph-view.test.tsx: each entry calls its node's generated client,
 # whose route makes the node tool's call. The steps here make those calls as the app's server makes them, for the chat
@@ -31,6 +32,12 @@ FILL_CART = f"{EPIC}/fill-cart"
 CHECK_OUT = f"{EPIC}/check-out"
 SESSION_NAME = "shop"
 CHAT = "knowledge-graph-chat"
+# The toolsets the cdd server serves beside the Bookshop's: the session's, and the ticket's, whose board says which stage
+# a session's ticket stands in, the stage its guidance selection shows before anyone chooses one.
+SERVED_BESIDE = ("space.session.session:Session", "space.kanban.ticket:Ticket")
+# The stage chips pressed on the guidance panel, in order, each with whether it is pressed alone: Specification alone,
+# then Discovery beside it, so the panes show the story map's nodes and the scenarios' whatever stage the ticket is in.
+SHOWN_STAGES = (("specification", True), ("discovery", False))
 # The longest an edit and the tree read after it may take, as the scenario's Then sets it.
 SHOWN_WITHIN_SECONDS = 1.0
 # The languages the shop's story tests are written in, each a file of Add Book To Cart's story test.
@@ -51,7 +58,8 @@ class _ChatSentTo:
 
 class KnowledgeGraphPage:
     """The Bookshop served by the cdd server's toolsets, as the Knowledge Graph app's server reaches it, with its session
-    open, the story map active in markdown and drawio, and the story map read once, as a page shows it before an edit."""
+    open, the story map active in markdown and drawio, the Discovery and Specification stages shown, and the story map
+    read once, as a page shows it before an edit."""
 
     def __init__(self) -> None:
         self.root = ThrowawayProject().root
@@ -60,7 +68,7 @@ class KnowledgeGraphPage:
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8")
         server = ProjectToolsets(project=self.root)
-        server.start([ToolsetReference.parsed(text) for text in (*TOOLSETS, "space.session.session:Session")])
+        server.start([ToolsetReference.parsed(text) for text in (*TOOLSETS, *SERVED_BESIDE)])
         self._host = McpHost(server)
         self.chat = _ChatSentTo()
         self.refused = ""
@@ -70,6 +78,10 @@ class KnowledgeGraphPage:
         self.answered("sessions.switch", name=SESSION_NAME, create=True)
         for format in ("markdown", "drawio"):
             self.answered("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity="story_map", format=format, is_chosen=True)
+        # The panes show the story map's and the scenarios' stages, chosen on the guidance panel's stage chips: a session
+        # nobody chose stages for shows only the stage its ticket stands in, Discovery for the new shop, with no scenarios.
+        for stage, alone in SHOWN_STAGES:
+            self.answered("session.toggle_guidance", session=SESSION_NAME, part="stage", name=stage, alone=alone)
         self.story_editor()
         self.tree()
 
