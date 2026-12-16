@@ -623,6 +623,11 @@ class FilteredNode(NodeAnswer):
     @property
     @data_field
     def children(self) -> list[str]:
+        """The nodes under it; none on a practice's root that comes only to say which files are not checked or not read,
+        since listing them placed the practice's whole tree, and BDD's root alone listed its 1,397 specs, 111 KB of a
+        filter's answer (card a4f1ebb9cc14)."""
+        if self._unchecked or self._not_read:
+            return []
         return [child.node_id for child in self._node.children]
 
     @property

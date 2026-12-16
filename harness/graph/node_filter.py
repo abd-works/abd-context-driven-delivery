@@ -314,7 +314,11 @@ class Filter:
 
     def reaches(self, file: str) -> bool:
         """Whether a node of file, named as a viewer lists it, may be one this filter keeps, as its paths, or its formats
-        when it names no path, tell."""
+        when it names no path, tell; never a file other than those ``written_in`` names, when it names any, since reading
+        one of those gives every node written there: a filter by name and by graph-model.md read every unread file of the
+        repository whose text gave the name, for over 10 s (card a4f1ebb9cc14)."""
+        if self._written_in_files and self._posix(file) not in self._written_in_files:
+            return False
         return self.lists(file) if self.paths else not self.formats or self._of_chosen_format(file)
 
     def names_file(self, file: str) -> bool:
