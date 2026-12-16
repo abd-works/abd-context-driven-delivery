@@ -1,6 +1,6 @@
 """What one small batch of the rules not yet run costs, run as a catch-up after a restart runs
 them (``GraphReads.run_rules_batch_not_yet_run``), on a real-size project: a copy of this repository's files at HEAD, its graph opened
-by names with every file opened for the spec (``opened_whole``), then the node rules of 20 Stories nodes not yet run and run, round after round.
+by names with every file opened for the spec (``opened_whole``) and every rule standing as run, then the node rules of 20 Stories nodes not yet run and run, round after round.
 
 On 2026-12-13 every such batch on a copy of the main session's saved graph took 0.42 to 0.51 s, though the rules of its
 20 nodes took about 0.05 s in this process: each batch read the TDD supplement's and the CDD architecture pattern's
@@ -59,6 +59,10 @@ class _SmallBatchesOfTheRepository:
         self.graph.kept_in = kept
         opened_whole(self.graph, self.copy)
         self.held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
+        # Opened by names, no rule has run on what it read; running them all takes minutes. Every rule stands as run, as
+        # on the saved graph of a server whose catch-up finished, so each round's batch is the 20 nodes it adds alone.
+        for practice in self.graph.practices.opened.values():
+            RulesNotRun(practice.reading.in_graph.root).all_run()
 
     def _run_rounds(self) -> list[float]:
         """The seconds each timed round's batch took, each the node rules of FEWEST_BATCH_NODES Stories nodes."""
