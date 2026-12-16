@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from expects import be_none, equal, expect
+from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -22,7 +22,9 @@ _REPOSITORY = Path(__file__).resolve().parents[2]
 _CLASSES = 4
 
 # Another process that opens the graph saved in a folder the one way, by names, and opens every file, answering what
-# it built to do so and whether the graph it holds names the operation the last refresh read.
+# it built to do so, each step's kind and the files its refreshes read, why it did not hold the saved graph (none when it
+# did), and whether the graph it holds names the operation the last refresh read. A saved graph it cannot hold is opened
+# by names (a names step), and opening every file then reads them all.
 _OPENED_ELSEWHERE = r"""
 import json, sys
 from pathlib import Path
@@ -31,13 +33,18 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices
 folder = Path(sys.argv[1])
 graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
-steps = []
+steps, refreshed = [], []
 build = graph.build.run
-graph.build.run = lambda task, state=None: (steps.append(task.step.value), build(task, state))
+def counted(task, state=None):
+    steps.append(task.step.value)
+    if task.step.value == "refresh":
+        refreshed.extend(Path(path).name for path in graph.scope.named or [])
+    return build(task, state)
+graph.build.run = counted
 rebuilt = graph.load_json(folder)
 graph.reads.open_files(sorted(path for path in folder.rglob("*.py")))
 names = [node.name for node in graph.practices.named("clean_engineering").reading.in_graph.nodes()]
-print(json.dumps({"rebuilt": None if rebuilt is None else str(rebuilt), "steps": steps, "names": names}))
+print(json.dumps({"rebuilt": None if rebuilt is None else str(rebuilt), "steps": steps, "refreshed": sorted(refreshed), "names": names}))
 """
 
 # A process that opens a folder by names with every file opened, refreshes one file, and exits without asking for a
@@ -137,8 +144,9 @@ with description("a graph whose changes are written to its file once they stop")
         with it("should answer the call without writing the file"):
             expect(self.right_after).to(equal(self.written_at))
 
-        with it("should leave the file to another process, which reads only the changed file again, opening the saved graph"):
-            expect((self.opened["rebuilt"], "sold" in self.opened["names"])).to(equal((None, True)))
+        with it("should leave the file to another process, which opens the saved graph and reads only the changed file again"):
+            opened = self.opened
+            expect((opened["steps"], opened["refreshed"], opened["rebuilt"], "sold" in opened["names"])).to(equal((["refresh"], ["item_2.py"], None, True)))
 
     with context("refreshed by a process that exits without saving"):
 
@@ -149,5 +157,5 @@ with description("a graph whose changes are written to its file once they stop")
         with it("should have written the refresh as the process exited"):
             expect((self.opened["steps"], "sold_at_exit" in self.opened["names"])).to(equal(([], True)))
 
-        with it("should open the saved graph"):
-            expect(self.opened["rebuilt"]).to(be_none)
+        with it("should open the saved graph, opening no graph by names and saying no reason to drop it"):
+            expect(("names" in self.opened["steps"], self.opened["rebuilt"])).to(equal((False, None)))
