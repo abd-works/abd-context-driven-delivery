@@ -1,0 +1,3 @@
+# A relink outside a call waits in the change log
+
+From the review of card cc66f0fcb3bc (c48be11c2), level 5. On the cdd server every call is answered inside CALLS_BEING_ANSWERED (mcp_server.py:913), so a rename's relinks read a hand-changed holder file again and are made. Outside a call (only in specs or scripts), a UX map changed by hand makes the relink wait in the change log; a waiting edit puts nothing back (EditWaitsInChangeLog is exempt from FilesOfEdit's take-back), so the rename stays written and the screen's link names the old path until graph.synch. Suspected from the code, not run. Make a relink outside a call behave as inside one, or refuse the rename whole.
