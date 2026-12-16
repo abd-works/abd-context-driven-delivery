@@ -1,0 +1,3 @@
+# A filtered return_nodes carries every rule's text per node
+
+After card a4f1ebb9cc14 (dev lane at 4fcd6ff51, 2026-12-16 06:54): graph.return_nodes(filter name Graph, written_in graph-model.md) took about 18 s on the first call after a restart, since the saved graph had been written with no manifest and was read again by names once (a first read after a start). The next call (FixSendingView in guidance-panel-model.md) answered in a few seconds. Each answer is about 50 KB for one or two nodes, almost all of it the full text of every rule for each node (23 to 25 KB each). Consider answering rule slugs and violations only, with the text on request.
