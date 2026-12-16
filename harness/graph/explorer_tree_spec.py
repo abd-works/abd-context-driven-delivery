@@ -441,3 +441,34 @@ with description("a graph's explorer trees placed in the background, as the warm
 
         with it("should read the node's place once the tree is placed"):
             expect(len(self.children)).to(equal(_OPERATIONS_OF_A_CLASS))
+
+
+# The person, 2026-12-16: "violations should show on graph nodes and aggregate up".
+with description("an explorer entry totalling the violations of its node and every node under it"):
+    with before.all:
+        from harness.graph.explorer import ViolationTotals
+        from harness.graph.violation import FoundBy, FoundOn, Violation
+
+        graph = Graph()
+        part = graph.practices.named("clean_engineering").reading.in_graph
+        cart = part.add_file("OoadClass", "cart.py", "Cart")
+        graph.edges.link("owns", part.root, cart)
+        pay = part.add_file("Operation", "pay")
+        refund = part.add_file("Operation", "refund")
+        graph.edges.link("owns", cart, pay)
+        graph.edges.link("owns", cart, refund)
+        part.root.tree.rebuild()
+        broken = lambda node: Violation(FoundBy("keep-operations-small-focused", "clean_engineering", FoundOn(node.node_id)), "too long")  # noqa: E731
+        held = [broken(pay), broken(pay), broken(cart), Violation(FoundBy("source-parses", "clean_engineering"), "names no node")]
+        totals = ViolationTotals(graph.node, held)
+        self.branch = data_of(graph.explorer_branch(cart.node_id).totalled(totals))
+        self.root = data_of(graph.explorer_branch(part.root.node_id).totalled(totals))
+
+    with it("should give a node with violations its own count"):
+        expect({child["node"]["name"]: child["violation_total"] for child in self.branch["children"]}).to(equal({"pay": 2, "refund": 0}))
+
+    with it("should give a parent the total of its own violations and those of every node under it"):
+        expect(self.branch["violation_total"]).to(equal(3))
+
+    with it("should give a node whose children the answer leaves out the total of the nodes under it all the same"):
+        expect(self.root["violation_total"]).to(equal(3))

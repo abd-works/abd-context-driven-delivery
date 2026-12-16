@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Iterator
+from typing import TYPE_CHECKING, Callable, Iterable, Iterator
 
 from harness.graph.edge import Edge
 from harness.graph.fidelities_disagree import FidelitiesDisagree, FidelityWarning
@@ -76,6 +76,36 @@ class ExplorerTrees:
     def rebuilt_because(self) -> str:
         """Why the graph was opened again before the trees were kept; empty when it was not."""
         return "" if self._rebuilt is None else self._rebuilt.reason
+
+    def totalled(self, totals: ViolationTotals) -> ExplorerTrees:
+        """These trees with each entry's violation_total read from totals."""
+        for tree in self._trees:
+            tree.totalled(totals)
+        return self
+
+
+class ViolationTotals:
+    """How many violations each node holds with every node under it, read from the violations a graph holds: each
+    counts on the node it was found on and on every node above it, so a parent shows what its whole branch breaks (the
+    person, 2026-12-16: "violations should show on graph nodes and aggregate up"). A violation that names no node, or one
+    the graph no longer holds, counts nowhere."""
+
+    def __init__(self, node_of: Callable[[str], Node | None], violations: Iterable[Violation]) -> None:
+        self._totals: dict[str, int] = defaultdict(int)
+        for violation in violations:
+            self._count_up(node_of(violation.node_id) if violation.node_id else None)
+
+    def of(self, node_id: str) -> int:
+        """How many violations the node node_id and every node under it hold; 0 for a node that holds none."""
+        return self._totals.get(node_id, 0)
+
+    def _count_up(self, node: Node | None) -> None:
+        # A node already counted stops the climb, so a parent chain that loops counts each node once.
+        counted: set[str] = set()
+        while node is not None and node.node_id not in counted:
+            counted.add(node.node_id)
+            self._totals[node.node_id] += 1
+            node = node.parent
 
 
 class GraphSaved:
@@ -188,6 +218,7 @@ class ExplorerEntry(NodeAnswer):
         self._rules = list(rules or [])
         self._metrics = list(metrics or [])
         self._edge = edge
+        self._violation_total = 0
 
     @property
     @data_field
@@ -313,6 +344,20 @@ class ExplorerEntry(NodeAnswer):
     def placed_by(self, edge: Edge) -> ExplorerEntry:
         """This entry as the relationship edge puts it at its place."""
         return ExplorerEntry(self._node, self._children, self._children_left_out, self._label, self._rules, self._metrics, edge, warnings=self._warnings)
+
+    @property
+    @data_field
+    def violation_total(self) -> int:
+        """How many violations its node and every node under it hold in the graph, whether or not the entries below it
+        are in this answer, so a closed parent still shows what its branch breaks; 0 until the answer is totalled."""
+        return self._violation_total
+
+    def totalled(self, totals: ViolationTotals) -> ExplorerEntry:
+        """This entry, and every entry below it, with its violation_total read from totals."""
+        self._violation_total = totals.of(self._node.node_id)
+        for child in self._children:
+            child.totalled(totals)
+        return self
 
 
 def answered_rules(node: Node) -> GraphRulesCollection:

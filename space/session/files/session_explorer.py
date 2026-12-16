@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Callable
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
-from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource
+from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource, ViolationTotals
 from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.mcp.mcp_annotations import long_call, mcp
 from space.session.files.file_range import Range
@@ -33,6 +33,7 @@ class SessionExplorer:
     graph: Graph
     work_root: Path
     session_graph: SessionGraph
+    own_practices: dict
     file: Callable[[str], SessionFile]
 
     @long_call
@@ -47,7 +48,7 @@ class SessionExplorer:
         named = self.paths.paths_named(paths)
         rebuilt = self.session_graph.current(call, named)
         waiting = set(self.graph.reads.waiting_among(named))
-        return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, named) if file in waiting])
+        return ExplorerTrees(self.graph.explorer_trees(viewed), rebuilt, [path for path, file in zip(paths, named) if file in waiting]).totalled(self._violation_totals())
 
     @mcp
     @agent_tool
@@ -58,7 +59,8 @@ class SessionExplorer:
         if viewed is None:
             return None
         self.session_graph.current(None, self.paths.paths_named(paths))
-        return self.graph.explorer_branch(node_id, viewed)
+        branch = self.graph.explorer_branch(node_id, viewed)
+        return None if branch is None else branch.totalled(self._violation_totals())
 
     @mcp
     @agent_tool
@@ -100,3 +102,10 @@ class SessionExplorer:
         if not file:
             return self.graph.source_members()
         return [member for path in self.paths.paths_named(self.paths.in_project([file])) for member in self.graph.members_reached_from(path)]
+
+    def _violation_totals(self) -> ViolationTotals:
+        # Each entry's count of the violations on its node and every node under it, from the violations the live graph
+        # holds on every practice of the session, as the panel's counts read them (the person, 2026-12-16: "violations
+        # should show on graph nodes and aggregate up"). It makes no graph and reads no file.
+        held = [violation for practice in self.own_practices for violation in self.session_graph.violations_held(practice)]
+        return ViolationTotals(self.graph.node, held)

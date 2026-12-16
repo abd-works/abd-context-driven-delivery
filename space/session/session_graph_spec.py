@@ -142,6 +142,18 @@ def _opened_down_to(session, entries: list, paths: list[str]) -> list:
     return opened
 
 
+def _entry_named(session, entries: list, paths: list[str], name: str):
+    """The first entry called name in entries or below them, each branch opened through the session as a person opens it."""
+    for entry in entries:
+        if entry.node.name == name:
+            return entry
+        branch = session.graph_branch(entry.node.node_id, paths) if entry.children_left_out or not entry.children else entry
+        found = _entry_named(session, [child for child in (branch.children if branch else []) if isinstance(child, ExplorerEntry)], paths, name)
+        if found is not None:
+            return found
+    return None
+
+
 def _flattened(opened: list) -> list[str]:
     return [name for name, below in opened for name in [name, *_flattened(below)]]
 
@@ -233,6 +245,30 @@ with description("a session's graph"):
 
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
+
+    # The person, 2026-12-16: "violations should show on graph nodes and aggregate up".
+    with context("asked for the trees of both code files while the live graph holds a violation on the class Ticket"):
+        with before.all:
+            def totals(session):
+                from harness.graph.violation import FoundBy, FoundOn, Violation
+
+                paths = [TICKET_FILE, BOARD_FILE]
+                ticket = _entry_named(session, session.graph_trees(paths).trees, paths, "Ticket")
+                held = [Violation(FoundBy("keep-operations-small-focused", "clean_engineering", FoundOn(ticket.node.node_id)), "too long")]
+                with patch.object(type(session.session_graph), "violations_held", lambda graph, practice: held if practice == "clean_engineering" else []):
+                    trees = session.graph_trees(paths).trees
+                    branch = session.graph_branch(ticket.node.node_id, paths)
+                from harness.installation.data_class import data_of
+
+                return {data_of(tree)["node"]["practice"]: tree.violation_total for tree in trees}, branch.violation_total
+
+            self.root_totals, self.ticket_total = _read_once(totals)
+
+        with it("should give the class Ticket the violation found on it"):
+            expect(self.ticket_total).to(equal(1))
+
+        with it("should give the Clean Engineering tree the total of every node under it"):
+            expect(self.root_totals["clean_engineering"]).to(equal(1))
 
     with context("asked for the trees of both code files while only Discovery is chosen"):
         with before.all:
