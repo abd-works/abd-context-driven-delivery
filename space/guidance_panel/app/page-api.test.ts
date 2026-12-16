@@ -68,6 +68,27 @@ describe('A call to an app server that does not answer', () => {
     });
   });
 
+  // Only the progress read was sent again, so a graph read such as the inventory, whose server had stopped, was told it
+  // may or may not have run (review of card eb57a32533bf).
+  describe('with another read the page sends, sent again once and still unanswered', () => {
+    it('should send it again once', async () => {
+      let sends = 0;
+      vi.stubGlobal('fetch', () => { sends += 1; return Promise.reject(new TypeError('Failed to fetch')); });
+      await new PageApi('').post('/graph/inventory').catch(() => null);
+      expect(sends).toBe(2);
+    });
+
+    it('should say the server is not running', async () => {
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(new PageApi('').post('/graph/inventory')).rejects.toThrow(/did not answer \/graph\/inventory: it is not running/);
+    });
+
+    it('should know a read by its route, whatever session its path names', async () => {
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(new PageApi('').post('/session/graph-fixes/graph-trees')).rejects.toThrow(/it is not running/);
+    });
+  });
+
   describe('with an edit that got no answer', () => {
     it('should say the edit may or may not have run, and to check before sending it again', async () => {
       vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));

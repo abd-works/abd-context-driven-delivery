@@ -46,8 +46,65 @@ class CallUnanswered extends PageCallFailure {
 // Every call the page and its panes make to their server. The page shows a failure where the operation that met it was
 // started, so a failed call throws its diagnosis instead of answering null.
 // Every call names the project the page is open on, a checkout, so it works in the session open there.
-// The reads the page sends often enough to meet a closing idle connection, and safe to send again.
-const RESENT_READS = new Set(['/cdd/progress']);
+// The routes of the reads the page sends, which change nothing, so each is safe to send again: one that got no answer is
+// sent once more, as a browser does for a GET, and a second silence means the server is not running. A route's :name
+// stands for one part of the path, such as the session's name. Every other call may change something, so one with no
+// answer is never sent again. The generated routes carry no mark of which are reads, so they are listed here.
+const READ_ROUTES = [
+  '/cdd/progress',
+  '/page-files',
+  '/graph/correction-prompt',
+  '/graph/editable-facts',
+  '/graph/explorer-branch',
+  '/graph/explorer-trees',
+  '/graph/filter-choices',
+  '/graph/inventory',
+  '/graph/load-practice-roots',
+  '/graph/overlay-of',
+  '/graph/practice-names',
+  '/graph/return-nodes',
+  '/graph/source',
+  '/pane-layout/show',
+  '/windows/since',
+  '/sessions/current',
+  '/sessions/show',
+  '/session/:session/all-files',
+  '/session/:session/area-nodes',
+  '/session/:session/areas',
+  '/session/:session/file',
+  '/session/:session/file-nodes',
+  '/session/:session/graph-branch',
+  '/session/:session/graph-filter',
+  '/session/:session/graph-filter-choices',
+  '/session/:session/graph-fix-prompt',
+  '/session/:session/graph-members',
+  '/session/:session/graph-node-ranges',
+  '/session/:session/graph-trees',
+  '/session/:session/guidance-selection',
+  '/session/:session/guidance-selection-after',
+  '/session/:session/hand-edit-refusal',
+  '/session/:session/list-cdrs',
+  '/session/:session/matching-nodes',
+  '/session/:session/read-file',
+  '/session/:session/read-loop',
+  '/session/:session/show',
+  '/file-comments/:session/about',
+  '/file-comments/:session/on',
+  '/file-comments/:session/show',
+  '/format-alignment/:session/diagnose-alignment',
+  '/fidelity-progress/:ticket/:fidelity/files',
+  '/fidelity-progress/:ticket/:fidelity/help',
+  '/fidelity-progress/:ticket/:fidelity/report',
+  '/ticket/:ticket/fidelity-files',
+  '/ticket/:ticket/files-under-workpath',
+  '/ticket/:ticket/violations-of',
+  '/ticket/:ticket/overlay-choices',
+  '/failure/describe',
+  '/failure-fix/of',
+  '/fix-sending/show',
+];
+const READS = READ_ROUTES.map((route) => new RegExp(`^${route.replace(/:[^/]+/g, '[^/]+')}$`));
+const isRead = (path: string): boolean => READS.some((read) => read.test(path));
 
 export class PageApi implements CddApi {
   private openProject: string;
@@ -100,7 +157,7 @@ export class PageApi implements CddApi {
       return await send();
     } catch (unanswered) {
       if (!(unanswered instanceof TypeError)) throw unanswered;
-      if (!RESENT_READS.has(path)) throw new CallUnanswered(this.app, path, unanswered);
+      if (!isRead(path)) throw new CallUnanswered(this.app, path, unanswered);
       return send().catch((again: unknown) => {
         throw again instanceof TypeError ? new ServerNotRunning(this.app, path, again) : again;
       });
