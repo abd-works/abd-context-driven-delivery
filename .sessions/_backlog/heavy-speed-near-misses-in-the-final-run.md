@@ -1,0 +1,3 @@
+# Heavy speed near misses in the final run
+
+Final run of card 936101e89270 at 29a502967, each measured twice (busy and quiet machine), within 50% of its target: 250-node batch edit 3.20 s against 3 s and 6.66 s against 5 s (keep-node-edit-in-change-log server_heavy_spec); class rename behind its drawing 1.49 s and 1.20 s against 1 s (class_edit_behind_drawing); story map change line 173 KB against 150 KB and story rename 0.367 s against 0.35 s (story_map_budgets); the server's slowest answer while several chats refresh or validate 2.59 s and 2.25 s against 2 s (graph_build). Also first-after-a-start: a method body changed by hand, first refresh after a start, over 0.3 s (code_edit_budgets), and the first check after a start 13.4 s against 5 s (check_one_file).
