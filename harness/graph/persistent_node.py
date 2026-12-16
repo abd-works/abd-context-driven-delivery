@@ -42,6 +42,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd
 from harness.graph.node_move import NodeMove
 from harness.graph.node_rename import NodeRename
+from harness.graph.writes_put_off import WRITES_PUT_OFF
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
@@ -133,14 +134,21 @@ def _with_links_led_on(links: LinksToMoved, move: Callable[[], Answer]) -> Answe
     """What move, a rename, a move or a removal, answers, once every link that reaches a node whose path it changes, or
     a node under it, from a node it leaves where it is, is led to its new path, each by its holder's own relink edit
     (links, *LinksToMoved*). The links and the move are one edit: when the move or a relink fails, every file is put
-    back as it was (*FilesOfEdit*)."""
+    back as it was (*FilesOfEdit*); each is made in its own format first, and every other format writes them in order
+    once the last is made (*WritesPutOff*), since a file holding the node and a link to it names a path no node is
+    at until then. The call is answered with the node moved, not the last holder relinked."""
     held = links.held
     if not held:
         return move()
     graph = links.graph
-    with FilesOfEdit(graph).or_taken_back(), graph.changes.appended_here() as appended:
+    with FilesOfEdit(graph).or_taken_back(), graph.changes.appended_here() as appended, WRITES_PUT_OFF.held():
         answer = move()
+        call = CALLS_BEING_ANSWERED.current
+        edited = call.edited if call is not None else None
         links.led_on(held, appended[0])
+        if call is not None:
+            # Each relink notes its holder as the node its call edited; the call edited the node moved.
+            call.edited = edited
         return answer
 
 
@@ -935,6 +943,17 @@ class PersistentNode(ModelNode):
         lines = written.span_lines_read(self.persisted_on.file_texts, place)
         return written.span_read(lines.text, self._formats_writing(format).adapter_class(format)) if lines is not None else None
 
+    def writes_link_to(self, relation: str, path: str) -> bool:
+        """Whether its own lines write a link of relation to the node at path now, as its format's adapter reads them
+        (``read_in``): a link the knowledge graph joins from the words its file writes (*JoinedLinks*) leads, on the
+        graph, to the new path of a node renamed or moved, while the file still names the old one until its holder
+        writes it again (*LinksToMoved*)."""
+        read = self.read_in(self.lines_format)
+        if read is None:
+            return False
+        links = self.link_fields[relation]
+        return any(links.path_of(self, link) == path for link in links.written_in(read))
+
     def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines | None:
         """This node's own span in its format's file, at place, else the lines it is read from, as this format's kind
         of node spans it; none for a kind no format renders one node of."""
@@ -1592,11 +1611,20 @@ class PersistentNode(ModelNode):
                 # A node of a model shown keeps the path it was shown at through its rename or move, which the change gives.
                 path = edited.change_path
                 edited._path_answered = logged.path_after(path) or path if path == logged.node_path else path
-                self._written_before_the_answer(logged, call)
+                WRITES_PUT_OFF.made(lambda: self._written_before_the_answer(logged, call))
                 WRITES_AFTER_ANSWER.of(log).add(lambda: self._drawn_unchanging(logged, call))
-            else:
+            elif replaying:
                 self._written_in_other_formats(logged)
+            else:
+                WRITES_PUT_OFF.made(lambda: self._written_in_other_formats_unchanging(logged))
             return answer
+
+    def _written_in_other_formats_unchanging(self, change: NodeChange) -> None:
+        """Write change in each other format (``_written_in_other_formats``) while no other edit is made and no read of
+        files changes the graph, as ``persist`` writes it: a write put off until a rename's relinks are made
+        (*WritesPutOff*) is made after persist has let go of both."""
+        with self.persisted_on.reads.unchanging([self.practice_key]), self.persisted_on.changes.making():
+            self._written_in_other_formats(change)
 
     # The node of the graph its add took in (``_taken_in``); none until it adds one.
     _added: Node | None = None

@@ -3,7 +3,6 @@ through the adapter before and after the edit, then each part of the page drawn 
 markup, the explorer tree and the transitions, drawn again where the edit changed it; only the lines the edit changed
 written, and the knowledge graph holding what a fresh read of the page holds."""
 
-import inspect
 from pathlib import Path
 from unittest.mock import patch
 
@@ -80,7 +79,7 @@ with description("a node of a UX map edited in a mockup's HTML page"):
     with context("a screen renamed"):
         with before.all:
             self.page = _EditedPage()
-            inspect.unwrap(Screen.rename)(self.page.node("Screen", "Cart"), "Basket")
+            Screen.rename(self.page.node("Screen", "Cart"), "Basket")
 
         with it("should carry the new name in the page's map"):
             expect([screen.name for screen in self.page.read_back.screens]).to(equal(["Catalog", "Basket", "Cart - Saved"]))

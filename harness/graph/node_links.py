@@ -388,7 +388,7 @@ class LinkEdit:
         if self._relation not in self._node.link_fields or put_in_by_another:
             raise RelationNotEditable(self._node, self._relation)
         named = self._links.held_named(self._node, self._taken_out) if self._taken_out else []
-        if self._taken_out and not named:
+        if self._taken_out and not named and not self._led_with_its_node():
             raise LinkNotHeld(self._node, self._relation, self._taken_out)
         if len(named) > 1 and self._links.are_told_by_words:
             raise SeveralLinksHeld(self._node, self._relation, self._taken_out, named)
@@ -401,6 +401,12 @@ class LinkEdit:
         if why:
             raise LinkNotWritable(self._node, self._relation, self._put_in.written, why)
         return self
+
+    def _led_with_its_node(self) -> bool:
+        """Whether the link taken out is one the knowledge graph joins from the words of the node's file
+        (*JoinedLinks*), which a rename or a move of the node it reaches is leading to its new path (*LinksToMoved*):
+        the graph already leads it to the path put in, with its node, while the file still names the old one."""
+        return LEADING_LINKS_TO_MOVED.is_editing and bool(self._put_in.path) and bool(self._links.held_named(self._node, self._put_in.written))
 
     def _refused_of_type(self) -> str:
         """Why no node of the node's type holds a link of the relation, though its kind edits those of another type of

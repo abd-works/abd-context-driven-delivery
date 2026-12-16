@@ -47,12 +47,25 @@ class MovedLink(NamedTuple):
         standing = self.reaching.standing
         if standing is None:
             return
+        led = LinkText(self.written).led_to(now, self.names, names_at(self.reaching.target, now))
+        holder = self._left_behind(standing, now, led, lambda: self.reaching.holder_loaded(call, graph))
+        if holder is not None:
+            holder.relink(relation=self.reaching.relation, old=self.written, new=led)
+
+    def _left_behind(self, standing: PersistentNode, now: str, led: str, loaded: Callable[[], PersistentNode]) -> PersistentNode | None:
+        """Whether standing, the holder, still writes the link to the old path once the edit is made: as it held it, and
+        not to now, or, for a link the graph joins from the words of its file (*JoinedLinks*), which the graph leads to
+        now with its node, in the words its own lines write (``writes_link_to``). A link the edit wrote itself, such as
+        a class's name in another class's declaration, is left behind by neither. Answers the holder loaded (loaded) when
+        it is, else none."""
         links = standing.link_fields[self.reaching.relation]
         held = links.held_named(standing, self.written)
-        if not held or all(links.path_of(standing, link) == now for link in held):
-            return
-        led = LinkText(self.written).led_to(now, self.names, names_at(self.reaching.target, now))
-        self.reaching.holder_loaded(call, graph).relink(relation=self.reaching.relation, old=self.written, new=led)
+        if held:
+            return loaded() if not all(links.path_of(standing, link) == now for link in held) else None
+        if not links.held_named(standing, led):
+            return None
+        holder = loaded()
+        return holder if holder.writes_link_to(self.reaching.relation, self.path) else None
 
 
 class LinksToMoved(LinksReaching):
