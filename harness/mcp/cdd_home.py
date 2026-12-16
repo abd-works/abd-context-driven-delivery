@@ -332,3 +332,30 @@ class CddHome:
 
     def _runtime(self) -> dict[str, str]:
         return {str(key): str(value) for key, value in self._runtime_file.read().items()}
+
+    @property
+    def served_code_version(self) -> tuple[int, ...]:
+        """What changes whenever the code this lane's server runs may have changed, taken from two file times and sizes
+        without reading either file: a pin rewrites the runtime record, and every server started writes its state file.
+        A file not there counts as nothing written."""
+        return (*_written(self.runtime_record), *_written(self.state_path))
+
+    def runs_same_code_as(self, other: CddHome) -> bool:
+        """Whether other's server runs the code this home's does: the same commit pinned, or the same checkout served as
+        it stands on disk. A home with no code installed runs nothing, which is what a home with none also runs."""
+        if not self.is_installed or not other.is_installed:
+            return self.is_installed == other.is_installed
+        if self.mode != other.mode:
+            return False
+        if self.mode == self.PINNED:
+            return self.served_commit == other.served_commit
+        return self.source.resolve() == other.source.resolve()
+
+
+def _written(file: Path) -> tuple[int, int]:
+    """When file was last written and its size, as a stat answers; zeros for a file not there."""
+    try:
+        stat = file.stat()
+    except FileNotFoundError:
+        return (0, 0)
+    return (stat.st_mtime_ns, stat.st_size)

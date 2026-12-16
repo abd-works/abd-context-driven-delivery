@@ -24,7 +24,7 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import LaneConnectionReset, LaneReply, McpAddress
 from harness.mcp.mcp_server import ToolNotEnrolled
-from harness.mcp.server_lanes import LaneCallFailed, LaneRestarted, ServerLane, ServerLanes
+from harness.mcp.server_lanes import LackingAnswers, LaneCallFailed, LaneRestarted, ServerLane, ServerLanes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DEV_PORT = 47901
@@ -234,6 +234,26 @@ with description("a call naming what the code its lane's server runs does not ha
 
     with it("should say what to do: reload the caller, or restart the lane on the caller's code"):
         expect(str(self.lacking)).to(contain("Reload the page or the chat", "cdd.restart"))
+
+    with it("should be told first"):
+        expect(self.lacking.first_told).to(equal(True))
+
+    with context("met again while neither lane's code changed"):
+        with it("should not be told first"):
+            expect(self.lanes.code_lacking(self.stable, ToolNotEnrolled("fix-sending.tell_failure")).first_told).to(equal(False))
+
+    # The record of failures told grew with every new wording for the server's whole life.
+    with context("once more failures than are kept were told after it"):
+        with before.each:
+            self.answers = LackingAnswers(kept=2)
+            for tool in ("fix-sending.tell_failure", "fix-sending.show", "fix-sending.send"):
+                self.answers.answer(ToolNotEnrolled(tool), self.lanes.stable, self.lanes.dev)
+
+        with it("should be told first again"):
+            expect(self.answers.answer(ToolNotEnrolled("fix-sending.tell_failure"), self.lanes.stable, self.lanes.dev).first_told).to(equal(True))
+
+        with it("should keep the later ones told"):
+            expect(self.answers.answer(ToolNotEnrolled("fix-sending.send"), self.lanes.stable, self.lanes.dev).first_told).to(equal(False))
 
     with context("whose lane serves a checkout as it stands on disk"):
         with before.each:

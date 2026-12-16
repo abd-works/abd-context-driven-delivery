@@ -1,33 +1,50 @@
+<?xml version='1.0' encoding='utf-8'?>
 <mxfile host="CleanEngineering.diagram.drawio">
   <diagram name="CleanEngineering Model" id="CleanEngineering-model">
     <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3030" pageHeight="4416" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="harness-mcp--mcphost" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;McpHost&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ checkout_toolsets: ProjectToolsets&lt;br/&gt;+ projects: list[Path]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ McpHost(checkout_toolsets: ProjectToolsets, lanes: ServerLanes | None, home: CddHome | None)&lt;br/&gt;+ dispatch(name: str, arguments: dict[str, object] | None, project: Path | None): object&lt;br/&gt;+ answer(call: ToolCall): object&lt;br/&gt;+ answer_for_chat(call: ToolCall, reporter: Callable[[str], None] | None): object&lt;br/&gt;+ tools_listed_for(project: Path | None): list[dict[str, Any]]&lt;br/&gt;+ call_sent(arguments: dict[str, object] | None, project: Path | None, request: ToolRequest): ToolCall&lt;br/&gt;+ tool_request(tool: str): ToolRequest&lt;br/&gt;+ restart(): dict[str, Any]&lt;br/&gt;+ diagnose(): dict[str, Any]&lt;br/&gt;+ from_repo(repo: Path | str, lanes: ServerLanes | None, home: CddHome | None): McpHost&lt;br/&gt;+ from_refs(toolset_refs: tuple[str, ...], repo: str | None, project: str | None, lanes: ServerLanes | None, home: CddHome | None): McpHost&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="1130" y="880" width="800" height="254" as="geometry" />
-        </mxCell>
-        <mxCell id="harness-mcp--chatprotocol" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ChatProtocol&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ host: McpHost&lt;br/&gt;+ protocol: Any&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ChatProtocol(host: McpHost)&lt;br/&gt;+ content_blocks(answer: SentValue): list[TextContent]&lt;br/&gt;+ cut_off_running_calls(): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="80" y="3888" width="320" height="126" as="geometry" />
-        </mxCell>
-        <mxCell id="harness-mcp--httpendpoints" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;HttpEndpoints&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ host: McpHost&lt;br/&gt;+ chat_protocol: ChatProtocol&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ HttpEndpoints(host: McpHost)&lt;br/&gt;+ serve(daemon: McpDaemon, listener: socket.socket): None&lt;br/&gt;+ app(port: int): Any&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="60" y="3618" width="340" height="126" as="geometry" />
-        </mxCell>
-        <mxCell id="harness-mcp--chatrequest" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ChatRequest&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; process: ClaudeChatProcess | None&lt;br/&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; chat: ChatPointer | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ChatRequest(headers: Mapping[str, str], client_port: int | None, claude_settings: Path)&lt;br/&gt;+ project_for(tool: str): Path | None&lt;br/&gt;+ tool_request(tool: str, host: McpHost): ToolRequest&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="1940" y="2226" width="520" height="126" as="geometry" />
-        </mxCell>
-        <mxCell id="harness-mcp--projecttoolsets" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ProjectToolsets&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ repo: Path | None&lt;br/&gt;+ project: Path | None&lt;br/&gt;+ started: bool&lt;br/&gt;+ tools: dict[str, AgentTool]&lt;br/&gt;+ prompts: dict[str, AgentTool]&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; skipped: SkippedTools&lt;br/&gt;+ guidelines_changed: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ProjectToolsets(repo: str | Path | None, project: str | Path | None)&lt;br/&gt;+ enroll(tool: AgentTool): None&lt;br/&gt;+ start(toolsets: Iterable[ToolsetReference]): None&lt;br/&gt;+ for_project(project: Path): ProjectToolsets&lt;br/&gt;+ resolve_call_name(name: str): str&lt;br/&gt;+ enrolled(name: str): AgentTool | None&lt;br/&gt;+ call_seconds(name: str): float&lt;br/&gt;+ invoke(mcp_name: str, arguments: dict[str, object] | None): object&lt;br/&gt;+ answer(mcp_name: str, call: ToolCall): object&lt;br/&gt;+ of_repo(repo: Path | str): ProjectToolsets&lt;br/&gt;+ of_refs(toolset_refs: tuple[str, ...], repo: str | None, project: str | None): ProjectToolsets&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="1100" y="2226" width="560" height="334" as="geometry" />
-        </mxCell>
-        <mxCell id="harness-mcp--mcpinstallation" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;McpInstallation&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ destination: Mcp&lt;br/&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; served: ServedCheckout&lt;br/&gt;+ lanes: ServerLanes&lt;br/&gt;+ daemon: McpDaemon&lt;br/&gt;+ server: McpChannelServer&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; cdd_entry: CddEntry&lt;br/&gt;+ mcp_operations: list[AgentTool]&lt;br/&gt;+ toolsets: tuple[type, ...]&lt;br/&gt;+ published: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ McpInstallation(target: InstallTarget, record: InstallRecord, served: ServedCheckout)&lt;br/&gt;+ create(target: InstallTarget, record: InstallRecord, repository: RepositoryToolsets | None): McpInstallation&lt;br/&gt;+ write(tool: AgentTool): None&lt;br/&gt;+ write_once_recorded(): None&lt;br/&gt;+ status(): list[str]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="1050" y="310" width="640" height="270" as="geometry" />
-        </mxCell>
-        <mxCell id="harness-mcp--mcpchannelserver" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;McpChannelServer&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; served: ServedCheckout&lt;br/&gt;+ runs_this_process: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ McpChannelServer(served: ServedCheckout, lanes: ServerLanes, claude_plugins: ClaudePlugins | None)&lt;br/&gt;+ stand_up(): StandUp&lt;br/&gt;+ ensure_running(): list[str]&lt;br/&gt;+ install_plugins(): list[str]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="700" y="2676" width="580" height="142" as="geometry" />
-        </mxCell>
-        <mxCell id="harness-mcp--cddhome" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;CddHome&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path&lt;br/&gt;+ state_path: Path&lt;br/&gt;+ log_path: Path&lt;br/&gt;+ connect_script: Path&lt;br/&gt;+ runtime_record: Path&lt;br/&gt;+ pinned_checkout: Path&lt;br/&gt;+ is_installed: bool&lt;br/&gt;+ is_dev_lane: bool&lt;br/&gt;+ source: Path&lt;br/&gt;+ mode: str&lt;br/&gt;+ served_branch: str&lt;br/&gt;+ served_worktree: Path | None&lt;br/&gt;+ interpreter: PythonInterpreter&lt;br/&gt;+ front_door_environment: dict[str, str]&lt;br/&gt;+ server_environment: dict[str, str]&lt;br/&gt;+ marketplace: ClaudeMarketplace&lt;br/&gt;+ heartbeats: LaneHeartbeats&lt;br/&gt;+ lane_homes: tuple[CddHome, CddHome]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ CddHome(folder: Path | str | None)&lt;br/&gt;+ is_pinned_to(checkout: Path | str): bool&lt;br/&gt;+ unused_builds(): list[Path]&lt;br/&gt;+ remove_unused_builds(): list[RemovedFolder]&lt;br/&gt;+ remove_ended_heartbeats(): int&lt;br/&gt;+ return_to_main_when_feature_gone(): str&lt;br/&gt;+ install(checkout: Path | str, connect_script: Path | str): None&lt;br/&gt;+ pin(checkout: Path | str): str&lt;br/&gt;+ serve_current(checkout: Path | str): None&lt;br/&gt;+ serve_from(checkout: Path | str): None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="2450" y="880" width="380" height="494" as="geometry" />
-        </mxCell>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;McpHost&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ checkout_toolsets: ProjectToolsets&lt;br/&gt;+ projects: list[Path]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ McpHost(checkout_toolsets: ProjectToolsets, lanes: ServerLanes | None = None, home: CddHome | None = None)&lt;br/&gt;+ dispatch(name: str, arguments: dict[str, object] | None = None, project: Path | None = None): object&lt;br/&gt;+ answer(call: ToolCall): object&lt;br/&gt;+ answer_for_chat(call: ToolCall, reporter: Callable[[str], None] | None): object&lt;br/&gt;+ tools_listed_for(project: Path | None): list[dict[str, Any]]&lt;br/&gt;+ call_sent(arguments: dict[str, object] | None, project: Path | None, request: ToolRequest): ToolCall&lt;br/&gt;+ tool_request(tool: str): ToolRequest&lt;br/&gt;+ restart(): dict[str, Any]&lt;br/&gt;+ diagnose(): dict[str, Any]&lt;br/&gt;+ from_repo(repo: Path | str, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost&lt;br/&gt;+ from_refs(toolset_refs: tuple[str, ...], repo: str | None = None, project: str | None = None, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#mcphost" id="harness-mcp--mcphost">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+            <mxGeometry x="1130" y="880" width="940" height="254" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ChatProtocol&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ host: McpHost&lt;br/&gt;+ protocol: Any&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ChatProtocol(host: McpHost)&lt;br/&gt;+ content_blocks(answer: SentValue): list[TextContent]&lt;br/&gt;+ cut_off_running_calls(): None&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#chatprotocol" id="harness-mcp--chatprotocol">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+            <mxGeometry x="80" y="3888" width="320" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;HttpEndpoints&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ host: McpHost&lt;br/&gt;+ chat_protocol: ChatProtocol&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ HttpEndpoints(host: McpHost)&lt;br/&gt;+ serve(daemon: McpDaemon, listener: socket.socket): None&lt;br/&gt;+ app(port: int): Any&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#httpendpoints" id="harness-mcp--httpendpoints">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+            <mxGeometry x="60" y="3618" width="340" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ChatRequest&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; process: ClaudeChatProcess | None&lt;br/&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; chat: ChatPointer | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ChatRequest(headers: Mapping[str, str], client_port: int | None, claude_settings: Path)&lt;br/&gt;+ project_for(tool: str): Path | None&lt;br/&gt;+ tool_request(tool: str, host: McpHost): ToolRequest&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#chatrequest" id="harness-mcp--chatrequest">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+            <mxGeometry x="1940" y="2226" width="520" height="126" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ProjectToolsets&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ repo: Path | None&lt;br/&gt;+ project: Path | None&lt;br/&gt;+ started: bool&lt;br/&gt;+ tools: dict[str, AgentTool]&lt;br/&gt;+ prompts: dict[str, AgentTool]&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; skipped: SkippedTools&lt;br/&gt;+ guidelines_changed: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ProjectToolsets(repo: str | Path | None = None, project: str | Path | None = None)&lt;br/&gt;+ enroll(tool: AgentTool): None&lt;br/&gt;+ start(toolsets: Iterable[ToolsetReference]): None&lt;br/&gt;+ for_project(project: Path): ProjectToolsets&lt;br/&gt;+ resolve_call_name(name: str): str&lt;br/&gt;+ enrolled(name: str): AgentTool | None&lt;br/&gt;+ call_seconds(name: str): float&lt;br/&gt;+ invoke(mcp_name: str, arguments: dict[str, object] | None = None): object&lt;br/&gt;+ answer(mcp_name: str, call: ToolCall): object&lt;br/&gt;+ of_repo(repo: Path | str): ProjectToolsets&lt;br/&gt;+ of_refs(toolset_refs: tuple[str, ...], repo: str | None = None, project: str | None = None): ProjectToolsets&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#projecttoolsets" id="harness-mcp--projecttoolsets">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+            <mxGeometry x="1100" y="2226" width="640" height="334" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;McpInstallation&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ destination: Mcp&lt;br/&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; served: ServedCheckout&lt;br/&gt;+ lanes: ServerLanes&lt;br/&gt;+ daemon: McpDaemon&lt;br/&gt;+ server: McpChannelServer&lt;br/&gt;+ &amp;lt;&amp;lt; composition &amp;gt;&amp;gt; cdd_entry: CddEntry&lt;br/&gt;+ mcp_operations: list[AgentTool]&lt;br/&gt;+ toolsets: tuple[type, ...]&lt;br/&gt;+ published: list[str]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ McpInstallation(target: InstallTarget, record: InstallRecord, served: ServedCheckout)&lt;br/&gt;+ create(target: InstallTarget, record: InstallRecord, repository: RepositoryToolsets | None = None): McpInstallation&lt;br/&gt;+ write(tool: AgentTool): None&lt;br/&gt;+ write_once_recorded(): None&lt;br/&gt;+ status(): list[str]&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#mcpinstallation--registeredchannel" id="harness-mcp--mcpinstallation">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+            <mxGeometry x="1050" y="310" width="680" height="270" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;McpChannelServer&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ &amp;lt;&amp;lt; association &amp;gt;&amp;gt; served: ServedCheckout&lt;br/&gt;+ runs_this_process: bool&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ McpChannelServer(served: ServedCheckout, lanes: ServerLanes, claude_plugins: ClaudePlugins | None)&lt;br/&gt;+ stand_up(): StandUp&lt;br/&gt;+ ensure_running(): list[str]&lt;br/&gt;+ install_plugins(): list[str]&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#mcpchannelserver--channelserver" id="harness-mcp--mcpchannelserver">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+            <mxGeometry x="700" y="2676" width="580" height="142" as="geometry" />
+          </mxCell>
+        </UserObject>
+        <UserObject label="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;CddHome&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path&lt;br/&gt;+ state_path: Path&lt;br/&gt;+ log_path: Path&lt;br/&gt;+ connect_script: Path&lt;br/&gt;+ runtime_record: Path&lt;br/&gt;+ pinned_checkout: Path&lt;br/&gt;+ is_installed: bool&lt;br/&gt;+ is_dev_lane: bool&lt;br/&gt;+ source: Path&lt;br/&gt;+ mode: str&lt;br/&gt;+ served_branch: str&lt;br/&gt;+ served_worktree: Path | None&lt;br/&gt;+ interpreter: PythonInterpreter&lt;br/&gt;+ front_door_environment: dict[str, str]&lt;br/&gt;+ server_environment: dict[str, str]&lt;br/&gt;+ marketplace: ClaudeMarketplace&lt;br/&gt;+ heartbeats: LaneHeartbeats&lt;br/&gt;+ lane_homes: tuple[CddHome, CddHome]&lt;br/&gt;+ heartbeats: LaneHeartbeats&lt;br/&gt;+ lane_homes: tuple[CddHome, CddHome]&lt;br/&gt;+ served_code_version: tuple[int, ...]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ CddHome(folder: Path | str | None = None)&lt;br/&gt;+ is_pinned_to(checkout: Path | str): bool&lt;br/&gt;+ unused_builds(): list[Path]&lt;br/&gt;+ remove_unused_builds(): list[RemovedFolder]&lt;br/&gt;+ remove_ended_heartbeats(): int&lt;br/&gt;+ return_to_main_when_feature_gone(): str&lt;br/&gt;+ install(checkout: Path | str, connect_script: Path | str): None&lt;br/&gt;+ pin(checkout: Path | str): str&lt;br/&gt;+ serve_current(checkout: Path | str): None&lt;br/&gt;+ serve_from(checkout: Path | str): None&lt;br/&gt;+ runs_same_code_as(other: CddHome): bool&lt;br/&gt;&lt;/p&gt;" link="mcp-model.md#cddhome" id="harness-mcp--cddhome">
+          <mxCell style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+            <mxGeometry x="2450" y="880" width="380" height="526" as="geometry" />
+          </mxCell>
+        </UserObject>
         <mxCell id="harness-mcp--laneheartbeats" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;LaneHeartbeats&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ folder: Path&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ LaneHeartbeats(folder: Path)&lt;br/&gt;+ live_sources(): list[str]&lt;br/&gt;+ remove_ended(): int&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
           <mxGeometry x="60" y="4074" width="200" height="110" as="geometry" />
         </mxCell>
@@ -40,16 +57,16 @@
         <mxCell id="harness-mcp--publishedmods" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PublishedMods&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ code: Path&lt;br/&gt;+ every: list[PublishedMod]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ PublishedMods(code: Path)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
           <mxGeometry x="740" y="3336" width="200" height="94" as="geometry" />
         </mxCell>
-        <mxCell id="harness-mcp--claudeplugins" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ClaudePlugins&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ installed: dict[str, str]&lt;br/&gt;+ claude_cli: str | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ClaudePlugins(home: CddHome | None, claude_folder: Path | None)&lt;br/&gt;+ install(plugin: PublishedPlugin): PluginInstall&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="1760" y="2966" width="380" height="110" as="geometry" />
+        <mxCell id="harness-mcp--claudeplugins" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ClaudePlugins&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ installed: dict[str, str]&lt;br/&gt;+ claude_cli: str | None&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ClaudePlugins(home: CddHome | None = None, claude_folder: Path | None = None)&lt;br/&gt;+ install(plugin: PublishedPlugin): PluginInstall&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+          <mxGeometry x="1760" y="2966" width="460" height="110" as="geometry" />
         </mxCell>
         <mxCell id="harness-mcp--plugininstall" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;PluginInstall&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ state: str&lt;br/&gt;+ WATCHED: str&lt;br/&gt;+ NEWLY_WATCHED: str&lt;br/&gt;+ CACHED: str&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ PluginInstall(state: str)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
           <mxGeometry x="1900" y="3336" width="200" height="126" as="geometry" />
         </mxCell>
-        <mxCell id="harness-mcp--throttledreporter" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ThrottledReporter&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ThrottledReporter(reporter: Reporter, seconds: float)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
-          <mxGeometry x="420" y="1390" width="340" height="80" as="geometry" />
+        <mxCell id="harness-mcp--throttledreporter" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ThrottledReporter&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ ThrottledReporter(reporter: Reporter, seconds: float = _REPORT_SECONDS)&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+          <mxGeometry x="420" y="1390" width="420" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="harness-mcp--serverwatch" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ServerWatch&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ breaks: list[Break]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ hold_to(targets: list[Target])&lt;br/&gt;+ names_work_with(named: WorkNamer)&lt;br/&gt;+ reads_targets_with(read: Callable[[], Iterable[Target]])&lt;br/&gt;+ tell_with(tell: Teller | None): Teller | None&lt;br/&gt;+ began(run: RunOnServer): WatchedAction | None&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
+        <mxCell id="harness-mcp--serverwatch" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;ServerWatch&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ breaks: list[Break]&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;+ hold_to(targets: list[Target])&lt;br/&gt;+ names_work_with(named: WorkNamer)&lt;br/&gt;+ reads_targets_with(read: Callable[[], Iterable[Target]])&lt;br/&gt;+ tell_with(tell: Teller | None): Teller | None&lt;br/&gt;+ began(run: RunOnServer): tuple[WatchedAction, ...]&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
           <mxGeometry x="320" y="4074" width="340" height="142" as="geometry" />
         </mxCell>
         <mxCell id="harness-mcp--mcp" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;Mcp&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
@@ -61,15 +78,7 @@
         <mxCell id="harness-mcp--waitsfornews" value="&lt;p style=&quot;margin:0px;margin-top:4px;text-align:center;&quot;&gt;&lt;b&gt;WaitsForNews&lt;/b&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;&lt;hr size=&quot;1&quot;/&gt;&lt;p style=&quot;margin:0px;margin-left:4px;font-size:10px;&quot;&gt;&lt;br/&gt;&lt;/p&gt;" style="verticalAlign=top;align=left;overflow=fill;fontSize=12;fontFamily=Helvetica;html=1;whiteSpace=wrap;module=harness/mcp;" vertex="1" parent="1">
           <mxGeometry x="580" y="4074" width="200" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="27" value="checkout_toolsets «keeps one per project» «resolves call name»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.6;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.2381;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--mcphost" target="harness-mcp--projecttoolsets" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1610" y="1840" />
-              <mxPoint x="1200" y="1840" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="27" value="checkout_toolsets «keeps one per project» «resolves call name»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.6;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.2381;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--mcphost" target="harness-mcp--projecttoolsets" parent="1">
+        <mxCell id="27" value="checkout_toolsets «keeps one per project, started again once its guidelines choice changes» «resolves call name»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.6;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.2381;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--mcphost" target="harness-mcp--projecttoolsets" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1610" y="1840" />
@@ -86,18 +95,6 @@
               <mxPoint x="10" y="2040" />
               <mxPoint x="10" y="2900" />
               <mxPoint x="960" y="2900" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="61" value="host «answers each call through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6625;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--chatprotocol" target="harness-mcp--mcphost" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="240" y="3850" />
-              <mxPoint x="1660" y="3850" />
-              <mxPoint x="1660" y="2590" />
-              <mxPoint x="1690" y="2590" />
-              <mxPoint x="1690" y="1170" />
-              <mxPoint x="1660" y="1170" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -139,23 +136,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="60" value="chat_protocol «serves MCP through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1875;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--httpendpoints" target="harness-mcp--chatprotocol" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="240" y="3830" />
-              <mxPoint x="140" y="3830" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="62" value="host «answers handed-over calls through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.3375;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--httpendpoints" target="harness-mcp--mcphost" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="230" y="1200" />
-              <mxPoint x="1400" y="1200" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="60" value="chat_protocol «serves MCP through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1875;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--httpendpoints" target="harness-mcp--chatprotocol" parent="1">
+        <mxCell id="60" value="chat_protocol «serves MCP through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1875;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;" edge="1" source="harness-mcp--httpendpoints" target="harness-mcp--chatprotocol" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="240" y="3830" />
@@ -207,7 +188,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="17" value="«publishes as a cdd MCP tool»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=1.0;exitY=0.093;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--mcpinstallation" target="harness-mcp--mcp" parent="1">
+        <mxCell id="17" value="destination «publishes as a cdd MCP tool»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;exitX=1.0;exitY=0.093;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;endArrow=open;endSize=12;unmarked=destination;" edge="1" source="harness-mcp--mcpinstallation" target="harness-mcp--mcp" parent="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="40" value="server «stands up and starts the server through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.25;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--mcpinstallation" target="harness-mcp--mcpchannelserver" parent="1">
@@ -225,25 +206,6 @@
               <mxPoint x="860" y="2600" />
             </Array>
           </mxGeometry>
-        </mxCell>
-        <mxCell id="40" value="server «stands up and starts the server through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.25;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--mcpinstallation" target="harness-mcp--mcpchannelserver" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1370" y="800" />
-              <mxPoint x="960" y="800" />
-              <mxPoint x="960" y="1780" />
-              <mxPoint x="370" y="1780" />
-              <mxPoint x="370" y="2080" />
-              <mxPoint x="390" y="2080" />
-              <mxPoint x="390" y="2190" />
-              <mxPoint x="350" y="2190" />
-              <mxPoint x="350" y="2600" />
-              <mxPoint x="860" y="2600" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="17" value="«publishes as a cdd MCP tool»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=1.0;exitY=0.093;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--mcpinstallation" target="harness-mcp--mcp" parent="1">
-          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="42" value="«loads»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.5;exitY=0.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.4;entryY=1.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--mcpchannelserver" target="harness-mcp--mcphost" parent="1">
           <mxGeometry relative="1" as="geometry">
@@ -309,49 +271,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="47" value="marketplace «publishes the mods of the code it serves through»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.8333;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--cddhome" target="harness-mcp--claudemarketplace" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2640" y="1360" />
-              <mxPoint x="2610" y="1360" />
-              <mxPoint x="2610" y="1370" />
-              <mxPoint x="2570" y="1370" />
-              <mxPoint x="2570" y="2640" />
-              <mxPoint x="2810" y="2640" />
-              <mxPoint x="2810" y="2890" />
-              <mxPoint x="1880" y="2890" />
-              <mxPoint x="1880" y="2910" />
-              <mxPoint x="1630" y="2910" />
-              <mxPoint x="1630" y="3120" />
-              <mxPoint x="1170" y="3120" />
-              <mxPoint x="1170" y="2920" />
-              <mxPoint x="1080" y="2920" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="64" value="heartbeats «keeps its servers' heartbeats in»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--cddhome" target="harness-mcp--laneheartbeats" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2640" y="4040" />
-              <mxPoint x="810" y="4040" />
-              <mxPoint x="810" y="4180" />
-              <mxPoint x="290" y="4180" />
-              <mxPoint x="290" y="4040" />
-              <mxPoint x="170" y="4040" />
-              <mxPoint x="170" y="4030" />
-              <mxPoint x="160" y="4030" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="48" value="cdd_plugin «creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=cdd_plugin;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1944;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--claudemarketplace" target="harness-mcp--publishedplugin" parent="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="960" y="3290" />
-              <mxPoint x="1150" y="3290" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="48" value="cdd_plugin «creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;unmarked=cdd_plugin;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1944;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--claudemarketplace" target="harness-mcp--publishedplugin" parent="1">
+        <mxCell id="48" value="cdd_plugin «creates»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;endArrow=open;endSize=12;exitX=0.5;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.1944;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;unmarked=cdd_plugin;" edge="1" source="harness-mcp--claudemarketplace" target="harness-mcp--publishedplugin" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="960" y="3290" />
@@ -375,7 +295,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="54" value="«installs»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.2667;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6111;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--claudeplugins" target="harness-mcp--publishedplugin" parent="1">
+        <mxCell id="54" value="«loads from its folder»" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;dashed=1;endArrow=open;endSize=12;exitX=0.2667;exitY=1.0;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.6111;entryY=0.0;entryDx=0;entryDy=0;entryPerimeter=0;" edge="1" source="harness-mcp--claudeplugins" target="harness-mcp--publishedplugin" parent="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1840" y="3270" />

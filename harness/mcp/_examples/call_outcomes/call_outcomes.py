@@ -8,8 +8,10 @@ import time
 from pathlib import Path
 
 from harness.agent_tools.agent_tools import agent_tool, agent_toolset
+from harness.apps.app import AppNotRegistered
 from harness.agent_tools.tool_call import ToolCall
 from harness.agent_tools.worker_process import WorkerProcess
+from harness.graph.change_log import ChangeLogUnreadable
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 from harness.process.process_ending import PROCESS_ENDING
 
@@ -87,6 +89,18 @@ class CallOutcomes:
     def post_entry(self) -> str:
         """Fail, because the ledger is locked."""
         raise LedgerIsLocked("the ledger is locked for month end")
+
+    @mcp
+    @agent_tool
+    def open_ledger_app(self) -> str:
+        """Fail, because no module of the code the server runs registers the Ledger app."""
+        raise AppNotRegistered("Ledger")
+
+    @mcp
+    @agent_tool
+    def read_ledger_log(self, call: ToolCall) -> str:
+        """Fail, because the ledger's change log is damaged on disk at its third line."""
+        raise ChangeLogUnreadable(call.project / "change-log.jsonl", 3, 2, "Expecting value")
 
     @mcp
     @agent_tool

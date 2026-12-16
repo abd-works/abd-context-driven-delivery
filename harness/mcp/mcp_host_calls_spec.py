@@ -9,6 +9,7 @@ import socket
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 _REPO = Path(__file__).resolve().parents[2]
 if str(_REPO) not in sys.path:
@@ -70,6 +71,12 @@ class _FailuresLogged(logging.Handler):
 
     def stop(self) -> None:
         logging.getLogger("harness.mcp.mcp_server").removeHandler(self)
+
+
+def _pin(home: CddHome, branch: str, commit: str) -> None:
+    """Have home's lane serve commit of branch, as a pin records it."""
+    home.folder.mkdir(parents=True, exist_ok=True)
+    home.runtime_record.write_text(json.dumps({"source": str(home.folder), "mode": "pinned", "branch": branch, "commit": commit}), encoding="utf-8")
 
 
 def _list(chat: ChatProtocol) -> list[str]:
@@ -259,22 +266,24 @@ with description("a cdd server answering a chat's tool calls") as self:
         with it("should refuse a call made in process, naming the tool"):
             expect(lambda: self.host.dispatch("call-outcomes.audit", {})).to(raise_error(ToolNotEnrolled))
 
-        # A page built from a newer commit called a lane whose server lacked the tool 771 times in one minute, and each
-        # call failed alike with no word of which code either side ran (theme 1, 2026-12-16).
-        with context("on a lane whose server runs other code than the other lane's"):
+    # A page built from a newer commit called a lane whose server lacked the tool 771 times in one minute, and each call
+    # failed alike with no word of which code either side ran (theme 1, 2026-12-16).
+    with context("on a lane, with a call naming what its server's code lacks"):
+        with before.each:
+            self.lanes = ServerLanes(CddHome(Path(SPEC_FOLDERS.made(prefix="lanes-")) / ".cdd"), McpAddress(47990))
+            _pin(self.lanes.stable.home, "main", "1111111aaaaaaa")
+            _pin(self.lanes.dev.home, "graph-fixes", "e0fc9303ebbbbb")
+            self.lane_chat = ChatProtocol(McpHost(self.host.checkout_toolsets, self.lanes, self.lanes.dev.home))
+            self.logged = _FailuresLogged()
+
+        with after.each:
+            self.logged.stop()
+            shutil.rmtree(self.lanes.stable.home.folder.parent, ignore_errors=True)
+
+        with context("whose other lane runs other code"):
             with before.each:
-                self.lanes = ServerLanes(CddHome(Path(SPEC_FOLDERS.made(prefix="lanes-")) / ".cdd"), McpAddress(47990))
-                for home, branch, commit in ((self.lanes.stable.home, "main", "1111111aaaaaaa"), (self.lanes.dev.home, "graph-fixes", "e0fc9303ebbbbb")):
-                    home.folder.mkdir(parents=True, exist_ok=True)
-                    home.runtime_record.write_text(json.dumps({"source": str(home.folder), "mode": "pinned", "branch": branch, "commit": commit}), encoding="utf-8")
-                self.lane_chat = ChatProtocol(McpHost(self.host.checkout_toolsets, self.lanes, self.lanes.dev.home))
-                self.logged = _FailuresLogged()
                 self.first = _call(self.lane_chat, "call-outcomes.audit", self.project)
                 self.second = _call(self.lane_chat, "call-outcomes.audit", self.project)
-
-            with after.each:
-                self.logged.stop()
-                shutil.rmtree(self.lanes.stable.home.folder.parent, ignore_errors=True)
 
             with it("should answer the commit each lane runs"):
                 expect(self.first.content[0].text).to(contain("commit e0fc9303e of graph-fixes", "commit 1111111aa of main"))
@@ -284,6 +293,76 @@ with description("a cdd server answering a chat's tool calls") as self:
 
             with it("should log it once, not once for every call"):
                 expect(self.logged.lines).to(equal(1))
+
+            # The record of failures told was kept for the server's life, so after a repin the same failure, still
+            # met, was never logged again (review of card db0845b49eb4).
+            with context("once the other lane is pinned to another commit"):
+                with before.each:
+                    _pin(self.lanes.stable.home, "main", "2222222bbbbbbbbbbbb")
+                    self.repinned = _call(self.lane_chat, "call-outcomes.audit", self.project)
+
+                with it("should answer the commit it runs now"):
+                    expect(self.repinned.content[0].text).to(contain("commit 2222222bb of main"))
+
+                with it("should log it again"):
+                    expect(self.logged.lines).to(equal(2))
+
+        # Every failing call read git and both lanes' records again to build the same long answer.
+        with context("met again while neither lane's code changed"):
+            with before.each:
+                self.reads = []
+                served_code = CddHome.served_code
+                with patch.object(CddHome, "served_code", property(lambda home: self.reads.append(home.folder) or served_code.fget(home))):
+                    for _ in range(3):
+                        _call(self.lane_chat, "call-outcomes.audit", self.project)
+
+            with it("should read the code each lane runs only for the first answer"):
+                expect(len(self.reads)).to(equal(2))
+
+        with context("with an app no module of its code registers"):
+            with it("should answer the commit each lane runs"):
+                expect(_call(self.lane_chat, "call-outcomes.open_ledger_app", self.project).content[0].text).to(
+                    contain("AppNotRegistered", "Ledger", "commit e0fc9303e of graph-fixes", "commit 1111111aa of main"))
+
+        # A misspelt tool, or one removed from every lane, was told as other code, so nobody learnt it was missing.
+        with context("whose other lane runs the same commit"):
+            with before.each:
+                _pin(self.lanes.stable.home, "main", "e0fc9303ebbbbb")
+                self.first = _call(self.lane_chat, "call-outcomes.audit", self.project)
+                self.second = _call(self.lane_chat, "call-outcomes.audit", self.project)
+
+            with it("should answer that it is missing from both lanes"):
+                expect(self.first.content[0].text).to(contain("call-outcomes.audit", "missing from both lanes"))
+
+            with it("should not send the caller to reload or restart"):
+                expect(self.first.content[0].text).not_to(contain("Reload the page"))
+
+            with it("should log it every time"):
+                expect(self.logged.lines).to(equal(2))
+
+        with context("while the dev lane serves no feature, so its chats run on the stable lane's code"):
+            with before.each:
+                self.lanes.dev.home.runtime_record.unlink()
+                self.lane_chat = ChatProtocol(McpHost(self.host.checkout_toolsets, self.lanes, self.lanes.stable.home))
+
+            with it("should answer that it is missing from both lanes"):
+                expect(_call(self.lane_chat, "call-outcomes.audit", self.project).content[0].text).to(contain("missing from both lanes"))
+
+        # A change log damaged on disk was told as other code, so whoever met it reloaded or restarted and the bad line
+        # stayed.
+        with context("with a change log damaged on disk"):
+            with before.each:
+                self.first = _call(self.lane_chat, "call-outcomes.read_ledger_log", self.project)
+                self.second = _call(self.lane_chat, "call-outcomes.read_ledger_log", self.project)
+
+            with it("should answer the file and line that do not read"):
+                expect(self.first.content[0].text).to(contain("ChangeLogUnreadable", "change-log.jsonl line 3"))
+
+            with it("should not name the code the lanes run"):
+                expect(self.first.content[0].text).not_to(contain("commit e0fc9303e"))
+
+            with it("should log it every time"):
+                expect(self.logged.lines).to(equal(2))
 
     with context("with a tool annotated as a long call"):
         with it("should wait the long call's time for it"):

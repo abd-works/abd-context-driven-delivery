@@ -201,6 +201,7 @@ The user's cdd folder: which checkout the one server runs, the pinned copy of it
 + << composition >> marketplace: ClaudeMarketplace
 + << composition >> heartbeats: LaneHeartbeats
 + lane_homes: tuple[CddHome, CddHome]
++ served_code_version: tuple[int, ...]
 ----
 + is_pinned_to(checkout: Path | str): bool
 + unused_builds(): list[Path]
@@ -214,6 +215,7 @@ The user's cdd folder: which checkout the one server runs, the pinned copy of it
 + pin(checkout: Path | str): str
 + serve_current(checkout: Path | str): None
 + serve_from(checkout: Path | str): None
++ runs_same_code_as(other: CddHome): bool
 ---<<creates>>--> Git
 ---<<creates>>--> PythonInterpreter
 ---<<takes the import path from>>--> RepositoryToolsets

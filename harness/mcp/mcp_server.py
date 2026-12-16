@@ -875,8 +875,6 @@ class McpHost:
         self._home = home
         self._lanes = lanes
         self._chat_projects = ChatProjects(lanes.lane_of(home).front_door if lanes is not None and home is not None else None)
-        # Each failure a call met naming what this server's code lacks, as its kind and words, once it was told.
-        self._lacking_told: set[str] = set()
 
     @property
     def chat_projects(self) -> ChatProjects:
@@ -1044,15 +1042,11 @@ class McpHost:
             raise
 
     def _code_lacking(self, missing: MissingFromServedCode) -> ServedCodeLacks | None:
-        """The answer naming the code each lane runs for a call that named what this server's code lacks, told first
-        only once for each failure: a page built from other code calls the same missing tool again and again. A host
-        with no lanes, made in process, has no other lane to name."""
+        """The answer naming the code each lane runs for a call that named what this server's code lacks, or that both
+        lanes lack it (``ServerLanes.code_lacking``). A host with no lanes, made in process, has no other lane to name."""
         if self._lanes is None or self._home is None:
             return None
-        said = f"{type(missing).__name__}: {missing}"
-        first_told = said not in self._lacking_told
-        self._lacking_told.add(said)
-        return self._lanes.code_lacking(self._home, missing, first_told)
+        return self._lanes.code_lacking(self._home, missing)
 
     def _ping_tool(self, tool: str) -> dict[str, str]:
         if self._checkout_toolsets.enrolled(tool) is None:

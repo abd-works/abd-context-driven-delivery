@@ -3,6 +3,8 @@ for every other chat (``.context/cdr/0003-two-lanes-main-stable-features-dev.md`
 from __future__ import annotations
 
 import logging
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -37,18 +39,71 @@ class LaneCallFailed(Exception):
 class ServedCodeLacks(Exception):
     """What a caller is answered when its call names something the code its lane's server runs does not have, such as a
     tool a page built from a newer commit calls: the failure met, the code each lane's server runs, and what to do.
-    ``first_told`` is whether this server answers it for the first time, which alone its logs keep, so a page calling
-    it again and again fills no log."""
+    ``first_told`` is whether this server answers it for the first time since either lane's code last changed, which
+    alone its logs keep, so a page calling it again and again fills no log."""
 
-    def __init__(self, failure: MissingFromServedCode, lane: ServerLane, other: ServerLane, first_told: bool = True) -> None:
-        super().__init__(
-            f"{type(failure).__name__}: {failure}. The {lane.name} lane's cdd server runs {lane.home.served_code}, and the {other.name} "
-            f"lane's runs {other.home.served_code}: the page, the chat or the file that named it comes from other code than this "
-            f"server runs. Reload the page or the chat so it calls the lane serving the code it was built from, or restart "
-            f"this lane's server on that code (merge or pin it, then cdd.restart)."
-        )
+    def __init__(self, answer: str, failure: MissingFromServedCode, first_told: bool = True) -> None:
+        super().__init__(answer)
         self.failure = failure
         self.first_told = first_told
+
+
+class MissingFromBothLanes(ServedCodeLacks):
+    """What a caller is answered when what its call names is missing from the code of both lanes, such as a misspelt tool
+    or one removed from every lane: no reload or restart finds it, so it is told as missing, and logged every time."""
+
+    def __init__(self, answer: str, failure: MissingFromServedCode) -> None:
+        super().__init__(answer, failure, first_told=True)
+
+
+class LackingAnswers:
+    """The answers this server gave calls that named what its code lacks, each kept by the failure's kind and words and
+    the code each lane runs (``CddHome.served_code_version``): a call met again while neither lane's code changed is
+    answered in the same words without reading either lane's runtime record or git again, and is not logged again; once
+    a lane is pinned or restarted it is told, and logged, afresh. The last ``kept`` answers are kept, oldest dropped
+    first, so a stream of new wordings never grows it past that."""
+
+    KEPT = 256
+
+    def __init__(self, kept: int = KEPT) -> None:
+        self._kept = kept
+        self._answers: OrderedDict[tuple[object, ...], tuple[type[ServedCodeLacks], str]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def answer(self, failure: MissingFromServedCode, lane: ServerLane, other: ServerLane) -> ServedCodeLacks:
+        """The answer to a call that met failure on lane's server: told afresh the first time, the same words after."""
+        key = (type(failure).__name__, str(failure), lane.home.served_code_version, other.home.served_code_version)
+        with self._lock:
+            told = self._answers.get(key)
+            if told is not None:
+                self._answers.move_to_end(key)
+        if told is not None:
+            kind, words = told
+            return kind(words, failure) if kind is MissingFromBothLanes else kind(words, failure, first_told=False)
+        answer = self._told_afresh(failure, lane, other)
+        with self._lock:
+            self._answers[key] = (type(answer), str(answer))
+            while len(self._answers) > self._kept:
+                self._answers.popitem(last=False)
+        return answer
+
+    def _told_afresh(self, failure: MissingFromServedCode, lane: ServerLane, other: ServerLane) -> ServedCodeLacks:
+        """The answer built from the code each lane runs now: missing from both lanes when the other lane runs the same
+        code as lane, or serves none, so its chats run on lane's; else the code each runs and what to do."""
+        said = f"{type(failure).__name__}: {failure}."
+        runs = f"The {lane.name} lane's cdd server runs {lane.home.served_code}"
+        if not other.home.is_installed:
+            return MissingFromBothLanes(f"{said} It is missing from both lanes: {runs}, and the {other.name} lane serves no code, so its chats "
+                                        f"run on that one. Check the name the call gives; no reload or restart finds it.", failure)
+        if lane.home.runs_same_code_as(other.home):
+            return MissingFromBothLanes(f"{said} It is missing from both lanes: {runs}, and the {other.name} lane's runs the same code. "
+                                        f"Check the name the call gives; no reload or restart finds it.", failure)
+        return ServedCodeLacks(
+            f"{said} {runs}, and the {other.name} lane's runs {other.home.served_code}: the page or the chat that named it "
+            f"comes from other code than this server runs. Reload the page or the chat so it calls the lane serving the code "
+            f"it was built from, or restart this lane's server on that code (merge or pin it, then cdd.restart).",
+            failure,
+        )
 
 
 class LaneRestarted(Exception):
@@ -165,6 +220,7 @@ class ServerLanes:
             dev_address or McpAddress(stable_address.port + DEV_PORT_AFTER_STABLE),
             self.DEV_APP_PORT_OFFSET,
         )
+        self._lacking_answers = LackingAnswers()
 
     @classmethod
     def from_serving(cls, home: CddHome, address: McpAddress | None = None) -> ServerLanes:
@@ -184,11 +240,12 @@ class ServerLanes:
             return self.stable
         return self.dev
 
-    def code_lacking(self, serving: CddHome, failure: MissingFromServedCode, first_told: bool = True) -> ServedCodeLacks:
+    def code_lacking(self, serving: CddHome, failure: MissingFromServedCode) -> ServedCodeLacks:
         """The answer to a call that met failure on the server running from serving: what it named is not in that
-        server's code, so the answer names the code each lane runs and what to do."""
+        server's code, so the answer names the code each lane runs and what to do, or that both lanes lack it. The same
+        failure met again while neither lane's code changed is answered in the same words, not to be logged again."""
         lane = self.lane_of(serving)
-        return ServedCodeLacks(failure, lane, self.stable if lane is self.dev else self.dev, first_told)
+        return self._lacking_answers.answer(failure, lane, self.stable if lane is self.dev else self.dev)
 
     def other_lane_answering(self, serving: CddHome, project: Path | None) -> ServerLane | None:
         """The lane that answers project's calls instead of the server running from serving: the dev lane, when serving
