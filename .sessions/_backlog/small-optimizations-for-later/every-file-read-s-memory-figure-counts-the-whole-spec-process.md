@@ -1,0 +1,3 @@
+# Every-file read's memory figure counts the whole spec process
+
+Level 5, from the review of card 2f1875cbc1c0 (44e32d913). harness/graph/every_file_read_heavy_spec.py records the highest private memory of the whole spec process (interpreter, every practice import, the repository copy, the spec runner) against the 500 MB repository-memory target, not only the graph's share, so it can pass or fail for reasons unrelated to the read. Take a baseline before the graph opens and record the difference. Also note: a passing run writes a measured fact into this checkout's .context/measured-facts/, an expected uncommitted change.
