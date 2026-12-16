@@ -44,4 +44,10 @@ describe('A call the server did not answer', () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
     await expect(new PageApi('').post('/cdd/progress')).rejects.toThrow('Failed to fetch');
   });
+  it('should not send an edit again, which may already have run', async () => {
+    let sends = 0;
+    vi.stubGlobal('fetch', () => { sends += 1; return Promise.reject(new TypeError('Failed to fetch')); });
+    await expect(new PageApi('').post('/cdd/call', { tool: 'story.rename' })).rejects.toThrow('Failed to fetch');
+    expect(sends).toBe(1);
+  });
 });

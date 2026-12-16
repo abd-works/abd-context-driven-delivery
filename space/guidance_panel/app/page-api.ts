@@ -14,6 +14,9 @@ class PageCallFailure extends Error {
 // Every call the page and its panes make to their server. The page shows a failure where the operation that met it was
 // started, so a failed call throws its diagnosis instead of answering null.
 // Every call names the project the page is open on, a checkout, so it works in the session open there.
+// The reads the page sends often enough to meet a closing idle connection, and safe to send again.
+const RESENT_READS = new Set(['/cdd/progress']);
+
 export class PageApi implements CddApi {
   private openProject: string;
 
@@ -50,8 +53,9 @@ export class PageApi implements CddApi {
     return answer as Result | null;
   }
 
-  // A request that got no answer, because the server closed the idle connection as it was sent, is sent once more, as a
-  // browser does for a GET; a second silence is the failure.
+  // A read that got no answer, because the server closed the idle connection as it was sent, is sent once more, as a
+  // browser does for a GET; a second silence is the failure. Only a read is sent again: an edit whose answer was lost may
+  // already have run, and running it twice would make the change twice.
   private async sent(path: string, body: Record<string, unknown>): Promise<Response> {
     const send = (): Promise<Response> =>
       fetch(`${API_ROOT}${path}`, {
@@ -62,7 +66,7 @@ export class PageApi implements CddApi {
     try {
       return await send();
     } catch (unanswered) {
-      if (!(unanswered instanceof TypeError)) throw unanswered;
+      if (!(unanswered instanceof TypeError) || !RESENT_READS.has(path)) throw unanswered;
       return send();
     }
   }
