@@ -207,3 +207,21 @@ describe('a failure the Files app shows', () => {
     })
   })
 })
+
+// A page left open while app.open started its server again from a newer build runs the older build's code; it says so
+// once, where its failures are, with Reload (issue 267).
+describe('a page whose server was updated under it', () => {
+  const UPDATED = 'The Graph app was updated: reload this page'
+
+  it('should show that the page must be reloaded', () => {
+    const { store, fixes } = page()
+    fixes.showServerUpdated(UPDATED)
+    expect(store.state.serverUpdated).toBe(UPDATED)
+  })
+
+  it('should not show it as a failure to fix', () => {
+    const { store, fixes } = page()
+    fixes.showServerUpdated(UPDATED)
+    expect(store.state.failures).toEqual([])
+  })
+})

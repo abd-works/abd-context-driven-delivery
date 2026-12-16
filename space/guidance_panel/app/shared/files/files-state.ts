@@ -99,6 +99,8 @@ export type FilesState = {
   problem: string
   // Every failure the page met and still shows, each with its Fix button, until a person dismisses it.
   failures: ShownFailure[]
+  // That a newer build of the page's server answers, so the page runs older code and must be reloaded; '' until one does.
+  serverUpdated: string
   toasts: string[]
   // The file or folder a person right-clicked and where, whose menu shows there; none while no menu shows.
   // While it asks to confirm a delete, isConfirmingDelete.
@@ -138,6 +140,7 @@ export const NO_FILES: FilesState = {
   graph: NO_GRAPH,
   problem: '',
   failures: [],
+  serverUpdated: '',
   toasts: [],
   menu: null,
   fileBar: { isOpen: true, view: 'folders', openFolders: {}, width: FILE_BAR_WIDTH.usual },

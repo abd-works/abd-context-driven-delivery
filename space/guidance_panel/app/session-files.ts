@@ -33,6 +33,8 @@ export function useSessionFiles(panel: GuidancePanel): FilesPage | null {
     () => (session ? new FilesPage(pageApi, new FilesLink(session, window.location.search), () => showContentViewer(panel), () => showNodeEditor(panel), panel.fixSending) : null),
     [session?.root, session?.name],
   );
+  // A newer build of the page's server says once, where the page's failures are, that the page must be reloaded.
+  useEffect(() => (page ? pageApi.onServerUpdated((notice) => page.notices.fixes.showServerUpdated(notice)) : undefined), [page]);
   useEffect(() => void page?.drawFiles(isViewing), [page, isViewing]);
   useEffect(() => {
     if (page && isShown && guidance) void page.guidance.accept(guidance);

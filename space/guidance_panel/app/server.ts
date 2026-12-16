@@ -23,6 +23,9 @@ import ports from './ports.json';
 import { DrawioViewer } from './server/drawio-viewer';
 import { ProjectFolderMissingError, connectionOf, filesRoutes, serveFiles, textOf } from './server/files-routes';
 import { PageFiles } from './server/page-files';
+import { SERVER_BUILD } from './server/server-build';
+import { isCutOff } from './server/cut-off';
+import { BUILD_HEADER, CUT_OFF_HEADER } from './answer-headers';
 import { keepConnectionsOpen } from './server/keep-alive';
 import { isFromThisMachine } from './server/this-machine';
 import { DRAWIO_PORT } from './shared/files/files-paths';
@@ -33,6 +36,8 @@ const API_ROOT = '/api';
 const BAD_REQUEST = 400;
 const FORBIDDEN = 403;
 const FAILED = 500;
+// A call the cdd server cut off as it restarted: the page sends a read again once it is back.
+const CUT_OFF = 503;
 // The chat route the page needs: sending the chat that opened it (?chat=) each failure the page meets.
 const CHAT_ROUTES = ['/chat/:chat/send'];
 // What the guidance panel reads and changes of the sessions a person can open; the open one's own routes are the files'.
@@ -63,6 +68,10 @@ async function answer(route: CddRoute, request: Request, response: Response): Pr
   try {
     response.json((await route.run(connectionOf(projects, request), request)) ?? null);
   } catch (failure) {
+    if (isCutOff(failure)) {
+      response.status(CUT_OFF).setHeader(CUT_OFF_HEADER, '1').json({ error: textOf(failure) });
+      return;
+    }
     const status = REFUSALS.some((refusal) => failure instanceof refusal) ? BAD_REQUEST : FAILED;
     const isOfGraph = graphRoutes.some((each) => each.path === route.path);
     response.status(status).json({ error: textOf(failure), ...(isOfGraph ? { diagnosis: diagnosis(route, request, failure) } : {}) });
@@ -84,8 +93,16 @@ function onlyThisMachinesPage(request: Request, response: Response, next: NextFu
   response.status(FORBIDDEN).json({ error: 'Refused: this server answers only its own page on this machine.' });
 }
 
+// Every answer names the build of this server, so a page left open while app.open started it again from newer code
+// learns that it runs the older build and says to reload (page-api.ts).
+function namingTheBuild(_request: Request, response: Response, next: NextFunction): void {
+  response.setHeader(BUILD_HEADER, SERVER_BUILD);
+  next();
+}
+
 const app = express();
 app.use(onlyThisMachinesPage);
+app.use(namingTheBuild);
 app.use(express.json({ limit: REPOSITORY_PATHS_BODY_LIMIT }));
 
 // A failure answering a request the request can no longer be told of, as when the answer was half sent, is written

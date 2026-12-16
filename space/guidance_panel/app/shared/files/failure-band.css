@@ -8,6 +8,8 @@
 .failure-fix-button { padding: var(--space-2xs) var(--space-sm); border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: var(--surface); font-weight: 600; white-space: nowrap; }
 .failure-fix-button:disabled { background: transparent; color: var(--muted); border-color: var(--border); }
 .failure-fix-dismiss { color: var(--muted); }
+/* The page's server was updated under it: a notice to reload, not a failure. */
+.failure-fix.is-server-updated { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 14%, transparent); }
 .failure-fix-causes { margin-top: var(--space-xs); padding-top: var(--space-xs); border-top: 1px solid var(--border); }
 .failure-fix-heading { color: var(--muted); font-size: var(--text-xs); }
 .failure-fix-causes ol { margin: var(--space-2xs) 0 var(--space-2xs) var(--space-md); padding-left: var(--space-sm); }

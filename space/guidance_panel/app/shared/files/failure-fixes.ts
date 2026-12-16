@@ -62,6 +62,12 @@ export class FailureFixes {
     if (missing.length) this.show(failure, context, 'missing_link')
   }
 
+  // A newer build of the page's server answers (PageApi.onServerUpdated): shown beside the failures with Reload, not as a
+  // failure to fix, since a reload is the whole cure.
+  showServerUpdated(notice: string): void {
+    this.store.change(() => ({ serverUpdated: notice }))
+  }
+
   dismiss(failure: string): void {
     this.watches.get(failure)?.stop()
     this.watches.delete(failure)

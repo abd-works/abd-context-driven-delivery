@@ -9,14 +9,29 @@ import './failure-band.css'
 // causes of that kind of failure, which Python answers (failure.describe), and sends the failure with those causes to
 // the chat that opened the page to fix; ✕ takes the failure off the band.
 export function FailureBandView({ page }: { page: FilesPage }) {
-  const { failures } = useFilesState(page)
-  if (!failures.length) return null
+  const { failures, serverUpdated } = useFilesState(page)
+  if (!failures.length && !serverUpdated) return null
   return (
     <ul className="failure-band" aria-label="Failures">
+      {serverUpdated ? <ServerUpdatedView notice={serverUpdated} /> : null}
       {failures.map(shown => (
         <FailureFixView key={shown.failure} page={page} shown={shown} />
       ))}
     </ul>
+  )
+}
+
+// The page's server was started again from a newer build, so the page runs older code: Reload loads the newer one.
+function ServerUpdatedView({ notice }: { notice: string }) {
+  return (
+    <li className="failure-fix is-server-updated" role="status">
+      <div className="failure-fix-line">
+        <span className="failure-fix-said">{notice}</span>
+        <button type="button" className="failure-fix-button" onClick={() => location.reload()}>
+          Reload
+        </button>
+      </div>
+    </li>
   )
 }
 

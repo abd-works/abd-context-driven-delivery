@@ -6,6 +6,7 @@ import { defineConfig, type Plugin } from 'vitest/config';
 // The app's ports, written once for this config, the web server, and the Python that reports and starts the app.
 import ports from './ports.json';
 import { servedByWeb } from './server/served-by-web';
+import { SERVER_BUILD } from './server/server-build';
 import { isFromThisMachine } from './server/this-machine';
 
 const resolved = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -67,6 +68,8 @@ function onlyThisMachine(): Plugin {
 export default defineConfig({
   plugins: [onlyThisMachine(), react(), ping()],
   resolve: { alias: aliases },
+  // The build the page is served from, which page-api.ts holds each answer's build to (answer-headers.ts).
+  define: { __CDD_PAGE_BUILD__: JSON.stringify(SERVER_BUILD) },
   test: {
     environment: 'jsdom',
     // Node 26 makes its own localStorage, empty without a file, which hides jsdom's; the tests use jsdom's.
