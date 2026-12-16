@@ -10,7 +10,6 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "drawio",
             "claude_artifact",
             "markdown"
           ]
@@ -60,7 +59,7 @@
     }
   },
   "guidance": {
-    "version": 64,
+    "version": 65,
     "stages": [
       "discovery",
       "specification"
