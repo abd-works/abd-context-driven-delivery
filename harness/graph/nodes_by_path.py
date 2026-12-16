@@ -115,6 +115,4 @@ class NodesByPath:
             if node.type != FILE_NODE_TYPE and self._in_graph.holds_this(node):
                 found.setdefault(node.path, []).append(node)
                 joined.add(node.path)
-        for path in joined:
-            if len(found[path]) > 1:
-                found[path].sort(key=self._in_graph.place_held_at)
+        self._in_graph.in_held_order([found[path] for path in joined if len(found[path]) > 1])

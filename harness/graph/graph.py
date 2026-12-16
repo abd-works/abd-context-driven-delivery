@@ -1886,13 +1886,23 @@ class PracticeNodes:
         """Whether node itself, not another of its id, is among the practice's nodes."""
         return id(node) in self._held
 
-    def place_held_at(self, node: Node) -> tuple[int, int]:
-        """Where node, one the practice holds, comes among its nodes: its type's place, then its own among that type's;
-        one held by its name only comes after every other."""
-        if node.is_named_only:
-            return len(self._by_type), next(index for index, key in enumerate(self._named_only) if key == id(node))
-        place = next(index for index, each in enumerate(self._by_type[node.type]) if each is node)
-        return list(self._by_type).index(node.type), place
+    def in_held_order(self, groups: list[list[Node]]) -> None:
+        """Put the nodes of each group, all held by the practice, in the order it holds them: by their type's place,
+        then their own among that type's, one held by its name only after every other. Each type's places are worked
+        out once for every group: found node by node, each walked its type's nodes, 3,897 walks of 16,000 nodes, 1.5 s of
+        the 3.9 s check of one file on this repository (card 94ec19ac1b39)."""
+        types = {kind: place for place, kind in enumerate(self._by_type)}
+        places: dict[str, dict[int, int]] = {}
+
+        def place_of(node: Node) -> tuple[int, int]:
+            kind = None if node.is_named_only else node.type
+            if kind not in places:
+                held = self._named_only if kind is None else (id(each) for each in self._by_type[kind])
+                places[kind] = {key: index for index, key in enumerate(held)}
+            return (len(types) if kind is None else types[kind]), places[kind][id(node)]
+
+        for group in groups:
+            group.sort(key=place_of)
 
     def duplicate_paths(self) -> dict[str, list[Node]]:
         """Each path two or more of the practice's nodes read from one file are at, with those nodes in the order they

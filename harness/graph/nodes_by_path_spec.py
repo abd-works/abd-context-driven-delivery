@@ -20,6 +20,8 @@ class _Practice:
         self.cancelled = self._node("cancel-order")
         self.held = [self.on_map, self.in_scenarios, self.cancelled, self._node("story-map", FILE_NODE_TYPE)]
         self.times_read = 0
+        # How many times the practice was asked to put the nodes of paths in its order.
+        self.times_ordered = 0
         self.by_path = NodesByPath(self)
 
     def _node(self, path: str, type: str = "Story") -> SimpleNamespace:
@@ -35,8 +37,10 @@ class _Practice:
     def holds_this(self, node: SimpleNamespace) -> bool:
         return any(each is node for each in self.held)
 
-    def place_held_at(self, node: SimpleNamespace) -> int:
-        return next(index for index, each in enumerate(self.held) if each is node)
+    def in_held_order(self, groups: list[list[SimpleNamespace]]) -> None:
+        self.times_ordered += 1
+        for group in groups:
+            group.sort(key=lambda node: next(index for index, each in enumerate(self.held) if each is node))
 
     def moved(self, node: SimpleNamespace, path: str) -> None:
         was, node.path = node.path, path
@@ -158,3 +162,15 @@ with description("the nodes of a practice holding thousands by path"):
         with it("should look at only those nodes again"):
             self.practice.by_path.at("place-order")
             expect(self.practice.times_read).to(equal(1))
+
+    # Card 94ec19ac1b39: each node at a path held with others found its place by walking every node of its type, 3,897
+    # walks of the 16,000 nodes a type holds, 1.5 s of the 3.9 s check of one file on this repository.
+    with context("once nodes at several shared paths changed"):
+        with before.each:
+            for number in range(3):
+                self.practice.held.append(SimpleNamespace(type="Step", path=f"held-{number}"))
+                self.practice.by_path.changed(self.practice.held[-1], None)
+
+        with it("should have the practice put every changed path in its order at once"):
+            self.practice.by_path.at("held-2")
+            expect(self.practice.times_ordered).to(equal(1))
