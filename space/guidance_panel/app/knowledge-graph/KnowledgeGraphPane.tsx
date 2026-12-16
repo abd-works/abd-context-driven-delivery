@@ -3,6 +3,7 @@ import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useGraphLoad } from './explorer/graph-load';
+import { useGraphChangesFollowed } from './explorer/graph-changes';
 import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/load-status';
 import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
 import { GraphView } from './graph/GraphView';
@@ -30,6 +31,8 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
   const filter = useExplorerFilter(status, nodeFilter, { session, paths });
   const graph = useGraphLoad(filter, status, practicesOn === null || patternsOn === null ? null : `${practicesOn};${patternsOn}`);
   const following = useWindowFollowing(filter, nodes);
+  // An edit made anywhere, such as by a chat, reads again the entries it changed (GraphChangesFollowed).
+  useGraphChangesFollowed(session, filter);
   // The Node Editor's edits are sent as the tree's own are while this pane shows: drawn on the tree at once, with
   // Saving and Saved, then the tree read again (ChosenNodes.sendEditsThrough).
   const sending = sentAndShown(filter, nodes);

@@ -11,9 +11,14 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.explorer import ExplorerEntry, ExplorerTrees, NodeSource, ViolationTotals
 from harness.graph.node_filter import FilterChoices, FilterRequest
 from harness.graph.violation import Violation
-from harness.mcp.mcp_annotations import idempotent, long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
+from space.session.files.graph_changes import GraphChanges
 from space.session.files.file_range import Range
 from space.session.files.node_spans import NodeSpans
+
+# How long a page's call waiting for an edit of the session's graph waits with none before it answers, as a page's wait
+# for its guidance selection does (GUIDANCE_WAIT_SECONDS).
+GRAPH_CHANGES_WAIT_SECONDS = 25
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -64,6 +69,19 @@ class SessionExplorer:
         self.session_graph.current(None, self.paths.paths_named(paths))
         branch = self.graph.explorer_branch(node_id, viewed)
         return None if branch is None else branch.totalled(self._violation_totals())
+
+    @idempotent
+    @waits_for_news
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def graph_changes_after(self, position: int) -> GraphChanges:
+        """Return the nodes edited in this session's graph since the change log stood at position, with its last position, once an edit is past position: at once when one already is, else as soon as an edit lands, else after GRAPH_CHANGES_WAIT_SECONDS with none. A position below 0 answers the last position at once, with no node. A page showing the graph holds one such call open, so a node a chat edits shows there in a fraction of a second; it reads again only the entries of its tree the changed paths sit in."""
+        changes = self.session_graph.changes
+        if position >= 0:
+            changes.wait_past(position, GRAPH_CHANGES_WAIT_SECONDS)
+        return GraphChanges.of(changes, position)
 
     @idempotent
     @mcp

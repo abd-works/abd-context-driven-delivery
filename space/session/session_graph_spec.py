@@ -50,6 +50,7 @@ from space.session.session_graph import IDLE_GRAPH_SECONDS, DocumentGraph, Sessi
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.files.session_file import VIEWER_SHOWS_LINES, FileTooLongToShowError
 from space.session.files.session_files import NamedPathNotFoundError
+from space.session.files.graph_changes import ChangedNode, GraphChanges
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -402,6 +403,28 @@ with description("a session's graph"):
 
         with it("should let the one graph go once no session asks for it, and make it again at the next ask"):
             expect((self.made_after_let_go, self.asked_again is self.graph)).to(equal((None, False)))
+
+    # Card ba34e08d0c61: an open Knowledge Graph showed a node a chat removed until the person read it again by hand.
+    with context("followed by a page waiting past its change log's last position"):
+        with before.all:
+            _session_of_its_own(self)
+            self.log = self.session.session_graph.changes
+            self.log.append(NodeChange("stories.Epic", "orders", ".context/story-map.md", "rename", {"name": "Purchases"}, practice="stories", new_path="purchases"))
+            self.log.append(NodeChange("stories.Epic", "returns", ".context/story-map.md", "remove", {}, practice="stories"))
+
+        with after.all:
+            self.home.close()
+
+        with it("should answer the last position at once, with no node, to a page that asks before it waits"):
+            expect(self.session.graph_changes_after(-1)).to(equal(GraphChanges(2, [])))
+
+        with it("should answer each node edited past its position, where each stands after the edit"):
+            expect(self.session.graph_changes_after(0)).to(equal(GraphChanges(2, [ChangedNode("stories", "orders", "purchases"), ChangedNode("stories", "returns", None)])))
+
+        with context("with no edit past its position"):
+            with it("should answer once its wait is up, at the same position with no node"):
+                with patch("space.session.files.session_explorer.GRAPH_CHANGES_WAIT_SECONDS", 0.01):
+                    expect(self.session.graph_changes_after(2)).to(equal(GraphChanges(2, [])))
 
     with context("made for a checkout whose session kept a change log in its own folder"):
         with before.all:

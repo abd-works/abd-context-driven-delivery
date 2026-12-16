@@ -365,16 +365,19 @@ const storiesTree = {
       type: 'Epic',
       name: 'Onboard',
       node_id: 'epic-1',
+      path: 'onboard',
       children: [
         {
           type: 'Story',
           name: 'Create Account',
           node_id: 'story-1',
+          path: 'onboard/create-account',
           children: [
             {
               type: 'Scenario',
               name: 'Create account',
               node_id: 'scenario-1',
+              path: 'onboard/create-account/create-account',
               children: [{ type: 'Step', name: 'when the User creates their account', node_id: 'step-1', children: [] }],
             },
           ],
@@ -408,7 +411,7 @@ beforeEach(() => {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       calls.push({ operation, body, url: String(url) });
       const instead = answeredInstead.get(operation);
-      const payload = instead ? await instead(body) : answer(operation, body);
+      const payload = instead ? await instead(body) : await answer(operation, body);
       const serialized = JSON.stringify(payload);
       return {
         ok: true,
@@ -828,7 +831,7 @@ it("should load the open session's graph as it opens and show its classes", asyn
   await expand(user, 'clean_engineering');
   await expand(user, 'account');
   expect(screen.getByText('AccountCredentials')).toBeTruthy();
-  expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress' && operation !== 'since' && !WINDOW_OPERATIONS.includes(operation))).toEqual([
+  expect(calls.map((call) => call.operation).filter((operation) => operation !== 'progress' && operation !== 'since' && operation !== 'graph_changes_after' && !WINDOW_OPERATIONS.includes(operation))).toEqual([
     'graph_trees',
     'graph_branch',
   ]);
@@ -1190,6 +1193,10 @@ function answer(operation: string, body: Record<string, unknown>): unknown {
   if (operation === 'since') {
     return [];
   }
+  // Where the change log stands, then no edit: the call past it is held open, as the server holds it until an edit.
+  if (operation === 'graph_changes_after') {
+    return (body.position as number) < 0 ? { position: 0, changed: [] } : new Promise(() => undefined);
+  }
   if (operation === 'filter_choices') {
     return { node_types: [], offered_node_types: [], relationships: ['contains', 'invokes'], rules: [] };
   }
@@ -1252,7 +1259,7 @@ type FixtureRule = { slug: string; status: string; violations?: { rule: string; 
 
 // An explorer entry as the fixtures write it: the node, the entries below it, the rules its node runs, and the kind of
 // the relationship edge that places it, when one does.
-type Entry = { type: string; name: string; node_id: string; children: Entry[]; rules?: FixtureRule[]; edge?: string; children_left_out?: number };
+type Entry = { type: string; name: string; node_id: string; children: Entry[]; rules?: FixtureRule[]; edge?: string; children_left_out?: number; path?: string };
 
 // An entry as Python's explorer answers send it: the entries below it, each closed, keeping its rules and counting the
 // entries it left out, which graph_branch answers.
@@ -1266,10 +1273,10 @@ const TYPE_LABELS: Record<string, string> = { OoadClass: 'Class' };
 // An entry as the explorer sends it: the node, as every view is sent a node, with its label, the entries below it and
 // the rules its node runs.
 function sent(entry: Entry, parent = ''): unknown {
-  const { type, name, node_id, children, rules, edge, children_left_out } = entry;
+  const { type, name, node_id, children, rules, edge, children_left_out, path } = entry;
   const placedBy = edge ? { kind: edge, display: 'grouped', parent, child: node_id, facts: {} } : null;
   const sentRules = (rules ?? []).map((rule) => ({ violations: [], ...rule }));
-  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, practice: '', source: null }, label: name, children: children.map((child) => sent(child, node_id)), rules: sentRules, rule_texts: {}, metrics: [], warnings: [], edge: placedBy, children_left_out: children_left_out ?? 0 };
+  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, practice: '', source: null, ...(path === undefined ? {} : { path }) }, label: name, children: children.map((child) => sent(child, node_id)), rules: sentRules, rule_texts: {}, metrics: [], warnings: [], edge: placedBy, children_left_out: children_left_out ?? 0 };
 }
 
 // A node as the graph sends it, at its place in a file.
@@ -1451,6 +1458,30 @@ it('should load the graph again when the practices on in the guidance panel chan
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
   rerender(<PanesOfPage practicesOn="stories,ux" />);
   await waitFor(() => expect(loads()).toBe(2));
+});
+
+// Card ba34e08d0c61: a scenario a chat removed stayed in an open Knowledge Graph until the person read it again by hand.
+describe('the Knowledge Graph while a chat edits the session\'s graph', () => {
+  it('should take away a scenario a chat removed, and show the story above it open as the graph holds it now', async () => {
+    const user = userEvent.setup();
+    let notice: (answer: unknown) => void = () => undefined;
+    const waits = () => calls.filter((call) => call.operation === 'graph_changes_after').length;
+    answeredInstead.set('graph_changes_after', (body) => ((body.position as number) < 0 ? { position: 3, changed: [] } : waits() === 2 ? new Promise((resolve) => (notice = resolve)) : new Promise(() => undefined)));
+    render(<PanesOfPage practicesOn="stories" />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    await expand(user, 'stories');
+    await expand(user, 'Onboard');
+    await expand(user, 'Create Account');
+    await screen.findByText('Create account');
+    await waitFor(() => expect(waits()).toBe(2));
+    const story = storiesTree.children[0].children[0];
+    // The story as the graph holds it once the chat removed Create account: Sign in alone, which another chat added.
+    const kept = { type: 'Scenario', name: 'Sign in', node_id: 'scenario-2', children: [] };
+    answeredInstead.set('graph_branch', (body) => (body.node_id === 'story-1' ? sent(opened({ ...story, children: [kept] })) : answer('graph_branch', body)));
+    await act(async () => notice({ position: 4, changed: [{ practice: '', path: 'onboard/create-account/create-account', path_after: null }] }));
+    await screen.findByText('Sign in');
+    expect(screen.queryByText('Create account')).toBeNull();
+  });
 });
 
 describe('the Knowledge Graph of the page\'s own session', () => {
@@ -1730,7 +1761,7 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
   it('should load nothing until the panel has read what is on', async () => {
     render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
     await act(async () => undefined);
-    expect(calls.filter((call) => call.operation !== 'progress' && !WINDOW_OPERATIONS.includes(call.operation))).toEqual([]);
+    expect(calls.filter((call) => call.operation !== 'progress' && call.operation !== 'graph_changes_after' && !WINDOW_OPERATIONS.includes(call.operation))).toEqual([]);
   });
 });
 

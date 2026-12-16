@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { Held } from './held';
 import { reasonOf } from '@cdd/cdd-page-failures';
-import type { SessionClientGenerated } from '@cdd/space/session/session';
+import type { ChangedNodeData, SessionClientGenerated } from '@cdd/space/session/session';
 import { failures } from '../graph/graph-page';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
 import { DrawnEdits, carryFirstIds, type EditSending, type Saving, type TreeDrawing } from '../../shared/graph/drawn-edits';
 import { treesAnswered } from '../../shared/files/files-graph';
 import type { LoadStatus } from './load-status';
+import { entriesToReadAgain, type ChangesShown } from './graph-changes';
 
 // What the guidance panel's selection narrows every view of the graph to (session.graph_filter); null when no
 // node is in it.
@@ -41,7 +42,7 @@ interface ExplorerFilterState {
 
 // The trees the pane keeps and the filter they are read with: what the guidance panel has chosen, its only filter (the
 // person, 2026-12-15: "you can kill this we dont need connectors any more").
-export class ExplorerFilter implements EditSending {
+export class ExplorerFilter implements EditSending, ChangesShown {
   constructor(private readonly state: ExplorerFilterState) {}
 
   get trees(): ExplorerTrees {
@@ -111,6 +112,34 @@ export class ExplorerFilter implements EditSending {
       if (branch && current === this.state.shown.current) this.state.drawn.readInto((trees) => trees.withBranch(branch), started);
     } catch (cause) {
       failures.fail(reasonOf(cause), `Opening ${nodeId} in the Graph app's tree`);
+    }
+  }
+
+  // Reads again the entries that show the nodes an edit changed in the session's graph (session.graph_changes_after),
+  // such as a node a chat removed, each put in place of the entry shown: an entry open stays open, and each open below
+  // it reads its children again. The trees are read whole when a changed node sits at the top of a practice, or an entry
+  // to read is gone from the graph.
+  async changedAt(changed: ChangedNodeData[]): Promise<void> {
+    const nodeIds = entriesToReadAgain(this.trees, changed);
+    if (nodeIds === null) return this.showAgain();
+    const read = await Promise.all(nodeIds.map((nodeId) => this.#readAgain(nodeId)));
+    if (read.includes(false)) await this.showAgain();
+  }
+
+  // Reads the entry of nodeId again and puts it in place, dropped as openBranch drops a branch read with an older
+  // filter or before the trees shown now; false when the graph no longer holds the node.
+  async #readAgain(nodeId: string): Promise<boolean> {
+    try {
+      const started = this.state.drawn.reading();
+      const { current } = this.state.shown;
+      const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
+      if (current !== this.state.shown.current) return true;
+      if (!branch) return current === null;
+      this.state.drawn.readInto((trees) => trees.withReplaced(nodeId, branch), started);
+      return true;
+    } catch (cause) {
+      failures.fail(reasonOf(cause), `Reading ${nodeId} again in the Graph app's tree after an edit of the graph`);
+      return true;
     }
   }
 }
