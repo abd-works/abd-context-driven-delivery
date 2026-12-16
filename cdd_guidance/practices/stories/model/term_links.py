@@ -66,6 +66,11 @@ def _place_in_document(node: "Node") -> Location | None:
     return next((place for place in _places_of(node) if place.file.endswith(".md")), None)
 
 
+def is_written_under_a_heading(node: "Node") -> bool:
+    """Whether a model document writes node, so a link can name its heading there; not a class only code writes."""
+    return _place_in_document(node) is not None
+
+
 def documents_linked_in(scenarios_file: Path) -> list[Path]:
     """The model documents the links of scenarios_file lead to, each once, in the order it first links them."""
     written = text_at(scenarios_file)
@@ -263,7 +268,7 @@ class ModelLinks(JoinedLinks):
     def _is_class_of_document(self, node: "Node", found: "Node") -> bool:
         """Whether found is of a type the relation leads node to, written in a model document: a parameter or a method can
         stand at a class's path."""
-        return _place_in_document(found) is not None and found.is_one_of(self.types_for(node.schema, node.type))
+        return is_written_under_a_heading(found) and found.is_one_of(self.types_for(node.schema, node.type))
 
     def _models(self, node: "Node") -> list["PracticeReading"]:
         reading = node.practice.reading

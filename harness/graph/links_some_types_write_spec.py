@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import after, before, description, it
+from mamba import after, before, context, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -47,6 +47,10 @@ _FILES = {
         ]}],
     }]}, indent=2),
 }
+_TILL_FILE, _TILL = "shop/till.py", "shop/till"
+# What a link to a class no model document writes under a heading is refused with: such a link has no heading to name.
+_CODE_ONLY = "only code writes shop/till"
+_CODE_TOOLSETS = ("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass", "cdd_guidance.practices.clean_engineering.model.base_class_model:Module", "harness.graph.graph:Graph")
 _TOOLSETS = (f"{_UX}:Screen", f"{_UX}:Control", f"{_DDD}.building_blocks:DomainClass", f"{_DDD}.nodes:Aggregate", f"{_DDD}.nodes:BoundedContext")
 
 
@@ -131,3 +135,19 @@ with description("a link the schema gives only some of the node types a kind edi
 
         with it("should join the screen to the class it names"):
             expect(_joined(self.project, "domain_terms", _SCREEN)).to(equal(["ordering/cart/cart", "ordering/cart/cart-line"]))
+
+    with context("a screen linked as a domain term to a class only code writes"):
+        with before.all:
+            self.project = BoardsProject({**_FILES, _TILL_FILE: "class Till:\n    def total(self) -> int:\n        return 0\n"}, shown_first=_UX_FILE, toolsets=(*_TOOLSETS, *_CODE_TOOLSETS))
+            self.before = self.project.text_of(_UX_FILE)
+            self.alone = _failure(lambda: self.project.call_from_chat("screen.link", file=_UX_FILE, read_path=_SCREEN, relation="domain_terms", target=_TILL))
+            self.batched = self.project.call_from_chat("graph.batch", edits=[{"tool": "screen.link", "arguments": {"file": _UX_FILE, "read_path": _SCREEN, "relation": "domain_terms", "target": _TILL}}])
+
+        with it("should be refused, saying only a class a model document writes under a heading can be linked"):
+            expect(self.alone).to(contain("LinkNotWritable", _CODE_ONLY))
+
+        with it("should be refused in a batch by the same check"):
+            expect(json.dumps(self.batched)).to(contain(_CODE_ONLY))
+
+        with it("should leave the UX map as it was"):
+            expect(self.project.text_of(_UX_FILE)).to(equal(self.before))

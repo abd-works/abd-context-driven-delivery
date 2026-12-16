@@ -175,6 +175,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + refused(node: PersistentNode, path: str): str
 	// why node cannot be linked to the node at path; empty when it can
 	-> PracticeSchema.linked_types(node_type, relation)
++ text_from(node: PersistentNode, target: Node): str
 
 ## JoinedLinks
 

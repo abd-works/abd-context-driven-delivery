@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from harness.graph.node_links import LinkText, WrittenLinks
 
-from cdd_guidance.practices.stories.model.term_links import heading_target
+from cdd_guidance.practices.stories.model.term_links import heading_target, is_written_under_a_heading
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -27,6 +27,15 @@ class _HeadingLinks(WrittenLinks):
 
     def held_by(self, node: PersistentNode) -> list[str]:
         return self.written_in(node._graph_node)
+
+    def refused(self, node: PersistentNode, path: str) -> str:
+        """Why node cannot be linked to the node at path, as every link says it, or because no model document writes it
+        under a heading for the link to name: a class only code writes, read from its file with no model card."""
+        why = super().refused(node, path)
+        target = self.target_of(node, path) if not why else None
+        if target is None or is_written_under_a_heading(self._headed(target)):
+            return why
+        return f"only code writes {target.path}, and a {self.relation} link names a class's heading in a model document; give the class a card in a model document first"
 
     def path_of(self, node: PersistentNode, link: str) -> str:
         led = self._led_to(node._graph_node, link)
