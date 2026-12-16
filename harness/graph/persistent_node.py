@@ -1815,7 +1815,10 @@ class PersistentNode(ModelNode):
         written in (``Node.all_places``), such as a class carded in two model documents of its module, and its place in
         the format of the file its tools named it by when that file is its second one, so every card of a class takes
         each edit of it, whichever card or file the edit named it by. Drawings and code are left to their own writes. A
-        card that cannot take the edit is told as a failed write of that file, as any format's is."""
+        card that cannot take the edit is told as a failed write of that file, as any format's is. A format's write
+        (``write_in``) writes its place in ``Node.places``, so that file is passed over, found by its name: a *Location*
+        is equal only to itself, and a card written twice refused the second rename, as the old name was gone (card
+        c68ec89b405d)."""
         node = self._graph_node
         if node.source is None:
             return
@@ -1823,7 +1826,7 @@ class PersistentNode(ModelNode):
         for format, place in node.all_places:
             if format in DRAWN_FORMATS or format not in self.persisted_on.active_formats or Format(format).is_code or place.file == self.change_file:
                 continue
-            if format != self.lines_format and held.get(format) == place:
+            if format != self.lines_format and format in held and held[format].file == place.file:
                 continue
             try:
                 written = self._written_at_card(format, place, change)
