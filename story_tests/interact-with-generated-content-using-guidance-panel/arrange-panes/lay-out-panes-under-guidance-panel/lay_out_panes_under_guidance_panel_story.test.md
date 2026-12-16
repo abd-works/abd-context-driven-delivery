@@ -80,7 +80,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *And* every pane is off
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) spans the top of the page with the selected repo abd-cdd, its open session graph-fixes, its stage Specification, Stories and Clean Engineering enabled, and UX, DDD and BDD disabled
-*And* it shows the switches of all six panes off
+*And* it shows the switches of all seven panes off
 *And* the space below the panel says no pane is on
 
 

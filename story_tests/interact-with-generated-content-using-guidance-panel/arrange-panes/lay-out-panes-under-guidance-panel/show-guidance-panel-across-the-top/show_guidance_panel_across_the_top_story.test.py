@@ -36,8 +36,8 @@ with story("Show Guidance Panel Across The Top"):
             expect((self.shown["repo_name"], self.shown["name"])).to(equal((REPO, GRAPH_FIXES)))
             expect([stage["name"] for stage in self.guidance["stages"] if stage["is_selected"]]).to(equal(["specification"]))
             expect({practice["key"]: practice["is_selected"] for practice in self.guidance["practices"]}).to(equal(PRACTICES_ON))
-        with and_("it shows the switches of all six panes off"):
-            expect([pane["is_on"] for pane in self.panes]).to(equal([False] * 6))
+        with and_("it shows the switches of all seven panes off"):
+            expect([pane["is_on"] for pane in self.panes]).to(equal([False] * 7))
         with and_("the space below the panel says no pane is on"):
             # PanesView writes the words; the page is drawn in guidance-page.test.tsx
             expect([pane["title"] for pane in self.panes if pane["is_on"]]).to(be_empty)

@@ -26,8 +26,8 @@ with story("Show KG App As Pane"):
         with and_("the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, showing the graph of graph-fixes"):
             expect(self.page.epics_shown(self.open_on)).to(equal([EPICS[GRAPH_FIXES]]))
         with when("the Person switches to the repo's main session in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)"):
-            # GuidancePanel.openNamed -> Sessions.open, whose checkout the page names in every later call
-            self.opened = self.page.ask(self.open_on, "sessions.open", {"name": MAIN})["open_session"]
+            # GuidancePanel.openNamed -> Sessions.open, which answers the session opened; the page names its checkout in every later call
+            self.opened = self.page.ask(self.open_on, "sessions.open", {"name": MAIN})
         with then("the Knowledge Graph app shows the graph of the main session"):
             # KnowledgeGraphPane, made anew for the session -> Graph.load_practice_roots, Graph.explorer_trees
             expect(self.page.epics_shown(Path(self.opened["root"]))).to(equal([EPICS[MAIN]]))

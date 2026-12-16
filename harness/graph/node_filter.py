@@ -243,7 +243,23 @@ class Filter:
         if not reading.is_unread(node):
             return False
         looked_up = self._looked_up.setdefault(node.practice.key, {})
-        return not self.formats or any(self._of_chosen_format(file.name) for file in reading.files_viewed(node, looked_up))
+        if not (self.formats or self._written_in_files):
+            return True
+        viewed = reading.files_viewed(node, looked_up)
+        if self.formats and not any(self._of_chosen_format(file.name) for file in viewed):
+            return False
+        return not self._written_in_files or any(self._viewed_file_named(file) for file in viewed)
+
+    def _viewed_file_named(self, file: Path) -> bool:
+        """Whether file, a whole path a view of a node not read yet reads, is one ``written_in`` names from the graph's
+        folder: a class of src/order.py stands in no tree kept to the story map."""
+        folder = self.graph.folder
+        if not folder:
+            return False
+        try:
+            return file.relative_to(folder).as_posix() in self._written_in_files
+        except ValueError:
+            return False
 
     def _is_above_area(self, node: Node) -> bool:
         return any(path.startswith(f"{node.path}/") for path in self.areas.get(node.practice.key, ()))

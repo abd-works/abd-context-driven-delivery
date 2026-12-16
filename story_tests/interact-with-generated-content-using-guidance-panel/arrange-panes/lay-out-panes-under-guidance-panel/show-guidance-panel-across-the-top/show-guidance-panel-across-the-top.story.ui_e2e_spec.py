@@ -41,8 +41,8 @@ with description("Story: Show Guidance Panel Across The Top") as self:
             stages = self.page.locator('.stage-toggle[aria-pressed="true"] .stage-name').all_inner_texts()
             expect((stages, len(pressed(self.page, "practice")))).to(equal((["Specification"], 2)))
 
-        with it("should show the switches of all six panes off"):
-            expect((self.page.locator(".pane-toggle").count(), pressed(self.page, "pane"))).to(equal((6, [])))
+        with it("should show the switches of all seven panes off"):
+            expect((self.page.locator(".pane-toggle").count(), pressed(self.page, "pane"))).to(equal((7, [])))
 
         with it("should say below the panel that no pane is on"):
             expect(self.page.locator(".panes-none").inner_text()).to(contain("Every pane is off"))
