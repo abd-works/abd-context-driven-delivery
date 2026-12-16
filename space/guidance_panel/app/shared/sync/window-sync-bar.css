@@ -1,7 +1,4 @@
-/* The window's one Parent, Child and Off toggle: three buttons drawn as one, the chosen one filled, following the theme. */
-.window-sync-bar[role='radiogroup'] { display: inline-flex; align-items: center; gap: 0; }
-.window-sync-bar > button { font: inherit; font-size: var(--text-xs); padding: 0 var(--space-xs); background: transparent; color: var(--muted); border: 1px solid var(--border); cursor: pointer; }
-.window-sync-bar > button + button { border-left-width: 0; }
-.window-sync-bar > button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
-.window-sync-bar > button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-.window-sync-bar > button.is-chosen { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* The window's one sync toggle: a single button showing Parent, Child or Off, filled while it drives the others. */
+.window-sync-bar { font: inherit; font-size: var(--text-xs); padding: 0 var(--space-xs); background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; min-width: 4.5em; }
+.window-sync-bar.is-parent { background: var(--accent); border-color: var(--accent); color: #fff; }
+.window-sync-bar.is-child { color: var(--text); }

@@ -12,27 +12,29 @@ const SAYS = {
   off: 'This window neither drives nor follows',
 } as const;
 
-// The toggle every window and every pane shows to keep in step with the others: one of three, for it alone, in its
-// pane's header (PaneActions). Parent drives the others, Child follows the parent, and Off neither drives nor follows
-// (the person, 2026-12-16: "synch is parent, child or off thats it; single 3 way toggle button"). The pane's place as
-// the parent of the page's layout goes with it (pane.make_parent), which the guidance panel's formats read.
+// The sync a press turns the toggle to: Parent, Child, Off and round again.
+const nextOf = (sync: WindowSyncChoice): WindowSyncChoice => WINDOW_SYNCS[(WINDOW_SYNCS.indexOf(sync) + 1) % WINDOW_SYNCS.length];
+
+// The toggle every window and every pane shows to keep in step with the others, for it alone, in its pane's header
+// (PaneActions): one button showing this window's sync, each press turning it to the next (the person, 2026-12-16:
+// "synch is parent, child or off thats it; single 3 way toggle button", "and its one visible button that changes its
+// facing", "you knw a toggle nbot a radipo"). Parent drives the others, Child follows the parent, and Off neither drives
+// nor follows. The pane's place as the parent of the page's layout goes with it (pane.make_parent), which the guidance
+// panel's formats read.
 export function WindowSyncBar({ sync }: { sync: WindowSync }) {
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   useEffect(() => sync.onChanged(redraw), [sync]);
   const makeParent = usePaneParent();
   const chosen = sync.sync;
   if (!chosen) return null;
-  const choose = async (each: WindowSyncChoice) => {
-    await sync.chooseSync(each);
-    makeParent(each === 'parent');
+  const next = nextOf(chosen);
+  const turn = async () => {
+    await sync.chooseSync(next);
+    makeParent(next === 'parent');
   };
   return (
-    <div className="window-sync-bar" role="radiogroup" aria-label="Sync this window">
-      {WINDOW_SYNCS.map((each) => (
-        <button key={each} type="button" role="radio" aria-checked={each === chosen} aria-label={LABELS[each]} title={SAYS[each]} className={each === chosen ? 'is-chosen' : undefined} onClick={() => void choose(each)}>
-          {LABELS[each]}
-        </button>
-      ))}
-    </div>
+    <button type="button" className={`window-sync-bar is-${chosen}`} aria-label={`Sync this window: ${LABELS[chosen]}`} title={`${SAYS[chosen]}; press for ${LABELS[next]}`} onClick={() => void turn()}>
+      {LABELS[chosen]}
+    </button>
   );
 }

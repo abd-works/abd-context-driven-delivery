@@ -568,19 +568,6 @@ ul.tree ul {
   border-top: 1px solid var(--border);
 }
 
-.pane-actions {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  margin: calc(-1 * var(--space-md)) calc(-1 * var(--space-md)) var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  background: var(--surface);
-}
-
 .pane-toggle-all {
   margin-right: auto;
 }

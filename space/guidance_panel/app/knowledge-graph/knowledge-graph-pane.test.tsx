@@ -1104,9 +1104,9 @@ it("should draw Force reload and its window's one toggle in its pane's header, n
     </PaneView>,
   );
   const head = document.querySelector<HTMLElement>('.pane-head')!;
-  await waitFor(() => within(head).getByRole('radiogroup'));
+  await waitFor(() => within(head).getByRole('button', { name: /^Sync this window/ }));
   const body = document.querySelector<HTMLElement>('.pane-ui')!;
-  expect([within(head).queryByRole('button', { name: 'Force reload' }) !== null, within(body).queryByRole('button', { name: 'Force reload' }), body.querySelectorAll('[role=radiogroup]').length]).toEqual([true, null, 0]);
+  expect([within(head).queryByRole('button', { name: 'Force reload' }) !== null, within(body).queryByRole('button', { name: 'Force reload' }), within(body).queryAllByRole('button', { name: /^Sync this window/ }).length]).toEqual([true, null, 0]);
 });
 
 it('should show the load steps under the tree while the graph is read again, the tree staying at the top', async () => {

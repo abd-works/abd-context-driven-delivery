@@ -89,10 +89,16 @@
 .pane-head { display: flex; align-items: center; justify-content: space-between; padding: 2px var(--space-md); background: var(--raised); border-bottom: 1px solid var(--border); }
 .pane-title { font-size: var(--text-sm); font-weight: 600; }
 .pane-head { gap: var(--space-xs); }
-.pane-head .pane-title { margin-right: auto; white-space: nowrap; }
-.pane-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2xs) var(--space-xs); min-width: 0; font-size: var(--text-xs); }
+/* The header is one line: the title gives way, ending in an ellipsis, before the actions wrap under it. */
+.pane-head .pane-title { margin-right: auto; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pane-actions { flex: none; display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: var(--space-xs); font-size: var(--text-xs); white-space: nowrap; }
 .pane-actions:empty { display: none; }
-.pane-actions .btn-refresh { padding: 0 var(--space-xs); }
+/* Every action a pane puts in its header reads alike, on the header's own background: Force reload and Diagnose as
+   the sync toggle and the comment buttons are. */
+.pane-actions button { font: inherit; font-size: var(--text-xs); line-height: 1.4; padding: 0 var(--space-xs); border-radius: var(--radius-sm); letter-spacing: normal; text-transform: none; }
+.pane-actions .btn-refresh { background: transparent; color: var(--text); }
+/* The sync toggle comes last in every pane, beside the close button, whichever action the pane put first. */
+.pane-actions .window-sync-bar { order: 1; }
 .pane-actions .comment-toolbar { margin: 0; }
 .pane-off { font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 0 var(--space-2xs); }
 .pane-off:hover { color: var(--text); }

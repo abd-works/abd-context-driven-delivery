@@ -420,7 +420,7 @@
             {
               "type": "Control",
               "name": "Header sync toggle",
-              "control_type": "radio-group",
+              "control_type": "toggle",
               "label": "Header sync toggle",
               "bound_field": "",
               "bound_property": "",
@@ -522,7 +522,7 @@
             {
               "type": "Control",
               "name": "Header sync toggle",
-              "control_type": "radio-group",
+              "control_type": "toggle",
               "label": "Header sync toggle",
               "bound_field": "",
               "bound_property": "",
@@ -582,7 +582,7 @@
             {
               "type": "Control",
               "name": "Header sync toggle",
-              "control_type": "radio-group",
+              "control_type": "toggle",
               "label": "Header sync toggle",
               "bound_field": "",
               "bound_property": "",

@@ -1,5 +1,8 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { GuidanceSelectionData, SessionData } from '@cdd/space/session/session';
@@ -847,9 +850,10 @@ describe('the guidance panel choosing formats', () => {
     expect(Date.now() - pressedAt).toBeLessThan(1_000);
   });
 
-  it('should choose a format alone once Parent is pressed on the Knowledge Graph pane', async () => {
+  it('should choose a format alone once the Knowledge Graph pane is turned to Parent', async () => {
     await openPage();
-    await userEvent.click(await syncChoice('Knowledge Graph', 'Parent'));
+    await turnSync('Knowledge Graph', 'Child');
+    await turnSync('Knowledge Graph', 'Parent');
     await userEvent.click(await within(panel()).findByTitle(/^code:/));
     await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]));
   });
@@ -866,39 +870,60 @@ describe('the guidance panel choosing formats', () => {
 // Each pane's own actions sit in its header beside its title, the same place in every pane, with one Parent, Child and
 // Off toggle each (the person, 2026-12-16: "belongs in top of panel and all panels should have this"; "Diagnose top panel
 // action!"; "comments in content viewer belong on top").
+// The master app's folder, whose stylesheets every pane of the page loads.
+const APP_FOLDER = dirname(fileURLToPath(import.meta.url));
 const PANE_TITLES = ['Knowledge Graph', 'File Explorer', 'Content Viewer', 'Node Editor'];
 const paneOf = (title: string) => document.querySelector<HTMLElement>(`section.pane[aria-label="${title}"]`)!;
 const paneHead = (title: string) => paneOf(title).querySelector<HTMLElement>('.pane-head')!;
-async function syncChoice(title: string, choice: string): Promise<HTMLElement> {
+const syncToggle = async (title: string): Promise<HTMLElement> => {
   await waitFor(() => expect(paneOf(title)).not.toBeNull());
-  return await waitFor(() => within(paneHead(title)).getByRole('radio', { name: choice }));
+  return await waitFor(() => within(paneHead(title)).getByRole('button', { name: /^Sync this window/ }));
+};
+// Presses a pane's one sync toggle until it shows state, as a person does: Parent, Child and Off come in turn.
+async function turnSync(title: string, state: string): Promise<void> {
+  for (let press = 0; press < 3 && (await syncToggle(title)).textContent !== state; press += 1) {
+    const before = (await syncToggle(title)).textContent;
+    await userEvent.click(await syncToggle(title));
+    await waitFor(async () => expect((await syncToggle(title)).textContent).not.toBe(before));
+  }
 }
-const chosenSyncs = () => PANE_TITLES.map((title) => within(paneHead(title)).queryByRole('radio', { checked: true })?.textContent ?? '');
+const chosenSyncs = () => PANE_TITLES.map((title) => within(paneHead(title)).queryByRole('button', { name: /^Sync this window/ })?.textContent ?? '');
 
 describe("each pane's header", () => {
-  it('should hold one Parent, Child and Off toggle in every pane, and none in a pane body', async () => {
+  it('should hold one sync toggle button in every pane header, no radio choices, and none in a pane body', async () => {
     await openPage();
-    for (const title of PANE_TITLES) await syncChoice(title, 'Parent');
-    expect(PANE_TITLES.map((title) => [within(paneHead(title)).getAllByRole('radiogroup').length, within(paneOf(title)).getAllByRole('radiogroup').length])).toEqual(PANE_TITLES.map(() => [1, 1]));
+    for (const title of PANE_TITLES) await syncToggle(title);
+    expect(PANE_TITLES.map((title) => [within(paneHead(title)).getAllByRole('button', { name: /^Sync this window/ }).length, within(paneOf(title)).getAllByRole('button', { name: /^Sync this window/ }).length, within(paneOf(title)).queryAllByRole('radio').length])).toEqual(PANE_TITLES.map(() => [1, 1, 0]));
   });
 
-  it('should make the File Explorer the parent and every other pane a child once Parent is pressed in its header', async () => {
+  it('should make the File Explorer the parent and every other pane a child once its toggle is turned to Parent', async () => {
     await openPage();
-    for (const title of PANE_TITLES) await syncChoice(title, 'Parent');
-    await userEvent.click(await syncChoice('File Explorer', 'Parent'));
+    for (const title of PANE_TITLES) await syncToggle(title);
+    await turnSync('Knowledge Graph', 'Child');
+    await turnSync('File Explorer', 'Parent');
     await waitFor(() => expect(chosenSyncs()).toEqual(['Child', 'Parent', 'Child', 'Child']));
   });
 
-  it("should ask the session to make the Knowledge Graph a parent no longer once Child is pressed in its header", async () => {
+  it("should ask the session to make the Knowledge Graph a parent no longer once its toggle is turned to Child", async () => {
     server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
     await openPage();
-    await userEvent.click(await syncChoice('Knowledge Graph', 'Child'));
-    await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/make-parent')).map(({ path, body }) => [path, body])).toEqual([['/pane/knowledge-graph/make-parent', { is_parent: false }]]));
+    await turnSync('Knowledge Graph', 'Parent');
+    await turnSync('Knowledge Graph', 'Child');
+    await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/make-parent')).map(({ path, body }) => [path, body]).at(-1)).toEqual(['/pane/knowledge-graph/make-parent', { is_parent: false }]));
+  });
+
+  // The person, 2026-12-16, of the actions floating in dark boxes over the headers: "are u druk or unfiniehed". The
+  // Knowledge Graph's own stylesheet still placed .pane-actions (sticky, negative margins, its own background), a name
+  // from its old toolbar that the page's pane header now uses; the page's stylesheet alone may place it.
+  it("should leave the header's actions to the page's stylesheet, placed by no UI's own", () => {
+    const sheets = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? (entry.name === 'node_modules' || entry.name === 'dist' ? [] : sheets(join(folder, entry.name))) : entry.name.endsWith('.css') ? [join(folder, entry.name)] : []));
+    const placing = sheets(APP_FOLDER).filter((sheet) => !sheet.endsWith('guidance-page.css') && /\.pane-actions\s*[{,]/.test(readFileSync(sheet, 'utf-8')));
+    expect(placing).toEqual([]);
   });
 
   it('should hold Force reload in the Knowledge Graph header and Diagnose in the File Explorer header', async () => {
     await openPage();
-    await syncChoice('File Explorer', 'Parent');
+    await syncToggle('File Explorer');
     await waitFor(() => expect([within(paneHead('Knowledge Graph')).queryByRole('button', { name: 'Force reload' }) !== null, within(paneHead('File Explorer')).queryByRole('button', { name: 'Diagnose' }) !== null]).toEqual([true, true]));
   });
 });
