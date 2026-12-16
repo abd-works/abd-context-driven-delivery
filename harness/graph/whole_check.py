@@ -28,11 +28,11 @@ if TYPE_CHECKING:
 
 def files_left_said(left: int) -> str:
     """What a check of named files says of the files a practice reads that its graph has not read, which the rules that
-    compare files did not see and hardening checks, since it reads every file; nothing for none."""
+    compare files did not see; nothing for none."""
     if not left:
         return ""
     files = "1 file was" if left == 1 else f"{left} files were"
-    return f"{files} not read, so the rules that compare files did not see them: they are checked at hardening, which reads every file."
+    return f"{files} not read, so the rules that compare files did not see them."
 
 
 class BrokenInFile(NamedTuple):
