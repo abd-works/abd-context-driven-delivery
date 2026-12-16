@@ -20,7 +20,7 @@ from harness.installation.data_class import data_field
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
 
-from cdd_guidance.practices.clean_engineering.model.module_card_files import why_no_folder
+from cdd_guidance.practices.clean_engineering.model.module_card_files import NewModule, why_no_folder
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.model.module_drawings import ModuleDrawings
 from cdd_guidance.practices.clean_engineering.model.module_move import ModuleMove, ModuleNotMovable
@@ -65,6 +65,20 @@ class FolderNode(OoadNode):
         folder beside no code, which says no language (*PackageNotAddable*). Give it classes next, with
         `package.new_class` or `ooad-class.move_to`."""
         added = NewPackage(self.persisted_on, self._source_root_read, self._folder, name, description).checked()
+        added.made()
+        return self._standing_in(added.folder)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_module(self, name: str, description: str = "") -> FolderNode:
+        """Add a module called name, the name of its folder, inside this folder, a module's or a package's, and answer it: its card
+        (`.context/module-context.md`) is written with description as its purpose, in a folder made for it or one
+        already there, and no other file is. Refused before any line is written: a folder that has a card, a name that is
+        no folder's, one in another casing than a folder there, and one no read of the project enters, such as `build`
+        (*ModuleNotAddable*). Give its seam and its dependencies next, with `module.edit_field` and
+        `module.set_dependencies`."""
+        added = NewModule(self.persisted_on, self._source_root_read, self._folder, name, description).checked()
         added.made()
         return self._standing_in(added.folder)
 

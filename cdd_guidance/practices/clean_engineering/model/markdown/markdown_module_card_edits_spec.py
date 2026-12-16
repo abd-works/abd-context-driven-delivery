@@ -73,6 +73,25 @@ with description("a module card rendered again for one edit of its module"):
         with it("should write them on its dependencies bullet, every other line as it was"):
             expect(_changed(*_edited("set_dependencies", dependencies=["catalogue", "payments"]))).to(equal([("- **Dependencies (one-way):** catalogue", "- **Dependencies (one-way):** catalogue, payments")]))
 
+    # Card 3b357e31f97e: a module's stereotypes had no tool, so they could only be written on its card by hand.
+    with description("that gives the module stereotypes"):
+        with it("should write them after the name its heading names, every other line as it was"):
+            expect(_changed(*_edited("set_stereotypes", stereotypes=["Bounded Context", "Core"]))).to(equal([("# src/shop", "# src/shop <<Bounded Context>> <<Core>>")]))
+
+    with description("whose heading names stereotypes already"):
+        with it("should read them as the module's, its name without them"):
+            module = MarkdownModule("shop", 1)
+            read = module.span_read(["# src/shop <<Core>>", *CARD[1:]], MarkdownCleanEngineeringModel)
+            expect((read.name, read.stereotypes)).to(equal(("src/shop", ["Core"])))
+
+        with it("should write the ones given in their place"):
+            _before, after = _edited("set_stereotypes", card=["# src/shop <<Core>>", *CARD[1:]], stereotypes=["Generic"])
+            expect(after[0]).to(equal("# src/shop <<Generic>>"))
+
+        with it("should take them all off when given none"):
+            _before, after = _edited("set_stereotypes", card=["# src/shop <<Core>>", *CARD[1:]], stereotypes=[])
+            expect(after).to(equal(CARD))
+
     with description("that names no dependencies"):
         with it("should take its dependencies bullet out"):
             _before, after = _edited("set_dependencies", dependencies=[])

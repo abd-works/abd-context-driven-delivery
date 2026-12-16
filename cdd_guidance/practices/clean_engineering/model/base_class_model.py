@@ -41,7 +41,7 @@ from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_E
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.folder_node import FolderNode
-from cdd_guidance.practices.clean_engineering.model.module_card_files import ModuleRemoval, NewModule
+from cdd_guidance.practices.clean_engineering.model.module_card_files import ModuleRemoval
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, PublicSources
 from cdd_guidance.practices.clean_engineering.model.member_overrides import with_overrides
 from cdd_guidance.practices.clean_engineering.model.names_left import ImportsLeft, NamesLeft
@@ -1781,7 +1781,7 @@ class Module(FolderNode):
 
     _semantic_type_name = "Module"
     # What each edit its card renders writes of the module, besides the facts a field edit names.
-    _CARD_FACTS = {"edit_description": "description", "set_dependencies": "dependencies"}
+    _CARD_FACTS = {"edit_description": "description", "set_dependencies": "dependencies", "set_stereotypes": "stereotypes"}
     # The facts of its card a field edit writes: the lines that open it, its seam in words or as the list of its terms,
     # and what callers must and must not do.
     editable_fields = {"language": str, "seam": str, "seam_terms": list, "constraint": str}
@@ -1828,16 +1828,11 @@ class Module(FolderNode):
     @mcp
     @agent_tool
     @persisted
-    def new_module(self, name: str, description: str = "") -> Module:
-        """Add a module called name, the name of its folder, inside this module's folder, and answer it: its card
-        (`.context/module-context.md`) is written with description as its purpose, in a folder made for it or one
-        already there, and no other file is. Refused before any line is written: a folder that has a card, a name that is
-        no folder's, one in another casing than a folder there, and one no read of the project enters, such as `build`
-        (*ModuleNotAddable*). Give its seam and its dependencies next, with `module.edit_field` and
-        `module.set_dependencies`."""
-        added = NewModule(self.persisted_on, self._source_root_read, self._folder, name, description).checked()
-        added.made()
-        return self._standing_in(added.folder)
+    def set_stereotypes(self, stereotypes: list[str]) -> Module:
+        """Give this module stereotypes, in place of the ones its card names: each a `<<Mark>>` after the name its
+        card's `#` heading names, such as `# src/shop <<Bounded Context>>`, every other line of the card as it was; none
+        takes them all off. Answer it (``PersistentNode.rendered``)."""
+        return self.rendered("set_stereotypes", stereotypes=[each.strip() for each in stereotypes if each.strip()])
 
     @mcp
     @agent_tool
@@ -1925,7 +1920,7 @@ class Module(FolderNode):
     # The kind of class this module holds; a format's module names its own.
     class_type: type = OoadClass
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
-    fact_tools = {"dependsOn": "set_dependencies", "purpose": "edit_description", "description": "edit_description", "name": "rename"}
+    fact_tools = {"dependsOn": "set_dependencies", "stereotypes": "set_stereotypes", "purpose": "edit_description", "description": "edit_description", "name": "rename"}
     # Its arrows to other modules are worked out from the folders its files import; the dependencies its card lists,
     # which set_dependencies writes, keep a module another card names from being removed (*ModuleNotRemovable*).
     facts_not_edited = {"usedBy": "derived: read from the modules that depend on it", "dependsOn": "derived: read from the folders its files import"}
@@ -1934,6 +1929,7 @@ class Module(FolderNode):
         "card_purpose",
         "card_seam_terms",
         "card_dependencies",
+        "stereotypes",
         "has_bounded_context",
         "modules_heading",
         "names_seam",
@@ -1964,6 +1960,8 @@ class Module(FolderNode):
         self.constraint = ""
         self.seam_terms: List[str] = []
         self.dependencies: List[str] = []
+        # The marks its card's heading gives it after its name, such as `<<Bounded Context>>`.
+        self.stereotypes: List[str] = []
         self._start_source()
         self._modules = ModelChildren(self, "participants")
         self._classes = ModelChildren(self, "participants")
@@ -2004,6 +2002,7 @@ class Module(FolderNode):
             "seam_terms": list(self.seam_terms),
             "dependencies": list(self.dependencies),
             "constraint": self.constraint,
+            "stereotypes": list(self.stereotypes),
             "place": self.node_place.record() if self.node_place is not None else None,
             **({"path": self.node_path} if self.node_path else {}),
             "modules": [module.as_record() for module in self.modules],
@@ -2040,6 +2039,7 @@ class Module(FolderNode):
         self.constraint = source.constraint
         self.seam_terms = list(source.seam_terms)
         self.dependencies = list(source.dependencies)
+        self.stereotypes = list(source.stereotypes)
         self.preamble = source.preamble
 
     def take_words_from(self, earlier: "Module") -> None:

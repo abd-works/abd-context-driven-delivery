@@ -382,7 +382,8 @@ class MarkdownModule(Module):
         heading = re.match(r"^#[ \t]+(.*)", lines[0]) if lines else None
         if heading is None:
             return None
-        read = type(self)(name=_heading_words(heading.group(1)), sequential_order=1)
+        read = type(self)(name=without_marks(_heading_words(heading.group(1))), sequential_order=1)
+        read.stereotypes = marks_in(_heading_words(heading.group(1)))
         text = "\n".join(lines)
         read.read_body(text[len(lines[0]):].lstrip("\n"))
         read.keep_text(text)
@@ -406,6 +407,8 @@ class MarkdownModule(Module):
         edited = next((fact for fact, held in self._card_facts().items() if held != was[fact]), "name")
         if self.name != was["name"]:
             card.rename(was["name"], self.name)
+        if self.stereotypes != was["stereotypes"]:
+            card.write_stereotypes(self.stereotypes)
         if self.language != was["language"]:
             card.write_language(self.language)
         if self.description != was["description"]:
@@ -435,6 +438,7 @@ class MarkdownModule(Module):
             "seam_terms": list(self.seam_terms),
             "dependencies": list(self.dependencies),
             "constraint": self.constraint,
+            "stereotypes": list(self.stereotypes),
         }
 
     def _refused_if_read_otherwise(self, card: ModuleCardLines, edited: str) -> None:
@@ -467,7 +471,7 @@ class MarkdownModule(Module):
     def _from_model(self) -> str:
         bullets = self._modules_fidelity_lines()
         opening = (self.language if bullets else self.description).strip()
-        lines: List[str] = [f"# {self.name}", ""]
+        lines: List[str] = [f"# {self.name}" + "".join(f" <<{each}>>" for each in self.stereotypes), ""]
         if opening:
             lines.extend([opening, ""])
         lines.extend(bullets)

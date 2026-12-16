@@ -10,6 +10,8 @@ from cdd_guidance.practices.clean_engineering.model.module_context_files import 
 # The heading the reader of a card opens its next section at (``MarkdownModule.read_body``).
 _SECTION = re.compile(r"^##\s")
 _CONSTRAINT_HEADING = re.compile(r"^##\s+Constraint\s*$", re.IGNORECASE)
+# A stereotype the heading gives the module after its name: `<<Bounded Context>>`.
+_MARK = re.compile(r"[ \t]*<<[^>]*>>")
 
 
 class ModuleFactNotWritable(ValueError):
@@ -65,6 +67,11 @@ class ModuleCardLines:
         heading = self.lines[0]
         at = heading.rfind(name)
         self.lines[0] = heading[:at] + to + heading[at + len(name):] if at >= 0 else f"# {to}"
+
+    def write_stereotypes(self, stereotypes: list[str]) -> None:
+        """Write stereotypes as the `<<Mark>>`s after the name the card's heading names, in place of those it names."""
+        named = _MARK.sub("", self.lines[0]).rstrip()
+        self.lines[0] = named + "".join(f" <<{each}>>" for each in stereotypes)
 
     def write_language(self, text: str) -> None:
         """Write text as the card's opening lines."""

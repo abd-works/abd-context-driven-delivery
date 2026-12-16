@@ -5,7 +5,7 @@ module:
   id: dotPath
   name: string
   stereotypes?: [string]
-  participants: [module | package | class | operation]
+  participants: [module | package | class]
   dependsOn?: [module]
   usedBy?: [epic]
   where:
