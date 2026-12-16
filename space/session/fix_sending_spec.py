@@ -18,8 +18,17 @@ CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
 WIP_LIMITS = {"implementation": 2}
 
 
-def _kinds_queued(world) -> list[str]:
-    return [message["kind"] for message in world.data_of(world.Chat.load(CHECKOUT_CHAT).messages())]
+def _kinds_queued(world, chat: str = CHECKOUT_CHAT) -> list[str]:
+    return [message["kind"] for message in world.data_of(world.Chat.load(chat).messages())]
+
+
+def _texts_queued(world, chat: str = CHECKOUT_CHAT) -> list[str]:
+    return [message["text"] for message in world.data_of(world.Chat.load(chat).messages())]
+
+
+# A failure a page meets, and what the page was doing then.
+PAGE_FAILURE = "board.show failed: the cdd server is not running"
+PAGE_CONTEXT = "Reading the board, in the CDD Kanban"
 
 
 def _world_with_comment():
@@ -156,3 +165,69 @@ with description("the chat chosen for messages") as self:
 
         with it("should send it straight to the chat"):
             expect(_kinds_queued(self.world)).to(equal(["command"]))
+
+
+# Card 327a0824dc2a: a page's failures and the files it shows in the chat went to the chat in the page's ?chat= link,
+# not the one chosen for messages.
+with description("a page's failure") as self:
+    with context("that a page another chat opened meets while a chat is chosen"):
+        with before.all:
+            self.world = DomainTier().open()
+            self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+            self.world.Chat.load("billing-chat").check_in(is_busy=False)
+            self.world.FixSending.load().choose_chat(chat=CHECKOUT_CHAT).tell_failure(failure=PAGE_FAILURE, context=PAGE_CONTEXT, opened_from="billing-chat")
+
+        with after.all:
+            DomainTier().close(self.world)
+
+        with it("should show it on the chosen chat's bar"):
+            expect(_kinds_queued(self.world)).to(equal(["failure"]))
+
+        with it("should say what failed and what the page was doing"):
+            expect([json.loads(text) for text in _texts_queued(self.world)]).to(equal([{"failure": PAGE_FAILURE, "context": PAGE_CONTEXT}]))
+
+        with it("should not reach the chat that opened the page"):
+            expect(_kinds_queued(self.world, "billing-chat")).to(equal([]))
+
+    with context("that a page a chat opened meets while no chat is chosen"):
+        with before.all:
+            self.world = DomainTier().open()
+            self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+            self.world.FixSending.load().tell_failure(failure=PAGE_FAILURE, context=PAGE_CONTEXT, opened_from=CHECKOUT_CHAT)
+
+        with after.all:
+            DomainTier().close(self.world)
+
+        with it("should show it on the bar of the chat that opened the page"):
+            expect(_kinds_queued(self.world)).to(equal(["failure"]))
+
+        with it("should choose that chat for messages"):
+            expect(self.world.FixSending.load().chat.id).to(equal(CHECKOUT_CHAT))
+
+    with context("that a page no chat opened meets while no chat is chosen"):
+        with before.all:
+            self.world = DomainTier().open()
+
+        with after.all:
+            DomainTier().close(self.world)
+
+        with it("should refuse to tell it"):
+            expect(lambda: self.world.FixSending.load().tell_failure(failure=PAGE_FAILURE, context=PAGE_CONTEXT, opened_from="")).to(raise_error(NoChatChosenError))
+
+
+with description("a file a page shows in the chat") as self:
+    with context("that a page another chat opened shows while a chat is chosen"):
+        with before.all:
+            self.world = DomainTier().open()
+            self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+            self.world.Chat.load("billing-chat").check_in(is_busy=False)
+            self.world.FixSending.load().choose_chat(chat=CHECKOUT_CHAT).show_file(path="story_tests/shop/add-book.story.test.ts", opened_from="billing-chat")
+
+        with after.all:
+            DomainTier().close(self.world)
+
+        with it("should open it in the chosen chat's file viewer"):
+            expect(list(zip(_kinds_queued(self.world), _texts_queued(self.world)))).to(equal([("open_file", "story_tests/shop/add-book.story.test.ts")]))
+
+        with it("should not reach the chat that opened the page"):
+            expect(_kinds_queued(self.world, "billing-chat")).to(equal([]))

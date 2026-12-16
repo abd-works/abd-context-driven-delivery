@@ -4,6 +4,7 @@ CDD Kanban and every pane read and turn the same choice."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Literal
 
@@ -119,6 +120,27 @@ class FixSending:
         for the person to edit and send. Refused, sending nothing, while no chat is chosen or the one chosen has stopped
         checking in. Answers the message it waits in."""
         return self.chosen_chat.mailbox.put(self.kind, text)
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def tell_failure(self, failure: str, context: str, opened_from: str) -> ChatMessage:
+        """Show failure, which a page met while doing what context says, on the chat bar of the chat chosen for
+        messages, which offers to fix it as it does its own. opened_from is the chat whose ?chat= link opened the page,
+        none for a page opened otherwise: it is chosen while no chat is (open_from), so the chat that opened the page
+        hears of it until a person chooses another. Refused while no chat is chosen or the one chosen is not checking in.
+        Answers the message it waits in."""
+        message = json.dumps({"failure": failure, "context": context})
+        return self.open_from(opened_from).chosen_chat.mailbox.put("failure", message)
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def show_file(self, path: str, opened_from: str) -> ChatMessage:
+        """Show the file at path, from the project, in the file viewer of the chat chosen for messages, the chat whose
+        link opened the page chosen first while none is (open_from). Refused while no chat is chosen or the one chosen
+        is not checking in. Answers the message it waits in."""
+        return self.open_from(opened_from).chosen_chat.mailbox.put("open_file", path)
 
     @property
     def chosen_chat(self) -> Chat:
