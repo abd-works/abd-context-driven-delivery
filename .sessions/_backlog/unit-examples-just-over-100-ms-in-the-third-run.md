@@ -1,0 +1,3 @@
+# Unit examples just over 100 ms in the third run
+
+Near misses from the whole unit run at e537cc129 (all under 30% over the 100 ms budget): explorer_tree_spec 120 ms (unit-budget assert); practice_session_output_spec 'a fidelity's chosen formats in a session' 127 and 110 ms; generate_spec 107, 104, 101 ms; session_spec 112 ms (already its own item); stories_off_the_map_opened_spec 107 ms; a file-per-module example 102 ms. Most pay the first graph's ~230 ms git read of rule versions (rules_code) when they run first; RULES_OF_PRACTICES.read_ahead() in a before.all, as Keel did elsewhere, should clear them.

@@ -1,0 +1,71 @@
+{
+  "name": "listen-practice-action",
+  "title": "Listen Practice Action",
+  "scope": "feature",
+  "branch": "listen-practice-action",
+  "worktree": "C:\\dev\\abd-cdd-listen-practice-action",
+  "practices": {
+    "stories": {
+      "enabled": true,
+      "fidelities": {
+        "scenarios": {
+          "formats": [
+            "markdown",
+            "python"
+          ]
+        },
+        "acceptance_tests": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "ddd": {
+      "enabled": false
+    },
+    "ux": {
+      "enabled": false
+    },
+    "clean_engineering": {
+      "enabled": true,
+      "fidelities": {
+        "model": {
+          "formats": [
+            "markdown",
+            "drawio",
+            "python"
+          ]
+        },
+        "code": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "bdd": {
+      "enabled": false
+    }
+  },
+  "guidance": {
+    "version": 8,
+    "stages": [
+      "discovery",
+      "specification",
+      "implementation"
+    ],
+    "chips": {
+      "diagram": false,
+      "markdown": true,
+      "code": true
+    }
+  },
+  "overlays": [
+    "cdd_architecture"
+  ]
+}
