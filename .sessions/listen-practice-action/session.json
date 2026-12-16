@@ -9,7 +9,7 @@
       "enabled": true
     },
     "ddd": {
-      "enabled": true
+      "enabled": false
     },
     "ux": {
       "enabled": false
@@ -18,10 +18,10 @@
       "enabled": true
     },
     "bdd": {
-      "enabled": true
+      "enabled": false
     }
   },
   "guidance": {
-    "version": 1
+    "version": 5
   }
 }
