@@ -1,5 +1,7 @@
 {
   "name": "listen-practice-action",
   "title": "Listen Practice Action",
-  "scope": "feature"
+  "scope": "feature",
+  "branch": "listen-practice-action",
+  "worktree": "C:\\dev\\abd-cdd-listen-practice-action"
 }
