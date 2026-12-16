@@ -82,6 +82,9 @@ with description("a thin slice whose increment numbers skip the number of an inc
         with it("should give the headings, in their new order, the numbers they carried, the merged increment's number still skipped"):
             expect(self.headings()).to(equal(["### Increment 0: Built", "### Increment 1: Third", "### Increment 2: First", "### Increment 4: Second"]))
 
+        with it("should end the file as it did, with no blank line left where the last increment was (card 7cb68d2b7fa1)"):
+            expect((self.root / _SLICE_FILE).read_text(encoding="utf-8")[-40:]).to(equal("### Increment 4: Second\n\n**Stories in this increment:**\n"[-40:]))
+
 
 _NEXT = "## What is next\n\nAda's words.\n\n### Increment of hope\n\n- *Submit Order*\n"
 _FENCED = "```\n## no heading\n```\n\n"

@@ -86,7 +86,8 @@ class IncrementNodeLines(NodeLines):
             self._texts.write(self._path, text.splitlines(keepends=True))
 
     def moved_before(self, other: Node) -> bool:
-        """Move its lines to just before other's heading; whether it moved, which it does not before a line of its own."""
+        """Move its lines to just before other's heading, the last increment of the file taking the blank lines above it
+        with it, so the file ends as it did; whether it moved, which it does not before a line of its own."""
         start, end = self._span
         target = other.source.start_line
         if start <= target <= end:
@@ -98,8 +99,10 @@ class IncrementNodeLines(NodeLines):
             block[-1] += ending
         if block[-1].strip():
             block.append(ending)
-        rest = held[:start - 1] + held[end:]
-        at = target - 1 if target < start else target - 1 - (end - start + 1)
+        # The last increment of the file takes the blank lines above it with it, so the file ends as it did.
+        first = start_taken_out(self._stripped, start, end)
+        rest = held[:first - 1] + held[end:]
+        at = target - 1 if target < first else target - 1 - (end - first + 1)
         text = NumberedIncrements("".join(rest[:at] + block + rest[at:])).numbered()
         self._texts.write(self._path, text.splitlines(keepends=True))
         self._file_read_again()
