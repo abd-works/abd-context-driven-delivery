@@ -541,6 +541,8 @@ class GuidanceSelection:
                 fields.guidance.stages = [stage for stage in STAGES.names if stage in stages]
             if formats is not None:
                 fields.guidance.chips = {**fields.guidance.chips, **{label: label in formats for label in groups}}
+                if master is not None:
+                    self._keep_drawn_from(fields)
                 self._keep_master(fields, formats, master)
             try:
                 chosen_formats = self._format_fields(groups, formats or [])
@@ -554,6 +556,14 @@ class GuidanceSelection:
         for failure in not_followed:
             self._session.log.by(None).failure(failure, tool="session.toggle_guidance formats")
         self.changed()
+
+    def _keep_drawn_from(self, fields) -> None:
+        """Keep, for each fidelity covered that kept none, the master it is drawn from before another is made the master,
+        so its formats are drawn from the new master at the next alignment."""
+        for fidelity in self.covered:
+            kept = fields.practice(fidelity.practice_guidance.key).fidelity(fidelity.name)
+            if not kept.drawn_from:
+                kept.drawn_from = self.leading_group(fidelity, [Format(name).group for name in fidelity.session_output.chosen_formats])
 
     def _keep_master(self, fields, formats: list[str], master: str | None) -> None:
         """Make master the master, when one is given, and let go of the master a person made once it is left out, so

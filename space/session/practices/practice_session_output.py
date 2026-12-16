@@ -383,6 +383,18 @@ class FidelitySessionOutput:
         output."""
         return self._practice.fields.fidelity(self._fidelity.name)
 
+    @property
+    def drawn_from(self) -> str:
+        """The format group that was the master when this fidelity's formats were last drawn from it; none before any
+        was kept."""
+        return self.fields.drawn_from
+
+    def record_drawn_from(self, group: str) -> None:
+        """Keep in session.json that this fidelity's formats were drawn from group, the master now; nothing is written
+        when it is kept already."""
+        if group and group != self.drawn_from:
+            self._change(lambda fields: setattr(fields, "drawn_from", group), f"drawn from {group}")
+
     def _change(self, change: Callable[[FidelityFields], object], said: str) -> None:
         self._practice.change(lambda fields: change(fields.fidelity(self._fidelity.name)), f"{self._fidelity.name} {said}")
 

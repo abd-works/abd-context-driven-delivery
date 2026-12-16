@@ -58,11 +58,13 @@ Where one fidelity writes in one session: its output paths by format, the files 
 + << composition >> formats: FidelityFormats
 + << composition >> validation_reports: ValidationReports
 + << composition >> written: WrittenFiles
++ drawn_from: str
 ----
 + load(session: str, practice: str, fidelity: str, call: ToolCall): FidelitySessionOutput
 + choose_format(format: str, is_chosen: bool): FidelitySessionOutput
 + choose_formats(names: list[str], is_chosen: bool): FidelitySessionOutput
 	// refused when leaving names out would leave no format chosen; a practice switched off takes the choice too
++ record_drawn_from(group: str): None
 ---<<raises>>--> LastFormatLeftOut
 ---<<holds>>--> WrittenFiles
 

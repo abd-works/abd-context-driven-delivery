@@ -21,6 +21,11 @@ Which format is the source when two differ:
   file holds alone goes to the agent's decide pass, with the leading format as the source; both files are left as they
   are. So is every other format of that document: while two of its files conflict, none of its files is aligned, since
   the file a render would read from may be the one that is wrong.
+- Each fidelity keeps, in session.json, the master its formats were last drawn from (``FidelitySessionOutput.drawn_from``):
+  kept once an alignment drew them, and before a person makes another format the master. When the master now is another,
+  a file of the master that lacks what another format holds is the new source, not a leftover: every other format of the
+  document is drawn again from it, what the old master held alone included, which the render keeps in the file as it
+  keeps every line. With the master unchanged, nothing is drawn over a source that is behind.
 
 Align saves through the Render action alone, so a drawing keeps the layout people gave it and a document the words its
 source does not hold, as every render does. A chosen code format with no file is rendered too, from the first chosen
@@ -427,6 +432,8 @@ class _FidelityAlignment:
         if leading.is_empty and reading.is_empty:
             return [AlignmentGap(NOT_COMPARED, slug, other_name, f"The graph reads no node from {lead_name} or {other_name}, so they are not compared.", formats[1])]
         other_lacks, lead_lacks = reading.lacking_from(leading), leading.lacking_from(reading)
+        if lead_lacks and self._is_master_changed(formats[0]):
+            return [self._drawn_again(other_name, formats[1], lead_name, other_lacks, lead_lacks)]
         if other_lacks and lead_lacks:
             message = (
                 f"{lead_name} and {other_name} each hold what the other lacks: only {lead_name} holds {other_lacks.described}; "
@@ -438,6 +445,24 @@ class _FidelityAlignment:
         if other_lacks:
             return [self._lacks(other_name, formats[1], lead_name, other_lacks)]
         return [self._source_lacks(lead_name, formats[0], other_name, lead_lacks)] if lead_lacks else []
+
+    def _is_master_changed(self, lead: str) -> bool:
+        """Whether lead is of the master now and another master was kept as the one the formats were last drawn from:
+        the formats are then drawn again from the new master, whatever the old one held alone."""
+        drawn_from, leading = self._output.drawn_from, self._leading_group
+        return bool(drawn_from) and drawn_from != leading and Format(lead).group == leading
+
+    def _drawn_again(self, file: str, format: str, source: str, lacks: GraphDifference, held_alone: GraphDifference) -> AlignmentGap:
+        lacking = f"lacks {lacks.described} and " if lacks else ""
+        message = (
+            f"{file} {lacking}holds {held_alone.described}, which {source} does not. It was last drawn from {self._output.drawn_from}, "
+            f"and {self._leading_group} is the master now, so Align draws {file} again from {source}."
+        )
+        return AlignmentGap(FORMAT_LACKS, self._fidelity.slug, file, message, format, source, lacks)
+
+    def drawn(self) -> None:
+        """Keep that this fidelity's formats are drawn from the master now, once an alignment drew them."""
+        self._output.record_drawn_from(self._leading_group)
 
     def _lacks(self, file: str, format: str, source: str, lacks: GraphDifference) -> AlignmentGap:
         message = f"{file} lacks {lacks.described}, which {source} holds. Align renders {file} from {source}."
@@ -479,8 +504,12 @@ class _FidelityAlignment:
 
     def _led(self, formats: list[str]) -> list[str]:
         """formats with those of the leading group first, each group in the order given."""
-        leading = self._session.guidance.leading_group(self._fidelity, [Format(name).group for name in self._output.chosen_formats])
+        leading = self._leading_group
         return sorted(formats, key=lambda name: Format(name).group != leading)
+
+    @property
+    def _leading_group(self) -> str:
+        return self._session.guidance.leading_group(self._fidelity, [Format(name).group for name in self._output.chosen_formats])
 
 
 class SessionAlignment:
@@ -509,13 +538,19 @@ class SessionAlignment:
 
     def align(self) -> AlignmentResult:
         """Render each file a diagnosis says a render closes, from the source the gap names, then diagnose again. Each
-        failure is answered as data and the next gap is still worked."""
+        failure is answered as data and the next gap is still worked. Each fidelity no render failed for keeps the
+        master its formats are now drawn from, so a master made since is drawn from the next time."""
         aligned: list[AlignedFile] = []
         failures: list[AlignmentFailure] = []
+        failed: set[str] = set()
         for gap in (gap for gap in self.diagnose().gaps if gap.is_alignable):
             done = self._rendered(gap, Render(self._session, self._call))
             aligned += [each for each in done if isinstance(each, AlignedFile)]
             failures += [each for each in done if isinstance(each, AlignmentFailure)]
+            if any(isinstance(each, AlignmentFailure) for each in done):
+                failed.add(gap.fidelity)
+        for fidelity in (each for each in self._session.guidance.covered if each.slug not in failed):
+            _FidelityAlignment(fidelity, self._session, None).drawn()
         return AlignmentResult(aligned, failures, self.diagnose())
 
     def _rendered(self, gap: AlignmentGap, render: Render) -> list[AlignedFile | AlignmentFailure]:

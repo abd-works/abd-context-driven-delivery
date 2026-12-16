@@ -80,7 +80,8 @@ class _BranchField(_Field[str]):
 
 class FidelityFields:
     """What session.json keeps for one fidelity of a practice: the formats chosen for it (none before
-    anyone chose), and the file name chosen for each format of a single-file output."""
+    anyone chose), the file name chosen for each format of a single-file output, and the master its formats were last
+    drawn from."""
 
     def __init__(self, raw: dict) -> None:
         self._raw = raw
@@ -97,6 +98,16 @@ class FidelityFields:
     @property
     def file_names(self) -> dict[str, str]:
         return dict(self._raw.get("file_names", {}))
+
+    @property
+    def drawn_from(self) -> str:
+        """The format group, by its label, that was the master when the fidelity's formats were last drawn from it; none
+        before any was kept."""
+        return str(self._raw.get("drawn_from") or "")
+
+    @drawn_from.setter
+    def drawn_from(self, label: str) -> None:
+        self._raw["drawn_from"] = label
 
 
 class PracticeFields:

@@ -82,6 +82,19 @@ with description("a session's record") as self:
         with it("should read it back from session.json"):
             expect(Sessions(self.project.root).named("refund-order").record.fields.guidance.master_format).to(equal("diagram"))
 
+    # Card 19c7d566207b: each fidelity keeps the master its formats were last drawn from, so a master changed since
+    # is seen when the session is aligned again.
+    with context("whose fidelity no master has drawn yet"):
+        with it("should read that it was drawn from no master"):
+            expect(self.session.record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal(""))
+
+    with context("whose fidelity was last drawn from the diagram"):
+        with before.each:
+            self.session.record.update(lambda fields: setattr(fields.practice("stories").fidelity("story_map"), "drawn_from", "diagram"), "story_map drawn from diagram")
+
+        with it("should read it back from session.json"):
+            expect(Sessions(self.project.root).named("refund-order").record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal("diagram"))
+
     with context("keeping the formats a Claude artifact replaced"):
         with before.each:
             self.file.write_text(json.dumps({"name": "refund-order", "practices": {

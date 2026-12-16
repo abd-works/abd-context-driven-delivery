@@ -144,13 +144,30 @@ class _MasteredSession:
     def __init__(self, master: str) -> None:
         self.record = SimpleNamespace(fields=SimpleNamespace(guidance=SimpleNamespace(master_format=master)))
         self.guidance = GuidanceSelection(self)
+        self.paths = SimpleNamespace(from_project=lambda file: Path(file).as_posix())
 
 
-def _story_map_alignment(master: str = "", stage: str = "discovery") -> _FidelityAlignment:
-    """The alignment of a story map written in markdown and draw.io, in a session whose master is master."""
-    output = SimpleNamespace(chosen_formats=["markdown", "drawio"])
-    fidelity = SimpleNamespace(session_output=output, stage=stage, practice_guidance=SimpleNamespace(key="stories"))
+class _StoryMapOutput:
+    """A story map's formats in a session: markdown and draw.io chosen, and the master they were last drawn from."""
+
+    def __init__(self, drawn_from: str) -> None:
+        self.chosen_formats = ["markdown", "drawio"]
+        self.drawn_from = drawn_from
+
+    def record_drawn_from(self, group: str) -> None:
+        self.drawn_from = group
+
+
+def _story_map_alignment(master: str = "", stage: str = "discovery", drawn_from: str = "") -> _FidelityAlignment:
+    """The alignment of a story map written in markdown and draw.io, in a session whose master is master, its formats
+    last drawn from the master drawn_from."""
+    fidelity = SimpleNamespace(session_output=_StoryMapOutput(drawn_from), stage=stage, slug="stories-story-map", practice_guidance=SimpleNamespace(key="stories"))
     return _FidelityAlignment(fidelity, _MasteredSession(master), None)
+
+
+def _markdown_against_drawing(alignment: _FidelityAlignment, markdown: GraphReading, drawing: GraphReading) -> list[AlignmentGap]:
+    """The gaps alignment finds between the story map's markdown, the format it leads from, and its drawing."""
+    return alignment._compared(Path(STORY_MAP), markdown, Path(DRAWING), drawing, ("markdown", "drawio"))
 
 
 # Card 19c7d566207b: alignment led from the markdown whatever the person made the master, so the Master chip misled.
@@ -163,3 +180,35 @@ with description("the format a fidelity's formats are aligned from"):
 
     with it("should be the markdown at Specification while no person made a master"):
         expect(_story_map_alignment(stage="specification").leading_format).to(equal("markdown"))
+
+
+# Card 19c7d566207b, the person, 2026-12-16: "so you need a last format master rendered thingy on the session's copy of
+# the graph". Formats last drawn from one master, aligned after the person made another the master, are drawn again from
+# the new master, what the old one held alone included; with the master unchanged, a source behind is never drawn over.
+with description("a story map whose markdown lacks a story its drawing holds"):
+    with context("last drawn from the diagram, with the markdown made the master since"):
+        with it("should draw the drawing again from the markdown"):
+            gaps = _markdown_against_drawing(_story_map_alignment("markdown", drawn_from="diagram"), _reading(["Pack Order"]), _reading(["Pack Order", "Ship Order"], "d-"))
+            expect([(gap.file, gap.source, gap.is_alignable) for gap in gaps]).to(equal([(DRAWING, STORY_MAP, True)]))
+
+    with context("last drawn from the markdown, the master still"):
+        with it("should draw nothing"):
+            gaps = _markdown_against_drawing(_story_map_alignment("markdown", drawn_from="markdown"), _reading(["Pack Order"]), _reading(["Pack Order", "Ship Order"], "d-"))
+            expect([gap.is_alignable for gap in gaps]).to(equal([False]))
+
+    with context("never drawn from a master the session kept"):
+        with it("should draw nothing"):
+            gaps = _markdown_against_drawing(_story_map_alignment("markdown"), _reading(["Pack Order"]), _reading(["Pack Order", "Ship Order"], "d-"))
+            expect([gap.is_alignable for gap in gaps]).to(equal([False]))
+
+with description("a story map whose markdown and drawing each hold a story the other lacks"):
+    with context("last drawn from the diagram, with the markdown made the master since"):
+        with it("should draw the drawing again from the markdown"):
+            gaps = _markdown_against_drawing(_story_map_alignment("markdown", drawn_from="diagram"), _reading(["Pack Order", "Weigh Parcel"]), _reading(["Pack Order", "Ship Order"], "d-"))
+            expect([(gap.file, gap.source, gap.is_alignable) for gap in gaps]).to(equal([(DRAWING, STORY_MAP, True)]))
+
+with description("a story map aligned"):
+    with it("should keep the master its formats were drawn from"):
+        alignment = _story_map_alignment("markdown", drawn_from="diagram")
+        alignment.drawn()
+        expect(alignment._output.drawn_from).to(equal("markdown"))

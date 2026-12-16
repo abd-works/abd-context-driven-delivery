@@ -36,7 +36,7 @@ class _Fields:
         self._fidelities: dict[tuple[str, str], SimpleNamespace] = {}
 
     def practice(self, practice: str):
-        return SimpleNamespace(fidelity=lambda name: self._fidelities.setdefault((practice, name), SimpleNamespace(formats=None)))
+        return SimpleNamespace(fidelity=lambda name: self._fidelities.setdefault((practice, name), SimpleNamespace(formats=None, drawn_from="")))
 
 
 class _Record:
@@ -111,6 +111,21 @@ with description("the master format of a session's guidance selection") as self:
             selection = _selection("diagram", "markdown", "code")
             selection.toggle("master", "code")
             expect(selection.leading_group(_Fidelity("specification"), ["diagram", "markdown"])).to(equal("markdown"))
+
+    # Card 19c7d566207b: a fidelity keeps the master it was drawn from before another is made the master, so its
+    # formats are drawn again from the new master at the next alignment.
+    with context("with the markdown made the master of a Discovery fidelity drawn from no master kept yet"):
+        with it("should keep that the fidelity was drawn from the diagram"):
+            selection = _selection("diagram", "markdown", "code")
+            selection.toggle("master", "markdown")
+            expect(selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal("diagram"))
+
+    with context("with the markdown made the master of a fidelity that kept the code as the master it was drawn from"):
+        with it("should keep the code"):
+            selection = _selection("diagram", "markdown", "code")
+            selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from = "code"
+            selection.toggle("master", "markdown")
+            expect(selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal("code"))
 
     with context("that has code made the master"):
         with before.each:
