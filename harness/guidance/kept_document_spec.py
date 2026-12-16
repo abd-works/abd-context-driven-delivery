@@ -21,6 +21,7 @@ NOTE = "Ask Dana before changing this"
 MODEL = "# Domain Model\n\n## Cart\n\nA cart holds lines.\n"
 STORY_MAP = SourceDocument(Format("markdown"), "# Story Map\n\nPeople buy books.\n")
 MODEL_WITH_NOTES = f"# Domain Model\n\n## Cart\n\nA cart holds lines.\n\n{NOTE}.\n\n## Open questions\n\n- Who owns returns?\n"
+TWO_CARDS_SAYING = "# Stories\n\n## Taken\n\n+ said: str\n\n## Given\n\n+ said: str\n"
 
 
 def _drawing(cart_x: str, *more: str) -> str:
@@ -99,6 +100,12 @@ with description("a document rendered onto one that is already there") as self:
         with it("should keep none of the heading's old words, since a rename is a move"):
             kept = KeptDocument(Format("markdown"), rewritten=("## Basket",)).onto("# Domain Model\n\n## Basket\n\nA basket holds lines.\n", MODEL)
             expect(kept.kept).to(equal(["A basket holds lines."]))
+
+    with context("in markdown, whose file writes one line in two places and the render writes it in one"):
+        with it("should keep the second copy, since the render loses it"):
+            # Two class cards each write `+ said: str`; a render of the first from its model writes it no more.
+            kept = KeptDocument(Format("markdown")).onto(TWO_CARDS_SAYING, TWO_CARDS_SAYING.replace("## Taken\n\n+ said: str\n", "## Taken\n\n"))
+            expect(kept.kept).to(equal(["+ said: str"]))
 
     with context("in markdown, whose file holds nothing the render does not write"):
         with it("should write the rendered document as rendered, with nothing kept"):

@@ -5,6 +5,7 @@ import copy
 import importlib
 import inspect
 import json
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
@@ -321,9 +322,19 @@ class ExistingText:
         self.lines = text.splitlines()
 
     def lines_not_in(self, text: str) -> list[str]:
-        """Each line this text holds, blank lines aside, that text has nowhere: the lines a render would lose."""
+        """Each line this text holds, blank lines aside, that text has nowhere: the lines a render would lose. Each line
+        text writes the same is one copy, so a line this text writes twice, such as `+ said: str` on two class cards,
+        that text writes once is lost once; a line text writes inside a longer one of its own is not lost."""
         held = text.splitlines()
-        return [line for line in self.lines if line.strip() and not any(line.strip() in kept for kept in held)]
+        copies = Counter(kept.strip() for kept in held)
+        lost = []
+        for line in (each for each in self.lines if each.strip()):
+            stripped = line.strip()
+            if copies[stripped]:
+                copies[stripped] -= 1
+            elif not any(stripped in kept and kept.strip() != stripped for kept in held):
+                lost.append(line)
+        return lost
 
     def set_apart_below(self, rendered: str, comment: str) -> Reshaped:
         """The rendered shape, then the lines only this text holds as comments under one line saying so; lines an

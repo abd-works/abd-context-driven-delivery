@@ -138,6 +138,10 @@ with description("the text a file holds before a render is written onto it") as 
     with it("should lose nothing to a text that holds every line"):
         expect(self.existing.lines_not_in("class Cart:\n    pass\nNOTE = 'keep me'\nmore\n")).to(equal([]))
 
+    with it("should name a line it writes twice that a text writes once"):
+        twice = ExistingText("class Cart:\n    pass\n\nclass Basket:\n    pass\n")
+        expect(twice.lines_not_in("class Cart:\n    pass\n\nclass Basket:\n")).to(equal(["    pass"]))
+
     with context("whose lines a rendered shape cannot place"):
         with before.each:
             self.reshaped = self.existing.set_apart_below("class Basket:\n    pass\n", "#")
