@@ -3,7 +3,7 @@
 *LaunchedProcess* is one process CDD keeps under a name, started through the per-user launcher (*OutsideJobLauncher*) outside every chat's Windows job and stopped only as the process it started, *BackgroundStart* and *PythonInterpreter* say how to start one without a console window, *RunningProcess* asks about and ends one by its id, *ExclusivePort* is the one port a server may hold, *CappedLogFile* keeps a log a server or the session writes under a size, so it cannot fill the disk, *LockFile* is a file the operating system locks for one holder at a time, and *ServerDaemon* is the one model of a long-running server that the hook daemon and the cdd server both are.
 
 - **Purpose:** Start, name, and stop the processes the framework keeps, the same way on Windows and elsewhere.
-- **Seam (terms):** LaunchedProcess, OutsideJobLauncher, ProcessPriority, OutsideJobStartFailed, PidFileUnreadable, BackgroundStart, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart, ServerPortHeldByAnother
+- **Seam (terms):** LaunchedProcess, OutsideJobLauncher, ProcessPriority, OutsideJobStartFailed, PidFileUnreadable, BackgroundStart, OrphanStart, OrphanNotStarted, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart, ServerPortHeldByAnother
 - **Dependencies (one-way):** *(none)*
 
 ## LaunchedProcess
@@ -277,3 +277,12 @@ The time a session log line, a hook log entry, or a toast is stamped with: a mom
 ----
 + now(): LogTimestamp
 + read(text: str): LogTimestamp
+
+## OrphanStart
+
+How a server is started as an orphan process, one whose parent has ended: a short-lived Python starts it and exits at once, so the process that asked for it is not its parent, and ending that process's whole tree, as a lane's cdd server is ended when it is replaced, leaves the server running.
+
++ OrphanStart(python: str | None = None, run: Callable[..., subprocess.CompletedProcess] = subprocess.run)
+------
+----
++ start(command: list[str], folder: Path): RunningProcess

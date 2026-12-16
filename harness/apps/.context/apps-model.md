@@ -31,7 +31,7 @@ One CDD web app a person opens beside the chat (Kanban, Graph, Story UI), and th
 
 ## AppServer
 
-The server an app answers from, which the chat that opens the app starts and its end stops: the folder it runs in, the command that starts it (node on its script, through tsx for TypeScript), and the ports it tries in turn.
+The server an app answers from, which whoever opens the app starts as an orphan process through OrphanStart, apart from the cdd server's process tree, so it keeps answering when its lane replaces that cdd server: the folder it runs in, the command that starts it (node on its script, through tsx for TypeScript), and the ports it tries in turn.
 
 + AppServer(folder: Path, script: str, ports: tuple[int, ...])
 ------

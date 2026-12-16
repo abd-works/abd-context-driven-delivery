@@ -22,6 +22,7 @@ from harness.installation.data_class import data_field, identity, language_adapt
 from harness.installation.json_file import JsonFile
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.mcp.server_lanes import ServerLane
+from harness.process.orphan_start import OrphanStart
 from harness.process.process import ExclusivePort, ProcessNotStopped
 
 _HOST = "127.0.0.1"
@@ -54,8 +55,6 @@ CHECKOUT = Path(__file__).resolve().parents[2]
 # The TypeScript language adapter the install writes into the checkout, which every app's page imports as @cdd (each
 # vite.config.ts names it), so an app lists it among the folders its build reads.
 LANGUAGE_ADAPTER_FOLDER = Path(__file__).resolve().parents[2] / ".claude" / "language-adapters" / "typescript"
-# A Windows process started on its own, so it outlives the install that started it and opens no console window.
-_DETACHED = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class AppStatus(str, Enum):
@@ -153,8 +152,10 @@ class AppServer:
     serves. The chat that opens an app starts it, as long as that chat lasts, so this says how; two apps the same server
     serves, as the board's server serves the Story UI editor, share one."""
 
-    def __init__(self, script: NodeScript, ports: tuple[int, ...], probe: PortProbe | None = None, lane: ServerLane | None = None, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, script: NodeScript, ports: tuple[int, ...], probe: PortProbe | None = None, lane: ServerLane | None = None, clock: Callable[[], float] = time.monotonic,
+                 starter: OrphanStart | None = None) -> None:
         self._file_ports = tuple(ports)
+        self._starter = starter or OrphanStart()
         self._probe = probe or PortProbe()
         self._clock = clock
         # The port the last probe found answering, none when nothing did; NOT_PROBED until the first probe.
@@ -235,7 +236,10 @@ class AppServer:
         return self._answering
 
     def _start_detached(self) -> None:
-        subprocess.Popen(self.command, cwd=self._script.folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=_DETACHED, start_new_session=sys.platform != "win32")
+        """Start it as an orphan process, apart from the process tree of whoever asked: the cdd server that opens an
+        app is ended with its whole tree when its lane replaces it, and a server it started as its own child went with
+        it, leaving the page with nothing to call."""
+        self._starter.start(self.command, self._script.folder)
 
     def stop(self) -> bool:
         """Stop the server while it runs, so an install can replace the code it serves; the chat that next opens its app

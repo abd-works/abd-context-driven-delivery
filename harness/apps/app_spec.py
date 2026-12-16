@@ -18,6 +18,8 @@ from harness.git.folder_deletion import FolderDeletion
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.installation.data_class import data_of
+from harness.process.orphan_start import OrphanStart
+from harness.process.process import RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
@@ -155,6 +157,22 @@ class StartedHere(AppServer):
     def _start_detached(self) -> None:
         self.starts += 1
         self._machine.listen(self.ports[0])
+
+
+class OrphansStarted(OrphanStart):
+    """Orphan starts stubbed at the boundary *AppServer* starts its server through: each command and folder written down,
+    and the server then listening on its port among the stubbed ports, so no process runs."""
+
+    def __init__(self, ports: MachinePorts, port: int) -> None:
+        super().__init__("python")
+        self._machine = ports
+        self._port = port
+        self.started: list[tuple[list[str], Path]] = []
+
+    def start(self, command: list[str], folder: Path) -> RunningProcess:
+        self.started.append((command, folder))
+        self._machine.listen(self._port)
+        return RunningProcess(4242)
 
 
 class RunningServer(AppServer):
@@ -299,6 +317,14 @@ with description("an app's server"):
     with context("that is not running"):
         with it("should stop nothing when stopped"):
             expect(AppServer(NodeScript(Path("app"), "serve.js"), (8778,), MachinePorts()).stop()).to(equal(False))
+
+        # A lane's cdd server is ended with its whole process tree when it is replaced, so a server it started as its own
+        # child went with it, and the Graph app's page said only "Failed to fetch" (theme 2, 2026-12-16).
+        with it("should start it as an orphan process, apart from the cdd server's process tree"):
+            ports = MachinePorts()
+            orphans = OrphansStarted(ports, 8778)
+            AppServer(NodeScript(Path("app"), "serve.js"), (8778,), ports, ServingLane(Path("served")), starter=orphans).start()
+            expect(orphans.started).to(equal([(["node", "serve.js"], Path("app"))]))
 
     # A board drawn many times asks each app's status each time, and on Windows each probe of a closed port waits out its
     # timeout, so the server answers what it last found for a few seconds, or until it is started or stopped.
