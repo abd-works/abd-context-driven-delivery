@@ -17,6 +17,8 @@ DISPLAY = f"{FOLDER}/display-plans/display_plans_story.test.md"
 VOUCHER = f"{FOLDER}/apply-voucher/apply_voucher_story.test.md"
 SHARED = f"{FOLDER}/choose_lines.story.shared.ts"
 BROWSER = f"{FOLDER}/choose_lines.story.ui.spec.ts"
+PYTHON = f"{FOLDER}/display-plans/display_plans_story.test.py"
+CATALOG = "choose-lines/display-plans/see-the-plan-catalog"
 FIRST_STEP = "choose-lines/display-plans/see-the-plan-catalog/step-1"
 APPLY_VOUCHER = "choose-lines/apply-voucher"
 
@@ -90,7 +92,21 @@ test.describe('Apply Voucher', () => {
 });
 """,
 }
+FILES[PYTHON] = '''from story_test import given, scenario, story, then, when
+
+with story("Display Plans"):
+    with scenario("See the plan catalog"):
+        with given("the User has no account"):
+            cart = Cart()
+        with when("the User opens My Paradise"):
+            plans = Plan.all()
+        with then("the system displays the plans"):
+            assert len(plans) == 4
+'''
 TYPESCRIPT_CHOSEN = (("acceptance_tests", "typescript"),)
+# A step said with every mark a scenarios file gives it: its actor in bold, a term underlined, and a link to the model.
+MARKED = "the **User** has ++no account++ with [My Paradise](../../../.context/domain-model.md#my-paradise) yet"
+PLAIN = "the User has no account with My Paradise yet"
 
 
 def _refusal(call) -> str:
@@ -115,10 +131,10 @@ with description("an epic's shared and browser story tests in TypeScript") as se
                 self.answer = self.shop.call("step.rename", file=DISPLAY, read_path=FIRST_STEP, name="the **User** has no account yet")
 
             with it("should say the step's new words in the shared story test"):
-                expect(self.shop.text(SHARED)).to(equal(FILES[SHARED].replace("given('the User has no account'", "given('the **User** has no account yet'", 1)))
+                expect(self.shop.text(SHARED)).to(equal(FILES[SHARED].replace("given('the User has no account'", "given('the User has no account yet'", 1)))
 
             with it("should say the step's new words in the browser story test, after its keyword"):
-                expect(self.shop.text(BROWSER)).to(equal(FILES[BROWSER].replace("'Given the User has no account'", "'Given the **User** has no account yet'", 1)))
+                expect(self.shop.text(BROWSER)).to(equal(FILES[BROWSER].replace("'Given the User has no account'", "'Given the User has no account yet'", 1)))
 
         with context("that a story's missing scenarios are written"):
             with before.all:
@@ -130,6 +146,51 @@ with description("an epic's shared and browser story tests in TypeScript") as se
 
             with it("should name the scenario the browser story test lacks, for the person to write there"):
                 expect(self.answer["code_left"]).to(contain(f"{BROWSER}\nholds no test of Apply a voucher twice"))
+
+    # Card 1f24ac5d779b, the person through pml-web: a story test in code says a step's plain words, as pml-web's and
+    # this repository's story tests do, never the bold, underline or links its scenarios file marks it with.
+    with context("with TypeScript and Python chosen, and a step said anew with the marks of a scenarios file"):
+        with before.all:
+            self.shop = Shop(FILES, chosen=TYPESCRIPT_CHOSEN)
+            self.shop.call("step.rename", file=DISPLAY, read_path=FIRST_STEP, name=MARKED)
+
+        with it("should say the step's plain words in the shared story test"):
+            expect(self.shop.text(SHARED)).to(contain(f"given('{PLAIN}', () => {{"))
+
+        with it("should say the step's plain words in the browser story test, after its keyword"):
+            expect(self.shop.text(BROWSER)).to(contain(f"await step(page, 'Given {PLAIN}', () => undefined);"))
+
+        with it("should say the step's plain words in the Python story test"):
+            expect(self.shop.text(PYTHON)).to(contain(f'with given("{PLAIN}"):'))
+
+        with it("should keep the marks in the scenarios file"):
+            expect(self.shop.text(DISPLAY)).to(contain(f"*Given* {MARKED}"))
+
+    with context("with TypeScript and Python chosen, and steps added with the marks of a scenarios file"):
+        with before.all:
+            self.shop = Shop(FILES, chosen=TYPESCRIPT_CHOSEN)
+            self.shop.call("scenario.new_step", file=DISPLAY, read_path=CATALOG, step_type="then", text="the **User** sees the ++[plan catalog](../../../.context/domain-model.md#plan-catalog)++")
+            self.shop.call("step.new_continuation", file=DISPLAY, read_path=f"{CATALOG}/step-1", keyword="And", text="the **User** has an ++empty cart++")
+
+        with it("should say a new step's plain words in the shared story test"):
+            expect(self.shop.text(SHARED)).to(contain("then('the User sees the plan catalog'"))
+
+        with it("should say a new step's plain words in the Python story test"):
+            expect(self.shop.text(PYTHON)).to(contain('with then("the User sees the plan catalog"):'))
+
+        with it("should say a chained step's plain words in the shared story test"):
+            expect(self.shop.text(SHARED)).to(contain("'the User has an empty cart'"))
+
+        with it("should say a chained step's plain words in the Python story test"):
+            expect(self.shop.text(PYTHON)).to(contain('"the User has an empty cart"'))
+
+    with context("with TypeScript chosen, and a scenario written with the marks of a scenarios file"):
+        with before.all:
+            self.shop = Shop(FILES, chosen=TYPESCRIPT_CHOSEN)
+            self.shop.call("story.write_missing_scenarios", file=VOUCHER, read_path=APPLY_VOUCHER)
+
+        with it("should say its steps' plain words in the shared story test"):
+            expect(self.shop.text(SHARED)).to(contain("given('the User has applied a voucher'"))
 
     # pml-web's session chose Python for its story tests, which are all TypeScript: step.rename and
     # story.write_missing_scenarios wrote nothing and said nothing, so a robot edited the .ts files by hand.
