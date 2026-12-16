@@ -67,6 +67,25 @@ class _Offering(GuidanceSelection):
         return [self.fidelity]
 
 
+class _TwoStages(GuidanceSelection):
+    """A guidance selection covering a Discovery and a Specification fidelity, each offering OFFERED."""
+
+    discovery, specification = _Fidelity("discovery"), _Fidelity("specification")
+
+    @property
+    def covered(self):
+        return [self.discovery, self.specification]
+
+
+def _two_stages(*chosen: str) -> GuidanceSelection:
+    return _TwoStages(SimpleNamespace(record=_Record({label: label in chosen for label in OFFERED})))
+
+
+def _masters_at(selection: GuidanceSelection) -> dict[str, list[str]]:
+    """The stages each format is the master of, by format."""
+    return {group.label: group.master_at for group in selection.formats}
+
+
 def _selection(*chosen: str, stage: str = "discovery", practice: str = "stories") -> GuidanceSelection:
     selection = _Offering(SimpleNamespace(record=_Record({label: label in chosen for label in OFFERED})))
     selection.fidelity = _Fidelity(stage, practice)
@@ -96,6 +115,21 @@ with description("the master format of a session's guidance selection") as self:
 
         with it("should make the markdown the master while the stage's own is not chosen"):
             expect(_states(_selection("markdown", "code"))).to(equal({"diagram": "off", "markdown": "master", "code": "on"}))
+
+    # Card 927e1a9fa8e2: with two stages in view the chip showed the first stage's master, while alignment led each
+    # stage from its own.
+    with context("with a Discovery and a Specification fidelity in view and no master made"):
+        with it("should make no format the master of every stage"):
+            expect(_states(_two_stages("diagram", "markdown", "code"))).to(equal({"diagram": "on", "markdown": "on", "code": "on"}))
+
+        with it("should name the stage each format is the master of"):
+            expect(_masters_at(_two_stages("diagram", "markdown", "code"))).to(equal({"diagram": ["Discovery"], "markdown": ["Specification"], "code": []}))
+
+    with context("with a Discovery and a Specification fidelity in view and the markdown made the master"):
+        with it("should make the markdown the master of every stage"):
+            selection = _two_stages("diagram", "markdown", "code")
+            selection.toggle("master", "markdown")
+            expect(_masters_at(selection)).to(equal({"diagram": [], "markdown": ["Discovery", "Specification"], "code": []}))
 
     # Format alignment renders a fidelity's other formats from the format this answers (cdd_guidance/align).
     with context("asked which format a fidelity's formats are aligned from"):

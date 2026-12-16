@@ -58,6 +58,6 @@ Intended (issue #144, 2026-12-06; issue #146, 2026-12-07): a chat bar chip, stag
 
 #### Scenario: Make one chosen format the master
 
-*Given* checkout-flow's session works on Stories in Discovery, with the diagram and markdown chips chosen and markdown the master  
-*When* the Person presses the diagram chip on the guidance panel  
-*Then* the diagram chip shows Master and the markdown chip shows On
+*Given* checkout-flow's session works on Stories in Discovery, with the diagram and markdown chips chosen and the diagram the master, Discovery's own  
+*When* the Person presses the markdown chip on the guidance panel  
+*Then* the markdown chip shows Master and the diagram chip shows On

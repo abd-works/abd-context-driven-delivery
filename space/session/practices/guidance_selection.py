@@ -138,6 +138,7 @@ class FormatGroup:
         # The chip as the chat bar last pressed it; none for a chip never pressed, which reads from the fidelities.
         self._pressed = pressed
         self._is_master = False
+        self._master_at: list[str] = []
 
     @classmethod
     def every(cls, fidelities: list[FidelityGuidance], chips: dict[str, bool] | None = None) -> list[FormatGroup]:
@@ -185,8 +186,19 @@ class FormatGroup:
         """Whether the group is the master, the one chosen group the others follow: one at a time, never one left out."""
         return self._is_master
 
+    @property
+    @data_field
+    def master_at(self) -> list[str]:
+        """The titles of the stages in view whose fidelities are aligned from this group, such as `Discovery`: every one
+        for the master, and for a group that leads only some stages, those, so a chip says it is their master alone."""
+        return list(self._master_at)
+
     def make_master(self) -> None:
         self._is_master = True
+
+    def make_master_at(self, stages: list[str]) -> None:
+        """Make the group the one the fidelities of stages are aligned from."""
+        self._master_at = list(stages)
 
     def choose(self, is_chosen: bool) -> None:
         """Choose every format each fidelity offering the group would use from it, or leave out every one chosen."""
@@ -256,18 +268,24 @@ class GuidanceSelection:
     def formats(self) -> list[FormatGroup]:
         """The format groups the covered fidelities offer, each chosen or not, one of those chosen the master."""
         groups = FormatGroup.every(self.covered, self._chips)
-        master = self._master_among(groups)
+        led = self._stages_led_by(groups)
         for group in groups:
-            if group.label == master:
-                group.make_master()
+            group.make_master_at(led.get(group.label, []))
+        if len(led) == 1:
+            next(group for group in groups if group.label in led).make_master()
         return groups
 
-    def _master_among(self, groups: list[FormatGroup]) -> str:
-        """The label of the master of groups, as the first fidelity covered is aligned from them; none while no group is
-        chosen."""
-        chosen = [group.label for group in groups if group.is_chosen]
-        covered = self.covered
-        return self.leading_group(covered[0], chosen) if covered else ""
+    def _stages_led_by(self, groups: list[FormatGroup]) -> dict[str, list[str]]:
+        """The titles of the stages whose covered fidelities each group leads, by its label, as format alignment leads
+        each fidelity from the groups chosen of those it offers; one label while every fidelity is led from the same."""
+        led: dict[str, list[str]] = {}
+        for fidelity in self.covered:
+            chosen = [group.label for group in groups if group.is_chosen and fidelity in group.offering]
+            leading = self.leading_group(fidelity, chosen)
+            if leading:
+                led.setdefault(leading, [])
+                led[leading] += [] if fidelity.stage.capitalize() in led[leading] else [fidelity.stage.capitalize()]
+        return {label: [stage.title for stage in STAGES if stage.title in stages] for label, stages in led.items()}
 
     def leading_group(self, fidelity: FidelityGuidance, chosen: Iterable[str]) -> str:
         """The format group fidelity's formats are aligned from, of the groups chosen for it: the master a person made,
@@ -589,6 +607,17 @@ class GuidanceSelection:
                 followed = [name for name in kept if name not in in_group] + (wanted if is_chosen else [])
                 chosen[key] = followed or kept
         return chosen
+
+    @property
+    def leading_told(self) -> list[str]:
+        """The stage:group pairs, such as `Discovery:diagram`, the person was told format alignment draws from."""
+        return self._session.record.fields.guidance.leading_told
+
+    def told_once(self, text: str, told: list[str]) -> str:
+        """text, kept as told with the stage:group pairs told, so the person hears it once; none for no text."""
+        if text:
+            self._session.record.update(lambda fields: setattr(fields.guidance, "leading_told", told), "told which stages are drawn from another format")
+        return text
 
     def changed(self) -> None:
         """Raise the version, so every page waiting on it hears the change."""

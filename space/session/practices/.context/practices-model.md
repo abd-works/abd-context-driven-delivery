@@ -78,7 +78,9 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 + GuidanceSelection(session: Session)
 ------
 + << association >> session: Session
++ leading_told: list[str]
 + leading_group(fidelity: FidelityGuidance, chosen: Iterable[str]): str
++ told_once(text: str, told: list[str]): str
 
 // Holding the Choices
 + << composition >> stages: list[StageSelection]
@@ -140,6 +142,7 @@ One group of formats the selected fidelities offer, such as Markdown or Drawio, 
 + formats: list[str]
 + is_chosen: bool
 + is_master: bool
++ master_at: list[str]
 ----
 + load(session: str, label: str, call: ToolCall): FormatGroup
 	-> ToolCall.session_named
@@ -148,6 +151,7 @@ One group of formats the selected fidelities offer, such as Markdown or Drawio, 
 	-> FidelitySessionOutput.choose_formats
 	-> GuidanceSelection.changed
 + make_master(): None
++ make_master_at(stages: list[str]): None
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 

@@ -16,7 +16,7 @@ from mamba import before, context, description, it
 from harness.graph.edge import Edge
 from harness.graph.saved_graph import SavedNode, SavedPractice
 from cdd_guidance.align.callout_alignment import PlacedNode
-from cdd_guidance.align.format_alignment import FORMAT_LACKS, MISSING_FILE, AlignedFile, AlignmentDiagnosis, AlignmentGap, GraphDifference, GraphReading, _FidelityAlignment
+from cdd_guidance.align.format_alignment import FORMAT_LACKS, FORMATS_CONFLICT, MISSING_FILE, AlignedFile, AlignmentDiagnosis, AlignmentFailure, AlignmentGap, GraphDifference, GraphReading, LeadingNote, RendersDone, _FidelityAlignment
 from space.session.practices.guidance_selection import GuidanceSelection
 
 STORY_MAP = ".context/story-map.md"
@@ -212,3 +212,63 @@ with description("a story map aligned"):
         alignment = _story_map_alignment("markdown", drawn_from="diagram")
         alignment.drawn()
         expect(alignment._output.drawn_from).to(equal("markdown"))
+
+
+def _gap(fidelity: str, kind: str = FORMAT_LACKS) -> AlignmentGap:
+    return AlignmentGap(kind, fidelity, DRAWING, "", "drawio", STORY_MAP)
+
+
+def _drawn(renders: RendersDone, *left: AlignmentGap) -> list[str]:
+    """The fidelities renders keep as drawn from their master, with the gaps left after the renders."""
+    return sorted(renders.drawn(AlignmentDiagnosis([], list(left))))
+
+
+# Card 927e1a9fa8e2: an alignment kept every fidelity as drawn from its master, even one no render ran for or one left
+# in conflict, which only made the next alignment draw it again.
+with description("the renders an alignment made"):
+    with context("with a fidelity a render drew"):
+        with it("should keep it as drawn from its master"):
+            renders = RendersDone()
+            renders.took(_gap("stories-story-map"), [AlignedFile(DRAWING, "drawio", STORY_MAP)])
+            expect(_drawn(renders)).to(equal(["stories-story-map"]))
+
+    with context("with a fidelity no render ran for"):
+        with it("should keep nothing"):
+            expect(_drawn(RendersDone())).to(equal([]))
+
+    with context("with a fidelity whose render failed"):
+        with it("should keep nothing"):
+            renders = RendersDone()
+            renders.took(_gap("stories-story-map"), [AlignmentFailure("render_failed", DRAWING, "it broke")])
+            expect(_drawn(renders)).to(equal([]))
+
+    with context("with a fidelity drawn and a conflict left in it"):
+        with it("should keep nothing"):
+            renders = RendersDone()
+            renders.took(_gap("stories-story-map"), [AlignedFile(DRAWING, "drawio", STORY_MAP)])
+            expect(_drawn(renders, _gap("stories-story-map", FORMATS_CONFLICT))).to(equal([]))
+
+
+# Card 927e1a9fa8e2: sessions made before each stage had a master of its own led every stage from the markdown; the
+# Align result tells the person once which stages now lead from another format.
+with description("the note an alignment gives on the formats its stages lead from"):
+    with context("with Discovery led from the diagram, Specification from the markdown and Implementation from the code"):
+        with before.each:
+            self.leads = {"Discovery": {"diagram"}, "Specification": {"markdown"}, "Implementation": {"code"}}
+
+        with it("should name each stage led from another format than the markdown"):
+            expect(LeadingNote(self.leads, []).text).to(equal(
+                "Align now draws Discovery from the diagram and Implementation from the code, not from the markdown: "
+                "where their formats differ, the others follow them."
+            ))
+
+        with it("should keep that the person was told of them"):
+            expect(LeadingNote(self.leads, []).told).to(equal(["Discovery:diagram", "Implementation:code"]))
+
+        with context("that the person was told of already"):
+            with it("should say nothing"):
+                expect(LeadingNote(self.leads, ["Discovery:diagram", "Implementation:code"]).text).to(equal(""))
+
+    with context("with every stage led from the markdown"):
+        with it("should say nothing"):
+            expect(LeadingNote({"Specification": {"markdown"}}, []).text).to(equal(""))

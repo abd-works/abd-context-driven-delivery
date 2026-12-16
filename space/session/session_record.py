@@ -166,6 +166,16 @@ class SelectionFields:
         self._raw["master_format"] = label
 
     @property
+    def leading_told(self) -> list[str]:
+        """The stage:group pairs, such as `Discovery:diagram`, the person was told format alignment draws from rather than
+        the markdown; none before an alignment told any."""
+        return [str(pair) for pair in self._raw.get("leading_told") or []]
+
+    @leading_told.setter
+    def leading_told(self, pairs: list[str]) -> None:
+        self._raw["leading_told"] = list(pairs)
+
+    @property
     def files_shown(self) -> str:
         """Which files every pane shows, as last chosen; none before anyone chose."""
         return str(self._raw.get("files_shown") or "")

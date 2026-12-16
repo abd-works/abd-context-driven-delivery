@@ -853,8 +853,8 @@ describe('the guidance panel choosing formats', () => {
     server.parentKind = '';
     for (const each of Object.values(server.selections)) {
       each.formats = [
-        { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true, is_master: true },
-        { label: 'code', offered: 1, formats: ['python'], is_chosen: false, is_master: false },
+        { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true, is_master: true, master_at: ['Specification'] },
+        { label: 'code', offered: 1, formats: ['python'], is_chosen: false, is_master: false, master_at: [] },
       ];
     }
   });
@@ -864,7 +864,7 @@ describe('the guidance panel choosing formats', () => {
   // keeps one master at a time, so the page only shows the state and sends the press.
   const formatStates = () => within(within(panel()).getByRole('group', { name: 'Formats' })).getAllByRole('button').map((button) => button.getAttribute('aria-label'));
   const withDiagramOn = () => {
-    for (const each of Object.values(server.selections)) each.formats = [...each.formats, { label: 'diagram', offered: 1, formats: ['drawio'], is_chosen: true, is_master: false }];
+    for (const each of Object.values(server.selections)) each.formats = [...each.formats, { label: 'diagram', offered: 1, formats: ['drawio'], is_chosen: true, is_master: false, master_at: [] }];
   };
 
   it('should show each format Off, On or Master', async () => {
@@ -872,6 +872,33 @@ describe('the guidance panel choosing formats', () => {
     await openPage();
     await within(panel()).findByTitle(/^diagram:/);
     expect(formatStates()).toEqual(['markdown: Master', 'code: Off', 'diagram: On']);
+  });
+
+  // Card 927e1a9fa8e2: with Discovery and Specification in view and no master made, each stage follows its own, so no
+  // format is the master of both; the chip showed the first stage's master as the master of all.
+  describe('with two stages in view, each following its own master', () => {
+    const withStagesApart = () => {
+      for (const each of Object.values(server.selections)) {
+        each.formats = [
+          { label: 'markdown', offered: 2, formats: ['markdown'], is_chosen: true, is_master: false, master_at: ['Specification'] },
+          { label: 'diagram', offered: 2, formats: ['drawio'], is_chosen: true, is_master: false, master_at: ['Discovery'] },
+        ];
+      }
+    };
+
+    it('should name the stage each format is the master of', async () => {
+      withStagesApart();
+      await openPage();
+      await within(panel()).findByTitle(/^diagram:/);
+      expect(formatStates()).toEqual(['markdown: Master at Specification', 'diagram: Master at Discovery']);
+    });
+
+    it('should make a format the master of every stage when pressed', async () => {
+      withStagesApart();
+      await openPage();
+      await userEvent.click(await within(panel()).findByTitle(/^diagram:/));
+      await waitFor(() => expect(formatPresses()).toEqual([{ part: 'master', name: 'diagram' }]));
+    });
   });
 
   it('should make a format that is on the master when pressed', async () => {
@@ -971,8 +998,8 @@ describe("each pane's header", () => {
     expect(await eachPane((title) => within(paneHead(title)).getAllByRole('button', { name: /^Sync this window/ }).length)).toEqual(PANE_TITLES.map(() => 1));
   });
 
-  it('should hold no sync toggle in any pane body', async () => {
-    expect(await eachPane((title) => within(paneOf(title)).getAllByRole('button', { name: /^Sync this window/ }).length)).toEqual(PANE_TITLES.map(() => 1));
+  it('should hold exactly one sync toggle in each pane, inside its header', async () => {
+    expect(await eachPane((title) => within(paneOf(title)).getAllByRole('button', { name: /^Sync this window/ }).map((toggle) => paneHead(title).contains(toggle)))).toEqual(PANE_TITLES.map(() => [true]));
   });
 
   it('should hold no radio choices in any pane', async () => {

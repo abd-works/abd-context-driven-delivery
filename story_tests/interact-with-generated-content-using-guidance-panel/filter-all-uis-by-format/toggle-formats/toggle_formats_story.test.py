@@ -83,11 +83,11 @@ with story("Toggle Formats"):
             pressed_again = self.page.press("format", "markdown")
             expect((formats_chosen(pressed_again), "format=markdown" in pressed_again["commands"]["generate"])).to(equal((["markdown"], True)))
     with scenario("Make one chosen format the master"):
-        with given("checkout-flow's session works on Stories in Discovery, with the diagram and markdown chips chosen and markdown the master"):
+        with given("checkout-flow's session works on Stories in Discovery, with the diagram and markdown chips chosen and the diagram the master, Discovery's own"):
             self.page = open_panel()
-            expect(format_states(self.page.press("format", "diagram"))).to(equal({"diagram": "On", "markdown": "Master"}))
-        with when("the Person presses the diagram chip on the guidance panel"):
+            expect(format_states(self.page.press("format", "diagram"))).to(equal({"diagram": "Master", "markdown": "On"}))
+        with when("the Person presses the markdown chip on the guidance panel"):
             # a press on a format that is on makes it the master; the page sends it as part master
-            self.page.press("master", "diagram")
-        with then("the diagram chip shows Master and the markdown chip shows On"):
-            expect(format_states(self.page.guidance())).to(equal({"diagram": "Master", "markdown": "On"}))
+            self.page.press("master", "markdown")
+        with then("the markdown chip shows Master and the diagram chip shows On"):
+            expect(format_states(self.page.guidance())).to(equal({"diagram": "On", "markdown": "Master"}))

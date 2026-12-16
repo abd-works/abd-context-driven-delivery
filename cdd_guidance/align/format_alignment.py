@@ -249,10 +249,11 @@ class AlignmentDiagnosis:
 class AlignmentResult:
     """What an alignment did: each file it rendered, each failure it met, and the diagnosis as it stands afterwards."""
 
-    def __init__(self, aligned: list[AlignedFile], failures: list[AlignmentFailure], diagnosis: AlignmentDiagnosis) -> None:
+    def __init__(self, aligned: list[AlignedFile], failures: list[AlignmentFailure], diagnosis: AlignmentDiagnosis, note: str = "") -> None:
         self._aligned = list(aligned)
         self._failures = list(failures)
         self._diagnosis = diagnosis
+        self._note = note
 
     @property
     @data_field
@@ -269,6 +270,70 @@ class AlignmentResult:
     def diagnosis(self) -> AlignmentDiagnosis:
         """The gaps still there after the renders: those the agent decides, and those a failure left open."""
         return self._diagnosis
+
+    @property
+    @data_field
+    def note(self) -> str:
+        """What the person is told once of the stages Align now draws from another format than the markdown; none once
+        told."""
+        return self._note
+
+
+class RendersDone:
+    """The renders one alignment made, gap by gap: which fidelities a render drew and which a render failed for."""
+
+    def __init__(self) -> None:
+        self._aligned: list[AlignedFile] = []
+        self._failures: list[AlignmentFailure] = []
+        self._rendered: set[str] = set()
+        self._failed: set[str] = set()
+
+    def took(self, gap: AlignmentGap, done: list[AlignedFile | AlignmentFailure]) -> None:
+        """Keep what the render closing gap did: the files it saved and the failures it met."""
+        self._aligned += [each for each in done if isinstance(each, AlignedFile)]
+        self._failures += [each for each in done if isinstance(each, AlignmentFailure)]
+        if any(isinstance(each, AlignmentFailure) for each in done):
+            self._failed.add(gap.fidelity)
+        elif done:
+            self._rendered.add(gap.fidelity)
+
+    @property
+    def aligned(self) -> list[AlignedFile]:
+        return list(self._aligned)
+
+    @property
+    def failures(self) -> list[AlignmentFailure]:
+        return list(self._failures)
+
+    def drawn(self, after: AlignmentDiagnosis) -> set[str]:
+        """The slugs of the fidelities now drawn from their master: a render drew them, none failed, and the diagnosis
+        after holds no conflict between their formats."""
+        conflicted = {gap.fidelity for gap in after.gaps if gap.kind == FORMATS_CONFLICT}
+        return self._rendered - self._failed - conflicted
+
+
+class LeadingNote:
+    """What an alignment tells the person, once, of the stages in view it draws from another format than the markdown,
+    such as Discovery from the diagram: sessions made before each stage had a master of its own led every stage from the
+    markdown, so the person may meet differences they did not before."""
+
+    def __init__(self, leads: dict[str, set[str]], told: list[str]) -> None:
+        # Each stage's title with the format groups its fidelities are drawn from, and the stage:group pairs told already.
+        self._new = [(stage, group) for stage, groups in leads.items() for group in sorted(groups) if group != "markdown" and f"{stage}:{group}" not in told]
+        self._told = list(told)
+
+    @property
+    def text(self) -> str:
+        if not self._new:
+            return ""
+        named = [f"{stage} from the {group}" for stage, group in self._new]
+        listed = named[0] if len(named) == 1 else f"{', '.join(named[:-1])} and {named[-1]}"
+        return f"Align now draws {listed}, not from the markdown: where their formats differ, the others follow them."
+
+    @property
+    def told(self) -> list[str]:
+        """The stage:group pairs the person knows of once this note is given."""
+        return [*self._told, *(f"{stage}:{group}" for stage, group in self._new)]
 
 
 class GraphDifference:
@@ -460,6 +525,20 @@ class _FidelityAlignment:
         )
         return AlignmentGap(FORMAT_LACKS, self._fidelity.slug, file, message, format, source, lacks)
 
+    @property
+    def slug(self) -> str:
+        return self._fidelity.slug
+
+    @property
+    def stage_title(self) -> str:
+        """The title of the stage the fidelity is in, such as `Discovery`."""
+        return self._fidelity.stage.capitalize()
+
+    @property
+    def leading_group(self) -> str:
+        """The format group the fidelity's formats are drawn from."""
+        return self._leading_group
+
     def drawn(self) -> None:
         """Keep that this fidelity's formats are drawn from the master now, once an alignment drew them."""
         self._output.record_drawn_from(self._leading_group)
@@ -538,20 +617,29 @@ class SessionAlignment:
 
     def align(self) -> AlignmentResult:
         """Render each file a diagnosis says a render closes, from the source the gap names, then diagnose again. Each
-        failure is answered as data and the next gap is still worked. Each fidelity no render failed for keeps the
-        master its formats are now drawn from, so a master made since is drawn from the next time."""
-        aligned: list[AlignedFile] = []
-        failures: list[AlignmentFailure] = []
-        failed: set[str] = set()
+        failure is answered as data and the next gap is still worked. Each fidelity a render drew, with no render failed
+        and no conflict left, keeps the master its formats are now drawn from, so a master made since is drawn from the
+        next time; the person is told once of the stages drawn from another format than the markdown."""
+        renders = RendersDone()
         for gap in (gap for gap in self.diagnose().gaps if gap.is_alignable):
-            done = self._rendered(gap, Render(self._session, self._call))
-            aligned += [each for each in done if isinstance(each, AlignedFile)]
-            failures += [each for each in done if isinstance(each, AlignmentFailure)]
-            if any(isinstance(each, AlignmentFailure) for each in done):
-                failed.add(gap.fidelity)
-        for fidelity in (each for each in self._session.guidance.covered if each.slug not in failed):
-            _FidelityAlignment(fidelity, self._session, None).drawn()
-        return AlignmentResult(aligned, failures, self.diagnose())
+            renders.took(gap, self._rendered(gap, Render(self._session, self._call)))
+        after = self.diagnose()
+        drawn = renders.drawn(after)
+        alignments = [_FidelityAlignment(fidelity, self._session, None) for fidelity in self._session.guidance.covered]
+        for alignment in alignments:
+            if alignment.slug in drawn:
+                alignment.drawn()
+        leading = LeadingNote(self._leads(alignments), self._session.guidance.leading_told)
+        note = self._session.guidance.told_once(leading.text, leading.told)
+        return AlignmentResult(renders.aligned, renders.failures, after, note)
+
+    def _leads(self, alignments: list[_FidelityAlignment]) -> dict[str, set[str]]:
+        """Each covered stage's title with the format groups its fidelities are drawn from."""
+        leads: dict[str, set[str]] = {}
+        for alignment in alignments:
+            if alignment.leading_group:
+                leads.setdefault(alignment.stage_title, set()).add(alignment.leading_group)
+        return leads
 
     def _rendered(self, gap: AlignmentGap, render: Render) -> list[AlignedFile | AlignmentFailure]:
         """Each file the render of gap's source into its format saved, or the failure it met. A failure the render
