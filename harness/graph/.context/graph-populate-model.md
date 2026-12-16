@@ -821,7 +821,7 @@ they changed is put onto what is written (`write`), as *DrawingMerge* says, the 
 *DrawingsLastDrawn* (card 8821c7a75dd6). Where that text is not kept, a drawing changed by hand is refused until it is
 rendered again (`stamp`), as the refusal tells the chat; `graph.synch` leaves it as it is, its edits waiting. Each drawing with no stamp, as one made before stamps were kept or brought by git,
 is stamped as it is when a server opens its checkout (`opened_on`, *DrawingsInGit*), so only a drawing with changes git
-does not hold, which counts as changed by hand, is refused from the start (card 335eeb2ad3ed). *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
+does not hold, which counts as changed by hand, is refused from the start (card 335eeb2ad3ed). A stamped drawing git brought to another text since, as a merge of another branch or a checkout does, is no hand edit either: when git holds it as it is, it is stamped again as it is, keeping whose render it is (`changed_by_hand`), since taken for a person's edit a merge's newer draw of a class card was kept against the model's (card 646ed17f9188). *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
 tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through it.
 
 + RenderStamps(written: Callable[[Path], None], clock: Callable[[], int])
@@ -858,13 +858,14 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 
 ## DrawingsInGit
 
-The drawings and boards of the checkout that holds a folder, as git knows them, asked once for all of them: none of a folder in no checkout, and none git ignores (card 335eeb2ad3ed). *RenderStamps* stamps from them each drawing it keeps no stamp of as a server opens the checkout.
+The drawings and boards of the checkout that holds a folder, as git knows them, asked once for all of them: none of a folder in no checkout, and none git ignores (card 335eeb2ad3ed). *RenderStamps* stamps from them each drawing it keeps no stamp of as a server opens the checkout. Asked of one drawing (`holds_as_it_is`), it tells *RenderStamps* whether git brought a stamped drawing to the text it holds now, committed and unchanged, rather than a person.
 
 ------
 + is_there: bool
 ----
 + all(): list[Path]
 + uncommitted(): list[Path]
++ holds_as_it_is(drawing: Path): bool
 
 ## RenderStampsFile
 

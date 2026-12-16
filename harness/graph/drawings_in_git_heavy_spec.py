@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from expects import be_empty, be_false, contain_only, equal, expect
+from expects import be_empty, be_false, be_true, contain_only, equal, expect
 from mamba import after, before, context, description, it
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -56,6 +56,19 @@ with description("the drawings of a checkout, as its git knows them"):
 
     with it("should be the whole checkout's when asked from a folder inside it"):
         expect(set(DrawingsInGit(self.clone / "shop").uncommitted())).to(equal({self.clone / "shop/changed.drawio", self.clone / "added.drawio"}))
+
+    with context("asked of one drawing, as once a merge may have brought it"):
+        with it("should hold one committed and unchanged as it is"):
+            expect(DrawingsInGit(self.clone).holds_as_it_is(self.clone / "shop/prix d'été.drawio")).to(be_true)
+
+        with it("should not hold one changed since it was committed as it is"):
+            expect(DrawingsInGit(self.clone).holds_as_it_is(self.clone / "shop/changed.drawio")).to(be_false)
+
+        with it("should not hold one never committed as it is"):
+            expect(DrawingsInGit(self.clone).holds_as_it_is(self.clone / "added.drawio")).to(be_false)
+
+        with it("should not hold one it ignores as it is"):
+            expect(DrawingsInGit(self.clone).holds_as_it_is(self.clone / "ignored.drawio")).to(be_false)
 
     with context("a folder in no checkout"):
         with it("should hold none"):

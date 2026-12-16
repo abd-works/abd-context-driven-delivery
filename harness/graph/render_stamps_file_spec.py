@@ -29,6 +29,13 @@ class _InGit:
         self._drawings, self._uncommitted = drawings, uncommitted
         self.times_asked_uncommitted = 0
         self.is_there, self.answers = True, True
+        # The drawings git holds as they are on disk now, as once a merge brought them.
+        self.committed: list[Path] = []
+
+    def holds_as_it_is(self, drawing: Path) -> bool:
+        if not self.answers:
+            raise RepoConnectError("Cannot connect git: git status exceeded 10 seconds.")
+        return drawing.resolve() in [each.resolve() for each in self.committed]
 
     def all(self) -> list[Path]:
         if not self.answers:
@@ -198,6 +205,41 @@ with description("the stamps of a project's drawings, kept on disk"):
             self.drawing.unlink()
             self.first.let_go_of_deleted()
             expect((held, list(kept.iterdir()))).to(equal((1, [])))
+
+    with context("of a class drawing git brought a newer draw of since the graph last drew it, as a merge of another branch does"):
+        with before.each:
+            card = '<UserObject label="&lt;b&gt;Explorer&lt;/b&gt;&lt;hr/&gt;{0}" id="files--explorer"><mxCell vertex="1" parent="1"><mxGeometry x="0" y="0" width="90" height="60" as="geometry"/></mxCell></UserObject>'
+            page = '<mxfile><diagram id="files" name="files"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>{}</root></mxGraphModel></diagram></mxfile>'
+            self.members = lambda *names: page.format(card.format("".join(f"+ {name}()&lt;br/&gt;" for name in names)))
+            self.in_git = _InGit([self.drawing], [])
+            self.first.write(self.drawing, self.members("members"), _BY)
+            self.first.opened_on(self.in_git)
+            self.drawing.write_text(self.members("trees", "members"), encoding="utf-8")
+
+        with context("that git holds as it is"):
+            with before.each:
+                self.in_git.committed = [self.drawing]
+
+            with it("should find no hand edit in it"):
+                expect(self.first.changed_by_hand(self.drawing)).to(be_false)
+
+            with it("should draw the card with every member the model has now, keeping none of the card git brought as a person's"):
+                drawn = self.members("graph_trees", "members", "_totals")
+                self.first.write(self.drawing, drawn, _BY, over=self.first.read(self.drawing))
+                expect(self.drawing.read_text(encoding="utf-8")).to(equal(drawn))
+
+            with it("should find no hand edit in it in the next server either"):
+                self.first.changed_by_hand(self.drawing)
+                expect(_server(self.root).changed_by_hand(self.drawing)).to(be_false)
+
+        with context("that git does not hold as it is, as a person's edit"):
+            with it("should count it as changed by hand"):
+                expect(self.first.changed_by_hand(self.drawing)).to(be_true)
+
+        with context("with git not answering"):
+            with it("should count it as changed by hand until git answers"):
+                self.in_git.committed, self.in_git.answers = [self.drawing], False
+                expect(self.first.changed_by_hand(self.drawing)).to(be_true)
 
     with context("with a line another server has not finished writing"):
         with it("should read it once it is whole"):
