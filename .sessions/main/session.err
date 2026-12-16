@@ -46008,3 +46008,26 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 390, in load
     raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path), shown.paths_under_nearest(read_path), opened.given_not_read(read_path))
 cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no Story 'Map Work Into Knowledge Graph/Load And Save Graph/Skip Build And Cache Folders' on its story map; at its top the map holds build-guideline, register-and-install-toolsets, start-session, work-in-session, move-work-forward-on-board, customize-board, move-work-forward-from-chat-bar, deliver-work-with-context-guidance, interact-with-generated-content-using-guidance-panel, interact-with-knowledge-graph-using-ui-components, map-work-into-knowledge-graph, review-generated-work-in-file-windows, connect-sessions-across-channels-and-apps, read-files-in-content-viewer, author-story-maps, explore-stories-in-story-ui, build-design-canvas-screens, queue-prompts-for-later, draw-practice-models-on-claude-whiteboard, review-end-to-end-screens
+2026-12-16T19:50:43Z ticket.move_to ParentMovesWithChildrenError: graph-fixes has child tickets; a parent moves only with its children
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 1028, in _answer_between_restarts
+    try:
+         
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 616, in answer
+    raise ToolNotEnrolled(self.resolve_call_name(mcp_name))
+       ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\ticket.py", line 269, in move_to
+    def move_to(self, stage: str, done: bool = False) -> Ticket | BacklogItem:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\ticket.py", line 1039, in move_to
+    sessions and the ticket read there, on the stage it was closed from until a move places it."""
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\ticket_tree.py", line 99, in refuse_moving_a_parent
+    raise ParentMovesWithChildrenError(self._ticket.name)
+space.kanban.ticket_tree.ParentMovesWithChildrenError: graph-fixes has child tickets; a parent moves only with its children

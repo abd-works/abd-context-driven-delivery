@@ -3,5 +3,7 @@
   "title": "Decouple UIs",
   "scope": "slice",
   "parent": "graph-fixes",
-  "pulled_out": false
+  "pulled_out": false,
+  "stage": "Implementation",
+  "stage_mark": "in-progress"
 }

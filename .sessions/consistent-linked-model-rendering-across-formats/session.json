@@ -3,5 +3,7 @@
   "title": "Consistent Linked Model Rendering Across Formats",
   "scope": "story",
   "parent": "graph-fixes",
-  "pulled_out": false
+  "pulled_out": false,
+  "stage": "Implementation",
+  "stage_mark": "in-progress"
 }

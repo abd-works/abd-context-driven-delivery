@@ -3,5 +3,7 @@
   "title": "Record Every Change To The Graph",
   "scope": "story",
   "parent": "graph-fixes",
-  "pulled_out": false
+  "pulled_out": false,
+  "stage": "Implementation",
+  "stage_mark": "in-progress"
 }
