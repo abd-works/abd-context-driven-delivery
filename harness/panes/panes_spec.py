@@ -14,7 +14,7 @@ from space.session.spec_support.throwaway_project import ExampleHome
 
 KNOWLEDGE_GRAPH = "knowledge-graph"
 # The panes whose UI the master app has, which are on until somebody turns one off.
-IN_APP = [KNOWLEDGE_GRAPH, "file-explorer", "content-viewer"]
+IN_APP = [KNOWLEDGE_GRAPH, "file-explorer", "content-viewer", "node-editor"]
 
 
 def shown_on(project: Path) -> list[str]:
@@ -35,7 +35,7 @@ with description("the panes of a guidance page") as self:
 
     with it("should come in their order from left to right"):
         kinds = [pane.kind for pane in PaneLayout.load(project=self.repo).show().panes]
-        expect(kinds).to(equal(["kanban", "story-ui", KNOWLEDGE_GRAPH, "file-explorer", "content-viewer", "story-explorer"]))
+        expect(kinds).to(equal(["kanban", "story-ui", KNOWLEDGE_GRAPH, "file-explorer", "content-viewer", "node-editor", "story-explorer"]))
 
     with context("that nobody has turned on or off"):
         with it("should have each pane on whose UI the master app has"):

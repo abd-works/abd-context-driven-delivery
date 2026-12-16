@@ -1,4 +1,4 @@
-import type { NodeSourceData, RuleOnNodeData } from '@cdd/harness/graph/graph'
+import type { NodeData, NodeSourceData, RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { ReportData } from '@cdd/space/kanban/ticket'
 import type { ExplorerEntryData, FileEntryData, GuidanceSelectionData, RangeData, SessionFileData } from '@cdd/space/session/session'
 
@@ -12,6 +12,9 @@ export type FidelityFiles = { slug: string; entries: FileEntryData[] }
 // none until read (isReadingFile) or when it did not read, and why no lines show, when none do. A node that covers lines of several files, such as a folder's, is one of
 // these for each file.
 export type ChosenNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule: string; path: string; source: NodeSourceData | null; file: SessionFileData | null; isReadingFile: boolean; note: string }
+
+// The node the Node Editor edits: its id and name, and the node as the graph answered it, none until it is read.
+export type EditedNode = { nodeId: string; name: string; node: NodeData | null }
 
 // Lines of a whole file the page was asked to show, with the node they are of, and whether they are a violation's, which
 // only the source view marks.
@@ -85,6 +88,10 @@ export type FilesState = {
   // The nodes pressed in each pane, by the id it joins the project's windows with, which that pane marks while it does
   // not drive the Content Viewer (ChosenNodes.markedIn).
   pressed: Record<string, string[]>
+  // The node chosen last in any pane, which the Node Editor edits; none until a person chooses one (chosen-nodes.ts).
+  edited: EditedNode | null
+  // How many edits the Node Editor has made, which each tree reads its nodes again after.
+  edits: number
   // The other files open beside the first, each holding lines asked for, such as a fold-out's; none otherwise.
   moreFiles: SessionFileData[]
   // The open files and chosen nodes a person collapsed to their names, by the keys OpenFiles gives them.
@@ -130,6 +137,8 @@ export const NO_FILES: FilesState = {
   linked: null,
   nodes: [],
   pressed: {},
+  edited: null,
+  edits: 0,
   moreFiles: [],
   collapsedFiles: [],
   members: {},

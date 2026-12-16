@@ -4,6 +4,7 @@ import { StrictMode, useLayoutEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KnowledgeGraphPane } from './KnowledgeGraphPane';
 import { ContentViewerPane } from '../content-viewer/content-viewer-pane';
+import { NodeEditorPane } from '../node-editor/node-editor-pane';
 import { pageApi } from '../page-api';
 import { FilesPage } from '../shared/files/files-page';
 import { linkTo } from '../shared/files/panel-of-files';
@@ -20,14 +21,15 @@ import type { NodeEditing } from './graph/node-graph-view';
 // The files the page lists, which the Knowledge Graph reads the session's graph for.
 const PAGE_FILES = ['src'];
 
-// The Knowledge Graph app beside the Content Viewer, as the guidance page draws them: a node chosen in the one shows in
-// the other.
-function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', showsRules = true, paths = PAGE_FILES }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; showsRules?: boolean; paths?: string[] }) {
-  const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow')));
+// The Knowledge Graph app beside the Content Viewer and the Node Editor, as the guidance page draws them: a node chosen
+// in the one shows in the others. showEditor stands for the page turning the Node Editor on.
+function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', showsRules = true, paths = PAGE_FILES, showEditor = () => undefined }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; showsRules?: boolean; paths?: string[]; showEditor?: () => void }) {
+  const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, showEditor));
   return (
     <>
       <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} showsRules={showsRules} nodes={files.nodes} session={files.session} paths={paths} />
       <ContentViewerPane page={files} tellsFailures />
+      <NodeEditorPane nodes={files.nodes} />
     </>
   );
 }
@@ -1490,13 +1492,38 @@ function answerStoriesToEdit() {
 }
 
 describe('a Stories node in the Knowledge Graph', () => {
-  it('should fold its editor under its name once it is chosen', async () => {
+  it('should show in the Node Editor once it is chosen, as the node chosen last', async () => {
     const user = userEvent.setup();
     answerStoriesToEdit();
     await openStories(user);
     await user.click(screen.getByText('Onboard'));
-    const editor = await screen.findByTestId<HTMLDetailsElement>('node-editor');
-    expect([editor.open, editor.querySelector('summary')?.textContent]).toEqual([false, 'Edit Onboard']);
+    expect(within(await screen.findByTestId('node-editor')).getByRole('heading').textContent).toBe('Edit Onboard');
+  });
+
+  it('should turn the Node Editor on and show the node from Edit on its entry', async () => {
+    const user = userEvent.setup();
+    const showEditor = vi.fn();
+    answerStoriesToEdit();
+    render(<PanesOfPage showEditor={showEditor} />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    await expand(user, 'stories');
+    await user.click(screen.getByRole('button', { name: 'Edit Onboard' }));
+    expect([showEditor.mock.calls.length, within(screen.getByTestId('node-editor')).getByRole('heading').textContent]).toEqual([1, 'Edit Onboard']);
+  });
+
+  it('should leave the Node Editor saying to choose a node until one is chosen', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    expect([screen.getByTestId('node-editor').textContent, screen.getByTestId('node-editor').querySelectorAll('input, textarea, select').length]).toEqual(['Choose a node in any pane, or press Edit on one, to edit it here.', 0]);
+  });
+
+  it('should draw no editor above the tree of the Knowledge Graph', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    await user.click(screen.getByText('Onboard'));
+    expect(screen.getByTestId('node-editor').closest('.explore-knowledge-graph')).toBeNull();
   });
 
   it.each([['Onboard', []], ['Create Account', ['Onboard']], ['Create account', ['Onboard', 'Create Account']], ['when the User creates their account', ['Onboard', 'Create Account', 'Create account']]])('should show no empty box for what the page cannot read of %s, and say so', async (name, above) => {
@@ -1517,6 +1544,19 @@ describe('a Stories node in the Knowledge Graph', () => {
     await user.click(screen.getByText(name));
     const editor = await screen.findByTestId('node-editor');
     expect([...editor.querySelectorAll('button')].map((button) => button.textContent)).not.toContain('Remove');
+  });
+
+  it('should add a child with Add Child To in the Node Editor, and the tree reads it again', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    await openStories(user);
+    await user.click(screen.getByText('Onboard'));
+    const editor = await screen.findByTestId('node-editor');
+    const treesRead = calls.filter((call) => call.operation === 'graph_trees').length;
+    await user.click(within(editor).getByRole('button', { name: 'Add to Onboard' }));
+    await user.click(within(editor).getByRole('button', { name: 'Add Story to Onboard' }));
+    await user.type(within(editor).getByRole('textbox', { name: 'New Story' }), 'Reset Password{Enter}');
+    await waitFor(() => expect([calls.find((call) => call.operation === 'new_story')?.body.name, calls.filter((call) => call.operation === 'graph_trees').length > treesRead]).toEqual(['Reset Password', true]));
   });
 
   it('should keep what the page knows of the node, its name and the link to its file', async () => {

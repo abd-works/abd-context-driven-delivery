@@ -142,7 +142,11 @@ with description("the values of a node a person can change") as self:
             expect((root["stereotypes"]["value"], root["description"]["tool"])).to(equal((["Aggregate Root", "Entity"], "domain-class.edit_description")))
 
         with it("should offer a plain control no field of a Story Demo control"):
-            expect(list(self.shop.values("ux", "Control"))).to(equal(["name", "control_type", "label", "bound_field", "bound_property", "states"]))
+            expect(list(self.shop.values("ux", "Control"))).to(equal(["name", "control_type", "label", "bound_field", "states"]))
+
+        with it("should offer no link as a field, which its link tools change with their checks"):
+            screen = self.shop.values("ux", "Screen")
+            expect(("name" in screen, "domain_terms" in screen)).to(equal((True, False)))
 
     with context("of a kind given another field"):
         with it("should offer the field with no list changed"):

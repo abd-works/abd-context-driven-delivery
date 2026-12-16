@@ -17,7 +17,7 @@ function useFilesState(page: FilesPage) {
 }
 
 // A node's row as the Graph app draws it: a twist while it holds entries below it, then its kind's mark and its label,
-// which select it.
+// which select it, and Edit, which chooses it and shows it in the Node Editor.
 function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: ExplorerEntryData; hasBelow: boolean }) {
   const isOpen = page.graph.isOpen(entry)
   const isSelected = page.graph.isSelected(entry)
@@ -33,6 +33,9 @@ function GraphRowView({ page, entry, hasBelow }: { page: FilesPage; entry: Explo
       <button className={['graph-node', isSelected ? 'selected' : '', page.graph.breaksARule(entry) ? 'tree-violating' : ''].filter(Boolean).join(' ')} aria-pressed={isSelected} title={`${entry.node.type_label} ${labelOf(entry)}`} onClick={event => void page.graph.select(entry, isAlso(event))}>
         <KindMark label={entry.node.type_label} />
         <span className="node-name">{labelOf(entry)}</span>
+      </button>
+      <button type="button" className="node-edit" title={`Edit ${labelOf(entry)} in the Node Editor`} aria-label={`Edit ${labelOf(entry)}`} onClick={() => void page.graph.edit(entry)}>
+        Edit
       </button>
     </div>
   )

@@ -53,12 +53,15 @@ class FakeServer implements CddApi {
 const commentOn = (anchor: string, line: number) => ({ anchor, state: 'open', text: `about ${line}`, range: { path: SCENARIOS, start_line: line, end_line: line, content: '', anchor: '' } })
 
 let page: FilesPage
+// The page turning the Node Editor on, as Edit on a node asks it to.
+let showEditor = vi.fn()
 const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
 const marks = () => [...document.querySelectorAll('.rendered-callout-mark')].map(mark => mark.textContent)
 const choose = (nodeId: string, rule = '') => act(() => page.nodes.choose({ nodeId, name: nodeId, rules: [RULE] as never, rule }))
 
 beforeEach(() => {
-  page = new FilesPage(new FakeServer(), linkTo('checkout-flow'))
+  showEditor = vi.fn()
+  page = new FilesPage(new FakeServer(), linkTo('checkout-flow'), () => undefined, showEditor)
   render(<ContentViewerPane page={page} tellsFailures />)
 })
 afterEach(cleanup)
@@ -162,5 +165,13 @@ describe('A violation opened from the page', () => {
   it("should open its file in the source view, which marks its lines", async () => {
     await act(() => page.openViolation({ node_id: 'scenario', location: SCENARIOS, line: 8, end_line: 8 } as never))
     await waitFor(() => expect(pressed('Source')).toBe('true'))
+  })
+})
+
+describe('Show Node Editor As Pane', () => {
+  it('should turn the Node Editor on to edit a node chosen in the Content Viewer once the Person asks to edit it', async () => {
+    await choose('scenario')
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit scenario' }))
+    await waitFor(() => expect([showEditor.mock.calls.length, page.nodes.edited?.nodeId, page.nodes.edited?.node?.source?.file]).toEqual([1, 'scenario', SCENARIOS]))
   })
 })

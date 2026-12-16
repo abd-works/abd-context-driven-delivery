@@ -206,7 +206,12 @@ export class FilesGraph {
   // Chooses the node, alone or, with also, beside those already chosen. A node shown under a relationship group, such as
   // the operation a step invokes, is that node: its own lines show, never those of the node the group sits under.
   async select(entry: ExplorerEntryData, also: boolean = false): Promise<void> {
-    await this.nodes().chooseHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry) }, also)
+    await this.nodes().chooseHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry), node: entry.node }, also)
+  }
+
+  // Edit on the node: it is chosen, and the Node Editor is turned on to edit it.
+  async edit(entry: ExplorerEntryData): Promise<void> {
+    await this.nodes().editHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry), node: entry.node })
   }
 
   // Chooses the node with a rule entry carries, whose broken places show on the node's lines.

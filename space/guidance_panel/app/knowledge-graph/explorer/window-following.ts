@@ -29,7 +29,8 @@ export function useWindowFollowing(filter: ExplorerFilter, nodes: ChosenNodes): 
   return {
     async choose({ nodeId, rule }, also) {
       const { trees } = latest.current.filter;
-      await latest.current.nodes.chooseIn(sync, { nodeId, name: trees.nodeOf(nodeId)?.name ?? '', rules: trees.rulesOf(nodeId), rule }, also);
+      const node = trees.nodeOf(nodeId) ?? undefined;
+      await latest.current.nodes.chooseIn(sync, { nodeId, name: node?.name ?? '', rules: trees.rulesOf(nodeId), rule, node }, also);
     },
   };
 }

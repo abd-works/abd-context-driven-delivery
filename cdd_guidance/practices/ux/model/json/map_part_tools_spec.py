@@ -546,13 +546,13 @@ with description("a UX map kept in its JSON document, edited through the tools o
             self.shop = _Shop()
             self.transition = self.shop.tool(JsonTransition, "Transition", "Open Details")
 
-        with it("should refuse the screen it leaves, naming the transition's link and relink tools"):
+        with it("should refuse the screen it leaves, saying it is a link its link and relink tools change"):
             expect(lambda: _call(self.transition, "edit_field", "from", "shop/book-details")).to(
-                raise_error(FieldNotEditable, contain("transition.link", "transition.relink")))
+                raise_error(FieldNotEditable, contain("is a link", "link, unlink and relink tools")))
 
-        with it("should refuse the screen it goes to, naming the transition's link and relink tools"):
+        with it("should refuse the screen it goes to, saying it is a link its link and relink tools change"):
             expect(lambda: _call(self.transition, "edit_field", "to", "shop/book-list")).to(
-                raise_error(FieldNotEditable, contain("transition.link", "transition.relink")))
+                raise_error(FieldNotEditable, contain("is a link", "link, unlink and relink tools")))
 
         with it("should say in its field tool's description that its link and relink tools set them"):
             expect(inspect.getdoc(inspect.unwrap(Transition.edit_field))).to(contain("transition.link", "transition.relink"))

@@ -257,7 +257,7 @@ class JsonRecordNode:
         """Write the links arguments name, by relation, as what read, the screen or control's record, shows, in place of
         the links it showed, a link that names no path kept as written."""
         for relation, links in arguments.items():
-            self.editable_links[relation].write_in(read, links)
+            self.link_fields[relation].write_in(read, links)
 
     def _interaction_in(self, read: Any, key: str, operation: str) -> Any:
         """The interaction of read, the screen or control's record, that key names (``ServesStories._interaction_key``):
@@ -320,7 +320,7 @@ class JsonRecordNode:
             return
         if operation == "set_shown":
             for relation, links in arguments.items():
-                self.editable_links[relation].taken(moved, self, links)
+                self.link_fields[relation].taken(moved, self, links)
             return
         if operation == "take_interaction_out":
             interaction = self.interaction_named(arguments["interaction"])
@@ -469,7 +469,7 @@ class JsonRecordNode:
         if sibling is not None:
             MovedInGraph(in_graph, node.source.file).made(part.path, sibling.path)
         if add.kind == "Transition":
-            for links in part.editable_links.values():
+            for links in self.links_written_by(add.kind).values():
                 links.recorded(MovedInGraph(in_graph, node.source.file), part)
         if add.kind == "Interaction":
             node.practice.reading.pair_linked(part)

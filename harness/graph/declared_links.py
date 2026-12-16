@@ -134,7 +134,7 @@ class DeclaredLinks:
 
 def _writers_of(kind: type[PersistentNode]) -> dict:
     """How kind's formats write each relationship it writes as links, whichever tool sets it."""
-    return {**kind.editable_links, **kind.links_written_elsewhere}
+    return dict(kind.editable_links)
 
 
 def _kinds_of(practice: PracticeGuidance) -> list[type[PersistentNode]]:

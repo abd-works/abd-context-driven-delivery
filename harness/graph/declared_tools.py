@@ -24,7 +24,7 @@ _LINK_NAMED = "by its path, or by a markdown link to it, ``[Its name](#its/path)
 
 
 class LinkDeclaredTwice(TypeError):
-    """A kind of node declares in its own table (``editable_links``, ``links_written_elsewhere``) a relationship whose
+    """A kind of node declares in its own table (``editable_links``) a relationship whose
     links the ``written:`` block of its type in its practice's schema, or a pattern's, already declares: one of the two
     would be read and the other forgotten, so the class is refused as it is declared."""
 
@@ -76,11 +76,20 @@ class DeclaredTools:
         name (*KindSchema*), and those it declares itself (``editable_links``). A relation declared in both is refused
         (*LinkDeclaredTwice*)."""
         schema = KindSchema(self._kind).written()
-        twice = [relation for relation in (*self._kind.editable_links, *self._kind.links_written_elsewhere) if relation in schema]
+        twice = [relation for relation in self._kind.editable_links if relation in schema]
         if twice:
             raise LinkDeclaredTwice(f"{self._kind.__name__} declares {', '.join(twice)} in its own table, which its practice's schema "
                                     "declares in a written: block already: take it out of the table")
         return tuple(dict.fromkeys((*schema, *self._kind.editable_links)))
+
+    @property
+    def _relations_said(self) -> str:
+        """The relations its link tools edit, as a sentence lists them: those every type it edits writes, then each that
+        only some write, with them, ``and boundField on a story demo control only``."""
+        only_on = KindSchema(self._kind).written_only_on()
+        every = [relation for relation in self._links if relation not in only_on]
+        some = [f"{relation} on {_with_article(' or '.join(_words(key) for key in keys))} only" for relation, keys in only_on.items()]
+        return ", and ".join(part for part in (_listed(dict.fromkeys(every)) if every else "", *some) if part)
 
     @property
     def _links_inherited(self) -> tuple[str, ...]:
@@ -88,7 +97,7 @@ class DeclaredTools:
         return getattr(getattr(self._kind, "link", None), _RELATIONS, ())
 
     def _link_tools(self) -> Iterator[Callable[..., Any]]:
-        relations = _listed(dict.fromkeys(self._links))
+        relations = self._relations_said
         written = f"written in its own lines and on the knowledge graph; answer the {self._called}"
 
         def link(self: PersistentNode, relation: str, target: str) -> PersistentNode:

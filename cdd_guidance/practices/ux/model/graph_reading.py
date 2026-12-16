@@ -40,7 +40,9 @@ from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermL
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.model_links import BoundPropertyLinks, DomainTermLinks
-from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS, SERVING_TYPES
+from cdd_guidance.practices.ux.model.pair_links import PairLinks
+from cdd_guidance.practices.ux.model.screen_links import ScreenLinks
+from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS, SERVING_TYPES, ServedLinks, ShownStepLinks
 from cdd_guidance.practices.ux.model.slice_links import SliceLinkRead, SliceLinks
 from cdd_guidance.practices.ux.model.story_link import (
     PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, HalfStepPair, NoStepPair, PairFit, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
@@ -88,8 +90,9 @@ class UxReading(PracticeReading):
     to, adds the map's nodes to its graph, and links each screen and control to the stories, scenarios, and steps it
     serves and each screen to the domain classes its domain terms name. It checks its screen rules on those nodes."""
 
-    # The writers the UX schema's ``written:`` blocks name, for its links to the domain model's headings.
-    link_writers = (DomainTermLinks, BoundPropertyLinks)
+    # The writers the UX schema's ``written:`` blocks name: for its links to the domain model's headings, to the stories,
+    # scenarios and steps a screen or a control serves, to the steps of an interaction's pair, and to the screens of its map.
+    link_writers = (DomainTermLinks, BoundPropertyLinks, ServedLinks, ShownStepLinks, PairLinks, ScreenLinks)
 
     reads_after = (Stories, CleanEngineering, Ddd)
     # Read again only because one of those was, it reads of them only which nodes they hold.

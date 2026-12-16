@@ -22,9 +22,9 @@ vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
 
 const REPOSITORY = 'C:/dev/abd-cdd';
 const WORKTREE = 'C:/dev/abd-c-graph-fixes';
-const PANES: [string, string][] = [['kanban', 'CDD Kanban'], ['story-ui', 'Story UI'], ['knowledge-graph', 'Knowledge Graph'], ['file-explorer', 'File Explorer'], ['content-viewer', 'Content Viewer'], ['story-explorer', 'Story Explorer']];
+const PANES: [string, string][] = [['kanban', 'CDD Kanban'], ['story-ui', 'Story UI'], ['knowledge-graph', 'Knowledge Graph'], ['file-explorer', 'File Explorer'], ['content-viewer', 'Content Viewer'], ['node-editor', 'Node Editor'], ['story-explorer', 'Story Explorer']];
 // The panes whose UI is in this application.
-const IN_APP = ['knowledge-graph', 'file-explorer', 'content-viewer'];
+const IN_APP = ['knowledge-graph', 'file-explorer', 'content-viewer', 'node-editor'];
 const PRACTICES: [string, string][] = [['stories', 'Stories'], ['clean_engineering', 'Clean Eng'], ['ux', 'UX'], ['ddd', 'DDD'], ['bdd', 'BDD']];
 
 const session = (name: string, root: string) => ({ name, session_file: name, root, repo_name: 'abd-cdd' }) as SessionData;
@@ -205,6 +205,12 @@ describe('the guidance page opened on the session graph-fixes', () => {
     await openPage();
     await screen.findByTestId('graph');
     expect([paneSwitch('CDD Kanban').disabled, paneSwitch('CDD Kanban').title]).toEqual([true, 'CDD Kanban: not in this application yet']);
+  });
+
+  it('should draw the Node Editor as a pane of its own, saying to choose a node', async () => {
+    await openPage();
+    const editor = await screen.findByTestId('node-editor');
+    expect([paneSwitch('Node Editor').disabled, editor.textContent]).toEqual([false, 'Choose a node in any pane, or press Edit on one, to edit it here.']);
   });
 
   it("should lay a pattern over every pane's graph from the panel, beside those on", async () => {
@@ -415,7 +421,7 @@ describe('the guidance page keeping its own session on a checkout another page w
 describe('the guidance page with every pane turned off', () => {
   it('should keep the panel and say every pane is off', async () => {
     await openPage();
-    for (const title of ['Knowledge Graph', 'File Explorer', 'Content Viewer']) await userEvent.click(await screen.findByRole('button', { name: `Turn off ${title}` }));
+    for (const title of ['Knowledge Graph', 'File Explorer', 'Content Viewer', 'Node Editor']) await userEvent.click(await screen.findByRole('button', { name: `Turn off ${title}` }));
     await screen.findByText('Every pane is off. Turn one on in the guidance panel above.');
     expect([within(panel()).getByText('abd-cdd').textContent, pressed('Panes')]).toEqual(['abd-cdd', []]);
   });
