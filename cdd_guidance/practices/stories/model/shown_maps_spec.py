@@ -1,18 +1,18 @@
 """ShownMaps - the story map the Story UI's poll answers: never one made before an edit the graph holds now, even while
 another edit holds the graph's turn (the person, 2026-12-16: "I deleted Start Session; it reloaded and Start Session is
-still there")."""
+still there"). The clock and the graph's turn and reads are faked here; shown_maps_heavy_spec polls a real graph while
+other threads hold them."""
 
 import json
 import shutil
-import threading
-import time
 
-from expects import be_below, equal, expect
+from expects import be_a, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from cdd_guidance.practices.stories.model.shown_maps import WAITED_AT_MOST_SECONDS, ShownMaps, StoryMapCatchingUp
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
@@ -32,12 +32,6 @@ _STORY_MAP = (
     "\n"
     "### (S) Person --> Choose Repos Folder\n"
 )
-# How long the other edit holds the graph's turn: as long as an edit of a node takes, well inside the poll's wait.
-_EDIT_SECONDS = 0.05
-# How long an edit runs that takes longer than the Story UI's two seconds between polls, shortened for the spec.
-_LONG_SECONDS = 0.3
-# How soon a poll answers that waits for nothing.
-_AT_ONCE_SECONDS = 0.1
 
 
 class _Project:
@@ -57,30 +51,98 @@ class _Project:
         """The epics the Story UI's poll answers now."""
         return [epic.name for epic in StoryMap.open_in_session(call=self.call).epics]
 
-    def edit_held_a_moment(self, seconds: float = _EDIT_SECONDS) -> threading.Thread:
-        """Another edit, holding the graph's turn for seconds from the time this answers."""
-        return self._held_a_moment(self.call.session.graph.changes.taking_turns, seconds)
-
-    def read_held_a_moment(self, seconds: float) -> threading.Thread:
-        """Another call reading files into the graph, holding its reads for seconds from the time this answers."""
-        return self._held_a_moment(self.call.session.graph.reads.changing, seconds)
-
-    def _held_a_moment(self, lock, seconds: float) -> threading.Thread:
-        holding = threading.Event()
-
-        def edit() -> None:
-            with lock:
-                holding.set()
-                time.sleep(seconds)
-
-        editing = threading.Thread(target=edit)
-        editing.start()
-        holding.wait(5)
-        return editing
-
     def removed(self) -> None:
         shutil.rmtree(self.root, ignore_errors=True)
 
+
+class _Clock:
+    """A clock that moves only when the poll waits, by as long as it waits; each wait first runs what the spec has
+    the other calls do meanwhile."""
+
+    def __init__(self) -> None:
+        self.at = 0.0
+        self.meanwhile = lambda: None
+
+    def now(self) -> float:
+        return self.at
+
+    def sleep(self, seconds: float) -> None:
+        self.meanwhile()
+        self.at += seconds
+
+
+class _Lock:
+    """The graph's turn or its reads, held by another call while held_elsewhere, and noting whether the poll holds it."""
+
+    def __init__(self) -> None:
+        self.held_elsewhere = False
+        self.held_here = 0
+
+    def acquire(self, blocking: bool = True) -> bool:
+        if self.held_elsewhere:
+            if blocking:
+                raise AssertionError("the poll waited on a lock another call holds, with no end to the wait")
+            return False
+        self.held_here += 1
+        return True
+
+    def take_if_free(self) -> bool:
+        return self.acquire(blocking=False)
+
+    def release(self) -> None:
+        self.held_here -= 1
+
+    @property
+    def is_held_elsewhere(self) -> bool:
+        return self.held_elsewhere
+
+
+class _Graph:
+    """A session whose graph holds nodes at revision, with a turn and reads other calls hold or let go."""
+
+    def __init__(self) -> None:
+        self.revision = 1
+        self.turn = _Lock()
+        self.reads = _Lock()
+
+    @property
+    def session(self):
+        graph = self
+        holder = type("Holder", (), {})()
+        holder.session_graph = graph
+        holder.name = "orders"
+        holder.graph = type("Graph", (), {})()
+        holder.graph.paths = type("Paths", (), {"revision": property(lambda _: graph.revision)})()
+        holder.graph.changes = type("Changes", (), {})()
+        holder.graph.changes.taking_turns = graph.turn
+        holder.graph.reads = type("Reads", (), {})()
+        holder.graph.reads.changing = graph.reads
+        return holder
+
+
+class _Maps:
+    """The maps the poll makes, each one numbered, noting what the poll held as it made it."""
+
+    def __init__(self, graph: _Graph) -> None:
+        self._graph = graph
+        self.made = 0
+        self.held_as_made: list[tuple[int, int]] = []
+
+    def __call__(self) -> str:
+        self.made += 1
+        self.held_as_made.append((self._graph.turn.held_here, self._graph.reads.held_here))
+        return f"map {self.made}"
+
+
+def _polled_again(self, changed: bool) -> None:
+    """A poll made once, then again after the nodes changed when changed, with the shown map's clock and locks."""
+    self.graph, self.clock = _Graph(), _Clock()
+    self.shown_maps = ShownMaps(self.clock)
+    self.maps = _Maps(self.graph)
+    self.first = self.shown_maps.shown_for(self.graph.session, self.maps)
+    self.clock.at += 60
+    if changed:
+        self.graph.revision += 1
 
 with description("the story map the Story UI polls"):
     with context("shown, then an empty epic removed through its tools"):
@@ -96,71 +158,67 @@ with description("the story map the Story UI polls"):
         with it("should no longer show the epic"):
             expect(self.shown).to(equal(["Sell Books", "Work In Session"]))
 
-    with context("shown, then an epic removed while another edit holds the graph's turn"):
+    with context("polled again after the nodes changed, while another call reads files into the graph for a moment"):
         with before.all:
-            self.project = _Project()
-            self.project.polled()
-            Epic.load(_MAP_FILE, "start-session", call=self.project.call).remove()
-            editing = self.project.edit_held_a_moment()
-            started = time.monotonic()
-            self.shown = self.project.polled()
-            self.took = time.monotonic() - started
-            editing.join()
+            _polled_again(self, changed=True)
+            self.graph.reads.held_elsewhere = True
+            self.turn_held_while_waiting = []
 
-        with after.all:
-            self.project.removed()
+            def meanwhile() -> None:
+                self.turn_held_while_waiting.append(self.graph.turn.held_here)
+                if self.clock.at >= 1:
+                    self.graph.reads.held_elsewhere = False
 
-        with it("should show the removal once that edit lets go of the turn, not the map shown before it"):
-            expect(self.shown).to(equal(["Sell Books", "Work In Session"]))
+            self.clock.meanwhile = meanwhile
+            self.shown = self.shown_maps.shown_for(self.graph.session, self.maps)
 
-        with it("should wait no longer than that edit"):
-            expect(self.took).to(be_below(1))
+        with it("should show the map made once the reads are let go"):
+            expect(self.shown).to(equal("map 2"))
 
-    with context("shown, then an epic removed while another edit holds the graph's turn longer than one poll waits for the next"):
+        with it("should hold no turn while it waits, so edits are not held up behind it"):
+            expect(set(self.turn_held_while_waiting)).to(equal({0}))
+
+        with it("should make the map holding the turn and the reads"):
+            expect(self.maps.held_as_made[-1]).to(equal((1, 1)))
+
+        with it("should let go of both once it is made"):
+            expect((self.graph.turn.held_here, self.graph.reads.held_here)).to(equal((0, 0)))
+
+    with context("polled again after the nodes changed, while another edit holds the turn past the longest wait"):
         with before.all:
-            self.project = _Project()
-            self.project.polled()
-            Epic.load(_MAP_FILE, "start-session", call=self.project.call).remove()
-            editing = self.project.edit_held_a_moment(_LONG_SECONDS)
-            self.shown = self.project.polled()
-            editing.join()
+            _polled_again(self, changed=True)
+            self.graph.turn.held_elsewhere = True
+            try:
+                self.shown_maps.shown_for(self.graph.session, self.maps)
+                self.answer = None
+            except StoryMapCatchingUp as caught:
+                self.answer = caught
 
-        with after.all:
-            self.project.removed()
+        with it("should answer that the map is catching up, never the map shown before the change"):
+            expect(self.answer).to(be_a(StoryMapCatchingUp))
 
-        with it("should show the removal once that edit lets go of the turn, never the map shown before it"):
-            expect(self.shown).to(equal(["Sell Books", "Work In Session"]))
+        with it("should have waited the longest wait and no longer"):
+            expect(self.clock.at - 60).to(equal(WAITED_AT_MOST_SECONDS))
 
-    with context("shown, then an epic removed while another call reads files into the graph"):
+        with it("should make no map"):
+            expect(self.maps.made).to(equal(1))
+
+    with context("polled again after the nodes changed, while another call reads files into the graph past the longest wait"):
         with before.all:
-            self.project = _Project()
-            self.project.polled()
-            Epic.load(_MAP_FILE, "start-session", call=self.project.call).remove()
-            reading = self.project.read_held_a_moment(_EDIT_SECONDS * 4)
-            self.shown = self.project.polled()
-            reading.join()
+            _polled_again(self, changed=True)
+            self.graph.reads.held_elsewhere = True
 
-        with after.all:
-            self.project.removed()
+        with it("should answer that the map is catching up"):
+            expect(lambda: self.shown_maps.shown_for(self.graph.session, self.maps)).to(raise_error(StoryMapCatchingUp))
 
-        with it("should show the removal, not the map shown before it"):
-            expect(self.shown).to(equal(["Sell Books", "Work In Session"]))
-
-    with context("shown, then polled again with nothing changed while another edit holds the graph's turn"):
+    with context("polled again with nothing changed while another edit holds the turn"):
         with before.all:
-            self.project = _Project()
-            self.first = self.project.polled()
-            editing = self.project.edit_held_a_moment(_LONG_SECONDS)
-            started = time.monotonic()
-            self.shown = self.project.polled()
-            self.took = time.monotonic() - started
-            editing.join()
-
-        with after.all:
-            self.project.removed()
+            _polled_again(self, changed=False)
+            self.graph.turn.held_elsewhere = True
+            self.shown = self.shown_maps.shown_for(self.graph.session, self.maps)
 
         with it("should show the same map"):
             expect(self.shown).to(equal(self.first))
 
         with it("should answer at once, without waiting for that edit"):
-            expect(self.took).to(be_below(_AT_ONCE_SECONDS))
+            expect(self.clock.at).to(equal(60))
