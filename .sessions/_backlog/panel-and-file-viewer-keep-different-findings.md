@@ -1,0 +1,3 @@
+# Panel and file viewer keep different findings
+
+From the review of card a963042f48ed (a7389edf0). After a file is read on its own, SessionGraph.violations_held keeps from the session graph only findings of rules that run over the whole working copy, while SessionFile._cross_file_violations (space/session/files/session_file.py 494) keeps any finding of the whole check that the file's own read did not find, whatever the rule's scope. A rule that runs on given paths but needs other files would drop out of the panel's count once its file is opened, while the viewer still shows it. Suspected only, no such rule found yet; check with a real rule before fixing.
