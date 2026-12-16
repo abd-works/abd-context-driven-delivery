@@ -37,6 +37,14 @@ class ChecksAfterManyChanges:
         self._git("worktree", "add", "--detach", "--quiet", str(self._root), "HEAD")
         self.seconds: list[float] = []
         self.left: list[int] = []
+        try:
+            self._checked()
+        except BaseException:
+            # before.all failed, so after.all has no checks to remove: remove the worktree here, or git keeps it listed.
+            self.removed()
+            raise
+
+    def _checked(self) -> None:
         first = self._opened()
         first.reads.whole_check.checked_at(["."], None, self._folder / "whole.json")
         first.reads.saving.wait_until_saved()

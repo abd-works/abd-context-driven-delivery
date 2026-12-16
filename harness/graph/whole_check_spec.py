@@ -100,9 +100,11 @@ with description("a whole check of a graph opened by names") as self:
         self.shop.names.reads.saving.wait_until_saved()
         expect(broken_in(self.shop.names.saved_file.path)).to(contain(TOO_MANY_PARAMETERS))
 
-# A till that uses the cart, and a file that neither uses the cart nor is used by it.
+# A till that uses the cart, a file that neither uses the cart nor is used by it, and a note that names the cart in a
+# comment alone.
 TILL = "from shop.cart import Cart\n\n\nclass Till:\n    def ring(self, cart: Cart):\n        return cart\n"
 FAR = "class Far:\n    def go(self):\n        return 1\n"
+NOTE = "class Note:\n    # Weighs a Cart.\n    def go(self):\n        return 1\n"
 
 
 def checked_by_names(shop: NamedShop, paths: list[str], checked: str) -> Path:
@@ -115,7 +117,7 @@ def checked_by_names(shop: NamedShop, paths: list[str], checked: str) -> Path:
 # Card 23b4b00b0916, the person, 2026-12-15: "why the f would i read every file".
 with description("a check of one file of a graph opened by names") as self:
     with before.all:
-        self.shop = NamedShop({"shop/till.py": TILL, "shop/far.py": FAR})
+        self.shop = NamedShop({"shop/till.py": TILL, "shop/far.py": FAR, "shop/note.py": NOTE})
         # A folder no reading reads, such as the sessions' records, holding a copy of the till: a search of it for what
         # the cart declares took a validate of one file over 60 s on this repository, before it timed out (card 5596f56e27ef).
         (self.shop.root / ".sessions/main/till.py").write_text(TILL, encoding="utf-8")
@@ -136,6 +138,9 @@ with description("a check of one file of a graph opened by names") as self:
 
     with it("should not search a folder no reading reads for what the named file declares"):
         expect(UsesAround(self.shop.names, [self.shop.cart]).files).not_to(contain(self.shop.root / ".sessions/main/till.py"))
+
+    with it("should search no file it has read already for what the named file declares"):
+        expect(UsesAround(self.shop.names, [self.shop.cart]).files).not_to(contain(self.shop.root / "shop/note.py"))
 
     with it("should find what is broken in the file it names"):
         expect(broken_in(self.checked)).to(contain(TOO_MANY_PARAMETERS))
