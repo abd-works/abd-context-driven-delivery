@@ -10,6 +10,7 @@ from harness.graph.earlier_reads import EarlierReads
 from harness.graph.load_scope import LoadScope, lies_under, those_under
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.names_in_text import NameInText, NamesInText, NamesListed
+from harness.graph.node_links import WrittenLinks, links_written_as
 from harness.graph.node_metric import NodeMetric, measured_metrics
 from harness.graph.practice_files import PracticeFiles, higher_fidelity
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
@@ -88,8 +89,17 @@ class PracticeReading:
 
     @functools.cached_property
     def writers_named(self) -> dict[str, type]:
-        """Each of ``link_writers`` by its class name, as a schema names it."""
-        return {writer.__name__: writer for writer in self.link_writers}
+        """Each of ``link_writers`` by its class name, as a schema names it, and those of the practice this one extends,
+        whose schema writes the links of the types this one's are there, as a DDD entity's dependencies."""
+        extended = self.practice.working_set.extended
+        inherited = extended.reading.writers_named if extended is not None else {}
+        return {**inherited, **{writer.__name__: writer for writer in self.link_writers}}
+
+    def links_written_by(self, node: Node, node_type: str) -> dict[str, WrittenLinks]:
+        """Each relation a node of node_type, beside node in its practice, writes as links, as the ``written:`` block of
+        its type, or of a type its ``is:`` chain reaches, says (``PracticeSchema.written_links``), with that writer
+        (``links_written_as``), such as the screens a transition the map adds joins."""
+        return {relation: links_written_as(relation, written, self.writers_named) for relation, written in node.schema.written_links(node_type).items()}
 
     anchor_types: dict[str, str] = {}
     """The ``is:`` words another practice's schema uses to say one of its types is a type of this practice

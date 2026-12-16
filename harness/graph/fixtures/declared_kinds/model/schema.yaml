@@ -1,0 +1,15 @@
+shelf:
+  fidelity: plan
+  name: string
+  belongsTo: bookcase
+  shows?: [book]
+  written:
+    - shows: shown
+
+bookcase:
+  fidelity: plan
+  name: string
+
+book:
+  fidelity: plan
+  name: string

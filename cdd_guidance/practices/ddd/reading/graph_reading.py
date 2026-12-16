@@ -42,7 +42,8 @@ from cdd_guidance.practices.clean_engineering.reading.code_read import CODE_FIDE
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
-from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND
+from cdd_guidance.practices.ddd.model.aggregate_links import EventConsumers, MappedAggregates
+from cdd_guidance.practices.ddd.model.block_links import AssociatedEntities, BlockLinks, CreatedRoot, JudgedObject, KeptRoot, WorkedOnAggregates
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.clean_engineering.model import Operation, Property
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
@@ -260,6 +261,9 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     types = DddNodeTypes()
     # A building block's class is declared in the code, and the steps and examples of a story name it.
     linked_with = ("clean_engineering", "stories")
+    # The writers the schema's written: blocks name: an aggregate's integrations, an event's consumers, and what each
+    # building block is linked to by its members' types.
+    link_writers = (MappedAggregates, EventConsumers, AssociatedEntities, KeptRoot, CreatedRoot, JudgedObject, WorkedOnAggregates)
     class_types = (*BUILDING_BLOCK_KINDS, "Aggregate", "DomainEvent")
     # The drawings rendered beside the documents the last read read, looked for as its files are placed.
     _drawn: DrawnDocuments | None = None
@@ -1768,7 +1772,7 @@ class _DescribedDomain:
         """What block is linked to by its members' types, as its kind is linked (*BlockLinks*): an entity to the entities
         it associates with, a factory to the root it creates, a specification to what it judges, and a domain service
         to the aggregate of each root it takes. A repository's link is made of its operations (``_link_kept_root``)."""
-        links = LINKS_OF_KIND.get(block.type)
+        links = next((each for each in self._reading.links_written_by(block, block.type).values() if isinstance(each, BlockLinks)), None)
         if links is None or block.type == "Repository":
             return
         for named in classes.named_in(links.named_on(card), block):

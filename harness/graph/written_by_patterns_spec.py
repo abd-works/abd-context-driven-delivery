@@ -5,17 +5,14 @@ which a removal takes out, hold it where the pattern is applied (card 6893aa2b1e
 
 from types import SimpleNamespace
 
-from expects import contain, equal, expect, raise_error
+from expects import contain, equal, expect
 from mamba import before, description, it
 
 from harness.agent_tools.agent_tools import ToolsetMembers
 from harness.graph.declared_links import WRITTEN, DeclaredLinks
-from harness.graph.declared_tools import LinkDeclaredTwice
 from harness.graph.fixtures.written_by_patterns.practices.library import library_kinds
 from harness.graph.fixtures.written_by_patterns.practices.library.library_kinds import Bookshelf, Library
-from harness.graph.node_links import WrittenLinks
 from harness.graph.pattern_overlays import GraphOverlay
-from harness.graph.persistent_node import PersistentNode
 from harness.graph.schema_rules import PracticeSchema
 from harness.guidance.node_tool_coverage import NodeToolCoverage
 
@@ -47,10 +44,3 @@ with description("a relationship a pattern's schema writes as links of a practic
 
     with it("should not be written by a node's files where the pattern is not applied"):
         expect(PracticeSchema(self.library, ()).written_links("Shelf")).to(equal({"recommends": "recommended_keys"}))
-
-
-with description("a kind of node that declares in its own table a link its practice's schema declares"):
-    with it("should be refused as it is declared, naming the relation"):
-        declared = {"__module__": library_kinds.__name__, "schema_types": ("shelf",), "_semantic_type_name": "Shelf",
-                    "editable_links": {"recommends": WrittenLinks("recommends", "recommended_keys")}}
-        expect(lambda: type("TwiceDeclaredShelf", (PersistentNode,), declared)).to(raise_error(LinkDeclaredTwice, contain("recommends")))

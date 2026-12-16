@@ -1,5 +1,5 @@
-"""Spec support for the tools a kind of node gets by declaring what is edited: *Shelf*, an example kind that declares
-every edit, ``asked_by``, what a declared tool asks the base node for, and *FileOnGraph*, one small file of any practice
+"""Spec support for the tools a kind of node gets by declaring what is edited: ``asked_by``, what a declared tool of an
+example kind, such as *Shelf* (``fixtures/declared_kinds``), asks the base node for, and *FileOnGraph*, one small file of any practice
 read into a knowledge graph of its own, so a practice proves a declared tool on its own file in a few lines."""
 
 from __future__ import annotations
@@ -12,21 +12,8 @@ from typing import Any
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.graph.graph import Graph
-from harness.graph.node_links import WrittenLinks
 from harness.graph.persistent_node import PersistentNode
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
-
-
-class Shelf(PersistentNode):
-    """A shelf, which declares what is edited of it and writes no tool."""
-
-    _semantic_type_name = "Shelf"
-    editable_fields = {"width": int, "label": str}
-    editable_links = {"shows": WrittenLinks("shows", "shown")}
-    child_kinds = {"Drawer": {}, "PriceTag": {"currency": str, "amounts": dict}}
-    movable_under = ("Bookcase",)
-    ordered_under = ("Bookcase",)
-    tool_details = {"edit_field": "The label is what a customer reads."}
 
 
 class _Asked:

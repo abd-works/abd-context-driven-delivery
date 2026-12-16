@@ -37,6 +37,7 @@ from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, MODULE_FUNCTION_HOLDER, CleanEngineeringModel, OoadClass
+from cdd_guidance.practices.clean_engineering.model.class_parts import DependencyLinks
 from cdd_guidance.practices.clean_engineering.measures.checked_measures import MEASURED_FACTS, MEASURES_TAKEN_FACT, CheckedCodeMeasures
 from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     CLASSES_DEPENDED_ON,
@@ -94,6 +95,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     as a whole. Every practice that links to the code asks its code index; a realization asks its model documents."""
 
     class_types = ("OoadClass",)
+    # The writers the schema's written: blocks name: a class's arrows to the classes it acts on as it runs.
+    link_writers = (DependencyLinks,)
     # Code in any other file, a spec and a step of a story may use a class or a member.
     linked_with = ("clean_engineering", "bdd", "stories")
     # A folder's digests of its files change with each edit of one; its rules read what the files document, kept apart.

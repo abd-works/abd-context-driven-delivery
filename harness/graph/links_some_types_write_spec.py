@@ -1,7 +1,7 @@
 """A link the schema gives only some of the node types one kind edits, and links a person changes only through their
 link tools. UX's control kind edits plain controls and Story Demo controls, and only a Story Demo control writes
 bound_property: a plain control's link of it is refused where every link edit is checked (*LinkEdit* ``checked``, since a
-plain control's link_fields leave bound_property out), alone and in a batch. A screen's domain_terms and a Story Demo
+plain control's link_fields leave bound_property out), alone and in a batch, as a link the schema gives its type none of. A screen's domain_terms and a Story Demo
 control's bound_property are changed by their link tools, which check them, and by no field edit; each writes the link as
 the UX map writes it, to the model's heading, which a read follows: it wrote a path link no read follows, so the screen
 and the control were joined to nothing (card 741197a3e3a9, from the review of card 4c3d4c306457)."""
@@ -28,7 +28,7 @@ _DDD = "cdd_guidance.practices.ddd.model"
 _UX_FILE = "ux/ux.json"
 _MODEL = ".context/domain-model.md"
 _SCREEN, _CONTROL = "shop/cart", "shop/cart/lines/quantity"
-_REFUSED = "RelationNotEditable: JsonControl 'Open' has no relation 'bound_property' to edit; its relations are shows, shows_scenarios, showsSteps"
+_REFUSED = "the ux schema gives a Control no bound_property; it gives it shows and shows_scenarios and showsSteps"
 _CART = "[Cart](../.context/domain-model.md#cart-aggregate-root-entity)"
 _LINE = "[CartLine](../.context/domain-model.md#cartline-value-object)"
 _QUANTITY = "[quantity](../.context/domain-model.md#cartline-value-object)"
@@ -82,7 +82,7 @@ with description("a link the schema gives only some of the node types a kind edi
             self.batched = self.shop.batch_from_chat([{"tool": "control.link", "arguments": {**at(OPEN), "relation": "bound_property", "target": _QUANTITY}}])
 
         with it("should be refused, naming the links a control does write"):
-            expect(self.alone).to(equal(_REFUSED))
+            expect(self.alone).to(contain("LinkNotWritable", _REFUSED))
 
         with it("should be refused in a batch by the same check"):
             expect(json.dumps(self.batched)).to(contain(_REFUSED))

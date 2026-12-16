@@ -93,6 +93,8 @@ class:
     - collaborators arrive through the constructor
     - behavior sits on the object that owns the invariant
     - one reason to change
+  written:
+    - dependsOn: DependencyLinks(dependencies)
   rules:
     - model-modules-follow-the-partition
     - class-not-property-instance-or-subtype

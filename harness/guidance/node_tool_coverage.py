@@ -34,7 +34,7 @@ _ADDING_VERBS = ("new_", "add_")
 _EDIT_FIELD = "edit_field"
 # The field a ``written:`` line names, alone or in the brackets of its writer.
 _WRITTEN_FIELD = re.compile(r"^(?:[A-Z]\w*\()?(\w*)\)?$")
-# The tool that makes each edit of a link of a kind's ``editable_links``.
+# The tool that makes each edit of a link the ``written:`` blocks of a kind's types write.
 _LINK_TOOLS = {ADDED: "link", CHANGED: "relink", REMOVED: "unlink"}
 
 
@@ -49,8 +49,7 @@ class KindTools:
         self.part_types = tuple(getattr(node_class, "part_types", ()))
         self._tools = frozenset(tools.tools_of(node_class))
         self._fields = getattr(node_class, "editable_fields", {})
-        written = {relation: _WRITTEN_FIELD.match(how).group(1) for relation, how in tools.written_blocks.of(*self.own_types).items()}
-        self._links = {**written, **{links.relation: links.fact for links in getattr(node_class, "editable_links", {}).values()}}
+        self._links = {relation: _WRITTEN_FIELD.match(how).group(1) for relation, how in tools.written_blocks.of(*self.own_types).items()}
         self._named: ChainMap[str, str] = self._marks_of(node_class, "fact_tools")
         self._left: ChainMap[str, str] = self._marks_of(node_class, "facts_not_edited")
 
@@ -153,7 +152,7 @@ class NodeToolCoverage:
     A node class makes an edit (*KindTools*) when it names the tool (``fact_tools``), one of its own or another toolset's
     published one (``screen.link``); or when it has the tool the convention gives the edit: ``rename``,
     ``edit_description`` and ``move_before``; ``edit_field`` for its ``editable_fields``; ``set_``, ``edit_`` or
-    ``change_`` and the fact; ``link``, ``relink`` and ``unlink`` for its ``editable_links``; ``new_`` and the child's
+    ``change_`` and the fact; ``link``, ``relink`` and ``unlink`` for the links its types' ``written:`` blocks write; ``new_`` and the child's
     type or class, ``move_under`` and ``remove`` for a child. A tool named to add one, ``new_member``, is paired with
     ``move_member_to`` and ``remove_member``, while one that sets the whole, ``set_bases``, makes every edit of a link.
 

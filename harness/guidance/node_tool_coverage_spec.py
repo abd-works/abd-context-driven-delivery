@@ -9,7 +9,6 @@ from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import agent_tool, agent_toolset
-from harness.graph.node_links import WrittenLinks
 from harness.guidance.node_tool_coverage import NodeToolCoverage
 from harness.guidance.node_tools import PracticeNodeTools
 from harness.guidance.schema import Schema
@@ -29,6 +28,8 @@ shelf:
   holds?: [reader]
   sections?: [room]
   belongsTo: library
+  written:
+    - recommends: recommended_keys
 
 book:
   fidelity: plan
@@ -62,7 +63,6 @@ class _LibraryNode:
 @agent_toolset
 class Shelf(_LibraryNode):
     editable_fields = {"colour": str}
-    editable_links = {"recommends": WrittenLinks("recommends", "recommended_keys")}
     part_types = ("book",)
     fact_tools = {"book.title": "retitle_book", "holds": "add_hold", "belongsTo": "send_to"}
     facts_not_edited = {"shelvedBy": "derived: read from the rota"}

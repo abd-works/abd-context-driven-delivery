@@ -12,6 +12,7 @@ from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.field_text import NotEditable
+from harness.graph.kind_schema import KindSchema
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.guidance.node_tools import published_tool
 
@@ -120,7 +121,8 @@ class WrittenLinks:
     """*WrittenLinks* is how a kind of node's formats write its links of relation: the fact that holds them, in their
     order, as each format writes it, and back, the relation each linked node records the node by, when the practice's
     reading records one. A kind whose links are kept another way, or that links only some of the nodes the schema
-    allows, names a class of its own (``PersistentNode.editable_links``)."""
+    allows, is a writer of its own that the ``written:`` block of its type in its practice's schema names
+    (``links_written_as``)."""
 
     def __init__(self, relation: str, fact: str, back: str = "") -> None:
         self.relation = relation
@@ -356,10 +358,10 @@ class LinkEdit:
         the node's type no link of it (*LinkNotWritable*), it writes no
         link the edit takes out (*LinkNotHeld*), it writes several the edit could mean (*SeveralLinksHeld*), it leaves the node with none of a relation the schema requires
         (*LinkRequired*), or the one it puts in leads where the relation cannot (*LinkNotWritable*)."""
+        if self._relation not in self._node.link_fields and self._relation in KindSchema(type(self._node)).written():
+            raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, self._refused_of_type())
         if self._relation not in self._node.link_fields or (self._put_in.path and self._relation not in self._node.linked_relations):
             raise RelationNotEditable(self._node, self._relation)
-        if why := self._refused_of_type():
-            raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, why)
         named = self._links.held_named(self._node, self._taken_out) if self._taken_out else []
         if self._taken_out and not named:
             raise LinkNotHeld(self._node, self._relation, self._taken_out)
@@ -377,11 +379,9 @@ class LinkEdit:
 
     def _refused_of_type(self) -> str:
         """Why no node of the node's type holds a link of the relation, though its kind edits those of another type of
-        node too, as DDD's kind edits those of every building block; empty when one does."""
-        kind, editable = self._node._graph_node, self._node.link_fields
-        held = [relation for relation, links in editable.items() if links.types_for(kind.schema, kind.type)]
-        if self._relation in held:
-            return ""
+        node, as DDD's kind edits those of every building block: the relations the schema writes of its type."""
+        kind = self._node._graph_node
+        held = list(self._node.link_fields)
         return f"the {kind.practice.key} schema gives a {kind.type_label} no {self._relation}; it gives it {' and '.join(held) or 'no link'}"
 
     def made_on(self, links: list[str]) -> list[str]:

@@ -820,7 +820,7 @@ class OoadClass(OoadNode):
     def linked_by_name(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """arguments of an edit of a dependency, each class it names by a path or a link named as the arrow names it;
         arguments as given for links of another relation, or written another way, which their paths name."""
-        links = self.editable_links[arguments["relation"]]
+        links = self.link_fields[arguments["relation"]]
         if not self._links_read_from_file(arguments):
             return arguments
         return {name: links.by_name(self, value) if name in ("target", "old", "new") else value for name, value in arguments.items()}
@@ -829,7 +829,7 @@ class OoadClass(OoadNode):
         """Whether the links of the relation an edit names are the arrows to the classes this class acts on
         (*DependencyLinks*), which the graph takes by reading the class's files again; links written another way are
         taken as every node's are (``PersistentNode.span_taken``)."""
-        return isinstance(self.editable_links.get(arguments["relation"]), DependencyLinks)
+        return isinstance(self.link_fields.get(arguments["relation"]), DependencyLinks)
 
     def _member_rendered(self, operation: str, **arguments: str) -> OoadClass:
         """Make operation, an edit of a member this class holds, in each format (``PersistentNode.rendered``), each
@@ -1380,7 +1380,6 @@ class OoadClass(OoadNode):
     # each fact the naming convention does not give is edited by, or why no tool edits it.
     schema_types = ("class",)
     part_types = ("operation", "property", "parameter", "relationship", "concept", "invariant")
-    editable_links = {"dependsOn": DependencyLinks()}
     tool_details = {
         "link": "It is an arrow to a class this one acts on as it runs, `---<<runs>>--> Git` on its card: the link's words are what the arrow says, `[runs](#space/repo/git)`, and a path alone says `uses`.",
     }

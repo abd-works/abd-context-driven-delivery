@@ -131,12 +131,14 @@ class PracticeSchema:
         """How the files of a node of node_type write each relationship as links, as the ``written:`` blocks of its
         type and of each type its ``is:`` chain reaches say (``SchemaType.written``), its own type's first: a Story Demo
         control writes what a control writes, and its bound property besides. The patterns applied to it are read with
-        the practice's own schema (*WrittenBlocks*)."""
+        the practice's own schema (*WrittenBlocks*), and a type of the practice this one extends that it is writes what
+        that practice's schema says of it besides, as a DDD entity writes the dependencies a Clean Engineering class does."""
         return self._written_blocks.of(SchemaKey.from_node_type(node_type).key)
 
     @cached_property
     def _written_blocks(self) -> WrittenBlocks:
-        return WrittenBlocks(self.key, (self._base, *self._added.schemas))
+        extended = self._extended_schema._written_blocks if self.practice.extends and self.practice.working_set.extended is not None else None
+        return WrittenBlocks(self.key, (self._base, *self._added.schemas), extended)
 
     def holders_of(self, node_type: str) -> tuple[str, ...]:
         """The node types whose nodes hold a node of node_type under them: those its type, or the nearest type its

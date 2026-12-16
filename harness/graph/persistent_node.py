@@ -43,7 +43,7 @@ from harness.graph.node_move import NodeMove
 from harness.graph.node_rename import NodeRename
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
-from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks, links_written_as
+from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import CodeFilesInConflict, EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict, NodeLeftAsItWas
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
@@ -252,9 +252,6 @@ class PersistentNode(ModelNode):
     # The fields its kind's edit_field tool writes, each with the type it holds, such as ``{"state": dict}``
     # (``field_edited``, *FieldText*); none for a kind with no such tool.
     editable_fields: Mapping[str, type] = {}
-    # The relations its kind's link, unlink and relink tools edit, each with how its formats write the relation's links
-    # (``linked``, *WrittenLinks*); none for a kind with no such tools.
-    editable_links: Mapping[str, WrittenLinks] = {}
     # What its ``load`` raises for a node its tools name by another file than the graph reads it from, such as a Stories
     # increment read from the thin slice, which its tools name by the story map: a removal leaves such a link to the
     # removal itself and refuses it only if it is still held (*LinksToRemoved*); every other failure stops the removal.
@@ -691,8 +688,7 @@ class PersistentNode(ModelNode):
         draws again; a move under another parent is drawn again in each drawing, and code writes none until its kind
         says how; a markdown file besides its own writes a move, a description or a removal on its card's heading
         lines; a rename is written where each format writes the name; a field its kind declares (``editable_fields``) and
-        a link of a relation it declares (``editable_links``) are
-        rendered through each format's adapter (``_renders_in``). A kind that renders an edit, or whose code holds
+        a link of a relation its schema's ``written:`` blocks declare (``link_fields``) are rendered through each format's adapter (``_renders_in``). A kind that renders an edit, or whose code holds
         its own lines, says so in its own ``writes_edit_in`` (``_renders_in``)."""
         drawn, code = format in DRAWN_FORMATS, Format(format).is_code
         if (edit == _FIELD_EDIT and self.editable_fields) or (edit in LINK_EDITS and self.link_fields):
@@ -776,11 +772,11 @@ class PersistentNode(ModelNode):
 
     @property
     def link_fields(self) -> Mapping[str, WrittenLinks]:
-        """Every relation its formats write as links, each with how they write it: those its own table declares
-        (``editable_links``) and those the ``written:`` blocks of its schema declare, whichever tool puts them in, such as
-        an interaction's When→Then pair, which its screen or control sets whole. A link edit of any of them is written on
+        """Every relation its formats write as links, each with how they write it, as the ``written:`` block of its
+        type's schema, or of a type its ``is:`` chain reaches, says, whichever tool puts them in, such as an
+        interaction's When→Then pair, which its screen or control sets whole. A link edit of any of them is written on
         its own lines, as the graph's edges to a removed node are taken out (*LinksToRemoved*)."""
-        return {**self.editable_links, **self._links_schema_writes}
+        return self.links_written_by(self._graph_node.type)
 
     @property
     def linked_relations(self) -> Mapping[str, WrittenLinks]:
@@ -788,24 +784,15 @@ class PersistentNode(ModelNode):
         links another tool puts in (``WrittenLinks.put_in_by``), such as an interaction's When→Then pair."""
         return {relation: links for relation, links in self.link_fields.items() if not links.put_in_by}
 
-    @property
-    def _links_schema_writes(self) -> dict[str, WrittenLinks]:
-        """Each relation the ``written:`` block of its type's schema, or of a type its ``is:`` chain reaches, says how its
-        files write, with that writer (``links_written_by``)."""
-        return self.links_written_by(self._graph_node.type)
-
     def links_written_by(self, node_type: str) -> dict[str, WrittenLinks]:
         """Each relation a node of node_type, of this node's practice, writes as links, as the ``written:`` block of its
-        type, or of a type its ``is:`` chain reaches, says (``PracticeSchema.written_links``), with that writer, such as
-        the screens a transition the map adds joins; none for a node no practice of the graph holds."""
+        type, or of a type its ``is:`` chain reaches, says (``PracticeReading.links_written_by``), with that writer, such
+        as the screens a transition the map adds joins; none for a node no practice of the graph holds."""
         node = self._graph_node
-        if node.practice is None:
-            return {}
-        writers = node.practice.reading.writers_named
-        return {relation: links_written_as(relation, written, writers) for relation, written in node.schema.written_links(node_type).items()}
+        return node.practice.reading.links_written_by(node, node_type) if node.practice is not None else {}
 
     def linked(self, relation: str, target: str) -> PersistentNode:
-        """Link this node by relation, one its kind's formats write as links (``editable_links``), to the node target
+        """Link this node by relation, one its kind's formats write as links (``link_fields``), to the node target
         names, by its path or a markdown link to it, after those the relation links, on its own lines and on the
         knowledge graph (``_link_edited``); answer the node. A node linked already is linked once. A practice's node
         class declares the tool, ``link``, and names the relations its formats write."""

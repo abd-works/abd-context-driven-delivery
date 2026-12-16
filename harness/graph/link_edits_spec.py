@@ -16,6 +16,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownOoadClass
 from harness.graph.edit_write import EditWrite
 from harness.graph.graph import Graph
+from harness.graph.practice_reading import PracticeReading
 from harness.graph.schema_rules import PracticeSchema
 from harness.graph.node_links import LinkNotHeld, LinkNotWritable, LinkRequired, LinkText, RelationNotEditable, WrittenLinks
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -44,18 +45,23 @@ What a customer places.
 """
 
 
-class _LinksEdited(MarkdownOoadClass):
-    """A class card whose kind declares a relation its card writes as links."""
+# What the schema's written: block says the card writes as links, in this spec: each relation where the card writes its
+# stereotypes, so a link's place on the card's heading is seen; the classes it depends on recorded back by each.
+_WRITTEN = {"dependsOn": WrittenLinks("dependsOn", "stereotypes", back="neededBy"), "concepts": WrittenLinks("concepts", "stereotypes")}
+# The same, for a relation the Clean Engineering schema lets lead to one node.
+_WRITTEN_TO_ONE = {"baseClass": WrittenLinks("baseClass", "stereotypes")}
 
-    editable_links = {"dependsOn": WrittenLinks("dependsOn", "stereotypes", back="neededBy"), "concepts": WrittenLinks("concepts", "stereotypes")}
+
+def _written_as(links: dict):
+    """The schema of the spec's cards, as the practice's reading answers it, writing links."""
+    return patch.object(PracticeReading, "links_written_by", lambda reading, node, node_type: dict(links))
+
+
+class _LinksEdited(MarkdownOoadClass):
+    """A class card whose kind names the tool that edits its base class, and says its participants are read."""
+
     fact_tools = {"baseClass": "set_bases"}
     facts_not_edited = {"participants": "derived: read from the diagrams that name it"}
-
-
-class _OneLinked(MarkdownOoadClass):
-    """A class card whose kind writes as a link a relation the Clean Engineering schema lets lead to one node."""
-
-    editable_links = {"baseClass": WrittenLinks("baseClass", "stereotypes")}
 
 
 class _CardsOnGraph:
@@ -95,8 +101,11 @@ class _CardsOnGraph:
 with description("a persistent node whose kind declares the relations its source writes as links") as self:
     with before.each:
         self.on = _CardsOnGraph()
+        self.written = _written_as(_WRITTEN)
+        self.written.start()
 
     with after.each:
+        self.written.stop()
         self.on.removed()
 
     with context("that is linked to a node by the node's path"):
@@ -208,7 +217,10 @@ with description("a persistent node whose kind declares the relations its source
     with context("that is linked to a second node by a relation its schema lets lead to one"):
         with before.each:
             self.on.card.unlinked("dependsOn", "gone")
-            self.one = _OneLinked("Cart", 1).standing_on(self.on.node("cart"))
+            self.written.stop()
+            self.written = _written_as(_WRITTEN_TO_ONE)
+            self.written.start()
+            self.one = MarkdownOoadClass("Cart", 1).standing_on(self.on.node("cart"))
 
         with it("should refuse it, naming the node it leads to and saying to relink it"):
             expect(lambda: self.one.linked("baseClass", "order")).to(raise_error(LinkNotWritable, contain("[Book](#book)", "lets it lead to one", "relink it")))

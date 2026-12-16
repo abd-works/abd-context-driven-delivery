@@ -237,9 +237,6 @@ class DependencyLinks(WrittenLinks):
 
     are_told_by_words = True
 
-    def __init__(self) -> None:
-        super().__init__("dependsOn", "dependencies")
-
     def held_named(self, node: "PersistentNode", written: str) -> list[str]:
         """The arrows node's card writes to the class written names, the one of its words alone when it gives any; an
         arrow written under two operations, as `raises` can be, is one."""

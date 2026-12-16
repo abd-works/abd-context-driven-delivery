@@ -29,6 +29,8 @@ aggregate:
   - name: string
   - belongsTo?: boundedContext
   - root: entityRoot
+  - written:
+      - mappedTo: MappedAggregates(mappedTo)
   - participants:
     [
       entity | valueObject | class | repository | domainEvent | domainService | factory | specification
@@ -40,6 +42,8 @@ aggregate:
       - belongsTo: aggregate
       - associates?: [entity]
       - identity?: property
+      - written:
+          - associates: AssociatedEntities(associates)
   - valueObject:
       - fidelity: model
       - is: class
@@ -51,12 +55,16 @@ aggregate:
       - name: string
       - belongsTo: aggregate
       - associates?: [entity]
+      - written:
+          - associates: AssociatedEntities(associates)
   - repository:
       - fidelity: model
       - is: class
       - name: string
       - belongsTo: aggregate
       - accesses: entityRoot
+      - written:
+          - accesses: KeptRoot(accesses)
   - domainEvent:
       - fidelity: tactics
       - is: property
@@ -65,24 +73,32 @@ aggregate:
       - producer?: aggregate
       - consumers?: [aggregate]
       - payload?: [property]
+      - written:
+          - consumers: EventConsumers(consumers)
   - domainService:
       - fidelity: tactics
       - is: class
       - name: string
       - belongsTo: aggregate
       - worksOn?: [aggregate]
+      - written:
+          - worksOn: WorkedOnAggregates(worksOn)
   - factory:
       - fidelity: tactics
       - is: class
       - name: string
       - belongsTo: aggregate
       - creates?: entityRoot
+      - written:
+          - creates: CreatedRoot(creates)
   - specification:
       - fidelity: tactics
       - is: class
       - name: string
       - belongsTo: aggregate
       - judges?: entity | valueObject
+      - written:
+          - judges: JudgedObject(judges)
 
 # Tactical DDD rules (CE rules still inherited via is: above).
 # An aggregate is named for its folder and holds that folder's domain classes.

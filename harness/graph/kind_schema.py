@@ -14,11 +14,19 @@ from harness.guidance.written_blocks import WrittenBlocks
 class KindSchema:
     """*KindSchema* is the schema of the practice a kind of node belongs to, the one beside the nearest of its classes
     written in a practice's folder, and what it declares of the types the kind edits (``edited_types``); nothing for a
-    kind written in no practice's folder."""
+    kind written in no practice's folder. The practice it extends is the one beside the nearest further class of the
+    kind written in another practice's folder, as a domain class is a Clean Engineering class, so a type of it that is a
+    type there writes what that practice's schema says of it besides, as a domain class writes a class's dependencies."""
 
     def __init__(self, kind: type) -> None:
         self._kind = kind
-        self._blocks = next((blocks for base in kind.__mro__[:-1] if (blocks := WrittenBlocks.beside(class_folder(base))) is not None), None)
+        found: dict[str, WrittenBlocks] = {}
+        for base in kind.__mro__[:-1]:
+            blocks = WrittenBlocks.beside(class_folder(base))
+            if blocks is not None:
+                found.setdefault(blocks.key, blocks)
+        practices = list(found.values())
+        self._blocks = practices[0].extending(practices[1]) if len(practices) > 1 else next(iter(practices), None)
 
     def written(self) -> dict[str, str]:
         """How the files of the types the kind edits write each relationship as links, as the ``written:`` blocks of

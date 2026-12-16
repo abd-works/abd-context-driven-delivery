@@ -35,10 +35,9 @@ from cdd_guidance.practices.clean_engineering.model import marks_in
 from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, PART_EDITS
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
-from cdd_guidance.practices.ddd.model.aggregate_links import EventConsumers
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove
-from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
+from cdd_guidance.practices.ddd.model.block_links import BlockLinks, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.card_node_lines import CardNodeLines
 from cdd_guidance.practices.ddd.model.class_in_code import ClassInCode, ClassLinkedInCode, ClassRemovedInCode, ClassRenamedInCode
@@ -383,8 +382,6 @@ class DomainClass(DomainNode, OoadClass):
     movable_under = ("Aggregate",)
     document_edits = frozenset({"move_under", "new_class_after"})
     heading_lines_class = CardNodeLines
-    # What each link writes is a member's type, on the card and in the code (*BlockLinks*).
-    editable_links = OoadClass.editable_links | {links.relation: links for links in LINKS_OF_KIND.values()}
     tool_details = {
         "link": "An entity or a root associates with an entity, a repository accesses its aggregate's root, a factory creates one root, a specification judges one domain object, and a domain service works on aggregates; each is written as a member's type, on the card and in the code.",
         "unlink": "A repository keeps its root, a factory creates one and a specification judges one, so each of those links is changed with relink, never taken off. An aggregate a domain service's code still uses is refused, naming each line.",
@@ -476,9 +473,9 @@ class DomainClass(DomainNode, OoadClass):
         it is checked (*LinkEdit*)."""
         node, relation = self._graph_node, arguments["relation"]
         LinkEdit.from_arguments(self, edit, arguments).checked()
-        if relation in OoadClass.editable_links:
+        if not self._is_block_link(relation):
             return super()._link_edited(edit, **arguments)
-        links = self.editable_links[relation]
+        links = self.link_fields[relation]
         if edit == "link" and LinkText(arguments["target"]).path in [each.path for each in links.led_to(node)]:
             return self
         if not self._is_written_whole:
@@ -487,6 +484,11 @@ class DomainClass(DomainNode, OoadClass):
         self.edited_with_code(edit, lambda sections, line: in_code.made_on(sections.card(line)), in_code)
         self._code_left_alone = in_code.left_alone
         return self
+
+    def _is_block_link(self, relation: str) -> bool:
+        """Whether relation is a link the block writes as a member's type (*BlockLinks*), as its kind's ``written:`` block
+        in the DDD schema says, rather than one it writes as any class does, such as its dependencies."""
+        return isinstance(self.link_fields.get(relation), BlockLinks)
 
     @property
     def _is_written_whole(self) -> bool:
@@ -499,7 +501,7 @@ class DomainClass(DomainNode, OoadClass):
     def _link_change(self, operation: str, arguments: dict) -> LinkChange:
         """The classes a link edit takes out of and puts into the block's members' types. What it takes out may be of a
         kind the relation no longer leads to, such as the root a repository kept that is an entity now."""
-        links = self.editable_links[arguments["relation"]]
+        links = self.link_fields[arguments["relation"]]
         taken_out, put_in = (LinkText(arguments[name]).path if name else "" for name in LINK_EDITS[operation])
         out = next((each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(taken_out) if each.type in (*BUILDING_BLOCK_KINDS, "Aggregate")), None) if taken_out else None
         into = links.target_of(self, put_in) if put_in else None
@@ -873,8 +875,8 @@ class DomainClass(DomainNode, OoadClass):
         every other edit, its rename, a new member and its doc comment in code among them, as any class makes it. An edit the block cannot take is refused
         before any line is written (``_refused``)."""
         self._refused(operation)
-        if operation in LINK_EDITS and arguments["relation"] not in OoadClass.editable_links:
-            self.editable_links[arguments["relation"]].made_on(read, self._link_change(operation, arguments))
+        if operation in LINK_EDITS and self._is_block_link(arguments["relation"]):
+            self.link_fields[arguments["relation"]].made_on(read, self._link_change(operation, arguments))
         elif operation == "set_identity":
             identity_set(read, read.member_of(arguments["declaration"]))
         elif operation in ("set_stereotypes", "set_bases") and isinstance(read, DomainClass) and read.written_in_root:
@@ -891,8 +893,8 @@ class DomainClass(DomainNode, OoadClass):
         """Whether read, this block as a format read it, is already as the edit leaves it: for a link of a building
         block, its members name what the edit links it to and not what it takes out, since a block's link is the type
         of one of its members; any other edit as a class holds it."""
-        if operation in LINK_EDITS and arguments["relation"] not in OoadClass.editable_links:
-            return self.editable_links[arguments["relation"]].is_made_on(read, self._link_change(operation, arguments))
+        if operation in LINK_EDITS and self._is_block_link(arguments["relation"]):
+            return self.link_fields[arguments["relation"]].is_made_on(read, self._link_change(operation, arguments))
         return super().span_holds_edit(read, operation, arguments)
 
     def reference_renamed(self, old: str, name: str) -> None:
@@ -944,7 +946,7 @@ class DomainClass(DomainNode, OoadClass):
         """Write operation's edit in format, as any class's is; a link's or the identity's is written in code on the
         lines of the members it changes, every other line as a person wrote it (*MembersInCode*), with the import of each
         type they then name that the file does not have (*TypeImports*)."""
-        is_own = operation == "set_identity" or (operation in LINK_EDITS and arguments["relation"] not in OoadClass.editable_links)
+        is_own = operation == "set_identity" or (operation in LINK_EDITS and self._is_block_link(arguments["relation"]))
         if operation == "new_member" and Format(format).is_code and self._declared_class is not None:
             return self._member_rendered_in_code(lambda: super(DomainClass, self)._span_rendered(format, place, operation, arguments, logged))
         if not is_own or not Format(format).is_code:
@@ -1320,7 +1322,6 @@ class DomainEvent(DomainNode, Property):
     _semantic_type_name = "DomainEvent"
     schema_types = ("domainEvent",)
     movable_under = ("Aggregate",)
-    editable_links = {"consumers": EventConsumers()}
     document_edits = frozenset({"rename", "remove", "move_under", "link", "unlink", "relink", "set_payload"})
     # The aggregate it is under is the one that publishes it.
     fact_tools = {"producer": "move_under"}
@@ -1417,7 +1418,7 @@ class DomainEvent(DomainNode, Property):
         except LinkNotHeld as refused:
             self._refuse_reaction_in_words(LinkText(refused.link).path)
             raise
-        links = self.editable_links[arguments["relation"]]
+        links = self.link_fields[arguments["relation"]]
         for path in (LinkText(arguments[name]).path for name in LINK_EDITS[edit] if name):
             # A graph opened by names holds an aggregate no tool named yet without its code, which may still read the event.
             self._opened_beside(path)

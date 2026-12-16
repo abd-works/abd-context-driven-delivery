@@ -3,8 +3,8 @@ nodes and others, which says what a removal, a move or a rename of the node at e
 of a child under its parent (``PLACING``), which goes with the child; the back record of a link the node at the other
 end writes (``BACK``), which goes with that link; one worked out from the source (``DERIVED``), such as the operations a
 step's test calls, which goes with the node and comes back on the next read only if the source still names it; or a link
-the source node's own format writes (``WRITTEN``), which the schema's ``written:`` block of its type, or the kind of node
-that loads it, writes through its writer for the relationship (``PersistentNode.link_fields``). The schema says which relationship an edge is, the kind says how its
+the source node's own format writes (``WRITTEN``), which the schema's ``written:`` block of its type writes through its
+writer for the relationship (``PersistentNode.link_fields``). The schema says which relationship an edge is and how its
 format writes it, so every practice is kept one way, and a relationship that is none of these is named (``unkept``)."""
 
 from __future__ import annotations
@@ -52,13 +52,11 @@ class DeclaredLinks:
                 if relationship.targets and not self.how_kept(practice, key, relationship)]
 
     def _own_keeping(self, practice: PracticeGuidance, key: str, relation: str) -> str:
-        """``WRITTEN`` when a kind that loads key writes relation, ``DERIVED`` when one says it leaves it to the reading;
-        empty when neither."""
+        """``WRITTEN`` when the ``written:`` block of key, or of a type its ``is:`` chain reaches, writes relation,
+        ``DERIVED`` when a kind that loads key says it leaves it to the reading; empty when neither."""
         if relation in practice.node_tools.written_blocks.of(key):
             return WRITTEN
         loading = _kinds_loading(practice, key)
-        if any(relation in _writers_of(kind) for kind in loading):
-            return WRITTEN
         marks = (_marks_of(kind).get(mark, "") for kind in loading for mark in (relation, f"{key}.{relation}"))
         return DERIVED if any(mark.startswith(_DERIVED_MARK) for mark in marks) else ""
 
@@ -102,8 +100,7 @@ class DeclaredLinks:
     @cached_property
     def _backs_written(self) -> frozenset[str]:
         """Every relation a writer of any practice's kinds records back on the node it links to."""
-        kinds = (links for practice in self._practices for kind in _kinds_of(practice) for links in _writers_of(kind).values())
-        return frozenset(links.back for links in (*kinds, *self._schema_writers) if links.back)
+        return frozenset(links.back for links in self._schema_writers if links.back)
 
     @property
     def _schema_writers(self) -> list[WrittenLinks]:
@@ -132,19 +129,10 @@ class DeclaredLinks:
                 if key in practice.schema.types and practice_key in ("", practice.key)]
 
 
-def _writers_of(kind: type[PersistentNode]) -> dict:
-    """How kind's formats write each relationship it writes as links, whichever tool sets it."""
-    return dict(kind.editable_links)
-
-
-def _kinds_of(practice: PracticeGuidance) -> list[type[PersistentNode]]:
-    return [kind for kind in practice.node_tools.toolset_classes() if hasattr(kind, "editable_links")]
-
-
 def _kinds_loading(practice: PracticeGuidance, key: str) -> list[type[PersistentNode]]:
     """The kinds of node of practice whose tools load a node of the schema type key."""
     node_types = SchemaKey(key).node_types
-    return [kind for kind in _kinds_of(practice) if any(kind.loads_type(node_type) for node_type in node_types)]
+    return [kind for kind in practice.node_tools.toolset_classes() if hasattr(kind, "loads_type") and any(kind.loads_type(node_type) for node_type in node_types)]
 
 
 def _marks_of(kind: type[PersistentNode]) -> ChainMap[str, str]:
