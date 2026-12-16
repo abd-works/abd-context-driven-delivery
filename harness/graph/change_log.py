@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from bisect import bisect_right
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -14,7 +15,7 @@ from enum import Enum
 from pathlib import Path
 from typing import BinaryIO, TextIO
 
-from harness.agent_tools.thread_waits import WaitedLock
+from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock
 from harness.graph.edit_in_log import EditInLog, EditProcess, FileWrite, text_mark, undone_said
 from harness.graph.file_lines import long_path
 from harness.graph.lines_of_edits import LinesOfEdit, LinesOfEdits
@@ -27,6 +28,8 @@ from harness.process.lock_file import LockFile
 
 # The file in the graph's folder that keeps its change log; it belongs to the session, never to the project's history.
 CHANGE_LOG_FILE_NAME = "change-log.jsonl"
+# How often a call waiting past a position looks at the log's file, for a change another process appended to it.
+_WAIT_CHECK_SECONDS = 1.0
 # How long a write of the log waits for another process writing it, as a cdd server ending does while the one started in
 # its place opens the log.
 _LOCK_SECONDS = 10.0
@@ -475,6 +478,10 @@ class ChangeLog:
         # Whether this thread is making a change now, so an edit an edit calls, such as a story's rename calling the
         # rename every node shares, is part of that change and not a change of its own.
         self._making = threading.local()
+        # The last position appended in this process, told to each call waiting past a position (``wait_past``) under a
+        # lock of its own, so a call that waits never holds the log's lock.
+        self._appended = threading.Condition()
+        self._told = 0
         # The changes each fidelity's format took while it waited for an earlier one, by its key (``took``).
         self._taken: dict[str, set[int]] = {}
         # The passes held (``passes_held``) while they are; none while they are not.
@@ -878,6 +885,17 @@ class ChangeLog:
             self._read()
             return self._last
 
+    def wait_past(self, position: int, seconds: float) -> None:
+        """Return once the log's last position is past position: at once when it already is, as soon as this process
+        appends a change, within a second when another process appends one to the file, else after seconds with none. A
+        page holds one such call open, so an edit a chat makes shows in its Knowledge Graph at once (card ba34e08d0c61).
+        The thread holds no lock and no interpreter while it waits, so the time counts as waiting (*ThreadWaits*)."""
+        deadline = time.monotonic() + seconds
+        while self.last_position <= position and (left := deadline - time.monotonic()) > 0:
+            with THREAD_WAITS.waiting(), self._appended:
+                if self._told <= position:
+                    self._appended.wait(min(_WAIT_CHECK_SECONDS, left))
+
     def append(self, change: NodeChange) -> NodeChange:
         """Append change at the next position and keep it on disk before answering it at its position."""
         with self._lock:
@@ -894,6 +912,9 @@ class ChangeLog:
             self._last = logged.position
             for appended in getattr(self._making, "appended", ()):
                 appended.append(logged)
+            with self._appended:
+                self._told = logged.position
+                self._appended.notify_all()
             return logged
 
     @contextmanager

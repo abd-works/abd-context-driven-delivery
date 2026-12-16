@@ -441,6 +441,28 @@ with description("the change log a graph keeps its edits in"):
             with it("should keep the last position given"):
                 expect(self.log.last_position).to(equal(2))
 
+    # Card ba34e08d0c61: an open Knowledge Graph showed a node a chat removed until the person read it again by hand.
+    with context("that a page waits past the last position it drew"):
+        with it("should answer at once when a change is already past it"):
+            self.log.append(_change("Orders"))
+            started = time.monotonic()
+            self.log.wait_past(0, _WAIT_SECONDS)
+            expect(time.monotonic() - started < 0.05).to(be_true)
+
+        with it("should answer as soon as another thread appends a change"):
+            waited = threading.Thread(target=lambda: self.log.wait_past(0, _WAIT_SECONDS))
+            started = time.monotonic()
+            waited.start()
+            # Long enough for the waiting call to be waiting, as a page's is when the edit comes.
+            time.sleep(0.01)
+            self.log.append(_change("Orders"))
+            waited.join(_WAIT_SECONDS)
+            expect([waited.is_alive(), time.monotonic() - started < 0.5]).to(equal([False, True]))
+
+        with it("should answer once its time is up with no change"):
+            self.log.wait_past(0, 0.01)
+            expect(self.log.last_position).to(equal(0))
+
     with context("that an edit naming a member by its path is appended with the member's name before it"):
         with before.each:
             self.logged = self.log.append(NodeChange("clean_engineering.OoadClass", "change-log", "model.md", "rename_member", {"member": "change-log/append", "name": "add"}, named_before={"member": "append"}))
