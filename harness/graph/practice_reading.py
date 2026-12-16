@@ -82,6 +82,15 @@ class PracticeReading:
     """Node types read from a folder, whose file is the folder's path; the explorer labels each by its path from the
     folder above it, so two folders of one name, such as ``src`` and ``bookshop/src``, read apart."""
 
+    link_writers: tuple[type, ...] = ()
+    """The writers the practice's schema names in a ``written:`` block, for links no field alone holds as paths, such as
+    a screen's domain terms, each a link to a class's heading (``links_written_as``); each is called by its class name."""
+
+    @functools.cached_property
+    def writers_named(self) -> dict[str, type]:
+        """Each of ``link_writers`` by its class name, as a schema names it."""
+        return {writer.__name__: writer for writer in self.link_writers}
+
     anchor_types: dict[str, str] = {}
     """The ``is:`` words another practice's schema uses to say one of its types is a type of this practice
     (``class`` for a Clean Engineering class), each with the node type it names."""

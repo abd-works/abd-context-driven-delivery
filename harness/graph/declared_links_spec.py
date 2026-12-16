@@ -16,7 +16,6 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 # UX on card 0b14034d3d3b's last step, DDD on 86b0e5bf2987, Clean Engineering on 39fc0381a21e. Each card takes its
 # practice out of here as it covers it.
 NOT_YET_COVERED = {
-    "ux": ["screen.domainTerms", "storyDemoControl.boundField"],
     "ddd": ["contextMapping.local", "contextMapping.remote", "entityRoot.identity", "domainEvent.producer", "domainEvent.payload"],
     "clean_engineering": ["module.dependsOn", "class.baseClass", "class.relationships", "relationship.target", "operation.returnType",
                           "operation.invokes", "property.hasType", "property.invokes"],
@@ -45,6 +44,9 @@ with description("a relationship a practice's schema declares between its nodes 
     with description("of each way"):
         with it("should be a placing for the scenarios a story holds"):
             expect(self.links.how_kept(self.practices["stories"], "story", _relationship(self.practices["stories"], "story", "scenarios"))).to(equal(PLACING))
+
+        with it("should be written for a screen's domain terms, as the UX schema's written block says"):
+            expect(self.links.how_kept(self.practices["ux"], "screen", _relationship(self.practices["ux"], "screen", "domainTerms"))).to(equal(WRITTEN))
 
         with it("should be a placing for the regions of a screen, which no child list names"):
             expect(self.links.how_kept(self.practices["ux"], "screen", _relationship(self.practices["ux"], "screen", "regions"))).to(equal(PLACING))

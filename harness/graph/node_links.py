@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
@@ -138,7 +138,11 @@ class WrittenLinks:
     def held_named(self, node: PersistentNode, written: str) -> list[str]:
         """The links node writes that written, a caller's link, names: each to the node it leads to."""
         path = self.named_by(node, written)
-        return [link for link in self.held_by(node) if LinkText(link).path == path]
+        return [link for link in self.held_by(node) if self.path_of(node, link) == path]
+
+    def path_of(self, node: PersistentNode, link: str) -> str:
+        """The path of the node link, one node writes, leads to: the path the link names, for a link written to a path."""
+        return LinkText(link).path
 
     def written_in(self, read: Any) -> list[str]:
         """Each link of the relation read writes, a node of the graph or one a format's adapter read."""
@@ -206,11 +210,11 @@ class WrittenLinks:
         """Why a link to the node at path cannot be written beside those node writes: its schema lets the relation lead
         to one node, and it leads to another; it gives the call that puts the new one in its place. Empty when it can."""
         held = self.held_by(node)
-        if not held or path in [LinkText(link).path for link in held] or not self.leads_to_one(node._graph_node):
+        if not held or path in [self.path_of(node, link) for link in held] or not self.leads_to_one(node._graph_node):
             return ""
         return (
             f"its {self.relation} leads to {', '.join(held)} already, and the {node._graph_node.practice.key} schema lets it lead to one node; "
-            f"to put this one in its place, relink it: {self._relink_call(node, LinkText(held[0]).path, path)}"
+            f"to put this one in its place, relink it: {self._relink_call(node, self.path_of(node, held[0]), path)}"
         )
 
     def refused_as_last(self, node: PersistentNode, path: str) -> str:
@@ -274,6 +278,27 @@ class WrittenLinks:
         return any(types & practice.reading.in_graph.rule_run.schema.types for practice in node.persisted_on.practices.opened.values())
 
 
+# A ``written:`` entry that names a writer with the field it writes: ``DomainTermLinks(domain_terms)``.
+_WRITER_NAMED = re.compile(r"^([A-Z]\w*)\((\w+)\)$")
+
+
+class WriterNotDeclared(LookupError):
+    """A schema's ``written:`` block names a writer the practice's reading does not declare (``link_writers``)."""
+
+
+def links_written_as(relation: str, written: str, writers: Mapping[str, type[WrittenLinks]]) -> WrittenLinks:
+    """How a node's files write the links of relation, as its schema's ``written:`` block says (``SchemaType.written``):
+    the field written holds them, each a link to the path of the node it leads to, or the writer written names, one of
+    writers, writes them in the field it names."""
+    named = _WRITER_NAMED.match(written)
+    if named is None:
+        return WrittenLinks(relation, written)
+    writer = writers.get(named.group(1))
+    if writer is None:
+        raise WriterNotDeclared(f"the schema writes {relation} by {named.group(1)}, which no reading of its practice declares; it declares {', '.join(writers) or 'none'}")
+    return writer(relation, named.group(2))
+
+
 class JoinedLinks(WrittenLinks):
     """*JoinedLinks* are links a node's file writes in words of its own, such as a link to a heading of another document or
     a member's type, so no fact holds them by the paths they lead to: the node holds those the knowledge graph joins it to
@@ -284,12 +309,14 @@ class JoinedLinks(WrittenLinks):
         return [self.text_of(target) for target in self.led_to(node._graph_node)]
 
 
-def links_relinked(links: list[str], path: str, put_in: str) -> list[str]:
+def links_relinked(links: list[str], path: str, put_in: str, path_of: Callable[[str], str] | None = None) -> list[str]:
     """links with put_in in the place of the first link to path, and every other link to path or to put_in's path taken
-    out, so the list holds one link to each path."""
-    target, left = LinkText(put_in).path, []
+    out, so the list holds one link to each path; path_of tells the path a link leads to, the path it names when none
+    is given."""
+    path_of = path_of or (lambda link: LinkText(link).path)
+    target, left = path_of(put_in), []
     for link in links:
-        if LinkText(link).path not in (path, target):
+        if path_of(link) not in (path, target):
             left.append(link)
         elif put_in not in left:
             left.append(put_in)
@@ -354,8 +381,8 @@ class LinkEdit:
         if not self._taken_out:
             return links if self._put_in.path in self._paths(links) else [*links, self._text_in]
         if not self._put_in.path:
-            return [link for link in links if LinkText(link).path != self._path_out]
-        return links_relinked(links, self._path_out, self._text_in)
+            return [link for link in links if self._links.path_of(self._node, link) != self._path_out]
+        return links_relinked(links, self._path_out, self._text_in, lambda link: self._links.path_of(self._node, link))
 
     def _made_by_words(self, links: list[str]) -> list[str]:
         """links as the edit leaves them where links to one node are told apart by what they say: the one link it names
@@ -407,4 +434,4 @@ class LinkEdit:
         return self._links.text_of(target) if target is not None else f"[{self._put_in.path}](#{self._put_in.path})"
 
     def _paths(self, links: list[str]) -> list[str]:
-        return [LinkText(link).path for link in links]
+        return [self._links.path_of(self._node, link) for link in links]

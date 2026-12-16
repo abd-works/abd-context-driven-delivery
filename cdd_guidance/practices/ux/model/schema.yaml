@@ -67,6 +67,8 @@ screen:
     - interactions are the pairs carried out on the screen that no control sets off
     - domainTerms are the classes named on the screen
     - state is where the screen opens for its story; each interaction keeps where the screen is while its pair runs
+  written:
+    - domainTerms: DomainTermLinks(domain_terms)
   rules:
     - screen-is-a-combination-of-views
     - story-is-a-user-goal
@@ -145,6 +147,8 @@ storyDemoControl:
     - the steps it runs are the When and Thens of the pairs its interactions carry out; an interaction whose trigger is "each item" runs for each item of a bound list
     - boundField is the property its bound_property links: the property of that name on the class read from the heading the link names
     - the When of its interaction's pair is the step Interactive runs
+  written:
+    - boundField: BoundPropertyLinks(bound_property)
   rules:
     - story-demo-control-for-gwt
     - key-interactions-wired

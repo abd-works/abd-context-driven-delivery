@@ -126,6 +126,20 @@ class PracticeSchema:
             key = self._local_supertypes.get(key, "")
         return None
 
+    def written_links(self, node_type: str) -> dict[str, str]:
+        """How the files of a node of node_type write each relationship as links, as the ``written:`` blocks of its
+        type and of each type its ``is:`` chain reaches say (``SchemaType.written``), its own type's first: a Story Demo
+        control writes what a control writes, and its bound property besides."""
+        key, seen, found = SchemaKey.from_node_type(node_type).key, set(), {}
+        while key and key not in seen:
+            for schema in (self._base, *self._added.schemas):
+                if key in schema.types:
+                    for relation, written in schema.types[key].written.items():
+                        found.setdefault(relation, written)
+            seen.add(key)
+            key = self._local_supertypes.get(key, "")
+        return found
+
     def holders_of(self, node_type: str) -> tuple[str, ...]:
         """The node types whose nodes hold a node of node_type under them: those its type, or the nearest type its
         ``is:`` chain reaches, says it ``belongsTo``; for a type that says none, as a module, those whose child list

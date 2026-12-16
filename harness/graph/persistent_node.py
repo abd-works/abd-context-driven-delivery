@@ -43,7 +43,7 @@ from harness.graph.node_move import NodeMove
 from harness.graph.node_rename import NodeRename
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
-from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
+from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks, links_written_as
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import CodeFilesInConflict, EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict, NodeLeftAsItWas
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
@@ -779,7 +779,18 @@ class PersistentNode(ModelNode):
         """Every relation its formats write as links, each with how they write it: those its link tools edit
         (``editable_links``) and those another tool writes (``links_written_elsewhere``). A link edit of any of them is
         written on its own lines, as the graph's edges to a removed node are taken out (*LinksToRemoved*)."""
-        return {**self.editable_links, **self.links_written_elsewhere}
+        return {**self.editable_links, **self.links_written_elsewhere, **self._links_schema_writes}
+
+    @property
+    def _links_schema_writes(self) -> dict[str, WrittenLinks]:
+        """Each relation the ``written:`` block of its type's schema, or of a type its ``is:`` chain reaches, says how its
+        files write (``PracticeSchema.written_links``), with that writer; none for a node no practice of the graph
+        holds."""
+        node = self._graph_node
+        if node.practice is None:
+            return {}
+        writers = node.practice.reading.writers_named
+        return {relation: links_written_as(relation, written, writers) for relation, written in node.schema.written_links(node.type).items()}
 
     def linked(self, relation: str, target: str) -> PersistentNode:
         """Link this node by relation, one its kind's formats write as links (``editable_links``), to the node target

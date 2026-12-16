@@ -4,8 +4,8 @@ component's link to a screen of its own map. The removal takes each out through 
 takes the node out, in the same edit, so every file that held one is written and none is left naming a node nobody
 holds (the person, 2026-12-15: "you remove a node, you remove its edges. FULL STOP", and "you remove its children, you
 remove the children's edges. FULL STOP"). The links are found from the knowledge graph's own edges, and each is
-written out through the field of its holder that writes it (``PersistentNode.link_fields``), whatever tool sets that
-field, so one way serves every practice."""
+written out through the field of its holder that writes it (``PersistentNode.link_fields``), as its kind or its
+schema's ``written:`` block says, whatever tool sets that field, so one way serves every practice."""
 
 from __future__ import annotations
 
@@ -154,13 +154,16 @@ def _kind_writing(holder: Node, relation: str, target: str) -> type[PersistentNo
     story, or the graph works the link out instead, as a class depends on the type of a member it holds."""
     if holder.practice is None or holder.source is None or holder.is_group:
         return None
-    kinds = [kind for kind in holder.practice.node_tools.toolset_classes() if relation in kind.editable_links or relation in kind.links_written_elsewhere]
+    written = holder.schema.written_links(holder.type)
+    kinds = [kind for kind in holder.practice.node_tools.toolset_classes() if hasattr(kind, "editable_links")
+             and (relation in kind.editable_links or relation in kind.links_written_elsewhere or relation in written)]
     # The kind the graph read it as first, as a markdown step is a step; else the kind whose tools name its type.
     kind = next((kind for kind in kinds if isinstance(holder, kind)), None) or next((kind for kind in kinds if kind.loads_type(holder.type)), None)
     if kind is None:
         return None
     standing = holder if isinstance(holder, kind) else kind.from_graph_node(holder, holder.practice)
-    return kind if standing.link_fields[relation].held_named(standing, target) else None
+    links = standing.link_fields.get(relation)
+    return kind if links is not None and links.held_named(standing, target) else None
 
 
 def _link_targets(removed: list[Node]) -> list[str]:

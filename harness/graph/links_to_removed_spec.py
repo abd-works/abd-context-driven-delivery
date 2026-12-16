@@ -66,6 +66,16 @@ _FILES = {
         "shows_scenarios": [f"[Add Book To Cart › Add one book](#{_ADD_ONE})", f"[Add Book To Cart › Add two books](#{_ADD_TWO})"],
     }]}, indent=2),
 }
+_TERM_LINE = "[CartLine](../.context/domain-model.md#cartline-value-object)"
+_TERM_CART = "[Cart](../.context/domain-model.md#cart-aggregate-root-entity)"
+_BOUND = "[quantity](../.context/domain-model.md#cartline-value-object)"
+_LINKED_FROM_UX = {**_FILES, _UX_FILE: json.dumps({"name": "shop", "screens": [{
+    "type": "Screen", "name": "Cart", "slug": "cart", "domain_terms": [_TERM_CART, _TERM_LINE],
+    "shows": [f"[Add Book To Cart](#{_STORY})"],
+    "regions": [{"type": "Region", "name": "Lines", "controls": [
+        {"type": "StoryDemoControl", "name": "Quantity", "control_type": "bound-list", "bound_property": _BOUND, "set_input": "quantity"},
+    ]}],
+}]}, indent=2)}
 _TOOLSETS = (
     f"{_UX}:Screen",
     f"{_DDD}.building_blocks:DomainClass",
@@ -133,6 +143,18 @@ with description("a node a node tool removes") as self:
 
         with it("should take the link to the class under it out of the scenarios file"):
             expect(self.scenarios).not_to(contain("domain-model.md#"))
+
+    with description("a DDD class a UX screen names as a domain term, and a Story Demo control is bound to a property of"):
+        with before.all:
+            self.project = BoardsProject(_LINKED_FROM_UX, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            self.project.call_from_chat("domain-class.remove", file=_MODEL, read_path="ordering/cart/cart-line")
+            self.screen = json.loads(self.project.text_of(_UX_FILE))["screens"][0]
+
+        with it("should take the class out of the screen's domain terms"):
+            expect(self.screen["domain_terms"]).to(equal([_TERM_CART]))
+
+        with it("should take the control's link to the class's property out"):
+            expect(self.screen["regions"][0]["controls"][0].get("bound_property") or "").to(equal(""))
 
     with description("a UX screen a nav component and a transition link, in the same map"):
         with before.all:

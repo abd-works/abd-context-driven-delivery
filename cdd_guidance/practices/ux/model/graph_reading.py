@@ -39,6 +39,7 @@ from cdd_guidance.practices.ux.model.nodes import (
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
+from cdd_guidance.practices.ux.model.model_links import BoundPropertyLinks, DomainTermLinks
 from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS, SERVING_TYPES
 from cdd_guidance.practices.ux.model.slice_links import SliceLinkRead, SliceLinks
 from cdd_guidance.practices.ux.model.story_link import (
@@ -86,6 +87,9 @@ class UxReading(PracticeReading):
     """How UX takes part in the graph: it reads each file a UX map is written in, after the practices its screens link
     to, adds the map's nodes to its graph, and links each screen and control to the stories, scenarios, and steps it
     serves and each screen to the domain classes its domain terms name. It checks its screen rules on those nodes."""
+
+    # The writers the UX schema's ``written:`` blocks name, for its links to the domain model's headings.
+    link_writers = (DomainTermLinks, BoundPropertyLinks)
 
     reads_after = (Stories, CleanEngineering, Ddd)
     # Read again only because one of those was, it reads of them only which nodes they hold.
@@ -259,6 +263,14 @@ class UxReading(PracticeReading):
         links = {"domain_terms": _DomainTermLinks, "bound_property": _StoryDemoControlLinks}.get(field)
         if links is not None:
             links(self).followed_again(node)
+
+    def classes_named(self, node: Node, written: str) -> list[Node]:
+        """The classes of the domain model written, a domain term node's file writes, links to."""
+        return [linked for _, linked in _DomainTermLinks(self)._classes_linked(node, written)]
+
+    def properties_named(self, control: Node, written: str) -> list[Node]:
+        """The properties of the domain model written, a bound property control's file writes, links to."""
+        return _StoryDemoControlLinks(self).properties_linked(control, written)
 
     def pair_unlinked(self, interaction: Node) -> None:
         """Drop interaction's links to its When→Then pair, and each step's ``pairedOn`` it, as it is taken out."""
@@ -818,7 +830,7 @@ class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
             self._link_bound(control)
 
     def _link_bound(self, control: Node) -> None:
-        for bound in self._properties_linked(control):
+        for bound in self.properties_linked(control, control.get_fact("bound_property") or ""):
             self._graph.edges.relate("boundField", control, bound)
 
     def followed_again(self, control: Node) -> None:
@@ -829,12 +841,12 @@ class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
         if control.type == "StoryDemoControl":
             self._link_bound(control)
 
-    def _properties_linked(self, control: Node) -> list[Node]:
-        """The properties control's bound property links: on the class each link leads to, its property the link's
-        term names."""
+    def properties_linked(self, control: Node, written: str) -> list[Node]:
+        """The properties written, a bound property of control, links: on the class each link leads to, its property
+        the link's term names."""
         return [
             member
-            for link, owner in self._classes_linked(control, control.get_fact("bound_property") or "")
+            for link, owner in self._classes_linked(control, written)
             for member in owner.practice.reading.in_graph.nodes("Property")
             if member.name == link.term and self._graph.edges.direct_parent(member) is owner
         ]

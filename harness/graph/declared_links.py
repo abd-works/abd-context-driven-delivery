@@ -3,8 +3,8 @@ nodes and others, which says what a removal, a move or a rename of the node at e
 of a child under its parent (``PLACING``), which goes with the child; the back record of a link the node at the other
 end writes (``BACK``), which goes with that link; one worked out from the source (``DERIVED``), such as the operations a
 step's test calls, which goes with the node and comes back on the next read only if the source still names it; or a link
-the source node's own format writes (``WRITTEN``), which the kind of node that loads it writes through its writer for the
-relationship (``PersistentNode.editable_links``). The schema says which relationship an edge is, the kind says how its
+the source node's own format writes (``WRITTEN``), which the schema's ``written:`` block of its type, or the kind of node
+that loads it, writes through its writer for the relationship (``PersistentNode.link_fields``). The schema says which relationship an edge is, the kind says how its
 format writes it, so every practice is kept one way, and a relationship that is none of these is named (``unkept``)."""
 
 from __future__ import annotations
@@ -53,6 +53,8 @@ class DeclaredLinks:
     def _own_keeping(self, practice: PracticeGuidance, key: str, relation: str) -> str:
         """``WRITTEN`` when a kind that loads key writes relation, ``DERIVED`` when one says it leaves it to the reading;
         empty when neither."""
+        if relation in self._written_by_schema(practice, key):
+            return WRITTEN
         loading = _kinds_loading(practice, key)
         if any(relation in _writers_of(kind) for kind in loading):
             return WRITTEN
@@ -95,6 +97,16 @@ class DeclaredLinks:
                 if any(each.name != relationship.name and family & set(each.targets) and self._own_keeping(other, other_key, each.name) for each in kind.relationships):
                     return True
         return False
+
+    def _written_by_schema(self, practice: PracticeGuidance, key: str) -> dict[str, str]:
+        """The relationships the ``written:`` blocks of key and of each type its ``is:`` chain reaches say how the files
+        write (``SchemaType.written``)."""
+        types, seen, found = practice.schema.types, set(), {}
+        while key in types and key not in seen:
+            seen.add(key)
+            found = {**types[key].written, **found}
+            key = types[key].supertype
+        return found
 
     @cached_property
     def _backs_written(self) -> frozenset[str]:
