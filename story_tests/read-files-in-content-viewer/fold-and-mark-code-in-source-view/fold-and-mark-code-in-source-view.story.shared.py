@@ -50,7 +50,7 @@ def _(s):
 
     @s.and_("checkout-flow's graph places the class Order on lines 5 to 41 of order.py, and its operation place on lines 12 to 14")
     def _(world):
-        world.project.seed_session_file(CHECKOUT_FLOW, GRAPH_FILE_NAME, json.dumps(ORDER_GRAPH))
+        world.project.seed_file(ORDER_FILE, ORDER_CLASS_TEXT)
 
     @s.when("the Person views order.py with Rules turned on")
     def _(world):
