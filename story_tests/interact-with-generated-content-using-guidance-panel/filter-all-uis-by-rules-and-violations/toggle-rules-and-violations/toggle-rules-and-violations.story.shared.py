@@ -116,6 +116,10 @@ CROSS_FILE_RULE = "operation-has-a-proving-test"
 OPENS_WITHIN_SECONDS = 1.0
 
 
+# What a file read with Cross-file on says while the read of every file it began is still running.
+EVERY_FILE_UNDER_WAY = "A read of every file for the rules that compare files is under way"
+
+
 # A rule of the story map the panel lists with a switch of its own.
 NAMED_RULE = "story-name-captures-system-mechanic"
 
@@ -340,17 +344,20 @@ def _(s):
     def _(world):
         expect([world.data_of(world.selection)["is_cross_file"], world.with_cross_file]).to(equal([True, sorted({*world.own, CROSS_FILE_RULE})]))
 
-    @s.when("the Person opens board code with Cross-file on")
+    @s.when("the Person opens board code with Cross-file on while the read of every file it begins is still under way")
     def _(world):
-        started = time.perf_counter()
-        world.board = world.data_of(session_of(world).file(path=BOARD_CODE, rules=True, cross_file=True, follows_selection=True))
-        world.board_seconds = time.perf_counter() - started
+        # The graph's reads held while board code opens, so the read of every file its Cross-file starts waits under way,
+        # as it does on a working copy far larger than this one, whatever the read the ticket code began has done by now.
+        reads = session_of(world).graph.reads
+        with reads.taken():
+            started = time.perf_counter()
+            world.board = world.data_of(session_of(world).file(path=BOARD_CODE, rules=True, cross_file=True, follows_selection=True))
+            world.board_seconds = time.perf_counter() - started
+        reads.every_file_read.wait()
         world.board_own = broken_rules_of(world, BOARD_CODE)
 
-    @s.then("board code shows its text, its own broken rules and those the rules that compare files find in one read, under a second, without waiting for the read of every file the switch begins, and says how far that read has come")
+    @s.then("board code shows its text and its broken rules in one read, under a second, without waiting for that read of every file, and says the read is under way")
     def _(world):
         shown = sorted({violation["violation"]["rule"] for violation in world.board["violations"]})
-        expect([world.board["text"], shown, world.board_seconds < OPENS_WITHIN_SECONDS]).to(equal([BOARD_TEXT, world.board_own, True]))
-        every_file = session_of(world).graph.reads.every_file_read
-        said = world.board["files_left"]
-        expect("under way" in said or "not read" in said or (not every_file.is_running and said == "")).to(equal(True))
+        under_way = EVERY_FILE_UNDER_WAY in world.board["files_left"]
+        expect([world.board["text"], shown, world.board_seconds < OPENS_WITHIN_SECONDS, under_way]).to(equal([BOARD_TEXT, world.board_own, True, True]))

@@ -123,5 +123,5 @@ An agent, or a page that lists no session's files, reads a file without the file
 *Given* the guidance panel shows the Clean Engineering code's rules on and Cross-file off, so ++ticket code++ shows only the rules its own read finds  
 *When* the Person turns Cross-file on in the guidance panel  
 *Then* ++ticket code++ shows, beside its own broken rules, those only the rules that compare files find, such as operation-has-a-proving-test on ++Ticket.activate++  
-*When* the Person opens ++board code++ with Cross-file on  
-*Then* ++board code++ shows its text, its own broken rules and those the rules that compare files find in one read, under a second, without waiting for the read of every file the switch begins, and says how far that read has come
+*When* the Person opens ++board code++ with Cross-file on while the read of every file it begins is still under way  
+*Then* ++board code++ shows its text and its broken rules in one read, under a second, without waiting for that read of every file, and says the read is under way
