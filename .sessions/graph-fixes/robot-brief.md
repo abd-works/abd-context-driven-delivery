@@ -47,4 +47,5 @@ From the person on 2026-12-15: the cards of this run need no human review. Put n
 ## Decide for yourself
 
 - The person, 2026-12-16: "do not block on any decisions you have the architecture guidance robot instructions; USE those! the specs and the models". Never stop to ask and never leave a choice open on a card. Decide from this brief, the cdd-architecture and practice rules, the module's `.context` (module-context, domain-context, cdr), the class models and the specs, and name in your report which source decided it.
-- Stop only before lost work, something that cannot be undone, or a merge to main. No merge to main without the person's word.
+- Stop only before lost work or something that cannot be undone.
+- The person, 2026-12-16, later: "merge when you want, rebuild when you want, DO NOT ASK ME". The lead merges graph-fixes to main, reinstalls and restarts the cdd server when the runs are green, without asking. A robot does none of these itself: they are the lead's alone (Things there is one of).
