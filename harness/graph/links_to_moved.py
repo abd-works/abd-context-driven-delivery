@@ -82,12 +82,25 @@ class LinksToMoved(LinksReaching):
         """Lead each link of held to its node's new path once change, the rename or the move, is made: an edit of its
         own in the change log written in every format, which may lead a link another tool of its holder puts in, as an
         interaction's screen sets its When→Then pair (``LEADING_LINKS_TO_MOVED``). Each holder is loaded just before its
-        edit, as an earlier edit may have read its file again."""
+        edit, as an earlier edit may have read its file again. Whoever keeps links outside the practices' files is
+        told the new paths too (*MovesTold*)."""
         call = CALLS_BEING_ANSWERED.current or ToolCall({}, Path(self._graph.scope.folder))
         now_at = self._paths_after(change)
         with LEADING_LINKS_TO_MOVED.editing():
             for link in held:
                 link.led_on(call, self._graph, now_at(link.path))
+        self._graph.moves_told.moved(self._practice, now_at)
+
+    def told(self, change: NodeChange) -> None:
+        """Tell whoever keeps links outside the practices' files the paths change, the rename or the move, gave
+        (*MovesTold*), when no link the knowledge graph holds reaches what it moved."""
+        self._graph.moves_told.moved(self._practice, self._paths_after(change))
+
+    @property
+    def _practice(self) -> str:
+        """The key of the practice of the node moved, read from its kind, since a node of a model opened apart from the
+        graph, as a story map's, stands on no practice of the graph (``GraphPractices.key_of``)."""
+        return self._graph.practices.key_of(type(self._node).practice_class) or ""
 
     def _paths_after(self, change: NodeChange) -> Callable[[str], str]:
         """The path a node at a path is at once change is made: the path change gives the node it moved, the file it

@@ -389,8 +389,8 @@ class _KeptPlaces:
 
     def place(self, vertex: "DrawIOStoryMap.Vertex") -> None:
         """Put vertex where its cell stood before, at the size it had, found by its cell id, the path of names of the
-        node it draws: a rename or move made through the Stories tools rewrites the drawing's cell ids with the node's
-        new path (*LinksFollowed*), so the card keeps its place; a cell new to the map stays where it was laid out.
+        node it draws: a rename or move made through the Stories tools draws the
+        node again under its new path, so the card keeps its place; a cell new to the map stays where it was laid out.
         An epic or sub-epic that has grown since is drawn as wide as it is laid out now, so it still covers every story
         it holds."""
         if not self.keeps(str(vertex.cell_id)):

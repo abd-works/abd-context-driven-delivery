@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect
-from mamba import after, before, description, it
+from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -44,6 +44,8 @@ _TERM_LINE = "[CartLine](../.context/domain-model.md#cartline-value-object)"
 _CODE_MODEL = "tools/.context/tools-model.md"
 _OTHER_MODEL = "other/.context/other-model.md"
 _SPEC = "tools/queue_spec.py"
+# The session's idea file, which names the stories its ticket covers by a `Story:` link to each.
+_IDEA = f"#### Story: [Add Book To Cart](#{_STORY})\n\n#### Story: [Pay For Cart](#sell-books/pay/pay-for-cart)\n"
 _FILES = {
     MAP_FILE: "# (E) Sell Books\n## (E) Fill Cart\n### (S) Customer --> Add Book To Cart\n## (E) Pay\n### (S) Customer --> Pay For Cart\n",
     _MODEL: """# Domain Model
@@ -100,10 +102,16 @@ def _paths_linked(text: str) -> list[str]:
 
 
 def _project(edit: str, **arguments) -> BoardsProject:
-    """A project of _FILES whose chat made edit with arguments."""
+    """A project of _FILES, whose session's idea file links both stories (_IDEA), whose chat made edit with arguments."""
     project = BoardsProject(_FILES, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+    _idea_file(project).write("Fill carts faster", _IDEA)
     project.call_from_chat(edit, **arguments)
     return project
+
+
+def _idea_file(project: BoardsProject):
+    """The idea file of the session project's chat works in."""
+    return ToolCall({}, project.root).session.idea_file
 
 
 def _named_by_step(project: BoardsProject) -> list[str]:
@@ -135,6 +143,16 @@ with description("a node a node tool renames or moves, another file linking it")
 
         with it("should lead the BDD it's link to the scenario to its new path"):
             expect(_paths_linked(self.project.text_of(_SPEC))).to(contain("sell-books/fill-cart/put-book-in-cart/add-one-book"))
+
+        with it("should lead the session's idea file's Story link to the story's new path"):
+            expect(_idea_file(self.project).story_paths).to(equal(["sell-books/fill-cart/put-book-in-cart", "sell-books/pay/pay-for-cart"]))
+
+    with context("a Stories story only the session's idea file links, renamed"):
+        with before.all:
+            self.project = _project("story.rename", file=MAP_FILE, read_path="sell-books/pay/pay-for-cart", name="Pay For Order")
+
+        with it("should lead the idea file's Story link to the story's new path"):
+            expect(_idea_file(self.project).story_paths).to(equal([_STORY, "sell-books/pay/pay-for-order"]))
 
     with description("a Stories story a UX screen and a BDD it link, moved under another sub-epic"):
         with before.all:

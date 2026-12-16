@@ -15,6 +15,7 @@ from harness.graph.edit_write import EditWrite
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.graph_reads import GraphLetGo
+from harness.graph.moves_told import MovesTold
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.graph.refused_writes_spec_support import NoFilesWait, NothingTakenOut
 from harness.graph.saved_graph import WRITTEN_IN_FACT
@@ -127,6 +128,9 @@ class _Practices:
     def of(self, kind: type) -> SimpleNamespace:
         return SimpleNamespace(reading=SimpleNamespace(in_graph=SimpleNamespace(nodes_at_path=lambda path: list(self.at_paths.get(path, [])))))
 
+    def key_of(self, kind: type) -> str:
+        return "fake"
+
 
 class _GraphKept:
     """The part of a graph a persistent node persists on: its change log, its active formats, who is told, and its
@@ -136,6 +140,7 @@ class _GraphKept:
         self.changes = ChangeLog(None)
         self.active_formats = ["markdown", "drawio"]
         self.failures_told = _Told()
+        self.moves_told = MovesTold()
         self.reads = _Reads()
         self.file_texts = FileTexts()
         self.files_waiting = NoFilesWait()

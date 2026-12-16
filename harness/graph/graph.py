@@ -41,6 +41,7 @@ from harness.graph.files_of_edit import edit_whole
 from harness.graph.edits_taken_out import EditsTakenOut
 from harness.graph.files_waiting import FilesWaiting
 from harness.graph.render_stamps import RenderStamps
+from harness.graph.moves_told import MovesTold
 from harness.graph.write_failures import FailedWrite, HandEditConflict, NodeLeftAsItWas, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.graph.graph_build import GraphBuild
@@ -2666,6 +2667,9 @@ class Graph(GraphExplorer):
         self.replaying_log = False
         # Who is told a write a format of the graph failed: the server's log, until a session's graph tells its chat.
         self.failures_told: WriteFailuresTold = WriteFailuresLogged()
+        # Who is told a node's rename or move, for links kept outside the practices' files: nobody, until a session's
+        # graph keeps some (*MovesTold*).
+        self.moves_told: MovesTold = MovesTold()
         # The change log of every edit made on the graph's persistent nodes, made once the first edit asks for it.
         self._changes: ChangeLog | None = None
 

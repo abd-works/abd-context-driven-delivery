@@ -247,6 +247,7 @@ class SessionGraph(WriteFailuresTold):
         graph.kept_in = session.work_folder
         graph.saved_in = self._saved_in
         graph.failures_told = self
+        graph.moves_told = self
         graph.use_patterns_of(session.context_config.root)
         graph.reads.open_names(session.work_root)
         graph.render_stamps.opened_on(DrawingsInGit(session.work_root))
@@ -254,6 +255,12 @@ class SessionGraph(WriteFailuresTold):
         if session.overlays:
             graph.overlays = session.overlays
         return graph
+
+    def moved(self, practice: str, moved_to: Callable[[str], str]) -> None:
+        """A node of practice was renamed or moved (*MovesTold*): each `Story:` link of the session's idea file, which
+        names a story the ticket covers by its path, is led to the path moved_to gives it, in the same edit."""
+        if practice == "stories":
+            self._session.idea_file.follow_story_links(moved_to)
 
     def failed(self, failure: FailedWrite) -> None:
         """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, NoReturn
+from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, NoReturn, Sequence
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import bytes_on_disk, long_path, searched_text, text_at
@@ -23,7 +23,6 @@ from harness.markdown.relative_links import relative_links_moved
 
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
-from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.links_led import FilesMoved, HeadingsMoved, anchors_by_line, anchors_followed, links_led
 from cdd_guidance.practices.stories.model.maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
@@ -94,7 +93,7 @@ class OpenedStoryMap(OpenedSections):
     map the Story UI and an agent edit (``shown``). An edit is saved on the own lines of the nodes it changes, as an
     outline story map (*OutlineNodeLines*) or a scenarios document (*ScenarioNodeLines*) writes them, and the graph
     takes the change on its nodes as the Stories practice records them (*StoryMovedInGraph*). It also writes the thin
-    slice beside the file and the links other practices' files make to a path an edit changed (*LinksFollowed*). The
+    slice beside the file, and tells the practices linking a scenario's steps that they changed (``saved_and_told``). The
     drawings and story tests beside the file are written by the node's other formats (*StoryNode*
     ``lines_written_in``). A story test in code, which is merged onto its story map, is opened to be read. ``refusal``
     says why an edit is refused."""
@@ -173,10 +172,16 @@ class OpenedStoryMap(OpenedSections):
         when there is none."""
         return story_tests_of(self._path)
 
-    def links_followed(self) -> LinksFollowed:
-        """The paths of the map last shown, before an edit made on it, whose save rewrites each link from another
-        practice's file to a path the edit changed (*LinksFollowed*)."""
-        return LinksFollowed(self._model, self._session)
+    def saved_and_told(self, save: Callable[[], StoryMap], edited: Sequence[StoryNode]) -> StoryMap:
+        """Save the edit (save), then tell every practice the knowledge graph holds that the steps of each scenario of
+        edited changed (``PracticeReading.linked_edited``), as a Then added under a When changes the pair a UX
+        interaction carries out; answer what save answered. Each scenario is named by the path it was read at, which an
+        edit of its steps leaves as it is."""
+        paths = list(dict.fromkeys(part.read_path for part in edited if part.read_path))
+        saved = save()
+        for practice in self._session.graph.practices.held.values() if paths else ():
+            practice.reading.linked_edited(paths)
+        return saved
 
     def save_renamed(self, part: StoryNode) -> StoryMap:
         """Save the rename of part, made on the map last shown, by rendering it through the markdown adapter on its
@@ -2203,9 +2208,10 @@ class UnopenedStoryMap:
     def keep_held_still(self) -> None:
         """A map opened from no file was made from no graph, so no render of the graph draws it: nothing is kept."""
 
-    def links_followed(self) -> LinksFollowed:
-        """No graph reads a map opened from no file, so no link to it is followed: its save is refused."""
-        return LinksFollowed(self._model, None)
+    def saved_and_told(self, save: Callable[[], StoryMap], edited: Sequence[StoryNode]) -> StoryMap:
+        """No graph reads a map opened from no file, so no practice links its scenarios: it is saved, or refused, as save
+        says."""
+        return save()
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)

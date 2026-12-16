@@ -138,9 +138,13 @@ def _with_links_led_on(links: LinksToMoved, move: Callable[[], Answer]) -> Answe
     once the last is made (*WritesPutOff*), since a file holding the node and a link to it names a path no node is
     at until then. The call is answered with the node moved, not the last holder relinked."""
     held = links.held
-    if not held:
-        return move()
     graph = links.graph
+    if not held:
+        with graph.changes.appended_here() as appended:
+            answer = move()
+        if appended:
+            links.told(appended[0])
+        return answer
     with FilesOfEdit(graph).or_taken_back(), graph.changes.appended_here() as appended, WRITES_PUT_OFF.held():
         answer = move()
         call = CALLS_BEING_ANSWERED.current
@@ -467,16 +471,29 @@ class PersistentNode(ModelNode):
         """The node at read_path read from file, as the knowledge graph of the session the call works in holds it now:
         the graph's own object when the graph holds the one its practice read, else this kind of node standing on the
         plain node a graph loaded from its saved JSON holds (``from_graph_node``). A file outside
-        the folder the graph reads the practice from is refused (*NodeFileOutsideProject*): the graph never reads it."""
+        the folder the graph reads the practice from is refused (*NodeFileOutsideProject*): the graph never reads it. The
+        node is looked for as the graph holds it, so a file changed by hand since is not read over before the edit, which
+        takes the hand edit as it writes and tells the chat when they conflict; only a path the graph holds no node at has
+        the file read again first when it changed on disk, as after a merge renamed the node (card 556ebd3823f5)."""
         session = call.session
         held = session.paths.path_named(file)
         graph = session.session_graph
         key = graph.graph.practices.of(cls.practice_class).key
         cls._refused_before_waiting(held, file, read_path, graph.graph, key)
         graph.current_of(key, [held], call)
-        graph.graph.reads.open_path(key, read_path)
-        with graph.graph.reads.unchanging([key]):
-            return cls._held_at(held, file, read_path, graph.graph)
+        try:
+            return cls._held_now(held, file, read_path, graph.graph, key)
+        except PersistentNodeNotFound:
+            if not graph.graph.reads.read_changed_by_hand([held]):
+                raise
+        return cls._held_now(held, file, read_path, graph.graph, key)
+
+    @classmethod
+    def _held_now(cls, held: Path, file: str, read_path: str, graph: Graph, key: str) -> PersistentNode:
+        """The node at read_path read from file, its files opened first (``GraphReads.open_path``)."""
+        graph.reads.open_path(key, read_path)
+        with graph.reads.unchanging([key]):
+            return cls._held_at(held, file, read_path, graph)
 
     @classmethod
     def held_on(cls, graph: Graph, file: str, read_path: str) -> PersistentNode:
