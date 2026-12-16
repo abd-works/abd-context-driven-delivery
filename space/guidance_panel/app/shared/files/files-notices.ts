@@ -43,6 +43,6 @@ export class FilesNotices {
   // chat again would fail the same way.
   private tellChat(failure: string, context: string): void {
     const told = this.fixSending.tellFailure(failure, context, '')
-    void told.catch(reason => this.fixes.show(`The chat was not told: ${reasonOf(reason)}`, context))
+    void told.catch(reason => this.fixes.showNotTold(reasonOf(reason), context))
   }
 }

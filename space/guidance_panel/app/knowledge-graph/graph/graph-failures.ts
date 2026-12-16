@@ -1,7 +1,7 @@
 import { ChatToldFailures } from '@cdd/cdd-page-failures';
 import type { CddApi } from '@cdd/cdd-shared';
 
-import { MOST_FAILURES_SHOWN } from '../../shared/files/failure-fixes';
+import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED } from '../../shared/files/failure-fixes';
 
 // One failure the failure pane shows, and how many times the page met it while it showed.
 export type ShownPageFailure = { failure: string; count: number };
@@ -44,7 +44,9 @@ export class GraphFailures extends ChatToldFailures {
   }
 
   protected show(failure: string): void {
-    if (this.failures.some((shown) => shown.failure === failure)) {
+    const met = this.failures.find((shown) => shown.failure === failure);
+    if (met) {
+      if (met.count >= MOST_REPEATS_COUNTED) return;
       this.change(this.failures.map((shown) => (shown.failure === failure ? { failure, count: shown.count + 1 } : shown)));
       return;
     }

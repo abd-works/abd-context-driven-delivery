@@ -15,6 +15,10 @@ export type FailureKindName = '' | 'file_display' | 'missing_link' | 'graph_view
 // or an id, would otherwise fill the failure pane.
 export const MOST_FAILURES_SHOWN = 20
 
+// The most times a failure's line counts it met; a read every few seconds meets a lasting failure without end, and a
+// count past this tells the person nothing more, so the pane is not drawn again for it.
+export const MOST_REPEATS_COUNTED = 99
+
 // A failure the page shows with its Fix button: what failed, the context it failed in and its kind, as the page met it;
 // once Fix is pressed, Python's description of it, with the most common causes of its kind and the command sent to the
 // chat; how far sending it has come, with why it did not get there; and, once sent, the stage the chat reports of its
@@ -27,6 +31,8 @@ export type ShownFailure = {
   kind: FailureKindName
   // Whether the page's problem line already says what failed, so the band does not say it a second time.
   isOnProblemLine: boolean
+  // Whether Fix is offered: not on the notice that the chat could not be told, since Fix would fail the same way.
+  isFixable: boolean
   described: FailureData | null
   fix: 'not_asked' | 'asking' | 'sent' | 'not_sent'
   note: string
@@ -50,13 +56,13 @@ export class FailureFixes {
   ) {}
 
   // Whether failure is new to the list: one already shown is counted again on its line, never shown twice.
-  show(failure: string, context: string, kind: FailureKindName = '', isOnProblemLine = false): boolean {
+  show(failure: string, context: string, kind: FailureKindName = '', isOnProblemLine = false, isFixable = true): boolean {
     const shown = this.store.state.failures.find(each => each.failure === failure)
     if (shown) {
-      this.changed(failure, { count: shown.count + 1 })
+      if (shown.count < MOST_REPEATS_COUNTED) this.changed(failure, { count: shown.count + 1 })
       return false
     }
-    const kept = [...this.store.state.failures, { failure, context, kind, isOnProblemLine, count: 1, described: null, fix: 'not_asked' as const, note: '', reported: null }]
+    const kept = [...this.store.state.failures, { failure, context, kind, isOnProblemLine, isFixable, count: 1, described: null, fix: 'not_asked' as const, note: '', reported: null }]
     kept.slice(0, -MOST_FAILURES_SHOWN).forEach(dropped => this.stopWatching(dropped.failure))
     this.store.change(() => ({ failures: kept.slice(-MOST_FAILURES_SHOWN) }))
     return true
@@ -73,6 +79,11 @@ export class FailureFixes {
     const isSaidBefore = (shown: ShownFailure) => shown.kind === 'missing_link' && shown.context === context && shown.failure !== failure
     if (this.store.state.failures.some(isSaidBefore)) this.store.change(state => ({ failures: state.failures.filter(shown => !isSaidBefore(shown)) }))
     if (missing.length) this.show(failure, context, 'missing_link')
+  }
+
+  // The chat chosen for messages could not be told of a failure: shown with no Fix, which would fail the same way.
+  showNotTold(reason: string, context: string): void {
+    this.show(`The chat was not told: ${reason}`, context, '', false, false)
   }
 
   // A newer build of the page's server answers (PageApi.onServerUpdated): shown beside the failures with Reload, not as a

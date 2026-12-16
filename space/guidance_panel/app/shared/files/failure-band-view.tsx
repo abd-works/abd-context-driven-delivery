@@ -64,9 +64,11 @@ function FailureFixView({ page, shown }: { page: FilesPage; shown: ShownFailure 
           <RepeatCount count={shown.count} />
           <span className="failure-fix-context">{shown.context}</span>
         </span>
-        <button type="button" className="failure-fix-button" disabled={shown.fix === 'asking' || shown.fix === 'sent'} title="Lists the most common causes of this failure and sends them with it to the chat to fix" onClick={() => void fixes.fix(shown.failure)}>
-          {FIX_LABELS[shown.fix]}
-        </button>
+        {shown.isFixable ? (
+          <button type="button" className="failure-fix-button" disabled={shown.fix === 'asking' || shown.fix === 'sent'} title="Lists the most common causes of this failure and sends them with it to the chat to fix" onClick={() => void fixes.fix(shown.failure)}>
+            {FIX_LABELS[shown.fix]}
+          </button>
+        ) : null}
         <button type="button" className="failure-fix-dismiss" aria-label="Dismiss this failure" title="Take this failure off the page" onClick={() => fixes.dismiss(shown.failure)}>
           ✕
         </button>

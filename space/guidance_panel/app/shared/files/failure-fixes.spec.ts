@@ -9,7 +9,7 @@ import type { CddApi } from '@cdd/cdd-shared'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { SessionFileData } from '@cdd/space/session/session'
 
-import { MOST_FAILURES_SHOWN } from './failure-fixes'
+import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED } from './failure-fixes'
 import { FilesNotices } from './files-notices'
 import { FilesStore } from './files-state'
 
@@ -157,6 +157,40 @@ describe('a failure the Files app shows', () => {
       notices.fail(NOT_OPENED, OPENING)
       await settled()
       expect(store.state.toasts).toEqual([])
+    })
+
+    // Card 17972337918f: Fix sends to the chat that could not be told, so it would fail the same way.
+    it('should offer no Fix on the notice that the chat was not told', async () => {
+      const { server, store, notices } = page()
+      server.isTellingDown = true
+      notices.fail(NOT_OPENED, OPENING)
+      await settled()
+      expect(store.state.failures.map(({ failure, isFixable }) => ({ failure, isFixable }))).toEqual([
+        { failure: NOT_OPENED, isFixable: true },
+        { failure: 'The chat was not told: the cdd server is not running', isFixable: false },
+      ])
+    })
+  })
+
+  // Card 17972337918f: a read every few seconds meets a lasting failure without end, and each count redrew the pane.
+  describe('that the page meets more often than the pane counts', () => {
+    function metPastTheCount() {
+      const opened = page()
+      Array.from({ length: MOST_REPEATS_COUNTED + 1 }).forEach(() => opened.notices.fail(NOT_OPENED, OPENING))
+      return opened
+    }
+
+    it('should stop counting at the most the pane counts', () => {
+      const { store } = metPastTheCount()
+      expect(store.state.failures.map(shown => shown.count)).toEqual([MOST_REPEATS_COUNTED])
+    })
+
+    it('should not change the pane once the count stopped', () => {
+      const { store, notices } = metPastTheCount()
+      const changes = vi.fn()
+      store.subscribe(changes)
+      notices.fail(NOT_OPENED, OPENING)
+      expect(changes).not.toHaveBeenCalled()
     })
   })
 

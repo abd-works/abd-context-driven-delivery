@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { chatOfPage, type CddApi } from '@cdd/cdd-shared';
 
-import { MOST_FAILURES_SHOWN } from '../../shared/files/failure-fixes';
+import { MOST_FAILURES_SHOWN, MOST_REPEATS_COUNTED } from '../../shared/files/failure-fixes';
 
 import { GraphFailures } from './graph-failures';
 
@@ -98,6 +98,27 @@ describe('Graph app failures', () => {
         failures.fail(DIAGNOSIS, CONTEXT);
         failures.fail(DIAGNOSIS, CONTEXT);
         expect(failures.shown).toEqual([{ failure: DIAGNOSIS, count: 2 }]);
+      });
+
+      // Card 17972337918f: the progress read meets a lasting failure without end, and each count redrew the pane.
+      describe('more often than the pane counts', () => {
+        function metPastTheCount(): GraphFailures {
+          const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
+          Array.from({ length: MOST_REPEATS_COUNTED + 1 }).forEach(() => failures.fail(DIAGNOSIS, CONTEXT));
+          return failures;
+        }
+
+        it('should stop counting at the most the pane counts', () => {
+          expect(metPastTheCount().shown).toEqual([{ failure: DIAGNOSIS, count: MOST_REPEATS_COUNTED }]);
+        });
+
+        it('should not change the pane once the count stopped', () => {
+          const failures = metPastTheCount();
+          const changes = vi.fn();
+          failures.onChange(changes);
+          failures.fail(DIAGNOSIS, CONTEXT);
+          expect(changes).not.toHaveBeenCalled();
+        });
       });
     });
 
