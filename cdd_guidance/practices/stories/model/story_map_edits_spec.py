@@ -1397,8 +1397,8 @@ with description("a story map edited through its tools") as self:
                 project = self.read_only.project
                 self.moving = _failure(lambda: project.call("story.move_before", **project.named("Trace Story Through Artifacts"), other=project.named("Integrate Practice Content Editor Apps In Chat Bar")))
 
-            with it("should refuse to move a story before an epic"):
-                expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("not a Story")))
+            with it("should refuse to move a story before an epic, saying in plain words where to drop it"):
+                expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("Integrate Practice Content Editor Apps In Chat Bar is an epic, not a story: drop it on a story")))
 
         # Card 9374603a6c8e: an epic moved before a sub-epic of its own would go inside itself, which once took it and
         # every node under it off the file.
@@ -1483,8 +1483,8 @@ with description("a story map edited through its tools") as self:
                 project = self.read_only.project
                 self.renaming = _failure(lambda: project.call("story.rename", file=MAP_FILE, read_path="move-work-forward-from-chat-bar/nosuch", name="Anything"))
 
-            with it("should refuse, naming the node it could not find"):
-                expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain("move-work-forward-from-chat-bar/nosuch")))
+            with it("should refuse, naming the node it could not find in plain words"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain("there is no story named move-work-forward-from-chat-bar/nosuch on this story map")))
 
             # GitHub #225: a robot renamed a story by a path it assumed, and was told only that the map holds no such
             # story, so it had to read the graph to find the path it meant.

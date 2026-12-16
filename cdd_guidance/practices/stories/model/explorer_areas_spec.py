@@ -164,7 +164,7 @@ with description("a story map whose epic and sub-epic are named like the areas")
     with it("should open the area by its id to the epic"):
         expect(_labels(_opened(self.shop, self.area))).to(equal(["Story Map"]))
 
-    with it("should find the area by its id, never the practice's root"):
+    with it("should find an area at the area's id, not the practice's root"):
         held = self.shop.graph.node(self.area["node"]["node_id"])
         expect([held.is_area, held is self.shop.graph.practices.named("stories").reading.in_graph.root]).to(equal([True, False]))
 
@@ -174,11 +174,11 @@ with description("a story map whose epic and sub-epic are named like the areas")
 
 
 def _refusal(shop: Shop, tool: str, read_path: str, **arguments: Any) -> str:
-    """The kind of refusal tool answers, made on the node at read_path of the story map; empty when it was made."""
+    """What tool says when it refuses the edit, made on the node at read_path of the story map; empty when it was made."""
     try:
         shop.call(tool, file=MAP, read_path=read_path, **arguments)
     except Exception as refused:  # noqa: BLE001 - the example shows what a move onto an area answers
-        return type(refused).__name__
+        return str(refused)
     return ""
 
 
@@ -199,8 +199,14 @@ with description("a move whose target is an area, at the place the panel names i
     with after.all:
         self.made.remove()
 
-    with it("should refuse each move, never taking it for a move to the root"):
-        expect([bool(kind) for kind in self.refused]).to(equal([True, True, True]))
+    with it("should refuse moving an epic before the Story Map, saying it is the top of the map and where to drop it"):
+        expect(self.refused[0]).to(equal("move_before on Sell Books refused: Story Map is the top of the map, not an epic: drop it on an epic"))
+
+    with it("should refuse moving a sub-epic under the Story Map, saying it is the top of the map and where to drop it"):
+        expect(self.refused[1]).to(equal("Story Map is the top of the map, not an epic: drop it on an epic"))
+
+    with it("should refuse moving a story under the Story Map, saying it is the top of the map and where to drop it"):
+        expect(self.refused[2]).to(equal("Story Map is the top of the map, not an epic: drop it on an epic"))
 
     with it("should leave the story map as it was"):
         expect(self.shop.text(MAP)).to(equal(self.map_before))

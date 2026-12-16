@@ -211,6 +211,26 @@ def _given_in(line: str, owner: "StoryNode", operation: str = "new_background") 
     return keyword, text
 
 
+# The kinds of story node said in plain words where their class name is not one.
+_KINDS_SAID = {"StoryNode": "node", "SubEpic": "sub-epic", "StoryMap": "story map"}
+
+
+def kind_said(kind: str) -> str:
+    """kind, a story node's type such as ``Epic`` or ``SubEpic``, as a person says one of them: ``an epic``, ``a
+    sub-epic``."""
+    words = _KINDS_SAID.get(kind, kind.lower())
+    return f"{'an' if words[0] in 'aeiou' else 'a'} {words}"
+
+
+def _missing(node: str, kind: str) -> str:
+    """What the map lacks, in plain words: the top of the map, which the Knowledge Graph shows as the Story Map, named
+    where a node of kind, a type such as ``Epic``, was wanted, or no node of kind at the path node."""
+    said = kind_said(kind)
+    if not node:
+        return f"Story Map is the top of the map, not {said}: drop it on {said}"
+    return f"there is no {said.split(' ', 1)[1]} named {node} on this story map"
+
+
 def plain_name(name: str) -> str:
     """name as the map's files read a heading back: its non-breaking spaces, which a name typed into a page's
     content-editable field carries, made plain spaces, and its ends trimmed. A rename saved as typed would be refused,
@@ -238,16 +258,17 @@ class StoryNodeNotFound(LookupError):
     its scenarios file writes a given of the background on in marks no step is read by (*GivenNotRead*)."""
 
     def __init__(self, node: str, kind: type, held_in: "List[str] | None" = None, astray: "List[ScenariosFileAstray] | None" = None,
-                 nearest: "PathsUnderNearest | None" = None, not_read: str = "") -> None:
+                 nearest: "PathsUnderNearest | None" = None, not_read: str = "", said: str = "") -> None:
         held = ", ".join(held_in or [])
         told = [f"{held} holds it: name it by {held}"] if held else []
         near = [nearest.said] if nearest is not None and nearest.paths else []
-        super().__init__("; ".join([f"no {kind.__name__} {node!r} on its story map", *told, *(each.said for each in astray or []), *([not_read] if not_read else near)]))
+        super().__init__("; ".join([said or _missing(node, kind.__name__), *told, *(each.said for each in astray or []), *([not_read] if not_read else near)]))
         self.node = node
         self.kind = kind
         self.held_in = list(held_in or [])
         self.astray = list(astray or [])
         self.nearest = nearest
+
 
 
 class PathsUnderNearest:
@@ -638,6 +659,14 @@ class StoryNode(PersistentNode, ABC):
         self.description_text = description.strip()
         return self.story_map.opened.save_described(self)
 
+    def _not_beside(self, target: "StoryNode") -> str:
+        """Why this node cannot go before target, a node of another kind, in plain words: the top of the map, which the
+        Knowledge Graph shows as the Story Map, or target's own kind, each with where to drop this node instead."""
+        if target.semantic_type() == "StoryMap":
+            return _missing("", self.semantic_type())
+        said = kind_said(self.semantic_type())
+        return f"{target.name} is {kind_said(target.semantic_type())}, not {said}: drop it on {said}"
+
     @mcp
     @agent_tool
     @persisted
@@ -648,7 +677,7 @@ class StoryNode(PersistentNode, ABC):
         (*LinksToMoved*)."""
         target = self.story_map.part_with(other.read_path)
         if target.semantic_type() != self.semantic_type():
-            raise StoryMapEditRefused(self, "move_before", f"{target.name} is a {target.semantic_type()}, not a {self.semantic_type()}")
+            raise StoryMapEditRefused(self, "move_before", self._not_beside(target))
         if target is not self and self._holds(target):
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is under {self.name}, so {self.name} cannot go before it")
         edited = [*self.scenarios_edited(), *target.scenarios_edited()]
@@ -687,7 +716,7 @@ class StoryNode(PersistentNode, ABC):
         return it. Refused (*StoryMapEditRefused*) when parent is no epic, or is under it."""
         holder = self.story_map.part_with(parent.read_path)
         if not isinstance(holder, Epic):
-            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is a {holder.semantic_type()}, not an Epic or SubEpic")
+            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is {kind_said(holder.semantic_type())}, not an epic or a sub-epic: drop it on an epic or a sub-epic")
         if self._holds(holder):
             raise StoryMapEditRefused(self, "move_under", f"{holder.name} is under {self.name}, so {self.name} cannot go under it")
         self.leave()
@@ -3281,7 +3310,7 @@ class Scenario(Grounded):
     def _moved_to_story(self, story: "Story", before: Optional["Scenario"], operation: str) -> "StoryMap":
         """Move this scenario to story, just before before, or last when none, and save it (``save_scenario_moved``)."""
         if not isinstance(story, Story):
-            raise StoryMapEditRefused(self, operation, f"{story.name} is a {story.semantic_type()}, not a Story")
+            raise StoryMapEditRefused(self, operation, f"{story.name} is {kind_said(story.semantic_type())}, not a story")
         opened = self.story_map.opened
         new_path = f"{story.read_path}/{self.read_path.rpartition('/')[2]}"
         if new_path != self.read_path and opened.holds_at(new_path):
@@ -4521,7 +4550,7 @@ class StoryMap(StoryNode, FormatAdapter):
         declared = stories.fidelities.entries["story_map"].session_output.written.output_paths()
         there = [path for format in ("markdown", "drawio") for path in declared.get(format, []) if (session.checkout.root / path).is_file()]
         if not there:
-            raise StoryNodeNotFound(f"{session.name}: no story map where the session writes its story map", cls)
+            raise StoryNodeNotFound(session.name, cls, said=f"{session.name} has no story map where the session writes its story map")
         file = session.checkout.root / there[0]
         session.graph.reads.read_changed_by_hand([file, *map_files_beside(file)])
 
