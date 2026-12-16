@@ -1,0 +1,3 @@
+# The watch names a forwarded call's wait as send_lane_call
+
+From card 688da649aba9 (Keel, ba5c5225e). The front door's watch names a call's cause while it still runs, when its thread only waits in McpAddress.send_lane_call, so a slow call forwarded to a lane is told as 'it waited in McpAddress.send_lane_call' instead of the lane's own wait (here: board reads keeping the interpreter busy). Naming it needs the lane to say what a forwarded call is doing: a new lane endpoint, or a cause carried in LaneReply that the front door reads again when the call ends. Note: the lane's own ~/.cdd/dev/server.log writes nothing after start; the over-limit lines are in the front door's ~/.cdd/server.log (line 57462, the 16.594 s check), so nothing was lost.
