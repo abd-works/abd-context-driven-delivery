@@ -149,6 +149,17 @@ with description("a top-level node made from what its practice's root offers, se
         with it("should place nothing for an edit that made no node, such as a rename"):
             expect((self.renamed["failed"], _placed(self.renamed))).to(equal((False, [])))
 
+    # Card 8b9213ee7496: the page sent an increment's tools the thin slice it is written in, which they refuse.
+    with context("the file each node's tools name it by, which the page sends its edits with"):
+        with it("should name the story map for each increment the tree shows, though the thin slice holds it"):
+            expect([child["node"]["file_named_by_tools"] for child in _child(self.stories, "Increments")["children"]]).to(equal([MAP, MAP, MAP]))
+
+        with it("should name the story map for the increment an edit made"):
+            expect(self.answers[1]["edits"][0]["made"][0]["entry"]["node"]["file_named_by_tools"]).to(equal(MAP))
+
+        with it("should name the file it is read from for any other node, such as a bounded context"):
+            expect(_child(self.ddd, "Catalogue")["node"]["file_named_by_tools"]).to(equal(OTHER))
+
 
 with description("a new bounded context offered where the tree lists the contexts in another order than their document") as self:
     with before.all:

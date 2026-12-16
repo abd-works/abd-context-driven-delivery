@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import os
 import re
 import threading
@@ -975,6 +976,18 @@ class Node:
         so."""
         return self.source.start_line, self.source.end_line
 
+    @property
+    @data_field
+    def file_named_by_tools(self) -> str:
+        """The file its node tools name it by, from the project the graph reads, which a view sends each of its edits
+        with: the file it was read from, unless the kind whose tools take it names another, as a Stories increment, written
+        in the thin slice, is named by its story map's (``PracticeNodes.file_named_by_tools``); empty for a node no
+        practice holds, which no tool takes."""
+        if self.practice is None or self.source is None:
+            return ""
+        return self.practice.reading.in_graph.file_named_by_tools(self)
+
+
 class RelationshipGroup(Node):
     """The child the explorer tree makes under a node to hold the nodes its grouped and relationship edges of one kind
     lead to, named and typed for that kind, such as ``invokes``. It is told from a node its practice read by what it is,
@@ -1632,6 +1645,10 @@ class PracticeNodes:
         self.touched = NodesTouched(self.holds_this)
         # The place of each node as it was when a refresh began, kept to the next one (*PlacesHeld*).
         self.places = PlacesHeld(self)
+        # The folder the practice is read from as its tools name files, by the source root and project it was worked out
+        # for (``file_read_from``), and, by node type, the kind whose tools name its nodes by another file, if any.
+        self._tools_folder: tuple[tuple[Path | None, str], str] | None = None
+        self._kinds_naming_another_file: dict[str, type | None] = {}
         self.rule_run = PracticeRuleRun(self)
         self.loading = PracticeLoading(self)
         self.restore = PracticeRestore(self)
@@ -2079,6 +2096,42 @@ class PracticeNodes:
             found = f"{base}:{index}"
             index += 1
         return found
+
+    def file_named_by_tools(self, node: Node) -> str:
+        """The file node's tools name it by, from the project: the file it was read from, under the folder the practice
+        is read from, unless the kind whose tools take its type names another (*PersistentNode*'s subclass overriding
+        ``file_named_by_tools``, such as *Increment*), which is then asked. Every node of an answer is sent with it, so the
+        folder is found on disk once for each source root, and each type's kind once."""
+        kind = self._kind_naming_another_file(node.type)
+        if kind is None:
+            return self.file_read_from(node)
+        return (node if isinstance(node, kind) else kind.from_graph_node(node, self.practice)).file_named_by_tools
+
+    def _folder_under_project(self) -> str:
+        """The folder the practice is read from, from the project, as its tools name files; worked out once for each
+        source root and project folder."""
+        root, project = self._source_root, self.graph.folder
+        if self._tools_folder is None or self._tools_folder[0] != (root, project):
+            whole_root, whole_project = whole_path(root if root is not None else project), whole_path(project)
+            under = whole_root.relative_to(whole_project).as_posix() if whole_root.is_relative_to(whole_project) else whole_root.as_posix()
+            self._tools_folder = ((root, project), under)
+        return self._tools_folder[1]
+
+    def _kind_naming_another_file(self, node_type: str) -> type | None:
+        """The node class whose tools take a node of node_type when it names the node by a file other than the one it
+        was read from; none when no tool takes the type or its tools name the file it was read from."""
+        if node_type not in self._kinds_naming_another_file:
+            from harness.graph.persistent_node import PersistentNode
+
+            own = inspect.getattr_static(PersistentNode, "file_named_by_tools")
+            kinds = (kind for kind in self.practice.node_tools.toolset_classes() if kind.loads_type(node_type))
+            self._kinds_naming_another_file[node_type] = next((kind for kind in kinds if inspect.getattr_static(kind, "file_named_by_tools") is not own), None)
+        return self._kinds_naming_another_file[node_type]
+
+    def file_read_from(self, node: Node) -> str:
+        """The file node was read from, from the project: its source's file under the folder the practice is read from."""
+        under = self._folder_under_project()
+        return node.source.file if under == "." else f"{under}/{node.source.file}"
 
 
 @dataclass(frozen=True)

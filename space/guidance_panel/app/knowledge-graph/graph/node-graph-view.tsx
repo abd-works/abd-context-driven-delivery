@@ -23,7 +23,7 @@ export function NodeGraphView({ node, editing, creations = [], shownUnder }: { n
   const views = editing.views.of(node);
   const [adding, setAdding] = useState('');
   if (!views) return creations.length > 0 ? <NodeCreationsView node={node} editing={editing} creations={creations} shownUnder={shownUnder} /> : null;
-  const client = () => views.client(editing.api, node.source?.file ?? '', node.path);
+  const client = () => views.client(editing.api, node.file_named_by_tools, node.path);
   const edit = async (what: string, drawing: TreeDrawing, run: () => Promise<unknown>) => {
     try {
       await editing.sending.sent(drawing, run);
@@ -156,7 +156,7 @@ function movedBackBefore(entry: NodeData, dragged: Dragged, move: () => Promise<
 // The place a node moved before other is at: beside other, under other's parent.
 function besidePlace(moved: Dragged, other: NodeData): NodePlace {
   const parent = other.path.includes('/') ? `${other.path.slice(0, other.path.lastIndexOf('/'))}/` : '';
-  return { file: other.source?.file ?? '', read_path: `${parent}${moved.read_path.slice(moved.read_path.lastIndexOf('/') + 1)}` };
+  return { file: other.file_named_by_tools, read_path: `${parent}${moved.read_path.slice(moved.read_path.lastIndexOf('/') + 1)}` };
 }
 // The drag and drop that move an entry's node through its generated client: dropped near an entry's top edge it goes
 // before that node (moveBefore), near its bottom edge after it, which is before the next node of its kind (moveBefore)
@@ -188,7 +188,7 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
     const before = client?.moveBefore && dragged.type === node.type ? (other: NodeData): DropMove => ({ send: () => client.moveBefore!(placeOf(other)), to: { before: other.node_id } }) : null;
     const under = (parent: NodeData | null | undefined): DropMove | undefined => (client?.moveUnder && parent?.path && moved?.movesUnder?.includes(parent.type) ? { send: () => client.moveUnder!(placeOf(parent)), to: { under: parent.node_id } } : undefined);
     const next = around.next?.type === node.type ? around.next : null;
-    const back = movedBackBefore(node, dragged, () => views.client(editing.api, node.source?.file ?? '', node.path).moveBefore!(besidePlace(dragged, node)));
+    const back = movedBackBefore(node, dragged, () => views.client(editing.api, node.file_named_by_tools, node.path).moveBefore!(besidePlace(dragged, node)));
     const last = before ? under(around.parent) ?? { send: () => client!.moveBefore!(placeOf(node)).then(back), to: { after: node.node_id } } : undefined;
     return {
       before: before?.(node),
@@ -209,7 +209,7 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
     return drop && move ? { dragged, drop, move } : null;
   };
   return {
-    ...(views.client(editing.api, node.source?.file ?? '', node.path).moveBefore ? {
+    ...(views.client(editing.api, node.file_named_by_tools, node.path).moveBefore ? {
       draggable: true,
       onDragStart: (event: DragEvent) => {
         draggedNow = { ...placeOf(node), type: node.type, node_id: node.node_id };

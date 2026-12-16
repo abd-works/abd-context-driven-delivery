@@ -39,7 +39,7 @@ function Renaming({ node, editing }: { node: NodeData; editing: NodeEditing }) {
     const renamed = name.trim();
     if (!renamed || renamed === node.name) return;
     try {
-      await editing.sending.sent((trees) => trees.withRenamed(node.node_id, renamed), () => views.client(editing.api, node.source?.file ?? '', node.path).rename(renamed));
+      await editing.sending.sent((trees) => trees.withRenamed(node.node_id, renamed), () => views.client(editing.api, node.file_named_by_tools, node.path).rename(renamed));
     } catch (error) {
       failures.failWith(error, `rename ${node.name}`);
     }

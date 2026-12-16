@@ -1659,8 +1659,11 @@ class Increment(StoryNode):
     @property
     def file_named_by_tools(self) -> str:
         """Its story map's file: its tools open the map, which reads the thin slice it is written in."""
-        project = whole_path(self.graph.folder)
-        story_map = StoryMapFiles(whole_path(self.practice.reading.in_graph.source_root) / self.source.file, project).nearest()
+        node = self._graph_node
+        if node.practice is None:
+            return super().file_named_by_tools
+        project = whole_path(node.graph.folder)
+        story_map = StoryMapFiles(whole_path(node.practice.reading.in_graph.source_root) / node.source.file, project).nearest()
         return story_map.relative_to(project).as_posix() if story_map is not None else super().file_named_by_tools
 
     def __init__(self, name: str, sequential_order: int = 0, stories: Optional[List["Story"]] = None) -> None:

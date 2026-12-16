@@ -1,12 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DragEvent } from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
 import { failures } from './graph-page';
-import { nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
+import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
+import { NodeEditorView } from '../../node-editor/node-editor-view';
 import { NodeGraphViews } from './node-graph-views';
 
 const FILE = 'story_tests/sell/checkout_story.test.md';
+const MAP = '.context/story-map.md';
+const SLICE = '.context/thin-slice.md';
 
 // The Stories practice's own node views, as the Knowledge Graph app registers them, over an API that keeps each call.
 function editingThatKeeps(posted: { path: string; body: Record<string, unknown> }[]): NodeEditing {
@@ -16,8 +20,15 @@ function editingThatKeeps(posted: { path: string; body: Record<string, unknown> 
 const EDITING = editingThatKeeps([]);
 
 function nodeOf(type: string, path: string): NodeData {
-  return { node_id: path, name: path, type, type_label: type, practice: 'stories', source: { file: FILE, start_line: 1, end_line: 2 }, path } as NodeData;
+  return { node_id: path, name: path, type, type_label: type, practice: 'stories', source: { file: FILE, start_line: 1, end_line: 2 }, path, file_named_by_tools: FILE } as NodeData;
 }
+
+// An increment as the graph answers it: written in the thin slice, and named by its tools by the story map's file.
+function incrementOf(path: string): NodeData {
+  return { ...nodeOf('Increment', path), source: { file: SLICE, start_line: 3, end_line: 9 }, file_named_by_tools: MAP };
+}
+
+const atIncrement = (path: string, how: string) => `/increment/${encodeURIComponent(MAP)}/${encodeURIComponent(path)}/${how}`;
 
 // What a browser hands the entry a node is dragged from, then the entry it is dragged over and dropped on, at depth (0 at
 // the entry's top edge, 1 at its bottom). Over the entry, as browsers do, the drag's data cannot be read, only its types.
@@ -43,6 +54,36 @@ const posts = () => [] as { path: string; body: Record<string, unknown> }[];
 const moved = (type: string, path: string, how: string) => `/${type}/${encodeURIComponent(FILE)}/${encodeURIComponent(path)}/${how}`;
 
 describe('A tree entry of the Knowledge Graph', () => {
+  afterEach(cleanup);
+
+  // Card 8b9213ee7496: the entry sent an increment's tools the thin slice it is written in, which they refuse.
+  describe('that shows an increment, which the thin slice holds and its tools find by the story map', () => {
+    it("should remove it by the story map's file", async () => {
+      const posted = posts();
+      const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      render(<NodeGraphView node={incrementOf('first-sale')} editing={editingThatKeeps(posted)} />);
+      fireEvent.click(screen.getByTestId('node-remove'));
+      await new Promise((settled) => setTimeout(settled, 0));
+      confirmed.mockRestore();
+      expect(posted.map((each) => each.path)).toEqual([atIncrement('first-sale', 'remove')]);
+    });
+
+    it("should move another increment before it by the story map's file", () => {
+      const posted = posts();
+      dropped(incrementOf('quantities'), incrementOf('first-sale'), editingThatKeeps(posted), 0.1);
+      expect(posted).toEqual([{ path: atIncrement('quantities', 'move-before'), body: { other: { file: MAP, read_path: 'first-sale' } } }]);
+    });
+
+    it("should be renamed in the Node Editor by the story map's file", async () => {
+      const posted = posts();
+      render(<NodeEditorView node={incrementOf('first-sale')} editing={editingThatKeeps(posted)} />);
+      fireEvent.change(screen.getByLabelText('Rename'), { target: { value: 'First Gift' } });
+      fireEvent.keyDown(screen.getByLabelText('Rename'), { key: 'Enter' });
+      await new Promise((settled) => setTimeout(settled, 0));
+      expect(posted.map((each) => each.path)).toEqual([atIncrement('first-sale', 'rename')]);
+    });
+  });
+
   describe('that shows a step, whose client moves it before another', () => {
     it('should be dragged to move its step', () => {
       expect(nodeDragging(nodeOf('Step', 'sell/checkout/pay/given-a-cart'), EDITING)).toHaveProperty('draggable', true);

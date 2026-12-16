@@ -50,7 +50,7 @@ export const BEING_NAMED = 'being-named'
 // The node an add shows while its save runs, as the data a saved node of its kind is sent with, carrying the path
 // the page shows it with.
 export function shownAdding(added: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData {
-  const node = { node_id: added.read_path, name: added.name, type: '', read_path: added.read_path, source: null, type_label: '', practice: 'stories', file, description_text: '' }
+  const node = { node_id: added.read_path, name: added.name, type: '', read_path: added.read_path, source: null, type_label: '', practice: 'stories', file, file_named_by_tools: file, description_text: '' }
   if (added.kind === 'story') return { ...node, type: 'Story', scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
   if (added.kind === 'scenario') return { ...node, type: 'Scenario', steps: [], examples: [] }
   if (added.kind === 'increment') return { ...node, type: 'Increment', stories: [] }

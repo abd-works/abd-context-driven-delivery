@@ -11,7 +11,7 @@ const FILE = '.context/story-map.md';
 const EDITING: NodeEditing = { views: registerStoriesNodeViews(new NodeGraphViews()), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send() } };
 
 function epic(name: string): ExplorerEntryData {
-  const node = { node_id: `epic-${name}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: FILE, start_line: 1, end_line: 1 }, path: name.toLowerCase() } as NodeData;
+  const node = { node_id: `epic-${name}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: FILE, start_line: 1, end_line: 1 }, path: name.toLowerCase(), file_named_by_tools: FILE } as NodeData;
   return { node, label: name, children: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: 0, files_changed_since_check: 0, edge: null, children_left_out: 0 } as unknown as ExplorerEntryData;
 }
 

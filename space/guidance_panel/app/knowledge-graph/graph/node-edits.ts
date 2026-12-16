@@ -36,7 +36,7 @@ export function added(editing: NodeEditing, under: string, creation: NodeCreatio
 // What the + of node offers to add under it: each child its practice registered, sent through graph.batch to the
 // node's own tool with the node's file and path.
 export function childCreations(node: NodeData, children: ChildAdding[]): NodeCreationData[] {
-  const file = node.source?.file ?? '';
+  const file = node.file_named_by_tools;
   return children.map((child): NodeCreationData => ({ label: child.label, tool: child.tool, arguments: child.byFileAlone ? { file } : { file, read_path: node.path } }));
 }
 
@@ -44,7 +44,7 @@ export function childCreations(node: NodeData, children: ChildAdding[]): NodeCre
 // path, so no edit is offered on it until it is whole.
 function drawnEntry(under: string, label: string, name: string): ExplorerEntryData {
   return {
-    node: { node_id: `drawn:${under}/${name}`, name, type: label.replace(/[^A-Za-z]/g, ''), source: null, type_label: label, practice: '', path: '' },
+    node: { node_id: `drawn:${under}/${name}`, name, type: label.replace(/[^A-Za-z]/g, ''), source: null, type_label: label, practice: '', path: '', file_named_by_tools: '' },
     label: name,
     children: [],
     rules: [],

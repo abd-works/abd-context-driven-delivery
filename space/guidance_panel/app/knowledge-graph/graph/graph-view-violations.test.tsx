@@ -12,7 +12,7 @@ const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: asyn
 // An entry as the graph answers it: violation_total the violations of the node and of every node under it, added up
 // (ExplorerEntry.violation_total).
 function entry(name: string, type: string, violationTotal: number, children: ExplorerEntryData[] = []): ExplorerEntryData {
-  const node = { node_id: `${type}-${name}`, name, type, type_label: type, practice: 'stories', source: { file: MAP, start_line: 1, end_line: 1 }, path: name.toLowerCase() } as NodeData;
+  const node = { node_id: `${type}-${name}`, name, type, type_label: type, practice: 'stories', source: { file: MAP, start_line: 1, end_line: 1 }, path: name.toLowerCase(), file_named_by_tools: MAP } as NodeData;
   return { node, label: name, children, creations: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], is_unread: false, has_unread_links: false, unread_files_naming_it: 0, files_changed_since_check: 0, edge: null, children_left_out: 0, violation_total: violationTotal } as unknown as ExplorerEntryData;
 }
 

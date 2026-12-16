@@ -19,7 +19,7 @@ function entry(node: NodeData, children: ExplorerEntryData[] = [], creations: { 
 // graph answers it, holding the epics given.
 function storyMap(...epics: string[]): ExplorerEntryData {
   const area = { node_id: 'stories:Area:Story Map', name: 'Story Map', type: 'Area', type_label: 'Area', practice: 'stories', source: { file: '.', start_line: 0, end_line: 0 }, path: '' } as NodeData;
-  const held = epics.map((name) => entry({ node_id: `epic-${name}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: MAP, start_line: 1, end_line: 1 }, path: name.toLowerCase() } as NodeData));
+  const held = epics.map((name) => entry({ node_id: `epic-${name}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: MAP, start_line: 1, end_line: 1 }, path: name.toLowerCase(), file_named_by_tools: MAP } as NodeData));
   return entry(area, held, [{ label: 'Epic', tool: 'story-map.new_epic', arguments: { file: MAP } }]);
 }
 
@@ -53,7 +53,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
   // What the graph answers a batch that made Gift Books: the new epic whole, under the Story Map, after Sell Books.
   const MADE = {
     failed: false,
-    edits: [{ tool: 'story-map.new_epic', position: 1, failure: '', refusal: '', told: {}, made: [{ under: 'stories:Area:Story Map', after: 'epic-Sell Books', entry: entry({ node_id: 'stories:Epic:.context:Gift Books', name: 'Gift Books', type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: MAP, start_line: 3, end_line: 3 }, path: 'gift-books' } as NodeData) }] }],
+    edits: [{ tool: 'story-map.new_epic', position: 1, failure: '', refusal: '', told: {}, made: [{ under: 'stories:Area:Story Map', after: 'epic-Sell Books', entry: entry({ node_id: 'stories:Epic:.context:Gift Books', name: 'Gift Books', type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: MAP, start_line: 3, end_line: 3 }, path: 'gift-books', file_named_by_tools: MAP } as NodeData) }] }],
   };
 
   // The ids of the epics the Story Map shows, in order, once it is opened.

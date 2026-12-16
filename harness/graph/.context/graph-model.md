@@ -160,6 +160,8 @@ One practice's part of the graph that holds it: the root node its explorer tree 
 + cut_ties(): None
 + put_in_source_order(): None
 + unused_node_id(type: str, name: str): str
++ file_named_by_tools(node: Node): str
++ file_read_from(node: Node): str
 ---<<keeps>>--> Node
 ---<<creates>>--> Source
 ---<<creates>>--> EdgeIndex
@@ -225,6 +227,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 + failed_rules: list[str]
 + passing_rules: list[str]
 + all_places: list[tuple[str, Location]]
++ file_named_by_tools: str
 ----
 + set_fact(key: str, value): None
 + get_fact(key: str, default = None): None

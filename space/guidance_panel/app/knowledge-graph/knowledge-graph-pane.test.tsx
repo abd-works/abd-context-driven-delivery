@@ -44,7 +44,7 @@ const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: asyn
 // A node's source as graph.source answers it, from a fixture that names the node's place beside what the answer adds.
 type SourceFixture = { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number; owner: string; text: string; files: string[]; heading_folds: HeadingFoldData[]; members: NodeSourceData[]; reaches: ReachedOnData[] };
 function sourced({ node_id, name, type, file, start_line, end_line, ...answer }: SourceFixture): NodeSourceData {
-  return { node: { node_id, name, type, type_label: type, practice: '', source: { file, start_line, end_line }, path: '' }, ...answer };
+  return { node: { node_id, name, type, type_label: type, practice: '', source: { file, start_line, end_line }, path: '', file_named_by_tools: '' }, ...answer };
 }
 
 const foldMarks = vi.hoisted(() => ({
@@ -1676,7 +1676,7 @@ function answerStoriesToEdit() {
   const branches = new Map<string, ExplorerEntryData>();
   const placed = (shown: ExplorerEntryData, above: string): ExplorerEntryData => {
     const path = [above, shown.node.name.toLowerCase().replace(/ /g, '-')].filter(Boolean).join('/');
-    const node = { ...shown.node, path, source: { file: '.context/story-map.md', start_line: 1, end_line: 1 } };
+    const node = { ...shown.node, path, source: { file: '.context/story-map.md', start_line: 1, end_line: 1 }, file_named_by_tools: '.context/story-map.md' };
     const entry = { ...shown, node, children: shown.children.map((child) => placed(child, path)) };
     branches.set(node.node_id, entry);
     return entry;

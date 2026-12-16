@@ -21,7 +21,7 @@ import type { NodeGraphViews } from '@graph-app/graph/node-graph-views';
 // What the graph answers of any node is all the page knows of a Stories node before one of its operations answers. Its
 // generated view reads the rest of the node's fields too, so the fields the answer does not hold are left out of it.
 function known<Data>(node: NodeData): Data {
-  return { ...node, file: node.source?.file ?? '', read_path: node.path } as Data;
+  return { ...node, file: node.file_named_by_tools, read_path: node.path } as Data;
 }
 
 // Draws nothing in place of each field named, whose value the page does not know, where an empty value would read as none.

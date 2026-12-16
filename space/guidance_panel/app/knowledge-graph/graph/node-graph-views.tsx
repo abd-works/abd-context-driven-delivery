@@ -42,7 +42,7 @@ export class NodeGraphViews {
 
   // The views of node's type, when its practice registered them and the node says where its tools find it.
   of(node: NodeData): NodeViews | null {
-    if (!node.source?.file || !node.path) return null;
+    if (!node.file_named_by_tools || !node.path) return null;
     return this.ofType(node.type);
   }
 
@@ -53,5 +53,5 @@ export class NodeGraphViews {
 }
 
 export function placeOf(node: NodeData): NodePlace {
-  return { file: node.source?.file ?? '', read_path: node.path };
+  return { file: node.file_named_by_tools, read_path: node.path };
 }

@@ -847,11 +847,12 @@ class PersistentNode(ModelNode):
 
     @property
     def file_named_by_tools(self) -> str:
-        """The file this node is read from, as its tools name it by: a path from the project."""
+        """The file this node is read from, as its tools name it by: a path from the project
+        (``PracticeNodes.file_read_from``). A kind whose tools open another file, such as a Stories increment's story
+        map, overrides it, and the graph's node sends what that kind names (``Node.file_named_by_tools``). Empty for a
+        node no practice holds yet, which no tool takes."""
         node = self._graph_node
-        root, project = whole_path(node.practice.reading.in_graph.source_root), whole_path(node.graph.folder)
-        under = root.relative_to(project).as_posix() if root.is_relative_to(project) else root.as_posix()
-        return node.source.file if under == "." else f"{under}/{node.source.file}"
+        return node.practice.reading.in_graph.file_read_from(node) if node.practice is not None else ""
 
     def field_edited(self, field: str, text: str) -> PersistentNode:
         """Write text as field, one of the fields its kind edits (``editable_fields``), by rendering this node through
