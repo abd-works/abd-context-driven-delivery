@@ -51,6 +51,17 @@ def _with_second_card(text: str, own: str, second: str, below: bool, own_now: st
     return text.replace(cell, kept + card if below else card + kept)
 
 
+def _box_of(text: str, cell: str) -> tuple:
+    """The x, y, width and height of the cell called cell in the drawing text."""
+    found = re.search(rf'<mxCell id="{re.escape(cell)}"[^>]*>\s*<mxGeometry ([^>]*)', text)
+    return tuple(float(re.search(rf' {side}="([^"]+)"', f" {found.group(1)}").group(1)) for side in ("x", "y", "width", "height"))
+
+
+def _overlap(one: tuple, other: tuple) -> bool:
+    """Whether the boxes one and other, each its x, y, width and height, cover some of the same place."""
+    return one[0] < other[0] + other[2] and other[0] < one[0] + one[2] and one[1] < other[1] + other[3] and other[1] < one[1] + one[3]
+
+
 def _render_answer(story_map: StoryMap, held: str) -> tuple:
     """What a render of story_map over the drawing held names as dropped in its answer, and the drawing it saves."""
     with RewrittenLines.gathering() as taken_off:
@@ -216,6 +227,27 @@ with description("a DrawIO Story Map") as self:
 
         with it("should name, in a render's answer, the card it took off, the card the story was read from, and the card it is drawn as"):
             expect(_render_answer(self.drawn, self.held)[0]).to(contain(f"stray-card 'Submit Payment' (story:system), a second card of the story read from moved-card and drawn as {self.own}, taken off by the render"))
+
+    # From the review of card 48f28c2d4c45: a renamed only epic's new bar takes the place of the old one, and the old bar,
+    # with a cell of the person's beside it, moves aside, as the save of a render that placed the drawing's cells keeps them.
+    with context("rendered over the drawing of a map whose one epic was renamed since, a cell of the person's beside its bar"):
+        with before.each:
+            drawn = DrawIOStoryMap().copy_of(round_trip_story_map())
+            old = drawn.epics[0].drawn_id
+            text = drawn.save()
+            x, y, width, height = _box_of(text, old)
+            note = f'<mxCell id="AbCdEfGhIjKlMnOpQrSt-1" value="A note" style="rounded=1;" vertex="1" parent="1"><mxGeometry x="{x + width + 10:g}" y="{y:g}" width="80" height="{height:g}" as="geometry" /></mxCell>'
+            held = text.replace("</root>", f"{note}</root>")
+            renamed = DrawIOStoryMap().copy_of(round_trip_story_map())
+            renamed.epics[0].name = "Pay All Bills"
+            with RewrittenLines.gathering() as taken_off:
+                redrawn = DrawIOStoryMap().render(renamed, Written(previous=held))
+            saved = KeptDocument(Format("drawio"), True, rewritten=tuple(taken_off)).onto(held, redrawn).text
+            self.bar = _box_of(saved, renamed.epics[0].drawn_id)
+            self.others = [_box_of(saved, old), _box_of(saved, "AbCdEfGhIjKlMnOpQrSt-1")]
+
+        with it("should draw the new bar over neither the old bar nor the person's cell"):
+            expect([_overlap(self.bar, other) for other in self.others]).to(equal([False, False]))
 
     with context("that holds a Story directly under a top-level Epic"):
         with before.each:

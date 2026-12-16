@@ -175,6 +175,25 @@ with description("a story map drawn on a Claude whiteboard") as self:
         with it("should draw the epic under its new name where the epic stood"):
             expect(WhiteboardStoryMap().parse(self.drawn).epics[0].name).to(equal("Pay All Bills"))
 
+    # From the review of card 48f28c2d4c45: the new bar takes the place of the old one, and the old bar, with a card of
+    # the person's beside it, moves aside, as the save of a render that placed the board's cards itself keeps them.
+    with context("that is rendered over the board of a map whose one epic was renamed since, a card of the person's beside its bar"):
+        with before.each:
+            board = self.story_map.board()
+            self.old = self.story_map.epics[0].board_elements()[0]
+            beside = self.old.box
+            board.add(replace(self.old, id=ElementId.read("note.person"), text="A note", box=replace(beside, x=beside.x + beside.w + 10, w=120)))
+            renamed = WhiteboardStoryMap().copy_of(round_trip_story_map())
+            renamed.epics[0].name = "Pay All Bills"
+            with RewrittenLines.gathering() as taken_off:
+                drawn = WhiteboardStoryMap().render(renamed, Written(previous=board.save()))
+            saved = Whiteboard.from_text(KeptDocument(Format("claude_artifact"), True, rewritten=tuple(taken_off)).onto(board.save(), drawn).text)
+            self.bar = saved.element(str(renamed.epics[0].board_elements()[0].id)).box
+            self.others = [saved.element(str(self.old.id)).box, saved.element("note.person").box]
+
+        with it("should draw the new bar over neither the old bar nor the person's card"):
+            expect([self.bar.overlaps(other) for other in self.others]).to(equal([False, False]))
+
     with context("that is read from a board with no story-map elements"):
         with it("should refuse the board"):
             expect(lambda: WhiteboardStoryMap().parse(Whiteboard("Empty").save())).to(raise_error(UnreadableBoard))
