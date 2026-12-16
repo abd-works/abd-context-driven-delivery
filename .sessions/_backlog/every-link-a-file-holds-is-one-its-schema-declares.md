@@ -1,1 +1,3 @@
 # Every link a file holds is one its schema declares
+
+Taken off the queue as its own unit (the person, 2026-12-16: "take the last thing, make it its own unit and close the rest"); it was part 6 of card 0b14034d3d3b step 5 (d), queue card 5fada6e47cdf. A spec over the fixture projects of the five practices (the bookshop fixtures beside each practice's model) that every edge a read of their files makes between two nodes is a relationship its schema declares and keeps one of the four ways (DeclaredLinks: placing, back, derived, written), so a link a file writes that no schema declares is found by a spec rather than left behind by a removal. Read the fixtures once for the file (before.all). Tests alone, with no fault known.
