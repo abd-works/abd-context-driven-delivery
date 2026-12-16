@@ -1,0 +1,3 @@
+# Applying overlays after a refresh drops other files' nodes
+
+On a graph read by load_files, GraphReads.apply_overlays (harness/graph/graph_reads.py 1266-1277) reads graph.scope.named, which the last refresh narrowed, instead of the kept list _loaded_named that cb022eb15a0f (eb5477ccd) added for the stale read, so other files' nodes drop from memory (nothing on disk is lost). Reproduced: load_files of cart and shelf, refresh cart, apply overlays: only cart read. Rare: graph.set_overlays appears 0 times in ~/.cdd/server.log, and session graphs open by names. Fix: read again from _loaded_named; failing example first in stale_graph_spec (cart and shelf both read). Found in the review of cb022eb15a0f, 2026-12-15.
