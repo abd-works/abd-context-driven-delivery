@@ -692,7 +692,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     def parsed_digest(self, relative: str) -> str | None:
         """The digest of the text (``text_digest``, as hex) Clean Engineering's last parse of the code file at relative,
         its path from the source root, was made from, read as a parse reads it, a byte-order mark left out; none for a
-        file no read parsed (``PARSED_TEXTS``). Kept on the nearest folder that holds the file, else the practice's root,
+        file no read parsed, or whose last parse failed or gave a reason against it, and for one deleted or renamed since
+        (``PARSED_TEXTS``). Kept on the nearest folder that holds the file, else the practice's root,
         so it stays through refreshes of other files and is saved with the graph."""
         folder = str(PurePosixPath(relative).parent)
         while folder not in ("", "."):

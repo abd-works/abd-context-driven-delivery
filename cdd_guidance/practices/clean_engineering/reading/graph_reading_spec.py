@@ -21,6 +21,7 @@ from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStor
 from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import WhiteboardCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, UnreadableSource
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
+from harness.graph.file_lines import text_at
 from harness.graph.files_read_spec_support import files_read
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
@@ -1392,3 +1393,54 @@ with description("the text Clean Engineering parsed each code file from"):
             graph = Graph()
             graph.load_files(str(fixture.root), ["clean_engineering"], ["shop"])
             expect(graph.practices.named("clean_engineering").reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(_PARSED_SPEC)))
+
+    # Card aa3627b6db2e: a digest says the file's nodes were read from that text, so a file that does not parse has none,
+    # and the TDD walk reads it whole.
+    with context("of a file edited into a syntax error, then refreshed"):
+        with it("should be none"):
+            fixture = practice_from_files(_PARSED)
+            (fixture.root / "shop/cart_spec.py").write_text(_PARSED_SPEC + "\ndef broken(:\n    pass\n", encoding="utf-8")
+            fixture.practice.reading.graph.refresh([str(fixture.root / "shop/cart_spec.py")])
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(None))
+
+    with context("of a file that never parsed"):
+        with it("should be none"):
+            reading = practice_from_files({**_PARSED, "shop/broken.py": _BROKEN}).practice.reading
+            expect(reading.parsed_digest("shop/broken.py")).to(equal(None))
+
+    with context("of a file deleted, after a refresh of its folder"):
+        with it("should be none"):
+            fixture = practice_from_files(_PARSED)
+            (fixture.root / "shop/cart_spec.py").unlink()
+            fixture.practice.reading.graph.refresh([str(fixture.root / "shop")])
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(None))
+
+    with context("of a file deleted, after a refresh of another file of its folder"):
+        with it("should be none"):
+            fixture = practice_from_files(_PARSED)
+            (fixture.root / "shop/cart_spec.py").unlink()
+            (fixture.root / "shop/cart.py").write_text(_PARSED_CART.replace("return 1", "return 2"), encoding="utf-8")
+            fixture.practice.reading.graph.refresh([str(fixture.root / "shop/cart.py")])
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(None))
+
+    with context("of a file renamed, after a refresh of the file under its new name"):
+        with it("should be none under its old name"):
+            fixture = practice_from_files(_PARSED)
+            (fixture.root / "shop/cart_spec.py").rename(fixture.root / "shop/basket_spec.py")
+            fixture.practice.reading.graph.refresh([str(fixture.root / "shop/basket_spec.py")])
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(None))
+
+    with context("of a file renamed, after a refresh of the whole working copy"):
+        with it("should be none under its old name"):
+            fixture = practice_from_files(_PARSED)
+            (fixture.root / "shop/cart_spec.py").rename(fixture.root / "shop/basket_spec.py")
+            fixture.practice.reading.graph.refresh([str(fixture.root)])
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(None))
+
+    with context("of a test file saved with Windows line endings"):
+        with it("should be the digest of the text the TDD walk reads"):
+            fixture = practice_from_files({"shop/cart.py": _PARSED_CART})
+            spec = fixture.root / "shop/cart_spec.py"
+            spec.write_bytes(_PARSED_SPEC.replace("\n", "\r\n").encode("utf-8"))
+            fixture.practice.reading.graph.refresh([str(spec)])
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(text_at(spec))))

@@ -10,6 +10,7 @@ from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from cdd_guidance.practices.tdd.graph_overlay import TestFileCalls
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Graph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
@@ -90,6 +91,11 @@ with description("the calls of a file walked for a test that is not test code") 
 # is walked whole until Clean Engineering reads the file again.
 _T_SPEC = "from shop.cart import Cart\nfrom shop.shelf import Shelf\n\n\ndef t():\n    Cart().total()\n"
 _CHECK_EDITED = _CHECK_SPEC.replace("Cart().total()", "Shelf().count()")
+_CART_TS = "export class Cart {\n  total(): number {\n    return 1;\n  }\n}\n"
+_SHELF_TS = "export class Shelf {\n  count(): number {\n    return 2;\n  }\n}\n"
+_CHECK_TS = "import { Cart } from '../shop/cart';\nimport { Shelf } from '../shop/shelf';\n\nfunction check() {\n  new Cart().total();\n}\n"
+# The function's closing bracket taken out, and a call written after it.
+_CHECK_TS_UNCLOSED = _CHECK_TS.removesuffix("}\n") + "\nnew Shelf().count();\n"
 
 
 def _called_after_edit(read: str, edited: str) -> list:
@@ -172,6 +178,56 @@ with description("the calls of a test file changed since the graph read it") as 
 
         with it("should find what the body calls now"):
             expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+    # Card aa3627b6db2e: a refresh of a file that no longer parses reads none of its functions, so the walk reads it whole.
+    with context("edited in place into a syntax error, then refreshed"):
+        with before.all:
+            fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, "tests/check_spec.py": _CHECK_SPEC})
+            reading = fixture.practice.reading
+            calls = TestFileCalls()
+            calls.called(reading, {"tests/check_spec.py": _CHECK_SPEC})
+            broken = _CHECK_EDITED + "\n\ndef broken(:\n    pass\n"
+            spec = fixture.root / "tests/check_spec.py"
+            spec.write_text(broken, encoding="utf-8")
+            reading.graph.refresh([str(spec)])
+            self.called = calls.called(reading, {"tests/check_spec.py": broken})
+
+        with it("should find what the body calls now"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+    # A script with a bracket that has no other is read for what its declarations give, so its functions keep nodes
+    # whose lines may run over code outside them now.
+    with context("a script edited so a function's bracket has no other, then refreshed"):
+        with before.all:
+            fixture = practice_from_files({"shop/cart.ts": _CART_TS, "shop/shelf.ts": _SHELF_TS, "tests/check.spec.ts": _CHECK_TS})
+            reading = fixture.practice.reading
+            calls = TestFileCalls()
+            calls.called(reading, {"tests/check.spec.ts": _CHECK_TS})
+            spec = fixture.root / "tests/check.spec.ts"
+            spec.write_text(_CHECK_TS_UNCLOSED, encoding="utf-8")
+            reading.graph.refresh([str(spec)])
+            self.called = calls.called(reading, {"tests/check.spec.ts": _CHECK_TS_UNCLOSED})
+
+        with it("should find what the code after the function calls"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+
+# Card aa3627b6db2e: an editor on Windows saves a test file with its lines ended by a carriage return and a new line, and
+# may put a byte-order mark first; the walk reads the file as the parse did, so its functions are not walked again.
+with description("the calls of a test file saved with Windows line endings and a byte-order mark") as self:
+    with before.all:
+        fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF})
+        spec = fixture.root / "tests/check_spec.py"
+        spec.parent.mkdir(parents=True, exist_ok=True)
+        spec.write_bytes(("﻿" + _MIXED_SPEC).replace("\n", "\r\n").encode("utf-8"))
+        fixture.practice.reading.graph.refresh([str(spec)])
+        self.called = TestFileCalls().called(fixture.practice.reading, {"tests/check_spec.py": text_at(spec)})
+
+    with it("should find what the code outside its functions calls"):
+        expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+    with it("should not walk the code of its functions again"):
+        expect([(member.get_fact("owner"), member.name) for member in self.called]).not_to(contain(("Cart", "total")))
 
 
 # Card 62a0e1cfa506: the first check after a cdd server starts walked the code of every test file again, 1,207 of them

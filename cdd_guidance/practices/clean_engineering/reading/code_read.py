@@ -161,12 +161,20 @@ class CodeRead:
         self._folders.keep_unreadable({file.relative_to(self._root).as_posix(): self._unreadable.get(file) for file in self._decided | set(self._unreadable)})
 
     def _parsed_now(self) -> dict[str, str | None]:
-        """The digest of the text each file this read parsed was parsed from, by its path from the source root, and none
-        for each file it was asked to read that is gone, so what was kept of it goes too."""
-        parsed: dict[str, str | None] = {file.relative_to(self._root).as_posix(): self._parsed_texts[whole_path(file)] for file in self._files if whole_path(file) in self._parsed_texts and whole_path(file) in self._tried}
+        """The digest of the text each file this read parsed cleanly was parsed from, by its path from the source root,
+        and none for each file it read that does not parse, cannot be read or is gone, so what was kept of it goes too: a
+        digest says the file's nodes are of that text, and a file that does not parse has none of it (card aa3627b6db2e)."""
+        parsed: dict[str, str | None] = {file.relative_to(self._root).as_posix(): self._clean_digest(file) for file in self._files if whole_path(file) in self._tried}
         named = self._reading.in_graph.loading.from_root([Path(file) for file in self._reading.graph.scope.named or []])
         parsed.update({relative: None for relative in named if relative not in parsed and not (self._root / relative).is_file()})
         return parsed
+
+    def _clean_digest(self, file: Path) -> str | None:
+        """The digest of the text file was parsed from when it parsed into a module with no reason against it; else none."""
+        resolved = whole_path(file)
+        if self._tried.get(resolved) is None or file in self._unreadable:
+            return None
+        return self._parsed_texts.get(resolved)
 
     def _parse(self) -> None:
         for index, file in enumerate(self._files, start=1):
@@ -1038,14 +1046,18 @@ class CodeFolders:
     def keep_parsed(self, parsed: dict[str, str | None]) -> None:
         """Keep on the folder that holds each file of parsed the digest of the text it was parsed from, by its path from
         the source root, letting go of each file parsed gives none (``PARSED_TEXTS``): the practice's root holds a file in
-        no folder read. A folder keeps what it kept of its other files, so a refresh of one file changes one entry."""
+        no folder read. A folder keeps what it kept of its other files that are still there, so a refresh of one file
+        changes one entry, and a file deleted or renamed since falls away; a read of the whole working copy keeps only
+        what it parsed."""
         changes: dict[int, tuple["Node", dict[str, str | None]]] = {}
         for relative, digest in parsed.items():
             owner = self._nearest(str(PurePosixPath(relative).parent), self._modules)
             holder = self._nodes[owner] if owner in self._nodes else self._in_graph.root
             changes.setdefault(id(holder), (holder, {}))[1][relative] = digest
+        is_whole = self._scope.named is None
         for holder, now in changes.values():
             held = holder.get_fact(PARSED_TEXTS) if holder.has_fact(PARSED_TEXTS) else {}
-            kept = {file: digest for file, digest in {**held, **now}.items() if digest is not None}
+            still_there = {} if is_whole else {file: digest for file, digest in held.items() if file in now or (self._root / file).is_file()}
+            kept = {file: digest for file, digest in {**still_there, **now}.items() if digest is not None}
             if kept != held:
                 holder.set_fact(PARSED_TEXTS, dict(sorted(kept.items())))
