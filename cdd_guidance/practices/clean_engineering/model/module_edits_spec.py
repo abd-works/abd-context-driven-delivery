@@ -218,6 +218,25 @@ with description("a module that cannot be called so"):
         expect([is_as_it_was for _, is_as_it_was in self.refused.values()]).to(equal([True] * 5))
 
 
+# Card 2e5448a073a0: a module at the top of the code hangs under the practice's root, beside the other top modules, so a
+# rename to one of their names is refused as a rename to a sibling's name is.
+with description("a module at the top of the code renamed to the name of another module at the top"):
+    with before.all:
+        project = EditedProject(_SHOP)
+        was = project.texts
+        self.refused = project.refusal("module.rename", file="shop", read_path="shop", name="desk")
+        self.is_as_it_was = project.texts == was
+
+    with after.all:
+        projects_closed()
+
+    with it("is refused, naming the module already there"):
+        expect(self.refused).to(contain("its parent already holds desk"))
+
+    with it("leaves every file as it was"):
+        expect(self.is_as_it_was).to(equal(True))
+
+
 with description("a module renamed, moved and renamed back in one batch"):
     with before.all:
         self.project = EditedProject(_SHOP, is_read=False)

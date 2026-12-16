@@ -214,6 +214,9 @@ with description("a bounded context and an aggregate headed in both the domain m
         with it("should refuse the rename"):
             expect(self.refusal).to(be_a(NodeNotRenamable))
 
+        with it("should name the bounded context already there"):
+            expect(str(self.refusal)).to(contain("its parent already holds shipping"))
+
         with it("should leave both documents as they were"):
             expect((self.shop.text, self.shop.context_map)).to(equal((_WIDER_MODEL, _WIDER_MAP)))
 

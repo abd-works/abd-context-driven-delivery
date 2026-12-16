@@ -2,7 +2,7 @@
 written, naming the node already there, so a file never holds two nodes at one path. The person, 2026-12-16, on two
 increments of one name in the thin slice: "Don't allow it in the first place" (card 967f33d57d1f)."""
 
-from expects import contain, equal, expect
+from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES, MAP_FILE, SCENARIOS_FILE, BoardsProject
@@ -11,14 +11,20 @@ from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
 THIN_SLICE = ".context/thin-slice.md"
 STORY = "show-boards/open-boards/open-any-board"
-# Two increments, and a second scenario of Open Any Board beside Open a board.
+# Stories a scenarios file holds that the story map does not, as 55 stories of this repository's scenarios files are: the
+# graph hangs them under no parent, so each one's path is its name alone.
+UNMAPPED = "\n## Story: Pin Board\n\n#### Scenario: Pin a board\n\n*When* the Person pins the board\n" \
+    "\n## Story: Star Board\n\n#### Scenario: Star a board\n\n*When* the Person stars the board\n"
+# Two increments, a story beside the sub-epic Open Boards, a second scenario of Open Any Board beside Open a board, and two
+# stories the map does not hold.
 SLICED = {
     **FILES,
+    MAP_FILE: f"{FILES[MAP_FILE]}## (S) Person --> List Boards\n",
     THIN_SLICE: (
         "# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Stories in this increment:**\n\n- *Open Any Board*\n\n"
         "### Increment 2: Later\n\n**Stories in this increment:**\n\n"
     ),
-    SCENARIOS_FILE: f"{FILES[SCENARIOS_FILE]}\n#### Scenario: Shut a board\n\n*When* the Person shuts the board\n",
+    SCENARIOS_FILE: f"{FILES[SCENARIOS_FILE]}\n#### Scenario: Shut a board\n\n*When* the Person shuts the board\n{UNMAPPED}",
 }
 
 
@@ -69,6 +75,47 @@ with description("a story map node given a name a node beside it already has") a
         with it("should be refused, naming the scenario already there"):
             expect(self.refused).to(contain("Open Any Board already holds a scenario called Open a board"))
 
+    with context("that is a story renamed to the name of a sub-epic beside it, a node of another kind"):
+        with before.all:
+            self.refused = _refusal(self.project, "story.rename", file=MAP_FILE, read_path="show-boards/list-boards", name="Open Boards")
+
+        with it("should be refused, naming the sub-epic already there"):
+            expect(self.refused).to(contain("already holds show-boards/open-boards"))
+
+    with context("that is a story the story map does not hold, renamed to the name of another such story"):
+        with before.all:
+            self.refused = _refusal(self.project, "story.rename", file=SCENARIOS_FILE, read_path="star-board", name="Pin Board")
+
+        with it("should be refused, naming the story already there"):
+            expect(self.refused).to(contain("already holds pin-board"))
+
     with context("once every such edit is refused"):
         with it("should leave every file as it was"):
             expect(self.project.sources).to(equal(self.before))
+
+
+with description("a story map node given a name only it has at its place"):
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.project = BoardsProject(SLICED)
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        self.made.remove()
+
+    with context("that is its own name"):
+        with before.all:
+            self.refused = _refusal(self.project, "scenario.rename", file=SCENARIOS_FILE, read_path=f"{STORY}/shut-a-board", name="Shut a board")
+
+        with it("should be taken"):
+            expect(self.refused).to(be_empty)
+
+    with context("that differs from its own name only in its letters' case"):
+        with before.all:
+            self.refused = _refusal(self.project, "scenario.rename", file=SCENARIOS_FILE, read_path=f"{STORY}/shut-a-board", name="Shut A Board")
+
+        with it("should be taken"):
+            expect(self.refused).to(be_empty)
+
+        with it("should write the new name in the scenarios file"):
+            expect(self.project.text_of(SCENARIOS_FILE)).to(contain("#### Scenario: Shut A Board\n"))

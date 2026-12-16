@@ -4,7 +4,7 @@ that imports it with another class and reads their fields. Every line of another
 renamed writes the new name, and the knowledge graph holds what a read of the files then gives (card 971e99fb3a85)."""
 
 from mamba import after, before, context, description, it
-from expects import equal, expect
+from expects import contain, equal, expect
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
@@ -215,6 +215,21 @@ def _called(files: dict[str, str], name: str) -> tuple[EditedProject, dict[str, 
     except Exception as refused:
         return project, was, str(refused)
     return project, was, ""
+
+
+# Card 2e5448a073a0: a class renamed to the name of a class beside it in its module, the two then at one path.
+with description("a class renamed to the name of another class of its module"):
+    with before.all:
+        self.project, self.was, self.refused = _called({**_SHOP, "shop/journal.py": "class Journal:\n    lines: int = 0\n"}, "Journal")
+
+    with after.all:
+        projects_closed()
+
+    with it("should be refused, naming the class already there"):
+        expect(self.refused).to(contain("its parent already holds shop/journal"))
+
+    with it("should leave every file as it was"):
+        expect(self.project.texts).to(equal(self.was))
 
 
 with description("a class renamed to a name a file that names it uses for something else"):

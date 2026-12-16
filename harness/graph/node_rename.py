@@ -28,7 +28,10 @@ class NodeRename:
     """*NodeRename* is one node called name, refused when another child of its parent is already at the path that name
     gives it (*NodeNotRenamable*), so no line is written and nothing is logged for it. The same name under another parent
     is another path, and a node its place names, such as a step, keeps its path through a rename, so neither is refused.
-    A node no parent holds has no siblings to share a name with."""
+    A practice hangs its top nodes, such as a top bounded context, UX map or module, under its root, so they are the
+    root's children and checked among themselves; a node no parent holds has no siblings to share a name with. A story
+    a scenarios file holds and the story map does not, whose path is its name alone, is a part of a shown model, found
+    by the path the name gives it (card 2e5448a073a0)."""
 
     def __init__(self, node: PersistentNode, name: str) -> None:
         self._renamed = node
