@@ -1,0 +1,3 @@
+# default_formats in config.json sets no session's formats
+
+From card e51be83fe8df (Ledger, d1fbfff30): a project's config.json default_formats is read by no CDD code, so a project whose story tests are TypeScript (pml-web) got python chosen for Stories scenarios and acceptance_tests, and node tools silently skipped its .ts story tests until d1fbfff30 made them say so. Either a new session takes its chosen formats from default_formats, or the key is removed from config.json and its template. Also: step.rename writes step text with its markup (**User**) into .ts story tests whose words are written without it; asked pml-web whether that is unwanted.
