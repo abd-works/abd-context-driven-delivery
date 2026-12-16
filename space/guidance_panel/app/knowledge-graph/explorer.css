@@ -671,3 +671,5 @@ ul.tree ul {
   .work-progress.is-working::after { animation: none; }
 }
 
+/* The violations of a node and every node under it, added up, after its name. */
+.tree-violation-total { margin-left: var(--space-2xs); padding: 0 var(--space-2xs); border-radius: var(--radius-pill); background: var(--error); color: #fff; font-size: var(--text-xs); font-weight: 600; line-height: 1.4; }

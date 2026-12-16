@@ -89,6 +89,17 @@ function aroundOf(entries: ExplorerEntryData[], entry: ExplorerEntryData, parent
 const DROP_LOOKS: Record<NodeDrop, string> = { before: 'is-drop-before', after: 'is-drop-after', inside: 'is-drop-over' };
 
 // One entry of the tree: its node's row, then, opened, the entries below it and a row for the rules its node runs.
+// The violations of the node and of every node under it, added up (ExplorerEntry.violation_total), so a broken story
+// shows on its epic while the epic is closed; nothing while none is broken.
+function ViolationTotal({ entry }: { entry: ExplorerEntryData }) {
+  if (!entry.violation_total) return null;
+  return (
+    <span className="tree-violation-total" data-testid="tree-violation-total" title={`${entry.violation_total} violations in ${labelOf(entry)} and the nodes under it`}>
+      {entry.violation_total}
+    </span>
+  );
+}
+
 function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: ExplorerEntryData; around?: NodeAround }) {
   const { trees, opened, selectedIds, rulesShownOf, onSelect, onOpenBranch, editing } = row;
   const key = entry.node.node_id || entry.node.name;
@@ -124,6 +135,7 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
         >
           <KindMark label={shown.type_label} />
           <span className="node-name">{labelOf(entry)}</span>
+          <ViolationTotal entry={entry} />
         </button>
         <NodeGraphView node={shown} editing={editing} creations={entry.creations} />
       </div>
