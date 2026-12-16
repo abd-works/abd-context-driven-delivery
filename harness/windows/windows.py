@@ -3,10 +3,10 @@
 Each UI, the File Explorer, the Content Viewer, the Knowledge Graph app and a practice explorer, runs on its own page,
 often on its own server and port, so the browser gives them no channel of their own. Each joins its project's *Windows*
 on the cdd server, says what a person selected or filtered in it (``publish``), and asks what it should follow since it
-last asked (``since``). Which window follows which is decided here, never by a page: while synchronization is on, a
-window follows the selections of the parent window a person chose to drive the others, or of every other window when
-none is chosen; and every window follows every filter, since a filter is global across the windows. While it is off,
-each window works on its own.
+last asked (``since``). Which window follows which is decided here, never by a page: each window is synchronized as
+the parent, which drives the others, as a child, which follows the parent's selections, or is off, neither driving nor
+following (the person, 2026-12-16: "synch is parent, child or off thats it"). Every window that is not off follows
+every filter of another that is not off, since a filter is global across the windows.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from harness.mcp.mcp_annotations import mcp
 # A window that has not asked for two minutes is closed, such as a tab a person shut without its leave reaching the
 # hub; a browser slows the timers of a tab out of view to about one a minute, so a shorter wait would drop a window
 # a person only looked away from: it drops from the list, and a parent
-# that closed drives nothing, so the others follow each other again.
+# that closed drives nothing, so its children follow nobody until a person makes a window the parent.
 WINDOW_CLOSED_AFTER_SECONDS = 120.0
 # How many messages a project keeps for windows that ask late; a window further behind starts from the newest.
 KEPT_MESSAGES = 500
@@ -32,6 +32,12 @@ KEPT_MESSAGES = 500
 SELECTION = "selection"
 FILTER = "filter"
 TOPICS = (SELECTION, FILTER)
+# How a window is synchronized with the others. One window at most is the parent: the first to join, or the one a person
+# chose since; every other window joins as a child.
+PARENT = "parent"
+CHILD = "child"
+OFF = "off"
+SYNCS = (PARENT, CHILD, OFF)
 
 
 class UnknownTopicError(ValueError):
@@ -42,8 +48,16 @@ class UnknownTopicError(ValueError):
         self.topic = topic
 
 
+class UnknownSyncError(ValueError):
+    """A window was given a sync other than parent, child or off, which names it and the syncs there are."""
+
+    def __init__(self, sync: str) -> None:
+        super().__init__(f"No window is synchronized as {sync}: a window is {', '.join(SYNCS)}")
+        self.sync = sync
+
+
 class WindowNotOpenError(LookupError):
-    """A parent was chosen that is not an open window, which names it and the windows open."""
+    """A sync was chosen for a window that is not open, which names it and the windows open."""
 
     def __init__(self, window: str, open_windows: list[str]) -> None:
         super().__init__(f"No open window is called {window}: the windows open are {', '.join(open_windows) or 'none'}")
@@ -51,12 +65,14 @@ class WindowNotOpenError(LookupError):
 
 
 class OpenWindow:
-    """One window a person has open: its id, the kind of UI it is, what its title says, and when it last asked."""
+    """One window a person has open: its id, the kind of UI it is, what its title says, how it is synchronized, and when
+    it last asked."""
 
-    def __init__(self, window: str, kind: str, title: str, seen: float) -> None:
+    def __init__(self, window: str, kind: str, title: str, sync: str, seen: float) -> None:
         self._window = window
         self._kind = kind
         self._title = title
+        self.sync = sync
         self.seen = seen
 
     @property
@@ -74,6 +90,16 @@ class OpenWindow:
     @data_field
     def title(self) -> str:
         return self._title
+
+    @property
+    @data_field
+    def sync(self) -> str:
+        """parent, which drives the others; child, which follows the parent; or off, neither driving nor following."""
+        return self._sync
+
+    @sync.setter
+    def sync(self, sync: str) -> None:
+        self._sync = sync
 
 
 class WindowMessage:
@@ -115,8 +141,8 @@ class WindowMessage:
 @language_adapter(language="typescript")
 @agent_toolset
 class Windows:
-    """The open windows of one project, whether they are synchronized, the parent window that drives the others, and
-    what each said a person did, numbered, for every other window to follow."""
+    """The open windows of one project, each the parent that drives the others, a child that follows it, or off, and
+    what each said a person did, numbered, for the windows that follow it."""
 
     def __init__(self, clock=time.monotonic) -> None:
         self._clock = clock
@@ -124,26 +150,12 @@ class Windows:
         self._windows: dict[str, OpenWindow] = {}
         self._messages: list[WindowMessage] = []
         self._version = 0
-        self._is_on = True
-        self._parent = ""
 
     @classmethod
     @tool_subject
     def load(cls, project: Path | str, call: ToolCall | None = None) -> Windows:
         """The windows of project, the one hub the cdd server keeps for it while it runs."""
         return OPEN_WINDOWS.of(project)
-
-    @property
-    @data_field
-    def is_on(self) -> bool:
-        """Whether the windows follow each other; on until a person turns it off."""
-        return self._is_on
-
-    @property
-    @data_field
-    def parent(self) -> str:
-        """The window a person chose to drive the others' selection; empty while every window drives the others."""
-        return self._parent if self._parent in self._open() else ""
 
     @property
     @data_field
@@ -162,9 +174,14 @@ class Windows:
     @noSessionLog
     def join(self, window: str, kind: str, title: str) -> Windows:
         """Open window, a UI of kind (file-explorer, content-viewer, knowledge-graph or practice-explorer) titled title,
-        among the project's windows, or say it is still open. Answers the windows as they are now."""
+        among the project's windows, or say it is still open, keeping its sync. A window that opens while no window is
+        the parent opens as the parent, so one window drives the others from the start; any other opens as a child.
+        Answers the windows as they are now."""
         with self._lock:
-            self._windows[window] = OpenWindow(window, kind, title, self._clock())
+            opened = self._open()
+            kept = opened.get(window)
+            sync = kept.sync if kept else (CHILD if self._parent_window() else PARENT)
+            opened[window] = OpenWindow(window, kind, title, sync, self._clock())
             return self
 
     @mcp
@@ -174,27 +191,6 @@ class Windows:
         """Close window: it drops from the list, and a parent that closed drives nothing."""
         with self._lock:
             self._windows.pop(window, None)
-            return self
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def turn(self, is_on: bool) -> Windows:
-        """Turn synchronization on or off for every window of the project."""
-        with self._lock:
-            self._is_on = is_on
-            return self
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def choose_parent(self, window: str) -> Windows:
-        """Choose window to drive the others' selection; an empty window drives none, so every window drives the
-        others. A window that is not open is refused."""
-        with self._lock:
-            if window and window not in self._open():
-                raise WindowNotOpenError(window, list(self._open()))
-            self._parent = window
             return self
 
     @mcp
@@ -217,24 +213,45 @@ class Windows:
     @agent_tool
     @noSessionLog
     def since(self, window: str, version: int) -> list[WindowMessage]:
-        """What window follows of what the other windows said after version: nothing while synchronization is off;
-        a selection only from the parent while one drives, and never by the parent itself; every filter from any other
-        window. Asking keeps window open."""
+        """What window follows of what the other windows said after version: nothing while it is off; a child, each
+        selection of the parent; and a window that is not off, every filter of another that is not off. Asking keeps
+        window open."""
         with self._lock:
             asking = self._windows.get(window)
-            if asking is not None:
-                asking.seen = self._clock()
-            if not self._is_on:
+            if asking is None or asking.sync == OFF:
                 return []
-            return [message for message in self._messages if message.version > version and self._follows(window, message)]
+            asking.seen = self._clock()
+            return [message for message in self._messages if message.version > version and self._follows(asking, message)]
 
-    def _follows(self, window: str, message: WindowMessage) -> bool:
-        if message.window == window:
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def choose_sync(self, window: str, sync: str) -> Windows:
+        """Synchronize window as parent, child or off. A window made the parent drives the others, and the window that
+        was the parent becomes a child of it. A window that is not open, and a sync that is none of the three, are
+        refused."""
+        if sync not in SYNCS:
+            raise UnknownSyncError(sync)
+        with self._lock:
+            chosen = self._open().get(window)
+            if chosen is None:
+                raise WindowNotOpenError(window, list(self._open()))
+            former = self._parent_window()
+            if sync == PARENT and former is not None:
+                former.sync = CHILD
+            chosen.sync = sync
+            return self
+
+    def _follows(self, asking: OpenWindow, message: WindowMessage) -> bool:
+        sender = self._windows.get(message.window)
+        if sender is None or sender is asking or sender.sync == OFF:
             return False
         if message.topic != SELECTION:
             return True
-        parent = self.parent
-        return not parent or (message.window == parent and window != parent)
+        return sender.sync == PARENT and asking.sync == CHILD
+
+    def _parent_window(self) -> OpenWindow | None:
+        return next((each for each in self._open().values() if each.sync == PARENT), None)
 
     def _open(self) -> dict[str, OpenWindow]:
         """The windows that asked lately; the others closed and are forgotten."""
