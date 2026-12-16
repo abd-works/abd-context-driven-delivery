@@ -550,3 +550,40 @@ describe('the guidance page whose Knowledge Graph stops drawing', () => {
     expect([within(pane).getByText('the tree has no root').tagName, within(panel()).getByText('abd-cdd').textContent]).toEqual(['PRE', 'abd-cdd']);
   });
 });
+
+// Only the File Explorer takes several formats at once; while another pane is the parent, a format is chosen alone
+// (the person, 2026-12-07, "toggle formats (only multiple allowed for file explorer)").
+describe('the guidance panel choosing formats', () => {
+  const formatPresses = () => server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body);
+  const pressCode = async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByTitle(/^code:/));
+    await waitFor(() => expect(formatPresses()).toHaveLength(1));
+  };
+
+  beforeEach(() => {
+    for (const each of Object.values(server.selections)) {
+      each.formats = [
+        { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true },
+        { label: 'code', offered: 1, formats: ['python'], is_chosen: false },
+      ];
+    }
+  });
+
+  it('should choose a format beside the others while no pane is the parent', async () => {
+    await pressCode();
+    expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: false }]);
+  });
+
+  it('should choose a format beside the others while the File Explorer is the parent', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'file-explorer' }));
+    await pressCode();
+    expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: false }]);
+  });
+
+  it('should choose a format alone while the Knowledge Graph app is the parent', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
+    await pressCode();
+    expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]);
+  });
+});

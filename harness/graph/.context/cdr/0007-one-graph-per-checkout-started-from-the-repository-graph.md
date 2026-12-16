@@ -1,9 +1,11 @@
 # One graph per checkout, started from the repository's saved graph; a session is a filter of it, by three areas
 
 **Status: decided by the person on 2026-12-14 (issue #224, card d1966d5d81a2); §1 changed on 2026-12-15 (card
-23b4b00b0916).** Built: a new checkout's first check starts from what the main clone's main session's checks found
-(`WholeCheck.starts_from_findings_of`). Still to build: the session's three areas in place of its roots, set when it opens
-and confirmed with the person.
+23b4b00b0916) and again on 2026-12-16 (card 11adf1e4b698), which reverses the 2026-12-15 changes: see "One graph,
+opened from its json" below.** Built: one graph per checkout, saved in `<checkout>/.sessions/main/graph.json` and opened
+from it by every session working on the whole checkout; the session's three areas narrow what it sees. Still to build: a
+session working in a folder of its own (`workpath`) as a filter on the checkout's graph, and any limit on the rules that
+compare files.
 
 ## The problem
 
@@ -52,6 +54,39 @@ kept nothing copies the main clone's main session's `found.jsonl` (`SessionGraph
 them unread, so its first check of the repository reads only the files that differ. A file that differs from the main
 clone's in its line endings alone is read again: `FileKey.moved_to` counted those as the same, for the 1,600 files of this
 repository git wrote with other endings in a new worktree, and nothing does now.
+
+**One graph, opened from its json, 2026-12-16 (card 11adf1e4b698).** The person, 2026-12-16: "the algorithm is ALWAYS
+the same: you load a json if it exists; you compare the tree to the files required for the hierarchy; if files are
+newer reload the hierarchy, if not use the json. A session with named folders / files is now a filter on the repo graph;
+we don't create session specific graphs anymore." And: no `graph: true` option and no name-based fallback; validate
+always loads the graph. This reverses both changes of 2026-12-15 above:
+
+- **One graph per checkout, one file.** Every session working on the whole checkout saves its graph in the checkout's
+  `.sessions/main/graph.json` (`Graph.saved_in`, set by `SessionGraph._saved_in`), the folder the places drawings were
+  drawn at already share (*DrawnPlaces*), so each opens from the graph any of them saved. A session's change log and
+  its drawings last drawn stay in its own work folder. A session working in a folder of its own (`workpath`) still has
+  its graph rooted at that folder and saved in its work folder: making it a filter on the checkout's graph is still to
+  build. Two sessions of one checkout each still hold the graph in memory; the last to save wins, and the manifest
+  makes either save current when it is opened.
+- **Opened the same way every time** (`GraphReads.open_names`): when the saved graph holds the practices chosen, on the
+  same roots, with the same overlays, and keeps a manifest of the same graph key, it is held as saved; the files that
+  hold the hierarchy (`PracticeReading.files_of_names`: the story map and thin slices, each module card, the domain
+  documents and bounded-context maps, the UX maps) changed, added or gone since are read again, and the nodes of every
+  other file changed since are forgotten and kept out of the manifest, so that file is read when a node of it is opened
+  or a check names it. With no usable saved graph, the hierarchy files alone are read. A graph opened this way saves
+  what it read, with the manifest of those files alone, so the next open reads nothing unchanged.
+- **The checks run on that graph.** *WholeCheck* keeps no graph of its own and no `found.jsonl`: it reads into the one
+  graph the files under its paths that no rule has judged as they are now, with what they use and what uses them, and
+  runs the rules there. What the rules found stays on the nodes and is saved in `graph.json`; a graph opened from its
+  saved file marks each node whose rules ran, by the rules made as they are now, so a restart shows what the last check
+  found and reads no file again. *KeptFindings*, `found.jsonl` and `WholeCheck.starts_from_findings_of` are deleted: a
+  new ticket worktree starts from no other checkout's findings, and its first check reads the files it checks.
+- **Validate has one route.** `validate.validate` takes no `graph` parameter: it checks the checkout's graph at the
+  paths it names, or at the folders its fidelities have written, narrowed to the session's areas. A rule that compares
+  files (scope `all`) runs over what the graph holds: the files read for this check, with what they use and what uses
+  them, and the nodes held as saved. It does not see a file the graph has not read, and the report counts those files
+  (`files_left_said`). Nothing yet reads the rest of the working copy for those rules, under the panel's Cross-file
+  switch or at hardening.
 
 ### 2. A session is a filter of the graph, by three areas, in place of its roots
 

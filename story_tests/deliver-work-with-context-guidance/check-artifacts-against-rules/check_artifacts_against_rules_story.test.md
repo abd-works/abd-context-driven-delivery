@@ -64,22 +64,14 @@ Observed.
 *Then* the call is refused, saying there is no rule ++no-such-rule++
   *And* the refusal lists ++verb-noun-format++ among the rules there are
 
-#### Scenario: Check the session's graph built from the written output
+#### Scenario: Check the checkout's graph at the written output
 
 Observed.
 
 *Given* ++src/orders/order.ts++ holds class Order, whose place operation takes five parameters
-  *And* the session has no saved graph
-*When* Claude Code validates clean-engineering-code with graph true and no paths
+  *And* the checkout has no saved graph
+*When* Claude Code validates clean-engineering-code with no paths
 *Then* the report holds the limit-operation-parameters violation in ++src/orders/order.ts++
-
-#### Scenario: Refuse a graph file that is not there
-
-Observed.
-
-*Given* ++no/such/graph.json++ is not in the project
-*When* Claude Code validates clean-engineering-code with graph ++no/such/graph.json++
-*Then* the call is refused, naming ++no/such/graph.json++ as not there, read from the project's root
 
 #### Scenario: Name a path the graph read no node from
 

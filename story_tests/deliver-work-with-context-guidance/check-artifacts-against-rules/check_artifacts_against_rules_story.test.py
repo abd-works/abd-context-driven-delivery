@@ -34,21 +34,14 @@ with story("Validate Artifact Against Rules"):
             pass
         with and_('the refusal lists verb-noun-format among the rules there are'):
             pass
-    with scenario("Check the session's graph built from the written output"):
+    with scenario("Check the checkout's graph at the written output"):
         with given('src/orders/order.ts holds class Order, whose place operation takes five parameters'):
             pass
-        with and_('the session has no saved graph'):
+        with and_("the checkout has no saved graph"):
             pass
-        with when('Claude Code validates clean-engineering-code with graph true and no paths'):
+        with when("Claude Code validates clean-engineering-code with no paths"):
             pass
-        with then('the report holds the limit-operation-parameters violation in src/orders/order.ts'):
-            pass
-    with scenario("Refuse a graph file that is not there"):
-        with given('no/such/graph.json is not in the project'):
-            pass
-        with when('Claude Code validates clean-engineering-code with graph no/such/graph.json'):
-            pass
-        with then("the call is refused, naming no/such/graph.json as not there, read from the project's root"):
+        with then("the report holds the limit-operation-parameters violation in src/orders/order.ts"):
             pass
     with scenario("Refuse an empty path as it refuses a missing one"):
         with given('.context/story-map.md holds the story map'):

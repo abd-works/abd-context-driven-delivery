@@ -1373,6 +1373,13 @@ describe('the Knowledge Graph with a branch open', () => {
     rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} rulesShown />);
     expect(await screen.findByText('AccountCredentials')).toBeTruthy();
   });
+
+  it('should keep the branch open when the guidance panel changes the formats shown', async () => {
+    const { rerender } = await openAccount();
+    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} nodeFilter={JSON.stringify({ formats: ['code'] })} />);
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_trees').at(-1)?.body.node_filter).toEqual({ formats: ['code'] }));
+    expect(await screen.findByText('AccountCredentials')).toBeTruthy();
+  });
 });
 
 describe('the Knowledge Graph narrowed by the guidance panel', () => {

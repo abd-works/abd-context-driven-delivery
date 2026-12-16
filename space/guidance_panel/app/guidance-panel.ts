@@ -127,9 +127,18 @@ export class GuidancePanel {
     this.changed();
   }
 
+  // A format group is chosen alone, in place of the others, while a pane other than the File Explorer is the parent:
+  // only the File Explorer takes several formats at once (the person, 2026-12-07).
   async toggleGuidance(part: SelectionPart, name: string): Promise<void> {
     const generation = this.generation;
-    await this.attempt(`Changing the ${part} ${name}`, async () => this.accept(await this.sessionClient().toggleGuidance(part, name), generation));
+    const pressed = () => (part === 'format' ? this.sessionClient().toggleGuidance(part, name, this.choosesOneFormat) : this.sessionClient().toggleGuidance(part, name));
+    await this.attempt(`Changing the ${part} ${name}`, async () => this.accept(await pressed(), generation));
+  }
+
+  // Whether a format pressed is chosen alone: while a pane other than the File Explorer is the parent.
+  private get choosesOneFormat(): boolean {
+    const parent = this.shownPanes?.find((pane) => pane.is_parent);
+    return parent !== undefined && parent.kind !== 'file-explorer';
   }
 
   // Turns the pane of kind on or off, for every checkout of the repository.
