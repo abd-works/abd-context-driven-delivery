@@ -67,7 +67,7 @@ export function ServerHealthIconsView(elements: ElementTable, band: Band) {
 function AppLineView({ Text }: ElementTable, opening: AppOpeningJson) {
   const line = appLineOf(opening)
   if (!line) return null
-  return <Text color={opening.state === 'failed' ? BRAND.error : BRAND.text}>{line}</Text>
+  return <Text color={opening.state === 'failed' ? BRAND.error : opening.leftRunning ? BRAND.warning : BRAND.text}>{line}</Text>
 }
 
 function DetailsView({ Box, Text }: ElementTable, health: ServerHealthJson, install: InstallJson) {

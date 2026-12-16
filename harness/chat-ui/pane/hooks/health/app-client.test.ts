@@ -100,3 +100,29 @@ test('an app.open still running is asked again until it answers', async ($, on) 
 
   expect(chat.opens()).toBe(3)
 })
+
+// Seed: the Story UI as app.open answers it when it left a server on the app's port whose folder it could not read, which
+// may serve code from before the last install (review of card 2cd172f04c16).
+const LEFT_RUNNING = 'port 8778 is held by process 7777, which was left running because the folder it works in cannot be read, so it may serve code from before the last install: stop process 7777 and open the app again to start the current code'
+const STORY_UI_LEFT_REPLY = { content: [{ type: 'text', text: JSON.stringify({ ...STORY_UI, left_running: LEFT_RUNNING }) }], isError: false }
+
+/** Whether the band, drawn again once the Story UI was pressed, shows text. */
+async function shownOncePressed($: Engine, text: RegExp): Promise<boolean> {
+  await pressStoryUi($)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const shown = Boolean(await ui.find({ type: 'Text', text }))
+  await ui.unmount()
+  return shown
+}
+
+test('an app opened while app.open left an old server on its port says so beside the app', async ($, on) => {
+  chatWith(on, () => STORY_UI_LEFT_REPLY)
+
+  expect(await shownOncePressed($, /held by process 7777/)).toBe(true)
+})
+
+test('an app opened with no old server left on its port says nothing of one', async ($, on) => {
+  chatWith(on, () => STORY_UI_REPLY)
+
+  expect(await shownOncePressed($, /held by process/)).toBe(false)
+})

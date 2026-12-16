@@ -74,10 +74,12 @@ export function partsOf(health: ServerHealthJson, opening: AppOpeningJson): Part
   ]
 }
 
-// Opening the Story UI., or what failed and how to fix it, once a person pressed an app; nothing otherwise.
-export function appLineOf({ label, state, error }: AppOpeningJson): string {
+// Opening the Story UI., or what failed and how to fix it, once a person pressed an app; once it opened, that it may be
+// out of date when app.open left an old server on its port whose folder it could not read (leftRunning); nothing otherwise.
+export function appLineOf({ label, state, error, leftRunning }: AppOpeningJson): string {
   if (state === 'opening') return `Opening the ${label}.`
-  return state === 'failed' ? error ?? `The ${label} did not open.` : ''
+  if (state === 'failed') return error ?? `The ${label} did not open.`
+  return leftRunning ? `The ${label} may be out of date: ${leftRunning}.` : ''
 }
 
 // How much of a commit the health names: enough to find it in git log.

@@ -37,7 +37,9 @@ export type ToMainJson = { isAsking: boolean; state: InstallJson['state']; error
 // The app a person last pressed in the status row: opening while App.open readies it, failed with what failed and how to
 // fix it, idle once it opened in the side panel.
 // url: where the app answers once it is ready, drawn as a link; null until then.
-export type AppOpeningJson = { label: string; state: 'idle' | 'opening' | 'failed'; error: string | null; url?: string | null }
+// leftRunning is what app.open said it left on the app's port without knowing whether it is the app's server: its port
+// and process, which may serve code from before the last install; none when it left nothing so.
+export type AppOpeningJson = { label: string; state: 'idle' | 'opening' | 'failed'; error: string | null; url?: string | null; leftRunning?: string | null }
 
 // What the chat bar keeps between draws: board.overview's answer, and the server's own text when the last call failed.
 // problem is why the last board read failed, cleared by the next read that works. askedToReconnectAt when the bar last sent

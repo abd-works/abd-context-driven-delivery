@@ -22,13 +22,18 @@ const appOpening = atom({ plugin: 'cdd-board', key: 'appOpening' } as const, { l
 
 export class AppNotOpened extends Error {}
 
+// The app as app.open answers it. left_running is a field of App's data (harness/apps/app.py App.left_running); the
+// generated AppData carries it from the next install that writes the language adapters again, and this type then adds
+// nothing.
+type OpenedApp = AppData & { left_running?: string | null }
+
 export function currentAppOpening($: EngineInterface) {
   return read($, appOpening)
 }
 
 // The app labelled label, ready: installed, running, and answering at its url; its server started by this chat when
 // nothing answered.
-export async function openApp($: EngineInterface, label: string): Promise<AppData> {
+export async function openApp($: EngineInterface, label: string): Promise<OpenedApp> {
   const app = await installedApp($, label)
   if (app.status === 'running') return app
   const server = startServer($, app.server)
@@ -43,10 +48,10 @@ export async function openApp($: EngineInterface, label: string): Promise<AppDat
 // finish.
 const STILL_RUNNING_CALLS = 90
 
-async function installedApp($: EngineInterface, label: string): Promise<AppData> {
+async function installedApp($: EngineInterface, label: string): Promise<OpenedApp> {
   for (let call = 0; call < STILL_RUNNING_CALLS; call += 1) {
     const text = await openedText($, label)
-    if (text !== null) return JSON.parse(text) as AppData
+    if (text !== null) return JSON.parse(text) as OpenedApp
   }
   throw new AppNotOpened(`The ${label} is still installing after fifteen minutes; press it again to wait for that install.`)
 }
@@ -127,9 +132,13 @@ export async function openAppBesideChat($: EngineInterface, label: string, pageU
   await update($, appOpening, () => ({ label, state: 'opening', error: null, url: null }))
   let url: string | null = null
   try {
-    url = await pageUrlOf((await openApp($, label)).url)
+    const app = await openApp($, label)
+    // A server app.open left on the port without knowing whose it is may serve code from before the last install, so
+    // the panel says so beside the app while that server is the one answering.
+    const leftRunning = app.status === 'running' ? app.left_running ?? null : null
+    url = await pageUrlOf(app.url)
     await openInSidePanel($, url)
-    await update($, appOpening, () => ({ label, state: 'idle', error: null, url }))
+    await update($, appOpening, () => ({ label, state: 'idle', error: null, url, leftRunning }))
   } catch (failure) {
     await update($, appOpening, () => ({ label, state: 'failed', error: reasonOf(failure), url }))
     await shownAsFailure($, `The ${label} did not open`, `Pressing the ${label} on the health panel, calling ${OPEN_TOOL}${url ? ` and opening ${url} in Claude's Browser pane` : ''}`)(failure)
