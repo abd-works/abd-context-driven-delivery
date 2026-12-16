@@ -127,7 +127,7 @@ def _whole_working_copy() -> tuple[BookshopProject, Graph]:
     """The Bookshop project, and a graph that loaded its whole working copy with every practice rooted at the project."""
     project = BookshopProject((".context/story-map.md",), ("stories",))
     graph = Graph()
-    graph.load_working_copy(str(project.root), {key: "." for key in PRACTICES}, database=SPEC_FOLDERS.made(prefix="bookshop-graph-"), force=True)
+    graph.load_files(str(project.root), list(PRACTICES), ["."])
     return project, graph
 
 

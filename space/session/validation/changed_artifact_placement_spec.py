@@ -36,7 +36,7 @@ with description("a BDD spec checked after an edit gives its examples bodies") a
         for stage in ("discovery", "specification", "implementation"):
             if stage not in [chosen.name for chosen in self.session.guidance.stages if chosen.is_selected]:
                 self.session.toggle_guidance("stage", stage)
-        self.session.graph.load_working_copy(str(work), {"bdd": str(work)}, force=True)
+        self.session.graph.load_files(str(work), ["bdd"], ["."])
         self.before_edit = self.session.check_changed_artifact("work/basket/basket_spec.py").checked
         spec.write_text(_BODIES, encoding="utf-8")
         # Every file a practice is written in is worked out from every node it holds, about half a second a check on

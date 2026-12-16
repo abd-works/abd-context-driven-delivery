@@ -274,9 +274,14 @@ class SliceLinkRead:
 
     def _deleted_story_file(self, child: str) -> str:
         """The story file the step child names, when Stories is read, the graph holds no node read from it, and it is
-        under no folder Stories may be named from (*PracticeReading.folders_named_from*); empty otherwise."""
+        under no folder Stories may be named from (*PracticeReading.folders_named_from*), nor, named from the folder the
+        project's config names for Stories as the slice keeps it (*LinkForm*), as this graph names it; empty otherwise."""
         address = StepId.parse(child)
-        if address is None or self.tree is None or self.tree.holds_file(address.file) or self.tree.stories.is_there(address.file):
+        if address is None or self.tree is None:
+            return ""
+        held = StepId.parse(LinkForm(self.graph).held(child))
+        files = dict.fromkeys([address.file, *([held.file] if held is not None else [])])
+        if any(self.tree.holds_file(file) or self.tree.stories.is_there(file) for file in files):
             return ""
         return address.file
 

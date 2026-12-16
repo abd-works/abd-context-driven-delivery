@@ -27,7 +27,7 @@ with description("a comment on the whiteboard of a model document, in a session 
         board_file.write_text(Whiteboard.published_to('{"elements": {}}', _BOARD), encoding="utf-8")
         action = Render().for_call(ToolCall({}, self.project.root))
         root = str(self.project.root)
-        action.session.graph.load_working_copy(root, {"clean_engineering": root}, force=True)
+        action.session.graph.load_files(root, ["clean_engineering"], ["."])
         self.answer = action.instruction("answer_board_comment").expand({"board": _BOARD}).instructions
 
     with after.all:

@@ -2604,7 +2604,7 @@ class Graph(GraphExplorer):
     (``practice.reading.in_graph.nodes("Story")``); the graph aggregates those parts. A session gives its graph the session's own
     practices, the same objects its actions work with; a graph no session holds makes a set of its own from the
     catalogue; a model object made apart from any graph joins one when a graph adopts it. The graph changes only when a
-    call asks: ``load_working_copy`` and ``load_files`` read a folder or files, and ``refresh`` reads again exactly the
+    call asks: ``load_json`` opens it by names on a folder, ``load_files`` reads the files a call names, and ``refresh`` reads again exactly the
     files an action wrote. Each of its jobs is a part it makes once and keeps: its practices, the scope of the read it
     last made (``scope``, a *LoadScope* each read makes for itself), its build (``build``), the schema edges between its
     model objects (``schema_edges``), and its reads (``reads``). Its MCP operations are the one entry: its own loads and
@@ -3293,34 +3293,6 @@ class Graph(GraphExplorer):
     @long_call
     @mcp
     @agent_tool
-    def load_working_copy(
-        self,
-        folder: str,
-        practices: dict[str, str],
-        database: str | None = None,
-        overlays: list[str] | None = None,
-        force: bool = False,
-        call: ToolCall | None = None,
-    ) -> GraphLoaded:
-        """Open each practice on its source root and build the explorer tree.
-
-        A saved graph in the folder's ``.context`` is used when it already holds
-        every requested practice (extra cached practices are fine), each on the
-        same source root, with the same overlays. Nothing watches the files: a
-        file changed since is read again only by ``refresh`` with that file, or
-        by a forced load, which always rebuilds. Every rebuild merges into the
-        serialized graph so other practices already cached stay put.
-        """
-        # Taken as every load takes them, waiting for the rest of a whole read under way before choosing anything.
-        with self.reads.taken():
-            self.scope = LoadScope(whole_path(database or folder))
-            self.practices.choose({self.practices.named(key): whole_path(Path(folder) / root) for key, root in practices.items()})
-            self.overlays = list(overlays or [])
-            return self.reads.load(force)
-
-    @long_call
-    @mcp
-    @agent_tool
     def load_practice_roots(self, call: ToolCall | None = None) -> GraphLoaded:
         """Read each practice this graph's views show from the files under the folders its session names for it (its
         session roots: the practice's folder and every folder added to one of its fidelities), with the overlays the graph
@@ -3358,19 +3330,21 @@ class Graph(GraphExplorer):
             return self.reads.edited_files()
 
     def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
-        """Make the graph hold the whole working copy as it is now before it is read: every practice it holds read
-        from its folder, only the files changed, added, or removed since it was read read again, in one refresh that
-        saves it; or the whole graph read again when what it was read from cannot be trusted, answering why."""
+        """Make a graph opened by names hold the working copy as it is now before it is read (``GraphReads.current``):
+        the files it read that changed since read again, or opened by names again when what it was read from cannot be
+        trusted, answering why. A graph that read only the files a call named reads nothing."""
         return self.reads.current()
 
     def load_json(self, folder: str | Path, call: ToolCall | None = None, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
-        """Hold the graph saved in its JSON file for folder, as ``save_json`` wrote it, and read again only the files
-        changed, added, or removed since it was written; a graph open on folder already is only made current. The whole
-        working copy is read instead, answering why, when the file is missing, cannot be read, is in another shape, or
-        was read from other practices, roots, or overlays. The file is held as saved, with its rule results, whatever
-        code saved it, so a cdd server restarted for any reason, a repin onto other code included, answers in seconds.
-        With practices named, only the files they read are checked and read again (``GraphReads.current``); with files
-        named too, only those, the files of the nodes a view shows."""
+        """Open the graph on folder the one way a graph is read (the person, 2026-12-16), unless it is open on folder
+        already, then make it current: hold the graph saved in its JSON file, as ``save_json`` wrote it, when there is one
+        it can use, read again the files holding the hierarchy (the story map, the bounded context map ...) that are
+        newer, and forget the nodes of every other file changed since, which is read once a node of it is opened. With no
+        saved graph it can use, as when the file is missing, cannot be read, is in another shape, or was read from other
+        practices, roots, or overlays, it reads the files holding the hierarchy alone. The file is held as saved, with
+        its rule results, whatever code saved it, so a cdd server restarted for any reason answers in seconds. With
+        practices named, only the files they read are checked and read again (``GraphReads.current``); with files named
+        too, only those, the files of the nodes a view shows."""
         return self.reads.load_saved(Path(folder), practices, files)
 
     @long_call

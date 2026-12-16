@@ -20,17 +20,16 @@ with description("a working copy load"):
             self.made_all = SPEC_FOLDERS.since()
             self.graph = Graph()
             self.messages = []
-            roots = {name: str(_SAMPLE) for name in _PRACTICES}
             with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=self.messages.append)):
-                self.graph.load_working_copy(str(_SAMPLE), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-"), force=True)
+                self.graph.load_files(str(_SAMPLE), list(_PRACTICES), ["."])
 
         with after.all:
             made = getattr(self, "made_all", None)
             if made is not None:
                 made.remove()
 
-        with it("should name the saved-graph check first"):
-            expect(self.messages[0]).to(equal("Checking the saved graph"))
+        with it("should name the read of the files first"):
+            expect(self.messages[0]).to(equal("Reading the edited files"))
 
         with it("should name each source file as it is read"):
             named = [message for message in self.messages if ".ts" in message and "/" in message]

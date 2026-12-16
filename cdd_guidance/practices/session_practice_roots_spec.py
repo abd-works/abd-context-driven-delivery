@@ -61,7 +61,7 @@ with description("a session that names the folder ours for DDD, Clean Engineerin
         self.practices = {kind: self.graph.practices.of(kind) for kind in (Ddd, CleanEngineering, Ux, Bdd)}
         for practice in self.practices.values():
             practice.work_in(SessionFolders(self.root / "ours"))
-        self.graph.load_working_copy(str(self.root), {practice.key: str(self.root) for practice in self.practices.values()}, force=True)
+        self.graph.load_files(str(self.root), [practice.key for practice in self.practices.values()], ["."])
         self.read = {kind: _files_read(practice) for kind, practice in self.practices.items()}
 
     with after.all:
@@ -125,7 +125,7 @@ with description("a session that names src for Clean Engineering and ordering fo
         self.clean = self.graph.practices.of(CleanEngineering)
         self.clean.work_in(SessionFolders(self.root / "src"))
         self.ddd.work_in(SessionFolders(self.root / "ordering"))
-        self.graph.load_working_copy(str(self.root), {practice.key: str(self.root) for practice in (self.ddd, self.clean)}, force=True)
+        self.graph.load_files(str(self.root), [practice.key for practice in (self.ddd, self.clean)], ["."])
 
     with after.all:
         self.folder.cleanup()

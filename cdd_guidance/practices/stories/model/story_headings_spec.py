@@ -32,7 +32,7 @@ class _Layout:
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(text, encoding="utf-8")
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {"stories": "."}, force=True)
+        self.graph.load_files(str(self.root), ["stories"], ["."])
 
     def headings_of(self, node_type: str, name: str) -> list[tuple]:
         """Each heading the node of node_type called name is written under in another file, as (file, line)."""

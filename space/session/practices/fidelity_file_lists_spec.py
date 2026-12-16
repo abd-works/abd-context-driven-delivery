@@ -45,7 +45,7 @@ with description("the specs a BDD fidelity lists in a session working in a folde
         self.session = Sessions(self.repo).current()
         self.before_read = {fidelity: _listed(self.session, fidelity) for fidelity in ("behavior", "development")}
         graph = self.session.graph
-        graph.load_working_copy(str(work), {"bdd": str(work)}, force=True)
+        graph.load_files(str(work), ["bdd"], ["."])
         self.after_read = {fidelity: _listed(self.session, fidelity) for fidelity in ("behavior", "development")}
         shelf = work / "shop" / "shelf_spec.py"
         self.holding_shelf = {fidelity: _holds(self.session, fidelity, shelf) for fidelity in ("behavior", "development")}
@@ -82,7 +82,7 @@ with description("the specs a BDD fidelity lists in a session whose graph reads 
         (work / "shop" / "shelf_spec.py").write_text(_BODIES, encoding="utf-8")
         Sessions(self.repo).switch("alpha", work, create=True)
         self.session = Sessions(self.repo).current()
-        self.session.graph.load_working_copy(str(work), {"bdd": str(work / "shop")}, force=True)
+        self.session.graph.load_files(str(work), ["bdd"], [str(work / "shop")])
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)

@@ -66,7 +66,7 @@ def _big_saved_shop() -> Path:
     (shop / "cart.ts").write_text(_CART, encoding="utf-8")
     (shop / "till.ts").write_text(_TILL, encoding="utf-8")
     graph = Graph()
-    graph.load_working_copy(str(root), {"clean_engineering": "shop"}, force=True)
+    graph.load_files(str(root), ["clean_engineering"], ["shop"])
     document = SavedGraph.from_graph(graph).document
     practice = document["practices"]["clean_engineering"]
     nodes, edges = json.dumps(practice["nodes"]), json.dumps(practice["edges"])

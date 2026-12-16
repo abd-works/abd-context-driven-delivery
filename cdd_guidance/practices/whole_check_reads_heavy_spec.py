@@ -63,7 +63,7 @@ with describe("a check over a whole practice that declares what it reads"):
         self.root = Path(SPEC_FOLDERS.made()) / "input"
         copy_tree(_SAMPLE, self.root)
         graph = Graph()
-        graph.load_working_copy(str(self.root), {key: "." for key in _EVERY_PRACTICE}, force=True)
+        graph.load_files(str(self.root), list(_EVERY_PRACTICE), ["."])
         self.opened = list(graph.practices.opened.values())
         self.typescript = {key: beyond for practice in self.opened for key, beyond in _reads_beyond(practice).items()}
         self.python = _reads_beyond(practice_from_files(_SHOP).practice)

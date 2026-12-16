@@ -31,7 +31,7 @@ def _violations(files):
     _write(root, files)
     graph = Graph()
     roots = {name: str(root) for name in ("clean_engineering", "stories", "ddd", "bdd", "ux")}
-    graph.load_working_copy(str(root), roots, database=str(root), overlays=["cdd_architecture", "lern_domain_driven"], force=True)
+    graph.load_files(str(root), list(roots), list(dict.fromkeys(roots.values())), overlays=["cdd_architecture", "lern_domain_driven"])
     found = {}
     for practice in ("clean_engineering", "ddd", "bdd"):
         for node in graph.practices.named(practice).reading.in_graph.nodes():

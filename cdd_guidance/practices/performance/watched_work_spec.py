@@ -40,7 +40,7 @@ _TAKES_MINUTES = {
     "cdd_guidance.context_setup.context_setup:ContextSetup": ("convert", "smoke_test", "scout_app", "complete_capture"),
     "cdd_guidance.context_setup.context_index:ContextIndex": ("embed",),
     "harness.catalog_generator.catalog_generator:Catalog": ("generate_catalog",),
-    "harness.graph.graph:Graph": ("synch", "load_files", "refresh", "load_working_copy"),
+    "harness.graph.graph:Graph": ("synch", "load_files", "refresh"),
     "space.session.sessions:Sessions": ("switch",),
     "space.kanban.backlog_item:BacklogItem": ("start", "start_under"),
     "space.kanban.ticket:Ticket": ("activate", "close", "archive", "delete"),

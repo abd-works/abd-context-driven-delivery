@@ -85,7 +85,7 @@ class _TwoEpicsProject(LinkedTermsProject):
                                     "*Given* the Customer holds a ++[receipt](../../../.context/domain-model.md#receipt-entity)++\n")
         self._write("ux/ux.json", json.dumps({**UX_MAP, "scope": "[Onboard A Customer](#onboard-a-customer)"}, indent=2))
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in PRACTICES}, force=True)
+        self.graph.load_files(str(self.root), list(PRACTICES), ["."])
 
 
 with description("the knowledge graph a design canvas carries, for a UX map whose scope links one of two epics") as self:

@@ -145,7 +145,7 @@ class LinkedTermsProject:
         self._write(SCENARIOS_FILE, SCENARIOS)
         self._write("ux/ux.json", json.dumps(UX_MAP, indent=2))
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in PRACTICES}, force=True)
+        self.graph.load_files(str(self.root), list(PRACTICES), ["."])
 
     def remove(self) -> None:
         self._folder.cleanup()

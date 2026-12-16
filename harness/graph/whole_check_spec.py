@@ -16,7 +16,6 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import PATH
 from cdd_guidance.practices.clean_engineering.rules.limit_operation_parameters import LimitOperationParameters
 from harness.graph.graph import Graph, Node
 from harness.graph.graph_build import BuildStep, BuildTask, GraphBuild
-from harness.graph.graph_reads import GraphReads
 from harness.graph.rules_code import RulesCode
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.uses_around import UsesAround
@@ -107,10 +106,9 @@ FAR = "class Far:\n    def go(self):\n        return 1\n"
 
 
 def checked_by_names(shop: NamedShop, paths: list[str], checked: str) -> Path:
-    """Check paths as a validate does, with no read of the whole working copy allowed; where the checked nodes are."""
+    """Check paths as a validate does; where the checked nodes are. No whole read of the working copy is left to make."""
     at = shop.root / checked
-    with patch.object(GraphReads, "_read_whole", side_effect=AssertionError("the whole working copy was read")):
-        shop.names.reads.refreshed(paths, at, practices=["clean_engineering"])
+    shop.names.reads.refreshed(paths, at, practices=["clean_engineering"])
     return at
 
 

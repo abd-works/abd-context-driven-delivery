@@ -39,7 +39,7 @@ with description("the folders a validate of a BDD fidelity checks in a session w
         (work / "shelf" / "shelf_spec.py").write_text(_BODIES, encoding="utf-8")
         Sessions(self.repo).switch("alpha", work, create=True)
         self.session = Sessions(self.repo).current()
-        self.session.graph.load_working_copy(str(work), {"bdd": str(work)}, force=True)
+        self.session.graph.load_files(str(work), ["bdd"], ["."])
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)

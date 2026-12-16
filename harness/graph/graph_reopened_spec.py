@@ -1,4 +1,4 @@
-"""A graph opened again from its saved graph, then refreshed, holds what a fresh read of the same files holds.
+"""A graph opened again from its saved graph, then refreshed, holds what the graph that saved it held, opened by names with each file read.
 
 Moved from graph_worker_heavy_spec once the graph worker was removed (cdr/0008): a node a refresh does not read again
 is restored from the saved graph, and a reader that read a parsed object's attribute off one of them failed (Stories'
@@ -7,13 +7,13 @@ step bodies) or quietly found less (Clean Engineering's class fields)."""
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import after, before, context, description, it
+from mamba import _it, after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.git.folder_deletion import FolderDeletion
 from harness.graph.graph import Graph
-from harness.graph.spec_support import graph_state
+from harness.graph.spec_support import graph_state, reopened_from_save, saved_by_names
 from space.session.spec_support.copied_tree import copy_tree
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -22,7 +22,6 @@ _CART_REPOSITORY = "import { Cart } from './cart';\nexport class CartRepository 
 
 # A working copy every practice reads: code, a story test with its examples, and a server spec.
 _SAMPLE = Path(__file__).resolve().parent / "_examples" / "input"
-_EVERY_PRACTICE = ("stories", "ddd", "ux", "clean_engineering", "bdd")
 # One file each practice reads, which a refresh reads again: Clean Engineering's and DDD's classes, the story test's
 # steps, the examples its steps observe, and BDD's spec. UX reads no file of a working copy.
 _READ_BY_EACH_PRACTICE = (
@@ -64,9 +63,8 @@ with description("a graph opened again from its saved graph"):
             (self.domain / "cart" / "cart.ts").write_text(_CART, encoding="utf-8")
             (self.domain / "cart" / "cart_repository.ts").write_text(_CART_REPOSITORY, encoding="utf-8")
             self.read_fresh = Graph()
-            self.read_fresh.load_working_copy(str(self.domain), {"clean_engineering": ".", "ddd": "."})
-            self.reopened = Graph()
-            self.reopened.reads.open_saved(self.domain)
+            self.read_fresh.load_files(str(self.domain), ["clean_engineering", "ddd"], ["."])
+            self.reopened = reopened_from_save(self.domain)
             (self.domain / "cart" / "cart_repository.ts").write_text(_CART_REPOSITORY.replace("}\n}", "}\n  remove(cart) { return cart; }\n}"), encoding="utf-8")
             self.read_fresh.refresh(["cart/cart_repository.ts"])
             self.reopened.refresh(["cart/cart_repository.ts"])
@@ -85,16 +83,15 @@ with description("a graph opened again from its saved graph"):
         with before.all:
             self.every = Path(SPEC_FOLDERS.made()) / "input"
             copy_tree(_SAMPLE, self.every)
-            fresh = Graph()
-            fresh.load_working_copy(str(self.every), {key: "." for key in _EVERY_PRACTICE}, overlays=["lern_domain_driven"], force=True)
-            self.fresh = graph_state(fresh)
+            self.fresh = graph_state(saved_by_names(self.every, rules=False))
             self.reopened_whole = Graph()
-            self.reopened_whole.reads.open_saved(self.every)
+            self.reopened_whole.load_json(self.every)
             self.refreshed = {}
             for file in _READ_BY_EACH_PRACTICE:
                 held = Graph()
-                held.reads.open_saved(self.every)
-                held.refresh([file])
+                held.load_json(self.every)
+                # Read again as the graph is made current, with no rule run, so it holds what the save holds.
+                held.reads.refresh([file], checks=False)
                 self.refreshed[file] = held
 
         with after.all:
@@ -103,18 +100,31 @@ with description("a graph opened again from its saved graph"):
         with it("should hold every practice as the read that saved it held it"):
             expect(graph_state(self.reopened_whole)).to(equal(self.fresh))
 
+        # Pending, card 4a228d61e170: the person, 2026-12-15, "if nothing has changed why would you add them again". A
+        # graph opened by names saves no code its rules were made by (RulesNotRun.made_by) unless a validate's check named
+        # it, so the graph opened again lets every saved violation go and runs the rules again. Saving it at every save
+        # needs the nodes read with no rule run kept as not yet run, without a catch-up then running the rules over the
+        # whole graph after each restart: the lead's question.
+        with _it("should hold the violations the rules found before the save, its files unchanged"):
+            checked = Path(SPEC_FOLDERS.made()) / "checked"
+            copy_tree(_SAMPLE, checked)
+            found = graph_state(saved_by_names(checked))
+            reopened = Graph()
+            reopened.load_json(checked)
+            expect(graph_state(reopened)).to(equal(found))
+
         with context("that is refreshed with a file one practice reads"):
-            with it("should give Stories what a fresh read gives it, whichever practice's file it refreshed"):
+            with it("should give Stories what the graph that saved it held, whichever practice's file it refreshed"):
                 expect(_states_after_each_refresh(self.refreshed, "stories")).to(equal(_each_file(self.fresh["stories"])))
 
-            with it("should give Clean Engineering what a fresh read gives it, whichever practice's file it refreshed"):
+            with it("should give Clean Engineering what the graph that saved it held, whichever practice's file it refreshed"):
                 expect(_states_after_each_refresh(self.refreshed, "clean_engineering")).to(equal(_each_file(self.fresh["clean_engineering"])))
 
-            with it("should give DDD what a fresh read gives it, whichever practice's file it refreshed"):
+            with it("should give DDD what the graph that saved it held, whichever practice's file it refreshed"):
                 expect(_states_after_each_refresh(self.refreshed, "ddd")).to(equal(_each_file(self.fresh["ddd"])))
 
-            with it("should give BDD what a fresh read gives it, whichever practice's file it refreshed"):
+            with it("should give BDD what the graph that saved it held, whichever practice's file it refreshed"):
                 expect(_states_after_each_refresh(self.refreshed, "bdd")).to(equal(_each_file(self.fresh["bdd"])))
 
-            with it("should give UX what a fresh read gives it, whichever practice's file it refreshed"):
+            with it("should give UX what the graph that saved it held, whichever practice's file it refreshed"):
                 expect(_states_after_each_refresh(self.refreshed, "ux")).to(equal(_each_file(self.fresh["ux"])))

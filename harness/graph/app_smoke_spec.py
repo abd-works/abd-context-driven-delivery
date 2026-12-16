@@ -27,8 +27,7 @@ with description("an example graph"):
         with before.all:
             self.made_all = SPEC_FOLDERS.since()
             self.graph = Graph()
-            roots = {name: str(_SAMPLE) for name in _PRACTICES}
-            data_of(self.graph.load_working_copy(str(_HERE), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-")))
+            data_of(self.graph.load_files(str(_SAMPLE), list(_PRACTICES), ["."]))
             self.inventory = data_of(self.graph.inventory())["practices"]
 
         with after.all:
