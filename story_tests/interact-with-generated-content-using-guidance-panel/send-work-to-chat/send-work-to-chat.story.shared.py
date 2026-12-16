@@ -133,16 +133,22 @@ def _(s):
     @s.given("the guidance panel and the CDD Kanban are open, with checkout-chat chosen for messages")
     def _(world):
         seed_two_chats(world)
-        world.FixSending.load().choose_chat(chat=CHECKOUT_CHAT)
+        world.panel = world.FixSending.load()
+        world.panel.choose_chat(chat=CHECKOUT_CHAT)
+        # The CDD Kanban holds its own FixSending, read as it opened, before the panel's choice.
+        world.kanban = world.FixSending.load()
+        world.kanban_before = world.kanban.show().chat.id
 
     @s.when("the Person chooses billing-chat for messages in the guidance panel")
     def _(world):
-        world.FixSending.load().choose_chat(chat=BILLING_CHAT)
+        world.panel.choose_chat(chat=BILLING_CHAT)
 
     @s.then("within a second, with no press on the CDD Kanban, its chat picker shows billing-chat")
     def _(world):
-        # The CDD Kanban reads the same FixSending on its next look; the page's own wait is proved by its spec.
-        expect(world.FixSending.load().chat.id).to(equal(BILLING_CHAT))
+        # The Kanban's FixSending, loaded before the choice, answers the panel's choice on its next show: it keeps no
+        # copy of the board's file. The page shows that show within a second by the CDD Kanban's own spec
+        # (space/kanban/app/src/kanban/chat/fix-sending-choice.spec.ts).
+        expect([world.kanban_before, world.kanban.show().chat.id]).to(equal([CHECKOUT_CHAT, BILLING_CHAT]))
 
 
 @shared_stories.scenario("Choose Chat For Messages", "Mark a chat that is running a turn")

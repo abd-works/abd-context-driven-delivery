@@ -143,3 +143,16 @@ with description("the chat chosen for messages") as self:
 
         with it("should put it in the chat's prompt"):
             expect(_kinds_queued(self.world)).to(equal(["fill"]))
+
+    # Card 8de4e8e7858c: a send that always put the message in the prompt passed every example before this one.
+    with context("that is chosen while a message is sent with Send directly on"):
+        with before.all:
+            self.world = DomainTier().open()
+            self.world.Chat.load(CHECKOUT_CHAT).check_in(is_busy=False)
+            self.world.FixSending.load().choose_chat(chat=CHECKOUT_CHAT).send_directly(is_on=True).send(text="/actions-sketch stories-story-map")
+
+        with after.all:
+            DomainTier().close(self.world)
+
+        with it("should send it straight to the chat"):
+            expect(_kinds_queued(self.world)).to(equal(["command"]))
