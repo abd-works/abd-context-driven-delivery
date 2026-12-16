@@ -32,10 +32,20 @@ def _opened(stack: GuidancePageStack) -> Page:
     _written(stack)
     page = stack.open()
     page.locator(".tree li").first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
+    # The tree follows the panel's choice of files: Changes holds only the stories of the scenarios file, All files the whole map.
+    # A press on the choice already shown goes back to Session files, so a page opened with All files chosen keeps it.
+    every = page.get_by_role("button", name="All files", exact=True)
+    if every.get_attribute("aria-pressed") != "true":
+        every.click()
     for name in ("stories", "Sell Books", "Fill Cart", "Check Out", "Add Book To Cart"):
         closed = page.get_by_role("button", name=f"Expand {name}", exact=True)
         closed.first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
         closed.first.click()
+        if name == "Sell Books":
+            # The tree reads again for All files; Check Out is there once that read ends.
+            page.locator(".tree .node-name", has_text="Check Out").first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
+    # The tree reads once more when the files are written again; a drag begun in the middle of that read lands on nothing.
+    page.wait_for_timeout(1500)
     return page
 
 
