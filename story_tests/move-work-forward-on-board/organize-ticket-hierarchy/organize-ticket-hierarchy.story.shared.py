@@ -32,7 +32,7 @@ from space.kanban.session_board_examples import (
 )
 from space.kanban.card_name import TicketNameTakenError
 from space.kanban.story_test import SharedStories, children_in, column_in, expect_placed, expect_refused, held_ticket_in, refusal_of, ticket_in
-from space.kanban.ticket_tree import ParentLoopError, ParentMovesWithChildrenError
+from space.kanban.ticket_tree import ParentLoopError
 
 import json
 from expects import be_none, contain, equal, expect
@@ -363,26 +363,30 @@ def _(s):
         expect(card_of(world, CHECKOUT_FLOW.name)["column"]["name"]).to(equal("Specification"))
 
 
-@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Refuse to move a parent by hand")
+@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Move a parent into a stage with its children")
 def _(s):
     @s.given('the ticket checkout-flow has the child ticket confirm-order in Discovery')
     def _(world):
         world.project.seed_session(CHECKOUT_FLOW)
         world.project.seed_session(CONFIRM_ORDER_CHILD)
 
-    @s.when('the Person tries to move checkout-flow to Specification')
+    @s.when("the Person moves checkout-flow to Specification")
     def _(world):
         # CardPlacement.ticket("checkout-flow")
         #   <- checkout-flow
-        # checkout-flow.move_next()
+        # checkout-flow.move_to("Specification")
         #   -> self.children
-        #   <- checkout-flow, still in Discovery: a parent moves only with its children
-        world.refusal = refusal_of(lambda: world.Ticket.load(CHECKOUT_FLOW.name).move_next())
+        #      -> confirm-order.move_to("Specification")
+        #   <- checkout-flow in Specification, with confirm-order
+        world.Ticket.load(CHECKOUT_FLOW.name).move_to(stage="Specification")
 
-    @s.then('checkout-flow stays in the Discovery column')
+    @s.then("checkout-flow shows in the Specification [column](../../../space/kanban/.context/kanban-model.md#column)")
     def _(world):
-        expect_refused(world.refusal, ParentMovesWithChildrenError, "checkout-flow has child tickets; a parent moves only with its children")
-        expect_placed(card_of(world, CHECKOUT_FLOW.name), "Discovery", is_done=False)
+        expect_placed(card_of(world, CHECKOUT_FLOW.name), "Specification", is_done=False)
+
+    @s.then("confirm-order shows in the Specification column with it")
+    def _(world):
+        expect(world.data_of(world.Ticket.load(CONFIRM_ORDER_CHILD.name))["column"]["name"]).to(equal("Specification"))
 
 
 @shared_stories.scenario("Place Parent At Leftmost Child Stage", "Move a parent to the Backlog with its children")

@@ -357,20 +357,22 @@ Board.show()
 
 *Then* checkout-flow shows in the Specification [column](../../../space/kanban/.context/kanban-model.md#column)
 
-#### Scenario: Refuse to move a parent by hand
+#### Scenario: Move a parent into a stage with its children
 
 *Given* the [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card) checkout-flow has the child ticket confirm-order in Discovery
-*When* the Person tries to move checkout-flow to Specification
+*When* the Person moves checkout-flow to Specification
 
 ```realization
 CardPlacement.ticket("checkout-flow")
   <- checkout-flow
-checkout-flow.move_next()
+checkout-flow.move_to("Specification")
   -> self.children
-  <- checkout-flow, still in Discovery: a parent moves only with its children
+     -> confirm-order.move_to("Specification")
+  <- checkout-flow in Specification, with confirm-order
 ```
 
-*Then* checkout-flow stays in the Discovery [column](../../../space/kanban/.context/kanban-model.md#column)
+*Then* checkout-flow shows in the Specification [column](../../../space/kanban/.context/kanban-model.md#column)  
+*Then* confirm-order shows in the Specification column with it
 
 #### Scenario: Move a parent to the Backlog with its children
 
