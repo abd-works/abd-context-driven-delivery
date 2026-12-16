@@ -19,6 +19,7 @@ from pathlib import Path
 from harness.apps.app import App, AppPackage, AppPage, AppServer, AppStatus, NodeScript, Npm, NpmRun, PortProbe
 import space.kanban  # noqa: F401 - registers the Kanban and Story UI apps, as the cdd server does when it loads every toolset
 from space.kanban.session_board_examples import BacklogFileSeed
+from harness.process.process import RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 @dataclass(frozen=True)
@@ -88,6 +89,10 @@ class ThrowawayNpm(Npm):
         return NpmRun(0)
 
 
+# The process a throwaway app's server is written down as started in: it answers from this process, so it has none.
+THROWAWAY_PROCESS = 0
+
+
 class ThrowawayPorts(PortProbe):
     """This machine's ports, stubbed at the boundary an app server's status reads: a port answers once a throwaway
     app listens on it, and no real port is asked, so no check waits out a closed port's timeout."""
@@ -97,6 +102,10 @@ class ThrowawayPorts(PortProbe):
 
     def answers(self, port: int) -> bool:
         return port in self._listening
+
+    def holder(self, port: int) -> RunningProcess | None:
+        """No process: a throwaway app answers from this process, which nothing stops."""
+        return None
 
     def listen(self, port: int) -> None:
         self._listening.add(port)
@@ -113,9 +122,10 @@ class ListeningServer(AppServer):
         super().__init__(script, ports, machine)
         self._machine = machine
 
-    def _start_detached(self) -> None:
+    def _start_detached(self) -> RunningProcess:
         for port in self.ports:
             self._machine.listen(port)
+        return RunningProcess(THROWAWAY_PROCESS)
 
 
 class ThrowawayApp:

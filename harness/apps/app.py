@@ -23,7 +23,7 @@ from harness.installation.json_file import JsonFile
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.mcp.server_lanes import ServerLane
 from harness.process.orphan_start import OrphanStart
-from harness.process.process import ExclusivePort, ProcessNotStopped
+from harness.process.process import ExclusivePort, ProcessNotStopped, RunningProcess
 from harness.agent_tools.served_code import MissingFromServedCode
 
 _HOST = "127.0.0.1"
@@ -48,6 +48,8 @@ NOT_PROBED = object()
 # How long an app server answers what it last found on its ports before it probes them again, so a server started or
 # stopped by someone else shows on the board within that time.
 PROBE_KEPT_SECONDS = 5
+# The file in a lane's home that says which folder each app server CDD started runs from (*AppServerStarts*).
+APP_SERVER_STARTS = "app-servers.json"
 # How long a restarted server has to answer on one of its ports, and how often it is asked.
 RESTART_SECONDS = 30
 RESTART_CHECK_SECONDS = 0.25
@@ -132,6 +134,36 @@ class PortProbe:
             probe.settimeout(PROBE_SECONDS)
             return probe.connect_ex((_HOST, port)) == 0
 
+    def holder(self, port: int) -> RunningProcess | None:
+        """The process listening on port here; none when nothing is, or when this machine cannot list who listens."""
+        return ExclusivePort(_HOST, port).holder()
+
+
+class AppServerStarts:
+    """Which folder each app server CDD started runs from, and the process it started, by the server's first port, kept
+    in its lane's home (``app-servers.json``), so whoever opens an app next, a cdd server or an install, can tell a
+    server running in the folder it would start it in from one left in a build its lane has since left, or one nobody
+    recorded starting. A pin deletes the builds no lane serves, and a server left in one serves from a folder that is
+    half gone, as the board's server did from runtime-b3f3a0c777c2 (card 11caa2a0a4c0)."""
+
+    def __init__(self, file: JsonFile) -> None:
+        self._file = file
+
+    def started(self, port: int, process: RunningProcess, folder: str) -> None:
+        """Write down that the server whose first port is port was started in folder, as process."""
+        with self._file.held():
+            starts = self._file.read()
+            starts[str(port)] = {"folder": folder, "process": process.pid}
+            self._file.write(starts)
+
+    def folder_of(self, port: int, process: RunningProcess) -> str | None:
+        """The folder the server whose first port is port was started in, when process is the one started there; none
+        when nothing was written down for it, or another process was."""
+        start = self._file.read().get(str(port))
+        if not isinstance(start, dict) or start.get("process") != process.pid:
+            return None
+        return start.get("folder")
+
 
 class NodeScript:
     """A script node runs in a folder, as an app's server is started: through tsx for a TypeScript one."""
@@ -163,17 +195,24 @@ class AppServer:
         self._answering: int | None | object = NOT_PROBED
         self._probed_at = 0.0
         self._lane = lane or ServerLane.from_home()
-        self._script = self._served(script)
+        self._checkout_script = script
 
-    def _served(self, script: NodeScript) -> NodeScript:
-        """The script in the code its lane's cdd server serves, so it runs that code whoever starts it: an install run
-        from a checkout starts the board from the pinned runtime, as the cdd server does. A script outside this checkout,
-        such as a spec's, or one the served code does not hold, runs where it is."""
-        home = self._lane.home
+    @property
+    def _script(self) -> NodeScript:
+        """The script in the code its lane's cdd server serves now, so it runs that code whoever starts it: an install
+        run from a checkout starts the board from the pinned runtime, as the cdd server does. It is read from the lane's
+        runtime record each time, since an install stops the servers, pins a new build and then starts them again: a
+        script kept from before the pin started the board in the build the pin was deleting. A script outside this
+        checkout, such as a spec's, or one the served code does not hold, runs where it is."""
+        script, home = self._checkout_script, self._lane.home
         if not home.is_installed or not script.folder.resolve().is_relative_to(CHECKOUT):
             return script
         served = home.source / script.folder.resolve().relative_to(CHECKOUT)
         return NodeScript(served, script.script) if (served / script.script).is_file() else script
+
+    @property
+    def _starts(self) -> AppServerStarts:
+        return AppServerStarts(JsonFile(Path(self._lane.home.folder) / APP_SERVER_STARTS))
 
     @property
     def ports(self) -> tuple[int, ...]:
@@ -224,23 +263,37 @@ class AppServer:
 
     def start(self) -> int:
         """Start it in its folder on its own, so it outlives whoever started it and opens no console window, and wait
-        until it answers; answers the port it answers on. Its ports are probed afresh, so one a chat started by hand
-        is found and left as it is."""
+        until it answers; answers the port it answers on. Its ports are probed afresh: a server found answering is kept
+        only when it was started in the folder this one runs in, so one left in a build its lane has left, or one
+        nobody wrote down starting, whose folder is not known, is stopped and started again here. One whose process this
+        machine cannot list, or that is the process asking, is left as it is (``_runs_here``)."""
         running = self._probed()
-        if running is not None:
+        if running is not None and self._runs_here(running):
             return running
+        if running is not None:
+            self.stop()
         try:
-            self._start_detached()
+            started = self._start_detached()
         except OSError as failed:
             raise AppServerNotRestarted(self, f"{' '.join(self.command)} did not start: {failed}") from failed
+        self._starts.started(self.ports[0], started, self.folder)
         self._wait_until(lambda: self._probed() is not None, f"nothing answered on {', '.join(map(str, self.ports))} within {RESTART_SECONDS} s")
         return self._answering
 
-    def _start_detached(self) -> None:
+    def _runs_here(self, port: int) -> bool:
+        """Whether the server answering on port was started in the folder this one runs in; true when this machine
+        lists no process listening there, since such a server cannot be stopped either, and when the process asking
+        listens there itself, as a spec standing in for a server does, since stopping it would stop whoever asked."""
+        listening = self._probe.holder(port)
+        if listening is None or listening.pid == os.getpid():
+            return True
+        return self._starts.folder_of(self.ports[0], listening) == self.folder
+
+    def _start_detached(self) -> RunningProcess:
         """Start it as an orphan process, apart from the process tree of whoever asked: the cdd server that opens an
         app is ended with its whole tree when its lane replaces it, and a server it started as its own child went with
         it, leaving the page with nothing to call."""
-        self._starter.start(self.command, self._script.folder)
+        return self._starter.start(self.command, self._script.folder)
 
     def stop(self) -> bool:
         """Stop the server while it runs, so an install can replace the code it serves; the chat that next opens its app
@@ -248,7 +301,7 @@ class AppServer:
         port = self._probed()
         if port is None:
             return False
-        listening = ExclusivePort(_HOST, port).holder()
+        listening = self._probe.holder(port)
         if listening is None:
             raise AppServerNotRestarted(self, f"nothing this machine lists is listening on port {port}")
         try:

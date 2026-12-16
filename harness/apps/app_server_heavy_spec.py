@@ -86,3 +86,32 @@ with description("an app's server") as self:
         with it("should stop the process that served the old code"):
             self.server.restart()
             expect(self.first.wait(timeout=5) is not None).to(be_true)
+
+    # After a repin the board's server went on serving the build the lane had left, half deleted, while app.open
+    # answered "running" (card 11caa2a0a4c0, 2026-12-16): a server answering on its port is kept only when it was
+    # written down as started in the folder this one runs in.
+    with context("that runs from another folder, where nobody wrote down starting it"):
+        with before.each:
+            self.other = Path(SPEC_FOLDERS.made())
+            shutil.copyfile(self.folder / "serve.js", self.other / "serve.js")
+            (self.other / "version.txt").write_text("left", encoding="utf-8")
+            self.first = subprocess.Popen(["node", "serve.js"], cwd=self.other, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            answering(self.port)
+
+        with after.each:
+            self.first.kill()
+            shutil.rmtree(self.other, ignore_errors=True)
+
+        with it("should serve from its own folder once started"):
+            self.server.start()
+            expect(page_on(self.port)).to(equal("old"))
+
+        with it("should stop the server running from the other folder"):
+            self.server.start()
+            expect(self.first.wait(timeout=5) is not None).to(be_true)
+
+        with it("should keep the server it started when started again"):
+            self.server.start()
+            started = ExclusivePort("127.0.0.1", self.port).holder().pid
+            self.server.start()
+            expect(ExclusivePort("127.0.0.1", self.port).holder().pid).to(equal(started))

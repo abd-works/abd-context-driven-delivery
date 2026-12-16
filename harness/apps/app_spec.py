@@ -4,6 +4,7 @@ and the server a chat starts it with.
 Installing again is proved with npm and the machine's ports stubbed at the boundaries *App* calls, so this spec starts
 no process; the e2e spec kanban_app_install_e2e_spec.py runs real npm."""
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -32,18 +33,41 @@ def free_port() -> int:
 
 class MachinePorts(PortProbe):
     """This machine's ports, stubbed at the boundary an app server's status reads: a port answers once something listens
-    on it here, and no real port is asked, so no check waits out a closed port's timeout. Counts each probe."""
+    on it here, and no real port is asked, so no check waits out a closed port's timeout. Counts each probe. Each port
+    listened on names the process listening, unless the machine lists no listeners, as a system without the tools to
+    list them does."""
 
-    def __init__(self) -> None:
-        self._listening: set[int] = set()
+    def __init__(self, lists_listeners: bool = True) -> None:
+        self._listening: dict[int, int] = {}
+        self._lists_listeners = lists_listeners
         self.probes = 0
 
     def answers(self, port: int) -> bool:
         self.probes += 1
         return port in self._listening
 
-    def listen(self, port: int) -> None:
-        self._listening.add(port)
+    def holder(self, port: int) -> RunningProcess | None:
+        if not self._lists_listeners or port not in self._listening:
+            return None
+        return ListeningProcess(self, port, self._listening[port])
+
+    def listen(self, port: int, process: int = 4242) -> None:
+        self._listening[port] = process
+
+    def close(self, port: int) -> None:
+        self._listening.pop(port, None)
+
+
+class ListeningProcess(RunningProcess):
+    """The process the stubbed ports name as listening on a port: stopping it leaves the port closed."""
+
+    def __init__(self, machine: MachinePorts, port: int, process: int) -> None:
+        super().__init__(process)
+        self._machine = machine
+        self._port = port
+
+    def stop(self, wait_seconds: float) -> None:
+        self._machine.close(self._port)
 
 
 def package_in(folder: Path, scripts: dict[str, str]) -> None:
@@ -124,10 +148,11 @@ class RecordingNpm(Npm):
 
 
 class ServingLane:
-    """A lane whose cdd server serves the code in a folder, on the ports files name."""
+    """A lane whose cdd server serves the code in a folder, on the ports files name, with a home of its own in a spec
+    folder, where the app servers it starts are written down; a pin moves source to the build it made."""
 
     def __init__(self, source: Path) -> None:
-        self.home = type("ServedHome", (), {"is_installed": True, "source": source})()
+        self.home = type("ServedHome", (), {"is_installed": True, "source": source, "folder": Path(SPEC_FOLDERS.made(prefix="lane-home-"))})()
 
     def app_ports(self, ports: tuple[int, ...]) -> tuple[int, ...]:
         return ports
@@ -150,14 +175,24 @@ class StartedHere(AppServer):
     """An app server whose start listens on its port among the stubbed ports instead of running its script, so starting
     it runs no process; counts its starts."""
 
-    def __init__(self, ports: MachinePorts, clock: StoppedClock) -> None:
-        super().__init__(NodeScript(Path("app"), "serve.js"), (8778,), ports, ServingLane(Path("served")), clock)
+    def __init__(self, ports: MachinePorts, clock: StoppedClock, script: NodeScript | None = None, lane: ServingLane | None = None) -> None:
+        super().__init__(script or NodeScript(Path("app"), "serve.js"), (8778,), ports, lane or ServingLane(Path("served")), clock)
         self._machine = ports
         self.starts = 0
 
-    def _start_detached(self) -> None:
+    def _start_detached(self) -> RunningProcess:
         self.starts += 1
-        self._machine.listen(self.ports[0])
+        started = 5000 + self.starts
+        self._machine.listen(self.ports[0], started)
+        return RunningProcess(started)
+
+
+def served_copy(prefix: str) -> Path:
+    """A copy of this checkout's code a lane serves, holding the board's script, in a spec folder."""
+    served = Path(SPEC_FOLDERS.made(prefix=prefix))
+    (served / "space" / "kanban" / "app").mkdir(parents=True)
+    (served / "space" / "kanban" / "app" / "serve.js").write_text("", encoding="utf-8")
+    return served
 
 
 class OrphansStarted(OrphanStart):
@@ -360,11 +395,55 @@ with description("an app's server"):
             with it("should probe them again and answer the port that now answers"):
                 expect(self.server.port).to(equal(8778))
 
-        with context("and that a chat then started by hand"):
+        # A server keeps serving the folder it started in. After a repin it served the build the lane had left, which
+        # was deleted under it, while app.open answered "running" (card 11caa2a0a4c0, 2026-12-16).
+        with context("and that it then started in the folder it runs in"):
             with before.each:
-                self.ports.listen(8778)
+                self.server.start()
 
-            with it("should find it running when started, starting no other"):
+            with it("should find it running when started again, starting no other"):
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
+
+        with context("and that it started in a build its lane has since left"):
+            with before.each:
+                self.lane = ServingLane(served_copy("served-before-"))
+                self.server = StartedHere(self.ports, self.clock, NodeScript(CHECKOUT / "space" / "kanban" / "app", "serve.js"), self.lane)
+                self.server.start()
+                self.lane.home.source = served_copy("served-after-")
+
+            with it("should start it again in the folder it runs in now"):
+                self.server.start()
+                expect(self.server.starts).to(equal(2))
+
+            with it("should answer from the server started again, the first one stopped"):
+                self.server.start()
+                expect(self.ports.holder(8778).pid).to(equal(5002))
+
+        with context("and that something it did not start answers on its port"):
+            with before.each:
+                self.ports.listen(8778, 7777)
+
+            with it("should start it again in the folder it runs in, since which folder that one serves is not known"):
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
+
+        # A spec stands in for a server by listening from its own process, and stopping that would stop the spec.
+        with context("and that the process asking answers on its port itself"):
+            with before.each:
+                self.ports.listen(8778, os.getpid())
+
+            with it("should leave it as it is, since stopping it would stop whoever asked"):
+                self.server.start()
+                expect(self.server.starts).to(equal(0))
+
+        with context("on a machine that lists no process listening on its port"):
+            with before.each:
+                self.ports = MachinePorts(lists_listeners=False)
+                self.server = StartedHere(self.ports, self.clock)
+                self.ports.listen(8778, 7777)
+
+            with it("should leave the server answering there as it is, since it can neither tell its folder nor stop it"):
                 self.server.start()
                 expect(self.server.starts).to(equal(0))
 
@@ -384,6 +463,16 @@ with description("an app's server"):
 
         with it("should run in the served copy, as the cdd server runs that code"):
             server = AppServer(NodeScript(CHECKOUT / "space" / "kanban" / "app", "serve.js"), (8778,), MachinePorts(), ServingLane(self.served))
+            expect(server.folder).to(equal((self.served / "space" / "kanban" / "app").as_posix()))
+
+        # An install stops the app servers, pins a new build, and starts them again: started in the build it had
+        # left, the board's server ran in a folder the pin was deleting, and only its own folder was left
+        # (runtime-b3f3a0c777c2 held only space/kanban/app, card 11caa2a0a4c0).
+        with it("should run in the copy its lane serves now, after a pin moved the lane to another"):
+            lane = ServingLane(Path(SPEC_FOLDERS.made(prefix="served-before-")))
+            server = AppServer(NodeScript(CHECKOUT / "space" / "kanban" / "app", "serve.js"), (8778,), MachinePorts(), lane)
+            server.folder
+            lane.home.source = self.served
             expect(server.folder).to(equal((self.served / "space" / "kanban" / "app").as_posix()))
 
         with it("should run where it is when the served copy does not hold its script"):
