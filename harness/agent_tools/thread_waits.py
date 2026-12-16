@@ -314,6 +314,12 @@ running Python (#213). Runs that restore a saved graph take turns
         with self._guard:
             return list(self._runs.values())
 
+    def name_of(self, thread: int | None) -> str:
+        """The name of the run thread makes in the background now; empty when it makes none."""
+        with self._guard:
+            run = self._runs.get(thread) if thread is not None else None
+        return run.name if run is not None else ""
+
 
 BACKGROUND_RUNS = BackgroundRuns()
 
@@ -407,6 +413,11 @@ def _tool_of(call: ToolCall | None) -> str:
     return call.request.tool if call is not None else ""
 
 
+def _thread_name(thread: int) -> str:
+    """The name of the thread of that ident, or its ident once it has ended."""
+    return next((each.name for each in threading.enumerate() if each.ident == thread), str(thread))
+
+
 class WaitedTurn:
     """A lock taken in turn, never twice by one thread, whose wait counts as the thread waiting: a call that waits its
     turn for a graph's worker, or for the server's turn another call holds while it writes an order or takes an answer,
@@ -492,8 +503,13 @@ class WaitedLock:
 
     @property
     def held_by(self) -> str:
-        """The tool whose call holds the lock; empty when none does."""
-        return _tool_of(self._holder)
+        """What holds the lock: the tool whose call holds it, else the run in the background its thread makes, else
+        that thread by its name; empty when no thread holds it. The server watch names it as the cause of a call that
+        waited for it, which said only that it waited in the lock while the server's own work held it (card 74a760f4e2c9)."""
+        thread = self._holding_thread
+        if self._holder is not None or thread is None:
+            return _tool_of(self._holder)
+        return BACKGROUND_RUNS.name_of(thread) or f"the thread {_thread_name(thread)}"
 
     def _waited_for_holder(self) -> None:
         """Wait for the lock until it is taken, telling the caller what it waits on every report interval."""
@@ -555,7 +571,8 @@ class WaitedLock:
         said it is doing."""
         holder = self._holder
         if holder is None:
-            return "Waiting for another change of the graph to finish"
+            run = BACKGROUND_RUNS.name_of(self._holding_thread)
+            return f"Waiting for {run} to finish with the graph" if run else "Waiting for another change of the graph to finish"
         doing = f": {holder.last_progress}" if holder.last_progress else ""
         return f"Waiting for {holder.request.tool or 'another call'} to finish with the graph{doing}"
 

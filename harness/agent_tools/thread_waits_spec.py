@@ -170,6 +170,28 @@ with description("a lock whose taking counts as waiting"):
             holder = _held_by_a_call(self.lock, WAIT_SECONDS * 3, None)
             expect(_heard_while_waiting(self.lock, holder)).to(contain("Waiting for another change of the graph to finish"))
 
+    # Card 74a760f4e2c9: a class added to a model waited 16 s for the graph while the server's own work held it, and the
+    # server log said only that it "waited in GraphReads.taken", naming nothing that held it.
+    with context("that a run in the background holds, answering no call"):
+        with before.each:
+            self.lock = WaitedLock(report_seconds=WAIT_SECONDS / 2)
+
+        with it("should answer the run the waiting thread waits behind"):
+            holder = _held_by_a_run(self.lock, WAIT_SECONDS, "catch-up of the rules not run yet")
+            expect(_waits_behind_seen(self.lock, holder)).to(equal("catch-up of the rules not run yet"))
+
+        with it("should tell the waiting call's caller which run holds it"):
+            holder = _held_by_a_run(self.lock, WAIT_SECONDS * 3, "catch-up of the rules not run yet")
+            expect(_heard_while_waiting(self.lock, holder)).to(contain("Waiting for catch-up of the rules not run yet to finish with the graph"))
+
+    with context("that a thread holds that answers no call and runs nothing in the background"):
+        with before.each:
+            self.lock = WaitedLock()
+
+        with it("should answer the thread the waiting thread waits behind, by its name"):
+            holder = _held_by_another_thread(self.lock, WAIT_SECONDS)
+            expect(_waits_behind_seen(self.lock, holder)).to(equal(f"the thread {holder.name}"))
+
     with context("that is free"):
 
         with it("should name no thread waiting to take it"):
@@ -373,6 +395,34 @@ def _held_by_a_call(lock: WaitedLock, seconds: float, call: ToolCall | None) -> 
     holder.start()
     taken.wait(1)
     return holder
+
+
+def _held_by_a_run(lock: WaitedLock, seconds: float, name: str) -> threading.Thread:
+    """A thread making the run in the background called name, answering no call, that takes lock and holds it for
+    seconds, then lets it go; started once it holds the lock."""
+    taken = threading.Event()
+
+    def hold():
+        with BACKGROUND_RUNS.running(name), lock:
+            taken.set()
+            time.sleep(seconds)
+
+    holder = threading.Thread(target=hold)
+    holder.start()
+    taken.wait(1)
+    return holder
+
+
+def _waits_behind_seen(lock: WaitedLock, holder: threading.Thread) -> str:
+    """What a thread waiting to take lock, which holder holds, is said to wait behind while it waits."""
+    waiter = threading.Thread(target=lambda: [lock.take(), lock.release()])
+    waiter.start()
+    while not lock.waiters:
+        time.sleep(0.001)
+    seen = THREAD_WAITS.waits_behind(waiter.ident)
+    waiter.join()
+    holder.join()
+    return seen
 
 
 def _heard_while_waiting(lock: WaitedLock, holder: threading.Thread) -> list[str]:
