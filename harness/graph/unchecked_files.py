@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 # How many of the files an answer names; it counts the rest.
 _NAMED = 5
-_NOT_CHECKED, _NOT_SHOWN, _NOT_READ, _UNREAD, _CHANGED = "not checked", "with broken rules not shown", "no graph rule ran on", "not read", "changed since the whole check"
+_NOT_CHECKED, _NOT_READ, _UNREAD, _CHANGED = "not checked", "no graph rule ran on", "not read", "changed since the whole check"
 
 
 def _counted(files: list[str], what: str) -> str:
@@ -73,9 +73,8 @@ class FilesNotRead:
 
 class UncheckedFiles:
     """The files of each practice a filter reaches on a graph opened by names whose rules have not run there: a file the
-    graph has not read, or one it read for a view (``Node.rules_have_run``), unless a whole check read the file as it
-    stands (*WholeCheck*): that check found it clean, or found a broken rule the graph cannot show until it reads the
-    file. A file a validate named that the practice reads no node from, such as an empty one, is said apart, since no rule
+    graph has not read, or one it read for a view (``Node.rules_have_run``); a check runs them on the graph itself, so
+    what it found is on the nodes (*WholeCheck*). A file a validate named that the practice reads no node from, such as an empty one, is said apart, since no rule
     ran on it and a validate runs none. None for a filter that does not ask for broken rules, nor on a graph read whole, whose rules all ran."""
 
     def __init__(self, wanted: Filter) -> None:
@@ -83,14 +82,12 @@ class UncheckedFiles:
         self._graph = wanted.graph
 
     def said(self, practice: PracticeGuidance) -> str:
-        """The files of practice not checked, and those found broken and not shown, each counted, the first few named, and
-        what to do about them; empty when the filter shows every broken rule it reaches."""
-        unchecked, broken, unread = self.of(practice)
+        """The files of practice not checked, counted, the first few named, and what to do about them; empty when the
+        filter shows every broken rule it reaches."""
+        unchecked, unread = self.of(practice)
         said = []
         if unchecked:
             said.append(f"{_counted(unchecked, _NOT_CHECKED)}: {_first_of(unchecked)}. A rule broken there is not shown: call validate.validate on them.")
-        if broken:
-            said.append(f"{_counted(broken, _NOT_SHOWN)}: {_first_of(broken)}. Open them, or read the report of a validate that names them.")
         if changed := self._changed_since(practice):
             said.append(f"{_counted(changed, _CHANGED)}: {_first_of(changed)}. What a rule that looks at the whole working copy found may be out of date: call validate.validate on the node's own file.")
         if unread:
@@ -98,30 +95,24 @@ class UncheckedFiles:
         return " ".join(said)
 
     def counted(self, practice: PracticeGuidance) -> str:
-        """How many files of practice are not checked, and how many broken and not shown, as a tree's root says it; for a
+        """How many files of practice are not checked, and how many changed since the last check, as a tree's root says it; for a
         filter by name, relationship or metric, how many are not read, since only a file read tells those. Empty for
         none."""
         if not self._wanted.violations:
             files = self._not_searched(practice)
             return _counted(files, _UNREAD) if files else ""
-        unchecked, broken, _unread = self.of(practice)
-        return ", ".join(_counted(files, what) for files, what in ((unchecked, _NOT_CHECKED), (broken, _NOT_SHOWN), (self._changed_since(practice), _CHANGED)) if files)
+        unchecked, _unread = self.of(practice)
+        return ", ".join(_counted(files, what) for files, what in ((unchecked, _NOT_CHECKED), (self._changed_since(practice), _CHANGED)) if files)
 
-    def of(self, practice: PracticeGuidance) -> tuple[list[str], list[str], list[str]]:
-        """The files of practice no check ran its rules on, then those a whole check found a rule broken in that the graph
-        has not read, then those a validate named that no node was read from, each named from the graph's folder, sorted."""
+    def of(self, practice: PracticeGuidance) -> tuple[list[str], list[str]]:
+        """The files of practice no check ran its rules on, then those a validate named that no node was read from, each
+        named from the graph's folder, sorted."""
         if not self._wanted.violations or not self._graph.reads.opened_by_names:
-            return [], [], []
+            return [], []
         if self._wanted.practices and practice.key not in self._wanted.practices:
-            return [], [], []
-        not_read = {file: named for file in self._graph.reads.files_not_read.of(practice) if self._is_reached(named := self._named(file))}
-        found = self._graph.reads.whole_check.found_in(practice.key, list(not_read))
-        unchecked = {named for file, named in not_read.items() if file not in found}
-        return (
-            sorted(unchecked | self._read_for_a_view(practice)),
-            sorted(not_read[file] for file, judged in found.items() if judged.is_broken),
-            sorted(self._without_nodes(practice)),
-        )
+            return [], []
+        not_read = {named for file in self._graph.reads.files_not_read.of(practice) if self._is_reached(named := self._named(file))}
+        return sorted(not_read | self._read_for_a_view(practice)), sorted(self._without_nodes(practice))
 
     def not_read(self, practice: PracticeGuidance) -> str:
         """The files of practice that may hold a node the filter asks for and that the graph has not read, counted, the

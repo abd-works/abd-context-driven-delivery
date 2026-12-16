@@ -62,6 +62,7 @@ class CheckedShop:
         self.names.reads.whole_check.checked_at(["."], None, self.root / "whole.json")
         self.said()
         if restarted:
+            self.names.reads.saving.wait_until_saved()
             self.names.reads.let_go()
         change(self.root)
         if restarted:
@@ -114,7 +115,7 @@ with description("what a whole check found on an operation, once another file ch
 
     with it("should be shown as found while no file changed"):
         expect(self.same.found).to(equal({"add": Said("passing", False), "clear": Said("violating", False)}))
-        expect(self.same.root_says).to(equal((0, "clean_engineering (1 file with broken rules not shown)")))
+        expect(self.same.root_says).to(equal((0, "clean_engineering")))
 
     with context("whose only caller is gone"):
         with it("should say it is not checked, never that it passes"):
@@ -125,7 +126,7 @@ with description("what a whole check found on an operation, once another file ch
             expect([shop.found["clear"] for shop in (self.added, self.added_restarted)]).to(equal([Said("violating", True)] * 2))
 
         with it("should say how many files changed on the practice's root"):
-            said = 1, "clean_engineering (1 file not checked, 1 file with broken rules not shown, 1 file changed since the whole check)"
+            said = 1, "clean_engineering (1 file not checked, 1 file changed since the whole check)"
             expect([self.added.root_says, self.added_restarted.root_says]).to(equal([said, said]))
 
     with context("whose own file was checked again"):

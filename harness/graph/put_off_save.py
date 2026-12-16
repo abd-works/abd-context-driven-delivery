@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 
@@ -34,9 +34,6 @@ class PutOffSave:
         self._guard = threading.Lock()
         # Whether the graph changed since it was last written.
         self._waiting = False
-        # Called each time the graph's file holds what the graph does, while the graph's reads are held, as the whole
-        # check keeps what it found beside the file (*KeptFindings*).
-        self.once_written: Callable[[], None] = lambda: None
 
     @property
     def is_waiting(self) -> bool:
@@ -58,7 +55,6 @@ class PutOffSave:
         comes between the save and this."""
         with self._guard:
             self._waiting = False
-        self.once_written()
 
     def drop(self) -> None:
         """Write none of the changes waiting, as a graph let go of asks (``GraphReads.let_go``): its practices hold none
@@ -84,4 +80,3 @@ class PutOffSave:
                 with self._guard:
                     self._waiting = True
                 raise
-            self.once_written()

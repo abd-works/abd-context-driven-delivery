@@ -199,7 +199,7 @@ class GraphReads:
         # Whether the graph was opened by names (``open_names``): it reads a node's files when the node is opened, in
         # this process, and saves what it read with the manifest of those files alone.
         self.opened_by_names = False
-        # The graph holding the whole working copy with its rules run, which a whole check of a graph opened by names reads.
+        # The checks of a graph opened by names, which read into it what they check and run the rules there.
         self.whole_check = WholeCheck(graph)
         self.files_not_read = FilesNotRead(graph)
         # The folders the names were read from (``_folders_held``).
@@ -217,7 +217,6 @@ class GraphReads:
         it began on: the practices were let go of at once, and a call still reading found none of their nodes (card
         ef3fb5c98c36). A save left waiting is dropped, since the graph would write none of its practices over its file;
         its holder writes the save it wants kept before (``wait_until_saved``)."""
-        self.whole_check.let_go()
         with self.changing:
             self._let_go = True
             self.saving.drop()
@@ -279,7 +278,6 @@ class GraphReads:
                     graph.manifest = manifest
             self._stale_because = None
             self._folders_named = self._folders_held()
-            self.whole_check.tell_names()
 
     def _restored_by_names(self, folder: Path, names: list[Path]) -> bool:
         """Hold the graph saved for folder when it holds the practices chosen, on the same roots, with the same overlays,
@@ -303,7 +301,27 @@ class GraphReads:
             return False
         self._take_manifest_of(saved)
         self._names_changed_read(check, {check.manifest.file_key.name_of(path) for path in names})
+        self._rules_ran_as_saved()
+        self.whole_check.checked_as_saved(saved.manifest.file_key)
         return True
+
+    def _rules_ran_as_saved(self) -> None:
+        """Have each node held as it was saved whose rules ran, by the rules made as they are now, say so: what they found
+        is saved on it (*RulesNotRun* keeps the nodes they have not run on, and what made them), so a check finds it
+        judged and reads its file no more, and a view shows it passing or broken rather than unchecked. What rules made
+        otherwise found is let go of, so no node shows it. The files changed since are those changed since saved."""
+        code = RULES_CODE.with_choices_of(self._graph.patterns_project or self._graph.scope.folder)
+        for practice in self._graph.practices.opened.values():
+            not_run = RulesNotRun(practice.reading.in_graph.root)
+            nodes = practice.reading.in_graph.nodes()
+            if not_run.made_by != code:
+                for node in nodes:
+                    node.rules_wait()
+                continue
+            waiting = not_run.nodes
+            for node in nodes:
+                if node.node_id not in waiting:
+                    node.rules_were_run()
 
     def _candidates_of(self, manifest: GraphManifest, names: list[Path]) -> list[Path]:
         """The files a saved graph opened by names is checked against: those holding the hierarchy as they are listed
@@ -377,7 +395,6 @@ class GraphReads:
         with self.taken():
             with self._graph.files_waiting.opened_beside(self._graph):
                 self.refresh([str(file) for file in written if file.is_file()], checks=False)
-            self.whole_check.tell_names()
 
     def list_every_name(self) -> None:
         """Hold each name the text of a practice's files gives (``PracticeReading.names_listed``), as a search by name and
@@ -450,7 +467,6 @@ class GraphReads:
             if unread:
                 with self._graph.files_waiting.opened_beside(self._graph):
                     self.refresh(unread, checks=False)
-                self.whole_check.tell_names()
 
     def open_saved(self, folder: Path) -> None:
         """Open the graph on folder, then read back the graph saved in its ``.context`` when there is one, each saved
@@ -1236,17 +1252,17 @@ class GraphReads:
     def hold_whole(self) -> None:
         """Make sure the whole working copy is held across every practice with its rules run, as a validate asks: it
         judges links across practices, which a graph holding only some files cannot. A graph opened by names never holds
-        it: its checks read by names (``refreshed``, *WholeCheck*)."""
+        it: its checks read by names into it (``refreshed``, *WholeCheck*)."""
         self._whole_held()
 
     def broken_in(self, file: Path) -> BrokenInFile:
-        """What every rule, those that link files and practices too, finds broken in file, for a caller that shows it: asked
-        of the whole check of a graph opened by names (*WholeCheck*), and of any other graph itself."""
+        """What every rule, those that link files and practices too, finds broken in file, for a caller that shows it: on a
+        graph opened by names once its whole check read the file and what bears on it (*WholeCheck*), and on any other graph
+        as it holds it."""
         return self.whole_check.broken_in(file) if self.opened_by_names else BrokenInFile.in_graph(self._graph, file)
 
     def checked_at(self, named: list[Path], paths: list[str], practices: list[str] | None, checked: Path | None) -> int:
-        """Check named, the files at paths whose findings no longer stand, on this graph, the one a whole check reads,
-        opened by names as the one beside it: read again each file it read that changed since, read named, then what
+        """Check named, the files at paths no rule has judged as they are now, on this graph, opened by names: read again each file it read that changed since, read named, then what
         they use and what uses them (*UsesAround*), and no other file; run the rules of practices, by their keys, or of
         every practice, on the nodes at paths, and each check over a whole practice on what was read; and write at
         checked, when the caller reads a document, the nodes at paths with every broken rule found in them. Answers how
@@ -1254,7 +1270,7 @@ class GraphReads:
         every file took this repository four minutes, while every call beside it waited (card 23b4b00b0916)."""
         with self.taken():
             self._made_current_by_names(None, None)
-            read_before = [file for file in named if self.has_read(file)] if self._rules_made_otherwise() else []
+            read_before = [file for file in {*named, *self.files_at(paths)} if self.has_read(file)] if self._rules_made_otherwise() else []
             self.open_files(named)
             self.open_files(UsesAround(self._graph, named).files)
             self._read_around([self._graph.manifest.file_key.name_of(file) for file in read_before], paths, practices)
@@ -1366,13 +1382,11 @@ class GraphReads:
         step, such as the TDD overlay's read, waits for that step.
 
         On a graph opened by names, a refresh that joins reads and checks its files in that graph, against what it has
-        read; one that does not asks for a whole check, so its whole check's graph reads them, for the rules of practices
-        alone when the call judges no other (``WholeCheck.checked_at``). Answers how many files changed since the last check
+        read; one that does not asks for a whole check, which reads them, and what bears on them, into that graph too,
+        for the rules of practices alone when the call judges no other (``WholeCheck.checked_at``). Answers how many files changed since the last check
         were left out of it; none for any other refresh."""
         if not joins and self.opened_by_names:
-            left = self.whole_check.checked_at(paths, practices, checked)
-            self._take_checked(paths)
-            return left
+            return self.whole_check.checked_at(paths, practices, checked)
         if not joins:
             with self.taken():
                 self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked)))
@@ -1383,20 +1397,6 @@ class GraphReads:
             self._carry_out_joined(joined)
         self._answered_with_reads_let_go(joined)
         return 0
-
-    def _take_checked(self, paths: list[str]) -> None:
-        """Have this graph, opened by names, hold what its whole check found in the files at paths, and in every other file
-        it has read: those of paths it read and that changed since are read again, as a validate of a file mended by hand
-        finds them, and the first ``FILES_OPENED_AT_ONCE`` are opened for it, as a view of them is: those paths name, then
-        those under its folders a rule is broken in."""
-        folder = Path(self._graph.folder)
-        named = [folder / path for path in paths if (folder / path).is_file()]
-        self.open_files([*named, *self.whole_check.broken_under(paths)][:FILES_OPENED_AT_ONCE])
-        with self.taken():
-            changed = [str(file) for file in self.files_at(paths) if self._graph.manifest.file_key.changed_since_read(file)]
-            if changed:
-                self.refresh(changed, checks=False)
-            self.whole_check.tell_names(paths)
 
     def _answered_with_reads_let_go(self, joined: JoinedRefresh) -> None:
         """Wait for joined to answer, letting the reads go while it has not: the check carrying it out takes them to

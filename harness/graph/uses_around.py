@@ -33,15 +33,6 @@ class FileUses(NamedTuple):
     linked: frozenset[str] = frozenset()
     declares: frozenset[str] = frozenset()
 
-    @property
-    def record(self) -> list[list[str]]:
-        return [sorted(self.linked), sorted(self.declares)]
-
-    @classmethod
-    def from_record(cls, record: list[list[str]]) -> FileUses:
-        linked, declares = record
-        return cls(frozenset(linked), frozenset(declares))
-
 
 class UsesAround:
     """The files beside named, files a graph opened by names has read: those their nodes link to, either way, other than

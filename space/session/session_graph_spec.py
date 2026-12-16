@@ -248,26 +248,6 @@ with description("a session's graph"):
         with it("should keep where it drew the cards for the other session's graph too"):
             expect(self.other.last(self.drawing)).not_to(be_none)
 
-    # CDR 0007, kept by the checks since a session's graph opens by names: a new worktree's first check of the repository
-    # starts from what the main clone's main session's checks found, so it reads only the files changed since.
-    with context("checked for the first time, in a repository whose main session was"):
-        with before.all:
-            _session_of_its_own(self)
-            sessions = Sessions(self.session.checkout.root)
-            sessions.switch("main")
-            root = Path(self.session.checkout.root)
-            sessions.current().graph.reads.refreshed(["."], root / "main-check.json")
-            sessions.switch("desk", self.session.checkout.root, create=True)
-            check = Sessions(self.session.checkout.root).current().graph.reads.whole_check
-            check.checked_at(["."], None, root / "desk-check.json")
-            self.read = [file.name for file in root.rglob("*.py") if check.graph.reads.has_read(file)]
-
-        with after.all:
-            self.home.close()
-
-        with it("should read no file the main session's check found unchanged"):
-            expect(self.read).to(equal([]))
-
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below. A
     # session's graph opens by names (card baf9af6cecfc): it reads the files that name epics, stories, modules, contexts
     # and screens, and nothing whole, so no graph saved is no reason to read the whole working copy.
@@ -709,8 +689,8 @@ with description("a session's graph"):
                     self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
                 expect(settles).to(equal([]))
 
-        # A graph opened by names holds what its files write and no more (card baf9af6cecfc): the files are what the next
-        # ask reads, so letting it go writes no graph file.
+        # A graph opened by names is saved as any other (the person, 2026-12-16: "you load a json if it exists"), so the
+        # next ask opens it from its file and reads only what changed since.
         with context("that was opened by names and changed"):
             with before.all:
                 def let_go_changed(session):
@@ -721,8 +701,8 @@ with description("a session's graph"):
 
                 self.saved = _read_once(let_go_changed)
 
-            with it("should write no graph file as it lets it go"):
-                expect(self.saved).to(be(False))
+            with it("should write its graph file as it lets it go"):
+                expect(self.saved).to(be(True))
 
         # Card e7b35642083b: the session gives its graph the session's own practices, which it keeps; each practice's
         # reading went on holding the graph and its nodes after the session let go of it, so no collection freed it.

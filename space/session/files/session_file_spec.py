@@ -12,6 +12,8 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import PracticeNodes
+from harness.graph.saved_graph import SavedGraph
+from harness.installation.json_file import JsonFile
 from space.session import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ExampleHome
