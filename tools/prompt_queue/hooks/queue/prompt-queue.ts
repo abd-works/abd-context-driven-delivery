@@ -2365,6 +2365,9 @@ export async function followRobotMessage($: EngineInterface, call: Record<string
   }
   await noteRobotWorking($, robot)
   await noteCardHanded($, robot, call.message)
+  // A message wakes a sub-agent that had ended its run, and the band hears no launch for it: it is at work from now,
+  // drawn orange at once, and the checks that follow make it grey again once the engine lists it idle.
+  await noteAgentAtWork($, to, `${robot}: woken by a message`)
 }
 
 /** The robot whose card a message names first, as [card id], when that card is on the queue and given to a robot. */

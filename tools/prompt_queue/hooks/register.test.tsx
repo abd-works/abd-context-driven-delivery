@@ -3,7 +3,7 @@ import { INSTRUCTIONS_FILE } from './queue/queue-instructions'
 import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture'
 import { IDLE_GREY, LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
 import { storyPathRuns } from './queue/queue-view'
-import { nodeLinkName } from './queue/decision-links'
+import { nodeLinkName, readableLines } from './queue/decision-links'
 import { agentsAtWorkAfter, QUEUE_READ_RETRY_MS } from './queue/prompt-queue'
 import { CLICK_WINDOW_MS, drawsKey } from './queue/focus-ring'
 import type { ClosingSessionJson, RobotSessionJson, StepDirection } from '../types'
@@ -1687,7 +1687,13 @@ test("an opened decision shows its card's goal and the steps done before it, abo
   const context = JSON.stringify(await ui.find({ type: 'Box', key: 'card-decision-a-2-context' }))
   await ui.unmount()
 
-  expect([context.includes('Card: Write the scenarios'), context.includes('Done so far: Read the epic')]).toEqual([true, true])
+  expect([context.includes('Card: Write the scenarios'), context.includes('Done so far:'), context.includes('• Read the epic')]).toEqual([true, true, true])
+})
+
+// The person, 2026-12-16: a long decision ran as one paragraph, "unreadable"; each section and numbered point starts a line.
+test('a decision question breaks at its sections and numbered points', () => {
+  const lines = readableLines('Safe to keep: the panel is right. Problems: (1) One tool wrote nothing. (2) The browser test has not run. Choices: run it first, or publish.')
+  expect(lines).toEqual('Safe to keep: the panel is right.\n\nProblems:\n• (1) One tool wrote nothing.\n• (2) The browser test has not run.\n\nChoices: run it first, or publish.')
 })
 
 test("a review summary is drawn only as its card's decision, like a human step, never among the card's steps", async ($, on) => {
@@ -5973,6 +5979,21 @@ test("a message to a sub-agent the queue does not know, naming a robot's card, t
   await $.tool.call({ tool: 'SendMessage', to: 'a520b2ce206a3b020', message: 'Bolt [b]: the launcher failed on the real pin' })
 
   expect(seeded.stored.robotAgents?.value).toEqual({ Sparky: 's1', Bolt: 'a520b2ce206a3b020' })
+})
+
+// The person, 2026-12-16: every robot stayed grey while it worked, because each was woken by a message after its first
+// run ended, and only a launch marked a sub-agent at work.
+test("a message that wakes a robot's sub-agent marks it at work, so the robot is drawn orange", async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  seeded.stored.agentsAtWork = { value: [], version: 1 }
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: 'SendMessage', to: 's1', message: 'Go on with card [c]' })
+
+  expect((seeded.stored.agentsAtWork?.value as { id: string }[]).map(agent => agent.id)).toEqual(['s1'])
 })
 
 
