@@ -121,6 +121,18 @@ export class ChosenNodes {
     }))
   }
 
+  // The node an edit removed, with every node under it: the Node Editor edits none of them, showing that none is
+  // chosen, and no pane shows or marks them (card 7cb68d2b7fa1: a node removed with the tree's ✕ stayed in the Node
+  // Editor until another was chosen). A node is under it when its path starts with the removed node's path.
+  nodeRemoved(removed: Pick<NodeData, 'node_id' | 'path'>): void {
+    const isGone = (nodeId: string, path = '') => nodeId === removed.node_id || (!!removed.path && path.startsWith(`${removed.path}/`))
+    this.store.change(({ edited, nodes, pressed }) => ({
+      edited: edited && isGone(edited.nodeId, edited.node?.path) ? null : edited,
+      nodes: nodes.filter(each => !isGone(each.nodeId, each.source?.node.path)),
+      pressed: Object.fromEntries(Object.entries(pressed).map(([window, nodeIds]) => [window, nodeIds.filter(nodeId => nodeId !== removed.node_id)])),
+    }))
+  }
+
   // Chooses the node pressed, alone or, with also, after those already chosen, and shows it.
   async choose(pressed: PressedNode, also = false): Promise<void> {
     const kept = also ? this.all.filter(node => node.nodeId !== pressed.nodeId) : []

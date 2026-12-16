@@ -66,7 +66,10 @@ export class ExplorerTrees {
 
   // These trees without the entry of nodeId, wherever it sits, and every entry below it.
   withRemoved(nodeId: string): ExplorerTrees {
-    return new ExplorerTrees(without(this.entries, nodeId), this.firstRead, this.firstIds);
+    // A node removed keeps no first id, so a node a later read gives its id is never taken for it.
+    const firstIds = new Map(this.firstIds);
+    firstIds.delete(nodeId);
+    return new ExplorerTrees(without(this.entries, nodeId), this.firstRead, firstIds);
   }
 
   // These trees with the entry of nodeId moved before or after the entry of another node, beside it, or last under

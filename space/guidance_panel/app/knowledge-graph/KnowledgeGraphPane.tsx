@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
@@ -35,8 +35,12 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
   useGraphChangesFollowed(session, filter);
   // The Node Editor's edits are sent as the tree's own are while this pane shows: drawn on the tree at once, with
   // Saving and Saved, then the tree read again (ChosenNodes.sendEditsThrough).
-  const sending = sentAndShown(filter, nodes);
-  useEffect(() => nodes.sendEditsThrough(sending));
+  // Made once for the pane and lent once, not again on every drawing of it: each edit is sent through the filter as
+  // the pane last drew it.
+  const drawnFilter = useRef(filter);
+  drawnFilter.current = filter;
+  const sending = useMemo(() => sentAndShown(drawnFilter, nodes), [nodes]);
+  useEffect(() => nodes.sendEditsThrough(sending), [nodes, sending]);
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
@@ -49,7 +53,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
         <SavingView saving={filter.saving} />
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync) }} />
+        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, sending, edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync), removed: (node) => nodes.nodeRemoved(node) }} />
       </div>
     </div>
   );
@@ -57,10 +61,10 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesS
 
 // An edit is drawn on the tree at once and the tree read again once it answers (ExplorerFilter.sent); the lines of the
 // nodes chosen are read again too.
-function sentAndShown(filter: ExplorerFilter, nodes: ChosenNodes): EditSending {
+function sentAndShown(filter: { current: ExplorerFilter }, nodes: ChosenNodes): EditSending {
   return {
     async sent(drawing, send, answered) {
-      const answer = await filter.sent(drawing, send, answered);
+      const answer = await filter.current.sent(drawing, send, answered);
       void nodes.readAgain();
       return answer;
     },

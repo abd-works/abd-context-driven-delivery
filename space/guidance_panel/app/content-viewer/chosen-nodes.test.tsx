@@ -198,6 +198,31 @@ describe('Show Node Editor As Pane', () => {
     await waitFor(() => expect([showEditor.mock.calls.length, page.nodes.edited?.nodeId, page.nodes.edited?.node?.source?.file]).toEqual([1, 'scenario', SCENARIOS]))
   })
 
+  // Card 7cb68d2b7fa1: a node removed with the tree's ✕ stayed in the Node Editor until another was chosen.
+  describe('with the node it edits removed', () => {
+    const removedAfterEdit = async (removed: { node_id: string; path: string }) => {
+      await choose('scenario')
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit scenario' }))
+      await waitFor(() => expect(page.nodes.edited?.node?.source?.file).toBe(SCENARIOS))
+      act(() => page.nodes.nodeRemoved(removed as never))
+    }
+
+    it('should edit no node', async () => {
+      await removedAfterEdit({ node_id: 'scenario', path: '' })
+      expect(page.nodes.edited).toBeNull()
+    })
+
+    it('should show the node no longer', async () => {
+      await removedAfterEdit({ node_id: 'scenario', path: '' })
+      expect(page.nodes.ids).toEqual([])
+    })
+
+    it('should keep the node it edits when another node is removed', async () => {
+      await removedAfterEdit({ node_id: 'items', path: '' })
+      expect(page.nodes.edited?.nodeId).toBe('scenario')
+    })
+  })
+
   // With no Knowledge Graph tree beside it to draw on, the Node Editor still says Saving and Saved, or why an edit was not
   // saved, through a shared sending of its own (DrawnEdits), as every node view says it.
   describe('with no tree beside it', () => {

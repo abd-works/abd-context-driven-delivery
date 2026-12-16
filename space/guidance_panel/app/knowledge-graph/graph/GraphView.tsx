@@ -41,6 +41,17 @@ class OpenEntries {
     this.state[1]((open) => (keys.every((key) => open.has(key)) ? open : new Set([...open, ...keys])));
   }
 
+  // The entry from opened as to instead, as a node an edit gave another id stays open under it; from is open no longer,
+  // so once the person closes to it stays closed, whenever its entry is drawn again.
+  movedTo(from: string, to: string): void {
+    this.state[1]((open) => {
+      if (!open.has(from)) return open;
+      const changed = new Set(open);
+      changed.delete(from);
+      return changed.add(to);
+    });
+  }
+
   toggle(key: string): void {
     this.state[1]((open) => {
       const changed = new Set(open);
@@ -110,7 +121,7 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
   // open is read again under its new path, its story test with it; a whole read of the trees later keeps it open too.
   const firstId = trees.firstIdOf(entry.node.node_id);
   useEffect(() => {
-    if (firstId !== key && opened.isOpen(firstId)) opened.opened([key]);
+    if (firstId !== key && opened.isOpen(firstId)) opened.movedTo(firstId, key);
   }, [firstId, key]);
   // The trees the entry's children were last asked for and answered, or failed to be.
   const [answeredFor, setAnsweredFor] = useState<object | null>(null);

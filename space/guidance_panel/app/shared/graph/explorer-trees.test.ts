@@ -21,6 +21,16 @@ describe('the explorer trees', () => {
     expect(trees.rulesOf('Order')).toEqual([]);
   });
 
+  // From the review of 8b9213ee7496: a renamed node removed kept its first id, so a node later given that id by a read
+  // was taken for the renamed one.
+  describe('with a node renamed, then removed', () => {
+    const removed = trees.withReplaced('Cart.total', entry('Cart.sum')).withRemoved('Cart.sum');
+
+    it('should keep no first id for it', () => {
+      expect(removed.firstIdOf('Cart.sum')).toBe('Cart.sum');
+    });
+  });
+
   describe('with a branch read for an entry that left its children out', () => {
     const opened = trees.withBranch(entry('Cart.add', [entry('Cart.add.line')]));
 

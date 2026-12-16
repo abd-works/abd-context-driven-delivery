@@ -284,3 +284,28 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
     });
   });
 });
+
+// From the review of 8b9213ee7496: a renamed node the person had open stays open under its new id, and once they close
+// it, it stays closed, even when its entry is drawn again, as when the entry above it is closed and opened again.
+describe('The Knowledge Graph tree, a renamed node the person had open', () => {
+  afterEach(cleanup);
+
+  const storyNamed = (name: string) => ({ node_id: `story-${name}`, name, type: 'Story', type_label: 'Story', practice: 'stories', source: { file: MAP, start_line: 2, end_line: 2 }, path: `sell/${name.toLowerCase()}`, file_named_by_tools: MAP }) as NodeData;
+  const scenario = entry({ node_id: 'scenario-pay', name: 'Pay', type: 'Scenario', type_label: 'Scenario', practice: 'stories', source: { file: MAP, start_line: 3, end_line: 3 }, path: 'sell/checkout/pay', file_named_by_tools: MAP } as NodeData);
+  const epic = (story: ExplorerEntryData) => entry({ node_id: 'epic-sell', name: 'Sell', type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file: MAP, start_line: 1, end_line: 1 }, path: 'sell', file_named_by_tools: MAP } as NodeData, [story]);
+  const editing: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, sending: { sent: async (_drawing, send) => send() } };
+  const shown = (trees: ExplorerTrees) => <GraphView trees={trees} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={editing} />;
+  const toggle = (label: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^(Expand|Collapse) ${label}$`) }));
+
+  it('should stay closed once closed, when its entry is drawn again', () => {
+    const before = new ExplorerTrees([epic(entry(storyNamed('Checkout'), [scenario]))]);
+    const view = render(shown(before));
+    toggle('Sell');
+    toggle('Checkout');
+    view.rerender(shown(before.withReplaced('story-Checkout', entry(storyNamed('Pay Out'), [scenario]))));
+    toggle('Pay Out');
+    toggle('Sell');
+    toggle('Sell');
+    expect(screen.getByRole('button', { name: /^(Expand|Collapse) Pay Out$/ }).getAttribute('aria-expanded')).toBe('false');
+  });
+});

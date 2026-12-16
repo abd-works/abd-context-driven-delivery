@@ -11,8 +11,9 @@ import { placeOf, type NodeGraphViews, type NodePlace } from './node-graph-views
 // What a tree entry edits its node with: the views its practice registered, the page's API, how an edit is sent, which
 // draws it on the trees at once and reads them again once it answers; where the tree offers the ✎ on an entry, what it
 // does: choose the node and turn the Node Editor on; and what is told of a node an edit gave another id, such as a
-// rename, so what holds it takes the node as it is now (ChosenNodes.nodeChanged).
-export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: EditSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void };
+// rename, so what holds it takes the node as it is now (ChosenNodes.nodeChanged); and what is told of a node removed, so
+// what holds it lets it go (ChosenNodes.nodeRemoved).
+export type NodeEditing = { views: NodeGraphViews; api: CddApi; sending: EditSending; edit?: (node: NodeData) => void; changed?: (nodeId: string, node: NodeData) => void; removed?: (node: NodeData) => void };
 
 const DRAGGED = 'application/x-cdd-node-place';
 
@@ -33,12 +34,19 @@ export function NodeGraphView({ node, editing, creations = [], shownUnder }: { n
     }
   };
   const childAdds = childCreations(node, views.children);
+  // A remove answered tells what holds the node before the tree and the chosen nodes are read again; a refused one
+  // answers null and tells nothing.
+  const removed = async () => {
+    const answer = await client().remove();
+    if (answer) editing.removed?.(node);
+    return answer;
+  };
   return (
     <span className="node-edits" data-testid="node-edits">
       {editing.edit ? (
         <button type="button" className="node-edit" title={`Edit ${node.name} in the Node Editor`} aria-label={`Edit ${node.name}`} data-testid="node-edit" onClick={() => editing.edit?.(node)}>✎</button>
       ) : null}
-      <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void edit('remove', (trees) => trees.withRemoved(node.node_id), () => client().remove()); }}>✕</button>
+      <button type="button" className="node-edit" title="Remove" data-testid="node-remove" onClick={() => { if (window.confirm(`Remove ${node.name}?`)) void edit('remove', (trees) => trees.withRemoved(node.node_id), removed); }}>✕</button>
       {views.children.length > 0 ? (
         adding ? (
           <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = childAdds.find((each) => each.label === adding); setAdding(''); if (name && creation) void added(editing, node.node_id, creation, name, shownUnder).catch((error) => failures.failWith(error, `add ${creation.label} to ${node.name}`)); }} />

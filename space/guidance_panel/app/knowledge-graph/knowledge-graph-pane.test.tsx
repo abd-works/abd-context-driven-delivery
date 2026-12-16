@@ -9,6 +9,7 @@ import { PaneView } from '@panes-app/pane-view';
 import { pageApi } from '../page-api';
 import { NO_CHAT_CHOSEN } from '../shared/files/fix-sending';
 import { FilesPage } from '../shared/files/files-page';
+import { ChosenNodes } from '../shared/files/chosen-nodes';
 import { linkTo } from '../shared/files/panel-of-files';
 import { ExplorerTrees } from '../shared/graph/explorer-trees';
 import { GraphView } from './graph/GraphView';
@@ -1481,6 +1482,21 @@ describe('the Knowledge Graph while a chat edits the session\'s graph', () => {
     await act(async () => notice({ position: 4, changed: [{ practice: '', path: 'onboard/create-account/create-account', path_after: null }] }));
     await screen.findByText('Sign in');
     expect(screen.queryByText('Create account')).toBeNull();
+  });
+});
+
+// From the review of 8b9213ee7496: the pane lent its sending to the Node Editor again on every drawing, taking it back
+// and lending it between drawings.
+describe('the Knowledge Graph lending its sending to the Node Editor', () => {
+  it('should lend it once, however often the pane is drawn', async () => {
+    const user = userEvent.setup();
+    const lent = vi.spyOn(ChosenNodes.prototype, 'sendEditsThrough');
+    render(<PanesOfPage practicesOn="stories" />);
+    await screen.findByRole('button', { name: 'Expand stories' });
+    await expand(user, 'stories');
+    await expand(user, 'Onboard');
+    expect(lent.mock.calls.length).toBe(1);
+    lent.mockRestore();
   });
 });
 

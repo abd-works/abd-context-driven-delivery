@@ -56,6 +56,28 @@ const moved = (type: string, path: string, how: string) => `/${type}/${encodeURI
 describe('A tree entry of the Knowledge Graph', () => {
   afterEach(cleanup);
 
+  // Card 7cb68d2b7fa1: a node removed with the tree's ✕ stayed in the Node Editor until another was chosen.
+  describe('whose node is removed', () => {
+    const removedWith = async (answer: unknown) => {
+      const removed = vi.fn();
+      const confirmed = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const editing = { ...EDITING, api: { post: async () => answer as never }, removed };
+      render(<NodeGraphView node={nodeOf('Story', 'sell/checkout')} editing={editing} />);
+      fireEvent.click(screen.getByTestId('node-remove'));
+      await new Promise((settled) => setTimeout(settled, 0));
+      confirmed.mockRestore();
+      return removed;
+    };
+
+    it('should tell what holds the node that it was removed once the remove answers', async () => {
+      expect((await removedWith({})).mock.calls.map(([node]) => node.node_id)).toEqual(['sell/checkout']);
+    });
+
+    it('should tell nothing of a remove refused', async () => {
+      expect((await removedWith(null)).mock.calls).toEqual([]);
+    });
+  });
+
   // Card 8b9213ee7496: the entry sent an increment's tools the thin slice it is written in, which they refuse.
   describe('that shows an increment, which the thin slice holds and its tools find by the story map', () => {
     it("should remove it by the story map's file", async () => {
