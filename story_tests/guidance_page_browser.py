@@ -36,13 +36,23 @@ def is_free(port: int) -> bool:
     return True
 
 
+def answers(port: int) -> bool:
+    """Whether a server takes connections on port. A bind on 127.0.0.1 cannot tell: on Windows it succeeds while another
+    process listens on every address, as both the master app's servers do."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 def free_page_port() -> int:
     """A port free for the page whose web server's port is free too."""
     while True:
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             page = probe.getsockname()[1]
-        if is_free(page) and is_free(page - WEB_BELOW_PAGE):
+        if is_free(page) and is_free(page - WEB_BELOW_PAGE) and not answers(page - WEB_BELOW_PAGE):
             return page
 
 
@@ -57,7 +67,7 @@ def page_started(port: int) -> None:
     """Returns once the master app's two servers answer."""
     deadline = time.monotonic() + STARTS_WITHIN_SECONDS
     while time.monotonic() < deadline:
-        if not is_free(port) and not is_free(port - WEB_BELOW_PAGE):
+        if answers(port) and answers(port - WEB_BELOW_PAGE):
             return
         time.sleep(0.25)
     raise TimeoutError(f"the master app did not answer on port {port} within {STARTS_WITHIN_SECONDS} s")
