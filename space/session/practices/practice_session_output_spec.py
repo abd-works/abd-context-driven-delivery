@@ -67,14 +67,16 @@ with description("where a practice writes in a session") as self:
 # Exploratory testing, widget-13 and widget-17: every format of a fidelity could be left out, and generate then wrote in
 # none; and a format could be chosen for a fidelity of a practice turned off, which every action refuses to work on.
 with description("a fidelity's chosen formats in a session") as self:
-    with before.each:
-        self.refund = RefundOrderSession()
-        self.story_map = self.refund.output("stories", "story_map")
-
-    with after.each:
-        self.refund.close()
-
+    # A session costs about 100 ms to open, so the contexts whose examples only read it share one, and each context whose
+    # example changes a choice opens its own.
     with context("with one format chosen, left out"):
+        with before.all:
+            self.refund = RefundOrderSession()
+            self.story_map = self.refund.output("stories", "story_map")
+
+        with after.all:
+            self.refund.close()
+
         with it("should be refused, naming the format and the fidelity"):
             expect(lambda: self.story_map.choose_format("markdown", False)).to(raise_error(LastFormatLeftOut, contain("markdown is the only format chosen for story_map")))
 
@@ -86,15 +88,27 @@ with description("a fidelity's chosen formats in a session") as self:
             expect(self.refund.output("stories", "story_map").chosen_formats).to(equal(["markdown"]))
 
     with context("with two formats chosen, one left out"):
+        with before.each:
+            self.refund = RefundOrderSession()
+            self.story_map = self.refund.output("stories", "story_map")
+
+        with after.each:
+            self.refund.close()
+
         with it("should keep the other"):
             self.story_map.choose_format("drawio", True)
             expect(self.story_map.choose_format("markdown", False).chosen_formats).to(equal(["drawio"]))
 
     with context("with only the diagram formats chosen, the diagram group left out"):
-        with before.each:
+        with before.all:
+            self.refund = RefundOrderSession()
+            self.story_map = self.refund.output("stories", "story_map")
             self.story_map.choose_format("drawio", True)
             self.story_map.choose_format("claude_artifact", True)
             self.story_map.choose_format("markdown", False)
+
+        with after.all:
+            self.refund.close()
 
         with it("should be refused, naming the formats"):
             expect(lambda: self.story_map.formats.choose_from(["drawio", "claude_artifact"], False)).to(raise_error(LastFormatLeftOut, contain("drawio, claude_artifact")))
@@ -110,8 +124,12 @@ with description("a fidelity's chosen formats in a session") as self:
     # agent still works on it, in the format it names, so the format is chosen for it as for any practice.
     with context("of a practice switched off"):
         with before.each:
+            self.refund = RefundOrderSession()
             self.refund.session.practice("ux").enable(False)
             self.ia = self.refund.output("ux", "ia")
+
+        with after.each:
+            self.refund.close()
 
         with it("should keep a format chosen for it in the session's record"):
             self.ia.choose_format("drawio", True)
