@@ -52,6 +52,16 @@ _INVOKES, _DEPENDS_ON = "invokes", "dependsOn"
 _CALL_EDGES = frozenset((_INVOKES, _DEPENDS_ON))
 # The edges by which one class extends or satisfies another.
 _LINEAGE_EDGES = ("baseClass", "realizes")
+# What working out the files a read links again reads of Clean Engineering's nodes and edges: a practice that links its
+# own files again by it, as BDD's specs are (*RelinkedSpecs*), declares these among its reads of Clean Engineering
+# (``PracticeReading.reads_of_earlier``), so a refresh that changed any of them reads that practice again.
+RELINKING_FACTS = frozenset({"owner", "bases", LOOKED_UP_UNREACHED_FACT, MODULE_LOOKED_UP_UNREACHED_FACT})
+RELINKING_EDGE_KINDS = frozenset({_INVOKES, *_LINEAGE_EDGES})
+
+
+def own_fact(node: "Node", key: str) -> object:
+    """The fact key node records itself, none when it records none: a fact read here is never one of the node above."""
+    return node.get_fact(key) if node.has_fact(key) else None
 
 
 class RelinkedFiles:
@@ -277,10 +287,10 @@ class ChangedDeclarations:
             found.update(edge.parent.source.file for edge in edges.reaching(member) if edge.kind == "invokes" and edge.parent.source.file)
         in_graph = self._reading.in_graph
         for node in [*in_graph.nodes("Operation"), *in_graph.nodes("Property"), *in_graph.nodes(_CLASS_TYPE)]:
-            if self._may_reach_now(node.data.get(LOOKED_UP_UNREACHED_FACT)):
+            if self._may_reach_now(own_fact(node, LOOKED_UP_UNREACHED_FACT)):
                 found.add(node.source.file)
         for folder in folders_of(in_graph):
-            for file, unreached in (folder.data.get(MODULE_LOOKED_UP_UNREACHED_FACT) or {}).items():
+            for file, unreached in (own_fact(folder, MODULE_LOOKED_UP_UNREACHED_FACT) or {}).items():
                 if self._may_reach_now(unreached):
                     found.add(file)
         return found

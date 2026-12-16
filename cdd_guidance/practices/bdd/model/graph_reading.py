@@ -30,7 +30,7 @@ from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import RELINKING_EDGE_KINDS, RELINKING_FACTS, keep_looked_up_unreached
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.source_code import ClassReference, ScriptImports
 from cdd_guidance.practices.source_code.test_files import TestFileName
@@ -97,8 +97,13 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
 
     reads_after = (CleanEngineering, Stories)
     # Read again only because Clean Engineering was, it follows the calls between its nodes from what each observation
-    # reaches, and reads of the rest only which nodes it holds and the class that owns each member a toolset names.
-    reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"owner"}), edge_kinds=frozenset({"invokes", "invokedBy"})), Stories: EarlierReads()}
+    # reaches, works out the specs to link again as Clean Engineering works out its own files (*RelinkedFiles*: a class's
+    # bases and lineage, and what code looked up and reached nothing), and reads of the rest only which nodes it holds
+    # and the class that owns each member a toolset names.
+    reads_of_earlier = {
+        CleanEngineering: EarlierReads(facts=RELINKING_FACTS, edge_kinds=RELINKING_EDGE_KINDS | {"invokedBy"}),
+        Stories: EarlierReads(),
+    }
     node_types = ("Spec", "Description", "Context", "Observation")
     types = BddNodeTypes()
     # A spec drives the code, some of it through the test support of other files.
