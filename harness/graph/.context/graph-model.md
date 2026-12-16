@@ -110,12 +110,12 @@ What a graph reads, and when (`graph.reads`): open it on a folder by names, the 
 + changing: RLock
 ----
 + open(folder: Path): None
-+ edited_files(apart: bool): GraphLoaded
-+ practice_roots(apart: bool): GraphLoaded
-+ refresh(paths: list[str], apart: bool): GraphLoaded
-+ refreshed(paths: list[str], checked: Path, apart: bool = False): None
-+ apply_overlays(overlays: list[str], apart: bool): Graph
-+ made_current_waiting(apart: bool, practices: list[str], files: list[Path]): None
++ edited_files(): GraphLoaded
++ practice_roots(): GraphLoaded
++ refresh(paths: list[str], checks: bool = True): GraphLoaded
++ refreshed(paths: list[str], checked: Path, joins: bool = False, practices: list[str] | None = None): int
++ apply_overlays(overlays: list[str]): Graph
++ made_current_waiting(practices: list[str], files: list[Path] | None): None
 - _manifest_before_read(sources: GraphSources): GraphManifest
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope
