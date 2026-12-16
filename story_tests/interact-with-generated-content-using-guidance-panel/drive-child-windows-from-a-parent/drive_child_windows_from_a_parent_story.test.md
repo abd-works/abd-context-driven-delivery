@@ -142,6 +142,21 @@ The person names one pane as the parent; the panes that follow it show what is s
 *Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story Explorer as following the Knowledge Graph app
 *And* the Story Explorer shows Toggle Formats, the story the parent has selected
 
+#### Scenario Outline: Choose how a window is synchronized with its one toggle
+
+*Given* the Knowledge Graph app and the File Explorer are open as windows of the repo abd-cdd, the Knowledge Graph app the parent and the File Explorer its child  
+*When* the Person presses ${choice} on the File Explorer's sync toggle, which offers Parent, Child and Off alone  
+*Then* the File Explorer's toggle shows ${choice} and the Knowledge Graph app's shows ${graph}  
+*Then* a node the Person selects in the Knowledge Graph app ${followed}
+
+##### Examples
+
+| example | choice | graph | followed |
+| --- | --- | --- | --- |
+| the file explorer drives | Parent | Child | is not followed by the File Explorer, which now drives it |
+| the file explorer follows | Child | Parent | is selected in the File Explorer too |
+| the file explorer works alone | Off | Parent | is not followed by the File Explorer, which keeps what it shows |
+
 
 ## Story: Sync All Panes With Parent
 

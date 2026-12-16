@@ -1563,6 +1563,8 @@ The person names one pane as the parent; navigating the parent navigates or filt
 
 Each pane's sync switch in the panel: on, the pane follows the parent; off, it keeps what it shows.
 
+Requested (2026-12-16, the person, on the window sync bar's Synchronize windows checkbox and Driven by list: "doesnt make sense synch is parent, child or off thats it; single 3 way toggle button"); Built (2026-12-16, card 3afdc79c27ec): the Knowledge Graph app and the File Explorer each show one toggle of Parent, Child and Off for their own window, in place of the checkbox and the list. Parent drives the others and the Content Viewer beside it, and the parent before it becomes a child; Child follows the parent; Off neither drives nor follows. The first window to join while none is the parent joins as the parent, every other as a child (`harness/windows` *Windows.choose_sync*, `WindowSyncBar.tsx`).
+
 ### (S) Person --> Select Parent UI To Drive Synchronization
 
 The parent button on a pane in the panel makes it the parent; the parent is marked, and only one pane is the parent at a time.
