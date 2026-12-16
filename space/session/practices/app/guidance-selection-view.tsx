@@ -1,8 +1,9 @@
 import type { GuidanceSelectionData } from '@cdd/space/session/session'
-import { practiceAndFidelityOf, RulesCollectionView } from '@guidance-app/rules-collection-view'
+import { practiceAndFidelityOf } from '@guidance-app/rules-collection-view'
 
 import { FilesShownView } from './files-shown-view'
 import { FormatGroupView } from './format-group-view'
+import { PracticeRulesView } from './practice-rules-view'
 import { PracticeSelectionView } from './practice-selection-view'
 import { StageSelectionView } from './stage-selection-view'
 
@@ -15,9 +16,9 @@ type GuidanceSelectionViewProps = {
   onOpenViolations: (practice: string, fidelity: string) => void
 }
 
-// The session's guidance selection: its stages, then its practices, then the format groups the fidelities they cover
-// offer, each group hidden while it has nothing to show, then which files every pane shows, then which rules every pane
-// shows: a RulesCollectionView for each practice's shared rules and each fidelity's own, and Cross-file.
+// The session's guidance selection: its stages, then its practices, each chip with the count of its rules' violations,
+// which lists the rules every pane shows of it (PracticeRulesView), then the format groups the fidelities they cover
+// offer, each group hidden while it has nothing to show, then which files every pane shows, then Cross-file.
 export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }: GuidanceSelectionViewProps) {
   if (!selection) return null
   return (
@@ -29,7 +30,12 @@ export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }:
       )}
       {selection.practices.length > 0 && (
         <div className="practice-toggles" role="group" aria-label="Practices">
-          {selection.practices.map(practice => <PracticeSelectionView key={practice.key} practice={practice} onToggle={() => onToggle('practice', practice.key)} />)}
+          {selection.practices.map(practice => (
+            <span key={practice.key} className="practice-chip">
+              <PracticeSelectionView practice={practice} onToggle={() => onToggle('practice', practice.key)} />
+              <PracticeRulesView practice={practice} collections={selection.rules.filter(collection => practiceAndFidelityOf(collection).practice === practice.key)} onToggle={onToggle} onOpenViolations={onOpenViolations} />
+            </span>
+          ))}
         </div>
       )}
       {selection.formats.length > 0 && (
@@ -38,23 +44,9 @@ export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }:
         </div>
       )}
       <FilesShownView selection={selection} onShow={name => onToggle('files', name)} />
-      <div className="rules-toggles" role="group" aria-label="Rules">
-        {selection.rules.map(collection => {
-          const { practice, fidelity } = practiceAndFidelityOf(collection)
-          return (
-            <RulesCollectionView
-              key={collection.key}
-              collection={collection}
-              onTurn={() => onToggle('rules', collection.key)}
-              onTurnRule={rule => onToggle('rule', `${collection.key}/${rule.slug}`)}
-              onOpenViolations={() => onOpenViolations(practice, fidelity)}
-            />
-          )
-        })}
-        <button type="button" className="files-shown-toggle" aria-pressed={selection.is_cross_file} title="Cross-file: the rules that link files and practices, beside each file's own; the graph reads the whole working copy first, which takes far longer" onClick={() => onToggle('cross_file', '')}>
-          Cross-file
-        </button>
-      </div>
+      <button type="button" className="files-shown-toggle" aria-pressed={selection.is_cross_file} title="Cross-file: the rules that link files and practices, beside each file's own; the graph reads the whole working copy first, which takes far longer" onClick={() => onToggle('cross_file', '')}>
+        Cross-file
+      </button>
     </>
   )
 }

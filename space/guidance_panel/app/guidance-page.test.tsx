@@ -349,14 +349,14 @@ describe('the guidance panel choosing which rules every pane shows and where fix
 
   it('should offer each collection of rules and Cross-file in the panel, all off, and none in the File Explorer', async () => {
     await openPage();
-    await within(panel()).findByRole('group', { name: 'Rules' });
-    expect([pressed('Rules'), within(explorer()).queryByRole('button', { name: 'Cross-file' }), within(explorer()).queryByRole('button', { name: 'Rules' })]).toEqual([[], null, null]);
+    await within(panel()).findByRole('group', { name: 'Stories rules' });
+    expect([pressed('Stories rules'), pressed('Clean Eng rules'), within(panel()).getByRole('button', { name: 'Cross-file' }).getAttribute('aria-pressed'), within(explorer()).queryByRole('button', { name: 'Cross-file' }), within(explorer()).queryByRole('button', { name: 'Rules' })]).toEqual([[], [], 'false', null, null]);
   });
 
   it("should ask the session to turn the Stories story map's rules on when its switch is pressed", async () => {
     await openPage();
     await userEvent.click(await within(panel()).findByRole('button', { name: 'stories story map' }));
-    await waitFor(() => expect(pressed('Rules')).toEqual(['stories story map', ...RULES['stories/story_map']]));
+    await waitFor(() => expect(pressed('Stories rules')).toEqual(['stories story map', ...RULES['stories/story_map']]));
     expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'rules', name: 'stories/story_map' }]);
   });
 
@@ -393,6 +393,19 @@ describe('the guidance panel choosing which rules every pane shows and where fix
     await openPage();
     const counts = (await within(panel()).findAllByTitle(/violations of the .* rules in the session's live graph/)).map((count) => count.textContent);
     expect(counts).toEqual(['2', '0']);
+  });
+
+  // The person, 2026-12-16: "violation counts don't need practice based boxes, stick them on the practice list already there".
+  it("should show each practice's count of violations on its chip in the practice list", async () => {
+    await openPage();
+    const practices = await within(panel()).findByRole('group', { name: 'Practices' });
+    expect([within(practices).getByTitle(/^2 violations of the Stories rules/).textContent, within(practices).getByTitle(/^0 violations of the Clean Eng rules/).textContent]).toEqual(['2', '0']);
+  });
+
+  it('should draw no group of rules apart from the practice list, its switches listed under each practice', async () => {
+    await openPage();
+    const practices = await within(panel()).findByRole('group', { name: 'Practices' });
+    expect([within(panel()).queryByRole('group', { name: 'Rules' }), within(practices).getAllByRole('group', { name: / rules$/ }).map((group) => group.getAttribute('aria-label'))]).toEqual([null, ['Stories rules', 'Clean Eng rules']]);
   });
 
   describe("with the Stories story map's count pressed", () => {
