@@ -205,7 +205,7 @@ function ViolationBannerView({ violation, source, fixes }: { violation: Violatio
     <div className={violation.isCandidate ? 'violation-banner is-candidate' : 'violation-banner'} data-testid="violation-banner">
       <div className="violation-banner-head">
         <p className="violation-rule">{violation.isCandidate ? `${violation.rule} · candidate for a judge to read, not an error` : violation.rule}</p>
-        {fixRule ? <FixButton label="Fix rule" title="Send the fix of every place this rule is broken to the chat that opened the page" testId="violation-fix-rule" fix={() => fixRule(violation.rule)} /> : null}
+        {fixRule ? <FixButton label="Fix rule" title="Send the fix of every place this rule is broken to the chat chosen for messages" testId="violation-fix-rule" fix={() => fixRule(violation.rule)} /> : null}
       </div>
       {violation.places.map((place) => (
         <ViolationPlaceView key={`${place.startLine ?? ''}-${place.endLine ?? ''}`} rule={violation.rule} place={place} source={source} fixes={fixes} />
@@ -224,7 +224,7 @@ function ViolationPlaceView({ rule, place, source, fixes }: { rule: string; plac
         {place.startLine ? <span className="violation-lines">{startLine === endLine ? `Line ${startLine}` : `Lines ${startLine}-${endLine}`} </span> : null}
         {place.message}
       </p>
-      {fixOne ? <FixButton label="Fix this one" title="Send the fix of this place to the chat that opened the page" testId="violation-fix-one" fix={() => fixOne({ rule, place, nodeId: source.node.node_id, startLine, endLine })} /> : null}
+      {fixOne ? <FixButton label="Fix this one" title="Send the fix of this place to the chat chosen for messages" testId="violation-fix-one" fix={() => fixOne({ rule, place, nodeId: source.node.node_id, startLine, endLine })} /> : null}
     </div>
   );
 }

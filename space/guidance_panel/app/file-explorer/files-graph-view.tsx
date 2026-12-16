@@ -157,8 +157,8 @@ function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEnt
                 </button>
                 {isFailing(rule) ? (
                   <span className="graph-rule-fixes">
-                    <FixButton label="Fix this one" title={`Send the fix of ${rule.slug} on ${entry.node.name} to the chat that opened the page`} testId="graph-fix-one" fix={() => page.graph.fix({ rule: rule.slug, nodeId: entry.node.node_id })} />
-                    <FixButton label="Fix rule" title={`Send the fix of ${rule.slug} on every node the graph view shows to the chat that opened the page`} testId="graph-fix-rule" fix={() => page.graph.fix({ rule: rule.slug })} />
+                    <FixButton label="Fix this one" title={`Send the fix of ${rule.slug} on ${entry.node.name} to the chat chosen for messages`} testId="graph-fix-one" fix={() => page.graph.fix({ rule: rule.slug, nodeId: entry.node.node_id })} />
+                    <FixButton label="Fix rule" title={`Send the fix of ${rule.slug} on every node the graph view shows to the chat chosen for messages`} testId="graph-fix-rule" fix={() => page.graph.fix({ rule: rule.slug })} />
                   </span>
                 ) : null}
               </div>
@@ -177,7 +177,7 @@ function GraphFixAllView({ page }: { page: FilesPage }) {
   if (!graph.trees?.length) return null
   return (
     <div className="graph-filter-bar">
-      <FixButton label="Fix all" title="Send the fix of every broken rule the graph view shows to the chat that opened the page" testId="graph-fix-all" fix={() => page.graph.fix()} />
+      <FixButton label="Fix all" title="Send the fix of every broken rule the graph view shows to the chat chosen for messages" testId="graph-fix-all" fix={() => page.graph.fix()} />
     </div>
   )
 }

@@ -30,12 +30,10 @@ export function useSessionFiles(panel: GuidancePanel): FilesPage | null {
   const isViewing = isPaneOn(panel, CONTENT_VIEWER);
   const isShown = isPaneOn(panel, FILE_EXPLORER) || isPaneOn(panel, KNOWLEDGE_GRAPH) || isViewing;
   const page = useMemo(
-    () => (session ? new FilesPage(pageApi, new FilesLink(session, window.location.search), () => showContentViewer(panel), () => showNodeEditor(panel)) : null),
+    () => (session ? new FilesPage(pageApi, new FilesLink(session, window.location.search), () => showContentViewer(panel), () => showNodeEditor(panel), panel.fixSending) : null),
     [session?.root, session?.name],
   );
   useEffect(() => void page?.drawFiles(isViewing), [page, isViewing]);
-  // Where fixes go is on the panel's last line, so it is read as the page is made, whichever panes are on.
-  useEffect(() => void page?.fixSending.read(), [page]);
   useEffect(() => {
     if (page && isShown && guidance) void page.guidance.accept(guidance);
   }, [page, isShown, guidance]);

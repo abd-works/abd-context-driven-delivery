@@ -31,7 +31,11 @@ export function GuidancePage() {
     void panel.open();
     const comeBack = () => void panel.refresh();
     window.addEventListener('focus', comeBack);
-    return () => window.removeEventListener('focus', comeBack);
+    const stopWatching = panel.watchFixSending();
+    return () => {
+      window.removeEventListener('focus', comeBack);
+      stopWatching();
+    };
   }, []);
   useUncaughtFailures();
   // While another session opens no UI is drawn, so each leaves the session before on the checkout it worked in.
@@ -41,7 +45,7 @@ export function GuidancePage() {
   const rightPanel = useMemo(() => (shownFiles ? new RightPanel(shownFiles) : null), [shownFiles]);
   return (
     <div className="guidance-page">
-      <GuidancePanelView panel={panel} files={shownFiles} rightPanel={rightPanel} />
+      <GuidancePanelView panel={panel} rightPanel={rightPanel} />
       <div className="guidance-page-body">
         <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
         <RightPanelView panel={rightPanel} files={shownFiles} />

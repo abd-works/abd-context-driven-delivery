@@ -3,10 +3,10 @@ import { NOT_SENT, SENT_TO_CHAT, type FixOne, type FixOutcome, type FixRule } fr
 import type { CommentComposing, CommentHandling } from '@comment-box/comment-box-view'
 
 import type { FilesPage } from './files-page'
+import { chosenChatOf, NO_CHAT_CHOSEN } from './fix-sending'
 
 export type CommentLines = { start: number; end: number }
 
-const NO_CHAT = 'No chat opened this page, so the comment is kept, not sent: open the Files app from the chat bar to send comments.'
 
 // What a person does with comments on a file the page shows, the open file or the one a link opened beside it, each one file-comments operation on the session's comments,
 // after which the open file is read again, so its markers show the state Python answered. Sending goes to the chat
@@ -63,10 +63,10 @@ export class FileCommentsActions implements CommentHandling {
   // Python comments on each broken place of rule, or of every rule, as the file view reads them, and sends them together.
   private async fixPlaces(rule: string): Promise<FixOutcome> {
     const path = this.path
-    const chat = this.page.link.chat
+    const chat = chosenChatOf(this.page.fixSending)
     if (!path) return NOT_SENT
     if (!chat) {
-      this.page.notices.fail(NO_CHAT, 'Sending fixes from the Files app')
+      this.page.notices.fail(NO_CHAT_CHOSEN, 'Sending fixes from the Files app')
       return NOT_SENT
     }
     const isSent = await this.page.attempt(`The fixes on ${path} were not sent`, () => this.comments.fix(path, chat, rule, this.page.chosenRules.isCrossFile))
@@ -94,17 +94,17 @@ export class FileCommentsActions implements CommentHandling {
 
   // Answers whether the chat has the comment.
   async send(anchor: string): Promise<boolean> {
-    const chat = this.page.link.chat
+    const chat = chosenChatOf(this.page.fixSending)
     if (!chat) {
-      this.page.notices.fail(NO_CHAT, 'Sending a comment from the Files app')
+      this.page.notices.fail(NO_CHAT_CHOSEN, 'Sending a comment from the Files app')
       return false
     }
     return this.page.attempt(`The comment ${anchor} was not sent`, () => this.comments.send(anchor, chat))
   }
 
   async sendOpen(): Promise<void> {
-    const chat = this.page.link.chat
-    if (!chat) return this.page.notices.fail(NO_CHAT, 'Sending a comment from the Files app')
+    const chat = chosenChatOf(this.page.fixSending)
+    if (!chat) return this.page.notices.fail(NO_CHAT_CHOSEN, 'Sending a comment from the Files app')
     await this.page.attempt('The open comments were not sent', () => this.comments.sendOpen(chat))
   }
 

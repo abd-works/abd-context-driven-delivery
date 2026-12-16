@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 
-import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { GraphClientGenerated, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { RangeData, SessionFileData } from '@cdd/space/session/session'
 
@@ -9,13 +8,11 @@ import type { SyncedSelection, WindowSync } from '../sync/window-sync'
 import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
 import type { ChosenNode, EditedNode, FilesStore } from './files-state'
 import { partKeyOf } from './open-files'
-import { sendingKindOf } from './fix-sending'
 import { listAnswered, reasonOf } from './reason'
 
 const NO_SOURCE = 'The graph holds no source for this node. Load the graph again if it should.'
 // How many files of a folder's node show open; the rest show their names, to press.
 const OPEN_PARTS = 10
-const NO_CHAT = 'No chat opened this page, so the fix was not sent: open the page from the chat bar.'
 
 // A node as a tree hands it over when it is pressed: its id and name, the rules it runs, the one pressed under it, if
 // any, and the node as the tree holds it, which the Node Editor edits; a pane that holds no more than its id leaves it out.
@@ -208,22 +205,18 @@ export class ChosenNodes {
     this.timer = null
   }
 
-  // Fix this one on a rule a chosen node breaks: the fix Python writes from the node and the rule goes to the chat that
-  // opened the page, into its prompt or straight to it, as Send fixes directly says.
+  // Fix this one on a rule a chosen node breaks: the fix Python writes from the node and the rule goes to the chat chosen
+  // for messages, into its prompt or straight to it, as Send directly says (FixSending.send).
   readonly fixOne: FixOne = async ({ rule, nodeId }) => {
-    const { notices, link, api } = this.page
+    const { notices, fixSending } = this.page
     const context = `Fix this one, on ${rule} in the Content Viewer`
-    if (!link.chat) {
-      notices.fail(NO_CHAT, context)
-      return NOT_SENT
-    }
     try {
       const prompt = await this.graph.correctionPrompt(nodeId, rule)
       if (!prompt) {
         notices.fail(`The graph holds no fix for ${rule} on this node: load the graph again if it should.`, context)
         return NOT_SENT
       }
-      await ChatClientGenerated.named(api, link.chat).send(sendingKindOf(this.page.state), prompt)
+      await fixSending.send(prompt)
       return SENT_TO_CHAT
     } catch (failure) {
       notices.fail(`The fix for ${rule} was not sent: ${reasonOf(failure)}`, context)

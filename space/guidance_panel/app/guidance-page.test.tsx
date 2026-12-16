@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { GuidanceSelectionData, SessionData } from '@cdd/space/session/session';
 import type { PaneData } from '@cdd/harness/panes/pane';
+import type { ChatData } from '@cdd/harness/chat/chat';
+import type { FixSendingData } from '@cdd/space/session/fix-sending';
+import { NO_CHAT_CONNECTED } from '@session-app/fix-sending-view';
 
 // The Knowledge Graph's own page is proven in knowledge-graph-pane.test.tsx; here it says what the page gives it, and
 // stops drawing once told to.
@@ -33,6 +36,8 @@ const STORY_WITH_RULE = { node: { node_id: 'pay', name: 'Pay', practice: 'storie
 const RULES = { 'stories/story_map': ['verb-noun-format', 'story-name-captures-system-mechanic'], 'clean_engineering/code': ['keep-operations-small-focused'] };
 const rulesOf = (on: string[]) =>
   Object.entries(RULES).map(([key, slugs]) => ({ key, is_on: on.includes(key), violation_count: key === 'stories/story_map' ? 2 : 0, rules: slugs.map((slug) => ({ slug, body: `${slug} says`, is_on: on.includes(key) })) }));
+const CHECKOUT_CHAT: ChatData = { id: 'checkout-chat', name: 'checkout', is_busy: false, folder: WORKTREE };
+const BILLING_CHAT: ChatData = { id: 'billing-chat', name: 'billing', is_busy: true, folder: REPOSITORY };
 const session = (name: string, root: string) => ({ name, session_file: name, root, repo_name: 'abd-cdd' }) as SessionData;
 const selection = (version: number, on: string[], stages: string[] = ['Specification'], rulesOn: string[] = [], isCrossFile = false): GuidanceSelectionData => ({
   version,
@@ -69,8 +74,11 @@ class GuidancePageServer {
   selections: Record<string, GuidanceSelectionData> = { main: selection(1, ['stories', 'ux']), 'graph-fixes': selection(41, ['stories', 'clean_engineering']) };
   // What each session's selection narrows the graph to, which a press in the panel changes.
   graphFilters: Record<string, Record<string, string[]> | null> = { main: { types: ['Epic'] }, 'graph-fixes': { types: ['Epic', 'Story'] } };
-  // The repository's Send fixes directly, as the board keeps it.
-  sendsFixesDirectly = false;
+  // Where every window's messages go, as FixSending keeps it beside the board: Send directly, the chats checking in, and
+  // the one chosen, which the chat that opened a page becomes while none is chosen (open_from).
+  sendsDirectly = false;
+  chats: ChatData[] = [CHECKOUT_CHAT, BILLING_CHAT];
+  chosenChat = '';
   // The collections of rules turned on and Cross-file, as the session keeps them, and how many presses changed them.
   rulesOn: string[] = [];
   isCrossFile = false;
@@ -98,8 +106,7 @@ class GuidancePageServer {
     if (path === '/sessions/open') return this.sessions[String(body.name)];
     if (/^\/ticket\/.+\/(overlay-choices|choose-overlays)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: ((body.overlays as string[]) ?? ['cdd_architecture']).includes(pattern) }));
     if (path === '/pane-layout/show') return { panes: this.panes };
-    if (path === '/board/show') return { sends_fixes_directly: this.sendsFixesDirectly };
-    if (path === '/board/set-sends-fixes-directly') return (this.sendsFixesDirectly = Boolean(body.sends));
+    if (path.startsWith('/fix-sending/')) return this.fixSending(path.slice('/fix-sending/'.length), body);
     // The project's windows (harness/windows): synchronized, with no window driving, as the hub starts.
     if (path === '/windows/since') return [];
     if (path.startsWith('/windows/')) return { is_on: true, parent: '', version: 0, windows: [] };
@@ -125,6 +132,14 @@ class GuidancePageServer {
     const ticket = /^\/ticket\/(.+)\/files-under-workpath$/.exec(path);
     if (ticket) return FILES[ticket[1]];
     return {};
+  }
+
+  private fixSending(operation: string, body: Record<string, unknown>): FixSendingData {
+    if (operation === 'open-from') this.chosenChat ||= String(body.chat);
+    if (operation === 'choose-chat') this.chosenChat = String(body.chat);
+    if (operation === 'send-directly') this.sendsDirectly = Boolean(body.is_on);
+    const chat = this.chats.find(({ id }) => id === this.chosenChat) ?? null;
+    return { chat, chats: this.chats, sends_directly: this.sendsDirectly };
   }
 }
 
@@ -341,7 +356,44 @@ describe('the guidance panel choosing which rules every pane shows and where fix
     await openPage();
     await userEvent.click(await within(panel()).findByRole('button', { name: /through you/ }));
     await within(panel()).findByRole('button', { name: /direct to chat/ });
-    expect(server.sendsFixesDirectly).toBe(true);
+    expect(server.sendsDirectly).toBe(true);
+  });
+});
+
+// Choose Chat For Messages, as the guidance panel shows it: the chat every window's messages go to, picked beside Send
+// directly on the panel's last line. Which chat is chosen is FixSending's (space/session/fix_sending_spec.py).
+describe('the guidance panel choosing the chat messages go to', () => {
+  const picker = () => within(panel()).findByRole<HTMLSelectElement>('combobox', { name: 'Chat to send messages to' });
+  const shown = async () => [...(await picker()).options].map((option) => option.textContent);
+
+  it('should list the chats checking in, and ask for one while none is chosen', async () => {
+    await openPage();
+    expect(await shown()).toEqual(['Pick a chat', 'checkout', 'billing (busy)']);
+  });
+
+  it('should choose the chat picked for every window', async () => {
+    await openPage();
+    await userEvent.selectOptions(await picker(), 'billing-chat');
+    await waitFor(() => expect(server.chosenChat).toBe('billing-chat'));
+  });
+
+  it('should choose the chat that opened the page while none is chosen', async () => {
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&chat=checkout-chat`);
+    await openPage();
+    await waitFor(async () => expect((await picker()).value).toBe('checkout-chat'));
+  });
+
+  it('should keep the chat a person chose when another chat opens the page', async () => {
+    server.chosenChat = 'billing-chat';
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&chat=checkout-chat`);
+    await openPage();
+    await waitFor(async () => expect((await picker()).value).toBe('billing-chat'));
+  });
+
+  it('should say no chat is connected while none checks in', async () => {
+    server.chats = [];
+    await openPage();
+    expect((await within(panel()).findByText(NO_CHAT_CONNECTED)).getAttribute('role')).toBe('status');
   });
 });
 

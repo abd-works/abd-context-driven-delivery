@@ -29,7 +29,7 @@ export function FileMenuView({ page }: { page: FilesPage }) {
 function FileMenuChoicesView({ page, path }: { page: FilesPage; path: string }) {
   return (
     <>
-      <button role="menuitem" title={`${path}: goes with your next prompt in the chat that opened this page`} onClick={() => void page.menu.addToContext()}>
+      <button role="menuitem" title={`${path}: goes with your next prompt in the chat chosen for messages`} onClick={() => void page.menu.addToContext()}>
         Add to context
       </button>
       <button role="menuitem" title={path} onClick={() => void page.menu.reveal()}>

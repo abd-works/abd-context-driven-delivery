@@ -6,6 +6,7 @@ import { KnowledgeGraphPane } from './KnowledgeGraphPane';
 import { ContentViewerPane } from '../content-viewer/content-viewer-pane';
 import { NodeEditorPane } from '../node-editor/node-editor-pane';
 import { pageApi } from '../page-api';
+import { NO_CHAT_CHOSEN } from '../shared/files/fix-sending';
 import { FilesPage } from '../shared/files/files-page';
 import { linkTo } from '../shared/files/panel-of-files';
 import { ExplorerTrees } from '../shared/graph/explorer-trees';
@@ -887,6 +888,8 @@ it('should expose the violation message when hovering a violating rule', async (
 });
 
 it('should show the violation banner, highlight the source, and say Fix this one was not sent with no chat to send it to', async () => {
+  // FixSending.send refuses a message while no chat is chosen for messages.
+  answeredInstead.set('send', () => Promise.reject(new Error(NO_CHAT_CHOSEN)));
   const user = userEvent.setup();
   await openPane(user);
   await expand(user, 'clean_engineering');

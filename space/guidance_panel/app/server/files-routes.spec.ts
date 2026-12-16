@@ -59,9 +59,9 @@ describe("the addresses the page's server answers", () => {
     expect(called.filter(path => !filesRoutes.some(route => route.path === path))).toEqual([])
   })
 
-  it('should hold every address the page calls of the board', () => {
-    const called = addressed('board', '/board')
-    expect(called).toContain('/board/show')
+  it('should hold every address the page calls of where messages go', () => {
+    const called = addressed('fixSending', '/fix-sending')
+    expect(called).toContain('/fix-sending/send')
     expect(called.filter(path => !filesRoutes.some(route => route.path === path))).toEqual([])
   })
 })

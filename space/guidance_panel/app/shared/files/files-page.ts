@@ -2,13 +2,14 @@ import type { CddApi } from '@cdd/cdd-shared'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { TicketClientGenerated } from '@cdd/space/kanban/ticket'
 import { SessionClientGenerated, type FileEntryData, type SessionFileData } from '@cdd/space/session/session'
+import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { ViolationData } from '@cdd/space/kanban/ticket'
 import type { SourceCallout } from '../source/source-callouts'
 import { WindowSync, isPaneOfThisPage, type SyncedSelection } from '../sync/window-sync'
 
 import { ChatContext } from './chat-context'
 import { ChosenNodes } from './chosen-nodes'
-import { FixSending } from './fix-sending'
+import { chosenChatOf } from './fix-sending'
 import { FileBar, publishedOf } from './file-bar'
 import { FileBrowser } from './file-browser'
 import { FileCallouts } from './file-callouts'
@@ -63,8 +64,9 @@ export class FilesPage {
   readonly members: FileMembers
   readonly frames: PageFrames
   readonly linkedFile: LinkedFile
-  // The repository's Send fixes directly, which the page's header turns and every fix and comment it sends follows.
-  readonly fixSending: FixSending
+  // Where every message the page sends goes, the chat chosen and Send directly, which the guidance panel reads and turns
+  // through this same client.
+  readonly fixSending: FixSendingClientGenerated
   // The page as one of the project's windows: it says what a person selects in it, and follows the window
   // that drives it.
   readonly sync: WindowSync
@@ -80,24 +82,25 @@ export class FilesPage {
     readonly link: FilesLink,
     showViewer: () => void = () => undefined,
     showEditor: () => void = () => undefined,
+    fixSending: FixSendingClientGenerated = new FixSendingClientGenerated(api),
   ) {
+    this.fixSending = fixSending
     this.session = SessionClientGenerated.named(api, link.sessionFile)
     this.ticket = TicketClientGenerated.named(api, link.ticket)
-    this.notices = new FilesNotices(this.store, api, link.chat)
+    this.notices = new FilesNotices(this.store, api, fixSending)
     this.foldKeys = new FilesFoldKeys(this.session, this.notices)
     this.callouts = new FileCallouts(this.store, this.session)
     this.members = new FileMembers(this.store, this.session, this.notices)
     this.frames = new PageFrames(api)
-    this.chatContext = new ChatContext(this.session, link.chat, this.notices)
+    this.chatContext = new ChatContext(this.session, fixSending, this.notices)
     this.menu = new FileMenu(this, new FileBrowser(api, this.notices))
     this.comments = new FileCommentsActions(this, () => this.state.file?.path ?? '')
     this.linkedComments = new FileCommentsActions(this, () => this.state.linked?.file?.path ?? '')
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
-    this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), link.chat)
+    this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), fixSending)
     this.nodes = new ChosenNodes(this, showViewer, showEditor)
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)
-    this.fixSending = new FixSending(this.store, api, this.notices)
     this.sync = new WindowSync(api, 'file-explorer', 'File Explorer', reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))
   }
 
@@ -517,13 +520,14 @@ export class FilesPage {
   }
 
   // Open a whiteboard or design canvas in Claude Desktop's artifact panel, beside the chat: the page cannot reach that
-  // panel itself, so it asks the chat that opened it to open the board there. Answers false when no chat opened the
-  // page, so the view opens the link in a browser instead.
+  // panel itself, so it asks the chat chosen for messages to open the board there. Answers false while no chat is
+  // chosen, so the view opens the link in a browser instead.
   async openPublished(entry: FileEntryData): Promise<boolean> {
     const published = publishedOf(entry)
-    if (!published?.link || !this.link.chat) return false
+    const chat = chosenChatOf(this.fixSending)
+    if (!published?.link || !chat) return false
     const ask = `Open the ${published.kind} ${published.name} (${entry.path}) in the artifact panel: ${published.link}`
-    const asked = await this.attempt(`The ${published.kind} ${published.name} did not open`, () => ChatClientGenerated.named(this.api, this.link.chat).send('submit', ask))
+    const asked = await this.attempt(`The ${published.kind} ${published.name} did not open`, () => ChatClientGenerated.named(this.api, chat).send('submit', ask))
     // The chat opens it once it is free: Claude Code runs a page's message only after the chat's running turn ends.
     if (asked) this.notices.toast(`Asked the chat to open ${published.name} in Claude's artifact panel: a chat that is working opens it when its turn ends`)
     return asked

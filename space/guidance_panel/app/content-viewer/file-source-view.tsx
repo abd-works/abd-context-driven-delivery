@@ -145,7 +145,7 @@ export function FileSourceView({
       <div className="file-source-bar">
         {toggle}
         <WrapToggleView isOn={wrap} onToggle={toggleWrap} />
-        {file.violations.length ? <FixButton label="Fix all" title="Send the fix of every place a rule is broken in this file to the chat that opened the page" testId="file-fix-all" fix={() => actions.fixAll()} /> : null}
+        {file.violations.length ? <FixButton label="Fix all" title="Send the fix of every place a rule is broken in this file to the chat chosen for messages" testId="file-fix-all" fix={() => actions.fixAll()} /> : null}
       </div>
       <SourceView
         source={source}

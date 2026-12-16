@@ -1,4 +1,6 @@
 import { reasonOf } from '@cdd/cdd-page-failures';
+import { chatOfPage } from '@cdd/cdd-shared';
+import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 import type { SessionData } from '@cdd/space/session/session';
 import { SessionClientGenerated, type GuidanceSelectionData } from '@cdd/space/session/session';
 import { SessionsClientGenerated } from '@cdd/space/session/sessions';
@@ -14,6 +16,9 @@ import { SessionPatterns } from './session-patterns';
 // restarts, so a server that is down is not asked many times a second.
 const RETRY_MILLISECONDS = 1_000;
 
+// How often the panel reads where messages go again, as the CDD Kanban reads its chats.
+const FIX_SENDING_READ_MILLISECONDS = 2_000;
+
 const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 // What the guidance panel shows: the sessions a person can open and the one open, the open session's stages, practices
@@ -22,6 +27,8 @@ const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resol
 export class GuidancePanel {
   readonly sessions: SessionsClientGenerated;
   readonly layout: PaneLayoutClientGenerated;
+  // Where every window's messages go: the chat chosen and Send directly, which the panes send through too.
+  readonly fixSending: FixSendingClientGenerated;
   guidance: GuidanceSelectionData | null = null;
   // What the selection narrows every view of the graph to (session.graph_filter), as one text, so a pane that reads it
   // can tell when it changed; null until it is read for the selection drawn.
@@ -51,6 +58,7 @@ export class GuidancePanel {
   ) {
     this.sessions = new SessionsClientGenerated(api);
     this.layout = new PaneLayoutClientGenerated(api);
+    this.fixSending = new FixSendingClientGenerated(api);
   }
 
   // The session the page shows, once the server has answered it.
@@ -82,8 +90,31 @@ export class GuidancePanel {
     if (this.isLinkOpened) return this.refresh();
     const { session, panes } = this.link;
     this.isLinkOpened = true;
-    await Promise.all([this.openSessionOf(session), this.openPanes(panes)]);
+    await Promise.all([this.openSessionOf(session), this.openPanes(panes), this.readFixSending(chatOfPage())]);
     this.link.opened();
+  }
+
+  // Where every window's messages go; the chat that opened the page, the one its address names, is chosen for them while
+  // no chat is chosen yet (FixSending.open_from).
+  private readFixSending(openedFrom = ''): Promise<boolean> {
+    return this.attempt('Reading where messages go', async () => void (openedFrom ? await this.fixSending.openFrom(openedFrom) : await this.fixSending.show()));
+  }
+
+  // Reads where messages go every interval while the page is open, so a chat that checks in, starts or ends a turn, or is
+  // chosen in the CDD Kanban shows in the panel; answers how to stop.
+  watchFixSending(interval = FIX_SENDING_READ_MILLISECONDS): () => void {
+    const timer = setInterval(() => void this.fixSending.show().catch(() => undefined), interval);
+    return () => clearInterval(timer);
+  }
+
+  // Chooses chat for every window's messages, so the CDD Kanban's picker shows it too.
+  async chooseChat(chat: string): Promise<void> {
+    await this.attempt(`Choosing the chat ${chat} for messages`, async () => void (await this.fixSending.chooseChat(chat)));
+  }
+
+  // Turns Send directly on or off for every window.
+  async sendDirectly(isOn: boolean): Promise<void> {
+    await this.attempt(`Turning Send directly ${isOn ? 'on' : 'off'}`, async () => void (await this.fixSending.sendDirectly(isOn)));
   }
 
   // Reads the sessions a person can open beside opening the one called name; the session open in the checkout shows
@@ -103,7 +134,7 @@ export class GuidancePanel {
   // opening a session on the same checkout leaves this one as it is.
   async refresh(): Promise<void> {
     if (this.opening) return;
-    await Promise.all([this.readOwnSession(), this.openPanes([])]);
+    await Promise.all([this.readOwnSession(), this.openPanes([]), this.readFixSending()]);
     await this.readPatterns();
   }
 

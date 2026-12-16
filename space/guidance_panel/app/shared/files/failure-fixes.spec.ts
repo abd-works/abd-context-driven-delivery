@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 
 import type { CddApi } from '@cdd/cdd-shared'
+import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { SessionFileData } from '@cdd/space/session/session'
 
 import { FilesNotices } from './files-notices'
@@ -19,11 +20,15 @@ const CHECKOUT_CHAT = 'checkout-chat'
 const NO_POLICY = '.context/returns-policy.md is not there'
 const NO_HEADING = '.context/domain-model.md has no heading #cart'
 
-// The Files server as the page calls it: failure.describe answers the causes Python holds for the kind, and chat.send
-// is kept, or refused while the chat is not connected.
+// The Files server as the page calls it: failure.describe answers the causes Python holds for the kind, and
+// fix-sending.send keeps a message for the chat chosen, in the kind Send directly says, or refuses it while no chat is
+// chosen or the one chosen is not connected.
 class FakeFilesServer implements CddApi {
   readonly posts: { path: string; body: Record<string, unknown> }[] = []
   isChatConnected = true
+  chosen = CHECKOUT_CHAT
+  sendsDirectly = true
+  readonly sent: Record<string, unknown>[] = []
   // The stage the chat has reported of its fix, as failure-fix.of answers it; none until the chat reports one.
   reportedFix: Record<string, string> = { state: '', root_cause: '', note: '' }
 
@@ -31,19 +36,24 @@ class FakeFilesServer implements CddApi {
     this.posts.push({ path, body })
     if (path === '/failure/describe') return { failure: body.failure, context: body.context, kind: body.kind, causes: body.kind ? CAUSES : [], fix_command: FIX_COMMAND } as Result
     if (path === '/failure-fix/of') return { failure: body.failure, ...this.reportedFix } as Result
-    if (path.endsWith('/send') && !this.isChatConnected) throw new Error(`the chat ${CHECKOUT_CHAT} is not connected`)
+    if (path === '/fix-sending/send') return this.kept(String(body.text)) as Result
     return null
   }
 
-  get sent(): Record<string, unknown>[] {
-    return this.posts.filter(post => post.path === `/chat/${CHECKOUT_CHAT}/send`).map(post => post.body)
+  private kept(text: string): Record<string, unknown> {
+    if (!this.chosen) throw new Error('Pick the chat to send to in the chat list first.')
+    if (!this.isChatConnected) throw new Error(`the chat ${this.chosen} is not connected`)
+    const message = { kind: this.sendsDirectly ? 'command' : 'fill', text }
+    this.sent.push(message)
+    return message
   }
 }
 
 function page(chat = CHECKOUT_CHAT) {
   const server = new FakeFilesServer()
+  server.chosen = chat
   const store = new FilesStore()
-  const notices = new FilesNotices(store, server, chat)
+  const notices = new FilesNotices(store, server, new FixSendingClientGenerated(server))
   return { server, store, notices, fixes: notices.fixes }
 }
 
@@ -76,7 +86,7 @@ describe('a failure the Files app shows', () => {
     async function fixed(chat = CHECKOUT_CHAT, isChatConnected = true, sendsFixesDirectly = true) {
       const opened = page(chat)
       opened.server.isChatConnected = isChatConnected
-      opened.store.change(() => ({ sendsFixesDirectly }))
+      opened.server.sendsDirectly = sendsFixesDirectly
       opened.fixes.show(NOT_OPENED, OPENING, 'file_display')
       await opened.fixes.fix(NOT_OPENED)
       return { ...opened, shown: opened.store.state.failures[0]! }
@@ -91,7 +101,7 @@ describe('a failure the Files app shows', () => {
       expect((await fixed()).shown.described?.causes).toEqual(CAUSES)
     })
 
-    it('should send the chat that opened the page the fix command Python answered', async () => {
+    it('should send the chat chosen for messages the fix command Python answered', async () => {
       expect((await fixed()).server.sent).toEqual([{ kind: 'command', text: FIX_COMMAND }])
     })
 
@@ -134,22 +144,22 @@ describe('a failure the Files app shows', () => {
     })
 
     describe('while the repository puts fixes in the prompt to edit', () => {
-      it("should put the fix command in the prompt of the chat that opened the page", async () => {
+      it("should put the fix command in the prompt of the chat chosen for messages", async () => {
         expect((await fixed(CHECKOUT_CHAT, true, false)).server.sent).toEqual([{ kind: 'fill', text: FIX_COMMAND }])
       })
 
       it('should say the fix waits in the prompt to edit and send', async () => {
-        expect((await fixed(CHECKOUT_CHAT, true, false)).shown.note).toBe("Put in the prompt of the chat that opened this page, to edit and send; it fixes it with these causes to check first.")
+        expect((await fixed(CHECKOUT_CHAT, true, false)).shown.note).toBe("Put in the prompt of the chat chosen for messages, to edit and send; it fixes it with these causes to check first.")
       })
     })
 
-    describe('on a page no chat opened', () => {
+    describe('while no chat is chosen for messages', () => {
       it('should send nothing', async () => {
-        expect((await fixed('')).server.posts.map(post => post.path)).toEqual(['/failure/describe'])
+        expect((await fixed('')).server.sent).toEqual([])
       })
 
-      it('should say to copy the command into a chat', async () => {
-        expect((await fixed('')).shown.note).toBe('No chat opened this page, so nothing was sent: copy the command into a chat to have it fixed.')
+      it('should say to pick a chat', async () => {
+        expect((await fixed('')).shown.note).toBe('The fix did not reach the chat: Pick the chat to send to in the chat list first.')
       })
 
       it('should keep the command to show', async () => {

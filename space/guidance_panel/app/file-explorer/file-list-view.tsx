@@ -49,8 +49,8 @@ function WhiteboardEntryView({ page, entry, published, isOpen }: { page: FilesPa
   )
 }
 
-// A design canvas: it opens in Claude Desktop's artifact panel, beside the chat, never as the file's text; a page no
-// chat opened opens the link in a browser instead. One not published yet says so and opens nothing.
+// A design canvas: it opens in Claude Desktop's artifact panel, beside the chat, never as the file's text; with no
+// chat chosen for messages it opens the link in a browser instead. One not published yet says so and opens nothing.
 function PublishedFileView({ page, entry, published }: { page: FilesPage; entry: FileEntryData; published: PublishedFile }) {
   const path = entry.path
   if (!published.link) {

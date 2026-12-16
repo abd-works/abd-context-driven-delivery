@@ -47,6 +47,9 @@
 .guidance-panel-sending { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-md); border-top: 1px solid var(--border-sub); }
 .guidance-panel .fix-sending { padding: 1px var(--space-xs); white-space: nowrap; color: var(--text); font-weight: 600; }
 .guidance-panel .fix-sending[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.guidance-panel .fix-sending-view { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
+.guidance-panel .chat-picker { max-width: 220px; min-width: 0; padding: 1px var(--space-xs); background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font: 11px var(--mono); }
+.guidance-panel .chat-missing { min-width: 0; color: var(--progress); font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .guidance-panel-bar { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--border-sub); }
 .pane-toggles { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 var(--space-xs); }

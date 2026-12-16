@@ -10,11 +10,11 @@ export type FixAsked = {
   endLine: number;
 };
 
-// What a fix came to: whether it reached the chat that opened the page, and the words shown beside the button.
+// What a fix came to: whether it reached the chat chosen for messages, and the words shown beside the button.
 export type FixOutcome = { isSent: boolean; words: string };
 
 // What a page does when Fix this one is pressed on one broken place, and Fix rule on the rule broken: it sends the fix
-// Python writes to the chat that opened it, its own way, and answers what came of it.
+// Python writes to the chat chosen for messages, its own way, and answers what came of it.
 export type FixOne = (asked: FixAsked) => Promise<FixOutcome>;
 export type FixRule = (rule: string) => Promise<FixOutcome>;
 

@@ -1,18 +1,18 @@
 import { GuidanceSelectionView } from '@session-practices/guidance-selection-view';
 import { PaneTogglesView } from '@panes-app/pane-toggles-view';
+import { FixSendingView } from '@session-app/fix-sending-view';
 import { SessionsView } from '@session-app/sessions-view';
 
-import { FixSendingView } from './files-choices-view';
 import type { GuidancePanel } from './guidance-panel';
 import type { RightPanel } from './right-panel';
 import { PatternTogglesView } from './pattern-toggles-view';
-import type { FilesPage } from './shared/files/files-page';
 
 // The guidance panel, across the top of the page: the repository and its open session, the stages, practices and
 // formats the session works on, which files every pane shows and which rules, each collection's count opening its
-// violations in the right panel, a switch for each pane, and on its last line where fixes go. Each part is drawn by its
-// own object's view; files and the right panel are null while no session is open.
-export function GuidancePanelView({ panel, files, rightPanel }: { panel: GuidancePanel; files: FilesPage | null; rightPanel: RightPanel | null }) {
+// violations in the right panel, a switch for each pane, and on its last line where every window's messages go: Send
+// directly and the chat chosen for them. Each part is drawn by its own object's view; the right panel is null while no
+// session is open.
+export function GuidancePanelView({ panel, rightPanel }: { panel: GuidancePanel; rightPanel: RightPanel | null }) {
   return (
     <header className="guidance-panel" aria-label="Guidance panel">
       <div className="guidance-panel-head">
@@ -23,11 +23,9 @@ export function GuidancePanelView({ panel, files, rightPanel }: { panel: Guidanc
         <PaneTogglesView panes={panel.panes ?? []} onTurn={(kind, isOn) => void panel.turnPaneOn(kind, isOn)} />
         {panel.patterns?.choices ? <PatternTogglesView patterns={panel.patterns.choices} onToggle={(pattern) => void panel.togglePattern(pattern)} onAddFolder={() => void panel.addPatternFolder()} /> : null}
       </div>
-      {files ? (
-        <div className="guidance-panel-sending">
-          <FixSendingView page={files} />
-        </div>
-      ) : null}
+      <div className="guidance-panel-sending">
+        <FixSendingView fixSending={panel.fixSending} onChoose={(chat) => void panel.chooseChat(chat)} onTurn={(isOn) => void panel.sendDirectly(isOn)} />
+      </div>
       {panel.failure ? <p className="guidance-panel-failure" role="alert">{panel.failure}</p> : null}
     </header>
   );

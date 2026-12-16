@@ -16,7 +16,7 @@ export function DrawioTabLinkView({ page, path }: { page: FilesPage; path: strin
 }
 
 // The board in Claude a whiteboard was published to: it opens in Claude Desktop's artifact panel, beside the chat; a page
-// no chat opened opens the link in a browser instead.
+// with no chat chosen for messages opens the link in a browser instead.
 export function BoardLinkView({ page, entry, published }: { page: FilesPage; entry: FileEntryData; published: PublishedFile }) {
   const open = async (event: { preventDefault: () => void }) => {
     event.preventDefault()

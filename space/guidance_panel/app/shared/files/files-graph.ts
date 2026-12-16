@@ -1,5 +1,5 @@
 import type { CddApi, CddProgress } from '@cdd/cdd-shared'
-import { ChatClientGenerated } from '@cdd/harness/chat/chat'
+import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '../source/violation-prompt'
 import type { RuleOnNodeData, NodeSourceData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, RangeData, SessionClientGenerated } from '@cdd/space/session/session'
@@ -11,14 +11,12 @@ import { ExplorerTrees } from '../graph/explorer-trees'
 import type { ChosenNodes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
-import { sendingKindOf } from './fix-sending'
 import { listAnswered, reasonOf, saidBy } from './reason'
 
 // How often a read under way asks the cdd server what it is doing, in milliseconds.
 const PROGRESS_EVERY = 400
 const pause = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds))
 
-const NO_CHAT = 'No chat opened this page, so the fix was not sent: open the Files app from the chat bar.'
 
 // Which Fix was pressed in the graph view: Fix all names neither, Fix rule the rule, Fix this one the rule and its node.
 export type GraphFix = { rule?: string; nodeId?: string }
@@ -53,7 +51,7 @@ export function ruleTitleOf(rule: RuleOnNodeData): string {
 // The graph view of the Files app's file bar: the session's graph holding only the nodes of the files the bar lists, so
 // it is filtered as the file list is, read again whenever the bar lists other files, showing the cdd server's progress
 // while it reads. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
-// the chat that opened the page. Everything it shows is the session's answer, held in the store.
+// the chat chosen for messages. Everything it shows is the session's answer, held in the store.
 export class FilesGraph {
   // How many times the page changed the session's areas, which the session narrows its graph's trees to.
   private areaChanges = 0
@@ -68,7 +66,7 @@ export class FilesGraph {
     private readonly notices: FilesNotices,
     private readonly nodes: () => ChosenNodes,
     private readonly showLines: (selected: SelectedNode[]) => Promise<void>,
-    private readonly chat: string,
+    private readonly fixSending: FixSendingClientGenerated,
   ) {}
 
   // The files the graph is read for: those the bar lists that are there to read.
@@ -221,22 +219,18 @@ export class FilesGraph {
   }
 
   // Fix this one, Fix rule or Fix all: the fix Python writes for the broken rules the view shows, as the trees were read
-  // for the files listed and the node filter, goes to the chat that opened the page: into its prompt for the person to
-  // review and send, or straight to it, as the repository's Send fixes directly says (fix-sending.ts). A page no chat opened, a view that no longer shows the rule broken, or a chat that does not take
-  // it, says why in a toast.
+  // for the files listed and the node filter, goes to the chat chosen for messages: into its prompt for the person to
+  // review and send, or straight to it, as Send directly says (FixSending.send). No chat chosen, a view that no longer
+  // shows the rule broken, or a chat that does not take it, says why in a toast.
   async fix({ rule = '', nodeId = '' }: GraphFix = {}): Promise<FixOutcome> {
     const context = 'A Fix in the Files app graph view, calling session.graph_fix_prompt'
-    if (!this.chat) {
-      this.notices.fail(NO_CHAT, context)
-      return NOT_SENT
-    }
     try {
       const prompt = await this.session.graphFixPrompt(this.paths, NO_NODE_FILTER, rule, nodeId)
       if (!prompt) {
         this.notices.fail(rule ? `The graph view no longer shows ${rule} broken there: read the files again if it should be.` : 'The graph view shows no broken rule to fix.', context)
         return NOT_SENT
       }
-      await ChatClientGenerated.named(this.api, this.chat).send(sendingKindOf(this.store.state), prompt)
+      await this.fixSending.send(prompt)
       return SENT_TO_CHAT
     } catch (failure) {
       this.notices.fail(`The fix was not sent: ${reasonOf(failure)}`, context, { kind: 'graph_view' })

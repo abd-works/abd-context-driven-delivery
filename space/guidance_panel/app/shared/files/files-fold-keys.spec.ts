@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { Monaco } from '@monaco-editor/react'
 import type { CddApi } from '@cdd/cdd-shared'
+import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { FileTextData, SessionClientGenerated } from '@cdd/space/session/session'
 
 import { FilesFoldKeys, KEYBINDINGS_FILE } from './files-fold-keys'
@@ -45,7 +46,7 @@ describe('Files Fold Keys', () => {
   })
 
   const keysReading = async (written: string) => {
-    const keys = new FilesFoldKeys(sessionReading(written), new FilesNotices(store, noChat, ''))
+    const keys = new FilesFoldKeys(sessionReading(written), new FilesNotices(store, noChat, new FixSendingClientGenerated(noChat)))
     keys.bindIn(monaco as unknown as Monaco)
     await keys.read()
     return monaco.rules.filter(rule => rule.command === 'editor.toggleFold' || rule.command === 'editor.foldAll').slice(-2)

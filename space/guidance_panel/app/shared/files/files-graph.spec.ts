@@ -13,7 +13,7 @@ import type { WindowsData } from '@cdd/harness/windows/windows'
 import { isFailing, ruleTitleOf } from './files-graph'
 import { FilesGraphView } from '../../file-explorer/files-graph-view'
 import { FilesPage } from './files-page'
-import { linkTo, openedInPanel } from './panel-of-files'
+import { linkTo, openedInPanel, pageOf } from './panel-of-files'
 import { FileExplorerPane } from '../../file-explorer/file-explorer-pane'
 import { PageLook } from '../page-look'
 
@@ -134,6 +134,7 @@ class FakeFilesServer implements CddApi {
     this.posts.push({ path, body })
     if (path.endsWith('/graph-trees') && this.treesAnswer !== undefined) return this.treesAnswer as Result
     if (path.endsWith('/graph-fix-prompt')) return this.fixPrompt as Result
+    if (path === '/fix-sending/send') return { message: 'm-1', kind: 'fill', text: body.text, sent_at: 0, state: 'waiting', reason: '' } as Result
     if (path.endsWith('/windows/since')) return [] as Result
     if (path.startsWith('/windows/')) return this.hub as Result
     if (path.endsWith('/guidance-selection')) return this.selection() as Result
@@ -277,7 +278,7 @@ async function settled(): Promise<void> {
 // The page as the person finds it once it opened, following the session's selection, its files listed in All session
 // files.
 async function opened(server = new FakeFilesServer()): Promise<{ page: FilesPage; server: FakeFilesServer; stop: () => void }> {
-  const page = new FilesPage(server, linkTo('checkout-flow', LINK))
+  const page = pageOf(server, 'checkout-flow', LINK)
   const stop = openedInPanel(page)
   await settled()
   page.showScope('session')
@@ -946,7 +947,8 @@ describe('Fix Graph Violations From Files App', () => {
       return shown
     }
     const fixAsked = (server: FakeFilesServer) => server.posts.filter(post => post.path.endsWith('/graph-fix-prompt')).map(post => post.body)
-    const filledIn = (server: FakeFilesServer) => server.posts.filter(post => post.path === '/chat/chat-1/send' && post.body.kind === 'fill').map(post => post.body.text)
+    // What the page sent through FixSending, which puts it in the chosen chat's prompt or sends it straight there.
+    const filledIn = (server: FakeFilesServer) => server.posts.filter(post => post.path === '/fix-sending/send').map(post => post.body.text)
 
     it('should ask Python for the fix of the rule on activate alone when the Person fixes this one', async () => {
       const { page, server } = await activateShown()
@@ -966,17 +968,10 @@ describe('Fix Graph Violations From Files App', () => {
       expect(fixAsked(server)).toEqual([expect.objectContaining({ paths: page.graph.paths, rule: '', node_id: '' })])
     })
 
-    it("should fill chat-1's prompt with the fix Python wrote, and answer that it was sent", async () => {
+    it('should send the fix Python wrote to the chat chosen for messages, and answer that it was sent', async () => {
       const { page, server } = await activateShown()
       const outcome = await page.graph.fix()
       expect([filledIn(server), outcome]).toEqual([[FIX_PROMPT], { isSent: true, words: 'Sent to chat' }])
-    })
-
-    it('should send the fix straight to chat-1 while the repository sends fixes directly', async () => {
-      const { page, server } = await activateShown()
-      page.store.change(() => ({ sendsFixesDirectly: true }))
-      await page.graph.fix()
-      expect(server.posts.filter(post => post.path === '/chat/chat-1/send').map(post => post.body)).toEqual([{ kind: 'command', text: FIX_PROMPT }])
     })
 
     it('should offer Fix this one and Fix rule beside the broken rule, and Fix all on the view', async () => {

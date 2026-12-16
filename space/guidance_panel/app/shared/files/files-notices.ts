@@ -1,16 +1,18 @@
 import type { CddApi } from '@cdd/cdd-shared'
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
+import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 
 import { FailureFixes, type FailureKindName } from './failure-fixes'
+import { chosenChatOf } from './fix-sending'
 import type { FilesStore } from './files-state'
 import { reasonOf } from './reason'
 
 const TOAST_MILLISECONDS = 8_000
 
 // What the page tells the person: a toast for what happened, and every failure, which stays on the page with its Fix
-// button (fixes) and also goes to the chat that opened the page, so the chat bar shows it as it shows its own.
+// button (fixes) and also goes to the chat chosen for messages (FixSending), so the chat bar shows it as it shows its own.
 export class FilesNotices {
-  // The failures already shown here and sent to the chat that opened the page.
+  // The failures already shown here and sent to the chat chosen for messages.
   private readonly toldChat = new Set<string>()
   // The failures the page keeps showing, each with Fix, which sends it to the chat with its most common causes.
   readonly fixes: FailureFixes
@@ -18,9 +20,9 @@ export class FilesNotices {
   constructor(
     private readonly store: FilesStore,
     private readonly api: CddApi,
-    private readonly chat: string,
+    private readonly fixSending: FixSendingClientGenerated,
   ) {
-    this.fixes = new FailureFixes(store, api, chat)
+    this.fixes = new FailureFixes(store, api, fixSending)
   }
 
   // A failure the page already shows in its problem line gets no toast as well. Each failure is shown and sent once,
@@ -43,8 +45,9 @@ export class FilesNotices {
 
   // A failure that cannot reach the chat stays on the page, since telling the chat again would fail the same way.
   private tellChat(failure: string, context: string): void {
-    if (!this.chat) return
-    const told = ChatClientGenerated.named(this.api, this.chat).send('failure', JSON.stringify({ failure, context }))
+    const chat = chosenChatOf(this.fixSending)
+    if (!chat) return
+    const told = ChatClientGenerated.named(this.api, chat).send('failure', JSON.stringify({ failure, context }))
     void told.catch(reason => this.toast(`The chat was not told: ${reasonOf(reason)}`))
   }
 }

@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import type { CddApi } from '@cdd/cdd-shared'
 
 import { FilesPage } from './files-page'
-import { linkTo, openedInPanel } from './panel-of-files'
+import { openedInPanel, pageOf } from './panel-of-files'
 import { FileExplorerPane } from '../../file-explorer/file-explorer-pane'
 import { PageLook } from '../page-look'
 
@@ -94,7 +94,7 @@ async function settled(): Promise<void> {
 
 // The page as the person finds it once it opened, with the menu on path where the Person right-clicked.
 async function rightClicked(path: string, server = new FakeFilesServer()): Promise<{ page: FilesPage; server: FakeFilesServer }> {
-  const page = new FilesPage(server, linkTo('release-2', LINK))
+  const page = pageOf(server, 'release-2', LINK)
   openedInPanel(page)()
   await settled()
   page.menu.open(path, 40, 80)
@@ -142,7 +142,7 @@ describe('Delete File Or Folder From File Menu', () => {
       })
 
       describe('with the session refusing it', () => {
-        it('should tell the chat that opened the page, with the reason', async () => {
+        it('should tell the chat chosen for messages, with the reason', async () => {
           const server = new FakeFilesServer()
           server.refused['/delete-file'] = 'docs/notes.md is outside the session\'s roots'
           const { server: told } = await confirmed(server)
@@ -258,7 +258,7 @@ describe('Add File Or Folder To Area', () => {
       return added('shop/old_cart.py', 'areas_impacted', server)
     }
 
-    it('should tell the person and the chat that opened the page, with the reason', async () => {
+    it('should tell the person and the chat chosen for messages, with the reason', async () => {
       const { page, server } = await refused()
       const said = 'shop/old_cart.py was not added to Areas impacted: nothing at shop/old_cart.py'
       expect([page.state.toasts, toldTheChat(server)]).toEqual([[said], [said]])
@@ -283,7 +283,7 @@ describe('Add File Or Folder To Area', () => {
   describe('with the graph view shown', () => {
     async function treesReadAfterAdding(path: string) {
       const server = new FakeFilesServer()
-      const page = new FilesPage(server, linkTo('release-2', LINK))
+      const page = pageOf(server, 'release-2', LINK)
       const stop = openedInPanel(page)
       await settled()
       page.fileBar.show('graph')
@@ -366,7 +366,7 @@ describe('Display Violations Of File Or Folder', () => {
 
 describe('List Every File In Session Folders', () => {
   async function everything() {
-    const page = new FilesPage(new FakeFilesServer(), linkTo('release-2', LINK))
+    const page = pageOf(new FakeFilesServer(), 'release-2', LINK)
     openedInPanel(page)()
     await settled()
     page.showScope('all')
@@ -390,7 +390,7 @@ describe('List Every File In Session Folders', () => {
     }
 
     it("should draw every file in the session's folders the session says the selection shows", async () => {
-      const page = new FilesPage(new NothingSelectedServer(), linkTo('release-2', LINK))
+      const page = pageOf(new NothingSelectedServer(), 'release-2', LINK)
       const stop = openedInPanel(page)
       const view = render(createElement(FileExplorerPane, { page, look: LOOK }))
       await settled()
