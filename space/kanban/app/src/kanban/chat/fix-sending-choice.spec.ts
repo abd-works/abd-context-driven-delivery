@@ -143,6 +143,16 @@ describe('The CDD Kanban, open beside the guidance panel', () => {
       expect(page.store.state.targetChat).toBe('billing-chat')
     })
 
+    it('should show it at once on opening, before any timer fires', async () => {
+      const server = new FakeFixSending()
+      server.chosen = BILLING_CHAT.id
+      const page = new BoardPage(server.send, '')
+      const stop = page.start()
+      await vi.advanceTimersByTimeAsync(0)
+      stop()
+      expect(page.store.state.targetChat).toBe('billing-chat')
+    })
+
     it('should read FixSending about twice a second, not a third time from the two-second poll', async () => {
       const server = new FakeFixSending()
       const page = new BoardPage(server.send, '')

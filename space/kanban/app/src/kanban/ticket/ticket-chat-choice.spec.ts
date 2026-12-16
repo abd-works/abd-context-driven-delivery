@@ -45,7 +45,7 @@ describe('A ticket a person clicks', () => {
       const { page } = await board.page()
       await board.chat('chat-other').checkIn()
       await page.chat.follow()
-      page.chat.choose('chat-other')
+      await page.chat.choose('chat-other')
       page.cards.open(page.board.tickets.find(ticket => ticket.name === TICKET)!)
       expect(page.store.state.targetChat).toBeNull()
     })
