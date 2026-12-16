@@ -69,8 +69,8 @@ epic.rename("Sell Books Online")
 *When* the Person drags *Change Quantity* before *Add Book To Cart* in the Knowledge Graph Explorer
 
 ```realization
-story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
-sibling = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart))
+story = graph.node(SelectionPath(stories, Sell Books, Fill Cart, Change Quantity))
+sibling = graph.node(SelectionPath(stories, Sell Books, Fill Cart, Add Book To Cart))
 story.move_before(sibling)
 ```
 
@@ -83,8 +83,8 @@ story.move_before(sibling)
 *When* the Person drops *Change Quantity* on *Check Out* in the Knowledge Graph Explorer
 
 ```realization
-story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
-parent = graph.node(SelectionPath(stories, Ship Books))
+story = graph.node(SelectionPath(stories, Sell Books, Fill Cart, Change Quantity))
+parent = graph.node(SelectionPath(stories, Sell Books, Check Out))
 story.add_under(parent)
 ```
 
@@ -93,7 +93,7 @@ story.add_under(parent)
 
 #### Scenario: A node removed goes with every node under it
 
-*Given* the story *Add Book To Cart* holds the scenario *Add one book* with its steps
+*Given* the story *Add Book To Cart* holds the scenario *Add one book* with its steps, in its scenarios file and in its story tests in Python, TypeScript and JavaScript, the languages the session keeps them in
 *When* the Person removes *Add one book* from its entry in the Knowledge Graph Explorer
 
 ```realization

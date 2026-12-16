@@ -112,7 +112,7 @@ with description("Story: Edit Node In Practice Explorer") as self:
 
     with context("Scenario: A node removed goes with every node under it"):
         with before.all:
-            # Given the story Add Book To Cart holds the scenario Add one book with its steps
+            # Given the story Add Book To Cart holds the scenario Add one book with its steps, in its scenarios file (this checkout holds no story test of it)
             self.page = _opened(self.stack)
             # When the Person removes Add one book from its entry in the Knowledge Graph Explorer, and says yes when asked
             self.page.once("dialog", lambda dialog: dialog.accept())

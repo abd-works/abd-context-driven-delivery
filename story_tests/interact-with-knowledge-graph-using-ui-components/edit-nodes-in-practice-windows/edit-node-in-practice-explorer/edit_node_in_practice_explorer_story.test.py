@@ -33,6 +33,8 @@ SESSION_NAME = "shop"
 CHAT = "knowledge-graph-chat"
 # The longest an edit and the tree read after it may take, as the scenario's Then sets it.
 SHOWN_WITHIN_SECONDS = 1.0
+# The languages the shop's story tests are written in, each a file of Add Book To Cart's story test.
+STORY_TEST_LANGUAGES = ("python", "typescript", "javascript")
 # The steps of the scenario Add one book as the tree draws them, each after its keyword.
 ONE_BOOK_STEPS = ["given the **Customer** has an empty Cart", "when the Customer adds Tiny Tales", "then the Cart total is 5"]
 
@@ -70,6 +72,12 @@ class KnowledgeGraphPage:
             self.answered("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity="story_map", format=format, is_chosen=True)
         self.story_editor()
         self.tree()
+
+    def keep_story_tests_in(self, *languages: str) -> None:
+        """Choose each language for the session's story tests, as the guidance panel's format toggle does, so an edit
+        writes every story test of the shop in it."""
+        for language in languages:
+            self.answered("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity="acceptance_tests", format=language, is_chosen=True)
 
     def leave(self) -> None:
         self._chat_reached.stop()
@@ -184,8 +192,8 @@ with story("Edit Node In Practice Explorer"):
             self.page.shown = self.page.tree()
             expect(self.page.under("Fill Cart")[:2]).to(equal(["Add Book To Cart", "Change Quantity"]))
         with when("the Person drags *Change Quantity* before *Add Book To Cart* in the Knowledge Graph Explorer"):
-            # story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
-            # sibling = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart))
+            # story = graph.node(SelectionPath(stories, Sell Books, Fill Cart, Change Quantity))
+            # sibling = graph.node(SelectionPath(stories, Sell Books, Fill Cart, Add Book To Cart))
             # story.move_before(sibling)
             self.page.edited("story.move_before", OTHER_STORY, other={"file": MAP, "read_path": STORY})
         with then("every pane lists *Change Quantity* first under *Fill Cart*"):
@@ -201,8 +209,8 @@ with story("Edit Node In Practice Explorer"):
             self.page.shown = self.page.tree()
             expect(("Change Quantity" in self.page.under("Fill Cart"), "Change Quantity" in self.page.under("Check Out"))).to(equal((True, False)))
         with when("the Person drops *Change Quantity* on *Check Out* in the Knowledge Graph Explorer"):
-            # story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
-            # parent = graph.node(SelectionPath(stories, Ship Books))
+            # story = graph.node(SelectionPath(stories, Sell Books, Fill Cart, Change Quantity))
+            # parent = graph.node(SelectionPath(stories, Sell Books, Check Out))
             # story.add_under(parent)
             self.page.edited("story.move_under", OTHER_STORY, parent={"file": MAP, "read_path": CHECK_OUT})
         with then("every pane shows *Change Quantity* under *Check Out*"):
@@ -215,8 +223,9 @@ with story("Edit Node In Practice Explorer"):
             expect(fill_cart).not_to(contain("Change Quantity"))
             self.page.leave()
     with scenario("A node removed goes with every node under it"):
-        with given("the story *Add Book To Cart* holds the scenario *Add one book* with its steps"):
+        with given("the story *Add Book To Cart* holds the scenario *Add one book* with its steps, in its scenarios file and in its story tests in Python, TypeScript and JavaScript, the languages the session keeps them in"):
             self.page = KnowledgeGraphPage()
+            self.page.keep_story_tests_in(*STORY_TEST_LANGUAGES)
             self.page.shown = self.page.tree()
             expect(self.page.under("Add one book")[:3]).to(equal(ONE_BOOK_STEPS))
         with when("the Person removes *Add one book* from its entry in the Knowledge Graph Explorer"):
@@ -238,7 +247,7 @@ with story("Edit Node In Practice Explorer"):
             #   -> NodeLines.write refused: FileChangedOutside -> WriteFailuresTold.hand_edit(HandEdit(story-map.md, markdown, difference))
             self.page.edited("epic.rename", EPIC, name="Sell Books Online")
         with then("the chat that opened the session is told of the hand edit to the story map, with its difference from the kept text"):
-            told = [each for each in self.page.chat.sent if MAP in each["failure"]]
+            told = [each for each in self.page.chat.sent if Path(MAP).name in each["failure"]]
             expect([(each["kind"], "changed by hand" in each["failure"], "+# (E) Sell Used Books" in each["context"]) for each in told]).to(equal([("failure", True, True)]))
         with but_("the story map keeps the hand edit, not overwritten by the rename"):
             expect(("# (E) Sell Used Books" in self.page.text(MAP), "Sell Books Online" in self.page.text(MAP))).to(equal((True, False)))
