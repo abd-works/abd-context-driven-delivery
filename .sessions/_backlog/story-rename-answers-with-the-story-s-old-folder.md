@@ -1,0 +1,3 @@
+# story.rename answers with the story's old folder
+
+story.rename moves the story's story_tests folder and writes the map correctly, but its answer's acceptance_tests and scenarios_files name the folder before the move (StoryNode.acceptance_tests / scenarios_files read story_test_files from the graph before the moved files are read again). Seen 2026-12-16 on the dev lane, graph-fixes at a1c66d5f8: renaming Toggle Formats to Toggle Formats Shown answered .../toggle-formats/toggle_formats_story.test.py; renaming back answered .../toggle-formats-shown/... while the folder on disk was toggle-formats. A chat reading the answer would open a folder that is gone.
