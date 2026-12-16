@@ -18,6 +18,8 @@ from typing import Any
 
 from typing import TYPE_CHECKING
 
+from harness.agent_tools.served_code import MissingFromServedCode
+
 if TYPE_CHECKING:
     import mcp.types as types
     from mcp.server.models import InitializationOptions
@@ -48,7 +50,7 @@ from harness.mcp.front_door import CALLER_PORT_HEADER, CHAT_SESSION_HEADER, LANE
 from harness.mcp.lane_front_door import LaneFrontDoor
 from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LONG_CALL_SECONDS, PROJECT_HEADER, VIEW_HEADER, LaneReply
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
-from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
+from harness.mcp.server_lanes import LaneRestarted, ServedCodeLacks, ServerLane, ServerLanes
 from harness.mcp.server_hooks import CddServerHooks
 from harness.mcp.stop_gate import _StopGate
 from harness.mcp.server_watch import SERVER_WATCH
@@ -92,7 +94,7 @@ class McpConfigUnreadable(JsonFileUnreadable):
         return f"{path} is not readable JSON ({cause}); fix or remove it, then install again"
 
 
-class ToolNotEnrolled(LookupError):
+class ToolNotEnrolled(MissingFromServedCode, LookupError):
     """A call named a tool the server does not publish."""
 
     def __init__(self, tool: str) -> None:
@@ -873,6 +875,8 @@ class McpHost:
         self._home = home
         self._lanes = lanes
         self._chat_projects = ChatProjects(lanes.lane_of(home).front_door if lanes is not None and home is not None else None)
+        # Each failure a call met naming what this server's code lacks, as its kind and words, once it was told.
+        self._lacking_told: set[str] = set()
 
     @property
     def chat_projects(self) -> ChatProjects:
@@ -1029,9 +1033,26 @@ class McpHost:
             if call.arguments.get("ping") is True:
                 return self._ping_tool(call.request.tool)
             return server.answer(call.request.tool, call)
+        except MissingFromServedCode as missing:
+            lacking = self._code_lacking(missing)
+            self._log_failure(call, missing if lacking is None else lacking)
+            if lacking is None:
+                raise
+            raise lacking from missing
         except BaseException as failure:
             self._log_failure(call, failure)
             raise
+
+    def _code_lacking(self, missing: MissingFromServedCode) -> ServedCodeLacks | None:
+        """The answer naming the code each lane runs for a call that named what this server's code lacks, told first
+        only once for each failure: a page built from other code calls the same missing tool again and again. A host
+        with no lanes, made in process, has no other lane to name."""
+        if self._lanes is None or self._home is None:
+            return None
+        said = f"{type(missing).__name__}: {missing}"
+        first_told = said not in self._lacking_told
+        self._lacking_told.add(said)
+        return self._lanes.code_lacking(self._home, missing, first_told)
 
     def _ping_tool(self, tool: str) -> dict[str, str]:
         if self._checkout_toolsets.enrolled(tool) is None:
@@ -1039,6 +1060,8 @@ class McpHost:
         return {"ping": PONG, "tool": tool}
 
     def _log_failure(self, call: ToolCall, failure: BaseException) -> None:
+        if isinstance(failure, ServedCodeLacks) and not failure.first_told:
+            return
         session = call.session
         if session is not None:
             session.log_failure(call, failure)
@@ -1255,6 +1278,10 @@ class ChatProtocol:
         except (ProjectNotNamed, ProjectIsClaudeSettings) as refused:
             logger.warning("MCP tool %s refused: %s", name, refused)
             raise _ChatCallFailed(refused) from refused
+        except ServedCodeLacks as lacking:
+            if lacking.first_told:
+                logger.warning("%s", failed_line(name, lacking))
+            raise _ChatCallFailed(lacking) from lacking
         except Exception as failure:
             logger.exception("%s", failed_line(name, failure))
             raise _ChatCallFailed(failure) from failure

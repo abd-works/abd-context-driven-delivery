@@ -483,3 +483,7 @@ The function at a recipe's lines of its file is not the recipe, or the file is g
 | MCP enrollment | `McpInstallation.write` (records each operation), `ProjectToolsets` (enrolls it at start) | each member's `mcp_name`, `kind`, `description`, `parameters` |
 | Runtime call | `ProjectToolsets` | `AgentTool.invoke(arguments, project=...)`, the project of the runtime the call's project names |
 | Hooks | `HookInstallation`, `HookDaemon`, `HookServer` | `tools_published_to(Hook)`, `AgentTool.is_published_to(Hook)`, `Hook.name_given(tool.callable)` for the event, `@hosted_only` |
+
+## MissingFromServedCode : Exception
+
+A failure meaning a call named something the code its server runs does not have: a tool it does not publish, an app no module of it registers, a line of a file that other code wrote. The cdd server answers such a failure with the code each lane runs and what to do (harness/mcp's ServedCodeLacks), since it comes from a caller built from other code than the server runs.

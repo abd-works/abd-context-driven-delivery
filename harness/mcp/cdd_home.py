@@ -21,6 +21,8 @@ from harness.process.left_behind_clearing import ClearingRefused, RemovedFolder
 from harness.process.process import PythonInterpreter
 
 CDD_HOME_ENV = "CDD_HOME"
+# How many of a commit's characters name it to a person, as git's short form does.
+SHORT_COMMIT = 9
 
 # The front door each lane's home runs (harness/mcp/front_door.py), which an install copies into the home.
 _FRONT_DOOR_SOURCE = Path(__file__).resolve().with_name("front_door.py")
@@ -108,6 +110,17 @@ class CddHome:
     def served_commit(self) -> str:
         """The commit the pinned runtime serves; empty for a checkout served as it is on disk."""
         return self._runtime().get("commit", "") if self.mode == self.PINNED else ""
+
+    @property
+    def served_code(self) -> str:
+        """The code the server runs, in words a caller reads: the pinned commit and the branch it came from, or the
+        checkout served as it stands on disk and the commit checked out there now."""
+        if not self.is_installed:
+            return "no code installed"
+        if self.mode == self.PINNED:
+            return f"commit {self.served_commit[:SHORT_COMMIT]} of {self.served_branch or self.served_worktree or self.source}"
+        checked_out = Checkout(self.source).commit
+        return f"{self.source} as it stands on disk" + (f", now at commit {checked_out[:SHORT_COMMIT]}" if checked_out else "")
 
     @property
     def runtime_record(self) -> Path:

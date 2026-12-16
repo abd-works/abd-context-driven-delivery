@@ -2,6 +2,7 @@
 the chat waits."""
 import asyncio
 import json
+import logging
 import os
 import shutil
 import socket
@@ -20,10 +21,12 @@ from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
+from harness.mcp.cdd_home import CddHome
 from harness.mcp.front_door import CALLER_PORT_HEADER
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, VIEW_HEADER
-from harness.mcp.mcp_address import LONG_CALL_SECONDS
+from harness.mcp.mcp_address import LONG_CALL_SECONDS, McpAddress
 from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ToolNotEnrolled
+from harness.mcp.server_lanes import ServerLanes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CALL_OUTCOMES = "harness.mcp._examples.call_outcomes.call_outcomes:CallOutcomes"
@@ -51,6 +54,22 @@ def _call(chat: ChatProtocol, name: str, project: Path, chat_id: str = "", chat_
         return asyncio.run(handler(request)).root
     finally:
         request_ctx.reset(token)
+
+
+class _FailuresLogged(logging.Handler):
+    """The failures the cdd server logs while it is kept, counted."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lines = 0
+        logging.getLogger("harness.mcp.mcp_server").addHandler(self)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if "failed" in record.getMessage():
+            self.lines += 1
+
+    def stop(self) -> None:
+        logging.getLogger("harness.mcp.mcp_server").removeHandler(self)
 
 
 def _list(chat: ChatProtocol) -> list[str]:
@@ -239,6 +258,32 @@ with description("a cdd server answering a chat's tool calls") as self:
     with context("with a tool that is not published"):
         with it("should refuse a call made in process, naming the tool"):
             expect(lambda: self.host.dispatch("call-outcomes.audit", {})).to(raise_error(ToolNotEnrolled))
+
+        # A page built from a newer commit called a lane whose server lacked the tool 771 times in one minute, and each
+        # call failed alike with no word of which code either side ran (theme 1, 2026-12-16).
+        with context("on a lane whose server runs other code than the other lane's"):
+            with before.each:
+                self.lanes = ServerLanes(CddHome(Path(SPEC_FOLDERS.made(prefix="lanes-")) / ".cdd"), McpAddress(47990))
+                for home, branch, commit in ((self.lanes.stable.home, "main", "1111111aaaaaaa"), (self.lanes.dev.home, "graph-fixes", "e0fc9303ebbbbb")):
+                    home.folder.mkdir(parents=True, exist_ok=True)
+                    home.runtime_record.write_text(json.dumps({"source": str(home.folder), "mode": "pinned", "branch": branch, "commit": commit}), encoding="utf-8")
+                self.lane_chat = ChatProtocol(McpHost(self.host.checkout_toolsets, self.lanes, self.lanes.dev.home))
+                self.logged = _FailuresLogged()
+                self.first = _call(self.lane_chat, "call-outcomes.audit", self.project)
+                self.second = _call(self.lane_chat, "call-outcomes.audit", self.project)
+
+            with after.each:
+                self.logged.stop()
+                shutil.rmtree(self.lanes.stable.home.folder.parent, ignore_errors=True)
+
+            with it("should answer the commit each lane runs"):
+                expect(self.first.content[0].text).to(contain("commit e0fc9303e of graph-fixes", "commit 1111111aa of main"))
+
+            with it("should answer every such call alike"):
+                expect(self.second.content[0].text).to(equal(self.first.content[0].text))
+
+            with it("should log it once, not once for every call"):
+                expect(self.logged.lines).to(equal(1))
 
     with context("with a tool annotated as a long call"):
         with it("should wait the long call's time for it"):

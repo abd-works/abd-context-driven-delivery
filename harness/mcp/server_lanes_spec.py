@@ -23,6 +23,7 @@ from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import LaneConnectionReset, LaneReply, McpAddress
+from harness.mcp.mcp_server import ToolNotEnrolled
 from harness.mcp.server_lanes import LaneCallFailed, LaneRestarted, ServerLane, ServerLanes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -199,3 +200,45 @@ with description("the stable lane asked whether the dev lane answers a project's
 
         with it("should answer that no feature is served there"):
             expect(self.lanes.dev.home.is_installed).to(equal(False))
+
+
+def _pinned_record(source: Path, branch: str, commit: str) -> str:
+    return json.dumps({"source": str(source), "mode": "pinned", "worktree": str(source), "branch": branch, "commit": commit})
+
+
+# A page or the chat bar built from one commit calls a lane whose server runs another, and the tool, app or file line it
+# names is not in that server's code: 771 calls failed ToolNotEnrolled at 17:16 UTC on 2026-12-16, saying nothing about
+# which code each side ran (theme 1 of .sessions/graph-fixes/defect-themes-2026-12-16.md).
+with description("a call naming what the code its lane's server runs does not have") as self:
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made(prefix="lanes-"))
+        self.stable = CddHome(self.root / ".cdd")
+        self.lanes = ServerLanes(self.stable, McpAddress(47990))
+        self.stable.folder.mkdir(parents=True)
+        self.stable.runtime_record.write_text(_pinned_record(self.root / "main", "main", "1111111aaaaaaa"), encoding="utf-8")
+        self.lanes.dev.home.folder.mkdir(parents=True)
+        self.lanes.dev.home.runtime_record.write_text(_pinned_record(self.root / "feature", "graph-fixes", "e0fc9303ebbbbb"), encoding="utf-8")
+        self.lacking = self.lanes.code_lacking(self.stable, ToolNotEnrolled("fix-sending.tell_failure"))
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should keep the failure it met"):
+        expect(str(self.lacking)).to(contain("fix-sending.tell_failure is not a tool the cdd server publishes"))
+
+    with it("should name the commit the lane that answered runs"):
+        expect(str(self.lacking)).to(contain("The stable lane's cdd server runs commit 1111111aa of main"))
+
+    with it("should name the commit the other lane runs"):
+        expect(str(self.lacking)).to(contain("the dev lane's runs commit e0fc9303e of graph-fixes"))
+
+    with it("should say what to do: reload the caller, or restart the lane on the caller's code"):
+        expect(str(self.lacking)).to(contain("Reload the page or the chat", "cdd.restart"))
+
+    with context("whose lane serves a checkout as it stands on disk"):
+        with before.each:
+            self.stable.runtime_record.write_text(json.dumps({"source": str(self.root / "main"), "mode": "checkout"}), encoding="utf-8")
+
+        with it("should name the checkout it serves"):
+            expect(str(self.lanes.code_lacking(self.stable, ToolNotEnrolled("fix-sending.show")))).to(
+                contain(f"The stable lane's cdd server runs {self.root / 'main'} as it stands on disk"))

@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from harness.agent_tools.served_code import MissingFromServedCode
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.git.checkout import Checkout
@@ -31,6 +32,23 @@ class LaneCallFailed(Exception):
         self.lane = lane
         self.tool = tool
         self.kind = failure.get("kind", "")
+
+
+class ServedCodeLacks(Exception):
+    """What a caller is answered when its call names something the code its lane's server runs does not have, such as a
+    tool a page built from a newer commit calls: the failure met, the code each lane's server runs, and what to do.
+    ``first_told`` is whether this server answers it for the first time, which alone its logs keep, so a page calling
+    it again and again fills no log."""
+
+    def __init__(self, failure: MissingFromServedCode, lane: ServerLane, other: ServerLane, first_told: bool = True) -> None:
+        super().__init__(
+            f"{type(failure).__name__}: {failure}. The {lane.name} lane's cdd server runs {lane.home.served_code}, and the {other.name} "
+            f"lane's runs {other.home.served_code}: the page, the chat or the file that named it comes from other code than this "
+            f"server runs. Reload the page or the chat so it calls the lane serving the code it was built from, or restart "
+            f"this lane's server on that code (merge or pin it, then cdd.restart)."
+        )
+        self.failure = failure
+        self.first_told = first_told
 
 
 class LaneRestarted(Exception):
@@ -165,6 +183,12 @@ class ServerLanes:
         if Checkout.holding(project).is_main:
             return self.stable
         return self.dev
+
+    def code_lacking(self, serving: CddHome, failure: MissingFromServedCode, first_told: bool = True) -> ServedCodeLacks:
+        """The answer to a call that met failure on the server running from serving: what it named is not in that
+        server's code, so the answer names the code each lane runs and what to do."""
+        lane = self.lane_of(serving)
+        return ServedCodeLacks(failure, lane, self.stable if lane is self.dev else self.dev, first_told)
 
     def other_lane_answering(self, serving: CddHome, project: Path | None) -> ServerLane | None:
         """The lane that answers project's calls instead of the server running from serving: the dev lane, when serving

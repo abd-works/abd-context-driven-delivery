@@ -24,6 +24,7 @@ from harness.mcp.mcp_annotations import long_call, mcp
 from harness.mcp.server_lanes import ServerLane
 from harness.process.orphan_start import OrphanStart
 from harness.process.process import ExclusivePort, ProcessNotStopped
+from harness.agent_tools.served_code import MissingFromServedCode
 
 _HOST = "127.0.0.1"
 # What a page's link names the project it shows and the chat it sends its failures to by, as every page reads them
@@ -65,7 +66,7 @@ class AppStatus(str, Enum):
     RUNNING = "running"
 
 
-class AppNotRegistered(KeyError):
+class AppNotRegistered(MissingFromServedCode, KeyError):
     """A call named an app no module registered."""
 
     def __init__(self, label: str) -> None:

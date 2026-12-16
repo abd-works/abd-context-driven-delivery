@@ -24,6 +24,7 @@ from harness.installation.data_class import data_field
 from harness.markdown.format import Format
 from harness.process.file_swap import FileSwap
 from harness.process.lock_file import LockFile
+from harness.agent_tools.served_code import MissingFromServedCode
 
 # The file in the graph's folder that keeps its change log; it belongs to the session, never to the project's history.
 CHANGE_LOG_FILE_NAME = "change-log.jsonl"
@@ -46,7 +47,7 @@ class ChangeSource(str, Enum):
     HAND_EDIT = "hand_edit"
 
 
-class ChangeLogUnreadable(Exception):
+class ChangeLogUnreadable(MissingFromServedCode):
     """A line of the change log that does not read as a change or a format's place, named by its file and line and the
     position of the last change read before it, so the log is never read as holding fewer changes than it does."""
 
