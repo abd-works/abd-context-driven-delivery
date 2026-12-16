@@ -5,11 +5,12 @@ import type { NodeData } from '@cdd/harness/graph/graph';
 // Where a practice node's tools find it: its file and the read path its node tools name it by.
 export type NodePlace = { file: string; read_path: string };
 
-// The base edits every practice node's generated client carries, which a tree entry offers on each node.
+// The base edits a practice node's generated client carries, which a tree entry offers on each node. A node whose place
+// its file gives it, such as an outline example's in its table, has no moveBefore, and its entry offers no move.
 export type NodeClient = {
   rename(name: string): Promise<unknown>;
   remove(): Promise<unknown>;
-  moveBefore(other: NodePlace): Promise<unknown>;
+  moveBefore?(other: NodePlace): Promise<unknown>;
 };
 
 // One child type a node of a type may hold, added through its practice's own operation, such as Epic.new_story.

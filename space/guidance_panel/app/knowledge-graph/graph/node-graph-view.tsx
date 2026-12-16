@@ -46,10 +46,11 @@ export function NodeGraphView({ node, editing }: { node: NodeData; editing: Node
   );
 }
 
-// The drag that moves an entry's node before another of the same type, through the dragged node's moveBefore.
+// The drag that moves an entry's node before another of the same type, through the dragged node's moveBefore; a node
+// whose client has none, such as an outline example, is not dragged.
 export function nodeDragging(node: NodeData, editing: NodeEditing) {
   const views = editing.views.of(node);
-  if (!views) return {};
+  if (!views || !views.client(editing.api, node.source?.file ?? '', node.path).moveBefore) return {};
   return {
     draggable: true,
     onDragStart: (event: DragEvent) => event.dataTransfer.setData(DRAGGED, JSON.stringify({ ...placeOf(node), type: node.type })),
@@ -59,7 +60,7 @@ export function nodeDragging(node: NodeData, editing: NodeEditing) {
       if (!dragged || dragged.type !== node.type || dragged.read_path === node.path) return;
       event.preventDefault();
       const moved = views.client(editing.api, dragged.file, dragged.read_path);
-      void moved.moveBefore(placeOf(node)).then(editing.onEdited, (error) => failures.failWith(error, `move ${dragged.read_path}`));
+      void moved.moveBefore?.(placeOf(node)).then(editing.onEdited, (error) => failures.failWith(error, `move ${dragged.read_path}`));
     },
   };
 }
