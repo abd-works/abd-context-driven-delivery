@@ -119,6 +119,11 @@ def _waited_until(condition) -> None:
         time.sleep(0.001)
 
 
+def _fidelity_named(session, name: str):
+    """The fidelity called name of Clean Engineering as session has it."""
+    return next(fidelity for fidelity in session.practice("clean_engineering").guidance.fidelities if fidelity.name == name)
+
+
 def _session_of_its_own(example) -> None:
     """Give a context's examples a cdd home and a session of their own (example.home, example.session), made once for
     them in its before.all and closed in its after.all: made before each example, they took 40-50 ms of every example
@@ -293,6 +298,78 @@ with description("a session's graph"):
         # A session working in a folder of its own has its graph rooted there, until its folder is a filter.
         with it("should leave a session working in a folder of its own saving in its own folder"):
             expect(self.session.session_graph.saved_file).to(equal(Path(self.session.work_folder) / "graph.json"))
+
+    # CDR 0007 of harness/graph, section 3: the sessions of one checkout hold its one graph in memory, each asked for
+    # what it switches on and chooses (card 40207a047912).
+    with context("held by two sessions of one checkout"):
+        with before.all:
+            _session_of_its_own(self)
+            root = self.session.checkout.root
+            sessions = Sessions.of_project(root)
+            for name in ("desk", "bench"):
+                call = ToolCall({}, root, ToolRequest(chat=ChatPointer(f"{name}-chat")))
+                sessions.switch(name, root, create=True, call=call)
+                setattr(self, f"{name}_call", call)
+            self.desk, self.bench = sessions.current(self.desk_call), sessions.current(self.bench_call)
+            self.desk.practice("stories").enable(False)
+            self.bench.practice("stories").enable(True)
+            self.bench.practice("clean_engineering").of_fidelity(_fidelity_named(self.bench, "modules")).choose_format("claude_artifact", True)
+            self.desk.practice("clean_engineering").of_fidelity(_fidelity_named(self.desk, "modules")).choose_format("claude_artifact", False)
+            self.graph = self.desk.session_graph.graph
+            self.bench_graph = self.bench.session_graph.graph
+            modules = _fidelity_named(self.desk, "modules")
+            with CALLS_BEING_ANSWERED.answering(self.bench_call):
+                self.bench_formats = self.graph.formats_chosen(modules)
+            with CALLS_BEING_ANSWERED.answering(self.desk_call):
+                self.desk_formats = self.graph.formats_chosen(modules)
+            self.desk_shows = self.desk.session_graph.viewed([TICKET_FILE])["practices"]
+            self.bench_shows = self.bench.session_graph.viewed([TICKET_FILE])["practices"]
+            self.bench_reads_in = self.bench.practice("clean_engineering").guidance.reading.graph
+            later = time.monotonic() + IDLE_GRAPH_SECONDS + 1
+            self.desk.session_graph.let_go_when_idle(later)
+            self.made_after_let_go = self.desk.session_graph.made
+            self.asked_again = self.bench.session_graph.graph
+
+        with after.all:
+            self.home.close()
+
+        with it("should be the checkout's one graph for both sessions"):
+            expect(self.bench_graph).to(be(self.graph))
+
+        with it("should give the second session's practices the one graph to read"):
+            expect(self.bench_reads_in).to(be(self.graph))
+
+        with it("should show each session's views only the practices that session switches on"):
+            expect(("stories" in self.desk_shows, "stories" in self.bench_shows)).to(equal((False, True)))
+
+        with it("should write the formats the session of the call being answered chose"):
+            expect(("claude_artifact" in self.bench_formats, "claude_artifact" in self.desk_formats)).to(equal((True, False)))
+
+        with it("should let the one graph go once no session asks for it, and make it again at the next ask"):
+            expect((self.made_after_let_go, self.asked_again is self.graph)).to(equal((None, False)))
+
+    with context("made for a checkout whose session kept a change log in its own folder"):
+        with before.all:
+            self.home = ExampleHome()
+            root = Path(SPEC_FOLDERS.made())
+            (root / ".git").mkdir()
+            sessions = Sessions(root)
+            sessions.switch("desk", root, create=True)
+            desk = sessions.current()
+            self.lines = '{"position": 1}\n{"position": 2}\n'
+            (Path(desk.work_folder) / "change-log.jsonl").write_text(self.lines, encoding="utf-8")
+            (Path(desk.work_folder) / "render-stamps.jsonl").write_text('{"stamp": 1}\n', encoding="utf-8")
+            self.main_folder = root / ".sessions" / "main"
+            self.log = desk.session_graph.changes
+
+        with after.all:
+            self.home.close()
+
+        with it("should keep its change log beside the saved graph with every line the session's held"):
+            expect((self.log.file, (self.main_folder / "change-log.jsonl").read_text(encoding="utf-8"))).to(equal((self.main_folder / "change-log.jsonl", self.lines)))
+
+        with it("should keep the session's render stamps beside it"):
+            expect((self.main_folder / "render-stamps.jsonl").is_file()).to(be(True))
 
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below. A
     # session's graph opens by names (card baf9af6cecfc): it reads the files that name epics, stories, modules, contexts
@@ -862,7 +939,7 @@ with description("a session's graph"):
             self.ticket.write_text(TICKET_TEXT, encoding="utf-8")
             self.checked = []
             self.read_alone = {}
-            session = SimpleNamespace(work_root=self.work, accepted_violations=AcceptedViolations(self.work / ".context" / ACCEPTED_VIOLATIONS_FILE, [self.work, self.project]))
+            session = SimpleNamespace(work_root=self.work, checkout=SimpleNamespace(root=self.project), paths=SimpleNamespace(resolved=lambda path: path), accepted_violations=AcceptedViolations(self.work / ".context" / ACCEPTED_VIOLATIONS_FILE, [self.work, self.project]))
             self.held_by = SessionGraph(session, SimpleNamespace(working=["clean_engineering"]))
             ruled = SimpleNamespace(ruled_nodes=lambda: [SimpleNamespace(violations=self.checked)])
             self.held_by._graph = SimpleNamespace(practices=SimpleNamespace(opened={"clean_engineering": SimpleNamespace(reading=SimpleNamespace(in_graph=ruled))}))

@@ -25,6 +25,7 @@ from harness.process.answer_reads import HeldForAnswer, ServedAnswers
 from space.session.open_sessions import OpenSessions, UnknownSessionError
 from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundError
 from space.session.session_record import SESSION_FILE, SessionFields
+from space.session.checkout_graph import CheckoutGraph
 from space.session.branch_owners import BranchOwners, SessionClaims, WithheldBranches
 from space.session.checkout_worktrees import CheckoutWorktrees
 from space.session.resolved_folders import RESOLVED_FOLDERS
@@ -63,6 +64,8 @@ class Sessions:
         self.answers = ServedAnswers()
         # Which session each chat has open in this checkout, and switching a chat to another.
         self.opened = OpenSessions(self)
+        # The checkout's one knowledge graph, which every session working on the whole checkout holds (CDR 0007).
+        self._graph = CheckoutGraph(self)
 
     @classmethod
     @tool_subject
@@ -255,7 +258,9 @@ class Sessions:
 
     @property
     def graph(self) -> CheckoutGraph:
-        raise NotImplementedError
+        """The checkout's one knowledge graph (*CheckoutGraph*), made with the sessions and kept: every session working on
+        the whole checkout holds it, so a second session adds its own objects and its filter, never a graph."""
+        return self._graph
 
 
 class SessionsRead:
@@ -428,11 +433,24 @@ class HeldSessions:
             session.session_graph.let_go()
 
     def graphs_open(self) -> list[OpenGraph]:
-        """The graph of each session held that has made one and not let it go."""
+        """Each graph a session held made and has not let go of, once: the checkout's one graph under the main session's
+        name, whichever sessions hold it."""
         with self._held_lock:
             held = list(self._held.values())
         repository = self._sessions.repo.main_clone.root
-        return [OpenGraph(repository, session.name, count) for session in held if (count := session.session_graph.node_counter) is not None]
+        counted: dict[int, OpenGraph] = {}
+        for session in held:
+            graph, count = session.session_graph.made, session.session_graph.node_counter
+            if graph is not None and count is not None and id(graph) not in counted:
+                name = MAIN_SESSION_NAME if session.session_graph.checkout_graph is not None else session.name
+                counted[id(graph)] = OpenGraph(repository, name, count)
+        return list(counted.values())
+
+    def holding(self, graph: CheckoutGraph) -> list[Session]:
+        """The sessions held that hold graph, their checkout's one graph."""
+        with self._held_lock:
+            held = list(self._held.values())
+        return [session for session in held if session.session_graph.checkout_graph is graph]
 
     def removed(self, session: Session) -> None:
         """Hold session no more, its folders deleted."""

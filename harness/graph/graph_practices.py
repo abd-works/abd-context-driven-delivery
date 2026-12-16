@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from harness.graph.node_filter import FilterRequest
     from harness.graph.records_restored import RecordsRestored
     from harness.graph.saved_graph import SavedGraph, SavedGraphFile
-    from harness.guidance.guidance import PracticeGuidance
+    from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
 
 class SwitchedOn(Protocol):
@@ -36,6 +36,13 @@ class NarrowedBy(Protocol):
     def shown_areas(self) -> dict[str, list[str]]: ...
 
 
+class FormatsChosen(Protocol):
+    """What chooses the formats a fidelity of the graph's practices is written in (``chosen_formats``), as the session a
+    call is answered for chose them: a graph its checkout's sessions share keeps no session's choice."""
+
+    def chosen_formats(self, fidelity: FidelityGuidance) -> list[str]: ...
+
+
 class GraphPractices:
     """The practices one graph holds, which the graph makes once and keeps (``graph.practices``): every practice it was
     given (``held``), the ones a load reads, each on the source root its part of the graph keeps (``chosen``), the ones
@@ -45,6 +52,8 @@ class GraphPractices:
     by the key it sent (``named``), and code that knows the practice's class asks for it by that class (``of``,
     ``loaded``). It holds a saved graph's practices and rebuilds each open practice's tree; the build takes every other
     step on the open practices itself."""
+
+    formats_chosen_by: FormatsChosen | None
 
     def __init__(self, graph: Graph, held: Iterable[PracticeGuidance], sharing: Iterable[PracticeGuidance] = ()) -> None:
         self._graph = graph
@@ -63,6 +72,9 @@ class GraphPractices:
         # What narrows the graph's views to a session's areas: the session the graph works for; none for a graph no
         # session holds, whose views show every node (``narrowed``).
         self.narrowed_by: NarrowedBy | None = None
+        # What chooses the formats each fidelity is written in: the session the call being answered is for, as the
+        # checkout's one graph asks it (``Graph.formats_chosen``); none for a graph whose practices' own sessions choose.
+        self.formats_chosen_by: FormatsChosen | None = None
         # The practices whose explorer trees are rebuilt but not yet placed (``rebuild_trees``), placed when a node's
         # place is read; a call reading one waits while another places them.
         self._trees_to_place: dict[str, PracticeGuidance] = {}

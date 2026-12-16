@@ -82,6 +82,11 @@ The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 20
 + << composition >> graph: Graph
 	// 1
 + made: Graph | None
++ main: Session
+	// the main session, loaded once: the graph is made with its practices, and made again once they are made again
++ folder: Path
+	// .sessions/main of the checkout
++ changes: ChangeLog
 
 // Asking the Calling Session
 + working: list[str]
@@ -101,7 +106,7 @@ The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 20
 + let_go(): None
 
 // Carrying over a Session's Log
-- _logs_taken_in(graph: Graph): None
+- _logs_taken_in(): None
 
 ## SessionGraph
 

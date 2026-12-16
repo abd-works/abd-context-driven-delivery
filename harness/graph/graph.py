@@ -2780,13 +2780,13 @@ class Graph(GraphExplorer):
     def active_formats(self) -> list[str]:
         """The formats active for the graph: every format chosen in the session for each fidelity of every practice the
         graph holds, read from there, never kept by the graph."""
-        return list(dict.fromkeys(format for practice in self.practices.held.values() for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats))
+        return list(dict.fromkeys(format for practice in self.practices.held.values() for fidelity in practice.fidelities for format in self.formats_chosen(fidelity)))
 
     @property
     def active_fidelity_formats(self) -> list[FidelityFormat]:
         """Each format chosen in the session for a fidelity of a practice the graph holds, as that fidelity writes it:
         the change log keeps a position for each, which a synch catches up and a trim keeps."""
-        return [FidelityFormat.of(fidelity, format) for practice in self.practices.held.values() for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats]
+        return [FidelityFormat.of(fidelity, format) for practice in self.practices.held.values() for fidelity in practice.fidelities for format in self.formats_chosen(fidelity)]
 
     def format_state(self, written: FidelityFormat, active: bool) -> FormatState:
         """Where a fidelity's format (written) stands against the change log (``ChangeLog.state_of``), and what failed on
@@ -3484,4 +3484,10 @@ class Graph(GraphExplorer):
         with self.changes.taking_turns, self._synching:
             yield
 
-
+    def formats_chosen(self, fidelity: FidelityGuidance) -> list[str]:
+        """The formats chosen for fidelity, one of the graph's practices', in the session the call being answered is for
+        (``GraphPractices.formats_chosen_by``), as the checkout's one graph asks the calling session; the fidelity's own
+        session's for a graph no checkout shares. Every format the graph and its nodes write is read here, never kept by
+        the graph (CDR 0007 of harness/graph, section 3)."""
+        chooser = self.practices.formats_chosen_by
+        return list(fidelity.session_output.chosen_formats) if chooser is None else chooser.chosen_formats(fidelity)

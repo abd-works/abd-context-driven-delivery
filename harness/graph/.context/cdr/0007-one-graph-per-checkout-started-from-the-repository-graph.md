@@ -4,8 +4,8 @@
 23b4b00b0916) and again on 2026-12-16 (card 11adf1e4b698), which reverses the 2026-12-15 changes: see "One graph,
 opened from its json" below.** Built: one graph per checkout, saved in `<checkout>/.sessions/main/graph.json` and opened
 from it by every session working on the whole checkout; the session's three areas narrow what it sees. Decided on
-2026-12-16 and being built (card 0d38fec00410, see "One graph in memory" below): the sessions of one checkout hold
-its one graph in memory, not a copy each. Still to build: a session working in a folder of its own (`workpath`) as a
+2026-12-16 (card 0d38fec00410) and built (card 40207a047912, see "One graph in memory" below): the sessions of one
+checkout hold its one graph in memory, not a copy each. Still to build: a session working in a folder of its own (`workpath`) as a
 filter on the checkout's graph, and any limit on the rules that compare files.
 
 ## The problem
@@ -147,7 +147,10 @@ change log of its own, while the saved graph it shared recorded a position in wh
   every position, waiting file and edit left halfway stays as it was; when the main session keeps a log of its own,
   the session's is first taken back and written through the graph (*EditsLeftHalfway*, `graph.synch`) and removed once
   it keeps nothing still needed. One that still waits on a hand edit is kept where it is and the chat is told its file,
-  so nothing CDD wrote is lost; making such a log's changes again is a Backlog case.
+  so nothing CDD wrote is lost; making such a log's changes again is a Backlog case. As built (card 40207a047912), a
+  log beside one `.sessions/main` already keeps is left where it is, unread, rather than synched and removed, and its
+  chat is told when it waits on a hand edit or holds an edit left halfway; synching it through the graph is a Backlog
+  case, since no worktree on 2026-12-16 kept two.
 - **Let go per checkout.** The graph keeps when any session last asked for it; the idle sweep lets it go once none has
   in `IDLE_GRAPH_SECONDS`, writing what its file does not hold yet, and the next ask restores it from `graph.json`. A
   session's `forget` and `let_go_when_idle` never drop the graph another session holds.

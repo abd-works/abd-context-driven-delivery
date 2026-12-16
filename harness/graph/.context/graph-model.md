@@ -40,6 +40,7 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 	// whether panes draw violations on their nodes at all; the RulesCollection still chooses which rules count
 + toggle_show_rules(): Graph
 	// an MCP tool, graph.toggle_show_rules; moves the Session's version
++ formats_chosen(fidelity: FidelityGuidance): list[str]
 ---<<extends>>--> GraphExplorer
 ---<<makes its practices with>>--> PracticeCatalogue
 ---<<gives each practice its part through>>--> PracticeReading
@@ -83,6 +84,7 @@ A practice whose class subclasses another practice the graph holds, and reads wi
 + opened: dict[str, PracticeGuidance]
 + chosen: list[PracticeGuidance]
 + roots_by_key: dict[str, Path]
++ formats_chosen_by: FormatsChosen | None
 ----
 + named(key: str): PracticeGuidance
 + of(kind: type): PracticeGuidance
