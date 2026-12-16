@@ -60,7 +60,7 @@
     }
   },
   "guidance": {
-    "version": 63,
+    "version": 64,
     "stages": [
       "discovery",
       "specification"
