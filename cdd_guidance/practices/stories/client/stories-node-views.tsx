@@ -50,7 +50,9 @@ function saying(view: ReactNode): ReactNode {
 }
 
 // The Stories nodes as the Knowledge Graph Explorer draws and edits them: each node type's generated client, its
-// generated whole view, and the children the + on its entry offers, each added by the node's own Stories operation.
+// generated whole view, the children the + on its entry offers, each added by the node's own Stories operation, and the
+// types it moves under when dropped on one, as its move_under tool takes it (an epic or a story under an epic or a
+// sub-epic, a scenario under a story).
 export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews {
   const epic = {
     client: EpicClientGenerated.named,
@@ -59,6 +61,7 @@ export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews 
       { label: 'Sub-epic', add: (client: EpicClientGenerated, name: string) => client.newEpic(name) },
       { label: 'Story', add: (client: EpicClientGenerated, name: string) => client.newStory(name) },
     ],
+    movesUnder: ['Epic', 'SubEpic'],
   };
   return views
     .register('StoryMap', {
@@ -75,11 +78,13 @@ export function registerStoriesNodeViews(views: NodeGraphViews): NodeGraphViews 
       client: StoryClientGenerated.named,
       whole: (api, node) => saying(<StoryViewGenerated client={new StoryClientGenerated(api, known<StoryData>(node))} fields={leftOut('descriptionText', 'scenarios', 'storyType', 'actor', 'acceptanceTests', 'scenariosFiles')} operations={onlyWithoutValues('writeMissingScenarios')} />),
       children: [{ label: 'Scenario', add: (client, name) => client.newScenario(name) }],
+      movesUnder: ['Epic', 'SubEpic'],
     })
     .register('Scenario', {
       client: ScenarioClientGenerated.named,
       whole: (api, node) => saying(<ScenarioViewGenerated client={new ScenarioClientGenerated(api, known<ScenarioData>(node))} fields={leftOut('descriptionText', 'steps', 'examples')} operations={onlyWithoutValues('makeOutline', 'makePlain')} />),
       children: [],
+      movesUnder: ['Story'],
     })
     .register('Step', {
       client: StepClientGenerated.named,

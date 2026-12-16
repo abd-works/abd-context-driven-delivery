@@ -51,21 +51,34 @@ export function NodeGraphView({ node, editing }: { node: NodeData; editing: Node
   );
 }
 
-// The drag that moves an entry's node before another of the same type, through the dragged node's moveBefore; a node
-// whose client has none, such as an outline example, is not dragged.
-export function nodeDragging(node: NodeData, editing: NodeEditing) {
+// The drag and drop that move an entry's node through its generated client: dropped on an entry of its own type it goes
+// before that node (moveBefore), dropped on an entry of a type its practice lets it move under it goes there, last
+// (moveUnder). A node whose client has no moveBefore, such as an outline example, is not dragged; an entry takes only a
+// drop it can move.
+export type NodeDragging = { draggable?: boolean; onDragStart?: (event: DragEvent) => void; onDragOver?: (event: DragEvent) => void; onDrop?: (event: DragEvent) => void };
+
+export function nodeDragging(node: NodeData, editing: NodeEditing): NodeDragging {
   const views = editing.views.of(node);
-  if (!views || !views.client(editing.api, node.source?.file ?? '', node.path).moveBefore) return {};
+  if (!views) return {};
+  const movedOf = (dragged: NodePlace & { type: string }) => {
+    if (dragged.read_path === node.path) return null;
+    const moved = editing.views.ofType(dragged.type);
+    const client = moved?.client(editing.api, dragged.file, dragged.read_path);
+    if (dragged.type === node.type) return client?.moveBefore ? () => client.moveBefore!(placeOf(node)) : null;
+    return client?.moveUnder && moved?.movesUnder?.includes(node.type) ? () => client.moveUnder!(placeOf(node)) : null;
+  };
   return {
-    draggable: true,
-    onDragStart: (event: DragEvent) => event.dataTransfer.setData(DRAGGED, JSON.stringify({ ...placeOf(node), type: node.type })),
+    ...(views.client(editing.api, node.source?.file ?? '', node.path).moveBefore ? {
+      draggable: true,
+      onDragStart: (event: DragEvent) => event.dataTransfer.setData(DRAGGED, JSON.stringify({ ...placeOf(node), type: node.type })),
+    } : {}),
     onDragOver: (event: DragEvent) => { if (event.dataTransfer.types.includes(DRAGGED)) event.preventDefault(); },
     onDrop: (event: DragEvent) => {
       const dragged = JSON.parse(event.dataTransfer.getData(DRAGGED) || 'null') as (NodePlace & { type: string }) | null;
-      if (!dragged || dragged.type !== node.type || dragged.read_path === node.path) return;
+      const move = dragged ? movedOf(dragged) : null;
+      if (!dragged || !move) return;
       event.preventDefault();
-      const moved = views.client(editing.api, dragged.file, dragged.read_path);
-      void moved.moveBefore?.(placeOf(node)).then(editing.onEdited, (error) => failures.failWith(error, `move ${dragged.read_path}`));
+      void move().then(editing.onEdited, (error) => failures.failWith(error, `move ${dragged.read_path}`));
     },
   };
 }
