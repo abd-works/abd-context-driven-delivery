@@ -577,6 +577,19 @@ with description("an app's server"):
                 self.server.start()
                 expect(self.server.left_running).to(be_none)
 
+            # An install stops every app server; the process the warning named is then gone, and its number may be
+            # given to another (review of card 2cd172f04c16).
+            with it("should tell nothing once it is stopped"):
+                self.server.start()
+                self.server.stop()
+                expect(self.server.left_running).to(be_none)
+
+            with it("should tell nothing once a restart finds nothing running"):
+                self.server.start()
+                self.ports.close(8778)
+                self.server.restart()
+                expect(self.server.left_running).to(be_none)
+
         # A folder reached through a link, or by a short name such as JEFFA~1, names the same folder as its real path.
         with context("and that its own script answers on its port from its folder reached through a link"):
             with before.each:

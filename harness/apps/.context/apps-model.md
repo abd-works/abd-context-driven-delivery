@@ -46,6 +46,14 @@ The server an app answers from, which whoever opens the app starts as an orphan 
 + restart(): bool
 ---<<uses>>--> AppServerStarts
 
+## ServerFound
+
+What a server answering on an app server's port is to it (ServerFinding: replace, keep, another program's, or unknown since its folder cannot be read), and the process listening there; AppServer asks it without changing anything, and its start acts on it.
+
+## ServerFinding
+
+What a server answering on an app server's port is to it: one to replace with its own, one to keep, another program's, or one whose folder cannot be read, so whose it is is not known.
+
 ## AppServerStarts
 
 Which folder each app server CDD started runs from, and the process it started, by the server's first port, kept in its lane's home (app-servers.json), so whoever opens an app next can tell a server running in the folder it would start it in from one left in a build its lane has since left, or one nobody recorded starting.

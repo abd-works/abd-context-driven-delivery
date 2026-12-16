@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Callable, Iterator
@@ -234,6 +235,25 @@ class AppServerStarts:
         return start.get("folder")
 
 
+class ServerFinding(Enum):
+    """What a server answering on an app server's port is to it: one to replace with its own, one to keep, another
+    program's, or one whose folder cannot be read, so whose it is is not known."""
+
+    REPLACE = "replace"
+    KEEP = "keep"
+    OTHERS = "others"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class ServerFound:
+    """What a server answering on an app server's port is to it, and the process listening there; none when this
+    machine lists none."""
+
+    finding: ServerFinding
+    process: RunningProcess | None
+
+
 class NodeScript:
     """A script node runs in a folder, as an app's server is started: through tsx for a TypeScript one."""
 
@@ -338,7 +358,7 @@ class AppServer:
     def start(self) -> int:
         """Start it in its folder on its own, so it outlives whoever started it and opens no console window, and wait
         until it answers; answers the port it answers on. Its ports are probed afresh: a server found answering is kept
-        unless it is to be replaced (``_is_to_replace``). Its port is held from the probe to the record of what it
+        unless it is to be replaced (``_found_on``). Its port is held from the probe to the record of what it
         started, so a second opener at the same moment finds this one's server."""
         with self._starts.held(self.ports[0], self._named):
             return self._started()
@@ -346,9 +366,11 @@ class AppServer:
     def _started(self) -> int:
         self._left_running = None
         running = self._probed()
-        if running is not None and not self._is_to_replace(running):
-            return running
         if running is not None:
+            found = self._found_on(running)
+            if found.finding is not ServerFinding.REPLACE:
+                self._leave_running(running, found)
+                return running
             self._stopped()
         try:
             started = self._start_detached()
@@ -358,31 +380,37 @@ class AppServer:
         self._wait_until(lambda: self._probed() is not None, f"nothing answered on {', '.join(map(str, self.ports))} within {RESTART_SECONDS} s")
         return self._answering
 
-    def _is_to_replace(self, port: int) -> bool:
-        """Whether the server answering on port is to be stopped and started again in this one's folder: one written
-        down as started in another folder, such as a build its lane has left, or one nobody wrote down whose command
-        line runs this app's own script, whose folder is not known. Another program nobody wrote down is somebody
-        else's, and is left running and logged; so is one this machine lists no process for, which cannot be stopped,
-        and the process asking, as a spec standing in for a server is, since stopping it would stop whoever asked."""
+    def _found_on(self, port: int) -> ServerFound:
+        """What the server answering on port is to this one, asked without changing anything: to replace, one written
+        down as started in another folder, such as a build its lane has left, or one nobody wrote down that runs this
+        app's own script from one of its own folders; unknown, one nobody wrote down whose script is named only
+        relatively by a process whose working folder the system does not say; else to keep: another program, one this
+        machine lists no process for, which cannot be stopped, or the process asking, as a spec standing in for a server
+        is, since stopping it would stop whoever asked."""
         listening = self._probe.holder(port)
         if listening is None or listening.pid == os.getpid():
-            return False
+            return ServerFound(ServerFinding.KEEP, None)
         recorded = self._starts.folder_of(self.ports[0], listening)
         if recorded is not None:
-            return recorded != self.folder
+            return ServerFound(ServerFinding.REPLACE if recorded != self.folder else ServerFinding.KEEP, listening)
         own = self._runs_own_script(listening)
-        if own:
-            return True
         if own is None:
+            return ServerFound(ServerFinding.UNKNOWN, listening)
+        return ServerFound(ServerFinding.REPLACE if own else ServerFinding.OTHERS, listening)
+
+    def _leave_running(self, port: int, found: ServerFound) -> None:
+        """Leave the server found on port running: a server whose folder cannot be read is told to whoever opens the
+        app (``left_running``), since it may serve code from before the last install, and another program is logged."""
+        listening = found.process
+        if found.finding is ServerFinding.UNKNOWN and listening is not None:
             _LOG.warning("left running on port %s, process %s, as the folder it works in cannot be read, so whether it is the "
                          "server of %s is not known: %s", port, listening.pid, self.folder, listening.command_line)
             self._left_running = (f"port {port} is held by process {listening.pid}, which was left running because the folder "
                                   f"it works in cannot be read, so it may serve code from before the last install: stop "
                                   f"process {listening.pid} and open the app again to start the current code")
-            return False
-        _LOG.warning("left running on port %s, process %s, as it is not the server of %s: %s", port, listening.pid, self.folder,
-                     listening.command_line or "its command line cannot be read")
-        return False
+        elif found.finding is ServerFinding.OTHERS and listening is not None:
+            _LOG.warning("left running on port %s, process %s, as it is not the server of %s: %s", port, listening.pid, self.folder,
+                         listening.command_line or "its command line cannot be read")
 
     def _runs_own_script(self, listening: RunningProcess) -> bool | None:
         """Whether listening runs this server's script from one of its own folders (``_is_own_script``): the script its
@@ -447,6 +475,8 @@ class AppServer:
             return self._stopped()
 
     def _stopped(self) -> bool:
+        # Whatever the last start left running is stopped now, or gone, and its process number may be given to another.
+        self._left_running = None
         port = self._probed()
         if port is None:
             return False
