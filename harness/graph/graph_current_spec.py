@@ -43,6 +43,11 @@ class _BuildRun:
         self.from_saved = state is not None
 
 
+# What a recording build hands over from the graph's own build: what that build keeps, which the graph reads, and the
+# settling of the heap after a restore, never a step it runs.
+_KEPT_BY_THE_REAL_BUILD = frozenset({"links_owed", "heap_settled_unwalked"})
+
+
 class _RecordingBuild:
     """A graph's build that records each step it is asked to run and reads nothing; told to, it fails the next one, as
     a read that meets a file it cannot read does."""
@@ -52,16 +57,28 @@ class _RecordingBuild:
         # What the graph's own build keeps besides its runs, such as the links it owes, the graph reads from it.
         self._real = graph.build
         self.runs: list[_BuildRun] = []
+        # The files whose nodes the graph was asked to drop, reading nothing in their place, by their names.
+        self.forgotten: list[list[str]] = []
         self.fails = False
         # The changes counted, each step run counted as one, as a real build changes what the graph holds.
         self.revision = 0
 
     def __getattr__(self, name: str):
+        """What the graph's own build keeps that the graph reads, and nothing that builds: a call that would build
+        through the real build is refused, so an example that says no build ran cannot pass while one does."""
+        if name not in _KEPT_BY_THE_REAL_BUILD:
+            raise AssertionError(f"the recording build was asked for {name}, which it does not record")
         return getattr(self._real, name)
 
     def changed(self) -> None:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
         self.revision += 1
+
+    def forget(self, files: list[Path]) -> None:
+        """Note the files whose nodes the graph drops, as a graph opened again by names does with a file changed since
+        that holds no part of the hierarchy, and drop nothing."""
+        folder = self._graph.scope.folder.resolve()
+        self.forgotten.append(sorted(Path(file).resolve().relative_to(folder).as_posix() for file in files))
 
     def facts_changed(self) -> None:
         """A node's facts changed, which a real build counts as a change too."""
@@ -500,6 +517,9 @@ with description("a graph made current before it is read"):
 
         with it("should hold it again as saved and run no build, the changed file read when a node of it is opened"):
             expect(self.build.runs).to(equal([]))
+
+        with it("should drop the changed file's nodes, rather than hold them as saved"):
+            expect(self.build.forgotten).to(equal([["src/item_1.py"]]))
 
     with context("opened on a folder whose graph was saved with its manifest, nothing changed since"):
 

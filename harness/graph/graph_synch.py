@@ -58,7 +58,7 @@ class GraphSynch:
             self._failed_files_read_again()
             practices = self._made_current()
             with self._graph.synch_turn():
-                if practices and not self._graph.reads.holds_checked(practices):
+                if practices and not self._graph.reads.holds_whole_read:
                     # The graph went stale while this synch waited for its turn: read it again with the turn let go of.
                     continue
                 is_done = self._graph.synched_in_turn(self)
@@ -166,4 +166,4 @@ class GraphSynch:
         reads = self._graph.reads
         for practice, files in waiting.items():
             reads.made_current_waiting([practice], files)
-        return [practice for practice in waiting if reads.holds_checked([practice])]
+        return [practice for practice in waiting if reads.holds_whole_read]
