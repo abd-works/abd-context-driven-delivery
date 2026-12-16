@@ -16,7 +16,8 @@ Meanwhile a crowd of other chats, as the Session Board's open pages are, keep as
 chat calls ``cdd.ping`` and that tool every half second for as long as any build runs, timing every answer.
 
 Last, the Graph app's whole load (``graph.load_practice_roots``) of a session whose Stories, DDD and Clean Engineering
-roots are three different folders, with a second folder added to DDD's tactics, holds the nodes a load of the same files
+roots are three different folders, with a second folder added to DDD's tactics, once the nodes under the roots are opened
+as the Graph app opens them (``graph.return_nodes`` with the roots in paths), holds the nodes a load of the same files
 (``graph.load_files``) holds.
 
 The four run at the same time, each on a server and a project of its own (``AllAtOnce``), and each context reads the
@@ -98,6 +99,10 @@ _BOOKSHOP = _REPO_ROOT / "cdd_guidance" / "practices" / "stories" / "model" / "f
 # The folder each practice works in, as the project's .context/config.json names it.
 _PRACTICE_FOLDERS = {"stories": "story_tests", "ddd": "ordering", "clean_engineering": "src"}
 _TURNED_OFF = ("ux", "bdd")
+# What graph.return_nodes says on a practice's root while files under the paths asked for are left unread.
+_MORE_TO_READ = "ask for the same paths again to read more of them"
+# How many times the files under one root are asked for at most: each asks reads ten of them.
+_OPENING_ROUNDS = 10
 # What the server answers a call that outlives the seconds it waits for it.
 _STILL_RUNNING = "is still running after"
 
@@ -284,11 +289,24 @@ class PracticeRootsLoad:
             self.loaded = (await chat.call_tool("graph.load_practice_roots", arguments={})).content[0].text
             # The Graph app opened again, with nothing changed under the roots since.
             self.again = (await chat.call_tool("graph.load_practice_roots", arguments={})).content[0].text
+            # A graph opened by names holds the names alone until a node of a file is opened, as the Graph app opens the
+            # nodes it shows: every file under the roots opened so first.
+            await self._opened_under_roots(chat)
             self.from_roots = await self._saved_nodes(chat)
             files = sorted(set(_PRACTICE_FOLDERS.values()))
             arguments = {"folder": str(self.project), "practices": list(_PRACTICE_FOLDERS), "files": files}
             await chat.call_tool("graph.load_files", arguments=arguments)
             self.from_files = await self._saved_nodes(chat)
+
+    async def _opened_under_roots(self, chat) -> None:
+        """Open every file under each practice's root, as the Graph app opens the nodes it shows: ``graph.return_nodes``
+        with the root in paths reads the first files under it the graph has not read, and says so while some are left
+        (*UncheckedFiles*), so it is asked again until none is."""
+        for root in sorted(set(_PRACTICE_FOLDERS.values())):
+            for _round in range(_OPENING_ROUNDS):
+                answer = (await chat.call_tool("graph.return_nodes", arguments={"filter": {"paths": [root]}})).content[0].text
+                if _MORE_TO_READ not in answer:
+                    break
 
     async def _saved_nodes(self, chat) -> dict[str, set[str]]:
         """The id of every node the session's graph holds now, by practice, read from the file ``graph.save_json``

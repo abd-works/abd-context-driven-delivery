@@ -3,7 +3,8 @@ and builds none of its own; and the state a build leaves each practice in, so a 
 nodes, edges, and violations, and name each one that differs; and a practice's formats that draw a small model in
 draw.io, so a spec can draw a drawing again (*DrawnAgain*) without a practice; and a graph opened again from its save
 the one way a graph is opened (*reopened_from_save*); and a big saved graph, of copies of a shop, that ``load_json``
-holds as saved (*shop_saved_with_copies*)."""
+holds as saved (*shop_saved_with_copies*); and a folder's graph opened by names and saved where a spec keeps it
+(*saved_by_names_in*)."""
 
 from __future__ import annotations
 
@@ -39,6 +40,16 @@ def saved_by_names(folder: Path | str, rules: bool = True, practices: list[str] 
     opened_whole(saved, folder, rules)
     saved.save_json()
     return saved
+
+
+def saved_by_names_in(folder: Path | str, kept: Path | str) -> Path:
+    """The graph of folder opened the one way, by names (``load_json``), with no file opened and no rule run, saved in
+    kept, the folder a graph keeps its save in, as a server opened on folder saves it before it restarts: a save in the
+    shape the code reads now, for a spec that opens this repository again from its save. The saved file."""
+    saving = Graph()
+    saving.kept_in = Path(kept)
+    saving.load_json(Path(folder))
+    return Path(saving.save_json().path)
 
 
 def opened_whole(graph: Graph, folder: Path | str, rules: bool = False) -> Graph:

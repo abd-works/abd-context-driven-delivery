@@ -8,7 +8,7 @@ import json
 import time
 from typing import Any
 
-from expects import be_above, be_true, contain, equal, expect
+from expects import be_true, contain, equal, expect
 from mamba import description, context, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -36,6 +36,8 @@ _TOOLSETS = (
 # The scenarios file of the sub-epic Fill Cart, which holds the story Add Book 0's scenario.
 _SCENARIOS = "story_tests/sell-books/fill-cart/fill_cart_story.test.md"
 _SCENARIOS_TEXT = "# Sub-epic: Fill Cart\n\n## Story: Add Book 0\n\n#### Scenario: Add one book\n\n*Given* a cart\n"
+# A box a person adds to the story map's drawing in draw.io, which only the file holds.
+_HAND_CELL = '<mxCell id="by-hand" value="drawn by hand" vertex="1" parent="1"><mxGeometry x="900" y="900" width="80" height="40" as="geometry"/></mxCell></root>'
 
 
 class _BatchedProject:
@@ -82,17 +84,17 @@ class _BatchedProject:
 
     def changing_by_hand(self, file: str, before_edit: int) -> None:
         """Have another hand change file just before the server answers its call numbered before_edit, the batch's own
-        call first and each of its edits after, while the batch holds its writes: a comment added to a drawing, a line
-        to a document."""
+        call first and each of its edits after, while the batch holds its writes: a box added to a drawing, as draw.io
+        adds one, a line to a document."""
         answering, edits = self._server.answer, [0]
-        by_hand = "<!-- by hand --></mxfile>" if file.endswith(".drawio") else "\nBy hand.\n"
+        by_hand = _HAND_CELL if file.endswith(".drawio") else "\nBy hand.\n"
 
         def answered(tool: str, call: ToolCall) -> object:
             edits[0] += 1
             if edits[0] == before_edit:
                 time.sleep(0.05)
                 text = self.text(file)
-                (self.root / file).write_text(text.replace("</mxfile>", by_hand) if file.endswith(".drawio") else text + by_hand, encoding="utf-8")
+                (self.root / file).write_text(text.replace("</root>", by_hand) if file.endswith(".drawio") else text + by_hand, encoding="utf-8")
             return answering(tool, call)
 
         self._server.answer = answered
@@ -122,7 +124,7 @@ def _failed() -> tuple[_BatchedProject, dict[str, Any]]:
 @functools.cache
 def _changed_by_hand() -> tuple[_BatchedProject, dict[str, Any]]:
     """Fifty story renames made in one batch while another hand changes the drawing before the twenty-sixth: what the
-    batch answered, the project left with its drawing written by graph.synch afterwards."""
+    batch answered, and the project, its drawing drawn after the answer."""
     project = _BatchedProject()
     project.changing_by_hand(_DRAWING, 27)
     answer = project.call("graph.batch", edits=_renames(range(_STORIES)))
@@ -131,7 +133,7 @@ def _changed_by_hand() -> tuple[_BatchedProject, dict[str, Any]]:
 
 
 @functools.cache
-def _scenarios_refused() -> tuple[_BatchedProject, dict[str, Any]]:
+def _scenarios_joined() -> tuple[_BatchedProject, dict[str, Any]]:
     """A batch that renames a scenario in the scenarios file, then adds a story to the story map, while another hand
     changes the scenarios file between the two: what the batch answered, and the project."""
     project = _BatchedProject()
@@ -194,26 +196,27 @@ with description("graph.batch") as self:
             _, answer = _changed_by_hand()
             expect(answer["failed"]).to(equal(False))
 
-        with it("leaves the edits the drawing had not drawn before the hand edit for graph.synch to write on top of it"):
+        # The edits are drawn onto the drawing with what the person changed put back onto it (*DrawingMerge*, card
+        # 8821c7a75dd6), so none waits for graph.synch.
+        with it("renames every story in the drawing beside the hand edit"):
             project, _ = _changed_by_hand()
-            expect(project.call("graph.synch")["written"]).to(be_above(0))
-
-        with it("renames every story in the drawing once graph.synch has written them"):
-            project, _ = _changed_by_hand()
-            project.call("graph.synch")
             expect(all(f"Add Title {each}" in project.text(_DRAWING) for each in range(_STORIES))).to(be_true)
 
-    with context("a scenarios file changed by hand while a later edit of the batch adds a story to the story map"):
-        with it("names the scenarios file as waiting for graph.synch"):
-            _, answer = _scenarios_refused()
-            expect(answer["files_waiting"]).to(equal([_SCENARIOS]))
+        with it("leaves nothing for graph.synch to write"):
+            project, _ = _changed_by_hand()
+            expect(project.call("graph.synch")["written"]).to(equal(0))
 
-        with it("writes the scenario's rename on top of the hand edit once graph.synch runs"):
-            project, _ = _scenarios_refused()
-            project.call("graph.synch")
+    # A file changed outside the session is joined with the batch's edit line by line (*JoinedText*, card 8821c7a75dd6).
+    with context("a scenarios file changed by hand while a later edit of the batch adds a story to the story map"):
+        with it("names no file waiting for graph.synch"):
+            _, answer = _scenarios_joined()
+            expect(answer["files_waiting"]).to(equal([]))
+
+        with it("writes the scenario's rename beside the hand edit"):
+            project, _ = _scenarios_joined()
             expect((project.text(_SCENARIOS).count("Add a single book"), "By hand." in project.text(_SCENARIOS))).to(equal((1, True)))
 
-        with it("holds the story it added once on the story map after graph.synch"):
-            project, _ = _scenarios_refused()
+        with it("holds the story it added once on the story map, graph.synch adding it no second time"):
+            project, _ = _scenarios_joined()
             project.call("graph.synch")
             expect(project.text(_STORY_MAP).count("Empty Cart")).to(equal(1))

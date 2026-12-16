@@ -304,9 +304,11 @@ with description("a graph made current before it is read"):
                 self.graph.load_json(self.folder, None, ["stories"], [self.named])
                 self.read_before_answer = [run.named for run in self.build.runs]
 
-        with it("should read the file it names before it answers, the other changed file left to be read when a node of it is opened"):
-            named = self.read_before_answer[0]
-            expect(["story_tests/sell_item_story.test.md" in named, "story_tests/return_item_story.test.md" in named]).to(equal([True, False]))
+        # A file the graph read, changed by hand since, is not read again as the graph is made current: a node tool finds
+        # its node as the graph holds it and takes the hand edit as it writes, and reads the file again only when it finds
+        # no node at its path (card 556ebd3823f5).
+        with it("should read neither changed file before it answers, the graph holding both as it read them"):
+            expect(self.read_before_answer).to(equal([]))
 
         with context("then a chat's view of the stories practice"):
 
@@ -332,9 +334,8 @@ with description("a graph made current before it is read"):
             _write(self.folder, "story_tests/return_item_story.test.md", "## Story: Return Item\n\n### Scenario: Return one\n")
             self.graph.load_json(self.folder, None, ["stories"], [self.folder / "story_tests" / "sell_item_story.test.md"])
 
-        with it("should read the file it names before it answers, as a spec's or a command's next read must find it read"):
-            named = self.build.runs[0].named
-            expect(["story_tests/sell_item_story.test.md" in named, "story_tests/return_item_story.test.md" in named]).to(equal([True, False]))
+        with it("should read neither changed file before it answers, as for a chat's call"):
+            expect([run.named for run in self.build.runs]).to(equal([]))
 
     with context("held as saved, with one file added and another removed since"):
 
