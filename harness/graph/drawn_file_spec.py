@@ -36,6 +36,12 @@ with description("a file a format draws a practice's nodes in"):
         with it("should not read when written over with text that is no drawing"):
             expect(_cannot_be_read(self.folder, "story-map.drawio", "not a drawing")).to(equal(True))
 
+    # Card 31469da3fb10: a drawing named in capitals is a drawing all the same.
+    with context("a draw.io drawing named in capitals"):
+
+        with it("should not read when written over with text that is no drawing"):
+            expect(_cannot_be_read(self.folder, "STORY-MAP.DRAWIO", "not a drawing")).to(equal(True))
+
     with context("a whiteboard"):
 
         with it("should read when it holds a board"):

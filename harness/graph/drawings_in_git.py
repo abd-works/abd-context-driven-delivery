@@ -7,13 +7,11 @@ from pathlib import Path
 
 from harness.git.checkout import Checkout
 from harness.git.git import Git
-from harness.markdown.format import Format
+from harness.graph.drawn_mark import MARKED_SUFFIXES
 from harness.process.whole_path import whole_path
-from harness.whiteboard import Whiteboard
 
-# Each drawing, board and page, its suffix in any letters (git's icase pathspec): a page is drawn by a render as a
-# drawing is, so a person's committed edit of one is kept the same way (card e2a3eca59432).
-_DRAWINGS = tuple(f":(glob,icase)**/*{suffix}" for suffix in (Format("drawio").extension, Whiteboard.SUFFIX, Format("html").extension))
+# Each drawing, board and page a tool marks, its suffix in any letters (git's icase pathspec).
+_DRAWINGS = tuple(f":(glob,icase)**/*{suffix}" for suffix in sorted(MARKED_SUFFIXES))
 
 
 class DrawingsInGit:

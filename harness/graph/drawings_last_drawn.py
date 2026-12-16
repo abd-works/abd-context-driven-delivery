@@ -9,13 +9,12 @@ import zlib
 from collections.abc import Callable
 from pathlib import Path
 
+from harness.graph.drawn_mark import CANVAS_SUFFIXES, suffix_of
 from harness.graph.file_lines import long_path
 from harness.process.file_swap import FileSwap
 from harness.process.whole_path import whole_path
 
 LAST_DRAWN_FOLDER = "last-drawn"
-# The formats a person changes by hand on a canvas; a page a render saved, as of a UX mockup, is kept nowhere.
-_DRAWINGS = frozenset({".drawio", ".whiteboard"})
 # The quickest zlib packs: a story map of 1.5 MB in 15 ms, to a fifteenth of its size.
 _PACKED_QUICKLY = 1
 # How many letters of the hash of a drawing's path part its file from one of a drawing of the same name.
@@ -56,7 +55,7 @@ class DrawingsLastDrawn:
 
     def _file_of(self, drawing: Path) -> Path | None:
         """The file the drawing's text is kept in, named from the folder, so it stays true of a checkout moved with it."""
-        folder = self._kept_in() if Path(drawing).suffix in _DRAWINGS else None
+        folder = self._kept_in() if suffix_of(drawing) in CANVAS_SUFFIXES else None
         if folder is None:
             return None
         resolved = whole_path(drawing)

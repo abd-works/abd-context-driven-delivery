@@ -6,6 +6,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from harness.drawio.drawio import DrawioFile, UnreadableDrawio
+from harness.graph.drawn_mark import suffix_of
+from harness.markdown.format import Format
 from harness.whiteboard.whiteboard import UnreadableBoard, Whiteboard
 
 
@@ -15,7 +17,7 @@ class DrawnFile:
     is no hand edit for the graph to keep: kept as one, a synch said the file was changed by hand rather than that it
     cannot be read (card 84a709f18acd)."""
 
-    _READERS = {".drawio": DrawioFile.from_text, Whiteboard.SUFFIX: Whiteboard.from_text}
+    _READERS = {Format("drawio").extension: DrawioFile.from_text, Whiteboard.SUFFIX: Whiteboard.from_text}
 
     def __init__(self, path: Path) -> None:
         self._path = Path(path)
@@ -24,7 +26,7 @@ class DrawnFile:
     def cannot_be_read(self) -> bool:
         """Whether the file is a drawing or board whose text does not read as one; never for a file of another kind, nor
         for one that is not there."""
-        read = self._READERS.get(self._path.suffix)
+        read = self._READERS.get(suffix_of(self._path))
         if read is None or not self._path.is_file():
             return False
         try:

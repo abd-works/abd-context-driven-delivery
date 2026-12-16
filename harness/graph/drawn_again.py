@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Any
 from harness.drawio.drawio import UnreadableDrawio
 from harness.graph.drawing_content import DrawingUnreadable
 from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
-from harness.graph.drawn_mark import DrawnMark
+from harness.graph.drawn_mark import DrawnMark, suffix_of
 from harness.graph.file_lines import long_path
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.kept_document import ExistingFileUnreadable, KeptDocument
@@ -221,7 +221,7 @@ class DrawnAgain:
     def _merged(self, before: str, rendered: Any) -> str:
         """rendered, a render of the model, as it is written onto before."""
         kept = KeptDocument(self._format, rendered.layout_kept, self._drawing, rewritten=rendered.rewritten).onto(before, str(rendered.content)).text
-        if Path(self._drawing).suffix == Whiteboard.SUFFIX:
+        if suffix_of(self._drawing) == Whiteboard.SUFFIX:
             kept = Whiteboard.titled_and_published_to(kept, self._drawing, Whiteboard.board_in(before, self._drawing))
         return kept
 

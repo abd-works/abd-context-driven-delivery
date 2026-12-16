@@ -10,6 +10,22 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from pathlib import PurePath
+
+from harness.markdown.format import Format
+
+# The drawings and boards a person changes on a canvas, by their suffix in small letters: a file a person saved as
+# MAP.DRAWIO is a drawing all the same (card 31469da3fb10).
+CANVAS_SUFFIXES = frozenset({Format("drawio").extension, Format("claude_artifact").extension})
+# The drawings, boards and pages a tool marks as its draw, by their suffix in small letters: a page is drawn by a render
+# as a drawing is, so a person's committed edit of one is kept the same way (card e2a3eca59432).
+MARKED_SUFFIXES = CANVAS_SUFFIXES | {Format("html").extension}
+
+
+def suffix_of(path: "str | PurePath") -> str:
+    """The suffix of the file at path in small letters, as the suffixes above are kept."""
+    return PurePath(path).suffix.lower()
+
 
 _MARK_NAME = "cddDrawn"
 # Bytes of the hash: enough that a person's change never makes the text the mark was taken of by chance.

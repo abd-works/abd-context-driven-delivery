@@ -26,6 +26,8 @@ _DRAWIO = Format("drawio")
 _MODEL_DOCUMENT = SourceDocument(Format("markdown"), "# Model\n\nAn order holds lines.\n")
 # What a cell's place across is written after in a drawing.
 _ACROSS = '<mxGeometry x="'
+# A box a person drew on a drawing, which no node draws.
+_PERSON_CELL = '<mxCell id="person-note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell>'
 
 
 def _saved_by_hand(path: Path, text: str) -> None:
@@ -124,6 +126,22 @@ with description("a drawing the graph drew from its model") as self:
             old = DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.replace("\r\n", "\n").replace("\n", "\r\n")
             _saved_by_hand(self.drawing, old)
             expect(DrawnAgain(self.stamps, self.drawing, _DRAWIO).claimed(self.formats, self.graph, [self.file])).to(equal(True))
+
+    # Card 31469da3fb10: a drawing named in capitals is a drawing all the same.
+    with context("named in capitals, drawn twice in a checkout that keeps what it last drew"):
+        with before.each:
+            self.capitals = self.root / "SHOP.DRAWIO"
+            self.kept = RenderStamps(clock=lambda: 2**62, kept_in=lambda: self.root / ".sessions" / "main")
+            DrawnAgain(self.kept, self.capitals, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
+            DrawnAgain(self.kept, self.capitals, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift"))), [self.file])
+
+        with it("should find no hand edit in it"):
+            expect(self.kept.changed_by_hand(self.capitals)).to(equal(False))
+
+        with it("should keep a box a person drew on it when drawn again"):
+            _saved_by_hand(self.capitals, self.capitals.read_text(encoding="utf-8").replace("</root>", f"{_PERSON_CELL}</root>"))
+            DrawnAgain(self.kept, self.capitals, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
+            expect(self.capitals.read_text(encoding="utf-8")).to(contain("person-note"))
 
     with context("that a person changed by hand, as draw.io saves it with no mark"):
         with it("should not be taken for the tool's draw"):
