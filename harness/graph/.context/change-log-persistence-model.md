@@ -261,7 +261,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 ## NodeAdd
 
-*NodeAdd* is one new node put under a parent, just before a child the parent holds or last, with the facts it is given. It refuses an add the graph cannot hold (*NodeNotAddable*), saying why, before any line is written: a type the practice's schema does not put under the parent (`PracticeSchema.holds_under`) or no tool adds there (`PersistentNode.child_kinds`), a fact the type does not take, no name or one a child already has, or a place no child of the parent is at.
+*NodeAdd* is one new node put under a parent, just before a child the parent holds or last, with the facts it is given. It refuses an add the graph cannot hold (*NodeNotAddable*), saying why, before any line is written: a type the practice's schema does not put under the parent (`PracticeSchema.holds_under`) or no tool adds there (`PersistentNode.child_kinds`), a fact the type does not take, no name or one a child already has, or a place no child of the parent is at. The refusal says it in plain words, naming the kind as a person says it and the parent by its name, such as "cannot add a screen called Basket under Shop: Shop already holds a screen called Basket", and `graph.batch` answers it for each edit both with its kind (`EditAnswered.failure`) and in those words alone (`EditAnswered.refusal`), which the Graph app shows the person.
 
 ------
 + parent: Node

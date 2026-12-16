@@ -55,7 +55,7 @@ function NodeCreationsView({ node, editing, creations }: { node: NodeData; editi
   const create = async (creation: NodeCreationData, name: string) => {
     try {
       const answer = await new GraphClientGenerated(editing.api).batch([{ tool: creation.tool, arguments: { ...creation.arguments, name } }]);
-      const refused = answer?.failed ? answer.edits.find((each) => each.failure)?.failure : '';
+      const refused = answer?.failed ? answer.edits.find((each) => each.failure)?.refusal : '';
       if (refused) throw new Error(refused);
       await editing.onEdited();
     } catch (error) {
@@ -65,7 +65,7 @@ function NodeCreationsView({ node, editing, creations }: { node: NodeData; editi
   return (
     <span className="node-edits" data-testid="node-edits">
       {adding ? (
-        <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = creations.find((each) => each.label === adding); setAdding(''); if (name && creation) void create(creation, name); }} />
+        <NameInput initial="" label={`New ${adding}`} onCancel={() => setAdding('')} onDone={(name) => { const creation = creations.find((each) => each.label === adding); setAdding(''); if (creation) void create(creation, name); }} />
       ) : (
         <NodeAddView name={node.name} labels={creations.map((each) => each.label)} onChoose={setAdding} />
       )}
@@ -207,8 +207,11 @@ export function nodeDragging(node: NodeData, editing: NodeEditing, around: NodeA
   };
 }
 
-export function NameInput({ initial, label, onDone }: { initial: string; label: string; onDone: (name: string) => void }) {
+// A name typed for a node. Enter ends it with the name typed; Escape, or leaving the field, ends it with no name, or
+// calls onCancel when one is given, so a blank name sent on Enter reaches the graph, which says what is missing.
+export function NameInput({ initial, label, onDone, onCancel }: { initial: string; label: string; onDone: (name: string) => void; onCancel?: () => void }) {
   const [name, setName] = useState(initial);
+  const cancel = () => (onCancel ? onCancel() : onDone(''));
   return (
     <input
       autoFocus
@@ -217,8 +220,8 @@ export function NameInput({ initial, label, onDone }: { initial: string; label: 
       placeholder={label}
       value={name}
       onChange={(event) => setName(event.target.value)}
-      onKeyDown={(event) => { if (event.key === 'Enter') onDone(name.trim()); if (event.key === 'Escape') onDone(''); }}
-      onBlur={() => onDone('')}
+      onKeyDown={(event) => { if (event.key === 'Enter') onDone(name.trim()); if (event.key === 'Escape') cancel(); }}
+      onBlur={cancel}
     />
   );
 }

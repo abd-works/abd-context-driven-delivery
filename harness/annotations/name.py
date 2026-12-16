@@ -32,6 +32,13 @@ class Name:
         return "_".join(self.words)
 
     @property
+    def one_of_kind(self) -> str:
+        """`a bounded context` for `BoundedContext`, `an epic` for `Epic`: the name of a kind as a person says one of
+        them in a sentence, each word apart, after its article."""
+        spoken = " ".join(self.words)
+        return f"{'an' if spoken[:1] in tuple('aeiou') else 'a'} {spoken}"
+
+    @property
     def kebab(self) -> str:
         """`story-map`: how a slug, a skill, a command, or a published tool is named."""
         return "-".join(self.words)

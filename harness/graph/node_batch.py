@@ -32,10 +32,11 @@ class EditAnswered:
     a node tool answers its whole model, which fifty edits would send fifty times; what the node it changed tells with
     its answer (``PersistentNode.told_with_answer``) is answered for every edit."""
 
-    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None, told: dict[str, list[str]] | None = None) -> None:
+    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None, told: dict[str, list[str]] | None = None, refusal: str = "") -> None:
         self._tool = tool
         self._position = position
         self._failure = failure
+        self._refusal = refusal
         self._told = told or {}
         self.answered = answer
         """What the edit's tool answered; none for an edit that failed."""
@@ -50,7 +51,7 @@ class EditAnswered:
         from harness.graph.persistent_node import PersistentNode
 
         edited = self.edited.as_answered() if isinstance(self.edited, PersistentNode) else self.edited
-        return EditAnswered(self._tool, self._position, self.answered if edited is None else edited, self._failure, self.edited, self._told)
+        return EditAnswered(self._tool, self._position, self.answered if edited is None else edited, self._failure, self.edited, self._told, self._refusal)
 
     @property
     @data_field
@@ -70,6 +71,13 @@ class EditAnswered:
         """The failure that stopped the batch at this edit, named by its kind and what it said; blank for one that
         succeeded."""
         return self._failure
+
+    @property
+    @data_field
+    def refusal(self) -> str:
+        """What the failure that stopped the batch at this edit said, in its own words without its kind, as a page shows
+        the person why the edit was not made; blank for one that succeeded."""
+        return self._refusal
 
     @property
     @data_field
@@ -272,7 +280,7 @@ class NodeBatch:
             request = ToolRequest(self._call.request.chat, tool, host, self._call.request.answers_a_chat, self._call.request.from_a_view)
             answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
         except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
-            return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}")
+            return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}", refusal=str(failure))
         edited = self._call.edited
         # Taken as the edit is made, since a later edit of the same node leaves it telling its own.
         told = edited.told_with_answer if isinstance(edited, PersistentNode) else None

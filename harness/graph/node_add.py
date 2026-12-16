@@ -18,8 +18,9 @@ class NodeNotAddable(ValueError):
     under, or whose kind adds none, with no name or one the parent already holds, before a node the parent does not
     hold, or with a field an add of its kind does not take; the refusal says which, and what can be added."""
 
-    def __init__(self, parent: PersistentNode, kind: str, name: str, why: str) -> None:
-        super().__init__(f"cannot add {kind} {name!r} under {parent.graph_path}: {why}")
+    def __init__(self, parent: PersistentNode, kind: str, name: str, why: str, place: str = "") -> None:
+        called = f" called {name.strip()}" if name.strip() else ""
+        super().__init__(f"cannot add {Name(kind).one_of_kind}{called} {place or f'under {parent._graph_node.name}'}: {why}")
         self.parent = parent
         self.kind = kind
 
@@ -92,7 +93,7 @@ class NodeAdd:
         if not called:
             return "it needs a name"
         taken = next((child for child in self._children if child.local_name == called), None)
-        return f"it already holds {taken.path}" if taken is not None else ""
+        return f"{self.parent.name} already holds {Name(taken.type).one_of_kind} called {taken.name}" if taken is not None else ""
 
     def _refused_for_place(self) -> str:
         """Why the node cannot stand just before the node named; empty when it can."""

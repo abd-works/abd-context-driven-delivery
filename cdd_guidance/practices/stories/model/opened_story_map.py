@@ -82,7 +82,7 @@ class StoryMapEditRefused(Exception):
     the edit."""
 
     def __init__(self, node: StoryNode, operation: str, reason: str) -> None:
-        super().__init__(f"{operation} on {node.name} refused: {reason}")
+        super().__init__(f"{operation} on {node.said_name} refused: {reason}")
         self.node = node
         self.operation = operation
         self.reason = reason

@@ -212,14 +212,13 @@ def _given_in(line: str, owner: "StoryNode", operation: str = "new_background") 
 
 
 # The kinds of story node said in plain words where their class name is not one.
-_KINDS_SAID = {"StoryNode": "node", "SubEpic": "sub-epic"}
+_KINDS_SAID = {"StoryNode": "a node", "SubEpic": "a sub-epic"}
 
 
 def kind_said(kind: str) -> str:
     """kind, a story node's type such as ``Epic``, ``SubEpic`` or ``ScenarioOutline``, as a person says one of them,
     each word of its name apart: ``an epic``, ``a sub-epic``, ``a scenario outline``."""
-    words = _KINDS_SAID.get(kind) or " ".join(Name(kind).words)
-    return f"{'an' if words[0] in 'aeiou' else 'a'} {words}"
+    return _KINDS_SAID.get(kind) or Name(kind).one_of_kind
 
 
 def _missing(node: str, kind: str) -> str:
@@ -658,6 +657,11 @@ class StoryNode(PersistentNode, ABC):
         lines under its heading are written (``OpenedStoryMap.save_described``)."""
         self.description_text = description.strip()
         return self.story_map.opened.save_described(self)
+
+    @property
+    def said_name(self) -> str:
+        """This node as a refusal names it to the person: its name."""
+        return self.name
 
     def _not_beside(self, target: "StoryNode") -> str:
         """Why this node cannot go before target, a node of another kind, in plain words: the top of the map, which the
@@ -4250,7 +4254,7 @@ class Epic(CodeHeld):
     def new_epic(self, name: str) -> "StoryMap":
         """Add a sub-epic called name after this epic's sub-epics; save its story map and return it. A name that gives
         the path of a sub-epic this epic holds already is refused with StoryMapEditRefused
-        (``StoryMap.refuse_epic_named``)."""
+        (``StoryMap.refuse_epic_named``), as is no name."""
         self.story_map.refuse_epic_named(name, self, "new_epic")
         added = type(self)(name, len(self.epics) + 1)
         self.epics.append(added)
@@ -4435,6 +4439,12 @@ class Epic(CodeHeld):
 class StoryMap(StoryNode, FormatAdapter):
     """A story map: its epics, and the increments that deliver its stories. One opened in a session through its tools
     (``load``) holds the file it was read from (an *OpenedStoryMap*) and saves itself there after every edit."""
+
+    @property
+    def said_name(self) -> str:
+        """The map as a refusal names it to the person: the story map, never the name of its class a map with no title
+        is given."""
+        return "the story map"
 
     # A story map opened in a session writes only its own file and the formats chosen beside it, under the session's
     # roots.
@@ -4671,7 +4681,7 @@ class StoryMap(StoryNode, FormatAdapter):
     @persisted
     def new_epic(self, name: str) -> "StoryMap":
         """Add an epic called name after the map's epics; save the map and return it. A name that gives the path of an
-        epic the map holds already is refused with StoryMapEditRefused (``refuse_epic_named``)."""
+        epic the map holds already, or no name, is refused with StoryMapEditRefused (``refuse_epic_named``)."""
         self.refuse_epic_named(name, self, "new_epic")
         added = self.epic_class(name, len(self.epics) + 1)
         self.epics.append(added)
@@ -4682,9 +4692,11 @@ class StoryMap(StoryNode, FormatAdapter):
     @persisted
     def new_increment(self, name: str) -> "StoryMap":
         """Add an increment called name after the map's increments, delivering no story yet; save the map and return
-        it. A map that keeps no increments, such as a scenario file, refuses it with StoryMapEditRefused."""
+        it. A map that keeps no increments, such as a scenario file, refuses it with StoryMapEditRefused, as does no
+        name or one an increment of the map has (``refuse_increment_named``)."""
         if not self.opened.keeps_increments:
             raise StoryMapEditRefused(self, "new_increment", f"{self.file} keeps no increments")
+        self.refuse_increment_named(name)
         added = self.increment_class(name, len(self.increments) + 1)
         self.increments.append(added)
         return self.opened.save_added(added, self)
@@ -4764,11 +4776,22 @@ class StoryMap(StoryNode, FormatAdapter):
         """Refuse operation on holder, this map or one of its epics, with StoryMapEditRefused when holder already holds
         an epic whose name gives the same path as name: the knowledge graph names an epic by its path, so a second one
         there would be read as the first, and its stories would land under it."""
+        kind = "an epic" if holder is self else "a sub-epic"
+        if not Name(name).kebab:
+            raise StoryMapEditRefused(holder, operation, f"{kind} needs a name")
         held = next((epic for epic in holder.epics if Name(epic.name).kebab == Name(name).kebab), None)
         if held is None:
             return
-        kind = "an epic" if holder is self else "a sub-epic"
-        raise StoryMapEditRefused(holder, operation, f"{holder.name} already holds {kind} called {held.name}: the knowledge graph names an epic by its path, so a second one there would be read as the first")
+        raise StoryMapEditRefused(holder, operation, f"{holder.said_name} already holds {kind} called {held.name}: the knowledge graph names an epic by its path, so a second one there would be read as the first")
+
+    def refuse_increment_named(self, name: str) -> None:
+        """Refuse a new increment called name with StoryMapEditRefused when it has no name, or one whose path an
+        increment of this map has already: the knowledge graph names an increment by its path, as it does an epic."""
+        if not Name(name).kebab:
+            raise StoryMapEditRefused(self, "new_increment", "an increment needs a name")
+        held = next((increment for increment in self.increments if Name(increment.name).kebab == Name(name).kebab), None)
+        if held is not None:
+            raise StoryMapEditRefused(self, "new_increment", f"{self.said_name} already holds an increment called {held.name}")
 
     def part_with(self, read_path: str) -> StoryNode:
         """The part of this map the knowledge graph held at read_path when the map was shown, the map itself for its

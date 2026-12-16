@@ -114,12 +114,12 @@ with description("a new node that cannot be added where it is asked to"):
             expect(_refusal(lambda: self.ordering.added("BoundedContext", "Returns"))).to(contain("no tool adds one", "Aggregate"))
 
     with context("of a name the parent already holds"):
-        with it("should be refused, naming the node there"):
-            expect(_refusal(lambda: self.ordering.added("Aggregate", "Basket"))).to(contain("already holds ordering/basket"))
+        with it("should be refused in plain words, naming the node there by its kind and name"):
+            expect(_refusal(lambda: self.ordering.added("Aggregate", "Basket"))).to(equal("cannot add an aggregate called Basket under Ordering: Ordering already holds an aggregate called Basket"))
 
     with context("with no name"):
-        with it("should be refused"):
-            expect(_refusal(lambda: self.ordering.added("Aggregate", " "))).to(contain("needs a name"))
+        with it("should be refused in plain words, saying it needs one"):
+            expect(_refusal(lambda: self.ordering.added("Aggregate", " "))).to(equal("cannot add an aggregate under Ordering: it needs a name"))
 
     with context("before a node the parent does not hold"):
         with it("should be refused, naming the nodes it holds"):

@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ExplorerEntryData, NodeData } from '@cdd/harness/graph/graph';
 import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
 import { ExplorerTrees } from '../../shared/graph/explorer-trees';
 import { GraphView } from './GraphView';
+import { failures } from './graph-page';
 import { NodeGraphViews } from './node-graph-views';
 import type { NodeEditing } from './node-graph-view';
 
@@ -25,37 +26,83 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
   afterEach(cleanup);
 
   // The person, 2026-12-16: "we need to be able to create top level nodes e.g. Story Map needs a create Epic".
-  describe('with a new Epic named through its +', () => {
-    function created() {
-      const posted: { path: string; body: Record<string, unknown> }[] = [];
-      let trees = new ExplorerTrees([storyMap('Sell Books')]);
-      const editing: NodeEditing = {
-        views: registerStoriesNodeViews(new NodeGraphViews()),
-        api: { post: async <Result,>(path: string, body: Record<string, unknown>) => { posted.push({ path, body }); return { failed: false, edits: [] } as Result; } },
-        onEdited: async () => { trees = new ExplorerTrees([storyMap('Sell Books', 'Gift Books')]); },
-      };
-      const shown = () => <GraphView trees={trees} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={editing} />;
-      const view = render(shown());
-      fireEvent.click(screen.getByRole('button', { name: 'Add to Story Map' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Add Epic to Story Map' }));
-      const name = screen.getByRole('textbox', { name: 'New Epic' });
-      fireEvent.change(name, { target: { value: 'Gift Books' } });
-      fireEvent.keyDown(name, { key: 'Enter' });
-      return { posted, again: () => view.rerender(shown()) };
-    }
+  // The + on the Story Map, the name typed, and the key that ends it; what the graph answers the batch.
+  function created(typed = 'Gift Books', key = 'Enter', answer: Record<string, unknown> = { failed: false, edits: [] }) {
+    const posted: { path: string; body: Record<string, unknown> }[] = [];
+    let trees = new ExplorerTrees([storyMap('Sell Books')]);
+    const editing: NodeEditing = {
+      views: registerStoriesNodeViews(new NodeGraphViews()),
+      api: { post: async <Result,>(path: string, body: Record<string, unknown>) => { posted.push({ path, body }); return answer as Result; } },
+      onEdited: async () => { trees = new ExplorerTrees([storyMap('Sell Books', 'Gift Books')]); },
+    };
+    const shown = () => <GraphView trees={trees} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(each) => each.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={editing} />;
+    const view = render(shown());
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Story Map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Epic to Story Map' }));
+    const name = screen.getByRole('textbox', { name: 'New Epic' });
+    fireEvent.change(name, { target: { value: typed } });
+    fireEvent.keyDown(name, { key });
+    return { posted, again: () => view.rerender(shown()) };
+  }
 
+  // What the graph answers a batch whose one edit it refused: the failure named by its kind, and its refusal in words.
+  function refusedWith(refusal: string) {
+    return { failed: true, edits: [{ tool: 'story-map.new_epic', position: 0, failure: `StoryMapEditRefused: ${refusal}`, refusal, told: {} }] };
+  }
+
+  const settled = () => new Promise((done) => setTimeout(done));
+
+  describe('with a new Epic named through its +', () => {
     it('should send the node tool the graph names, with its arguments and the name typed', async () => {
       const { posted } = created();
-      await new Promise((settled) => setTimeout(settled));
+      await settled();
       expect(posted).toEqual([{ path: '/graph/batch', body: { edits: [{ tool: 'story-map.new_epic', arguments: { file: MAP, name: 'Gift Books' } }] } }]);
     });
 
     it('should show the new epic in the Story Map once the tree is read again', async () => {
       const { again } = created();
-      await new Promise((settled) => setTimeout(settled));
+      await settled();
       again();
       fireEvent.click(screen.getByTestId('tree-expand'));
       expect(screen.getByText('Gift Books')).toBeTruthy();
+    });
+  });
+
+  describe('with a name the graph refuses', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('should show the refusal in the words the graph says it, without the kind of failure', async () => {
+      const failed = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      const refusal = 'new_epic on the story map refused: the story map already holds an epic called Sell Books';
+      created('Sell Books', 'Enter', refusedWith(refusal));
+      await settled();
+      expect((failed.mock.calls[0]?.[0] as Error | undefined)?.message).toBe(refusal);
+    });
+  });
+
+  describe('with no name typed', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('should send the blank name, so the graph says what is missing', async () => {
+      vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      const { posted } = created('  ', 'Enter', refusedWith('new_epic on the story map refused: an epic needs a name'));
+      await settled();
+      expect(posted).toEqual([{ path: '/graph/batch', body: { edits: [{ tool: 'story-map.new_epic', arguments: { file: MAP, name: '' } }] } }]);
+    });
+
+    it('should show the refusal that the epic needs a name', async () => {
+      const failed = vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      created('  ', 'Enter', refusedWith('new_epic on the story map refused: an epic needs a name'));
+      await settled();
+      expect((failed.mock.calls[0]?.[0] as Error | undefined)?.message).toBe('new_epic on the story map refused: an epic needs a name');
+    });
+  });
+
+  describe('with the name left by Escape', () => {
+    it('should send nothing', async () => {
+      const { posted } = created('Gift Books', 'Escape');
+      await settled();
+      expect(posted).toEqual([]);
     });
   });
 });

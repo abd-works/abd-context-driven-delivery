@@ -1364,6 +1364,16 @@ class BoundedContext(SectionNode, Module):
         reading.graph.reads.refresh([str(own), *([str(Path(reading.root) / place.file)] if place is not None else [])], checks=False)
         return self
 
+    def _refuse_beside(self, parent: Any, beside: list[Any], name: str) -> None:
+        """Refuse a context called name after this one, in plain words (*NodeNotAddable*): one with no name, or a name a
+        context beside it has, held by parent, the context around them or the top of the domain model."""
+        called = Name(name).kebab
+        taken = next((each for each in beside if called and each.local_name == called), None)
+        holder = "the domain model" if parent is self._graph_node.practice.reading.in_graph.root else parent.name
+        why = "it needs a name" if not called else f"{holder} already holds a bounded context called {taken.name}" if taken is not None else ""
+        if why:
+            raise NodeNotAddable(self, "BoundedContext", name, why, place=f"after {self._graph_node.name}")
+
     @mcp
     @agent_tool
     @persisted
@@ -1374,8 +1384,7 @@ class BoundedContext(SectionNode, Module):
         node = self._graph_node
         parent = self.persisted_on.edges.direct_parent(node)
         beside = self.persisted_on.edges.direct_children(parent)
-        if any(each.local_name == Name(name).kebab for each in beside) or not Name(name).kebab:
-            raise NodeNotAddable(self, "BoundedContext", name, "it needs a name no context beside it has")
+        self._refuse_beside(parent, beside, name)
         _refuse_owner_in_name("new_context_after", name)
 
         def edit(sections: DescribedSections, line: int) -> None:

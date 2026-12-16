@@ -327,12 +327,17 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     def explorer_creations(self, area: str = "") -> list[NodeCreation]:
         """A new Bounded Context at the root, at the top of the domain, made after the last top-level context a
         document describes (``BoundedContext.new_context_after``), since ``new_bounded_context`` nests the new one in
-        its context (the person, 2026-12-16: "DDD a bounded context"). None when no document describes a top-level
-        context yet, which no tool starts."""
-        top = [node for node in self.in_graph.edge_index.direct_children(self.in_graph.root) if node.type == "BoundedContext" and self.document_place(node) is not None]
-        if area or not top:
+        its context (the person, 2026-12-16: "DDD a bounded context"). It goes after the last context of the document
+        that describes the context the tree shows last, so it shows last and is written after every context of that
+        document, never between two, even where the tree lists them in another order, as when each context's own file
+        is read before the document. The tool names the context by the file the graph reads it from, its own file when
+        it has one. None when no document describes a top-level context yet, which no tool starts."""
+        places = {node: self.document_place(node) for node in self.in_graph.edge_index.direct_children(self.in_graph.root) if node.type == "BoundedContext"}
+        described = {node: place for node, place in places.items() if place is not None}
+        if area or not described:
             return []
-        last = top[-1]
+        document = list(described.values())[-1].file
+        last = max((node for node, place in described.items() if place.file == document), key=lambda node: described[node].line or 0)
         return [NodeCreation("Bounded Context", "bounded-context.new_context_after", {"file": last.source.file, "read_path": last.path})]
 
     def anchors_in(self, file: str) -> dict[int, str]:
