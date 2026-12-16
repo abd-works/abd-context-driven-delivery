@@ -74,8 +74,13 @@ class _RecordingBuild:
             raise ValueError(_READ_FAILURE)
 
 
+# The folder each context of a description works in, removed once the description ends.
+_MADE: list[Path] = []
+
+
 def _working_copy() -> Path:
     folder = Path(SPEC_FOLDERS.made())
+    _MADE.append(folder)
     (folder / "src").mkdir()
     for name in _CLASSES:
         _write(folder, f"src/{name}.py", f"class {name.title().replace('_', '')}:\n    pass\n")
@@ -136,6 +141,11 @@ def _counting_saves(graph: Graph) -> list[int]:
 
 with description("a graph made current before it is read"):
 
+    with after.all:
+        for folder in _MADE:
+            shutil.rmtree(folder, ignore_errors=True)
+        _MADE.clear()
+
     with before.all:
         # The practices' code is loaded once, by a graph saved and opened again before any example, so no example's
         # time is spent loading it.
@@ -145,15 +155,11 @@ with description("a graph made current before it is read"):
         _held_as_saved(warmed, _CODE_AND_STORIES)
         shutil.rmtree(warmed, ignore_errors=True)
 
-    with before.each:
-        self.folder = _working_copy()
-
-    with after.each:
-        shutil.rmtree(self.folder, ignore_errors=True)
 
     with context("held as saved, with nothing changed since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             self.rebuilt = self.graph.current()
 
@@ -165,7 +171,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, with one file changed since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             _write(self.folder, "src/item_3.py", "class Item3:\n    def sell(self) -> None:\n        return None\n")
             self.rebuilt = self.graph.current()
@@ -182,7 +189,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved with its story map in this process, with the story map changed since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             (self.folder / ".context").mkdir()
             _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
             self.graph, self.build = _held_as_saved(self.folder, _CODE_AND_STORIES)
@@ -194,7 +202,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved with its story map, with code and the story map changed since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             (self.folder / ".context").mkdir()
             _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
             self.graph, self.build = _held_as_saved(self.folder, _CODE_AND_STORIES)
@@ -203,7 +212,7 @@ with description("a graph made current before it is read"):
 
         with context("that a view of the stories practice makes current"):
 
-            with before.each:
+            with before.all:
                 self.rebuilt = self.graph.load_json(self.folder, None, ["stories"])
 
             with it("should answer that nothing was rebuilt"):
@@ -214,7 +223,7 @@ with description("a graph made current before it is read"):
 
             with context("that the whole graph is made current next"):
 
-                with before.each:
+                with before.all:
                     self.build.runs.clear()
                     self.graph.current()
 
@@ -228,7 +237,8 @@ with description("a graph made current before it is read"):
     # story's own files are checked when a view shows that story.
     with context("held as saved with its story map, with a story's own file added since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             (self.folder / ".context").mkdir()
             _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
             self.graph, self.build = _held_as_saved(self.folder, _CODE_AND_STORIES)
@@ -237,7 +247,7 @@ with description("a graph made current before it is read"):
 
         with context("that a view showing the map's epics and stories makes current for the files they are read from"):
 
-            with before.each:
+            with before.all:
                 self.graph.load_json(self.folder, None, ["stories"], [self.folder / ".context" / "story-map.md"])
 
             with it("should run no build, since the story map is as the graph read it"):
@@ -245,7 +255,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, with a story map added since, and the whole graph made current"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder, _CODE_AND_STORIES)
             _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
             self.graph.current()
@@ -261,7 +272,8 @@ with description("a graph made current before it is read"):
     # the story map checked every story file and the build read again the story tests changed and deleted elsewhere.
     with context("held as saved, with two story files changed since, and a chat's node load naming one of them"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             (self.folder / ".context").mkdir()
             (self.folder / "story_tests").mkdir()
             _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n\n## Return Item\n")
@@ -281,7 +293,7 @@ with description("a graph made current before it is read"):
 
         with context("then a chat's view of the stories practice"):
 
-            with before.each:
+            with before.all:
                 self.build.runs.clear()
                 with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
                     self.graph.load_json(self.folder, None, ["stories"], [self.named])
@@ -291,7 +303,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, with two story files changed since, and a node load naming one of them for no chat"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             (self.folder / ".context").mkdir()
             (self.folder / "story_tests").mkdir()
             _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n\n## Return Item\n")
@@ -308,7 +321,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, with one file added and another removed since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             _write(self.folder, "src/basket.py", "class Basket:\n    pass\n")
             (self.folder / "src" / "item_5.py").unlink()
@@ -319,7 +333,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, with a file written again with the same content since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             path = self.folder / "src" / "item_2.py"
             path.write_bytes(path.read_bytes())
@@ -332,7 +347,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, with a file an action wrote and refreshed, then written back as it was"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             path = self.folder / "src" / "item_4.py"
             was = path.read_bytes()
@@ -347,7 +363,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, then refreshed with a file read running no rule, as a view or a restart reads it"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             _write(self.folder, "src/item_4.py", "class Item4:\n    sold = True\n")
             self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], checks=False)
@@ -355,7 +372,7 @@ with description("a graph made current before it is read"):
 
         with context("that a validate refreshes again with the rules"):
 
-            with before.each:
+            with before.all:
                 self.graph.refresh([str(self.folder / "src" / "item_4.py")])
 
             with it("should read the file again and run the rules on it, which the read before did not"):
@@ -363,7 +380,8 @@ with description("a graph made current before it is read"):
 
         with context("that a view refreshes again running no rule"):
 
-            with before.each:
+            with before.all:
+                self.build.runs.clear()
                 self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], checks=False)
 
             with it("should run no build, since the graph holds the file as it is now"):
@@ -371,7 +389,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, then refreshed with a file an action wrote"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             self.saved_before = (self.folder / ".context" / "graph.json").stat().st_mtime_ns
             _write(self.folder, "src/item_4.py", "class Item4:\n    sold = True\n")
@@ -385,7 +404,7 @@ with description("a graph made current before it is read"):
 
         with context("then refreshed again, and its file read in this process"):
 
-            with before.each:
+            with before.all:
                 self.saves = _counting_saves(self.graph)
                 _write(self.folder, "src/item_4.py", "class Item4:\n    sold = False\n")
                 self.graph.refresh([str(self.folder / "src" / "item_4.py")])
@@ -399,7 +418,7 @@ with description("a graph made current before it is read"):
 
         with context("then saved as a spec asks"):
 
-            with before.each:
+            with before.all:
                 self.graph.reads.saving.wait_until_saved()
 
             with it("should keep the file as the refresh read it"):
@@ -407,7 +426,8 @@ with description("a graph made current before it is read"):
 
     with context("narrowed to the files being edited, then refreshed with one of them"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _opened(self.folder)
             self.graph.load_files(str(self.folder), ["clean_engineering"], ["src/item_0.py"])
             self.build.runs.clear()
@@ -418,7 +438,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, then changed in place of reading again a file a call wrote"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             self.written = self.folder / "src" / "item_7.py"
             _write(self.folder, "src/item_7.py", "class Item7:\n    moved = True\n")
@@ -431,7 +452,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, then changed in place by a chat's call"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             self.written = self.folder / "src" / "item_7.py"
             _write(self.folder, "src/item_7.py", "class Item7:\n    moved = True\n")
@@ -445,7 +467,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, with more than a quarter of its files changed since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             for name in _CLASSES[:3]:
                 _write(self.folder, f"src/{name}.py", "class Changed:\n    pass\n")
@@ -459,7 +482,8 @@ with description("a graph made current before it is read"):
 
     with context("held as saved, whose refresh of a changed file failed"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             self.graph, self.build = _held_as_saved(self.folder)
             _write(self.folder, "src/item_1.py", "class Item1:\n    count = 2\n")
             self.build.fails = True
@@ -479,7 +503,8 @@ with description("a graph made current before it is read"):
 
     with context("opened on a folder whose graph was saved with its manifest, nothing changed since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             _saved_by_names(self.folder)
             self.graph, self.build = _opened(self.folder)
             self.rebuilt = self.graph.current()
@@ -492,7 +517,8 @@ with description("a graph made current before it is read"):
 
     with context("opened on a folder whose graph was saved with its manifest, one file changed since"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             _saved_by_names(self.folder)
             _write(self.folder, "src/item_6.py", "class Item6:\n    total = 0\n")
             self.graph, self.build = _opened(self.folder)
@@ -508,7 +534,8 @@ with description("a graph made current before it is read"):
     # results saved in it: the code that made the graph has no bearing on it, so only a file changed on disk is read.
     with context("opened on a folder whose graph was saved by a cdd server before it was repinned onto other code"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             _saved_by_names(self.folder)
             saved = self.folder / ".context" / "graph.json"
             document = json.loads(saved.read_text(encoding="utf-8"))
@@ -525,12 +552,8 @@ with description("a graph made current before it is read"):
 
         with context("and one file changed since"):
 
-            with before.each:
-                _saved_by_names(self.folder)
-                saved = self.folder / ".context" / "graph.json"
-                document = json.loads(saved.read_text(encoding="utf-8"))
-                document["manifest"]["graph"]["code"] = "the code before a repin"
-                saved.write_text(json.dumps(document), encoding="utf-8")
+            with before.all:
+                # The graph saved before the repin, as the context above leaves it, then a file changed.
                 _write(self.folder, "src/item_6.py", "class Item6:\n    total = 0\n")
                 self.graph, self.build = _opened(self.folder)
                 self.rebuilt = self.graph.current()
@@ -540,7 +563,8 @@ with description("a graph made current before it is read"):
 
     with context("opened on a folder whose graph was saved with no manifest"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             _saved_by_names(self.folder)
             saved = self.folder / ".context" / "graph.json"
             document = json.loads(saved.read_text(encoding="utf-8"))
@@ -554,7 +578,8 @@ with description("a graph made current before it is read"):
 
     with context("opened on a folder whose graph was saved with its manifest, then narrowed to the files being edited"):
 
-        with before.each:
+        with before.all:
+            self.folder = _working_copy()
             _saved_by_names(self.folder)
             self.graph, self.build = _opened(self.folder)
             self.graph.load_files(str(self.folder), ["clean_engineering"], ["src/item_0.py"])
