@@ -547,7 +547,7 @@ describe('Open File In File Browser', () => {
 
           it('should tell the chat chosen for messages', async () => {
             const { server } = await revealed(new RefusingFilesServer())
-            const sent = server.posted('/send').map(post => JSON.parse(String(post.body.text)).failure)
+            const sent = server.posted('/fix-sending/tell-failure').map(post => post.body.failure)
             expect(sent).toContain('.context/stories-story-map.md did not open in the file browser: explorer.exe is not there')
           })
         })
@@ -850,8 +850,8 @@ describe('Send Files App Failures To Chat', () => {
     it('should send the failure to the chat chosen for messages', async () => {
       const server = new FailingFilesServer()
       await started(pageOf(server, 'release-2', STAGE_LINK))
-      const sent = server.posted('/send').map(post => [post.body.kind, JSON.parse(String(post.body.text)).failure])
-      expect(sent).toContainEqual(['failure', 'The Files app did not list the files: cdd did not answer'])
+      const sent = server.posted('/fix-sending/tell-failure').map(post => post.body.failure)
+      expect(sent).toContain('The Files app did not list the files: cdd did not answer')
     })
   })
 
@@ -873,7 +873,7 @@ describe('Send Files App Failures To Chat', () => {
         window.dispatchEvent(new Event('focus'))
         await settled()
         stop()
-        expect(server.posted('/send').filter(post => post.body.kind === 'failure')).toHaveLength(1)
+        expect(server.posted('/fix-sending/tell-failure')).toHaveLength(1)
       })
     })
   })

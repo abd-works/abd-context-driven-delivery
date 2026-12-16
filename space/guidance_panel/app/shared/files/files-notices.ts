@@ -1,5 +1,4 @@
 import type { CddApi } from '@cdd/cdd-shared'
-import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import type { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 
 import { FailureFixes, type FailureKindName } from './failure-fixes'
@@ -19,7 +18,7 @@ export class FilesNotices {
 
   constructor(
     private readonly store: FilesStore,
-    private readonly api: CddApi,
+    api: CddApi,
     private readonly fixSending: FixSendingClientGenerated,
   ) {
     this.fixes = new FailureFixes(store, api, fixSending)
@@ -43,11 +42,12 @@ export class FilesNotices {
     setTimeout(() => this.store.change(state => ({ toasts: state.toasts.filter(shown => shown !== text) })), TOAST_MILLISECONDS)
   }
 
-  // A failure that cannot reach the chat stays on the page, since telling the chat again would fail the same way.
+  // Told through FixSending.tell_failure, the one way a page tells a chat of a failure, while a chat is chosen: the
+  // panel chose the chat that opened it as it opened (open_from), so no chat is named here. A failure that cannot reach
+  // the chat stays on the page, since telling the chat again would fail the same way.
   private tellChat(failure: string, context: string): void {
-    const chat = chosenChatOf(this.fixSending)
-    if (!chat) return
-    const told = ChatClientGenerated.named(this.api, chat).send('failure', JSON.stringify({ failure, context }))
+    if (!chosenChatOf(this.fixSending)) return
+    const told = this.fixSending.tellFailure(failure, context, '')
     void told.catch(reason => this.toast(`The chat was not told: ${reasonOf(reason)}`))
   }
 }

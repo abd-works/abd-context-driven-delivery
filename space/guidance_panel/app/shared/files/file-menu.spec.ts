@@ -101,7 +101,7 @@ async function rightClicked(path: string, server = new FakeFilesServer()): Promi
   return { page, server }
 }
 
-const toldTheChat = (server: FakeFilesServer): string[] => server.posted('/send').map(post => JSON.parse(String(post.body.text)).failure)
+const toldTheChat = (server: FakeFilesServer): string[] => server.posted('/fix-sending/tell-failure').map(post => String(post.body.failure))
 
 describe('Delete File Or Folder From File Menu', () => {
   describe('with the Person choosing Delete on a file', () => {
