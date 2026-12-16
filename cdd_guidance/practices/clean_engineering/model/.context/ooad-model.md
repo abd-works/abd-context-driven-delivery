@@ -240,6 +240,14 @@ Where other code names a class or one of its members, which ooad-class.rename an
 + files_declaring(name: str): list[str]
 + imports_called(old: str): dict[str, list[ClassReference]]
 
+## NamesInPlace
+
+A class's new name kept in place of its old one in each fact of the graph's nodes that names it, as a read of the lines a rename wrote now gives them, so a rename answers without the graph reading those files again: CardReferences keeps it on the cards it writes, and CodeNamesInPlace on the code (names_in_place.py).
+
+## CodeNamesInPlace
+
+The nodes of each code file a class's rename wrote, of every practice, holding the new name where a read of the file now gives it: each node a written line is in, its body and fingerprint as the file now writes them, the imports its folder keeps, the classes of the declaring file and the module's public classes. A class rename of Clean Engineering's graph finishes with it in place of reading those files again (names_in_place.py).
+
 ## KeptOfText
 
 What a search of the code worked out from each file's text, kept from one edit to the next as long as the file holds that text.

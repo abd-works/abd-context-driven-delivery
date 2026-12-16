@@ -105,6 +105,8 @@ class ClassReferences:
         self._names_read: dict[Path, CodeNames] = {}
         self._importers_found: dict[tuple, tuple[list[str], set[str]]] = {}
         self._script_imports: KeptOfText[list[ClassReference]] = KeptOfText()
+        # Each line its edits wrote, by the file's path from the project and the line's number, as it was and as it is.
+        self.lines_written: dict[str, dict[int, tuple[str, str]]] = {}
 
     @property
     def code_formats(self) -> list[str]:
@@ -224,18 +226,18 @@ class ClassReferences:
         """Each code file of the class's languages, the specs and the tests left out, whose text declares a class or
         another type called name at its top level, by its path from the project: a graph opened by names holds no class
         of a file nothing opened, so the text says it (card 73f62b9364a9)."""
-        if self._clean_engineering is None:
+        if self.clean_engineering is None:
             return []
         declaring = re.compile(rf"^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|interface|enum|type)\s+{re.escape(name)}(?![\w$])", re.MULTILINE)
-        reads = self._clean_engineering.reading.may_read
+        reads = self.clean_engineering.reading.may_read
         return sorted(self.relative(path) for path, text in self.code_texts() if name in text and not _TEST_FILE.search(path.stem) and declaring.search(text) and reads([path]))
 
     def imports_called(self, old: str) -> dict[str, list[ClassReference]]:
         """The imports called old, and the star imports, each production file and each spec writes, as the reads of the
         code and of the specs keep them, by file."""
-        if self._clean_engineering is None:
+        if self.clean_engineering is None:
             return {}
-        in_graph = self._clean_engineering.reading.in_graph
+        in_graph = self.clean_engineering.reading.in_graph
         kept: dict[str, list[ClassReference]] = {}
         for folder in folders_of(in_graph):
             by_file = folder.get_fact(_IMPORTED_BY_FILE) if folder.has_fact(_IMPORTED_BY_FILE) else {}
@@ -264,8 +266,8 @@ class ClassReferences:
 
     def imports_written(self, file: str) -> None:
         """Keep what file, by its path from the project, imports once an edit wrote an import in it."""
-        if self._clean_engineering is not None:
-            self._clean_engineering.reading.code_index.imports_written(file, "".join(self._texts.of(self._root / file)))
+        if self.clean_engineering is not None:
+            self.clean_engineering.reading.code_index.imports_written(file, "".join(self._texts.of(self._root / file)))
 
     ## a member's callers
 
@@ -304,9 +306,9 @@ class ClassReferences:
         # Reading code imports this practice's model, so it is imported once the model is.
         from cdd_guidance.practices.clean_engineering.reading.code_apart import CodeApart, CodeHeld
 
-        if self.is_opened_by_names and self._clean_engineering is not None:
+        if self.is_opened_by_names and self.clean_engineering is not None:
             self._persisted_on.file_texts.write_held()
-            return CodeApart(self._clean_engineering.reading, self.nodes_of)
+            return CodeApart(self.clean_engineering.reading, self.nodes_of)
         return CodeHeld(self.code_index, self.nodes_of)
 
     def read(self, files: Iterable[Path]) -> bool:
@@ -486,15 +488,15 @@ class ClassReferences:
         code that declares the classes these card. They are read together, since each read renews the links of every file
         that reaches what it read."""
         documents = sorted({document for document, _line in headed})
-        if self._clean_engineering is None:
+        if self.clean_engineering is None:
             self.read(documents)
-        if self._clean_engineering is None:
+        if self.clean_engineering is None:
             return
         code: list[Path] = []
         for document in documents:
             lines = self.document_lines(document)
             carded = {word for at in (line for each, line in headed if each == document) for word in WORD.findall(lines[at - 1])[:1]}
-            code += self._clean_engineering.reading.code_of_cards(document.parent.parent, {Name(each).kebab for each in carded})
+            code += self.clean_engineering.reading.code_of_cards(document.parent.parent, {Name(each).kebab for each in carded})
         self.read([*documents, *code])
 
     def document_lines(self, path: Path) -> list[str]:
@@ -608,9 +610,15 @@ class ClassReferences:
             return self._texts.of(file)
 
     def _put(self, written: dict[Path, list[str]]) -> list[Path]:
-        """Write each file whose lines changed, and answer those the graph has read, each on disk."""
+        """Write each file whose lines changed, keeping each line written (``lines_written``), and answer those the graph
+        has read, each on disk."""
         changed = [file for file, lines in written.items() if lines != self._texts.of(file)]
         for file in changed:
+            was = self._texts.of(file)
+            kept = self.lines_written.setdefault(self.relative(file), {})
+            for at, (before, now) in enumerate(zip(was, written[file]), 1):
+                if before != now:
+                    kept[at] = (kept.get(at, (before, now))[0], now)
             self._texts.write(file, written[file])
         read = [file for file in changed if self.has_read(file)]
         if read:
@@ -639,13 +647,13 @@ class ClassReferences:
         return self._texts
 
     @property
-    def _clean_engineering(self) -> Any:
+    def clean_engineering(self) -> Any:
         """Clean Engineering's practice on the graph, whose reading links the calls; none when it is not open."""
         return self._persisted_on.practices.opened.get(_CLEAN_ENGINEERING)
 
     @property
     def code_index(self) -> "CodeIndex | None":
-        return self._clean_engineering.reading.code_index if self._clean_engineering is not None else None
+        return self.clean_engineering.reading.code_index if self.clean_engineering is not None else None
 
 
 def _called(references: Iterable, name: str) -> list[ClassReference]:

@@ -34,6 +34,7 @@ from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
 from cdd_guidance.practices.clean_engineering.model.card_calls import CardCalls
 from cdd_guidance.practices.clean_engineering.model.card_references import CardReferences
+from cdd_guidance.practices.clean_engineering.model.names_in_place import CodeNamesInPlace, NamesInPlace
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
 from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, INVARIANT_EDITS, PART_EDITS, RELATIONSHIP_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
@@ -572,6 +573,7 @@ class OoadClass(OoadNode):
             self._read_once_written([file for file in cards.files_written if self._is_clean_engineering or file != self.change_file])
         if Format(format).is_code:
             self._read_once_written(references.renamed(format, old, new, self.code_references_in(format)))
+            self._lines_written_kept(references.lines_written)
 
     @property
     def _is_clean_engineering(self) -> bool:
@@ -583,24 +585,43 @@ class OoadClass(OoadNode):
         written it in turn (``written_everywhere``)."""
         self._renamed_files = [*self.__dict__.get("_renamed_files", []), *files]
 
+    def _lines_written_kept(self, written: dict[str, dict[int, tuple[str, str]]]) -> None:
+        """Keep each line of code a rename of the class wrote, as it was and as it is, for the graph to hold the new name
+        in place once every format chosen has written it (``written_everywhere``)."""
+        kept = self.__dict__.setdefault("_renamed_lines", {})
+        for file, lines in written.items():
+            held = kept.setdefault(file, {})
+            for at, (was, now) in lines.items():
+                held[at] = (held.get(at, (was, now))[0], now)
+
     def took_over_from(self, edited: PersistentNode) -> None:
-        """Take the code files a rename wrote too, for the graph to read again once every format has written it: those
-        of the node the edit was made on, once a read of its file changed by hand replaced the one in hand."""
+        """Take the code files a rename wrote too, and the lines it wrote there, for the graph to take once every format
+        has written it: those of the node the edit was made on, once a read of its file changed by hand replaced the one
+        in hand."""
         super().took_over_from(edited)
         made_on = edited._made_on if edited._made_on is not None else edited
         self._renamed_files = [*made_on.__dict__.get("_renamed_files", [])]
+        self._renamed_lines = dict(made_on.__dict__.get("_renamed_lines", {}))
 
     def renamed_files_taken(self) -> list[str]:
         return self.__dict__.pop("_renamed_files", [])
 
     def written_everywhere(self, change: NodeChange) -> None:
-        """Finish a rename of the class, or of one of its members, by having the graph read again each code file the
-        rename wrote, so what a class, a member or a
-        parameter written there says of the class, such as the base of a class that extends it, is what its code says.
-        Read before the class's own card is written, the code and the card would be two classes."""
+        """Finish a rename of the class, or of one of its members, so what a class, a member or a parameter written in
+        each code file the rename wrote says of the class, such as the base of a class that extends it, is what its code
+        says. A class of Clean Engineering's own graph renamed takes its new name in place on each node a line written is
+        in (*CodeNamesInPlace*), as the other cards naming it did when they were written (*CardReferences*), so the rename
+        answers without reading those files again, which took 1.1 to 1.6 s of a 1 s budget (card 70f94bcaf3b0); any other
+        rename has the graph read them again. Read before the class's own card is written, the code and the card would
+        be two classes."""
         super().written_everywhere(change)
         if self.__dict__.get("_overrides_left"):
             # The files are read once each override has the new name too (``overrides_renamed``).
+            return
+        lines = self.__dict__.pop("_renamed_lines", {})
+        if change.operation == "rename" and self._is_clean_engineering:
+            self.renamed_files_taken()
+            CodeNamesInPlace(self.references, NamesInPlace(change.node_name, change.arguments["name"]), lines).taken(self._graph_node)
             return
         if files := self.renamed_files_taken():
             # Its card is read with them: a member the card alone lists would else be left on the class by its old name.
