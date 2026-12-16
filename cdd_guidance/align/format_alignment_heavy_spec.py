@@ -235,6 +235,27 @@ with description("a session's story map with its markdown, drawing and whiteboar
                     card = re.search(CARD.format(name="Change Cart Line Quantity"), self.drawing.read_text(encoding="utf-8"), flags=re.S).group(0)
                     expect(card).to(contain('<mxGeometry x="20"'))
 
+        # Card 553590a9e6eb: Align in step, switch master, Align redraws. Formats an alignment compared and found in step
+        # keep the diagram as the master they were drawn from, so once the markdown is made the master, a drawing that
+        # holds a story the markdown no longer holds is drawn again from the markdown, not left as a conflict.
+        with context("that the markdown was made the master of, then a story was removed from in the markdown alone"):
+            with after.all:
+                self.home.close()
+
+            with before.all:
+                _open_aligned(self)
+                self.alignment.align()
+                self.session.guidance.toggle("master", "markdown")
+                markdown = self.project / STORY_MAP
+                markdown.write_text(markdown.read_text(encoding="utf-8").replace(REMOVE_CART_LINE, ""), encoding="utf-8")
+                self.result = self.alignment.align()
+
+            with it("should draw the drawing again from the markdown"):
+                expect([(done.file, done.source) for done in self.result.aligned]).to(contain((DRAWING, STORY_MAP)))
+
+            with it("should leave no conflict"):
+                expect([gap.kind for gap in self.result.diagnosis.gaps]).not_to(contain("formats_conflict"))
+
         with context("that a story was added to in the markdown alone"):
             with after.all:
                 self.home.close()

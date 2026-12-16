@@ -577,11 +577,14 @@ class GuidanceSelection:
 
     def _keep_drawn_from(self, fields) -> None:
         """Keep, for each fidelity covered that kept none, the master it is drawn from before another is made the master,
-        so its formats are drawn from the new master at the next alignment."""
+        so its formats are drawn from the new master at the next alignment. A fidelity whose chosen formats hold fewer
+        than two of the groups Align compares, the drawings and the documents, had nothing drawn from any master, so it
+        keeps none: a format made the master later is compared with what it holds, never drawn over it."""
         for fidelity in self.covered:
             kept = fields.practice(fidelity.practice_guidance.key).fidelity(fidelity.name)
-            if not kept.drawn_from:
-                kept.drawn_from = self.leading_group(fidelity, [Format(name).group for name in fidelity.session_output.chosen_formats])
+            groups = [Format(name).group for name in fidelity.session_output.chosen_formats]
+            if not kept.drawn_from and len({group for group in groups if group != "code"}) > 1:
+                kept.drawn_from = self.leading_group(fidelity, groups)
 
     def _keep_master(self, fields, formats: list[str], master: str | None) -> None:
         """Make master the master, when one is given, and let go of the master a person made once it is left out, so

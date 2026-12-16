@@ -1,7 +1,9 @@
 """Specs for the rules one object of a format alignment decides: what one graph reading lacks from another, how a gap
 says it, which gaps a render closes, and which edge a callout shows. The diagnosis and the alignment on a real project
 are in format_alignment_heavy_spec.py."""
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -11,7 +13,7 @@ if str(_REPO_ROOT) not in sys.path:
 from types import SimpleNamespace
 
 from expects import be_false, be_true, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.edge import Edge
 from harness.graph.saved_graph import SavedNode, SavedPractice
@@ -144,24 +146,31 @@ class _MasteredSession:
     def __init__(self, master: str) -> None:
         self.record = SimpleNamespace(fields=SimpleNamespace(guidance=SimpleNamespace(master_format=master)))
         self.guidance = GuidanceSelection(self)
-        self.paths = SimpleNamespace(from_project=lambda file: Path(file).as_posix())
+        self.paths = SimpleNamespace(from_project=lambda file: Path(file).as_posix(), path_named=Path)
 
 
 class _StoryMapOutput:
-    """A story map's formats in a session: markdown and draw.io chosen, and the master they were last drawn from."""
+    """A story map's formats in a session: the formats chosen, markdown and draw.io unless given, the master they were
+    last drawn from, and the files written of each format, those that are there."""
 
-    def __init__(self, drawn_from: str) -> None:
-        self.chosen_formats = ["markdown", "drawio"]
+    def __init__(self, drawn_from: str, chosen: list[str] | None = None, files: dict[str, Path] | None = None) -> None:
+        self.chosen_formats = list(chosen or ["markdown", "drawio"])
         self.drawn_from = drawn_from
+        written = dict(files or {})
+        self.written = SimpleNamespace(
+            files=lambda: {name: [SimpleNamespace(path=file.as_posix(), exists=file.is_file())] for name, file in written.items()},
+            saved_beside=lambda file, format: written.get(format),
+        )
 
     def record_drawn_from(self, group: str) -> None:
         self.drawn_from = group
 
 
-def _story_map_alignment(master: str = "", stage: str = "discovery", drawn_from: str = "") -> _FidelityAlignment:
-    """The alignment of a story map written in markdown and draw.io, in a session whose master is master, its formats
-    last drawn from the master drawn_from."""
-    fidelity = SimpleNamespace(session_output=_StoryMapOutput(drawn_from), stage=stage, slug="stories-story-map", practice_guidance=SimpleNamespace(key="stories"))
+def _story_map_alignment(master: str = "", stage: str = "discovery", drawn_from: str = "", output: _StoryMapOutput | None = None) -> _FidelityAlignment:
+    """The alignment of a story map written in markdown and draw.io, or in the formats output holds, in a session whose
+    master is master, its formats last drawn from the master drawn_from."""
+    held = output or _StoryMapOutput(drawn_from)
+    fidelity = SimpleNamespace(session_output=held, stage=stage, slug="stories-story-map", practice_guidance=SimpleNamespace(key="stories"), declared=SimpleNamespace(file_name_beside=lambda file, format: ""))
     return _FidelityAlignment(fidelity, _MasteredSession(master), None)
 
 
@@ -218,10 +227,10 @@ def _gap(fidelity: str, kind: str = FORMAT_LACKS) -> AlignmentGap:
     return AlignmentGap(kind, fidelity, DRAWING, "", "drawio", STORY_MAP)
 
 
-def _drawn(renders: RendersDone, *left: AlignmentGap) -> list[str]:
+def _drawn(renders: RendersDone, *left: AlignmentGap, compared: tuple[str, ...] = ("stories-story-map",)) -> list[str]:
     """The fidelities renders keep as drawn from their master, of the story map covered, with the gaps left after the
-    renders."""
-    return sorted(renders.drawn(AlignmentDiagnosis(["stories-story-map"], list(left))))
+    renders and the fidelities whose formats the diagnosis after compared, the story map unless told."""
+    return sorted(renders.drawn(AlignmentDiagnosis(["stories-story-map"], list(left), list(compared))))
 
 
 # Card 927e1a9fa8e2: an alignment kept every fidelity as drawn from its master, even one no render ran for or one left
@@ -234,9 +243,15 @@ with description("the renders an alignment made"):
             expect(_drawn(renders)).to(equal(["stories-story-map"]))
 
     # Card 09892a47f712: a session already in step kept no master, so a master made since redrew nothing.
-    with context("with a fidelity in step that no render ran for"):
+    with context("with a fidelity in step that no render ran for, whose formats the diagnosis compared"):
         with it("should keep it as drawn from its master"):
             expect(_drawn(RendersDone())).to(equal(["stories-story-map"]))
+
+    # Card 553590a9e6eb: a fidelity written in one format compared nothing, yet kept its master as drawn from, so a
+    # second format made the master later was drawn over the first one's content instead of reported as a conflict.
+    with context("with a fidelity in step whose formats the diagnosis compared nowhere, as one written in one format"):
+        with it("should keep nothing"):
+            expect(_drawn(RendersDone(), compared=())).to(equal([]))
 
     with context("with a fidelity left with a gap no render closed"):
         with it("should keep nothing"):
@@ -253,6 +268,67 @@ with description("the renders an alignment made"):
             renders = RendersDone()
             renders.took(_gap("stories-story-map"), [AlignedFile(DRAWING, "drawio", STORY_MAP)])
             expect(_drawn(renders, _gap("stories-story-map", FORMATS_CONFLICT))).to(equal([]))
+
+
+# Card 553590a9e6eb: only a fidelity whose diagnosis compared a file of one format group with a file of another has
+# its formats drawn from a master; any other has nothing drawn from anything.
+with description("a story map's formats as a diagnosis compares them") as self:
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        self.markdown, self.drawing, self.whiteboard = self.folder / "story-map.md", self.folder / "story-map.drawio", self.folder / "story-map.whiteboard"
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with the drawing chosen alone"):
+        with it("should compare nothing"):
+            self.drawing.write_text("<mxfile/>", encoding="utf-8")
+            output = _StoryMapOutput("", ["drawio"], {"drawio": self.drawing})
+            expect(_story_map_alignment(output=output).is_compared).to(be_false)
+
+    with context("with the markdown and the drawing chosen, both written"):
+        with it("should compare them"):
+            self.markdown.write_text("# Story map", encoding="utf-8")
+            self.drawing.write_text("<mxfile/>", encoding="utf-8")
+            output = _StoryMapOutput("", ["markdown", "drawio"], {"markdown": self.markdown, "drawio": self.drawing})
+            expect(_story_map_alignment(output=output).is_compared).to(be_true)
+
+    with context("with the markdown and the drawing chosen, and only the drawing written"):
+        with it("should compare nothing"):
+            self.drawing.write_text("<mxfile/>", encoding="utf-8")
+            output = _StoryMapOutput("", ["markdown", "drawio"], {"markdown": self.markdown, "drawio": self.drawing})
+            expect(_story_map_alignment(output=output).is_compared).to(be_false)
+
+    with context("with the drawing and the whiteboard chosen, both written, which are of the one diagram group"):
+        with it("should compare no file of one group with a file of another"):
+            self.drawing.write_text("<mxfile/>", encoding="utf-8")
+            self.whiteboard.write_text("{}", encoding="utf-8")
+            output = _StoryMapOutput("", ["drawio", "claude_artifact"], {"drawio": self.drawing, "claude_artifact": self.whiteboard})
+            expect(_story_map_alignment(output=output).is_compared).to(be_false)
+
+
+def _aligned_in_step(alignment: _FidelityAlignment) -> None:
+    """Keep alignment's formats as drawn from their master as an alignment in step does: only when its diagnosis
+    compared them."""
+    compared = [alignment.slug] if alignment.is_compared else []
+    if alignment.slug in RendersDone().drawn(AlignmentDiagnosis([alignment.slug], [], compared)):
+        alignment.drawn()
+
+
+with description("a story map drawn in draw.io alone, aligned in step") as self:
+    with context("whose markdown, holding a story the drawing lacks, is then chosen and made the master"):
+        with it("should report the conflict, not draw the drawing again over the story it holds alone"):
+            folder = Path(tempfile.mkdtemp())
+            try:
+                drawing = folder / "story-map.drawio"
+                drawing.write_text("<mxfile/>", encoding="utf-8")
+                output = _StoryMapOutput("", ["drawio"], {"drawio": drawing})
+                _aligned_in_step(_story_map_alignment(output=output))
+                output.chosen_formats = ["markdown", "drawio"]
+                gaps = _markdown_against_drawing(_story_map_alignment("markdown", output=output), _reading(["Pack Order", "Weigh Parcel"]), _reading(["Pack Order", "Ship Order"], "d-"))
+            finally:
+                shutil.rmtree(folder, ignore_errors=True)
+            expect([(gap.kind, gap.is_alignable) for gap in gaps]).to(equal([(FORMATS_CONFLICT, False)]))
 
 
 # Card 927e1a9fa8e2: sessions made before each stage had a master of its own led every stage from the markdown; the

@@ -154,6 +154,15 @@ with description("the master format of a session's guidance selection") as self:
             selection.toggle("master", "markdown")
             expect(selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal("diagram"))
 
+    # Card 553590a9e6eb: a fidelity written in one of the formats Align compares had nothing drawn from any master, yet
+    # kept one, so the markdown made the master later was drawn over the drawing's content instead of compared with it.
+    with context("with the markdown made the master of a Discovery fidelity written in the diagram and code alone"):
+        with it("should keep no master it was drawn from"):
+            selection = _selection("diagram", "markdown", "code")
+            selection.fidelity.session_output.chosen_formats = ["drawio", "python"]
+            selection.toggle("master", "markdown")
+            expect(selection._session.record.fields.practice("stories").fidelity("story_map").drawn_from).to(equal(""))
+
     with context("with the markdown made the master of a fidelity that kept the code as the master it was drawn from"):
         with it("should keep the code"):
             selection = _selection("diagram", "markdown", "code")

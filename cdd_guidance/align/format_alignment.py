@@ -224,17 +224,27 @@ class AlignedFile:
 
 
 class AlignmentDiagnosis:
-    """What a diagnosis found in one session: the fidelities it went through and every gap, in the order found."""
+    """What a diagnosis found in one session: the fidelities it went through, those whose formats it compared, and every
+    gap, in the order found."""
 
-    def __init__(self, fidelities: list[str], gaps: list[AlignmentGap]) -> None:
+    def __init__(self, fidelities: list[str], gaps: list[AlignmentGap], compared: list[str] | None = None) -> None:
         self._fidelities = list(fidelities)
         self._gaps = list(gaps)
+        self._compared = list(compared or [])
 
     @property
     @data_field
     def fidelities(self) -> list[str]:
         """The slugs of the fidelities checked: those the selected stages and practices cover."""
         return list(self._fidelities)
+
+    @property
+    @data_field
+    def compared(self) -> list[str]:
+        """The slugs of the fidelities whose formats it compared: a file of one format group with a file of another, in
+        at least one document. Only these can be in step with a master; a fidelity written in one format compares
+        nothing."""
+        return list(self._compared)
 
     @property
     @data_field
@@ -308,10 +318,12 @@ class RendersDone:
 
     def drawn(self, after: AlignmentDiagnosis) -> set[str]:
         """The slugs of the fidelities now drawn from their master: those a render drew, and those the diagnosis after
-        finds in step, of the fidelities it went through; never one a render failed for or whose formats are left in
-        conflict. A fidelity in step is kept too, so a master made later is seen as changed and drawn from."""
+        compared and finds in step; never one a render failed for or whose formats are left in conflict. A fidelity in
+        step is kept too, so a master made later is seen as changed and drawn from. One whose formats were compared
+        nowhere, such as one written in a single format, has nothing drawn from its master, so a format made the master
+        later is compared with it and a difference reported, never drawn over it."""
         conflicted = {gap.fidelity for gap in after.gaps if gap.kind == FORMATS_CONFLICT}
-        in_step = set(after.fidelities) - {gap.fidelity for gap in after.gaps}
+        in_step = set(after.compared) - {gap.fidelity for gap in after.gaps}
         return (self._rendered | in_step) - self._failed - conflicted
 
 
@@ -422,6 +434,12 @@ class _FidelityAlignment:
         each file that lacks what another holds; then a chosen code format with no file at all."""
         found = [gap for files in self._documents() for gap in self._document_gaps(files)]
         return found + self._code_formats_missing()
+
+    @property
+    def is_compared(self) -> bool:
+        """Whether a diagnosis compares this fidelity's formats: in at least one document, a file of one format group
+        is there beside a file of another. Only then are its formats drawn from a master."""
+        return any(len({Format(name).group for name, file in files.items() if file.is_file()}) > 1 for files in self._documents())
 
     @property
     def _compared_formats(self) -> list[str]:
@@ -613,17 +631,19 @@ class SessionAlignment:
         covered = self._session.guidance.covered
         comparison = DocumentGraph(PRACTICE_CATALOGUE.create_all())
         try:
-            gaps = [gap for fidelity in covered for gap in _FidelityAlignment(fidelity, self._session, comparison).gaps()]
+            alignments = [_FidelityAlignment(fidelity, self._session, comparison) for fidelity in covered]
+            gaps = [gap for alignment in alignments for gap in alignment.gaps()]
         finally:
             comparison.close()
+        compared = [alignment.slug for alignment in alignments if alignment.is_compared]
         callouts = CalloutAlignment(self._session, self._files_of(covered), self._call)
-        return AlignmentDiagnosis([fidelity.slug for fidelity in covered], gaps + [self._callout_gap(*gap) for gap in callouts.gaps()])
+        return AlignmentDiagnosis([fidelity.slug for fidelity in covered], gaps + [self._callout_gap(*gap) for gap in callouts.gaps()], compared)
 
     def align(self) -> AlignmentResult:
         """Render each file a diagnosis says a render closes, from the source the gap names, then diagnose again. Each
-        failure is answered as data and the next gap is still worked. Each fidelity a render drew or found in step, with
-        no render failed and no conflict left, keeps the master its formats are now drawn from, so a master made since is drawn from the
-        next time; the person is told once of the stages drawn from another format than the markdown."""
+        failure is answered as data and the next gap is still worked. Each fidelity a render drew, or whose formats it
+        compared and found in step, with no render failed and no conflict left, keeps the master its formats are now
+        drawn from, so a master made since is drawn from the next time; the person is told once of the stages drawn from another format than the markdown."""
         renders = RendersDone()
         for gap in (gap for gap in self.diagnose().gaps if gap.is_alignable):
             renders.took(gap, self._rendered(gap, Render(self._session, self._call)))
