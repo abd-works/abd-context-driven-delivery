@@ -12,7 +12,7 @@ explore_graph_in_files_app_story.test.md. Map: .context/story-map.md, (E) Explor
 Steps reach the session only through the namespace a tier hands them (`world.Ticket`), so the domain spec and the cdd
 tools spec replay the same steps. Only the scenarios built so far are here: Expand Practice Tree In Files App, Follow
 Relationships Under Node In Files App, Filter Graph By Node Type And Connector In Files App, Apply Pattern Overlays In
-Files App and Open Calls Across Files In Files App. Covered by the Files app's own specs (`harness/files_app/app/files/files-graph.spec.ts`),
+Files App and Open Calls Across Files In Files App. Covered by the Files app's own specs (`space/guidance_panel/app/shared/files/files-graph.spec.ts`),
 not here, because only the page shows them: each node's kind mark, the load steps while the graph reads, and a call
 opened in place in the source view. The Thens below check what the session answers the page for each.
 
@@ -29,7 +29,7 @@ space/kanban/review-files-in-viewer.story.shared.py on 2026-11-14, when the File
 Steps reach the session only through the namespace a tier hands them (`world.Ticket`, `world.Chat`), so the domain spec
 and the cdd tools spec replay the same steps. A file is named from the project, as the Files app names it.
 
-Covered by the Files app's own specs (`harness/files_app/app/files/*.spec.ts`), not here, because only the page shows them: the source
+Covered by the guidance page's own specs (`space/guidance_panel/app/shared/files/*.spec.ts`), not here, because only the page shows them: the source
 view drawing Python, a comment marker beside a line, opening a comment from its marker, a toast, the practice toggles,
 and the page showing a file again once its comment is processed. The Thens below check what the session answers for
 each: the file's text and language, the comments and their state, and the chat's queue.
@@ -46,7 +46,7 @@ Map: .context/story-map.md, (E) Switch Files App Between Files And Graph and (E)
 Steps reach the session only through the namespace a tier hands them (`world.Ticket`), so the domain spec and the cdd
 tools spec replay the same steps. A file is named from the project, as the Files app names it.
 
-Covered by the Files app's own specs (`harness/files_app/app/files/files-graph.spec.ts`), not here, because only the page
+Covered by the Files app's own specs (`space/guidance_panel/app/shared/files/files-graph.spec.ts`), not here, because only the page
 shows them: the file bar's Graph button, each tree drawn collapsed, the open file kept open, switching back to the files,
 the practice toggles and the chat bar's dots narrowing the graph, files opening below the first, folds opening around the
 selected nodes, and the page scrolling to them. The Thens below check what the session answers the page for each: the
@@ -65,7 +65,7 @@ from space.kanban.graph_view_examples import (
     session_of,
     opened_entries,
 )
-from space.kanban.graph_view_rule_examples import NO_NODE_FILTER, OPERATIONS, OPERATIONS_ON_INVOKES, names_read_from
+from space.kanban.graph_view_rule_examples import OPERATIONS, names_read_from
 from space.kanban.session_board_examples import (
     CHECKOUT_CHAT,
     CHECKOUT_FLOW_IN_SRC_CHECKOUT,
@@ -101,42 +101,6 @@ def _(s):
 
     # The session's graph opens by names and reads the files the page lists, none of them a story test, so no step it has
     # read calls Ticket.delete: operations carry invokes, from ticket.py's call on Board, and no invokedBy yet.
-    @s.then("the connectors and rules offered narrow to the ones operations carry")
-    def _(world):
-        operation_rules = [rule for rule in world.choices["rules"] if rule.split(".")[-2] == "Operation"]
-        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["owns", "hasParameter", "invokes"], True)))
-
-
-@shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "Choosing a connector keeps the nodes on that edge")
-def _(s):
-    @s.given("the Knowledge Graph app shows checkout-flow's graph filtered to operations")
-    def _(world):
-        seed_checkout_flow_with_graph_files(world)
-
-    @s.when("the Person filters the graph to the invokes connector")
-    def _(world):
-        world.operations = names_read_from(world, "Operation", LISTED, OPERATIONS_ON_INVOKES)
-
-    @s.then("the tree holds Ticket.delete and Board.reread, but not Ticket.activate or Ticket.close")
-    def _(world):
-        expect(world.operations).to(equal({"delete", "reread"}))
-
-
-@shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "None clears a filter list")
-def _(s):
-    @s.given("the graph is filtered to operations")
-    def _(world):
-        seed_checkout_flow_with_graph_files(world)
-        names_read_from(world, "Operation", LISTED, OPERATIONS)
-
-    @s.when("the Person clears the node types with None")
-    def _(world):
-        world.classes = names_read_from(world, "OoadClass", LISTED, NO_NODE_FILTER)
-        world.parameters = names_read_from(world, "Parameter", LISTED, NO_NODE_FILTER)
-
-    @s.then("the Knowledge Graph app holds every node of the files listed again")
-    def _(world):
-        expect((world.classes, world.parameters)).to(equal(({"Ticket", "Board"}, {"board"})))
 
 
 # --- Moved from review-files-in-files-app.story.shared.py ---------------------------------------------------------

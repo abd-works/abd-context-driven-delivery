@@ -84,6 +84,7 @@ with description("an edit of a file changed outside the session") as self:
             shop = _changed_outside(MINE)
             shop.renamed()
             self.texts, self.told, self.shown = shop.project.texts, list(shop.told), shop.lines_shown
+            self.contexts = list(shop.contexts)
             self.next = shop.next_server()
             self.next_shown = self.next.lines_shown if self.next.callers else ""
             shop.member_renamed()
@@ -100,6 +101,9 @@ with description("an edit of a file changed outside the session") as self:
             expect(self.told[0]).to(contain("it was changed outside this session, where the edit wrote too"))
             expect((self.shown, self.next_shown)).to(equal(("def second(job: Task) -> None:",) * 2))
             expect((self.next.told, self.told_after)).to(equal(([], [])))
+
+        with it("should tell the chat the file was changed by hand, with what was changed there since the graph read it"):
+            expect(("second.py was changed by hand since the graph read it" in self.told[0], "-def second(job: Job) -> None:\n+def mine(job: Job) -> None:\n" in self.contexts[0])).to(equal((True, True)))
 
         with it("should wait no more once both are written there by hand"):
             expect((self.settled, self.settled_shown)).to(equal((TASK_GO[CALLER].replace("second", "mine"), "def mine(job: Task) -> None:")))

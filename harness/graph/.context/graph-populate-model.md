@@ -4,61 +4,11 @@
 
 A practice reader parses its files with the practice's own model and adds each parsed object (a class, an operation, a story, a spec's observation) to its practice in the graph as the node itself (`practice.reading.in_graph.add(node, ...)`), so a rule reads its measurements from the same object the explorer shows. A node with no parsed object behind it, such as a story's example or a LERN tier file, is a plain `Node` made with `practice.reading.in_graph.add_named`. Edges are recorded through the graph's *GraphEdges* (`graph.edges.link`, `.relate`, `.group`), on the parent's practice; an edge's place under its parent in the explorer tree comes from `_EDGE_ORDER`.
 
-A load runs in this order (`GraphBuild._read_working_copy` in `graph_build.py`): each practice's reading part `read`s, in the order its `reads_after` needs, and links its nodes to the nodes of the practices it read after; then each applied overlay `read`s; then each practice's `reading.in_graph.rule_run.check()` runs its checks and records each finding as a `Violation` on its node; then each practice `rebuild_tree`s. `save_json` writes the result to `{folder}/.context/graph.json`, and a later `load_working_copy` reads that file back instead of parsing when it is still current.
+A load runs in this order (`GraphBuild._read_working_copy` in `graph_build.py`): each practice's reading part `read`s, in the order its `reads_after` needs, and links its nodes to the nodes of the practices it read after; then each applied overlay `read`s; then each practice's `reading.in_graph.rule_run.check()` runs its checks and records each finding as a `Violation` on its node; then each practice `rebuild_tree`s. `save_json` writes the result, with the manifest of the files read, to the checkout's one `graph.json` in `.sessions/main`, and the next `load_json` opens from that file by names, reading again only the hierarchy files changed since and every other file when a node of it is opened or a check names it.
 
 A node's id is `{practice}:{type}:{file or folder}:{name}`, with the owning class or operation added when the name alone is not unique. The practice sections below give each one.
 
 ---
-
-## Graph
-
-The toolset the graph tools run on. A session holds one (`Session.graph`), with the session's practices in it; each project's cdd runtime also holds one for calls that work in no session. Annotated `@language_adapter(language="typescript")`, so the explorer app calls the same operations through the generated `GraphClientGenerated`. Each of its jobs is a part it makes once and keeps; its MCP operations are the one entry and hand each job to its part. It extends *GraphExplorer*, the `@hosted_only` class whose queries are published under the toolset name `graph` too. The call a tool answers stops here: a tool says whether its build runs apart, in a worker process (`call.request.answers_a_chat`), and hands its reads that word.
-------
-+ practices: GraphPractices
-	// the practices it holds, those a load reads, and those open now
-+ scope: LoadScope
-	// the folder and files of the load or refresh it last made; each read makes its own
-+ build: GraphBuild
-	// loads, refreshes, and rule runs, in the process that holds the graph (CDR 0008)
-+ schema_edges: SchemaEdges
-+ applied_patterns: PatternOverlays
-+ overlays: list[str]
-	// pattern overlay roots, each a folder holding practices/; setting them holds the pattern each one is and asks it for its GraphOverlay
-+ folder: str
-	// the loaded folder; graph.json lives in its .context
-+ << composition >> file_texts: FileTexts
-	// the text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines)
-+ << composition >> format_settings: FormatSettings
-	// (proposed, CDR 0006) the current format each fidelity is read from, and the formats each group is written in
-+ << composition >> render_stamps: RenderStamps
-	// (CDR 0006) all it keeps of each drawing its nodes' edits drew; synch takes each one changed by hand as it is first
-----
-+ Graph(practices=None)
-	// holds practices, each of which then holds this graph and its PracticeNodes; with none, a set of its own from PRACTICE_CATALOGUE.create_all(fidelity=None)
-+ reads: GraphReads
-	// what the graph reads and when, each read run alone; every load tool hands its call to it in one line
-+ for_call(call): Graph
-	// the call's session's graph, so every graph tool a call in that session makes runs on it
-+ node(node_id): Node | None
-+ link(kind, parent, child, display="direct"): None
-	// -> record(EdgeType.from_kind(kind, display), parent, child)
-+ record(edge_type, parent, child): None
-	// on practices.part_of(parent.practice)
-+ edges_from(kind, parent): list[Edge]
-+ direct_parent(child): Node | None
-+ load_working_copy(folder, practices, database=None, overlays=None, force=False, call=None): GraphLoaded
-	// @mcp. holding reads.changing, chooses the scope, the practices' roots, and the overlays, then -> reads.load(force, apart)
-+ load_practice_roots(call=None): GraphLoaded
-	// @mcp. -> reads.practice_roots(apart)
-+ load_files(folder, practices, files, overlays=None, call=None): GraphLoaded
-	// @mcp, /load-files. holding reads.changing, scope = LoadScope.of_paths(folder, files), then -> reads.edited_files(apart); never touches the saved graph
-+ refresh(paths, call=None): GraphLoaded
-	// @mcp. -> reads.refresh(paths, apart)
-+ save_json(): GraphSaved
-	// @mcp. -> saved_file.save(SavedGraph.from_graph(self)); practices already saved and not loaded now stay
-+ saved_file: SavedGraphFile
-+ set_overlays(overlays, call=None): AppliedOverlays
-	// @mcp. -> AppliedOverlays(reads.apply_overlays(overlays, apart)), which names the overlays now applied
 
 ## GraphExplorer
 
@@ -82,8 +32,7 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 ## GraphReads (graph_reads.py)
 
 What a graph reads, and when: the graph makes it once and keeps it (`graph.reads`). It holds the lock that runs a load,
-a refresh, and a write alone (`changing`), since calls in one session can arrive at once. `apart` says a chat's call
-reads the views' practices first (*ViewsFirst*); the graph's tools work it out from the call they answer.
+a refresh, and a write alone (`changing`), since calls in one session can arrive at once.
 
 + GraphReads(graph)
 ------
@@ -91,81 +40,16 @@ reads the views' practices first (*ViewsFirst*); the graph's tools work it out f
 ----
 + open(folder): None
 	// every practice rooted on folder, holding its root node alone
-+ open_saved(folder): None
-	// open, then hold the saved graph's practices on their saved roots
-+ load(force, apart): GraphLoaded
-	// the chosen practices from the saved graph when it holds them, else read and saved
-+ edited_files(apart): GraphLoaded
++ edited_files(): GraphLoaded
 	// build from only the edited files the scope names
-+ practice_roots(apart): GraphLoaded
++ practice_roots(): GraphLoaded
 	// every practice on the project's folder, reading the files under each practice's session_folders that are there, as load_files reads them; nothing saved
-+ refresh(paths, apart): GraphLoaded
-+ hold_whole(apart=False): None
-	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first as it takes the reads (taken), letting them go if it held them
-+ current(apart, practices=None, files=None, drawn=None): GraphRebuilt
-	// drawn: the practices a view draws with what they link to of the rest (the design canvas: Stories, UX and the classes its steps name); made current as for no practice named, but answered once those are held while a whole read reads them first
-+ reads_some_first: bool
-+ shows_first(practices): bool
-	// whether the graph holds practices, read first, while the rest is read
-+ after_rest(then): None
-	// then called once the rest is read, on the thread that read it; at once on a thread of its own when no such read is under way; never when the read fails
-- _read_views_first(rebuilt, manifest): None
-	// for a chat's call that must read the graph whole, holding neither the graph's reads nor the Change Log's turn as an edit or a batch does (_reads_views_first): the practices whose reading says read_first (Stories, UX) read alone, no rules, and held; then _read_rest on a thread of its own
-- _read_rest(manifest, since): None
-	// the whole read with the rules, saved, every practice from nothing of it, holding the graph's reads for the whole read (_taken_beside_views); every other call waits, letting the reads go if it held them (taken, _rest_waited_for); then the files the Change Log's changes after since name read again (_changed_since_read_again)
-+ refreshed(paths, checked, apart=False): None
++ refresh(paths): GraphLoaded
++ current(practices=None, files=None): GraphRebuilt
++ refreshed(paths, checked): None
 	// refresh, and write the nodes read from paths at checked, as one change
-+ apply_overlays(overlays, apart): Graph
++ apply_overlays(overlays): Graph
 	// apply the overlays and load the open folder again with them; answers the graph
-
-## ViewsFirst (views_first.py)
-
-The practices a whole read for a chat's call reads first, held while the rest is read after the call answers.
-
-+ ViewsFirst()
-------
-+ under_way: bool
-----
-+ began(keys), shown()
-+ ended(): list[Callable]
-	// what waited for the rest, for the read to call once it has read it
-+ after_rest(then): bool
-	// keep then for the read under way; false when none is
-+ shows(practices): bool
-	// whether the graph holds every practice named, read first, while the rest is read
-+ wait(practices=None): None
-	// until the practices read first are held, when all those named were; else until the rest is read
-
-## GraphPractices (graph_practices.py)
-------
-+ held: dict[str, PracticeGuidance]
-	// every practice the graph holds that reads into it, read or not
-+ sharing: dict[str, PracticeGuidance]
-	// every practice that shares the reading of the practice it builds on (its class a subclass of that one's), such as Agent BDD; no load, close, or save names it
-+ opened: dict[str, PracticeGuidance]
-	// the practices open in the graph, which hold its nodes
-+ chosen: list[PracticeGuidance]
-	// the practices the next load reads, each on the root its part keeps
-----
-+ named(key), of(kind), loaded(kind), part_of(practice)
-	// of opens the practice of that class; loaded answers it only when open; part_of refuses a practice another graph holds
-+ choose(roots), roots_by_key, open_chosen(), reopen(saved), restore(saved), hold(saved)
-	// restore: the saved overlays, then hold(saved)
-+ rebuild_trees()
-
-## LoadScope (load_scope.py)
-------
-+ folder: Path | None
-+ named: list[Path] | None
-	// every file a load of edited files or a refresh names, gone or not; None for the whole folder
-+ edited_files: list[Path] | None
-	// the named files that are there to read
-----
-+ of_paths(folder, paths, skipped=()): LoadScope
-+ refreshing(paths): LoadScope
-	// skips the folders no practice reads, keeps a gone file so its nodes drop
-+ source_files(root, suffixes): list[Path]
-+ folders: list[Path] | None
 
 ## GraphBuild (graph_build.py)
 ------
@@ -542,6 +426,7 @@ What one practice gives the graph is its reading part, a *PracticeReading* (`har
 	// -> rules_in(f"{package}.rules")
 + rules_in(module_path: str): dict[str, PracticeGraphRule]
 	// a module function of practice_reading.py, not an operation: the module's BY_SLUG, else its RULES; a pattern's overlay reads its rules modules with it too
++ rules_about_to_run(): None
 
 ## GraphOverlay
 

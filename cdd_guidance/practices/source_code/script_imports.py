@@ -185,13 +185,17 @@ class QualifiedNames:
         """Each class the text reaches as `local.Class`. A local the text never writes before a `.` is not searched
         for: most locals bound are used no such way, and searching every file for each took 0.4 s of the first refresh
         after a start (card 2f5349326f11)."""
-        found: List[ClassReference] = []
-        for local, module in self._modules.items():
-            if f"{local}." not in self._text:
-                continue
-            pattern = re.compile(rf"(?<![\w$.]){re.escape(local)}\.([A-Z]\w*)\b")
-            found.extend(ClassReference(module, name) for name in pattern.findall(self._text))
-        return found
+        written = [local for local in self._modules if f"{local}." in self._text]
+        if not written:
+            return []
+        # One search of the text for every local, the longest first so one that begins another is not taken for it: a
+        # search for each took 0.15 s of the rename of the class with the most arrows, 27 files of up to a dozen locals
+        # each (card 80a52d31028f).
+        bound = "|".join(re.escape(local) for local in sorted(written, key=len, reverse=True))
+        reached: dict[str, List[str]] = {local: [] for local in written}
+        for local, name in re.findall(rf"(?<![\w$.])({bound})\.([A-Z]\w*)\b", self._text):
+            reached[local].append(name)
+        return [ClassReference(self._modules[local], name) for local in written for name in reached[local]]
 
 
 class PythonImports:

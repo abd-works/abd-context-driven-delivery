@@ -15,6 +15,7 @@ from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import CHOSEN
 from harness.graph.change_log import FidelityFormat
 
 _FIDELITIES = ("scenarios", "acceptance_tests")
+_PYTHON_ALONE = tuple(each for each in CHOSEN if each[0] != "acceptance_tests" or each[1] == "python")
 _LATER = [FidelityFormat("stories", fidelity, "typescript") for fidelity in _FIDELITIES]
 _WITH_TYPESCRIPT = {file: text for file, text in FILES.items() if file != JAVASCRIPT}
 _CART_MOVED = f"{EPIC}/check-out/fill-basket"
@@ -129,3 +130,24 @@ with description("TypeScript left out while a Bookshop is edited, then chosen ag
 
         with it("should hold both, its tests in the folder they gave them"):
             expect((self.shop.synched["waiting"], self.shop.text(TYPESCRIPT.replace(f"{EPIC}/fill-cart", _CART_MOVED)) != "")).to(equal(([], True)))
+
+
+with description("A Bookshop whose story tests are chosen in Python alone, though TypeScript and JavaScript ones hold its scenarios too"):
+    with context("with a scenario removed"):
+        with before.all:
+            self.shop = Shop(chosen=_PYTHON_ALONE)
+            self.answer = self.shop.answer("scenario.remove", file=SCENARIOS, read_path=ONE_BOOK)
+
+        with it("should take it out of the scenarios file and the Python story test alone"):
+            expect(["Add one book" in self.shop.text(file) for file in (SCENARIOS, PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([False, False, True, True]))
+
+        with it("should say in its answer each story test in a language not chosen that still holds it"):
+            expect([file in self.answer.get("code_left", "") for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([False, True, True]))
+
+    with context("with a scenario renamed"):
+        with before.all:
+            self.shop = Shop(chosen=_PYTHON_ALONE)
+            self.answer = self.shop.answer("scenario.rename", file=SCENARIOS, read_path=ONE_BOOK, name="Add a single Book")
+
+        with it("should say in its answer each story test in a language not chosen that still holds its old name"):
+            expect([file in self.answer.get("code_left", "") for file in (PYTHON, TYPESCRIPT, JAVASCRIPT)]).to(equal([False, True, True]))

@@ -129,8 +129,8 @@ class StoryLink:
 
 # The edges the graph records of an interaction's pair: to its When, to each of its Thens, and from each of those steps
 # back to the interaction.
-WHEN_STEP = "whenStep"
-THEN_STEPS = "thenSteps"
+WHEN_STEP = "when"
+THEN_STEPS = "thens"
 PAIRED_ON = "pairedOn"
 # The edge a map kept as the knowledge graph's slice records from a screen or a control to each step it shows.
 SHOWS_STEPS = "showsSteps"

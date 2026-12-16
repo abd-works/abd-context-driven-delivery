@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests")))
+
+from expects import contain, equal, expect, raise_error
+
+from guidance_page_project import CHECKOUT_FLOW, GuidancePageProject, formats_chosen, write_checkout_flow
+from space.session.practices.guidance_selection import UnknownSelectionName
+from space.session.session_record import SessionRecord
+from story_test import and_, but_, given, scenario, story, then, when
+
+# Epic: Filter All UIs By Format
+
+
+def open_panel() -> GuidancePageProject:
+    page = GuidancePageProject()
+    write_checkout_flow(page.repository)
+    return page
+
+
+# Story: Toggle Formats
+# Actor: Person
+with story("Toggle Formats"):
+    with scenario("Keep two format presses made at the same moment"):
+        with given("checkout-flow's session works on Stories in Discovery, with the markdown chip chosen and the diagram chip not"):
+            self.page = open_panel()
+            self.before = self.page.guidance()
+            expect(formats_chosen(self.before)).to(equal(["markdown"]))
+        with when("the Person presses the markdown chip on the chat bar while another chat presses the diagram chip on the same session"):
+            # the other chat's press, served by another process, is written to session.json once this press has read the
+            # selection and is about to hold the file for its write: this press works out its chips from the file it
+            # holds, not from what it read before
+            update = SessionRecord.update
+
+            def after_the_other_chat(record, change, said):
+                SessionRecord.update = update
+                record_file = self.page.repository / CHECKOUT_FLOW
+                written = json.loads(record_file.read_text(encoding="utf-8"))
+                written["guidance"] = {**written["guidance"], "version": written["guidance"]["version"] + 1, "chips": {"diagram": True, "markdown": True}}
+                record_file.write_text(json.dumps(written), encoding="utf-8")
+                update(record, change, said)
+
+            SessionRecord.update = after_the_other_chat
+            try:
+                self.page.press("format", "markdown")
+            finally:
+                SessionRecord.update = update
+        with then("checkout-flow's format chips show diagram chosen and markdown not"):
+            expect(formats_chosen(self.page.guidance())).to(equal(["diagram"]))
+        with and_("the guidance selection's version is raised once for each press"):
+            expect(self.page.guidance()["version"]).to(equal(self.before["version"] + 2))
+
+    with scenario("Refuse a format press no chip stands for"):
+        with given("checkout-flow's session works on Stories in Discovery, whose chips are diagram and markdown"):
+            self.page = open_panel()
+            self.before = self.page.guidance()
+        with when("Claude Code presses the format drawio on checkout-flow's guidance selection"):
+            self.pressing = lambda: self.page.press("format", "drawio")
+        with then("the press is refused, naming drawio and the chips diagram and markdown"):
+            expect(self.pressing).to(raise_error(UnknownSelectionName, contain("drawio", "diagram, markdown")))
+        with but_("checkout-flow's guidance selection and its version are not changed"):
+            expect(self.page.guidance()).to(equal(self.before))
+
+    with scenario("Turn off a format chip that holds a fidelity's only format"):
+        with given("checkout-flow's session works on Stories in Discovery, with markdown the only format chosen for the story map"):
+            self.page = open_panel()
+        with when("the Person presses the markdown chip off on the chat bar"):
+            self.page.press("format", "markdown")
+        with then("the markdown chip shows not chosen, the story map keeps markdown chosen, and the generate command the play button runs names no markdown"):
+            guidance = self.page.guidance()
+            saved = json.loads((self.page.repository / CHECKOUT_FLOW).read_text(encoding="utf-8"))
+            expect((formats_chosen(guidance), saved["practices"]["stories"]["fidelities"]["story_map"]["formats"], "markdown" in guidance["commands"]["generate"])).to(equal(([], ["markdown"], False)))
+        with and_("pressing the markdown chip again shows it chosen, and the generate command names markdown again"):
+            pressed_again = self.page.press("format", "markdown")
+            expect((formats_chosen(pressed_again), "format=markdown" in pressed_again["commands"]["generate"])).to(equal((["markdown"], True)))

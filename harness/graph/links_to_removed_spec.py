@@ -7,10 +7,13 @@ could not be removed at all."""
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import be_empty, contain, equal, expect, raise_error
 from mamba import after, before, description, it
 
+from harness.agent_tools.tool_call import ToolCall
+from harness.graph.links_to_removed import LinksToRemoved
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
@@ -26,6 +29,7 @@ from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: 
 
 _UX = "cdd_guidance.practices.ux.model.nodes"
 _DDD = "cdd_guidance.practices.ddd.model"
+_CODE = "cdd_guidance.practices.clean_engineering.model.base_class_model"
 _SCENARIOS = "story_tests/sell-books/fill-cart/fill_cart_story.test.md"
 _UX_FILE = "ux/ux.json"
 _MODEL = ".context/domain-model.md"
@@ -66,12 +70,82 @@ _FILES = {
         "shows_scenarios": [f"[Add Book To Cart › Add one book](#{_ADD_ONE})", f"[Add Book To Cart › Add two books](#{_ADD_TWO})"],
     }]}, indent=2),
 }
+_TERM_LINE = "[CartLine](../.context/domain-model.md#cartline-value-object)"
+_TERM_CART = "[Cart](../.context/domain-model.md#cart-aggregate-root-entity)"
+_BOUND = "[quantity](../.context/domain-model.md#cartline-value-object)"
+_LINKED_FROM_UX = {**_FILES, _UX_FILE: json.dumps({"name": "shop", "screens": [{
+    "type": "Screen", "name": "Cart", "slug": "cart", "domain_terms": [_TERM_CART, _TERM_LINE],
+    "shows": [f"[Add Book To Cart](#{_STORY})"],
+    "regions": [{"type": "Region", "name": "Lines", "controls": [
+        {"type": "StoryDemoControl", "name": "Quantity", "control_type": "bound-list", "bound_property": _BOUND, "set_input": "quantity"},
+    ]}],
+}]}, indent=2)}
 _TOOLSETS = (
     f"{_UX}:Screen",
     f"{_DDD}.building_blocks:DomainClass",
     f"{_DDD}.nodes:Aggregate",
     f"{_DDD}.nodes:BoundedContext",
 )
+# Two bounded contexts, the Order aggregate of one integrating with the Book aggregate of the other: the context mapping
+# the graph works out from that integration leads to Book.
+_INTEGRATED = {**_FILES, _MODEL: f"""{_MODEL_TEXT}
+### Order
+
+#### Order <<Aggregate Root>> <<Entity>>
+
+------
++ orderId: OrderId
+
+Integrations:
+  - → [Catalogue · Book](#book)
+    pattern: customer-supplier
+
+## Catalogue | custom
+
+### Book
+
+#### Book <<Aggregate Root>> <<Entity>>
+
+------
++ bookId: BookId
+"""}
+_CODE_MODEL = "tools/.context/tools-model.md"
+# A class GivenAnswer that names the class Queue as its base, the type of a composition it holds and its return type.
+_CODE_FILES = {
+    **_FILES,
+    "tools/.context/module-context.md": "# tools\n",
+    _CODE_MODEL: "# tools\n\n## Queue\n\nThe work a chat has queued.\n\n## GivenAnswer : Queue\n\nAn answer waiting to be sent.\n\n"
+                 "------\n+ << composition >> queue: Queue\n----\n+ next(): Queue\n",
+}
+
+
+class _NamedByTheMap(LookupError):
+    """What a kind's load raises for a holder its tools name by another file than the graph read it from."""
+
+
+class _HeldBy:
+    """A link a removal takes out, whose holder's edit fails with failure."""
+
+    def __init__(self, failure: Exception) -> None:
+        self.kind = SimpleNamespace(named_elsewhere=(_NamedByTheMap,))
+        self._failure = failure
+
+    def taken_out(self, call, graph) -> None:
+        raise self._failure
+
+
+def _links_taken_out(*held: _HeldBy) -> list:
+    """What LinksToRemoved leaves of held, each link's edit failing as it says."""
+    return LinksToRemoved(SimpleNamespace(persisted_on=SimpleNamespace(scope=SimpleNamespace(folder=".")))).taken_out(list(held))
+
+
+with description("a link to a removed node whose holder's edit fails"):
+    with it("should be left, with why, when the holder's kind names it by another file"):
+        named_elsewhere = _NamedByTheMap("named by the story map")
+        expect([failure for _, failure in _links_taken_out(_HeldBy(named_elsewhere))]).to(equal([named_elsewhere]))
+
+    with it("should stop the removal with any other failure"):
+        expect(lambda: _links_taken_out(_HeldBy(KeyError("relation")))).to(raise_error(KeyError))
 
 
 def _paths_linked(text: str) -> list[str]:
@@ -134,6 +208,42 @@ with description("a node a node tool removes") as self:
         with it("should take the link to the class under it out of the scenarios file"):
             expect(self.scenarios).not_to(contain("domain-model.md#"))
 
+    with description("a DDD aggregate another context's aggregate integrates with, a context mapping the graph works out leading to it"):
+        with before.all:
+            self.project = BoardsProject(_INTEGRATED, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            self.project.call_from_chat("aggregate.remove", file=_MODEL, read_path="catalogue/book")
+            self.model = self.project.text_of(_MODEL)
+
+        with it("should take the integration that leads to it out of the other aggregate's section"):
+            expect(self.model).not_to(contain("(#book)"))
+
+        with it("should keep the aggregate that integrated with it"):
+            expect(self.model).to(contain("#### Order <<Aggregate Root>> <<Entity>>"))
+
+    with description("a Clean Engineering class another class names as its base, the type of a member and its return type"):
+        with before.all:
+            self.project = BoardsProject(_CODE_FILES, shown_first=_SCENARIOS, toolsets=(f"{_CODE}:OoadClass",))
+            self.project.call_from_chat("ooad-class.remove", file=_CODE_MODEL, read_path="tools/queue")
+            self.led_to = _led_to_from(self.project, "tools/given-answer")
+
+        with it("should leave the class that named it leading to no node of its name, each link worked out from a name going with it"):
+            expect(self.led_to).not_to(contain("Queue"))
+
+        with it("should leave the class that named it on the graph"):
+            expect(self.led_to).not_to(equal(None))
+
+    with description("a DDD class a UX screen names as a domain term, and a Story Demo control is bound to a property of"):
+        with before.all:
+            self.project = BoardsProject(_LINKED_FROM_UX, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
+            self.project.call_from_chat("domain-class.remove", file=_MODEL, read_path="ordering/cart/cart-line")
+            self.screen = json.loads(self.project.text_of(_UX_FILE))["screens"][0]
+
+        with it("should take the class out of the screen's domain terms"):
+            expect(self.screen["domain_terms"]).to(equal([_TERM_CART]))
+
+        with it("should take the control's link to the class's property out"):
+            expect(self.screen["regions"][0]["controls"][0].get("bound_property") or "").to(equal(""))
+
     with description("a UX screen a nav component and a transition link, in the same map"):
         with before.all:
             self.project = ShopProject()
@@ -182,6 +292,17 @@ with description("a node a node tool removes") as self:
 
             with it("should keep what the control shows of the When"):
                 expect(self.open.get("step_keys")).to(equal([PICKS]))
+
+
+def _led_to_from(project: BoardsProject, path: str) -> list[str] | None:
+    """The name of each node an edge leads to from the Clean Engineering class at path, or from a member of it, as the
+    session's graph holds it; none when the graph holds no class there."""
+    practice = ToolCall({}, project.root).session.session_graph.graph.practices.opened["clean_engineering"]
+    index = practice.reading.in_graph.edge_index
+    held = next((node for node in practice.reading.in_graph.nodes("OoadClass") if node.path == path), None)
+    if held is None:
+        return None
+    return [edge.child.name for node in (held, *index.direct_children(held)) for edge in index.leaving(node)]
 
 
 def _control(ux_map: dict, name: str) -> dict:

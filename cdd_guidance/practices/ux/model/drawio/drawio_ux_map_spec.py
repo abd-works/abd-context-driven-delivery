@@ -403,7 +403,7 @@ with description("the content types and nav components of a UX map drawn as draw
             self.state = DrawioUxMap.create().copy_of(ux_map)._cli_state("out.drawio")
 
         with it("should tell the command line the content type's name, hierarchy and key actions"):
-            expect(self.state["contentTypes"]).to(equal([{"name": "Book", "hierarchy": "Book List > Book", "keyActions": ["Add to cart"]}]))
+            expect(self.state["content_types"]).to(equal([{"name": "Book", "hierarchy": "Book List > Book", "keyActions": ["Add to cart"]}]))
 
         with it("should tell the command line the nav component's name, kind and destinations, by name and by path"):
-            expect(self.state["navComponents"]).to(equal([{"name": "Main Nav", "uxType": "top nav", "destinations": ["Cart"], "destinationPaths": ["cart"]}]))
+            expect(self.state["nav_components"]).to(equal([{"name": "Main Nav", "uxType": "top nav", "destinations": ["Cart"], "destinationPaths": ["cart"]}]))

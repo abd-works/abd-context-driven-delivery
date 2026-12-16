@@ -36,7 +36,7 @@ def _sent(project: BoardsProject, tool: str, read_meanwhile: str = "", **argumen
     with CALLS_BEING_ANSWERED.answering(call):
         answered = project.server.answer(tool, call)
         if read_meanwhile:
-            call.session.graph.reads.refresh([str(project.root / read_meanwhile)], apart=False)
+            call.session.graph.reads.refresh([str(project.root / read_meanwhile)])
         sent = json.loads(json.dumps(answered.for_chat(call), default=data_of))
     WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
     return sent

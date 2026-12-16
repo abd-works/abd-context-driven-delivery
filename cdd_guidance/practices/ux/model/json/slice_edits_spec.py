@@ -52,12 +52,12 @@ class _SlicedShop:
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8")
         # The nested map read once and written back as the graph's slice, as a render writes it.
-        (self.root / _MAP_FILE).write_text(UxGraphSlice(self._read()).text_of("ux.json"), encoding="utf-8")
+        (self.root / _MAP_FILE).write_text(UxGraphSlice(self._read()).text_of("ux/ux.json"), encoding="utf-8")
         self.graph = self._read()
 
     def _read(self) -> Graph:
         graph = Graph()
-        graph.load_working_copy(str(self.root), {"stories": str(self.root / "tests"), "ux": str(self.root / "ux")}, force=True)
+        graph.load_files(str(self.root), ["stories", "ux"], [str(self.root / "tests"), str(self.root / "ux")])
         return graph
 
     def read_again(self) -> "_SlicedShop":
@@ -78,7 +78,7 @@ class _SlicedShop:
         from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonUxContext
 
         made = {"UxMap": JsonUxMap, "UxContext": JsonUxContext, "Screen": JsonScreen, "Region": JsonRegion, "Control": JsonControl}[kind]
-        return made.from_graph_node(self.node(kind, name), self.graph.practices.named("ux"), "ux.json")
+        return made.from_graph_node(self.node(kind, name), self.graph.practices.named("ux"), "ux/ux.json")
 
     @property
     def context_held(self) -> list[tuple]:
@@ -97,12 +97,12 @@ class _SlicedShop:
     def joined(self, name: str) -> list[tuple[str, str]]:
         """The screens the graph's transition called name leaves from and goes to, each by its path."""
         transition = self.node("Transition", name)
-        return [(kind, edge.child.path) for kind in ("from", "to") for edge in self.graph.edges.from_parent(kind, transition)]
+        return [(kind, edge.child.path) for kind in ("from_screen", "to_screen") for edge in self.graph.edges.from_parent(kind, transition)]
 
     def paired(self, name: str) -> list[tuple[str, str]]:
         """Each step edge of the graph's interaction called name, its kind and the step's place."""
         interaction = self.node("Interaction", name)
-        return [(kind, edge.child.path.rsplit("/", 1)[-1]) for kind in ("whenStep", "thenSteps") for edge in self.graph.edges.from_parent(kind, interaction)]
+        return [(kind, edge.child.path.rsplit("/", 1)[-1]) for kind in ("when", "thens") for edge in self.graph.edges.from_parent(kind, interaction)]
 
 
 def _tool(node, operation: str, *arguments):
@@ -126,14 +126,14 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
             expect([child.rsplit(":", 1)[-1] for child in self.shop.slice_edges("interactions", "Book List")]).to(equal(["Book List.pick a book"]))
 
         with it("should write its When and its Then as edges to the steps, named from the Stories practice's folder"):
-            written = self.shop.slice_edges("whenStep") + self.shop.slice_edges("thenSteps")
+            written = self.shop.slice_edges("when") + self.shop.slice_edges("thens")
             expect([child.split(":", 3)[:3] for child in written]).to(equal([["stories", "When", _STORY_TESTS], ["stories", "Then", _STORY_TESTS]]))
 
         with it("should link it to its pair on the graph"):
-            expect(self.shop.paired("pick a book")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+            expect(self.shop.paired("pick a book")).to(equal([("when", "step-4"), ("thens", "step-5")]))
 
         with it("should hold it and its pair once the slice is read again"):
-            expect(self.shop.read_again().paired("pick a book")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+            expect(self.shop.read_again().paired("pick a book")).to(equal([("when", "step-4"), ("thens", "step-5")]))
 
     with context("an interaction added to a control, then given another pair"):
         with before.all:
@@ -146,7 +146,7 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
             expect([node["facts"].get("state") for node in self.shop.slice_nodes("Interaction")]).to(equal([{"page": "book"}]))
 
         with it("should hold the new pair alone once the slice is read again"):
-            expect(self.shop.read_again().paired("open the list")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+            expect(self.shop.read_again().paired("open the list")).to(equal([("when", "step-4"), ("thens", "step-5")]))
 
     with context("an interaction taken out of a screen"):
         with before.all:
@@ -158,7 +158,7 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
             expect(self.shop.slice_nodes("Interaction")).to(equal([]))
 
         with it("should take its edges to its steps out of the slice"):
-            expect(self.shop.slice_edges("whenStep") + self.shop.slice_edges("thenSteps")).to(equal([]))
+            expect(self.shop.slice_edges("when") + self.shop.slice_edges("thens")).to(equal([]))
 
     with context("a field of a screen edited"):
         with before.all:
@@ -276,7 +276,7 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
                                                      from_screen="shop/book-list", to_screen="shop/book-details")
 
         with it("should join it to both screens on the graph, as a read of the slice again does"):
-            joined = [("from", "shop/book-list"), ("to", "shop/book-details")]
+            joined = [("from_screen", "shop/book-list"), ("to_screen", "shop/book-details")]
             expect((self.shop.joined("Open Details"), self.shop.read_again().joined("Open Details"))).to(equal((joined, joined)))
 
     with context("the map's context renamed"):

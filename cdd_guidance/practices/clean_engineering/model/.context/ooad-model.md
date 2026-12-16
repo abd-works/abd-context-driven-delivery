@@ -228,6 +228,7 @@ A member was renamed to the name another member of its class has already; nothin
 
 Where other code names a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each import of the class in every file that imports it with each use the import gives that name, and each place that reaches a member on an object of the class. A file that does not parse refuses the rename before any line is written; a line whose object's class the code does not tell is left and named in the answer, and so is each line of a second card of the class (class_references.py).
 
++ ClassReferences(node: Node, root: Path, persisted_on: Any, names_read: dict[Path, CodeNames] | None = None)
 ------
 + code_formats: list[str]
 ----
@@ -239,6 +240,14 @@ Where other code names a class or one of its members, which ooad-class.rename an
 + names_in(file: Path): CodeNames
 + files_declaring(name: str): list[str]
 + imports_called(old: str): dict[str, list[ClassReference]]
+
+## NamesInPlace
+
+A class's new name kept in place of its old one in each fact of the graph's nodes that names it, as a read of the lines a rename wrote now gives them, so a rename answers without the graph reading those files again: CardReferences keeps it on the cards it writes, and CodeNamesInPlace on the code (names_in_place.py).
+
+## CodeNamesInPlace
+
+The nodes of each code file a class's rename wrote, of every practice, holding the new name where a read of the file now gives it: each node a written line is in, its body and fingerprint as the file now writes them, the imports its folder keeps, the classes of the declaring file and the module's public classes. A class rename of Clean Engineering's graph finishes with it in place of reading those files again (names_in_place.py).
 
 ## KeptOfText
 
@@ -270,7 +279,7 @@ The names that type an object in a Python file: each parameter, field, local and
 
 ## CardHeadings
 
-The headings of a project's markdown documents and the links that lead to them: which card a link names, and each link that follows a heading an edit gives other words (card_headings.py).
+The headings of a project's markdown documents and the links that lead to them: which card a link names (card_headings.py). A link to a heading an edit gives other words is led to it by the markdown writer every edit is wrapped in (*HeadingLinks*, harness/graph/heading_links.py), not by Clean Engineering.
 
 ## CardCalls
 
@@ -377,6 +386,7 @@ Where one code file's code names a class or a member of an object, never in a co
 + members_named(name: str): set[CodePlace]
 + passes_on(name: str, files: set[str]): bool
 + class_renamed(old: str, new: str, files: set[str], on_lines: Iterable[int] = ()): list[str]
++ names_as_code(name: str): bool
 
 ## CopiedObject
 

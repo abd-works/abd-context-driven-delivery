@@ -4,6 +4,7 @@ import json
 import os
 import stat
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from expects import contain, equal, expect, raise_error
@@ -15,7 +16,7 @@ from space.repo.mock_repo import MockGit
 from space.session import Session, Sessions
 from space.session.area_files import AreaFiles
 from space.session.session import SessionNotFoundError
-from space.session.files.file_manager import FileChangedSinceReadError, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
+from space.session.files.file_manager import FileChangedSinceReadError, FileEntry, PathOutsideRootsError, SessionRecordWriteRefused, VersionControlPathRefused
 from space.session.files.file_deletion import ReadOnlyDeleteRefused
 from space.session.files.session_files import NamedPathNotFoundError, PathOutsideAreasError, RootDeleteRefused
 from space.session.session_filter import SessionFilter
@@ -244,40 +245,6 @@ with description("session.write_file") as self:
             expect((self.folder / "debug" / "session.json").read_text(encoding="utf-8")).to(equal("{}"))
 
 
-with description("the files of a session's folder, as the Files app lists them") as self:
-    with before.each:
-        self.project = ThrowawayProject()
-        self.folder = self.project.root / ".sessions" / "checkout-flow"
-        self.folder.mkdir(parents=True)
-        (self.folder / "session.json").write_text(json.dumps({"name": "checkout-flow"}), encoding="utf-8")
-        (self.folder / "session.log").write_text("", encoding="utf-8")
-        self.session = Sessions(self.project.root).named("checkout-flow")
-        self.listed = lambda: [Path(entry.path).name for entry in self.session.folder_files()]
-
-    with after.each:
-        OPEN_PROJECTS.close_all()
-
-    with context("after a change held its session.json"):
-        with before.each:
-            self.session.add_tag("urgent")
-
-        with it("should leave a lock file beside the record"):
-            expect((self.folder / "session.json.lock").is_file()).to(equal(True))
-
-        with it("should list the record and the log, and not the lock file"):
-            expect(self.listed()).to(equal(["session.json", "session.log"]))
-
-    with context("with the text a killed writer staged beside its session.json"):
-        with it("should not list the staged text"):
-            (self.folder / "session.json.4242.1.tmp").write_text("{", encoding="utf-8")
-            expect(self.listed()).to(equal(["session.json", "session.log"]))
-
-    with context("with a person's own file whose name ends as a lock file's does"):
-        with it("should list it"):
-            (self.folder / "notes.lock").write_text("", encoding="utf-8")
-            expect(self.listed()).to(equal(["notes.lock", "session.json", "session.log"]))
-
-
 class _KeptListing:
     """A working copy's listing as WORKING_COPY_FILES keeps it: the same list on every search until files change."""
 
@@ -322,6 +289,143 @@ with description("the files under a session's root, as the Files app lists them 
     with context("that is asked for every file in its roots"):
         with it("should answer them from the same look at the disk"):
             expect([entry.path for entry in self.files.in_roots()]).to(equal(self.first))
+
+    # Card 0bcd3fe6578c: the real path of every one of 8,093 files was asked of the disk to see which the branch
+    # changed, over a second of each list the File Explorer waited for.
+    with context("whose branch changed one of them"):
+        with before.each:
+            changed = {(self.project / "src" / "cart.py").resolve()}
+            self.files.branch_changes.files = lambda: changed
+            self.resolved = []
+            resolve = Path.resolve
+            with patch.object(Path, "resolve", lambda path, *args: self.resolved.append(path.name) or resolve(path, *args)):
+                self.entries = self.files.under_root()
+
+        with it("should say the branch changed that file alone"):
+            expect([(entry.path, entry.is_changed) for entry in self.entries]).to(equal([("src/cart.py", True), ("src/till.py", False)]))
+
+        with it("should ask the disk for the real path of none of its files"):
+            expect([name for name in self.resolved if name in ("cart.py", "till.py")]).to(equal([]))
+
+
+class _HoldsCode:
+    """Fake: what one fidelity writes in a session, which holds every .py file it is asked about, noting each ask."""
+
+    def __init__(self) -> None:
+        self.roots = [Path("src")]
+        self.asked: list[list[str]] = []
+        self.written = self
+
+    def held_among(self, files: list[Path]) -> list[Path]:
+        self.asked.append([file.name for file in files])
+        return [file for file in files if file.suffix == ".py"]
+
+
+class _Graph:
+    """Fake: a session's graph, with the counts that say it or a render's places changed."""
+
+    def __init__(self) -> None:
+        self.build, self.render_stamps, self.manifest = SimpleNamespace(revision=1), SimpleNamespace(revision=1), _Graph.Manifest()
+
+    class Manifest:
+        """Fake: the files a graph has read."""
+
+
+class _AreasReadIntoGraph:
+    """Fake: a session's filter, whose areas' files are read into graph as they are asked for."""
+
+    def __init__(self, graph: _Graph) -> None:
+        self._graph = graph
+
+    @property
+    def area_files(self) -> AreaFiles:
+        self._graph.build.revision = 2
+        return AreaFiles.whole()
+
+
+# Card 0bcd3fe6578c: every fidelity was asked about every file again for each list, seconds over 8,000 files.
+with description("the files each fidelity of a session holds") as self:
+    with before.each:
+        self.tmp = SPEC_FOLDERS.temporary()
+        self.project = Path(self.tmp.name).resolve()
+        (self.project / "cart.py").write_text(CART_TEXT, encoding="utf-8")
+        (self.project / "till.py").write_text(CART_TEXT, encoding="utf-8")
+        self.code, self.model = _HoldsCode(), _HoldsCode()
+        self.graph = _Graph()
+        self.practices = {
+            key: SimpleNamespace(enabled=True, fidelities=[SimpleNamespace(slug=slug, session_output=output)])
+            for key, slug, output in (("clean_engineering", "code", self.code), ("ddd", "model", self.model))
+        }
+        session = _working_in(self.project, self.project)
+        self.files = session.session_files
+        self.files._session = SimpleNamespace(
+            own_practices=self.practices, work_root=self.project, record=session.record, repo=session.repo,
+            session_graph=SimpleNamespace(node_counter=lambda: 1, graph=self.graph),
+        )
+        self.held(), self.held()
+        self.every_file = ["cart.py", "till.py"]
+
+    with after.each:
+        self.tmp.cleanup()
+
+    def held(self) -> dict[str, list[str]]:
+        files = self.files.files_at(self.project)
+        return {slug: sorted(file.name for file in own) for slug, own in self.files._held_by_fidelity(files).items()}
+
+    with it("should be told by its fidelity"):
+        expect(self.held()).to(equal({"code": ["cart.py", "till.py"], "model": ["cart.py", "till.py"]}))
+
+    with it("should be worked out once while nothing changes"):
+        expect(self.code.asked).to(equal([self.every_file]))
+
+    with it("should be worked out for a file added, and for no other"):
+        (self.project / "order.py").write_text(CART_TEXT, encoding="utf-8")
+        expect((self.held()["code"], self.code.asked[1:])).to(equal((["cart.py", "order.py", "till.py"], [["order.py"]])))
+
+    with it("should be worked out again for a file changed on the disk, and for no other"):
+        (self.project / "cart.py").write_text(CHANGED_CART_TEXT, encoding="utf-8")
+        expect((self.held()["code"], self.code.asked[1:])).to(equal((self.every_file, [["cart.py"]])))
+
+    with it("should leave out a file deleted from the disk"):
+        (self.project / "cart.py").unlink()
+        expect(self.held()["code"]).to(equal(["till.py"]))
+
+    # The first list of a server asked the fidelities before the areas' files were read, so the second worked them out again.
+    with it("should be worked out once for a list whose areas' files the graph reads, and not again for the next"):
+        self.files._by_fidelity = None
+        self.files._session.filter = _AreasReadIntoGraph(self.graph)
+        for _list in range(2):
+            self.files.listed_by(SimpleNamespace(of_root=lambda entry: entry), [FileEntry("cart.py", True), FileEntry("till.py", True)])
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
+
+    with it("should leave out a practice once it is switched off"):
+        self.practices["ddd"].enabled = False
+        expect(list(self.held())).to(equal(["code"]))
+
+    with it("should be worked out again once a fidelity writes in another folder"):
+        self.code.roots = [Path("app")]
+        self.held()
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
+
+    with it("should be worked out again once the graph holds something else"):
+        self.graph.build.revision = 2
+        self.held()
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
+
+    with it("should be worked out again once the graph has read other files"):
+        self.graph.manifest = _Graph.Manifest()
+        self.held()
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
+
+    with it("should be worked out again once a render wrote a file"):
+        self.graph.render_stamps.revision = 2
+        self.held()
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
+
+    with it("should be worked out again once the graph is made anew"):
+        self.files._session.session_graph.graph = _Graph()
+        self.held()
+        expect(self.code.asked[1:]).to(equal([self.every_file]))
 
 
 # The person's answer (2026-11-23, pixel-05): the repository's .git folder holds git's own record, its config and the
@@ -747,3 +851,41 @@ with description("a file of the session's branch, as the viewer shows its change
     with context("that is as the branch last committed it"):
         with it("should mark no line"):
             expect(self.unchanged).to(equal([]))
+
+
+# View Changes In Panel: what the guidance panel's Changes counts and shows alone.
+with description("the files of a session changed since its last commit") as self:
+    with before.each:
+        self.project = ThrowawayProject()
+        root = self.project.root
+        for path in ("src/cart.py", "src/till.py", "src/gone.py", "notes/plain.txt", ".sessions/main/session.json", ".sessions/main/session.log"):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(CART_TEXT if path.endswith(".py") else "{}", encoding="utf-8")
+        MockGit(root).make_clone()
+        self.session = _working_in(root, root)
+        self.session.repo.working_tree.commit([str(root)], "Everything so far", untracked=True)
+        (root / "src" / "cart.py").write_text(CHANGED_CART_TEXT, encoding="utf-8")
+        self.changed = self.session.session_files.uncommitted
+
+    with it("should be those changed or added, whatever its branch changed before"):
+        (self.project.root / "src" / "new.py").write_text(CART_TEXT, encoding="utf-8")
+        expect(self.changed.from_top).to(equal(["src/cart.py", "src/new.py"]))
+
+    with it("should leave out one deleted, which opens nothing"):
+        (self.project.root / "src" / "gone.py").unlink()
+        expect(self.changed.from_top).to(equal(["src/cart.py"]))
+
+    with it("should leave out what CDD writes of the session itself, its log and its session.json"):
+        for name in ("session.json", "session.log"):
+            (self.project.root / ".sessions" / "main" / name).write_text("{ }", encoding="utf-8")
+        expect(self.changed.from_top).to(equal(["src/cart.py"]))
+
+    with it("should name them from the folder the session works in for its graph, leaving out those outside it"):
+        self.session.workpath = self.project.root / "src"
+        (self.project.root / "notes" / "plain.txt").write_text("changed", encoding="utf-8")
+        expect([path for path in self.changed.from_work_root if path.endswith(".py")] + [path for path in self.changed.from_work_root if "plain" in path]).to(equal(["cart.py"]))
+
+    with it("should ask git once for a page's list, its count and its wait"):
+        first = self.changed.files()
+        (self.project.root / "src" / "new.py").write_text(CART_TEXT, encoding="utf-8")
+        expect(self.changed.files()).to(equal(first))

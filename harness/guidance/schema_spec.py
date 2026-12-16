@@ -1,7 +1,7 @@
 """A schema type: the fields written optional, and the relationships its nodes must have."""
 
 from expects import contain, equal, expect
-from mamba import before, description, it
+from mamba import before, context, description, it
 
 from harness.guidance.schema import Schema
 
@@ -55,3 +55,27 @@ with description("a schema type"):
     with it("should lead to one node by a relationship written alone, and to many by one written as a list"):
         one = [relationship.name for relationship in self.order.relationships if relationship.leads_to_one]
         expect(one).to(equal(["belongsTo", "payment", "total"]))
+
+
+# A type that sits in a folder of its parent (an increment in ``increments``), beside one a pattern's overlay gives a
+# template of where its code goes (card bcdb56d26ba1: pml-web's aggregates were read at the template's quoted words).
+_PLACED = """\
+increment:
+  path: increments
+aggregate:
+  - is: ddd.aggregate
+  - path: "{boundedContext}/{sub-boundedContext}?/{aggregate}/"
+"""
+
+
+with description("a schema type that writes a path"):
+    with before.all:
+        self.types = Schema(_PLACED).types
+
+    with context("written as a folder name"):
+        with it("should sit its nodes in that folder of their parent"):
+            expect(self.types["increment"].folder).to(equal("increments"))
+
+    with context("written as a template of where a pattern's code goes"):
+        with it("should sit its nodes in no folder, since the template names no part of their identity"):
+            expect(self.types["aggregate"].folder).to(equal(""))

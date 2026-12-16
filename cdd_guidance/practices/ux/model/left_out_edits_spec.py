@@ -49,7 +49,7 @@ class _MapWithPage:
     def page_interactions(self) -> list[dict]:
         """The name and pair of each interaction the page's map writes on the Catalog screen."""
         screen = next(each for each in HtmlUxMap().parse((self.fixture.root / _PAGE_FILE).read_text(encoding="utf-8")).screens if each.name == "Catalog")
-        return [{"name": each.name, "pair": each.step_pair} for each in screen.interactions]
+        return [{"name": each.name, "pair": each.pair} for each in screen.interactions]
 
 
 with description("an edit of a UX map's node, made in its JSON document"):

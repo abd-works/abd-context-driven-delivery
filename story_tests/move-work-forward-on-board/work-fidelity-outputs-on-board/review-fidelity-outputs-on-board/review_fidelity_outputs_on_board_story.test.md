@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Review Fidelity Outputs On Board
 
-Changed (2026-11-21, design proposal 24, approved by the person): the board's own files panel is gone. Every press here opens the Files app (`harness/files_app`) on what it names: a fidelity's files, the session folder, the folder the session works in, or a file at a line. The tabs, the practice filters, the changed-files filter and the viewer the scenarios below describe are the Files app's now, and its own specs prove them (`story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/`); the board's browser tier proves only the Files app's link each press opens (`review-fidelity-outputs.story.ui.spec.ts`), and the Python tiers what the cdd server lists.
+Changed (2026-11-21, design proposal 24, approved by the person): the board's own files panel is gone. Every press here opened the Files app on what it named: a fidelity's files, the session folder, the folder the session works in, or a file at a line. Changed (2026-12-15, the Files app gone in 0bc7d972e): every press opens the guidance page on the ticket's session with its File Explorer and Content Viewer on, and a file at a line when the press names one; the guidance panel, not the link, chooses which files are listed. The tabs, the practice filters, the changed-files filter and the viewer the scenarios below describe are the Files app's now, and its own specs prove them (`story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/`); the board's browser tier proves only the Files app's link each press opens (`review-fidelity-outputs.story.ui.spec.ts`), and the Python tiers what the cdd server lists.
 
 ## Story: List Ticket Files
 
@@ -152,13 +152,13 @@ Requested (the person, 2026-11-12: "make this super simple - clicking on a sessi
 *Given* the [session](../../../../space/kanban/.context/kanban-model.md#session) button shows [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) checkout-flow's own session
 *But* not main, and not expanded
 *When* the Person opens checkout-flow's session from its session button
-*Then* the file view shows .sessions/checkout-flow
+*Then* the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on
 
 #### Scenario: Open the workpath folder from the details
 
 *Given* the session of ticket checkout-flow works in the workpath harness/.context
 *When* the Person opens checkout-flow's workpath from its details
-*Then* the Files app lists the entries of harness/.context
+*Then* the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on
 *But* the root chooser does not open
 
 ## Story: Browse Ticket Folder
@@ -169,7 +169,7 @@ Requested (the person, 2026-11-12: "make this super simple - clicking on a sessi
 
 *Given* checkout-flow's Discovery files are tests/a.md, tests/deep/b.md, and src/c.ts  
 *When* the Person browses checkout-flow's Discovery files  
-*Then* the Files app groups a.md and deep/b.md under tests/ and c.ts under src/
+*Then* the File Explorer groups a.md and deep/b.md under tests/ and c.ts under src/
 
 #### Scenario: Browse the ticket's session folder
 
@@ -177,4 +177,4 @@ Requested (the person, 2026-11-12: "make this super simple - clicking on a sessi
 
 *Given* checkout-flow's [session](../../../../space/kanban/.context/kanban-model.md#session-1) folder holds its log and validation-reports/stories-story-map-20261101T100000.md  
 *When* the Person browses checkout-flow's session folder  
-*Then* the Files app lists .sessions/checkout-flow/validation-reports/stories-story-map-20261101T100000.md under its folder
+*Then* the File Explorer lists .sessions/checkout-flow/validation-reports/stories-story-map-20261101T100000.md under its folder

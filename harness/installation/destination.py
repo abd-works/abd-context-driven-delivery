@@ -71,7 +71,9 @@ class InstallPlace:
         folder = self._guidance_source_folder(Path(install_folder))
         repo = self.repo
         if repo is None:
-            return folder
+            # A toolset's folder is a whole path from the drive, so with no repository to measure it from it is named by
+            # its own folder, as one outside the repository is: kept whole, it took the install out of the IDE folder.
+            return PROJECT_GUIDELINES.installs_from(folder) or Path(folder.name)
         try:
             relative = folder.resolve().relative_to(repo)
         except ValueError:

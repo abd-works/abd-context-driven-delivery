@@ -85,7 +85,7 @@ with description("the stories a graph reads at acceptance tests"):
         graph = Graph()
         self.practice = graph.practices.named("stories")
         self.practice.fidelities.current = self.practice.fidelities.entries["acceptance_tests"]
-        graph.load_working_copy(str(root), {"stories": str(root)}, force=True)
+        graph.load_files(str(root), ["stories"], ["."])
 
     with after.all:
         self.folder.cleanup()

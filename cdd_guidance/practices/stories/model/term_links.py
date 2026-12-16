@@ -8,7 +8,7 @@ import posixpath
 import re
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator, NamedTuple
+from typing import TYPE_CHECKING, Iterable, Iterator, NamedTuple
 
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.edge import EdgeFacts
@@ -66,10 +66,26 @@ def _place_in_document(node: "Node") -> Location | None:
     return next((place for place in _places_of(node) if place.file.endswith(".md")), None)
 
 
+def is_written_under_a_heading(node: "Node") -> bool:
+    """Whether a model document writes node, so a link can name its heading there; not a class only code writes."""
+    return _place_in_document(node) is not None
+
+
 def documents_linked_in(scenarios_file: Path) -> list[Path]:
     """The model documents the links of scenarios_file lead to, each once, in the order it first links them."""
     written = text_at(scenarios_file)
     return list(dict.fromkeys((scenarios_file.parent / found.group("file")).resolve() for found in _TERM_LINK.finditer(written)))
+
+
+def heading_target(node: "Node", named: "Node") -> str:
+    """The target a link in node's file writes to named, a node a model document writes under a heading of its own:
+    the document, from the folder of node's file, and the anchor of named's heading there
+    (``../.context/domain-model.md#cart-entity``)."""
+    place = _place_in_document(named)
+    document = (Path(named.practice.reading.in_graph.source_root) / place.file).resolve()
+    folder = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve().parent
+    section = next(each for each in MarkdownText(text_at(document)).sections() if each.start_line == place.line)
+    return f"{Path(os.path.relpath(document, folder)).as_posix()}#{section.anchor}"
 
 
 class TermLink(NamedTuple):
@@ -115,12 +131,31 @@ class ModelHeadings:
     def nodes_at(self, link: TermLink) -> list["Node"]:
         """The model's nodes read from the heading the link names; none when its document has no such heading, or the
         model read no node from it."""
-        text = self._document(link.document)
-        lines = text.anchored_lines(link.anchor) if text is not None else None
-        if lines is None:
-            return []
-        file = self._file_in_model(link.document)
-        return [node for node in self.nodes_in(link.document) if _place_in(node, file).line == lines[0]]
+        return self.nodes_at_each([link])
+
+    def nodes_at_each(self, links: Iterable[TermLink]) -> list["Node"]:
+        """The model's nodes read from each heading links name, in the order of the links: each document's nodes are
+        placed by the line they start on once for all its links, where a realization links each of its many headings and
+        looking for each one's nodes among all the document's took a quarter of a second for 150 (issue #205)."""
+        by_line: dict[Path, dict[int, list["Node"]]] = {}
+        found: list["Node"] = []
+        for link in links:
+            text = self._document(link.document)
+            lines = text.anchored_lines(link.anchor) if text is not None else None
+            if lines is None:
+                continue
+            if link.document not in by_line:
+                by_line[link.document] = self._nodes_by_line(link.document)
+            found.extend(by_line[link.document].get(lines[0], []))
+        return found
+
+    def _nodes_by_line(self, document: Path) -> dict[int, list["Node"]]:
+        """The nodes document writes, by the line each starts on there, in the order ``nodes_in`` gives them."""
+        file = self._file_in_model(document)
+        placed: dict[int, list["Node"]] = {}
+        for node in self.nodes_in(document):
+            placed.setdefault(_place_in(node, file).line, []).append(node)
+        return placed
 
     def nodes_in(self, document: Path) -> list["Node"]:
         """Every node document writes, each type's in the order the model holds its types, a class whose code the model
@@ -205,13 +240,13 @@ class ModelLinks(JoinedLinks):
         return next(iter(self._classes_led_to(node._graph_node, link.path)), None)
 
     def refused(self, node: PersistentNode, path: str) -> str:
-        return super().refused(node, path) or self._refused_as_several([self._target_to(node._graph_node, each) for each in self._classes_named(node._graph_node, path)])
+        return super().refused(node, path) or self._refused_as_several([heading_target(node._graph_node, each) for each in self._classes_named(node._graph_node, path)])
 
     def target_put_in(self, node: "Node", written: str) -> str:
         """What a link in node's file names the class that written names by: the model document that writes it, from the
         file's folder, and the anchor of its heading there; empty when no model document writes one class there."""
         named = self._classes_named(node, written)
-        return self._target_to(node, named[0]) if len(named) == 1 else ""
+        return heading_target(node, named[0]) if len(named) == 1 else ""
 
     def target_taken_out(self, node: "Node", written: str) -> str:
         """The target of the link node writes to the class that written names, as its file writes it; refused
@@ -249,17 +284,10 @@ class ModelLinks(JoinedLinks):
         targets = [f"{found.group('file')}#{found.group('anchor')}" for found in _TERM_LINK.finditer(written)]
         return [(target, self._classes_led_to(node, target)) for target in targets]
 
-    def _target_to(self, node: "Node", named: "Node") -> str:
-        place = _place_in_document(named)
-        document = (Path(named.practice.reading.in_graph.source_root) / place.file).resolve()
-        folder = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve().parent
-        section = next(each for each in MarkdownText(text_at(document)).sections() if each.start_line == place.line)
-        return f"{Path(os.path.relpath(document, folder)).as_posix()}#{section.anchor}"
-
     def _is_class_of_document(self, node: "Node", found: "Node") -> bool:
         """Whether found is of a type the relation leads node to, written in a model document: a parameter or a method can
         stand at a class's path."""
-        return _place_in_document(found) is not None and found.is_one_of(self.types_for(node.schema, node.type))
+        return is_written_under_a_heading(found) and found.is_one_of(self.types_for(node.schema, node.type))
 
     def _models(self, node: "Node") -> list["PracticeReading"]:
         reading = node.practice.reading

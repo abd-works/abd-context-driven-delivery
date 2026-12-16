@@ -47,7 +47,7 @@ class GraphCanvas:
             _write(root / STORY_MAP_FILE, markdown.render(markdown, Written(folder=root)))
             _write(root / UX_MAP_FILE, JsonUxMap().render(ux_map))
             graph = Graph()
-            graph.load_working_copy(str(root), {key: str(root) for key in PRACTICES}, force=True)
+            graph.load_files(str(root), list(PRACTICES), ["."])
         return cls.of_graph(graph)
 
     @classmethod

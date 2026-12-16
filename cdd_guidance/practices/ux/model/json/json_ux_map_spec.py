@@ -69,7 +69,7 @@ with description("a UX map written as JSON"):
 
         with it("should write no pair for an interaction that carries out none"):
             source = OrderingMap().build(UxMap.create())
-            source.find_screen("Catalog").regions[0].controls[0].interactions[0].pair = None
+            source.find_screen("Catalog").regions[0].controls[0].interactions[0].step_pair = None
             interaction = json.loads(JsonUxMap.create().render(source))["screens"][0]["regions"][0]["controls"][0]["interactions"][0]
             expect(list(interaction)).not_to(contain("pair"))
 

@@ -1,6 +1,5 @@
 import type { ReportData, ReportedViolationData, ReportRuleData, ViolationData } from '@cdd/space/kanban/ticket'
 
-import type { BoardClient } from '../board/board-client'
 import type { BoardPage } from '../board/board-page'
 import type { TicketClient } from './ticket-client'
 
@@ -9,12 +8,12 @@ export const locationOf = (violation: ViolationData): string => (violation.line 
 // Whether a rule that requires a judge listed violation for a reading: a candidate, which nothing has decided is wrong.
 export const isCandidate = (violation: ViolationData): boolean => violation.severity === 'candidate'
 
-// A Fix button's title says where the fix goes, as the repository's board sends fixes.
-export const fixTitleOn = (board: BoardClient): string => (board.sendsFixesDirectly ? 'Send this fix to the chat' : "Put this fix in the chat's prompt to edit and send")
+// A Fix button's title says where the fix goes, as Send directly says.
+export const fixTitleOn = (sendsDirectly: boolean): string => (sendsDirectly ? 'Send this fix to the chat' : "Put this fix in the chat's prompt to edit and send")
 
 // A False button's title says what it asks and where that goes.
-export const falseTitleOn = (board: BoardClient): string =>
-  board.sendsFixesDirectly ? 'Say this violation is false: the chat investigates the rule' : "Say this violation is false: put the request to investigate the rule in the chat's prompt"
+export const falseTitleOn = (sendsDirectly: boolean): string =>
+  sendsDirectly ? 'Say this violation is false: the chat investigates the rule' : "Say this violation is false: put the request to investigate the rule in the chat's prompt"
 
 export const CANDIDATE_TITLE = 'A rule that requires a judge listed this for a reading. It is not an error until a judge or a person reads it and says so'
 export const ACCEPT_TITLE = 'Accept this violation as it is: no later validation reports it while it stays the same'
@@ -68,7 +67,7 @@ export class ReportClient {
   }
 
   private deliver(prompt: string): Promise<void> {
-    return this.page.board.sendsFixesDirectly ? this.ticket.chat.command(prompt) : this.ticket.chat.fill(prompt)
+    return this.page.store.state.sendsDirectly ? this.ticket.chat.command(prompt) : this.ticket.chat.fill(prompt)
   }
 
   get path(): string {

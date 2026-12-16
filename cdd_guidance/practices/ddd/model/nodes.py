@@ -43,10 +43,9 @@ from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model import pascal_type_names
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.ddd.model.aggregate_folder_move import AggregateCode, AggregateFolderMove, CodeOfSection
-from cdd_guidance.practices.ddd.model.aggregate_links import MappedAggregates
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_in_code import DECLARED_BESIDE_THE_AGGREGATE, BlockInCode
-from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
+from cdd_guidance.practices.ddd.model.block_links import BlockLinks, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.event_edits import refused_when_twice
 from cdd_guidance.practices.ddd.model.event_list import EventList
 from cdd_guidance.practices.ddd.model.event_name import EventName
@@ -365,7 +364,7 @@ class SectionNode(DomainNode):
     def _aggregate_at(self, path: str) -> Any:
         """The graph's aggregate at path, a path or a link to one, described in the same document; refused when none is
         there."""
-        links, named = Aggregate.editable_links["mappedTo"], LinkText(path).path
+        links, named = self.links_written_by("Aggregate")["mappedTo"], LinkText(path).path
         if why := links.refused_for_type(self, "Aggregate", named):
             raise LinkNotWritable(self, "dependencies", path, why)
         return links.target_for_type(self, "Aggregate", named)
@@ -481,6 +480,9 @@ class Aggregate(SectionNode, Module):
     """Knows its root entity and its integrations. The entity loads invariant objects."""
 
     _semantic_type_name = "Aggregate"
+    # The building blocks its section writes, each added by its own tool, such as new_entity or new_value_object, and taken
+    # out by that block's remove.
+    facts_not_edited = {"participants": "derived: the building blocks written in its section, each added by its new_ tool and taken out by its remove"}
     # What the aggregate keeps true, the paragraphs under its heading, which the graph saves and a description edit writes.
     graph_facts = (*Module.graph_facts, "description")
 
@@ -562,7 +564,6 @@ class Aggregate(SectionNode, Module):
         return self.rendered("edit_description", description=description)
 
     movable_under = ("BoundedContext",)
-    editable_links = {"mappedTo": MappedAggregates()}
     child_kinds = {
         "EntityRoot": {"identity": str, "description": str},
         "Entity": {"identity": str, "description": str},
@@ -706,7 +707,7 @@ class Aggregate(SectionNode, Module):
         stated = [add.fields["identity"]] if add.fields.get("identity") else list(add.fields.get("payload") or ())
         card.properties = [self._property_declared(add.name, written) for written in stated]
         refused_when_twice(f"adding {add.name}", card.properties)
-        links = LINKS_OF_KIND.get(add.kind)
+        links = next((each for each in self.links_written_by(add.kind).values() if isinstance(each, BlockLinks)), None)
         for target in self._linked_of(add, links):
             links.changed_on(card, LinkChange(into=links.name_of(target)))
         if add.kind == "Repository":
@@ -755,7 +756,7 @@ class Aggregate(SectionNode, Module):
         context, by its integrations: one it does not write yet is added, one to any other aggregate is taken out, and
         one it keeps keeps its pattern and its other fields; answer the aggregate. A path no aggregate is at, or one in
         its own context, is refused before any line is written (*LinkNotWritable*)."""
-        links = self.editable_links["mappedTo"]
+        links = self.link_fields["mappedTo"]
         targets = [self._aggregate_at(path) for path in dependencies]
         for target in targets:
             if why := links.refused(self, target.path):
@@ -776,7 +777,7 @@ class Aggregate(SectionNode, Module):
         """Make edit, one of the link tools' edits, on this aggregate's integrations in its document, once it is checked
         (*LinkEdit*)."""
         LinkEdit.from_arguments(self, edit, arguments).checked()
-        links = self.editable_links[arguments["relation"]]
+        links = self.link_fields[arguments["relation"]]
         taken_out, put_in = (arguments.get(name, "") for name in LINK_EDITS[edit])
         out = next((each for each in links.led_to(self._graph_node) if taken_out and each.path == LinkText(taken_out).path), None)
         target = links.target_of(self, LinkText(put_in).path) if put_in else None
@@ -1174,8 +1175,12 @@ class ContextMapping(DomainNode):
     editable_fields = {field: str for field in Integration.FIELDS}
     document_edits = frozenset({"edit_field"})
     tool_details = {"edit_field": "The pattern is how the two contexts agree, such as `customer-supplier`; crosses is what passes between them, and integration the call that passes it."}
-    # The aggregates it joins are the ones its integration is written under and links to.
-    fact_tools = {"local": "aggregate.link", "remote": "aggregate.relink"}
+    # The aggregates it joins are the ones its integration is written under and links to; the mapping itself is that
+    # integration, in the bounded context of its local aggregate, which aggregate.link adds and aggregate.unlink takes out.
+    fact_tools = {"local": "aggregate.link", "remote": "aggregate.relink", "belongsTo": "aggregate.link"}
+    # Its two sides are worked out from the integration the local aggregate writes, which goes with that aggregate's
+    # section and is taken out of it with the remote one, or from the words of a `Local → Remote` line.
+    facts_not_edited = dict.fromkeys(("local", "remote"), "derived: read from the integration or the line that names its two aggregates")
 
     def rename(self, name: str) -> "ContextMapping":
         """Refused, and no tool: a mapping is called by the two aggregates it joins, which the aggregate's link tools
@@ -1356,7 +1361,7 @@ class BoundedContext(SectionNode, Module):
         reading.graph.file_texts.take_away(own)
         if not any(own.parent.iterdir()):
             own.parent.rmdir()
-        reading.graph.reads.refresh([str(own), *([str(Path(reading.root) / place.file)] if place is not None else [])], apart=False, checks=False)
+        reading.graph.reads.refresh([str(own), *([str(Path(reading.root) / place.file)] if place is not None else [])], checks=False)
         return self
 
     @mcp
@@ -1414,7 +1419,7 @@ class BoundedContext(SectionNode, Module):
         node = self._graph_node
         own = [each for each in self.persisted_on.edges.direct_children(node) if each.type == "Aggregate"]
         reached: dict[str, list[str]] = {each.path: [] for each in own}
-        links = Aggregate.editable_links["mappedTo"]
+        links = self.links_written_by("Aggregate")["mappedTo"]
         for written in dependencies:
             local, _, remote = (part.strip() for part in written.replace("→", "->").partition("->"))
             if local not in reached:

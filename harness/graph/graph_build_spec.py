@@ -53,7 +53,7 @@ with describe("a graph build"):
     with before.each:
         self.graph = Graph()
         self.places = _where_built(self.graph)
-        self.task = BuildTask(BuildStep.READ, apart=False)
+        self.task = BuildTask(BuildStep.READ)
 
     with context("with no call being answered on its thread"):
         with it("runs in this process"):
@@ -213,7 +213,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
         self.graph.scope = LoadScope(self.folder)
         self.read = _practices_read(self.graph)
         # The first refresh loads each practice's rules and schema; each example then times only its own refresh.
-        self.graph.reads.refresh([str(self.folder / "notes.txt")], apart=False)
+        self.graph.reads.refresh([str(self.folder / "notes.txt")])
 
     with before.each:
         self.read.clear()
@@ -222,7 +222,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
         # Issue #140: a bounded-context map's drawing is no story map and no UX board, and DDD reads a drawing beside
         # its map only when asked for it, once written since, so no practice reads it again.
         with it("reads again no practice that does not read that diagram, never Clean Engineering's code"):
-            self.graph.reads.refresh([str(self.folder / ".context" / "bounded-context-map.drawio")], apart=False)
+            self.graph.reads.refresh([str(self.folder / ".context" / "bounded-context-map.drawio")])
             expect(self.read).to(equal([]))
 
     # UX and BDD read after Stories: UX links its screens to stories and steps, and BDD links each block to the nodes its
@@ -230,14 +230,14 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
     with context("that names a story map drawn as a drawio diagram, as a render writes one"):
         with it("reads again Stories, which reads it, and those that read after it, never Clean Engineering's code"):
             with _reading_adds_a_node(self.graph, "stories", self.read, "Epic"):
-                self.graph.reads.refresh([str(self.folder / ".context" / "story-map.drawio")], apart=False)
+                self.graph.reads.refresh([str(self.folder / ".context" / "story-map.drawio")])
             expect(self.read).to(equal(["stories", "ux", "bdd"]))
 
     with context("that names a story map in a .context, as a render of the map reads it first"):
         # Issue #140: DDD reads no story map, so a refresh of one no longer reads DDD's documents again.
         with it("reads again the practices that read the map and those that read after them, never Clean Engineering's code or DDD's documents"):
             with _reading_adds_a_node(self.graph, "stories", self.read, "Epic"):
-                self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
+                self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")])
             expect(self.read).to(equal(["stories", "ux", "bdd"]))
 
     # Issue #165: Stories links each epic to the modules its steps reach, an edge Clean Engineering's module holds, so a
@@ -249,7 +249,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             epic = stories.add_file("Epic", ".context/story-map.md", "Shop")
             module = clean.add_file("Module", "src", "src")
             self.graph.edges.relate("usedBy", module, epic)
-            self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
+            self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")])
             expect(self.read).to(equal(["stories", "ux", "bdd"]))
 
     # Card 2f5349326f11: a practice read again only because it reads after one that was is read to link to it again, so
@@ -257,7 +257,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
     with context("that names a code file"):
         with context("whose read leaves Clean Engineering holding what it held"):
             with it("reads again Clean Engineering alone: no other practice may read production code, and those that read after it read nothing it changed"):
-                self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
+                self.graph.reads.refresh([str(self.folder / "src" / "cart.py")])
                 expect(sorted(self.read)).to(equal(["clean_engineering"]))
 
         # Card 2f5349326f11: a refresh left Stories as it was while the refresh dropped the edges its
@@ -266,7 +266,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             with it("reads Stories again, which makes that edge"):
                 with _class_read_again(self.graph, self.read, "src/cart.py", "Cart") as (cart, example):
                     self.graph.edges.relate("shownOn", cart, example)
-                    self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
+                    self.graph.reads.refresh([str(self.folder / "src" / "cart.py")])
                 expect(self.read).to(contain("stories"))
 
         with context("whose read leaves Clean Engineering holding what it held, and an example demonstrates the class read again"):
@@ -275,7 +275,7 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
                 with _class_read_again(self.graph, self.read, "src/cart.py", "Cart") as (cart, example):
                     self.graph.edges.group("demonstrates", cart, example)
                     self.graph.edges.relate("demonstratedThrough", cart, example)
-                    self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
+                    self.graph.reads.refresh([str(self.folder / "src" / "cart.py")])
                     clean = self.graph.practices.held["clean_engineering"].reading.in_graph
                     self.now = clean.node(cart.node_id)
                     self.led = sorted((edge.kind, edge.child.node_id) for edge in clean.edge_index.leaving(self.now) if edge.child is example)
@@ -292,18 +292,18 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             with it("reads again Clean Engineering and every practice that reads after it"):
                 (self.folder / "src" / "till.py").write_text("class Till:\n    pass\n", encoding="utf-8")
                 with _reading_adds_a_node(self.graph, "clean_engineering", self.read):
-                    self.graph.reads.refresh([str(self.folder / "src" / "till.py")], apart=False)
+                    self.graph.reads.refresh([str(self.folder / "src" / "till.py")])
                 expect(sorted(self.read)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
     with context("that names a file that is gone"):
         with it("reads every practice that may have read it again, and every practice after one whose read changed, as a module's facts name its files"):
             with _reading_adds_a_node(self.graph, "clean_engineering", self.read):
-                self.graph.reads.refresh([str(self.folder / "src" / "basket.py")], apart=False)
+                self.graph.reads.refresh([str(self.folder / "src" / "basket.py")])
             expect(sorted(self.read)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
     with context("that names a file no practice reads"):
         with it("reads no practice again"):
-            self.graph.reads.refresh([str(self.folder / "notes.txt")], apart=False)
+            self.graph.reads.refresh([str(self.folder / "notes.txt")])
             expect(self.read).to(equal([]))
 
 

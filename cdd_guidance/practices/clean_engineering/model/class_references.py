@@ -18,6 +18,7 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import searched_text
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph_sources import GraphSources
+from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.graph.skipped_folders import WALKS, scanned_files
 from harness.markdown.format import Format
 
@@ -92,19 +93,23 @@ class KeptCalls:
 
 class ClassReferences:
     """The places in other code that name the class node is, or one of its members: root is the project's folder, and
-    persisted_on what an edit of the class works on, its files' texts, the graph's practices and its reads."""
+    persisted_on what an edit of the class works on, its files' texts, the graph's practices and its reads; names_read,
+    what each file's code names as the edit has read it so far."""
 
-    def __init__(self, node: "Node", root: Path, persisted_on: Any) -> None:
+    def __init__(self, node: "Node", root: Path, persisted_on: Any, names_read: "dict[Path, CodeNames] | None" = None) -> None:
         self._node = node
         self._root = Path(root)
         self._persisted_on = persisted_on
         self._texts = persisted_on.file_texts
         # The text of each file an edit searches, read once for it, and the importers it finds, by what it asks.
         self._searched: dict[Path, str] = {}
-        # What each file's code names, by the file, as long as its lines stay as they were read.
-        self._names_read: dict[Path, CodeNames] = {}
+        # What each file's code names, by the file, as long as its lines stay as they were read: those of one edit, which
+        # asks them once to check a rename and again to write it, when it hands them over.
+        self._names_read: dict[Path, CodeNames] = names_read if names_read is not None else {}
         self._importers_found: dict[tuple, tuple[list[str], set[str]]] = {}
         self._script_imports: KeptOfText[list[ClassReference]] = KeptOfText()
+        # Each line its edits wrote, by the file's path from the project and the line's number, as it was and as it is.
+        self.lines_written: dict[str, dict[int, tuple[str, str]]] = {}
 
     @property
     def code_formats(self) -> list[str]:
@@ -224,18 +229,18 @@ class ClassReferences:
         """Each code file of the class's languages, the specs and the tests left out, whose text declares a class or
         another type called name at its top level, by its path from the project: a graph opened by names holds no class
         of a file nothing opened, so the text says it (card 73f62b9364a9)."""
-        if self._clean_engineering is None:
+        if self.clean_engineering is None:
             return []
         declaring = re.compile(rf"^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|interface|enum|type)\s+{re.escape(name)}(?![\w$])", re.MULTILINE)
-        reads = self._clean_engineering.reading.may_read
+        reads = self.clean_engineering.reading.may_read
         return sorted(self.relative(path) for path, text in self.code_texts() if name in text and not _TEST_FILE.search(path.stem) and declaring.search(text) and reads([path]))
 
     def imports_called(self, old: str) -> dict[str, list[ClassReference]]:
         """The imports called old, and the star imports, each production file and each spec writes, as the reads of the
         code and of the specs keep them, by file."""
-        if self._clean_engineering is None:
+        if self.clean_engineering is None:
             return {}
-        in_graph = self._clean_engineering.reading.in_graph
+        in_graph = self.clean_engineering.reading.in_graph
         kept: dict[str, list[ClassReference]] = {}
         for folder in folders_of(in_graph):
             by_file = folder.get_fact(_IMPORTED_BY_FILE) if folder.has_fact(_IMPORTED_BY_FILE) else {}
@@ -264,8 +269,8 @@ class ClassReferences:
 
     def imports_written(self, file: str) -> None:
         """Keep what file, by its path from the project, imports once an edit wrote an import in it."""
-        if self._clean_engineering is not None:
-            self._clean_engineering.reading.code_index.imports_written(file, "".join(self._texts.of(self._root / file)))
+        if self.clean_engineering is not None:
+            self.clean_engineering.reading.code_index.imports_written(file, "".join(self._texts.of(self._root / file)))
 
     ## a member's callers
 
@@ -304,9 +309,9 @@ class ClassReferences:
         # Reading code imports this practice's model, so it is imported once the model is.
         from cdd_guidance.practices.clean_engineering.reading.code_apart import CodeApart, CodeHeld
 
-        if self.is_opened_by_names and self._clean_engineering is not None:
+        if self.is_opened_by_names and self.clean_engineering is not None:
             self._persisted_on.file_texts.write_held()
-            return CodeApart(self._clean_engineering.reading, self.nodes_of)
+            return CodeApart(self.clean_engineering.reading, self.nodes_of)
         return CodeHeld(self.code_index, self.nodes_of)
 
     def read(self, files: Iterable[Path]) -> bool:
@@ -402,9 +407,9 @@ class ClassReferences:
         return found
 
     def listed_above_sections(self, member: str = "") -> list[str]:
-        """Each line of the class's own card that writes member, or any member but the constructor when none is asked
-        for, with no `------` above it, as `work/.context/job-model.md line 4: + run(): None`: a card lists its members
-        under that line, so these are read as none, and no edit writes them."""
+        """Each line of the class's own card that writes member, or any member when none is asked for, with no `------`
+        above it, as `work/.context/job-model.md line 4: + run(): None`: a card lists its members under that line, so
+        these are read as none, and no edit writes them. The constructor is never one: a card writes it above that line."""
         place = self.card
         if place is None:
             return []
@@ -413,17 +418,18 @@ class ClassReferences:
             listed = _LISTED.match(line)
             if line.startswith("#") or _SECTIONS.match(line):
                 break
-            if listed is not None and (listed["name"] == member if member else listed["name"] != self._node.name):
+            if listed is not None and listed["name"] != self._node.name and listed["name"] == (member or listed["name"]):
                 found.append(f"{place.file} line {at}: {line.strip()}")
         return found
 
     def _is_another_card(self, path: Path, at: int, name: str) -> bool:
         """Whether the card headed at that line of path, for a class called name, is the class's and not one the graph
-        holds: a card it holds is this class's own, or another class's of that name, and so is one in a module whose
-        own code declares another class of that name."""
+        holds: a card it holds, any of a class's cards in its module's model documents (``Node.all_places``), is this
+        class's own, or another class's of that name, and so is one in a module whose own code declares another class
+        of that name."""
         relative, places = self.relative(path), [*self._places.values()]
         nodes = (node for practice in self._persisted_on.practices.opened.values() for node in practice.reading.in_graph.nodes())
-        if any(place.file == relative and place.line == at for places in (places, *(node.places.values() for node in nodes)) for place in places):
+        if any(place.file == relative and place.line == at for places in (places, *([place for _, place in node.all_places] for node in nodes)) for place in places):
             return False
         declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(name)}\b")
         own = {self._root / place.file for place in places}
@@ -457,9 +463,11 @@ class ClassReferences:
         return [self._node, *(edge.child for edge in self._persisted_on.edges.from_parent(_IS_A, self._node))]
 
     def nodes_carded_at(self, document: str, line: int) -> "list[Node]":
-        """Every practice's nodes the graph holds whose card is headed at that line of document, by its path."""
+        """Every practice's nodes the graph holds whose card is headed at that line of document, by its path. Only a node
+        written in document is asked where its card is: asking every node, which works out the format of each one's
+        file, took 0.04 s of the rename of the class with the most arrows (card 80a52d31028f)."""
         nodes = (node for practice in self._persisted_on.practices.opened.values() for node in practice.reading.in_graph.nodes())
-        return [node for node in nodes if (place := node.places.get("markdown")) is not None and (place.file, place.line) == (document, line)]
+        return [node for node in nodes if _is_written_in(node, document) and (place := node.places.get("markdown")) is not None and (place.file, place.line) == (document, line)]
 
     @property
     def card(self) -> "Location | None":
@@ -485,15 +493,15 @@ class ClassReferences:
         code that declares the classes these card. They are read together, since each read renews the links of every file
         that reaches what it read."""
         documents = sorted({document for document, _line in headed})
-        if self._clean_engineering is None:
+        if self.clean_engineering is None:
             self.read(documents)
-        if self._clean_engineering is None:
+        if self.clean_engineering is None:
             return
         code: list[Path] = []
         for document in documents:
             lines = self.document_lines(document)
             carded = {word for at in (line for each, line in headed if each == document) for word in WORD.findall(lines[at - 1])[:1]}
-            code += self._clean_engineering.reading.code_of_cards(document.parent.parent, {Name(each).kebab for each in carded})
+            code += self.clean_engineering.reading.code_of_cards(document.parent.parent, {Name(each).kebab for each in carded})
         self.read([*documents, *code])
 
     def document_lines(self, path: Path) -> list[str]:
@@ -547,9 +555,11 @@ class ClassReferences:
 
     def _unimported_read(self, name: str) -> None:
         """Have a graph opened by names read each file whose code names the class called name and imports nothing of
-        that name, since only the graph's links say whether it means this class."""
-        is_named = _naming(name)
-        self.read(path for path in self._unread_where(is_named) if not _called(self.imports_in(path), name) and is_named(self.names_in(path).code))
+        that name, since only the graph's links say whether it means this class. A file that writes the name only in its
+        comments or strings is left unread: a read links it to no class, and the rename leaves those words as they are.
+        Reading them took 0.4 s of a rename's check, and 1.0 s more once the rename's own imports were written and the
+        name stood only in strings (card 70f94bcaf3b0)."""
+        self.read(path for path in self._unread_where(_naming(name)) if not _called(self.imports_in(path), name) and self.names_in(path).names_as_code(name))
 
     def declaring_files_read(self, folder: str) -> None:
         """Have a graph opened by names read each code file under folder, by its path from the project, whose text
@@ -603,13 +613,19 @@ class ClassReferences:
         except FileChangedOutside:
             if file in {self._root / place.file for place in self._places.values()}:
                 raise
-            self._persisted_on.reads.refresh([str(file)], apart=False, checks=False)
+            self._persisted_on.reads.refresh([str(file)], checks=False)
             return self._texts.of(file)
 
     def _put(self, written: dict[Path, list[str]]) -> list[Path]:
-        """Write each file whose lines changed, and answer those the graph has read, each on disk."""
+        """Write each file whose lines changed, keeping each line written (``lines_written``), and answer those the graph
+        has read, each on disk."""
         changed = [file for file, lines in written.items() if lines != self._texts.of(file)]
         for file in changed:
+            was = self._texts.of(file)
+            kept = self.lines_written.setdefault(self.relative(file), {})
+            for at, (before, now) in enumerate(zip(was, written[file]), 1):
+                if before != now:
+                    kept[at] = (kept.get(at, (before, now))[0], now)
             self._texts.write(file, written[file])
         read = [file for file in changed if self.has_read(file)]
         if read:
@@ -638,13 +654,13 @@ class ClassReferences:
         return self._texts
 
     @property
-    def _clean_engineering(self) -> Any:
+    def clean_engineering(self) -> Any:
         """Clean Engineering's practice on the graph, whose reading links the calls; none when it is not open."""
         return self._persisted_on.practices.opened.get(_CLEAN_ENGINEERING)
 
     @property
     def code_index(self) -> "CodeIndex | None":
-        return self._clean_engineering.reading.code_index if self._clean_engineering is not None else None
+        return self.clean_engineering.reading.code_index if self.clean_engineering is not None else None
 
 
 def _called(references: Iterable, name: str) -> list[ClassReference]:
@@ -657,3 +673,9 @@ def _naming(name: str) -> Callable[[str], bool]:
     every file in a hundredth of the time the word takes to look for."""
     word = re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
     return lambda text: name in text and word.search(text) is not None
+
+
+def _is_written_in(node: "Node", document: str) -> bool:
+    """Whether document, a path from the project, is the file node is read from or one it is written in besides, read
+    from its facts alone (``Node.places``)."""
+    return node.source_file == document or any(place and place[0] == document for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())

@@ -162,9 +162,19 @@ class ContextSection:
     def _aggregate_end(self, lines: list[str], start: int) -> int:
         """An aggregate's section ends at the next aggregate heading or group heading."""
         after = start + 1
-        while after < len(lines) and not (lines[after].strip().startswith(_AGGREGATE) or _GROUP.match(lines[after].strip())):
+        while after < len(lines) and not (lines[after].strip().startswith(_AGGREGATE) or self._heads_group(lines, after)):
             after += 1
         return after
+
+    @staticmethod
+    def _heads_group(lines: list[str], at: int) -> bool:
+        """Whether the line at at is a `*Group*` heading: a line in italics that the next aggregate heading follows, with
+        only the group's `> ` notes between. Any other line in italics, such as the rule a class's summary states, stays
+        in the section it is written in."""
+        if not _GROUP.match(lines[at].strip()):
+            return False
+        following = next((line.strip() for line in lines[at + 1:] if line.strip() and not line.strip().startswith(_NOTE.strip())), "")
+        return following.startswith(_AGGREGATE)
 
     def lines(self) -> list[str]:
         context = self._context

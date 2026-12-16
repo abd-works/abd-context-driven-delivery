@@ -1,4 +1,4 @@
-"""The examples the Serve Dev Lane Apps On Their Own Ports story shares: the Files app's server as one lane or the other
+"""The examples the Serve Dev Lane Apps On Their Own Ports story shares: the Graph app's server as one lane or the other
 makes it, with nothing listening on this computer's ports.
 
 Scenarios: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/serve-dev-lane-apps-on-their-own-ports/
@@ -10,10 +10,10 @@ from pathlib import Path
 from harness.apps.app import AppServer, NodeScript, PortProbe
 from harness.mcp.server_lanes import ServerLane
 
-# Seed: the Files app's folder and script, and the port its ports file gives it, as harness/files_app/app holds them.
-FILES_FOLDER = Path("harness") / "files_app" / "app"
-FILES_SCRIPT = "serve.ts"
-FILES_PORTS = (8783,)
+# Seed: the Graph app's folder and script, and the first port its ports file gives it, as space/guidance_panel/app holds them.
+GRAPH_FOLDER = Path("space") / "guidance_panel" / "app"
+GRAPH_SCRIPT = "start.ts"
+GRAPH_PORTS = (5173,)
 
 
 class NothingAnswers(PortProbe):
@@ -23,6 +23,6 @@ class NothingAnswers(PortProbe):
         return False
 
 
-def seed_files_server(lane: ServerLane) -> AppServer:
-    """The Files app's server as the cdd server of lane makes it."""
-    return AppServer(NodeScript(FILES_FOLDER, FILES_SCRIPT), FILES_PORTS, NothingAnswers(), lane)
+def seed_graph_server(lane: ServerLane) -> AppServer:
+    """The Graph app's server as the cdd server of lane makes it."""
+    return AppServer(NodeScript(GRAPH_FOLDER, GRAPH_SCRIPT), GRAPH_PORTS, NothingAnswers(), lane)

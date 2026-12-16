@@ -8,7 +8,7 @@ Map: .context/story-map.md, (E) Switch Files App Between Files And Graph and (E)
 Steps reach the session only through the namespace a tier hands them (`world.Ticket`), so the domain spec and the cdd
 tools spec replay the same steps. A file is named from the project, as the Files app names it.
 
-Covered by the Files app's own specs (`harness/files_app/app/files/files-graph.spec.ts`), not here, because only the page
+Covered by the Files app's own specs (`space/guidance_panel/app/shared/files/files-graph.spec.ts`), not here, because only the page
 shows them: the file bar's Graph button, each tree drawn collapsed, the open file kept open, switching back to the files,
 the practice toggles and the chat bar's dots narrowing the graph, files opening below the first, folds opening around the
 selected nodes, and the page scrolling to them. The Thens below check what the session answers the page for each: the
@@ -39,7 +39,7 @@ def lines_of(world, name: str) -> list[tuple[str, int, int]]:
 # --- Switch Files App To Graph View -------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a node opens its file")
+@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a node shows its lines")
 def _(s):
     @s.given("the Knowledge Graph app shows checkout-flow's graph")
     def _(world):
@@ -54,7 +54,7 @@ def _(s):
         expect(world.lines).to(equal([(TICKET_CODE, 2, 3)]))
 
 
-@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a folder's node opens every listed file below it")
+@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a folder's node shows the lines it covers in every listed file below it")
 def _(s):
     @s.given("the Knowledge Graph app shows checkout-flow's graph")
     def _(world):

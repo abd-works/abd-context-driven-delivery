@@ -4,12 +4,12 @@ file of the working copy."""
 
 from __future__ import annotations
 
-import tempfile
+import re
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from harness.git.git import Git
+from harness.graph.graph_sources import GraphSources
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
@@ -20,6 +20,8 @@ _CODE_SUFFIXES = frozenset({".py", ".ts", ".tsx", ".js", ".jsx", ".mjs"})
 _OF_NO_CLASS = "_module"
 # The edge that says an operation takes a parameter, whose name nothing outside the operation uses.
 _TAKES = "hasParameter"
+# A word as ``grep -w`` reads one: letters, digits and underscores.
+_WORD = re.compile(r"[A-Za-z0-9_]+")
 
 
 class FileUses(NamedTuple):
@@ -32,22 +34,14 @@ class FileUses(NamedTuple):
     linked: frozenset[str] = frozenset()
     declares: frozenset[str] = frozenset()
 
-    @property
-    def record(self) -> list[list[str]]:
-        return [sorted(self.linked), sorted(self.declares)]
-
-    @classmethod
-    def from_record(cls, record: list[list[str]]) -> FileUses:
-        linked, declares = record
-        return cls(frozenset(linked), frozenset(declares))
-
 
 class UsesAround:
     """The files beside named, files a graph opened by names has read: those their nodes link to, either way, other than
-    by placing one node under another, and those whose text names a class, a function or a heading one of them declares,
-    as ``git grep -w`` finds them over the working copy, untracked files too and ignored ones not. A file may name one
-    and use another of that name; reading it too costs one file, where leaving out a file that uses one leaves a broken
-    rule unseen."""
+    by placing one node under another, and those of the files a practice reads and the graph has not read yet whose text
+    names a class, a function or a heading one of them declares (*NamesInFiles*): a file the graph has read is not
+    read again for it, and a folder no reading reads, such as the sessions' records, is not searched (card
+    5596f56e27ef). A file may name one and use another of that name; reading it too costs one file, where leaving out a
+    file that uses one leaves a broken rule unseen."""
 
     def __init__(self, graph: Graph, named: list[Path]) -> None:
         self._graph = graph
@@ -55,7 +49,7 @@ class UsesAround:
 
     @property
     def files(self) -> list[Path]:
-        """What the named files use and what uses them, each a file, none of them named."""
+        """What the named files use, and the files the graph has not read that use them, each a file, none of them named."""
         return sorted(file for file in {*self._used, *self._using} if file not in self._named and file.is_file())
 
     @cached_property
@@ -77,16 +71,55 @@ class UsesAround:
 
     @property
     def _using(self) -> set[Path]:
-        names = sorted({name for file in self._read for name in file.named_alone if name.strip()})
+        names = {name for file in self._read for name in file.named_alone if name.strip()}
         if not names:
             return set()
-        folder = Path(self._graph.folder)
-        with tempfile.TemporaryDirectory() as held:
-            # The names go in a file of patterns, since a document declares more than a command line holds.
-            patterns = Path(held, "names")
-            patterns.write_text("\n".join(names) + "\n", encoding="utf-8")
-            found = Git(folder).found("grep", "--no-index", "--exclude-standard", "-l", "-w", "-F", "-f", str(patterns))
-        return {whole_path(folder / name) for name in found}
+        reads = self._graph.reads
+        unread = [file for file in map(whole_path, GraphSources(self._graph).files) if file not in self._named and not reads.has_read(file)]
+        return set(NamesInFiles(names).files_naming(unread))
+
+
+class NamesInFiles:
+    """The files whose text writes one of names as a whole word, as ``grep -w -F`` finds them: a name that is a word of
+    code is looked up among the words of each file, so a search for every name a repository declares reads each file
+    once, where ``git grep -w -F`` over this repository for 2,000 names took over a minute and a check of every file,
+    which searched for some 8,000, never answered (card 27727cc918f1). A name of several words, such as a heading, is
+    looked for in a file that holds each of its words."""
+
+    def __init__(self, names: set[str]) -> None:
+        self._words = {name for name in names if _WORD.fullmatch(name)}
+        self._phrases = [(name, set(_WORD.findall(name))) for name in sorted(names - self._words)]
+
+    def files_naming(self, files: list[Path]) -> list[Path]:
+        """Each of files that writes one of the names; a file that cannot be read writes none."""
+        return [file for file in files if self._named_in(file)]
+
+    def _named_in(self, file: Path) -> bool:
+        try:
+            text = file.read_bytes().decode("utf-8", "replace")
+        except OSError:
+            return False
+        words = set(_WORD.findall(text))
+        if not self._words.isdisjoint(words):
+            return True
+        return any(held <= words and _written_whole(name, text) for name, held in self._phrases)
+
+
+def _written_whole(name: str, text: str) -> bool:
+    """Whether text writes name with no letter, digit or underscore running on from either end of it."""
+    found = text.find(name)
+    while found >= 0:
+        end = found + len(name)
+        starts_whole = found == 0 or not (_is_word(text[found - 1]) and _is_word(name[0]))
+        ends_whole = end == len(text) or not (_is_word(text[end]) and _is_word(name[-1]))
+        if starts_whole and ends_whole:
+            return True
+        found = text.find(name, found + 1)
+    return False
+
+
+def _is_word(character: str) -> bool:
+    return bool(_WORD.fullmatch(character))
 
 
 class _NamedFile:

@@ -46,6 +46,8 @@ ARCHIVE_FOLDER = "queue-archive"
 # How a copy of the whole queue file that clear keeps in the queue archive is named, before the time it was copied: it
 # holds the queue as it stood, not prompts taken off, so the lookup of when a prompt was taken off reads past it.
 WHOLE_FILE_COPY = "prompt-queue-"
+# The whole queue as it stood when its last item was done, kept in the work folder of the session the chat works in.
+LATEST_QUEUE_FILE = "latest-prompt-queue.json"
 # What ends the name of the queue a handoff keeps beside it, such as handoff-20261208T101500.prompt-queue.json.
 HANDOFF_QUEUE_SUFFIX = ".prompt-queue.json"
 # What marks a step that came from a message the person sent: a correction or comment filed under the goal it belongs to.
@@ -1154,8 +1156,10 @@ class Item:
     @mcp
     @agent_tool
     def done(self) -> dict:
-        """Mark this item done once its work is done: it stays in its place, drawn dim, so the person sees it finish, and the next item not done is the next to do. An agent working through the queue does each item in order, first to last, and calls this as it finishes each one. Answers only that it worked."""
-        return self._held_queue.change(self._id, Item._mark_done)
+        """Mark this item done once its work is done: it stays in its place, drawn dim, so the person sees it finish, and the next item not done is the next to do. An agent working through the queue does each item in order, first to last, and calls this as it finishes each one. In a session, the whole queue is then saved in the session's work folder as latest-prompt-queue.json, so a new chat on the session starts from it with queue.load_from_file, without a handoff. Answers only that it worked."""
+        answer = self._held_queue.change(self._id, Item._mark_done)
+        self._held_queue.keep_latest()
+        return answer
 
     @mcp
     @agent_tool
@@ -1937,6 +1941,7 @@ class Queue:
         self._folder = file.parent
         self._file = KeptJsonFile(file, QueueFileUnreadable)
         self._archive_folder = archive or file.parent / ARCHIVE_FOLDER
+        self._session_folder = archive.parent if archive is not None and not handed_off_with else None
         self._attachments_folder = file.parent / ATTACHMENTS_FOLDER
         self._handed_off_with = handed_off_with
 
@@ -2268,6 +2273,19 @@ class Queue:
 
     @mcp
     @agent_tool
+    def keep_latest(self) -> Path | None:
+        """Save the whole queue, as its file holds it, in the work folder of the session the chat works in, as
+        latest-prompt-queue.json, and answer that file: a new chat on the session builds the same queue with
+        queue.load_from_file, with no handoff written first. The file holds the queue of the chat that last finished an
+        item there. A queue in no session saves nothing, since its own file in the chat's folder is that copy already,
+        and neither does the queue a handoff kept, which is not a chat's own."""
+        if self._session_folder is None:
+            return None
+        saved = self._session_folder / LATEST_QUEUE_FILE
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        JsonFile(saved).write(self._file.read())
+        return saved
+
     def save_to_file(self, path: str) -> dict:
         """Save this chat's whole prompt queue, as its file holds it, to the file at path, whole path from the drive, in one call: every item with its bot, steps and states, the bots' themes and whether it is on. queue.load_from_file builds the queue again from it. The queue a handoff kept beside it (handoff-{timestamp}.prompt-queue.json) is never saved over: session.write_handoff alone writes it, with the cards it handed off, and a save there is refused. Answers only that it worked."""
         saved = Path(path)

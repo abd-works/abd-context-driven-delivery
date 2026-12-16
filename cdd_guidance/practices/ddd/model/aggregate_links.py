@@ -17,8 +17,8 @@ if TYPE_CHECKING:
 class AggregateLinks(JoinedLinks):
     """*AggregateLinks* are a node's links of relation to aggregates its own document describes."""
 
-    def __init__(self, relation: str) -> None:
-        super().__init__(relation, relation)
+    def __init__(self, relation: str, fact: str = "") -> None:
+        super().__init__(relation, fact or relation)
 
     def refused(self, node: PersistentNode, path: str) -> str:
         """Why node cannot be linked to the aggregate at path; empty when it can."""
@@ -46,9 +46,6 @@ class MappedAggregates(AggregateLinks):
     """The aggregates of other bounded contexts an aggregate's integrations reach, each joined to it by a context
     mapping, which the DDD schema writes on the bounded context; so it says of no aggregate what it maps to."""
 
-    def __init__(self) -> None:
-        super().__init__("mappedTo")
-
     def types_for(self, schema: PracticeSchema, node_type: str) -> tuple[str, ...]:
         return ("Aggregate",)
 
@@ -70,9 +67,6 @@ class MappedAggregates(AggregateLinks):
 
 class EventConsumers(AggregateLinks):
     """The aggregates that react to a domain event."""
-
-    def __init__(self) -> None:
-        super().__init__("consumers")
 
     def is_headed_in(self, file: str, target: Node) -> bool:
         return target.path in target.practice.reading.domain_documents.paths_written_in(file)

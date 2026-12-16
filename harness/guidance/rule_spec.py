@@ -17,6 +17,8 @@ from harness.guidance.fixtures.sample_tool.sample_tool_host import (
     SamplePracticeGuidance,
 )
 from harness.hooks.hook_server import HookPayload
+# Imported once for the file: importing the practice takes most of a second, which no example should pay for.
+from cdd_guidance.practices.agent_bdd.agent_bdd import AgentBdd
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
@@ -63,8 +65,6 @@ with description("a shared rules section containing rule bullets") as self:
             expect(collection.applies_to.matches("src/customer/customer-server.ts")).to(equal(False))
 
         with it("should not inject AgentBdd rules for a production python file"):
-            from cdd_guidance.practices.agent_bdd.agent_bdd import AgentBdd
-
             result = AgentBdd().rules.inject_rules(
                 HookPayload({
                     "tool_name": "Write",
@@ -222,3 +222,98 @@ with description("a practice's rules handed to the agent after two edits"):
         finally:
             rule_module.RuleInjection = original
         expect(made).to(equal([rules]))
+
+
+class ChosenRules:
+    """The session's choice of which rules every pane shows, as space/session keeps it: the collections turned on, the
+    rules turned off alone, and the violations its live graph holds, by practice and rule."""
+
+    def __init__(self, found: dict[tuple[str, str], int] | None = None) -> None:
+        self.on: set[str] = set()
+        self.off: set[str] = set()
+        self._found = found or {}
+
+    def collection_on(self, key: str) -> bool:
+        return key in self.on
+
+    def turn_collection_on(self, key: str, is_on: bool) -> None:
+        (self.on.add if is_on else self.on.discard)(key)
+
+    def rule_off(self, key: str) -> bool:
+        return key in self.off
+
+    def turn_rule_off(self, key: str, is_off: bool) -> None:
+        (self.off.add if is_off else self.off.discard)(key)
+
+    def violation_count(self, practice: str, slugs: list[str]) -> int:
+        return sum(count for (found_in, slug), count in self._found.items() if found_in == practice and slug in slugs)
+
+
+class SessionChoosingRules:
+    """A session as a practice's rules ask it which of them are on."""
+
+    def __init__(self, chosen: ChosenRules) -> None:
+        self.rules_chosen = chosen
+
+
+with description("a fidelity's rules in a session"):
+    with before.each:
+        from cdd_guidance.practices.stories.stories import Stories
+
+        self.chosen = ChosenRules({("stories", "story-name-captures-system-mechanic"): 2, ("stories", "plain-english-gwt-steps"): 4})
+        self.practice = Stories()
+        self.practice.session = SessionChoosingRules(self.chosen)
+        self.rules = self.practice.fidelities["story_map"].rules
+
+    with it("should be known by its practice and fidelity"):
+        expect(self.rules.key).to(equal("stories/story_map"))
+
+    with it("should be off before the person turns it on"):
+        expect(self.rules.is_on).to(equal(False))
+
+    with it("should count the violations the session's live graph holds of its own rules, whether on or off"):
+        expect(self.rules.violation_count).to(equal(2))
+
+    with context("that the person turned on"):
+        with before.each:
+            self.rules.turn_on(True)
+
+        with it("should be on"):
+            expect(self.rules.is_on).to(equal(True))
+
+        with it("should have each of its rules on"):
+            expect(all(rule.is_on for rule in self.rules)).to(equal(True))
+
+        with context("with one of its rules turned off"):
+            with before.each:
+                self.rules["story-name-captures-system-mechanic"].turn_on(False)
+
+            with it("should have that rule off"):
+                expect(self.rules["story-name-captures-system-mechanic"].is_on).to(equal(False))
+
+            with it("should keep its other rules on"):
+                expect(self.rules["verb-noun-format"].is_on).to(equal(True))
+
+            with it("should leave that rule out of its count"):
+                expect(self.rules.violation_count).to(equal(0))
+
+            with it("should have that rule on again once it is turned on again"):
+                self.rules["story-name-captures-system-mechanic"].turn_on(True)
+                expect(self.rules["story-name-captures-system-mechanic"].is_on).to(equal(True))
+
+        with context("that the person turned off again"):
+            with before.each:
+                self.rules.turn_on(False)
+
+            with it("should have each of its rules off"):
+                expect(any(rule.is_on for rule in self.rules)).to(equal(False))
+
+    with context("of a practice's shared rules"):
+        with it("should be known by its practice alone"):
+            expect(self.practice.rules.key).to(equal("stories"))
+
+    with context("of a practice no session works on"):
+        with it("should be off"):
+            from cdd_guidance.practices.stories.stories import Stories
+
+            expect(Stories().fidelities["story_map"].rules.is_on).to(equal(False))

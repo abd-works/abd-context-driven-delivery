@@ -1,0 +1,40 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "404dbe28c2d7",
+      "text": "Bring the four unit specs the whole unit tier failed on timing under their budgets: kanban_spec ticket progress (78 ms against 50 ms under the parallel run), ux/model/story_link_spec (163 ms), stories/rules/stories_examples_spec (116 ms), ux/model/claude_design/story_canvas_spec (101 ms)",
+      "steps": [
+        {
+          "text": "Time the four slow examples alone and find what each spends its time on (profile the setup each crosses)",
+          "state": "done"
+        },
+        {
+          "text": "story_link_spec and story_canvas_spec (UX model): share the graph or story map read once per describe, or fake the boundary, keeping every assertion",
+          "state": "done"
+        },
+        {
+          "text": "stories_examples_spec then-observes-an-example: share the rule pair's graph read, keeping both examples",
+          "state": "done"
+        },
+        {
+          "text": "kanban_spec ticket progress: make the read itself faster, or its setup lighter, so it stays under 50 ms in the parallel run",
+          "state": "done"
+        },
+        {
+          "text": "Run the four specs alone, commit --only, ancestor check, push; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    }
+  ],
+  "themes": {
+    "Bolt": "Story UI performance: time opening and editing the story map, and fix the slow spots",
+    "Sparky": "Path identity and the Story UI edit strategy: nodes named by path, edits that write only their own lines",
+    "Gizmo": "Clean Engineering validation of the path-identity and Story UI edit changes",
+    "Rivet": "Model files edited only through their node tools: stories, scenarios, architecture pattern and the refusal hook",
+    "Nova": "Path identity for DDD, Clean Engineering, BDD, boards and ideas, and the ticket-scope fix"
+  }
+}

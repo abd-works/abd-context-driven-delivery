@@ -70,7 +70,7 @@ def _refreshed(times: int):
     cart = fixture.root / "shop/cart.py"
     for time in range(times):
         cart.write_text(cart.read_text(encoding="utf-8") + f"\n# refreshed {time}\n", encoding="utf-8")
-        reading.graph.reads.refresh([str(cart)], apart=False, checks=False)
+        reading.graph.reads.refresh([str(cart)], checks=False)
         reads.append(reading.relinked_files)
     return reads
 

@@ -22,7 +22,7 @@ from harness.graph.graph_reads import GraphReads
 
 @cache
 def _slice_text() -> str:
-    return UxGraphSlice(shop.graph_read_from(shop.FILES)).text_of("ux.json")
+    return UxGraphSlice(shop.graph_read_from(shop.FILES)).text_of(shop.MAP_FILE)
 
 
 def _edit(tool: str, path: str, **arguments: object) -> dict:
@@ -127,8 +127,9 @@ with description("a batch of edits on a UX map kept as the knowledge graph's sli
         with it("should compare no file with what the graph read, as an edit that finds its node is refused nothing"):
             expect(self.compared).to(be_empty)
 
-        with it("should ask for the story's files once each time the screen is looked up, however many of its scenarios are linked"):
-            expect(self.listed).to(equal({shop.BROWSE: self.looked_up["ux"]}))
+        # Card 4a59321f0013: a look-up of the screen while the graph holds what it held at the last reads nothing again.
+        with it("should ask for the story's files at most once each time the screen is looked up, however many of its scenarios are linked"):
+            expect((list(self.listed), self.listed[shop.BROWSE])).to(equal(([shop.BROWSE], min(self.listed[shop.BROWSE], self.looked_up["ux"]))))
 
     with context("that names a screen the map holds nowhere"):
         with before.all:

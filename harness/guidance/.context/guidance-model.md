@@ -78,6 +78,8 @@ One practice as a class plus its markdown: its identity, overview, shared rules,
 	// the slugs of its rules a person turned off in this session; the session's instance of the practice keeps them, and the session saves them with the practice's fields
 + domain_markdown_path: Path
 + scoped_markdown: str
++ outputs_asked_of: SessionOutputs | None
+	// the checkout's one graph, when the sessions of one checkout share the practice: each fidelity's session_output is then the calling session's
 ----
 + claims(file: Path): bool
 + claims_among(files: list[Path]): list[Path]
@@ -295,6 +297,8 @@ One rule a practice checks, by its slug, with its body. A rule is on until a per
 - **Checking the Rule.** The Rule says what it asks for, and how to check the context against it.
 - **Turning the Rule On and Off.** The Rule asks its practice to keep it on or off, and reads back whether it is.
 
+Built (2026-12-15, card 0ef25ef78b5f): a rule is on while its collection is on and it is not turned off alone, as the session's *RulesChosen* answers (`key` is its collection's key and its slug, `stories/story_map/verb-noun-format`); `turn_on` turns it off alone or on again. A rule turned off is left out of every pane and of its collection's count; injection and validate do not skip it yet.
+
 + Rule(slug: str, body: str, fidelity: str | None = None, tag: str = 'base')
 ------
 + fidelity: str | None
@@ -330,6 +334,8 @@ The rules of one practice or fidelity, and the paths they apply to; a practice's
 - **Turning the Rules On and Off.** The RulesCollection turns every one of its rules on or off through its practice.
 - **Counting Violations.** The RulesCollection counts the violations of its rules on the session's knowledge graph.
 - **Injecting the Rules.** The RulesCollection hands the rules that apply to an edited file to the agent.
+
+Built (2026-12-15, card 0ef25ef78b5f): what is on is the session's one choice for every pane, asked of the *RulesChosen* its practice's session holds (`harness/guidance/rule.py`; `space/session/practices/rules_chosen.py` keeps it in session.json), not yet kept by the practice: `key` names the collection (`stories` for the shared rules, `stories/story_map` for a fidelity's), `is_on` and `turn_on` ask and change the choice, a collection is off until a person turns it on, and `violation_count` counts its rules' violations in the session's live graph, a rule turned off alone left out, never making a graph. Injection and validate do not skip what is off yet, and the panel turns the choice through `Session.toggle_guidance`, since `rules-collection.turn_on` is not published.
 
 + RulesCollection(entries: dict[str, Rule | RulesCollection] | None = None, applies_to: AppliesTo | None = None, parent: Any = None)
 ------

@@ -119,7 +119,7 @@ class UxMap(UxNode, FormatAdapter):
         """Add a new part of the map as every node adds one (``PersistentNode.added``), a transition joining the screens of
         the map its from_screen and to_screen name; a screen the map does not hold is refused (*ScreenNotOnMap*) before
         any line is written."""
-        joined = {links.attribute for links in Transition.editable_links.values()} if kind == "Transition" else set()
+        joined = {links.attribute for links in self.links_written_by(kind).values()} if kind == "Transition" else set()
         return super().added(kind, name, before, {field: self._screen_at(value) if field in joined else value for field, value in (fields or {}).items()})
 
     def _screen_at(self, link: str) -> Node:
@@ -281,7 +281,7 @@ class UxMap(UxNode, FormatAdapter):
         copy = self.interaction_type(interaction.name, interaction.sequential_order)
         copy.trigger, copy.effect = interaction.trigger, interaction.effect
         copy.destination = screens.get(id(interaction.destination)) if interaction.destination is not None else None
-        copy.pair = interaction.pair
+        copy.step_pair = interaction.step_pair
         copy.state = dict(interaction.state) if interaction.state is not None else None
         copy.example_states = {row: dict(kept) for row, kept in interaction.example_states.items()}
         return copy

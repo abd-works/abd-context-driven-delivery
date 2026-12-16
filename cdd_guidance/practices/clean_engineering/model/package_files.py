@@ -80,7 +80,7 @@ class NewPackage:
         """Write the file that opens the package, and have the graph read the folder."""
         opening = self._root / self.folder / _OPENED_BY[self._language]
         self._graph.file_texts.write_now(opening, self._opening_text)
-        self._graph.reads.refresh([str(opening), str(self._root / self.folder)], apart=False, checks=False)
+        self._graph.reads.refresh([str(opening), str(self._root / self.folder)], checks=False)
 
     @property
     def _opening_text(self) -> str:
@@ -149,7 +149,7 @@ class PackageRemoval:
         place = long_path(self._root / self._folder)
         if place.is_dir() and not any(place.iterdir()):
             place.rmdir()
-        self._graph.reads.refresh([*map(str, self._opening), str(self._root / self._folder)], apart=False, checks=False)
+        self._graph.reads.refresh([*map(str, self._opening), str(self._root / self._folder)], checks=False)
 
     def _importing(self, texts: dict[str, str]) -> Iterator[str]:
         """Each code file of texts that imports the package: one a move of the folder would change."""

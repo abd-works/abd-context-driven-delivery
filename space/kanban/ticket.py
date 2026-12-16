@@ -40,7 +40,7 @@ from space.kanban.ticket_checkout import LeaveChoices, Leaving, TicketCheckout
 from space.kanban.ticket_tree import NotAChildError, ParentLoopError, TicketTree
 from space.repo.repo import Branch
 from space.session import Session
-from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
+from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, JUDGED_COUNT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
 from space.session.session_log import LogLine, LogReading
 from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields
@@ -89,8 +89,10 @@ def _needing_output() -> list[str]:
 
 def _ticket_stage_of(session: Session) -> str:
     """The stage a session's ticket stands in on the board of the project whose sessions hold it, such as `Discovery`;
-    empty for one that is closed."""
-    column = Board.load(session.sessions.root).placement.make_ticket(session).column
+    empty for one that is closed. The board is made on the session's own sessions, inside the answer being given:
+    loaded as a call loads it, it began another, so what was read for this one, this stage among it, was read again for
+    every file of a list."""
+    column = Board(session.sessions).placement.make_ticket(session).column
     return column.name if isinstance(column, Stage) else ""
 
 
@@ -477,6 +479,12 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
             self._remembered[name] = read()
         return self._remembered[name]
 
+    def rules_broken(self, practice: str) -> list[str]:
+        """The rule each violation its session's live graph holds on the nodes of practice breaks, by its key: read once
+        for every fidelity of the practice a board read counts, since each asked the whole graph again, five or six
+        times a practice, and that was most of a board read (card 688da649aba9)."""
+        return self._remember(f"rules-broken/{practice}", lambda: [violation.rule for violation in self._session.session_graph.violations_held(practice)])
+
     def forget_reads(self) -> None:
         """Forget what the ticket worked out about itself, since it has just written a change to its session."""
         self._remembered = {}
@@ -484,8 +492,12 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @classmethod
     @tool_subject
     def load(cls, ticket: str, *, project: Path | str, call: ToolCall | None = None) -> Ticket:
-        """The ticket named ticket on the board of project, read for call from its own session alone."""
-        return Board.load(project, call).placement.ticket_called(ticket)
+        """The ticket named ticket on the board of project, read for call from its own session alone: call then works
+        for that session (``ToolCall.works_for``), whichever chat sent it, so what differs by session is the ticket's."""
+        found = Board.load(project, call).placement.ticket_called(ticket)
+        if call is not None:
+            call.works_for(found.session)
+        return found
 
     @classmethod
     @mcp
@@ -1095,8 +1107,8 @@ class TicketWork:
     def _required(self) -> list[RequiredFidelity]:
         """Each fidelity a stage requires, as this ticket's session holds it, with its stage: one object per fidelity in
         a session, which finds its own files and reports there and is the one an action on it works with."""
-        fidelities = [fidelity for practice in self._ticket.session.own_practices.values() for fidelity in practice.fidelities]
-        return [RequiredFidelity(stage, fidelity) for stage in self._ticket.board.stages for fidelity in fidelities if stage.requires(fidelity)]
+        outputs = [practice.of_fidelity(fidelity) for practice in self._ticket.session.own_practices.values() for fidelity in practice.fidelities]
+        return [RequiredFidelity(stage, output.fidelity, output) for stage in self._ticket.board.stages for output in outputs if stage.requires(output.fidelity)]
 
     @property
     def progress(self) -> list[FidelityProgress]:
@@ -1337,10 +1349,10 @@ class FidelityProgress(Work):
 
     @classmethod
     @tool_subject
-    def load(cls, ticket: str, fidelity: str, *, project: Path | str) -> FidelityProgress:
+    def load(cls, ticket: str, fidelity: str, *, project: Path | str, call: ToolCall | None = None) -> FidelityProgress:
         """The progress of fidelity, a slug such as stories-story-map, on the ticket named ticket on the board of
-        project."""
-        return Ticket.load(ticket, project=project).work.progress_of(fidelity)
+        project, read for call, which then works for the ticket's session."""
+        return Ticket.load(ticket, project=project, call=call).work.progress_of(fidelity)
 
     @property
     @data_field(reference=True)
@@ -1410,12 +1422,10 @@ class FidelityProgress(Work):
         """Read once per reading of the progress, since the board and its stage's work both ask. A file named by its
         whole path, such as one a person wrote, is looked for on every read; a pattern's search walks folders, so it runs
         again only after Generate or Validate logs a line on the fidelity or its session declares other paths for it."""
-        output = self._required.fidelity.session_output
-        if output is None:
-            return False
+        output = self._required.output
         if output.written.has_named_output():
             return True
-        key = json.dumps([self._required.fidelity.session_output.written.output_paths(), self._logged.lines_logged], sort_keys=True)
+        key = json.dumps([output.written.output_paths(), self._logged.lines_logged], sort_keys=True)
         return PROGRESS_CACHES.of(self._ticket.session).of(self._required.fidelity.slug).answer(HAS_OUTPUT, key, output.written.has_found_output)
 
     @property
@@ -1466,20 +1476,30 @@ class FidelityProgress(Work):
     def latest_report(self) -> ReportFile | None:
         """Its latest validation report in its ticket's session that has its result, else its latest; none when it has
         none. Found once per reading of the progress."""
-        return ReportFile.from_fidelity(self._required.fidelity)
+        return ReportFile.from_output(self._required.output)
 
     @property
     @data_field
     def violation_count(self) -> int:
-        """How many violations its latest report names, graph hits and judged findings; none while it has no violations."""
-        return self._violation_count
+        """How many violations of its rules its ticket's session's live graph holds, as the guidance panel counts them
+        (*RulesCollection.violation_count*), with no validate run, and the findings its latest report's judgment adds,
+        which no graph holds: what the chat bar's dot and the board's tile show."""
+        rules = self._required.fidelity.rules
+        broken = self._ticket.rules_broken(rules.practice_key)
+        return rules.violation_count_among(broken, self._required.output.practice.session.rules_chosen) + self._judged_count
 
     @cached_property
     def _violation_count(self) -> int:
-        """Counted once per reading of the progress, since the board and its stage's work both ask, and counted again
+        """How many violations its latest report names, graph hits and judged findings, which decides only whether a
+        person accepted every one (``_with_accepted_left_out``); the count shown is the live graph's. Counted once per reading of the progress, since the board and its stage's work both ask, and counted again
         only once Validate writes a report in the session, the latest report or its saved graph changes, or a person
         accepts a violation or takes an acceptance back."""
         return self._counted(VIOLATION_COUNT, lambda: self._latest_read.violation_count)
+
+    @cached_property
+    def _judged_count(self) -> int:
+        """How many open findings its latest report's judgment adds, kept as its report's counts are."""
+        return self._counted(JUDGED_COUNT, lambda: self.latest_report.judged_count)
 
     @cached_property
     def _accepted_count(self) -> int:
@@ -1559,7 +1579,7 @@ class FidelityProgress(Work):
     @noSessionLog
     def files(self) -> dict[str, list[FileEntry]]:
         """List the files a person reviews for this fidelity by format in its ticket's session, each with its path from the project, whether it exists, and the published link of a design canvas, formats in the order files are shown (``Format.file_order``: markdown, code, diagrams). They are the files it declares, or those of the fidelities its practice document says it reviews files of (UX front-end code: its IA and mockup). A pattern lists the files the ticket worked on, not every match in the repository."""
-        files = self._required.fidelity.session_output.written.files_to_review()
+        files = self._required.output.written.files_to_review()
         return dict(sorted(files.items(), key=lambda formats: Format(formats[0]).file_order))
 
     def _with_violations(self) -> FidelityProgress:

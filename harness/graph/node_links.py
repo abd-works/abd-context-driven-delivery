@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.field_text import NotEditable
+from harness.graph.kind_schema import KindSchema
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.guidance.node_tools import published_tool
 
@@ -25,25 +26,30 @@ if TYPE_CHECKING:
 
 # A link a format writes to a node: its words, and the node's path after ``#``.
 _WRITTEN = re.compile(r"^\[(?P<words>[^\]]+)\]\(#(?P<path>[^)\s#]+)\)$")
+# What stands between the names of a link's words that name several levels of its path, as ``Story › Scenario``.
+LEVEL_SEPARATOR = " › "
 # The edits of a node's links, as its tools and the change log name them, each with the argument that names the link it
 # takes out and the one that names the link it writes.
 LINK_EDITS = {"link": ("", "target"), "unlink": ("target", ""), "relink": ("old", "new")}
 
 
-class LinksToRemovedTakenOut:
-    """Whether the links being taken out lead to a node an edit is removing (*LinksToRemoved*): such a link is taken
-    out even when it is the last of a relation the schema requires, since nothing is left to lead it to, and the rule
-    that requires it then says so of its holder."""
+class LinksReachingEdited:
+    """Whether the links being edited reach a node another edit is making away with: one it is removing, whose links
+    are taken out (*LinksToRemoved*) even when one is the last of a relation the schema requires, since nothing is left
+    to lead it to, and the rule that requires it then says so of its holder; or one it is renaming or moving, whose
+    links are led to its new path (*LinksToMoved*) even when another tool of the holder puts them in, as an
+    interaction's screen sets its When→Then pair, since the link stays the one that tool put in, at the node's new
+    path."""
 
-    def __init__(self) -> None:
-        self._held = ContextVar("taking_out_links_to_removed", default=False)
+    def __init__(self, name: str) -> None:
+        self._held = ContextVar(name, default=False)
 
     @property
-    def is_taking_out(self) -> bool:
+    def is_editing(self) -> bool:
         return self._held.get()
 
     @contextmanager
-    def taking_out(self) -> Iterator[None]:
+    def editing(self) -> Iterator[None]:
         token = self._held.set(True)
         try:
             yield
@@ -51,7 +57,8 @@ class LinksToRemovedTakenOut:
             self._held.reset(token)
 
 
-TAKING_OUT_LINKS_TO_REMOVED = LinksToRemovedTakenOut()
+TAKING_OUT_LINKS_TO_REMOVED = LinksReachingEdited("taking_out_links_to_removed")
+LEADING_LINKS_TO_MOVED = LinksReachingEdited("leading_links_to_moved")
 
 
 class LinkText:
@@ -66,14 +73,32 @@ class LinkText:
         # What it names: the path its target holds; its own text when it is no link to a path, as a key written alone.
         self.path = found.group("path") if found is not None else self.written
 
+    def led_to(self, path: str, names_before: list[str], names_now: list[str]) -> str:
+        """This link led to path, the path an edit gave the node it names: a link to a path alone, the path; a link with
+        words, those words naming path, each of the last levels they name (``LEVEL_SEPARATOR``, its last name the node
+        itself) given the name the node at that level has now where they named it by the one it had (names_before and
+        names_now, the node's name and those above it, the node's first), as ``[List Books › List every book](#...)``
+        names a scenario and its story, so a rename or a move to another parent leaves no label naming the node as it
+        was."""
+        if not self.is_link:
+            return path
+        names = self.words.split(LEVEL_SEPARATOR)
+        for level, (before, now) in enumerate(zip(names_before, names_now)):
+            at = len(names) - 1 - level
+            if at < 0:
+                break
+            if names[at] == before:
+                names[at] = now
+        return f"[{LEVEL_SEPARATOR.join(names)}](#{path})"
+
 
 class RelationNotEditable(NotEditable):
     """A link edit names a relation this kind of node does not write as links: one the graph works out from the source,
-    or one it has no tool for yet; or it puts in a link another of its tools writes (``links_written_elsewhere``), which
+    or one it has no tool for yet; or it puts in a link another of its tools writes (``WrittenLinks.put_in_by``), which
     an edit may only take out; the refusal says which, so the caller knows what to call."""
 
     part = "relation"
-    parts_named_in = "editable_links"
+    parts_named_in = "linked_relations"
 
 
 class LinkNotHeld(ValueError):
@@ -120,12 +145,17 @@ class WrittenLinks:
     """*WrittenLinks* is how a kind of node's formats write its links of relation: the fact that holds them, in their
     order, as each format writes it, and back, the relation each linked node records the node by, when the practice's
     reading records one. A kind whose links are kept another way, or that links only some of the nodes the schema
-    allows, names a class of its own (``PersistentNode.editable_links``)."""
+    allows, is a writer of its own that the ``written:`` block of its type in its practice's schema names
+    (``links_written_as``)."""
 
     def __init__(self, relation: str, fact: str, back: str = "") -> None:
         self.relation = relation
         self.fact = fact
         self.back = back
+
+    # The tool that puts its links in, when another than the node's own ``link`` and ``relink`` does, such as a screen's
+    # set_interaction_pair for an interaction's When→Then pair: its link edits may only take them out.
+    put_in_by = ""
 
     def held_by(self, node: PersistentNode) -> list[str]:
         """Each link of the relation node's source writes, as the knowledge graph holds it."""
@@ -138,7 +168,11 @@ class WrittenLinks:
     def held_named(self, node: PersistentNode, written: str) -> list[str]:
         """The links node writes that written, a caller's link, names: each to the node it leads to."""
         path = self.named_by(node, written)
-        return [link for link in self.held_by(node) if LinkText(link).path == path]
+        return [link for link in self.held_by(node) if self.path_of(node, link) == path]
+
+    def path_of(self, node: PersistentNode, link: str) -> str:
+        """The path of the node link, one node writes, leads to: the path the link names, for a link written to a path."""
+        return LinkText(link).path
 
     def written_in(self, read: Any) -> list[str]:
         """Each link of the relation read writes, a node of the graph or one a format's adapter read."""
@@ -182,6 +216,11 @@ class WrittenLinks:
         """The link to target, as the formats write one."""
         return f"[{target.name}](#{target.path})"
 
+    def text_from(self, node: PersistentNode, target: Node) -> str:
+        """The link node writes to target, as its formats write one: the link to target for links written alike from
+        every node."""
+        return self.text_of(target)
+
     def refused(self, node: PersistentNode, path: str) -> str:
         """Why node cannot be linked to the node at path; empty when it can. A graph that has no practice open that holds
         a node of a type the relation leads to cannot tell, so it refuses none, as a read of the link joins none."""
@@ -206,11 +245,11 @@ class WrittenLinks:
         """Why a link to the node at path cannot be written beside those node writes: its schema lets the relation lead
         to one node, and it leads to another; it gives the call that puts the new one in its place. Empty when it can."""
         held = self.held_by(node)
-        if not held or path in [LinkText(link).path for link in held] or not self.leads_to_one(node._graph_node):
+        if not held or path in [self.path_of(node, link) for link in held] or not self.leads_to_one(node._graph_node):
             return ""
         return (
             f"its {self.relation} leads to {', '.join(held)} already, and the {node._graph_node.practice.key} schema lets it lead to one node; "
-            f"to put this one in its place, relink it: {self._relink_call(node, LinkText(held[0]).path, path)}"
+            f"to put this one in its place, relink it: {self._relink_call(node, self.path_of(node, held[0]), path)}"
         )
 
     def refused_as_last(self, node: PersistentNode, path: str) -> str:
@@ -274,6 +313,28 @@ class WrittenLinks:
         return any(types & practice.reading.in_graph.rule_run.schema.types for practice in node.persisted_on.practices.opened.values())
 
 
+# A ``written:`` entry that names a writer with the field it writes, ``DomainTermLinks(domain_terms)``, or with none, for
+# links no field holds by the paths they lead to, which the graph joins as a read of the file did: ``ModelLinks()``.
+_WRITER_NAMED = re.compile(r"^([A-Z]\w*)\((\w*)\)$")
+
+
+class WriterNotDeclared(LookupError):
+    """A schema's ``written:`` block names a writer the practice's reading does not declare (``link_writers``)."""
+
+
+def links_written_as(relation: str, written: str, writers: Mapping[str, type[WrittenLinks]]) -> WrittenLinks:
+    """How a node's files write the links of relation, as its schema's ``written:`` block says (``SchemaType.written``):
+    the field written holds them, each a link to the path of the node it leads to, or the writer written names, one of
+    writers, writes them in the field it names."""
+    named = _WRITER_NAMED.match(written)
+    if named is None:
+        return WrittenLinks(relation, written)
+    writer = writers.get(named.group(1))
+    if writer is None:
+        raise WriterNotDeclared(f"the schema writes {relation} by {named.group(1)}, which no reading of its practice declares; it declares {', '.join(writers) or 'none'}")
+    return writer(relation, named.group(2))
+
+
 class JoinedLinks(WrittenLinks):
     """*JoinedLinks* are links a node's file writes in words of its own, such as a link to a heading of another document or
     a member's type, so no fact holds them by the paths they lead to: the node holds those the knowledge graph joins it to
@@ -284,12 +345,14 @@ class JoinedLinks(WrittenLinks):
         return [self.text_of(target) for target in self.led_to(node._graph_node)]
 
 
-def links_relinked(links: list[str], path: str, put_in: str) -> list[str]:
+def links_relinked(links: list[str], path: str, put_in: str, path_of: Callable[[str], str] | None = None) -> list[str]:
     """links with put_in in the place of the first link to path, and every other link to path or to put_in's path taken
-    out, so the list holds one link to each path."""
-    target, left = LinkText(put_in).path, []
+    out, so the list holds one link to each path; path_of tells the path a link leads to, the path it names when none
+    is given."""
+    path_of = path_of or (lambda link: LinkText(link).path)
+    target, left = path_of(put_in), []
     for link in links:
-        if LinkText(link).path not in (path, target):
+        if path_of(link) not in (path, target):
             left.append(link)
         elif put_in not in left:
             left.append(put_in)
@@ -319,17 +382,18 @@ class LinkEdit:
         the node's type no link of it (*LinkNotWritable*), it writes no
         link the edit takes out (*LinkNotHeld*), it writes several the edit could mean (*SeveralLinksHeld*), it leaves the node with none of a relation the schema requires
         (*LinkRequired*), or the one it puts in leads where the relation cannot (*LinkNotWritable*)."""
-        if self._relation not in self._node.link_fields or (self._put_in.path and self._relation not in self._node.editable_links):
+        if self._relation not in self._node.link_fields and self._relation in KindSchema(type(self._node)).written():
+            raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, self._refused_of_type())
+        put_in_by_another = self._put_in.path and self._relation not in self._node.linked_relations and not LEADING_LINKS_TO_MOVED.is_editing
+        if self._relation not in self._node.link_fields or put_in_by_another:
             raise RelationNotEditable(self._node, self._relation)
-        if why := self._refused_of_type():
-            raise LinkNotWritable(self._node, self._relation, self._taken_out or self._put_in.written, why)
         named = self._links.held_named(self._node, self._taken_out) if self._taken_out else []
-        if self._taken_out and not named:
+        if self._taken_out and not named and not self._led_with_its_node():
             raise LinkNotHeld(self._node, self._relation, self._taken_out)
         if len(named) > 1 and self._links.are_told_by_words:
             raise SeveralLinksHeld(self._node, self._relation, self._taken_out, named)
         path = self._put_in.path
-        if self._taken_out and not path and not TAKING_OUT_LINKS_TO_REMOVED.is_taking_out and (why := self._links.refused_as_last(self._node, self._path_out)):
+        if self._taken_out and not path and not TAKING_OUT_LINKS_TO_REMOVED.is_editing and (why := self._links.refused_as_last(self._node, self._path_out)):
             raise LinkRequired(self._node, self._relation, self._taken_out, why)
         why = self._links.refused(self._node, path) if path else ""
         if not why and path and not self._taken_out:
@@ -338,13 +402,17 @@ class LinkEdit:
             raise LinkNotWritable(self._node, self._relation, self._put_in.written, why)
         return self
 
+    def _led_with_its_node(self) -> bool:
+        """Whether the link taken out is one the knowledge graph joins from the words of the node's file
+        (*JoinedLinks*), which a rename or a move of the node it reaches is leading to its new path (*LinksToMoved*):
+        the graph already leads it to the path put in, with its node, while the file still names the old one."""
+        return LEADING_LINKS_TO_MOVED.is_editing and bool(self._put_in.path) and bool(self._links.held_named(self._node, self._put_in.written))
+
     def _refused_of_type(self) -> str:
         """Why no node of the node's type holds a link of the relation, though its kind edits those of another type of
-        node too, as DDD's kind edits those of every building block; empty when one does."""
-        kind, editable = self._node._graph_node, self._node.link_fields
-        held = [relation for relation, links in editable.items() if links.types_for(kind.schema, kind.type)]
-        if self._relation in held:
-            return ""
+        node, as DDD's kind edits those of every building block: the relations the schema writes of its type."""
+        kind = self._node._graph_node
+        held = list(self._node.link_fields)
         return f"the {kind.practice.key} schema gives a {kind.type_label} no {self._relation}; it gives it {' and '.join(held) or 'no link'}"
 
     def made_on(self, links: list[str]) -> list[str]:
@@ -354,8 +422,8 @@ class LinkEdit:
         if not self._taken_out:
             return links if self._put_in.path in self._paths(links) else [*links, self._text_in]
         if not self._put_in.path:
-            return [link for link in links if LinkText(link).path != self._path_out]
-        return links_relinked(links, self._path_out, self._text_in)
+            return [link for link in links if self._links.path_of(self._node, link) != self._path_out]
+        return links_relinked(links, self._path_out, self._text_in, lambda link: self._links.path_of(self._node, link))
 
     def _made_by_words(self, links: list[str]) -> list[str]:
         """links as the edit leaves them where links to one node are told apart by what they say: the one link it names
@@ -404,7 +472,7 @@ class LinkEdit:
         if self._put_in.is_link:
             return self._put_in.written
         target = self._links.target_of(self._node, self._put_in.path)
-        return self._links.text_of(target) if target is not None else f"[{self._put_in.path}](#{self._put_in.path})"
+        return self._links.text_from(self._node, target) if target is not None else f"[{self._put_in.path}](#{self._put_in.path})"
 
     def _paths(self, links: list[str]) -> list[str]:
-        return [LinkText(link).path for link in links]
+        return [self._links.path_of(self._node, link) for link in links]

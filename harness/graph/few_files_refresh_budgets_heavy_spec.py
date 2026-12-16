@@ -63,7 +63,7 @@ class _RepositorySlice:
         (self.root / ".git").mkdir()
         self._changes = 0
         self._graph = Graph()
-        self._graph.load_working_copy(str(self.root), {practice: str(self.root) for practice in _PRACTICES}, database=str(self.root), force=True)
+        self._graph.load_files(str(self.root), list(_PRACTICES), ["."])
 
     @property
     def scenarios_files(self) -> list[str]:
@@ -81,7 +81,7 @@ class _RepositorySlice:
         for file in files:
             self._change(file)
         started = time.perf_counter()
-        self._graph.reads.refresh([str(self.root / file) for file in files], apart=False)
+        self._graph.reads.refresh([str(self.root / file) for file in files])
         return time.perf_counter() - started
 
     def _change(self, file: str) -> None:

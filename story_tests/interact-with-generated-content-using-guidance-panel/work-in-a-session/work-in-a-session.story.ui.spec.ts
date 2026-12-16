@@ -9,7 +9,7 @@
  * page; a Then reads what the person sees.
  */
 
-import { card, catchFilesAppLinks, connectChat, dragCard, expect, fixtureRoot, openBoard, openCardOf, openFilesOf, resetSessions, test, turnOffActiveSessionOnly, waitForChat } from '../../../space/kanban/app/tests/story-ui'
+import { card, catchFileLinks, connectChat, dragCard, expect, fixtureRoot, openBoard, openCardOf, openFilesOf, resetSessions, test, turnOffActiveSessionOnly, waitForChat } from '../../../space/kanban/app/tests/story-ui'
 
 test.beforeEach(() => resetSessions(fixtureRoot))
 test.afterAll(() => resetSessions(fixtureRoot))
@@ -46,13 +46,13 @@ test.describe('Restrict Actions To Active Session', () => {
     let links: () => Promise<URL[]>
 
     test.beforeEach(async ({ page }) => {
-      links = await catchFilesAppLinks(page)
+      links = await catchFileLinks(page)
       await openBoard(page)
       await openFilesOf(page, 'billing-report')
     })
 
     test("Then the Files app opens on billing-report's files", async () => {
-      await expect.poll(async () => (await links()).map(url => url.searchParams.get('files'))).toEqual(['billing-report'])
+      await expect.poll(async () => (await links()).map(url => url.searchParams.get('session'))).toEqual(['billing-report'])
     })
 
     test.describe('the Person moves billing-report to Specification', () => {

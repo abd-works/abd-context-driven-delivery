@@ -24,13 +24,14 @@ from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.guidance.link_target import LinkTarget
+from harness.markdown.front_matter import FrontMatter
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType, actors_in
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, Step, StepType, Scenario
 from cdd_guidance.practices.stories.model.estimate_line import estimate_line
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
+from cdd_guidance.practices.stories.model.story_map_files import SCENARIOS_ARTIFACT, STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import LINK, StoryMapLinks, linked_as_read, linked_at_name, links_to_gone_taken_off, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import described, described_under, has_map_structure, is_outline, outline_level, OutlineLines, read_at, read_map, read_node, ReplacedOutline
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines
@@ -853,11 +854,14 @@ class MarkdownStoryMap(StoryMap):
         return read_map(self, lines, file)
 
     def _looks_like_scenario_document(self, lines: List[str]) -> bool:
+        """Whether lines are a scenarios file's: scenario headings with a step under one, or under the scenarios
+        template's front matter, which a story's first scenario, added before its steps, is written under (card
+        a5840c73b538)."""
         if is_outline(lines):
             return False
         has_scenario = any(SCENARIO_HEADING.match(line) for line in lines)
         has_clause = any(line.strip().startswith(("*Given*", "*When*", "*Then*")) for line in lines)
-        return has_scenario and has_clause
+        return has_scenario and (has_clause or SCENARIOS_ARTIFACT in FrontMatter("\n".join(lines)).fields.get("artifact", ""))
 
     def _scenario_document_map(self, text: str, file: str) -> "MarkdownStoryMap":
         """Stories with their backgrounds and scenarios. The document keeps every line in place,

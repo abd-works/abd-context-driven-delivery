@@ -7,14 +7,21 @@ import shutil
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_true, equal, expect
+from expects import be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.graph import Graph
+from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_rules_collection import GraphRule
+from harness.graph.graph_sources import GraphSources
+from harness.graph.rules_code import RULES_OF_PRACTICES
+from harness.graph.rules_not_run import RULES_MADE_BY_FACT
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedNode, SavedPractice
+from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -80,11 +87,33 @@ def _opened_counting(folder: Path) -> tuple[Graph, int, int, int]:
         rules_made.append(made)
         rule_made(rule, *made)
 
-    graph = Graph()
-    graph.kept_in = folder
+    graph = _graph_of(folder)
     with patch.object(SavedNode, "__init__", node_counted), patch.object(Edge, "from_record", classmethod(edge_counted)), patch.object(GraphRule, "__init__", rule_counted):
-        graph.reads.open_saved(folder)
+        graph.load_json(folder)
     return graph, len(nodes_made), len(edges_made), len(rules_made)
+
+
+def _graph_of(folder: Path, overlays: tuple[str, ...] = ()) -> Graph:
+    """A graph of the practices a saved graph of this spec keeps, Stories alone with overlays, kept in folder, opened on
+    nothing yet."""
+    keys = ("stories",) if overlays else ("stories", "clean_engineering")
+    graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in keys])
+    graph.kept_in = folder
+    graph.overlays = list(overlays)
+    return graph
+
+
+def _written(saved: SavedGraph, folder: Path, overlays: tuple[str, ...] = ()) -> None:
+    """Write saved at folder's graph file with the manifest a graph of its practices and overlays opened on folder
+    makes, and the rules it was checked by those of now, so opening the graph the one way (``load_json``) holds it with
+    the violations it keeps."""
+    graph = _graph_of(folder, overlays)
+    graph.reads.open(folder)
+    # A save names each overlay as the graph holds it, by its folder.
+    saved.overlays = list(graph.overlays)
+    for key, practice in saved.practices.items():
+        practice.root_facts[RULES_MADE_BY_FACT] = RULES_OF_PRACTICES.with_choices_of(folder, key, frozenset(graph.practices.opened))
+    saved.with_manifest(GraphManifest.made(folder, GraphSources(graph).key, [])).written_at(folder / GRAPH_FILE_NAME)
 
 
 def _children(graph: Graph, node_id: str, kind: str) -> list[str]:
@@ -93,16 +122,16 @@ def _children(graph: Graph, node_id: str, kind: str) -> list[str]:
 
 
 with description("a graph opened from the graph saved for its folder"):
-    with before.each:
+    with before.all:
         self.folder = Path(SPEC_FOLDERS.made())
         self.file = self.folder / GRAPH_FILE_NAME
 
-    with after.each:
+    with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with context("that keeps two practices, the first linked to nodes of the second"):
-        with before.each:
-            _saved(self.folder).written_at(self.file)
+        with before.all:
+            _written(_saved(self.folder), self.folder)
             self.graph, self.nodes_made, self.edges_made = _opened(self.folder)
 
         with it("should hold every node the file keeps"):
@@ -150,8 +179,9 @@ with description("a graph opened from the graph saved for its folder"):
     # overlay's rules yet (card 7c0f6f8571de).
     with context("that was saved with a pattern overlay, holding a violation of a rule only the overlay adds"):
         with before.each:
-            _saved_with_overlay(self.folder).written_at(self.file)
-            self.graph, _, _ = _opened(self.folder)
+            _written(_saved_with_overlay(self.folder), self.folder, ("lern_domain_driven",))
+            self.graph = _graph_of(self.folder, ("lern_domain_driven",))
+            self.graph.load_json(self.folder)
 
         with it("should apply the overlay it was saved with"):
             expect([Path(overlay).name for overlay in self.graph.overlays]).to(equal(["lern_domain_driven"]))
@@ -161,9 +191,45 @@ with description("a graph opened from the graph saved for its folder"):
 
     with context("that ends inside a record"):
         with before.each:
-            _saved(self.folder).written_at(self.file)
+            _written(_saved(self.folder), self.folder)
             self.file.write_text(self.file.read_text(encoding="utf-8")[:-200], encoding="utf-8")
             self.graph, _, _ = _opened(self.folder)
 
         with it("should hold no node of the file"):
             expect(self.graph.node(_STORY)).to(equal(None))
+
+    # A save the graph cannot use is never dropped without a word (card 7ea70c23e3e6): the reason is the load's answer,
+    # which a session writes in its log, and the progress the call hears.
+    with context("whose saved file will not parse"):
+        with before.all:
+            self.file.write_text("{ the graph, cut off", encoding="utf-8")
+            self.heard = []
+            self.graph = _graph_of(self.folder)
+            with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(), reporter=self.heard.append)):
+                self.rebuilt = self.graph.load_json(self.folder)
+
+        with it("should answer that the saved graph cannot be read, naming the file"):
+            expect(self.rebuilt.reason).to(contain(f"the saved graph {self.file} cannot be read"))
+
+        with it("should tell the call it opens the graph again, and why"):
+            expect(self.heard).to(contain(self.rebuilt.progress))
+
+        # The file holds a graph the graph opened cannot use, so it is behind the graph: the put-off save writes the
+        # graph opened by names over it, and the next open holds that, instead of dropping the same save at every restart
+        # until some view opened a file (graph_restart_heavy_spec, a session laying overlays on a save made with none).
+        with context("once its put-off save is made"):
+            with before.all:
+                UNSAVED_GRAPHS.save_all()
+                self.reopened = _graph_of(self.folder).load_json(self.folder)
+
+            with it("should hold the graph saved the next time it opens, saying no reason"):
+                expect(self.reopened).to(equal(None))
+
+    with context("with no graph saved"):
+        with before.all:
+            self.file.unlink(missing_ok=True)
+            self.rebuilt = _graph_of(self.folder).load_json(self.folder)
+
+        # A first open drops no save, so it has nothing to tell.
+        with it("should answer no reason"):
+            expect(self.rebuilt).to(equal(None))

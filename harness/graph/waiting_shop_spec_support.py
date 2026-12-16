@@ -35,6 +35,8 @@ class Shop:
     def __init__(self, project: EditedProject | None = None) -> None:
         self.project = project or EditedProject(FILES)
         self.told: list[str] = []
+        # What the chat is told with each of told, such as what to do and what was changed by hand.
+        self.contexts: list[str] = []
 
     def renamed(self, name: str = "Task", path: str = "work/job", file: str = "work/job.py") -> dict:
         return self.called("ooad-class.rename", file=file, read_path=path, name=name)
@@ -51,7 +53,7 @@ class Shop:
             return self.project.call(tool, **arguments)
 
     def _telling(self) -> object:
-        return patch.object(SessionGraph, "_told", lambda _, said, context, chat="": self.told.append(said))
+        return patch.object(SessionGraph, "_told", lambda _, said, context, chat="": (self.told.append(said), self.contexts.append(context)))
 
     def next_server(self, root: Path | None = None) -> "Shop":
         """The project as the next server finds it, this one gone: its files and change log, in root."""

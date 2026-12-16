@@ -83,6 +83,9 @@ class CodeNames:
         self._roots = roots or ImportRoots(Path(root))
         self._file = Path(root) / file
         self._root = Path(root)
+        # The lines class_renamed answered, by what it was asked: a rename asks it once to check that the rename can be
+        # made and again to write it.
+        self._renamed_found: dict[tuple, list[str]] = {}
 
     @property
     def lines(self) -> list[str]:
@@ -97,6 +100,11 @@ class CodeNames:
     def code_line(self, line: int) -> str:
         """The code of one line, without its comments."""
         return self._code_lines[line - 1]
+
+    def names_as_code(self, name: str) -> bool:
+        """Whether the code writes name as a word of its own outside its comments and what its strings say, where a
+        read of the file may link it to a class of that name."""
+        return name in self._code and re.search(rf"(?<![\w$]){re.escape(name)}(?![\w$])", self._code) is not None
 
     ## what a rename asks
 
@@ -227,6 +235,13 @@ class CodeNames:
         of files, `ledger.Ledger`; and every use in a file that is one of files itself and imports old from elsewhere
         by no import. A file no import of which says where it has old from, such as one in the same package, is written
         on on_lines alone, the lines the graph says name the class."""
+        on_lines = tuple(on_lines)
+        asked = (old, new, frozenset(files), frozenset(on_lines))
+        if asked not in self._renamed_found:
+            self._renamed_found[asked] = self._class_renamed(old, new, files, on_lines)
+        return list(self._renamed_found[asked])
+
+    def _class_renamed(self, old: str, new: str, files: set[str], on_lines: Iterable[int]) -> list[str]:
         imported = self._imported_from(files)
         places = {each.place for each in imported if each.name == old and each.place is not None}
         places |= self.through_modules(old, files) | self._as_text(old, files)

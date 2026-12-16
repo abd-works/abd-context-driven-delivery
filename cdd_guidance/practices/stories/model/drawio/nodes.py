@@ -387,10 +387,26 @@ class _KeptPlaces:
         lanes = [name for name in self._places if name.startswith("inc-lane/")]
         return KeptSlice({name: self.box_of(name) for name in self._places}, lanes, [name for name in lanes if _is_thin_slice_card(name)])
 
+    def place_all(self, vertices: List["DrawIOStoryMap.Vertex"]) -> None:
+        """Put each of vertices where its cell stood before (``place``), and a cell new to the drawing that is drawn for
+        a story, its actor or a screen, as far from where it is laid out as the story's card moved: an actor given to a
+        story a person moved stood over the card laid out there, so the drawing read back with another story's actor and
+        the whole map was laid out again (card c682c9808a5b)."""
+        moved: Dict[str, Tuple[float, float]] = {}
+        for vertex in vertices:
+            laid = (float(vertex.x), float(vertex.y))
+            self.place(vertex)
+            if vertex.is_card:
+                moved[str(vertex.cell_id)] = (float(vertex.x) - laid[0], float(vertex.y) - laid[1])
+        for vertex in vertices:
+            card = _card_drawn_for(str(vertex.cell_id))
+            if card in moved and not self.keeps(str(vertex.cell_id)):
+                vertex.x, vertex.y = float(vertex.x) + moved[card][0], float(vertex.y) + moved[card][1]
+
     def place(self, vertex: "DrawIOStoryMap.Vertex") -> None:
         """Put vertex where its cell stood before, at the size it had, found by its cell id, the path of names of the
-        node it draws: a rename or move made through the Stories tools rewrites the drawing's cell ids with the node's
-        new path (*LinksFollowed*), so the card keeps its place; a cell new to the map stays where it was laid out.
+        node it draws: a rename or move made through the Stories tools draws the
+        node again under its new path, so the card keeps its place; a cell new to the map stays where it was laid out.
         An epic or sub-epic that has grown since is drawn as wide as it is laid out now, so it still covers every story
         it holds."""
         if not self.keeps(str(vertex.cell_id)):
@@ -402,6 +418,14 @@ class _KeptPlaces:
         kept_width = kept.get("width", vertex.width)
         if not (isinstance(vertex.node, Epic) and float(kept_width) < float(vertex.width)):
             vertex.width = kept_width
+
+
+def _card_drawn_for(cell_id: str) -> str:
+    """The id of the story card a cell is drawn for, its actor's or a screen's under it; empty for any other cell."""
+    for marker in ("/actor", "/screen/"):
+        if marker in cell_id:
+            return cell_id.split(marker, 1)[0]
+    return ""
 
 
 def geometry_with_room(geometry: Dict[str, str], rightward: float, wider: float) -> Dict[str, str]:
@@ -666,11 +690,12 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         cards: Dict[str, Dict[str, Box]] = {}
         for epic in self.drawn_epics:
             cards[epic.cell_id] = {}
-            for vertex in epic.cells():
+            vertices = epic.cells()
+            if kept is not None:
+                kept.place_all(vertices)
+            for vertex in vertices:
                 if self.links is not None:
                     vertex.take_links(self.links)
-                if kept is not None:
-                    kept.place(vertex)
                 if vertex.is_card:
                     cards[epic.cell_id][str(vertex.cell_id)] = vertex.box
                 vertex.draw_on(page)

@@ -85,7 +85,7 @@ class _RestartedProject:
         (self.root / _STORY_MAP).write_text(_MAP_TEXT + "### (S) Shopper --> Pay For Books\n", encoding="utf-8")
         (self.root / ".sessions" / _SESSION / CHANGE_LOG_FILE_NAME).write_text("\n".join(json.dumps(line) for line in _HELD) + "\n", encoding="utf-8")
         session.session_graph.forget()
-        self.refreshes: list[tuple[bool, bool]] = []
+        self.refreshes: list[bool] = []
         self._refresh = GraphReads._refresh
         GraphReads._refresh = self._recorded_refresh()
 
@@ -93,7 +93,7 @@ class _RestartedProject:
         refresh, refreshes = self._refresh, self.refreshes
 
         def recorded(reads: GraphReads, paths, task, *rest, **named):
-            refreshes.append((reads._graph.replaying_log, task.apart))
+            refreshes.append(reads._graph.replaying_log)
             return refresh(reads, paths, task, *rest, **named)
         return recorded
 
@@ -137,10 +137,10 @@ with description("a cdd server restarted with a story map change its drawing has
         expect(self.answered).to(equal([True, True]))
 
     with it("should read no file while the replay runs"):
-        expect([refresh for refresh in self.project.refreshes if refresh[0]]).to(be_empty)
+        expect([inside for inside in self.project.refreshes if inside]).to(be_empty)
 
     with it("should read the story map changed since the save before the replay"):
-        expect([inside for inside, _apart in self.project.refreshes[:1]]).to(equal([False]))
+        expect(self.project.refreshes[:1]).to(equal([False]))
 
     with it("should write the replayed change in the drawing"):
         expect((self.project.root / _DRAWING).read_text(encoding="utf-8")).to(contain("Pay For Books"))

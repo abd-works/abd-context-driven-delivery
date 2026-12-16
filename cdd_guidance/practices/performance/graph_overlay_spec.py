@@ -5,11 +5,12 @@ from pathlib import Path
 from expects import be_none, equal, expect
 from mamba import before, context, description, it
 
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.performance.graph_overlay import PerformanceOverlay, WrittenTarget
 from cdd_guidance.practices.performance.performance import Performance
 from cdd_guidance.practices.performance.rules import BY_SLUG
 from cdd_guidance.practices.stories.stories import Stories
-from harness.graph.graph import Node
+from harness.graph.graph import Node, NodeTree
 from harness.graph.rule_fixture import RuleFixture
 from harness.metrics.measure_types import SPEED
 from harness.metrics.measured_fact import PerformanceMeasurement
@@ -27,6 +28,8 @@ _PROJECT = {
         "  *And* its scenarios stay under it\n"
     ),
 }
+# The code the When step of _PROJECT's scenario invokes.
+_RENAMING_CODE = {"src/story_map.py": "class StoryMap:\n    def rename(self, name):\n        return name\n"}
 
 
 def _said_once_measured(then: Node, *figures: tuple[str, float]) -> list[str]:
@@ -106,3 +109,30 @@ with description("the figures measured of a graph's nodes") as self:
 
     with it("should leave a node nobody measured with none"):
         expect(_said_once_measured(self.then, (self.then.path.rpartition("/")[0], 1.2))).to(equal([]))
+
+# Card 94ec19ac1b39: the first check after a start took 19.3 s on this repository against 5 s, 8.5 s of it the overlay
+# asking a Then step missing its target for its scenario through the explorer tree (Node.parent), which placed the whole
+# Stories tree for the first time after the saved graph was held. A held node's scenario and steps are read from its
+# practice's direct edges, as get_fact reads a node's ancestors.
+with description("the operations behind a Then step's target, while the explorer trees wait to be placed") as self:
+    with before.all:
+        fixture = RuleFixture(Stories, {**_PROJECT, **_RENAMING_CODE}, beside=(CleanEngineering,))
+        graph = fixture.practice.reading.graph
+        stories = fixture.practice.reading.in_graph
+        self.then = next(iter(stories.nodes("Then")))
+        self.rename = next(iter(graph.practices.of(CleanEngineering).reading.in_graph.nodes("Operation")))
+        graph.edges.relate("invokes", next(iter(stories.nodes("When"))), self.rename)
+        graph.practices.rebuild_trees()
+        self.rebuilds = []
+        rebuild = NodeTree.rebuild
+        NodeTree.rebuild = lambda tree: (self.rebuilds.append(tree), rebuild(tree))[1]
+        try:
+            self.behind = PerformanceOverlay(Performance()).operations_behind(self.then, graph)
+        finally:
+            NodeTree.rebuild = rebuild
+
+    with it("should be the operations the steps of its scenario invoke"):
+        expect(self.behind).to(equal([self.rename.path]))
+
+    with it("should place no explorer tree"):
+        expect(self.rebuilds).to(equal([]))

@@ -3,12 +3,13 @@ declares the class no longer writes the member, or writes it under its new name.
 as it is first written after its answer and as ``graph.synch`` replays it, so no later change waits behind it (issue
 #230: python could not write change 1920, the removal of choose_root from PracticeSessionOutput, whose code declared it
 no longer, and every later Clean Engineering change waited). A rename whose old and new names the code both lacks is
-still told as a failure, and a tool call naming a member the class never held is still refused."""
+written on the card alone, the code having nothing of it to write (card 1773026f777c), and a tool call naming a member
+the class never held is still refused."""
 
 import json
 from pathlib import Path
 
-from expects import be_empty, contain, equal, expect, have_len
+from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -82,7 +83,7 @@ class _Shop:
     def edited(self, operation: str, member: str, file: str = _MODEL, **arguments: str) -> None:
         """Make operation's edit of member through the class's tool, named by file, its card or its code, as a chat
         calls it, and its writes after its answer."""
-        named = {"member": f"{_LEDGER}/{member}"} if operation.endswith("member") else {}
+        named = {"member": f"{_LEDGER}/{member}"} if member and operation.endswith("member") else {}
         call = ToolCall({"file": file, "read_path": _LEDGER, **named, **arguments}, self.root, ToolRequest(tool=f"ooad-class.{operation}", answers_a_chat=True))
         with CALLS_BEING_ANSWERED.answering(call):
             self.server.answer(f"ooad-class.{operation}", call)
@@ -163,16 +164,24 @@ with description("a member edit on a class's card, its code already as the edit 
         with it("should hold the member once, by its new name"):
             expect(self.shop.members()).to(equal(["record", "shut"]))
 
+    # Card 1773026f777c: a member only the card declares has nothing in the code to rename, so the rename is written on
+    # the card alone; it was told as a failed write, or refused when written in the call.
     with context("that renames a member the code declares by neither name"):
         with before.all:
             self.shop = _Shop()
-            _refusal(lambda: self.shop.edited("rename_member", "close", name="shut"))
+            self.refusal = _refusal(lambda: self.shop.edited("rename_member", "close", name="shut"))
 
-        with it("should leave the rename waiting for the code's format"):
-            expect(self.shop.waiting()).to(contain(("python", "rename_member")))
+        with it("should rename it on the card"):
+            expect((self.refusal, self.shop.text(_MODEL))).to(equal((None, _CARD.replace("close", "shut"))))
 
-        with it("should tell the failed write"):
-            expect(self.shop.failures.told).to(have_len(1))
+        with it("should leave the code as it was"):
+            expect(self.shop.text(_CODE)).to(equal(_CODE_TEXT))
+
+        with it("should leave no change waiting for a format"):
+            expect(self.shop.waiting()).to(be_empty)
+
+        with it("should tell no failed write"):
+            expect(self.shop.failures.told).to(be_empty)
 
     with context("that renames, through the code, a private member the card never wrote"):
         # Change 2101: Graph._synched_all renamed to synched_in_turn in the code, a member no card of Graph lists.
@@ -192,6 +201,31 @@ with description("a member edit on a class's card, its code already as the edit 
         with it("should tell no failed write"):
             expect(self.shop.failures.told).to(be_empty)
 
+    # Card 9e5b5dbe06a5: Graph.formats_chosen was added by ooad-class.new_member, its code then taken out by hand and
+    # saved, and the removal from the card was refused.
+    with context("that takes off a member the tool added, whose code a person then saved without it"):
+        with before.all:
+            self.shop = _Shop()
+            self.shop.edited("new_member", "", declaration="audit(): None")
+            self.added = "def audit" in self.shop.text(_CODE)
+            (self.shop.root / _CODE).write_text(_CODE_TEXT, encoding="utf-8")
+            self.refusal = _refusal(lambda: self.shop.edited("remove_member", "audit"))
+
+        with it("should raise nothing"):
+            expect((self.added, self.refusal)).to(equal((True, None)))
+
+        with it("should take it off the card"):
+            expect(self.shop.text(_MODEL)).to(equal(_CARD))
+
+        with it("should keep the code as the person saved it"):
+            expect(self.shop.text(_CODE)).to(equal(_CODE_TEXT))
+
+        with it("should hold the class without the member"):
+            expect(self.shop.members()).to(equal(["close", "record"]))
+
+        with it("should leave no change waiting for a format"):
+            expect(self.shop.waiting()).to(be_empty)
+
     with context("that names a member the class never held"):
         with before.all:
             self.shop = _Shop()
@@ -202,6 +236,18 @@ with description("a member edit on a class's card, its code already as the edit 
 
         with it("should keep no change in the log"):
             expect(self.shop.graph.changes.last_position).to(equal(0))
+
+    # Card 9e5b5dbe06a5: member="formats_chosen", the member's name where its path was asked for, was refused naming only
+    # what was given, so the robot could not tell what to pass and wrote the card by hand.
+    with context("that names a member by its name, not its path"):
+        with before.all:
+            self.shop = _Shop()
+            call = ToolCall({"file": _MODEL, "read_path": _LEDGER, "member": "close"}, self.shop.root, ToolRequest(tool="ooad-class.remove_member", answers_a_chat=True))
+            with CALLS_BEING_ANSWERED.answering(call):
+                self.refusal = _refusal(lambda: self.shop.server.answer("ooad-class.remove_member", call))
+
+        with it("should refuse the call, naming the path of each member the class holds"):
+            expect(str(self.refusal)).to(contain(f"{_LEDGER}/close", f"{_LEDGER}/record"))
 
 
 with description("a member edit replayed from the Change Log") as self:

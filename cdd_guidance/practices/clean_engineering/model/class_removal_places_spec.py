@@ -62,7 +62,7 @@ with description("a class taken off the graph, then out of the code that declare
 
     with it("should hold what a fresh read of the code holds"):
         held = _graph_now(self.graph)
-        self.graph.reads.refresh([str(self.root / _CODE)], apart=False, checks=False)
+        self.graph.reads.refresh([str(self.root / _CODE)], checks=False)
         expect(held).to(equal(_graph_now(self.graph)))
 
 

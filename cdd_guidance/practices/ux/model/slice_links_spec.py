@@ -1,7 +1,7 @@
 """A UX map kept as the knowledge graph's slice, in a project that reads a practice from another folder than its top, as
 pml-web reads Stories from ``tests`` and its domain model from ``src/.context``. The session's graph names each node's
-file from the project's root, ``src/.context/domain-model.md``; a graph reading DDD at ``src/.context``, as pml-web's
-canvas render does, names it ``domain-model.md``.
+file from the project's root, ``src/.context/domain-model.md``; a graph that read DDD at ``src/.context``, as pml-web's
+canvas render once did, named it ``domain-model.md``, and slices it wrote still hold that id.
 
 A project whose ``.context/config.json`` names a practice's folder has its links kept in one form: each names its node's
 file from that folder, whichever graph writes the slice. A link in that form reaches its node with nothing to re-link,
@@ -27,7 +27,6 @@ from mamba import after, before, context, description, it  # noqa: E402
 
 import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice  # noqa: E402
-from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
 from space.session.spec_support.throwaway_project import ExampleHome  # noqa: E402
@@ -44,9 +43,9 @@ _SCENARIOS = (
     "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
 )
 _UX_FILE = "ux/ux.json"
-_MAP_ID = "ux:UxMap:ux.json:Shelf"
-_SCREEN_ID = "ux:Screen:ux.json:book-shelf"
-_INTERACTION_ID = "ux:Interaction:ux.json:book-shelf.open the list"
+_MAP_ID = "ux:UxMap:ux/ux.json:Shelf"
+_SCREEN_ID = "ux:Screen:ux/ux.json:book-shelf"
+_INTERACTION_ID = "ux:Interaction:ux/ux.json:book-shelf.open the list"
 _SESSION = {
     "name": "main",
     "practices": {
@@ -74,7 +73,7 @@ def _slice(story_id: str, when_ids: list[str], then_ids: list[str]) -> dict:
              {"parent": _SCREEN_ID, "child": story_id, "kind": "shows", "order": 0, "display": "relationship"},
              {"parent": _SCREEN_ID, "child": _INTERACTION_ID, "kind": "interactions", "order": 1, "display": "relationship"}]
     edges += [{"parent": _INTERACTION_ID, "child": step, "kind": kind, "order": 1, "display": "relationship"}
-              for kind, steps in (("whenStep", when_ids), ("thenSteps", then_ids)) for step in steps]
+              for kind, steps in (("when", when_ids), ("thens", then_ids)) for step in steps]
     nodes = [{"node_id": _MAP_ID, "name": "Shelf", "type": "UxMap", "practice": "ux", "stage": "", "facts": {}},
              {"node_id": _SCREEN_ID, "name": "book-shelf", "type": "Screen", "practice": "ux", "stage": "",
               "facts": {"slug": "book-shelf", "state": {"page": "shelf"}}},
@@ -84,7 +83,7 @@ def _slice(story_id: str, when_ids: list[str], then_ids: list[str]) -> dict:
 
 
 def _paired_steps(written: dict) -> list[str]:
-    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] in ("whenStep", "thenSteps")]
+    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] in ("when", "thens")]
 
 
 def _story_links(written: dict) -> list[str]:
@@ -105,8 +104,8 @@ _DOMAIN_MODEL = (
     "#### Book <<Aggregate Root>> <<Entity>>\n\n------\n+ title: str\n----\n+ rename(title: str): Book\n"
 )
 _BOOK_TITLE = f"[title](../{_DOMAIN_ROOT}/{_DOMAIN_FILE}#book-aggregate-root-entity)"
-_REGION_ID = "ux:Region:ux.json:book-shelf.Books"
-_CONTROL_ID = "ux:StoryDemoControl:ux.json:book-shelf.Books.Titles"
+_REGION_ID = "ux:Region:ux/ux.json:book-shelf.Books"
+_CONTROL_ID = "ux:StoryDemoControl:ux/ux.json:book-shelf.Books.Titles"
 _DDD_SESSION = {
     "name": "main",
     "practices": {
@@ -115,8 +114,6 @@ _DDD_SESSION = {
         **{key: {"enabled": False} for key in ("stories", "bdd", "clean_engineering")},
     },
 }
-# The roots a script reads the practices from, each at its own folder, as pml-web's canvas render does.
-_OWN_ROOTS = {"ddd": _DOMAIN_ROOT, "ux": "ux"}
 
 
 def _bound_slice(property_id: str) -> dict:
@@ -125,7 +122,7 @@ def _bound_slice(property_id: str) -> dict:
     edges = [{"parent": _MAP_ID, "child": _SCREEN_ID, "kind": "screens", "order": 0, "display": "relationship"},
              {"parent": _SCREEN_ID, "child": _REGION_ID, "kind": "regions", "order": 0, "display": "direct"},
              {"parent": _REGION_ID, "child": _CONTROL_ID, "kind": "controls", "order": 0, "display": "direct"},
-             {"parent": _CONTROL_ID, "child": property_id, "kind": "boundField", "order": 7, "display": "relationship"}]
+             {"parent": _CONTROL_ID, "child": property_id, "kind": "bound_property", "order": 7, "display": "relationship"}]
     nodes = [{"node_id": _MAP_ID, "name": "Shelf", "type": "UxMap", "practice": "ux", "stage": "", "facts": {}},
              {"node_id": _SCREEN_ID, "name": "book-shelf", "type": "Screen", "practice": "ux", "stage": "", "facts": {"slug": "book-shelf"}},
              {"node_id": _REGION_ID, "name": "Books", "type": "Region", "practice": "ux", "stage": "", "facts": {"area": "body"}},
@@ -134,12 +131,11 @@ def _bound_slice(property_id: str) -> dict:
     return {"version": SAVED_SHAPE_VERSION, "overlays": [], "practices": {"ux": {"source_root": "", "root_facts": {}, "nodes": nodes, "edges": edges}}}
 
 
-def _domain_project(session: dict | None) -> Path:
+def _domain_project(session: dict) -> Path:
     project = Path(SPEC_FOLDERS.made(prefix="slice-reroot-")).resolve()
     (project / ".git").mkdir()
-    if session is not None:
-        _write(project, ".context/config.json", json.dumps({"practice_folders": {"ddd": _DOMAIN_ROOT}}))
-        _write(project, ".sessions/main/session.json", json.dumps(session))
+    _write(project, ".context/config.json", json.dumps({"practice_folders": {"ddd": _DOMAIN_ROOT}}))
+    _write(project, ".sessions/main/session.json", json.dumps(session))
     _write(project, f"{_DOMAIN_ROOT}/{_DOMAIN_FILE}", _DOMAIN_MODEL)
     _write(project, _UX_FILE, json.dumps(_bound_slice("ux:none"), indent=2))
     return project
@@ -150,13 +146,7 @@ def _title_of(graph) -> str:
 
 
 def _bound_ids(written: dict) -> list[str]:
-    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] == "boundField"]
-
-
-def _own_roots_graph(project: Path) -> Graph:
-    graph = Graph()
-    graph.load_working_copy(str(project), _OWN_ROOTS, force=True)
-    return graph
+    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] == "bound_property"]
 
 
 with description("a UX map kept as the graph's slice") as self:
@@ -197,7 +187,7 @@ with description("a UX map kept as the graph's slice") as self:
             expect(self.links.dropped).to(equal([self.gone]))
 
         with it("should link the interaction to each step of its pair, the node this graph names from the project's root"):
-            expect((_children(self.graph, "whenStep", _INTERACTION_ID), _children(self.graph, "thenSteps", _INTERACTION_ID))).to(
+            expect((_children(self.graph, "when", _INTERACTION_ID), _children(self.graph, "thens", _INTERACTION_ID))).to(
                 equal(([self.when], [self.then])))
 
         with it("should link the screen to the story the map shows, the node this graph names from the project's root"):
@@ -237,40 +227,13 @@ with description("a UX map kept as the graph's slice") as self:
                 expect(self.title).not_to(equal(self.other))
 
             with it("should link the control to the property once, under the id this graph gives it"):
-                expect(_children(self.graph, "boundField", _CONTROL_ID)).to(equal([self.title]))
+                expect(_children(self.graph, "bound_property", _CONTROL_ID)).to(equal([self.title]))
 
             with it("should settle nothing, since the link is in the form the slice keeps"):
                 expect((self.links.relinked, self.links.stale)).to(equal(([], [])))
 
             with it("should write back one link to the property, its file named from the domain model's folder"):
                 expect(_bound_ids(UxGraphSlice(self.graph).of_file(_UX_FILE))).to(equal([self.other]))
-
-        with context("read by a graph that reads the domain model at its own folder, as a canvas render script does"):
-            with before.all:
-                self.home = ExampleHome()
-                self.project = _domain_project(None)
-                self.title = _title_of(_own_roots_graph(self.project))
-                # The id the session's graph gave the property, as a node tool's write through it wrote it.
-                self.other = self.title.replace(f":{_DOMAIN_FILE}:", f":{_DOMAIN_ROOT}/{_DOMAIN_FILE}:")
-                _write(self.project, _UX_FILE, json.dumps(_bound_slice(self.other), indent=2))
-                self.graph = _own_roots_graph(self.project)
-                self.links = UxGraphSlice(self.graph).links_of("ux.json")
-
-            with after.all:
-                shutil.rmtree(self.project, ignore_errors=True)
-                self.home.close()
-
-            with it("should name the property's file from the domain model's own folder"):
-                expect(self.title).not_to(equal(self.other))
-
-            with it("should link the control to the property once, under the id this graph gives it"):
-                expect(_children(self.graph, "boundField", _CONTROL_ID)).to(equal([self.title]))
-
-            with it("should record the link re-linked from the other graph's id, keeping none stale"):
-                expect((self.links.relinked, self.links.stale)).to(equal(([(self.other, self.title)], [])))
-
-            with it("should write back one link to the property"):
-                expect(_bound_ids(UxGraphSlice(self.graph).of_file("ux.json"))).to(equal([self.title]))
 
     with context("in a project whose config names the Stories practice's folder, as pml-web's names tests"):
         with before.all:
@@ -303,7 +266,7 @@ with description("a UX map kept as the graph's slice") as self:
                     self.written = UxGraphSlice(self.graph).of_file(_UX_FILE)
 
                 with it("should link the screen and its interaction to the nodes this graph holds"):
-                    expect((_children(self.graph, "shows"), _children(self.graph, "whenStep", _INTERACTION_ID), _children(self.graph, "thenSteps", _INTERACTION_ID))).to(
+                    expect((_children(self.graph, "shows"), _children(self.graph, "when", _INTERACTION_ID), _children(self.graph, "thens", _INTERACTION_ID))).to(
                         equal(([self.story], [self.when], [self.then])))
 
                 with it("should settle nothing, since each link is in the form the slice keeps"):
@@ -321,20 +284,3 @@ with description("a UX map kept as the graph's slice") as self:
                 with it("should write each link back with its file named from the Stories practice's folder"):
                     expect(_story_links(self.written)).to(equal(sorted(self.kept)))
 
-        with context("read by a graph that reads Stories at its folder, as a canvas render script does"):
-            with context("with links an earlier write named from the project's root"):
-                with before.all:
-                    _write(self.project, _UX_FILE, json.dumps(_slice(self.story, [self.when], [self.then]), indent=2))
-                    self.graph = Graph()
-                    self.graph.load_working_copy(str(self.project), {"stories": _SCENARIOS_ROOT, "ux": "ux"}, force=True)
-                    self.links = UxGraphSlice(self.graph).links_of("ux.json")
-                    self.written = UxGraphSlice(self.graph).of_file("ux.json")
-
-                with it("should re-link each to the node with its own id, its file named from the Stories practice's folder"):
-                    expect(sorted(new for _, new in self.links.relinked)).to(equal(sorted(self.kept)))
-
-                with it("should name the old and the new id of each in a warning"):
-                    expect(" ".join(self.links.warnings)).to(contain(self.story, self.when, self.then, *self.kept))
-
-                with it("should write each link back with its file named from the Stories practice's folder"):
-                    expect(_story_links(self.written)).to(equal(sorted(self.kept)))

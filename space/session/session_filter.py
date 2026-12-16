@@ -4,13 +4,17 @@ areas, each the node paths of every practice the work touches, kept in its sessi
 from __future__ import annotations
 
 import os
+import threading
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.installation.data_class import data_fields
+from harness.process.whole_path import whole_path, whole_paths_kept
 from space.session.area_files import AreaFiles
+from space.session.opened_paths import OpenedPaths
 from space.session.session_record import SessionFields
 
 if TYPE_CHECKING:
@@ -82,6 +86,10 @@ class GraphNodePaths:
 
     def __init__(self, session: Session) -> None:
         self._session = session
+        self._opened = OpenedPaths()
+        self._working_out = threading.RLock()
+        # The files answered last, with what they were worked out from (``files_of``).
+        self._files: tuple[tuple, AreaFiles] | None = None
 
     def reach(self, primary: Area) -> tuple[Area, Area]:
         """The nodes outside primary, by practice, whose links reach a node of primary or one under it (the areas
@@ -131,15 +139,37 @@ class GraphNodePaths:
 
     def files_of(self, area: Area) -> AreaFiles:
         """The files and folders the nodes of area, and every node under one, are written in. A practice the graph does not
-        hold, such as one switched off since, and a path no node is at any more have none."""
-        self._open(area)
-        opened = self._session.graph.practices.opened
-        written = WrittenPlaces()
-        for practice, paths in area.items():
-            for node in (node for path in paths if practice in opened for node in self._nodes_at(practice, path)):
-                written.add(node)
-        from_top = self._session.repo.path_from_top
-        return AreaFiles(map(from_top, written.files), map(from_top, written.folders))
+        hold, such as one switched off since, and a path no node is at any more have none. Kept while area, the practices
+        the graph holds, what the graph holds and the files on the disk stay as they are, since every list a page shows
+        asks for them and the nodes of one session's areas are thousands. A file changed and not added or deleted leaves them
+        as they are until the graph reads it. A second ask made meanwhile waits for the first and takes its answer, since a
+        page asks for two lists at once as it opens."""
+        with self._working_out:
+            return self._files_worked_out(area)
+
+    def _files_worked_out(self, area: Area) -> AreaFiles:
+        graph, files = self._session.graph, self._session.session_files
+        opened = graph.practices.opened
+        held = {practice: paths for practice, paths in area.items() if practice in opened}
+        root = Path(self._session.checkout.root)
+        listed = files.files_at(root)
+        # A graph opened by names holds a spec or a class only once it has listed the names every file gives.
+        graph.reads.list_every_name()
+        self._opened.open(graph, held, files.stamps_at(root))
+        # The graph itself beside its count of changes: one made again counts from none.
+        made_from = (weakref.ref(graph), graph.build.revision, held, listed)
+        kept = self._files
+        if kept is not None and kept[0] == made_from:
+            return kept[1]
+        with whole_paths_kept(files.whole_paths_at(root)):
+            written = WrittenPlaces()
+            for practice, paths in held.items():
+                for node in (node for path in paths for node in opened[practice].reading.in_graph.nodes_at_path(path)):
+                    written.add(node)
+            from_top = self._session.repo.path_from_top
+            found = AreaFiles(map(from_top, written.files), map(from_top, written.folders))
+        self._files = (made_from, found)
+        return found
 
     def _open(self, area: Area) -> None:
         """Read the files the nodes area holds are in, and those above them, all at once: read one node at a time, the
@@ -238,7 +268,7 @@ class WrittenPlaces:
         """The folder node is read from as a whole, such as a package's; none for a node read from a file."""
         if node.source is None or not node.source.file:
             return None
-        place = (Path(node.practice.reading.in_graph.source_root) / node.source.file).resolve()
+        place = whole_path(Path(node.practice.reading.in_graph.source_root) / node.source.file)
         return place if place.is_dir() else None
 
     def _mirror_of(self, node: Node, file: Path) -> Path | None:

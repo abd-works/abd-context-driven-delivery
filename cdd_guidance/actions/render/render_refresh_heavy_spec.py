@@ -30,7 +30,7 @@ _TOOLSETS = (
     "space.session.sessions:Sessions",
 )
 _CALL_SECONDS = 300
-_PRACTICES = {key: "." for key in ("stories", "ddd", "ux", "clean_engineering", "bdd")}
+_PRACTICES = ["stories", "ddd", "ux", "clean_engineering", "bdd"]
 _STORY_MAP = ".context/story-map.md"
 _STORY_MAP_TEXT = """# (E) Manage Customer Orders
 
@@ -92,9 +92,10 @@ with description("a render and a validate called through a cdd server, on a sess
     with before.all:
         self.project = _project()
         root = self.project.root
-        # The first server loads the session's whole graph and saves it in the session's folder.
-        load = ("graph.load_working_copy", {"folder": str(root), "practices": _PRACTICES, "force": True})
-        self.loaded = _with_server(lambda server: asyncio.run(_called(server, root, load)))
+        # The first server loads every file of the session's project and saves its graph in the session's folder.
+        load = ("graph.load_files", {"folder": str(root), "practices": _PRACTICES, "files": ["."]})
+        save = ("graph.save_json", {})
+        self.loaded = _with_server(lambda server: asyncio.run(_called(server, root, load, save)))
         self.saved = next(root.glob(".sessions/*/graph.json"))
         self.saved_text = self.saved.read_text(encoding="utf-8")
         self.log = self.saved.parent / "session.log"
@@ -104,7 +105,7 @@ with description("a render and a validate called through a cdd server, on a sess
         code.write_text(code.read_text(encoding="utf-8") + _CALLED_ON_IMPORT, encoding="utf-8")
         # A second server, as after a restart, opens the session's graph from the graph the first one saved.
         render = ("render.render", {"guidance": "stories-story-map", "format": "drawio", "paths": [_STORY_MAP], "source": "markdown"})
-        validate = ("validate.validate", {"guidance": "stories-story-map", "graph": True, "paths": [_STORY_MAP]})
+        validate = ("validate.validate", {"guidance": "stories-story-map", "paths": [_STORY_MAP]})
         held = ("graph.save_json", {})
         refresh_code = ("graph.refresh", {"paths": [_CODE]})
 
@@ -122,8 +123,8 @@ with description("a render and a validate called through a cdd server, on a sess
     with after.all:
         OPEN_PROJECTS.close_all()
 
-    with it("should load and save the session's whole graph first"):
-        expect(self.loaded).to(equal([(False, '{"message": "Loaded the working copies.", "rebuilt_because": ""}')]))
+    with it("should load every file of the session's project and save its graph first"):
+        expect([failed for failed, _answer in self.loaded]).to(equal([False, False]))
 
     with it("should render the story map"):
         expect((self.rendered[0], (self.project.root / ".context" / "story-map.drawio").is_file())).to(equal((False, True)))

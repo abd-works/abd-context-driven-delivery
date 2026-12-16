@@ -146,6 +146,24 @@ with description("a node opened on a graph opened by names") as self:
         with it("should hold the story's scenarios"):
             expect(self.edited.names("stories", "Scenario")).to(equal(["Add one book"]))
 
+    # Card 4a59321f0013: an edit's load, its writes before the answer and its drawing after it each opened the path of a
+    # screen again, and each walked the story folders of every story it links, seconds a time on this repository.
+    with context("that an edit names by a path whose files were read, the graph holding the same files since") as self:
+        with before.all:
+            self.edited = OpenedBookshop()
+            path = "sell-books/fill-cart/add-book-to-cart/add-one-book/step-1"
+            self.edited.graph.reads.open_path("stories", path)
+            self.worked_out = []
+            toward = GraphReads.files_toward
+            with patch.object(GraphReads, "files_toward", lambda reads, *named: self.worked_out.append(named) or toward(reads, *named)):
+                self.edited.graph.reads.open_path("stories", path)
+
+        with after.all:
+            self.edited.removed()
+
+        with it("should not work out the files toward the path again"):
+            expect(self.worked_out).to(be_empty)
+
     with context("that is a module") as self:
         with before.all:
             self.shop.opened("clean_engineering", "Module", "shop")
@@ -188,7 +206,7 @@ with description("a graph opened by names given other overlays") as self:
     with before.all:
         self.shop = OpenedBookshop()
         self.shop.graph.overlays = ["lern_domain_driven"]
-        self.shop.graph.reads.current(apart=False, files=[self.shop.root / "shop/cart.py"])
+        self.shop.graph.reads.current(files=[self.shop.root / "shop/cart.py"])
         self.listed = self.shop.names("clean_engineering", "OoadClass")
         self.shop.graph.set_overlays([])
 
@@ -326,7 +344,7 @@ with description("a file a chat's edit opens on a graph opened by names") as sel
                         self.owed_before = self.shop.graph.build.links_owed.owed
                         self.scope_before = self.shop.graph.scope
                         self.before_call = len(self.read.keys)
-                        self.shop.graph.reads.current(False, ["ddd"])
+                        self.shop.graph.reads.current(["ddd"])
 
         with after.all:
             self.shop.removed()
@@ -608,6 +626,44 @@ with description("an after-edit check on a graph opened by names") as self:
 
         with it("should write the nodes of the file it checks at the check's file"):
             expect(self.checked.is_file()).to(be_true)
+
+
+# Card 556ebd3823f5: making the graph current read again a file a node tool named that had changed on disk, so a node
+# renamed by hand was looked for at its old path in the person's text and refused, where the edit should take the hand
+# edit as it writes and tell the chat. A tool that finds no node at its path reads the file then
+# (changed_by_hand_spec, card 33c0429ed024).
+with description("a file a node tool names, changed on disk by no tool after its practice was checked") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+        graph = self.shop.graph
+        graph.reads.current(["stories"])
+        story_map = self.shop.root / ".context" / "story-map.md"
+        story_map.write_text(FILES[".context/story-map.md"].replace("Sell Books", "Sell Used Books"), encoding="utf-8")
+        self.read = read = PracticesRead()
+        with read.counted():
+            graph.reads.current(["stories"], [story_map])
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should hold the file as the graph read it, for the edit to take the hand edit as it writes"):
+        expect(self.shop.names("stories", "Epic")).to(equal(["Sell Books"]))
+
+
+with description("a file a node tool names, unchanged since its practice was checked") as self:
+    with before.all:
+        self.shop = OpenedBookshop()
+        graph = self.shop.graph
+        graph.reads.current(["stories"])
+        self.read = read = PracticesRead()
+        with read.counted():
+            graph.reads.current(["stories"], [self.shop.root / ".context" / "story-map.md"])
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should read no practice again"):
+        expect(self.read.keys).to(be_empty)
 
 
 # Card d28752e68380: every edit reads its file again, which gives the graph a new manifest, and UX asks of each story a

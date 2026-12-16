@@ -57,10 +57,11 @@ def plain_words(text: str) -> str:
 
 
 def words_in_code(text: str) -> str:
-    """A step's words as a story test in code says them: its links reduced to the words they mark, since a link leads
-    nowhere from the story test's folder, and its underlined terms to their words; its actor stays marked, which a story
-    test is read for, and a name of the code stays in its backticks."""
-    return unlink(text).replace("++", "")
+    """A step's words as a story test in code says them, plain: its links reduced to the words they mark, since a link
+    leads nowhere from the story test's folder, and its bold and underlined terms, its actor among them, to their words,
+    as the person asked on 2026-12-16 (card 1f24ac5d779b) and as story tests are written by hand; a name of the code stays
+    in its backticks. A step's code is found by its place, so the words it says there need not carry the marks."""
+    return unlink(text).replace("++", "").replace("**", "")
 
 
 def table_cells(line: str) -> Optional[List[str]]:

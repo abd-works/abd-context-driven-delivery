@@ -83,7 +83,7 @@ class EveryScenarioHasAState(PracticeGraphRule):
     runs (its state, or an outline example's own). The scenarios are reached through the graph's links: those the
     screen shows itself (``shows_scenarios``), and those of each story it shows (the story's ``scenarios`` edges), so a
     graph opened from its save, whose story nodes are plain nodes, reaches them too. The When is followed to its
-    interaction by the pair's path (the interaction's ``whenStep`` edge), never by the scenario's name, so words on the
+    interaction by the pair's path (the interaction's ``when`` edge), never by the scenario's name, so words on the
     screen never stand for a state; each scenario with a When that no interaction carries, or whose interaction keeps no
     state or one whose act is 'none', leaves the screen as it was, and is named on its own with those Whens. A scenario
     another screen shows is that screen's to carry."""

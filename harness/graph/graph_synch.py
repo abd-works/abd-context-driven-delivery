@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 from harness.drawio.drawio import UnreadableDrawio
 from harness.graph.explorer import FormatsSynched
 from harness.graph.files_of_edit import edit_whole
-from harness.graph.graph_build import answers_a_chat
 from harness.graph.write_failures import FailedWrite
 from harness.process.whole_path import whole_path
 from harness.whiteboard.whiteboard import UnreadableBoard
@@ -59,7 +58,7 @@ class GraphSynch:
             self._failed_files_read_again()
             practices = self._made_current()
             with self._graph.synch_turn():
-                if practices and not self._graph.reads.holds_checked(practices):
+                if practices and not self._graph.reads.holds_whole_read:
                     # The graph went stale while this synch waited for its turn: read it again with the turn let go of.
                     continue
                 is_done = self._graph.synched_in_turn(self)
@@ -142,7 +141,7 @@ class GraphSynch:
             if files is None:
                 return
             if files:
-                self._graph.reads.refresh(files, apart=answers_a_chat(), checks=False)
+                self._graph.reads.refresh(files, checks=False)
 
     def _failed_files_read_again(self) -> None:
         """Read again each file a write of a format failed on that was changed since the graph read it. One that still
@@ -155,7 +154,7 @@ class GraphSynch:
                 if (each.key, position) in self.failed or not manifest.file_key.changed_since_read(file):
                     continue
                 try:
-                    self._graph.reads.refresh([str(file)], apart=answers_a_chat(), checks=False)
+                    self._graph.reads.refresh([str(file)], checks=False)
                 except (UnreadableDrawio, UnreadableBoard) as unreadable:
                     log.failed(each.format, str(unreadable), file, position)
                     self.failed.update((each.key, change.position) for change in log.waiting_for(each) if log.failure_covers(each.format, change.position))
@@ -166,5 +165,5 @@ class GraphSynch:
         waiting = self._graph.files_behind_on_log(self.failed)
         reads = self._graph.reads
         for practice, files in waiting.items():
-            reads.made_current_waiting(answers_a_chat(), [practice], files)
-        return [practice for practice in waiting if reads.holds_checked([practice])]
+            reads.made_current_waiting([practice], files)
+        return [practice for practice in waiting if reads.holds_whole_read]

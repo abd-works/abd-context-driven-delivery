@@ -18,7 +18,8 @@ from harness.graph.graph import Graph, Node, Source
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedGraphOutdated, SavedNode
-from harness.graph.violation import Violation
+from harness.graph.location import Location
+from harness.graph.violation import FoundBy, FoundOn, Violation
 from harness.graph.violation_correction import ViolationCorrection
 from harness.graph.whole_check import files_left_said
 from harness.installation.data_class import SourceFile, data_field
@@ -28,6 +29,8 @@ from space.session.files.file_range import LineSpan, Range
 from space.session.files.file_steps import FileStep, StepCallout
 from space.session.files.file_view_filter import FileViewFilter
 from space.session.files.session_files import NamedPathNotFoundError
+from space.session.validation.judged_findings import JudgedFindings
+from space.session.validation.violation_identity import ViolationIdentity
 
 if TYPE_CHECKING:
     from harness.graph.whole_check import BrokenInFile
@@ -431,18 +434,21 @@ class SessionFile:
     @data_field
     def violations(self) -> list[FileViolation]:
         """Each rule broken in this file, on the lines it names, one naming no line covering the first: with rules, those
-        its own read finds and the session's last validate saved; with cross_file, those only the whole working copy
-        finds."""
+        its own read finds and those a judge found in the session's latest judged reports; with cross_file, those only the whole working copy
+        finds. A violation a person accepted is left out, whichever of the session's folders its read named the file
+        from, as the panel's count leaves it out (*SessionGraph.violations_held*), so the two never disagree."""
         own = self._own_violations() if self._reads_rules else []
-        found = self._unique([*own, *(self._cross_file_violations() if self._cross_file else [])])
+        shown = [violation for violation in self._unique([*own, *(self._cross_file_violations() if self._cross_file else [])]) if self._shown.shows_violation(violation)]
+        found = self._session.accepted_violations.open_among(shown)
         return [FileViolation(violation, self.range(violation.line or 1, violation.end_line or violation.line or 1), self._guidance_stating(violation)) for violation in found]
 
     @property
     @data_field
     def files_left(self) -> str:
         """With cross_file, how many files a practice reads the check did not read: none of them uses this file or is used
-        by it, but the rules that compare files did not see them. Empty when none is left."""
-        return files_left_said(self._broken_over_all.files_left) if self._cross_file else ""
+        by it, but the rules that compare files did not see them; and, while it runs, how far the read of every file the
+        Cross-file switch began is. Empty when none is left and no read runs."""
+        return files_left_said(self._broken_over_all.files_left, self._session.graph.reads.every_file_said) if self._cross_file else ""
 
     def _guidance_stating(self, violation: Violation) -> str:
         """The slug of the guidance that states the rule violation breaks, of the session's practice that checks it;
@@ -455,11 +461,13 @@ class SessionFile:
         return Range.of_text(self._path, self.text, LineSpan(start_line, end_line))
 
     def _nodes(self) -> list:
-        """This file's nodes: with folds alone, as the session's knowledge graph holds them; with rules, as the file's
-        own read found them; else as the session's last validate saved them."""
+        """This file's nodes: with folds alone, as the session's knowledge graph holds them once it has read the file,
+        none when the file holds none, since the graph saved in the work folder is a graph of hundreds of megabytes that took
+        seconds to read for every file without a class; with rules, as the file's own read found them; else as the
+        graph saved in the session's work folder holds them."""
         if not (self._reads_rules or self._cross_file):
-            return self._in_session_graph() or self._in_this_file(self._last_validate)
-        return self._in_this_file(self._alone, self._alone_folder) or self._in_this_file(self._last_validate)
+            return self._in_session_graph()
+        return self._in_this_file(self._alone, self._alone_folder) or self._in_this_file(self._saved_in_work_folder)
 
     def _in_session_graph(self) -> list[SavedNode]:
         """This file's classes and members as the session's knowledge graph holds them once it has read this file again.
@@ -483,15 +491,40 @@ class SessionFile:
         return named.replace("\\", "/").rpartition("/")[2].lower() == self._located.name.lower()
 
     def _own_violations(self) -> list[Violation]:
-        """What reading the file on its own finds broken, and what the session's last validate saved, which can hold a
-        rule a validating agent judged."""
+        """What reading the file on its own finds broken, and what a judge found broken in it, which no read finds."""
         alone = [violation for violation in self._alone.violations() if self._is_this_file(violation.location, self._alone_folder)]
-        validated = [violation for violation in (self._last_validate.violations() if self._last_validate else []) if self._is_this_file(violation.location)]
-        return [*alone, *validated]
+        return [*alone, *self._judged()]
+
+    def _judged(self) -> list[Violation]:
+        """Each finding in this file of the judgment of each fidelity's latest judged report, as validate and its judge
+        keep it, beside the report (*JudgedFindings*), each named from the project's top and marked over the innermost
+        class or member of this file that holds its line. A judge names one line, and the viewer marks a rule the graph finds over
+        the node it is found on, so a judged rule reads the same."""
+        top, workpath = Path(self._session.checkout.root), Path(self._session.work_root)
+        judged = [finding for report in self._latest_judged_reports() for finding in JudgedFindings(report, top, workpath).violations]
+        return [self._over_its_node(finding) for finding in judged if self._is_this_file(finding.location, top)]
+
+    def _latest_judged_reports(self) -> list:
+        """The latest report each fidelity of the session's practices holds a judgment in; a newer one not judged yet
+        leaves the judgment before it standing."""
+        outputs = (output for practice in self._session.session_practices.every.values() for output in practice.fidelity_outputs)
+        latest = (next((report for report in reversed(output.validation_reports.listed()) if report.is_judged), None) for output in outputs)
+        return [report for report in latest if report is not None]
+
+    def _over_its_node(self, finding: Violation) -> Violation:
+        """finding over the lines of the innermost class or member of this file holding its line, the nodes the viewer
+        folds on; itself when none holds it."""
+        line, kinds = finding.line, self._fold_kinds
+        holding = [node for node in self._nodes() if node.type in kinds and line is not None and node.line <= line <= node.end_line]
+        node = min(holding, key=lambda held: held.end_line - held.line, default=None)
+        if node is None:
+            return finding
+        found_by = FoundBy(finding.rule, finding.practice, FoundOn(finding.node_id, finding.subject))
+        return Violation(found_by, finding.message, Location(finding.location, node.line, node.end_line))
 
     def _cross_file_violations(self) -> list[Violation]:
         """What the whole working copy finds broken in this file that reading it alone does not."""
-        alone = {self._key(violation) for violation in self._alone.violations()}
+        alone = {self._key(violation) for violation in self._alone.violations() if self._is_this_file(violation.location, self._alone_folder)}
         return [violation for violation in self._broken_over_all.violations if self._is_this_file(violation.location) and self._key(violation) not in alone]
 
     def _unique(self, violations: list[Violation]) -> list[Violation]:
@@ -505,12 +538,11 @@ class SessionFile:
         return kept
 
     def _key(self, violation: Violation) -> tuple:
-        """What tells one broken rule from another: the node it was found on, never its lines, when it names one, so a
-        read made before the file's lines moved, such as the session's last validate, finds the same violation on the
-        same node; else its lines. The node is named without this file's name, since the file's own read names it from
-        the project's root and the last validate from the session's folder, which differ when the session works in a
-        folder of the project."""
-        return (violation.rule, violation.node_id.replace(violation.location, ""), violation.message) if violation.node_id else (violation.rule, violation.line, violation.end_line, violation.message)
+        """What tells one broken rule in this file from another, as the session's graph tells them apart for the panel's
+        count (*ViolationIdentity*): the node it was found on, never its lines, when it names one, so a read made before
+        the file's lines moved, such as a judged report, finds the same violation on the same node; else its
+        lines. Every violation keyed here is in this file, whichever folder its read named the file from."""
+        return ViolationIdentity(violation, self._located).key
 
     def _in_this_file(self, graph: SavedGraph | None, folder: Path | None = None) -> list:
         return [node for practice in graph.practices.values() for node in practice.nodes if self._is_this_file(node.file, folder)] if graph else []
@@ -552,9 +584,10 @@ class SessionFile:
         return self._session.session_graph.broken_over_all(self._located)
 
     @cached_property
-    def _last_validate(self) -> SavedGraph | None:
-        """What the session's last validate saved; none before it saved a graph, or one in a shape the graph no longer
-        writes, which the next validate writes again."""
+    def _saved_in_work_folder(self) -> SavedGraph | None:
+        """The graph saved in the session's work folder, where the live graph of a session working in a folder of its own
+        saves itself; none before it saved one, or one in a shape the graph no longer writes. Read only for the nodes of
+        a file its own read finds none in."""
         saved = Path(self._session.work_folder) / GRAPH_FILE_NAME
         if not saved.is_file():
             return None

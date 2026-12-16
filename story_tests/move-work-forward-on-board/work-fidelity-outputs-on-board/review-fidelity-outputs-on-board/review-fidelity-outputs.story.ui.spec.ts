@@ -19,7 +19,7 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { card, catchFilesAppLinks, expect, fixtureRoot, openBoard, resetSessions, test, writeInto } from '../../../../space/kanban/app/tests/story-ui'
+import { card, catchFileLinks, expect, fixtureRoot, openBoard, resetSessions, test, writeInto } from '../../../../space/kanban/app/tests/story-ui'
 import type { Locator, Page } from '../../../../space/kanban/app/tests/story-ui'
 
 async function openStoryMapBar(page: Page, ticket: string, title: string): Promise<Locator> {
@@ -32,7 +32,7 @@ async function openStoryMapBar(page: Page, ticket: string, title: string): Promi
 
 // The board open, with the Files app's links a press opens kept, and what each link names.
 async function openedBoard(page: Page): Promise<() => Promise<Record<string, string>[]>> {
-  const opened = await catchFilesAppLinks(page)
+  const opened = await catchFileLinks(page)
   await openBoard(page)
   return async () => (await opened()).map(url => Object.fromEntries(url.searchParams))
 }
@@ -45,17 +45,17 @@ test.describe('View Fidelity Files', () => {
     test("Then the Files app opens on checkout-flow's story_map files, read through its session", async ({ page }) => {
       const links = await openedBoard(page)
       await (await openStoryMapBar(page, 'checkout-flow', 'Checkout flow')).getByRole('button', { name: 'files', exact: true }).click()
-      await expect.poll(async () => (await links()).map(link => [link.files, link.fidelity, link.session])).toEqual([['checkout-flow', 'stories-story-map', '.sessions/checkout-flow/session.json']])
+      await expect.poll(async () => (await links()).map(link => [link.session, link.panes])).toEqual([['checkout-flow', 'file-explorer,content-viewer']])
     })
   })
 })
 
 test.describe('Open Session Files From Details', () => {
   test.describe('Open the session folder from the session button', () => {
-    test('Then the Files app opens on .sessions/checkout-flow', async ({ page }) => {
+    test("Then the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on", async ({ page }) => {
       const links = await openedBoard(page)
       await page.locator('.details-bar').getByRole('button', { name: 'checkout-flow', exact: true }).click()
-      await expect.poll(async () => (await links()).map(link => link['session-folder'])).toEqual(['checkout-flow'])
+      await expect.poll(async () => (await links()).map(link => link.session)).toEqual(['checkout-flow'])
     })
   })
 
@@ -65,10 +65,10 @@ test.describe('Open Session Files From Details', () => {
     test.beforeEach(() => writeInto(NOTE, '# A note in the workpath\n'))
     test.afterEach(() => rmSync(NOTE, { force: true }))
 
-    test("Then the Files app opens on the folder checkout-flow's session works in", async ({ page }) => {
+    test("Then the guidance page opens on checkout-flow's session, its File Explorer and Content Viewer on", async ({ page }) => {
       const links = await openedBoard(page)
       await page.locator('.details-bar').getByTitle('Browse the folder the session works in').click()
-      await expect.poll(async () => (await links()).map(link => link['workpath-folder'])).toEqual(['checkout-flow'])
+      await expect.poll(async () => (await links()).map(link => link.session)).toEqual(['checkout-flow'])
     })
 
     test('But the root chooser does not open', async ({ page }) => {

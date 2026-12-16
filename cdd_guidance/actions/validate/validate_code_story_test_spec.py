@@ -44,7 +44,7 @@ class _ValidatedStoryTest:
             (self._folder / name).parent.mkdir(parents=True, exist_ok=True)
             (self._folder / name).write_text(text, encoding="utf-8")
         action = Validate(session=working_in(self._project, self._folder, self._folder))
-        self.report = str(action.validate(guidance=["stories-scenarios"], paths=[story_test], graph=True, rule=rule))
+        self.report = str(action.validate(guidance=["stories-scenarios"], paths=[story_test], rule=rule))
         self.checked = SavedGraph.from_file(Path(_GRAPH_SOURCE.search(self.report).group(1)))
 
     def scenarios(self) -> list[str]:

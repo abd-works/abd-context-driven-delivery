@@ -4,7 +4,7 @@
 // nothing here holds a story map of its own.
 
 import React, { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
-import { ChatClientGenerated } from '@cdd/harness/chat/chat';
+import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
 
 import { StoryMapApi, isServerAway } from './story-map-api';
@@ -179,16 +179,16 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
   // Every failure shown has a Retry: a refused edit saves again, a failed read reads again.
   const retry = retryOf(failure) ?? (failure !== null && failure === failedRead ? readAgain : null);
 
-  // A story's acceptance-test file is read in the chat bar's file viewer of the chat this page was opened beside, never
-  // here: the chat takes it at its next check-in.
+  // A story's acceptance-test file is read in the chat bar's file viewer of the chat chosen for messages, never here:
+  // the chat takes it at its next check-in.
   const showInChat = useCallback((path: string) => {
-    ChatClientGenerated.named(api, failures.chat).send('open_file', path)
+    new FixSendingClientGenerated(api).showFile(path, failures.openedFrom)
       .catch((thrown: unknown) => failures.failWith(thrown, `Showing ${path} in the chat from the Story UI`));
   }, [api, failures]);
 
   const sentToChat = useSyncExternalStore(failures.subscribe, () => failures.isSentByHand);
-  // A page a chat opened sends the failure it shows to that chat again from the failure band.
-  const sendToChat = failures.chat ? () => void failures.sendShownToChat() : null;
+  // The page sends the failure it shows to the chat chosen for messages again from the failure band.
+  const sendToChat = () => void failures.sendShownToChat();
 
   return { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure: () => failures.dismiss() };
 }
@@ -986,8 +986,8 @@ interface StoryHierarchyViewProps {
   onExpand: (id: string, descendantIds: string[]) => void;
   // Every edit goes here, each a call on the node a card shows.
   edit: Edit;
-  // Opens an acceptance-test file in the chat bar's file viewer; none when no chat opened the page.
-  onOpenFile?: (path: string) => void;
+  // Opens an acceptance-test file in the chat bar's file viewer of the chat chosen for messages.
+  onOpenFile: (path: string) => void;
   // The epics, sub-epics and increments folded and the widths nodes were dragged to, shared with the toolbar.
   folds: FoldsAndWidths;
 }
@@ -1738,7 +1738,7 @@ interface StoryCardProps {
   dragHandlers: ReturnType<typeof makeStoryDragHandlers>;
   /** Extra className applied to the outer card — shows the "insert before" drop-position indicator. */
   dropIndicatorClass?: string;
-  onOpenFile?: (path: string) => void;
+  onOpenFile: (path: string) => void;
 }
 
 function StoryCard(props: StoryCardProps) {
@@ -2174,8 +2174,8 @@ function DescriptionEditor({ node, edit }: { node: StoryNodeOnPage; edit: Edit }
 }
 
 // A story's acceptance tests are not edited here: each is a link that opens the file in the chat bar's file viewer of the
-// chat this page was opened beside. A page no chat opened names the files and says where to read them.
-function AcceptanceTestsView({ files, onOpen }: { files: string[]; onOpen?: (path: string) => void }) {
+// chat chosen for messages.
+function AcceptanceTestsView({ files, onOpen }: { files: string[]; onOpen: (path: string) => void }) {
   if (!files.length) return null;
   return (
     <div className="acceptance-tests-section">
@@ -2183,13 +2183,10 @@ function AcceptanceTestsView({ files, onOpen }: { files: string[]; onOpen?: (pat
       <ul className="acceptance-test-links">
         {files.map((file) => (
           <li key={file}>
-            {onOpen
-              ? <button type="button" className="acceptance-test-link" title="Open in the chat bar's file viewer" onClick={(e) => { e.stopPropagation(); onOpen(file); }}>{file}</button>
-              : <span className="acceptance-test-path">{file}</span>}
+            <button type="button" className="acceptance-test-link" title="Open in the chat bar's file viewer" onClick={(e) => { e.stopPropagation(); onOpen(file); }}>{file}</button>
           </li>
         ))}
       </ul>
-      {!onOpen && <p className="acceptance-test-note" role="note">Open the Story UI from the chat bar, or from a ticket with a chat, to read these files in the chat's file viewer.</p>}
     </div>
   );
 }
@@ -2346,7 +2343,6 @@ function useCanvasPanning() {
 
 export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewProps) {
   const { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure } = useStoryMapPage(file, failures);
-  const chat = failures.chat;
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const [theme, setTheme] = useState<ColorMode>(themeOnOpen);
   const panning = useCanvasPanning();
@@ -2366,12 +2362,11 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
           <div className="loading"><span className="status-dot pending" />Loading story map…</div>
         </>;
   }
-  return <StoryMapCanvasView client={client} chat={chat} failure={failure} fix={fix} status={status} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
+  return <StoryMapCanvasView client={client} failure={failure} fix={fix} status={status} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
 }
 
 type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandNode' | 'collapseNode' | 'expandDescendants' | 'collapseAll'> & {
   client: StoryMapClient;
-  chat: string;
   theme: ColorMode;
   setTheme: (theme: ColorMode) => void;
   panning: ReturnType<typeof useCanvasPanning>;
@@ -2440,7 +2435,7 @@ function SaveStatusView({ status }: { status: EditStatus }) {
 }
 
 function StoryMapCanvasView(props: StoryMapCanvasProps) {
-  const { client, chat, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
+  const { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
   const map = useStoryMap(client);
   // The epics are made once from each answer the map holds; reading them again draws the same nodes.
   const epics = map.epicsShown(props.scoped);
@@ -2460,7 +2455,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
       {saveShown && <WaitShownView shown={saveShown} waitingFor="Saving" />}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
         <ScenariosFilesContext.Provider value={scenariosFiles}>
-          <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} />
+          <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={showInChat} folds={folds} />
         </ScenariosFilesContext.Provider>
       </div>
       <SaveStatusView status={status} />

@@ -12,7 +12,7 @@
 
 import { join } from 'node:path'
 
-import { catchFilesAppLinks, CHECKOUT_FLOW_REPORTS, expect, fixtureRoot, openBoard, openStoryMapReport, reportPanel, resetSessions, step, test, writeInto } from '../../../../space/kanban/app/tests/story-ui'
+import { catchFileLinks, CHECKOUT_FLOW_REPORTS, expect, fixtureRoot, openBoard, openStoryMapReport, reportPanel, resetSessions, step, test, writeInto } from '../../../../space/kanban/app/tests/story-ui'
 
 // What a validate cut off before it saved its result leaves: the report it claimed, empty, newer than the fixture's own.
 const CUT_OFF_REPORT = 'stories-story-map-20261101T110000'
@@ -23,7 +23,7 @@ test.afterAll(() => resetSessions(fixtureRoot))
 test.describe('Open Validation Report', () => {
   test.describe("Open a violation's file at its line", () => {
     test('Then the Files app opens .context/story-map.md at line 6', async ({ page }) => {
-      const opened = await catchFilesAppLinks(page)
+      const opened = await catchFileLinks(page)
       await openBoard(page)
       await (await openStoryMapReport(page)).getByRole('button', { name: '.context/story-map.md:6', exact: true }).click()
       await expect.poll(async () => (await opened()).map(url => [url.searchParams.get('file'), url.searchParams.get('line')])).toEqual([['.context/story-map.md', '6']])

@@ -14,7 +14,9 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
 
-_MEMBER_KINDS = ("Property", "Operation", "Concept")
+# The nodes a card holds, each named in its id by the card's owner: its members, its concepts, and the responsibilities
+# and rules its summary states (*ClassSummary*).
+_MEMBER_KINDS = ("Property", "Operation", "Concept", "Responsibility", "Invariant")
 
 
 class HeadedAggregate(NamedTuple):
@@ -94,7 +96,9 @@ class SectionIds:
             for card in cards:
                 owner = names.card(holder, called(card))
                 wanted.append((card, f"ddd:{card.type}:{self._document}:{owner}"))
-                wanted.extend((member, f"ddd:{member.type}:{self._document}:{member.name}:{owner}") for member in self._index.direct_children(card) if member.type in _MEMBER_KINDS)
+                members = [member for member in self._index.direct_children(card) if member.type in _MEMBER_KINDS]
+                wanted.extend((member, f"ddd:{member.type}:{self._document}:{member.name}:{owner}") for member in members)
+                wanted.extend((rule, f"ddd:Invariant:{self._document}:{each.name}:{rule.name}:{owner}") for each in members if each.type == "Responsibility" for rule in self._index.direct_children(each) if rule.type == "Invariant")
         changed = [(node, node_id) for node, node_id in wanted if node.source is not None and _posix(node.source.file) == self._document and node.node_id != node_id]
         for node, _node_id in changed:
             self._nodes.release(node)

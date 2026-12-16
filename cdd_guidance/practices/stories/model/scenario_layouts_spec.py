@@ -44,7 +44,7 @@ class _Layout:
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(text, encoding="utf-8")
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {"stories": "."}, force=True)
+        self.graph.load_files(str(self.root), ["stories"], ["."])
 
     def scenarios(self) -> list[tuple]:
         """Each story's scenarios, in the order the map gives them, each with its steps' names."""

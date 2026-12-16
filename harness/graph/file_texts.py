@@ -92,7 +92,9 @@ class FilesNoted:
     from the writes held (*HeldWrites*), which are let go of as they are written, so a batch's edit that fails after its
     files were written knows what they held."""
 
-    def __init__(self) -> None:
+    def __init__(self, is_edit: bool = True) -> None:
+        # Whether an edit that puts its files back when it fails notes them, not one that only reads what it wrote.
+        self.is_edit = is_edit
         self.before: dict[Path, str | None] = {}
         self.wrote: dict[Path, str | None] = {}
         self.folders_made: dict[Path, Path] = {}
@@ -386,7 +388,7 @@ class FileTexts:
     @property
     def is_noting(self) -> bool:
         """Whether an edit running on this thread notes what it writes (``noted``)."""
-        return any(each.thread == threading.get_ident() for each in self._noted)
+        return any(each.thread == threading.get_ident() and each.is_edit for each in self._noted)
 
     def note_folders(self, folders: Iterable[Path]) -> None:
         """Have each edit running on this thread read folders again when it is taken back."""
@@ -395,11 +397,13 @@ class FileTexts:
                 each.folders.extend(folder for folder in folders if folder not in each.folders)
 
     @contextmanager
-    def noted(self) -> Iterator[FilesNoted]:
+    def noted(self, is_edit: bool = True) -> Iterator[FilesNoted]:
         """Note what each file written while the block runs held before its first write there, and what was last written,
-        for an edit that fails partway to put it back (``put_back``). A drawing that waits to be drawn (``write_drawn``)
-        is not noted: it is drawn from the graph once the writes are made."""
-        noted = FilesNoted()
+        for an edit that fails partway to put it back (``put_back``), or, when is_edit is false, for a reader of what an
+        edit wrote, such as the headings it gave other words (*HeadingLinks*), which ``is_noting`` does not count. A
+        drawing that waits to be drawn (``write_drawn``) is not noted: it is drawn from the graph once the writes are
+        made."""
+        noted = FilesNoted(is_edit)
         self._noted.append(noted)
         try:
             yield noted

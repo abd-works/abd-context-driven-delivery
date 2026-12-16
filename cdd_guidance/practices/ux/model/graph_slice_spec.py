@@ -1,5 +1,5 @@
 """A UX map kept as the knowledge graph's slice, read again after the scenarios it links were changed. Each interaction
-keeps its When→Then pair as whenStep and thenSteps edges, each matched by its path, its scenario's and its place there,
+keeps its When→Then pair as when and thens edges, each matched by its path, its scenario's and its place there,
 never by its words, so a reworded step keeps its link under its new id and the re-link is named. A change that leaves the
 pair no When→Then pair, such as a When written between the When and its Then, a Then written above the one it holds,
 or the story file moved so its links reach no step, links none of the pair's steps and keeps on the interaction why,
@@ -56,7 +56,7 @@ def _pair_broken(graph: Graph) -> str:
 
 def _graph_of(root: Path) -> Graph:
     graph = Graph()
-    graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root / "ux")}, force=True)
+    graph.load_files(str(root), ["stories", "ux"], [".", str(root / "ux")])
     return graph
 
 
@@ -75,7 +75,7 @@ def _kept_as_slice(root: Path) -> Graph:
     _write(root, _STORY_FILE, _SCENARIOS)
     _write(root, "ux/ux.json", json.dumps(_UX_MAP, indent=2) + "\n")
     graph = _graph_of(root)
-    _write(root, "ux/ux.json", json.dumps(UxGraphSlice(graph).of_file("ux.json"), indent=2) + "\n")
+    _write(root, "ux/ux.json", json.dumps(UxGraphSlice(graph).of_file("ux/ux.json"), indent=2) + "\n")
     return graph
 
 
@@ -104,20 +104,20 @@ with description("a UX map kept as the graph's slice, read again after the steps
         self.graph = _graph_of(root)
         self.when = _step(self.graph, "when the Customer opens the shelf")
         self.then = _step(self.graph, "then all the books are listed")
-        self.again = UxGraphSlice(self.graph).of_file("ux.json")
-        self.links = UxGraphSlice(self.graph).links_of("ux.json")
+        self.again = UxGraphSlice(self.graph).of_file("ux/ux.json")
+        self.links = UxGraphSlice(self.graph).links_of("ux/ux.json")
 
     with after.all:
         self._folder.cleanup()
 
     with it("should keep the interaction's When at the step now at its place, matched by its path"):
-        expect(_paired(self.graph, "whenStep")).to(equal([self.when]))
+        expect(_paired(self.graph, "when")).to(equal([self.when]))
 
     with it("should keep the interaction's Then at the step now at its place"):
-        expect(_paired(self.graph, "thenSteps")).to(equal([self.then]))
+        expect(_paired(self.graph, "thens")).to(equal([self.then]))
 
     with it("should write each re-linked step under its new id, not its old id"):
-        children = [edge["child"] for edge in self.again["practices"]["ux"]["edges"] if edge["kind"] in ("whenStep", "thenSteps")]
+        children = [edge["child"] for edge in self.again["practices"]["ux"]["edges"] if edge["kind"] in ("when", "thens")]
         expect(sorted(children)).to(equal(sorted([self.when.node_id, self.then.node_id])))
 
     with it("should report each re-linked step from its old id to its new one"):
@@ -159,12 +159,12 @@ with description("a UX map kept as the graph's slice, after a refresh of the sto
         root = Path(self._folder.name).resolve()
         _kept_as_slice(root)
         self.graph = _graph_of(root)
-        self.held = UxGraphSlice(self.graph).of_file("ux.json")["practices"]["ux"]["edges"]
+        self.held = UxGraphSlice(self.graph).of_file("ux/ux.json")["practices"]["ux"]["edges"]
         _write(root, _STORY_FILE, _DESCRIBED)
         self.graph.refresh([str(root / _STORY_FILE)])
         self.screen = next(node for node in self.graph.practices.named("ux").reading.in_graph.nodes("Screen"))
         self.shown = _step(self.graph, "then every book is listed")
-        self.written = UxGraphSlice(self.graph).of_file("ux.json")["practices"]["ux"]["edges"]
+        self.written = UxGraphSlice(self.graph).of_file("ux/ux.json")["practices"]["ux"]["edges"]
 
     with after.all:
         self._folder.cleanup()
@@ -198,8 +198,8 @@ with description("a UX map whose screen and control still serve steps alone, rea
         _write(root, _STORY_FILE, _SCENARIOS)
         _write(root, "ux/ux.json", json.dumps(_ALONE_MAP, indent=2) + "\n")
         graph = _graph_of(root)
-        self.followed = json.loads(UxGraphSlice(graph).ux_map_of("ux.json").save())["screens"][0]
-        _write(root, "ux/ux.json", UxGraphSlice(graph).text_of("ux.json"))
+        self.followed = json.loads(UxGraphSlice(graph).ux_map_of("ux/ux.json").save())["screens"][0]
+        _write(root, "ux/ux.json", UxGraphSlice(graph).text_of("ux/ux.json"))
         self.again = _fields_alone(_graph_of(root))
 
     with after.all:

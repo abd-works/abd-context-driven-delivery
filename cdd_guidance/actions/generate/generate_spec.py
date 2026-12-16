@@ -59,6 +59,14 @@ def _generate_line(project):
 
 
 with description("a generate action on practice guidance") as self:
+    with before.all:
+        # The first call in a process reads every practice's guidance for the session's graph, which takes most of a
+        # second; made once here, outside the examples' time, so no example pays for that first read.
+        warm = Path(SPEC_FOLDERS.made(prefix="generate-warm-"))
+        (warm / ".git").mkdir()
+        _expanded_generate(_made_for(warm), {"guidance": ["stories-story-map"]})
+        shutil.rmtree(warm, ignore_errors=True)
+
     with before.each:
         self.made_in_example = SPEC_FOLDERS.since()
         self.throwaway = ThrowawayProject()
@@ -137,12 +145,20 @@ with description("a generate action on practice guidance") as self:
         # A Claude Design canvas is made by the rules of story_canvas.md and claude_design.md: an agent handed only their
         # path in a step misses every one of them, and the greybox shell's template teaches the wrong artifact.
         with context("that generates the UX mockup in the claude_artifact format, drawn as the design canvas"):
-            with before.each:
-                ux = Sessions(self.project).current().practice("ux")
+            # One project for every example: the generate takes most of an example's time budget.
+            with before.all:
+                self.canvas_project = Path(SPEC_FOLDERS.made(prefix="generate-"))
+                (self.canvas_project / ".git").mkdir()
+                sessions = Sessions(self.canvas_project)
+                sessions.opened.open(sessions.create("alpha", self.canvas_project), "")
+                ux = sessions.current().practice("ux")
                 mockup = ux.of_fidelity(ux.fidelities.called("mockup"))
                 mockup.choose_formats(["claude_artifact"], True)
                 mockup.choose_formats(["html"], False)
-                self.prose = _expanded_generate(_made_for(self.project), {"guidance": ["ux-mockup"]}).instructions
+                self.prose = _expanded_generate(_made_for(self.canvas_project), {"guidance": ["ux-mockup"]}).instructions
+
+            with after.all:
+                shutil.rmtree(self.canvas_project, ignore_errors=True)
 
             with it("should give the story canvas rules"):
                 expect(self.prose).to(contain("explorer-drives-the-screen", "real-screens-not-screenshots", "walk-before-publish"))
@@ -155,7 +171,7 @@ with description("a generate action on practice guidance") as self:
                 expect(self.prose).not_to(contain("AI mockup template (Story Demo shell)"))
 
             with it("should save the canvas in the UX practice's root"):
-                expect(self.prose).to(contain(f"claude_artifact: {self.project.resolve().as_posix()}/ux/design-canvas/{{version}}/project/canvas.json"))
+                expect(self.prose).to(contain(f"claude_artifact: {self.canvas_project.resolve().as_posix()}/ux/design-canvas/{{version}}/project/canvas.json"))
 
         with context("that generates the UX mockup in the html format"):
             with it("should give the greybox shell's template"):

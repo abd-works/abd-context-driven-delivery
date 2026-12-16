@@ -89,7 +89,7 @@ class ChangeDiscarded:
             for file in files:
                 graph.file_texts.forget(file)
             folders = {file.parent for file, (_, writes) in zip(files, edit.files) if None in (writes[0].before, writes[-1].after)}
-            graph.reads.refresh([str(path) for path in (*files, *sorted(folder for folder in folders if folder.is_dir()))], apart=False, checks=False)
+            graph.reads.refresh([str(path) for path in (*files, *sorted(folder for folder in folders if folder.is_dir()))], checks=False)
         drawings.drawn_after_answer()
 
     ## whether every file can be put back

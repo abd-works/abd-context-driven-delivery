@@ -9,7 +9,7 @@ section: body
 
 ### Domain terms
 
-- ++Files app++ — the page beside the chat that lists the files a link names and shows the open ones in the source view (`harness/files_app/`).
+- ++Files app++ — the guidance page's File Explorer and Content Viewer panes beside the chat, which list the session's files the guidance panel chooses and show the open ones in the source view (`space/guidance_panel/app/file-explorer/`, `space/guidance_panel/app/content-viewer/`).
 - ++file bar++ — the Files app's side bar: the listed files as a list or in their folders.
 - ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's checkout and narrowed to the session's areas and its filters, apart from the File Explorer.
 - ++guidance selection++ — the stages, practices and format groups the session has selected, which the Files app's buttons and the chat bar's dots and chips show (`Session.guidance_selection`).
@@ -21,7 +21,7 @@ section: body
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-> Evidence: every scenario here was requested on 2026-11-15 and is Built on the file-manager branch (the Stories root, folder and scroll scenarios on 2026-11-15, from "why is story graph empty", "module would show multiple files" and "we should scroll to line of member if it's below the fold"), held by `harness/files_app/app/files/files-graph.spec.ts` (the page), `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers), and `space/session/session_graph_spec.py` (the edges of the session's graph operations); none is walked in the browser yet.
+> Evidence: every scenario here was requested on 2026-11-15 and is Built on the file-manager branch (the Stories root, folder and scroll scenarios on 2026-11-15, from "why is story graph empty", "module would show multiple files" and "we should scroll to line of member if it's below the fold"), held by `space/guidance_panel/app/shared/files/files-graph.spec.ts` (the page), `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers), and `space/session/session_graph_spec.py` (the edges of the session's graph operations); none is walked in the browser yet.
 
 ## Examples
 
@@ -52,10 +52,10 @@ section: body
 
 | Source | Note |
 |--------|------|
-| `.context/story-map.md`, See Edge Callouts Beside Node Content (partly built, checked 2026-12-06) | Built: callouts drawn beside a file's content from the session (`harness/files_app/app/files/file-callouts.spec.ts`); missing: edge callouts as their own kind |
+| `.context/story-map.md`, See Edge Callouts Beside Node Content (partly built, checked 2026-12-06) | Built: callouts drawn beside a file's content from the session (`space/guidance_panel/app/shared/files/file-callouts.spec.ts`); missing: edge callouts as their own kind |
 | `space/session/files/.context/files-model.md`, FileGeneratedFromGraph and NodeCallout | One NodeCallout for each edge from a node written on the file's lines, any kind and any practice; its label is the edge's kind; `missing` says what the edge names that is not there |
 | `harness/content_viewer/.context/content-viewer-model.md`, NodeCalloutView | Every callout drawn the same way: the edge's kind and the node's name as its label, what is missing said in place |
-| `harness/graph/app/source/source-callouts.ts` (Built) | While a line's callouts are closed, a mark beside the line and a label after it name what they open |
+| `space/guidance_panel/app/shared/source/source-callouts.ts` (Built) | While a line's callouts are closed, a mark beside the line and a label after it name what they open |
 
 #### Scenario: Label each edge of a node beside its line
 
@@ -131,25 +131,11 @@ callouts = file.callouts
 | ++an operation beside a code step++ | Delete Ticket's Python shared story test | the When that deletes the ticket | invokes | the operation *Ticket.delete* of the class *Ticket* | *space/kanban/ticket.py* |
 | ++a story beside a screen++ | the UX map | the screen *Cart* | shows | the story *Add Book To Cart* | *.context/story-map.md* |
 
-## Story: Filter Step Callouts By Node Filter
+## Story: Filter Step Callouts By Practice
 
-#### Scenario: A connector left out of the node filter leaves out what a step reaches by it
-
-*Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete and whose Then observes CHECKOUT_TICKET
-*When* the Person views the shared story test with observes left out of the Knowledge Graph app's connectors
-*Then* the When's line carries delete, and the Then's line carries nothing
-*When* the Person leaves invokes out instead
-*Then* the Then's line carries CHECKOUT_TICKET, and the When's line carries nothing
-
-#### Scenario: A node type left out of the node filter leaves out the nodes of that type a step reaches
-
-*Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete, an operation, and whose Then observes CHECKOUT_TICKET, an example
-*When* the Person views the shared story test with the node filter narrowed to operations
-*Then* the When's line carries delete, and the Then's line carries nothing
-
-#### Scenario: A step keeps what it reaches in the files listed with it
+#### Scenario: A step keeps what it reaches in the files of the practices on
 
 *Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares
-*When* the Person views the shared story test with the story test and its examples file listed
+*When* the Person views the shared story test with Clean Engineering turned off
 *Then* the Then's line carries CHECKOUT_TICKET
-  *But* the When's line carries nothing, since ticket.py is Clean Engineering's and is not listed
+  *But* the When's line carries nothing, since ticket.py is Clean Engineering's

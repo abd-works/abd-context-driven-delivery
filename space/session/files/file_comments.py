@@ -423,7 +423,7 @@ class FileComments:
         """Queue the comments for chat in one message, then keep each as sent in it, with its file's text as it reads
         now; a chat that is not connected refuses the message, and the comments stay not sent. The message goes into the
         chat's prompt for the person to edit and send, or straight to the chat once the repository sends fixes directly
-        (*FixSending*, the board's Send fixes directly). A comment on lines its file no longer holds is refused
+        (*FixSending*, the guidance panel's Send directly). A comment on lines its file no longer holds is refused
         (*FileCommentNoLongerOnItsLines*) before anything is queued."""
         files = self._files_of(sending)
         lost = next((comment for comment in sending if isinstance(comment, FileComment) and comment.found_in(files[comment.path]) is None), None)

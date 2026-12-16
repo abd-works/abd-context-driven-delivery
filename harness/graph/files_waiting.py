@@ -3,6 +3,7 @@ as one another program holds open (card 9e638dacde0f)."""
 
 from __future__ import annotations
 
+import difflib
 import os
 import threading
 import zlib
@@ -24,6 +25,7 @@ from harness.process.texts_waiting import TextsWaiting
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
+    from harness.graph.change_log import NodeChange
     from harness.graph.graph import Graph
 
 # Why a file waits, as the log keeps it and the chat is told it, where it is not what the system said as it refused.
@@ -101,20 +103,24 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         if _by_path(path) not in held:
             # Named before it is looked at, since looking hashes the file, which asks for its text here again.
             held[_by_path(path)] = None
-            if self.graph.manifest is not None and self.graph.manifest.file_key.changed_among([path]):
-                held[_by_path(path)] = self._text_read(path, None)
+            opening = self._opening.graph
+            if opening.manifest is not None and opening.manifest.file_key.changed_among([path]):
+                held[_by_path(path)] = self._text_read(path, None, opening)
         return held[_by_path(path)]
 
     @contextmanager
-    def opened_beside(self) -> Iterator[None]:
-        """Have each read this thread makes while the block runs get a file the graph holds as the graph holds it, though
-        it changed since, such as the story map that says whose scenarios a file has: read as it is now, a story renamed
-        there outside would stand on the graph twice, once by each name."""
-        self._opening.held = {}
+    def opened_beside(self, opening: Graph) -> Iterator[None]:
+        """Have each read this thread makes while the block runs get a file opening holds as opening holds it, though it
+        changed since, such as the story map that says whose scenarios a file has: read as it is now, a story renamed
+        there outside would stand on the graph twice, once by each name. opening is the graph that reads, whose manifest
+        says what it holds: a whole check's graph shares the files waiting of the graph beside it, and judged by that
+        one's manifest a file the check had just read again was given as it read before, so a file mended by hand was
+        reported as not parsing still."""
+        self._opening.held, self._opening.graph = {}, opening
         try:
             yield
         finally:
-            self._opening.held = None
+            self._opening.held, self._opening.graph = None, None
 
     def is_waiting(self, path: Path) -> bool:
         return bool(self._waiting_at(path)) or self._named(path) in self._as_read
@@ -213,6 +219,12 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
     def failures(self) -> list[FileWaits]:
         """What is told of each file that waits: the change it waits with, and why."""
         return [self._failure(file, edits[-1]) for file, edits in self._files.items()]
+
+    def changes_in(self, format: str) -> list[NodeChange]:
+        """Each change a file of format waits to be written with, once, in the order made: the log passed them, but the
+        file on disk holds none of them yet."""
+        waiting = {change.position: change for file, edits in self._files.items() if Format.from_extension(Path(file).suffix).name == format for edit in edits for change in edit.changes}
+        return [waiting[position] for position in sorted(waiting)]
 
     def joined_since(self, edit: EditInLog) -> list[Path]:
         """Write each file edit changed that was changed outside too, where the two texts join; answer those files. One
@@ -330,10 +342,10 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
             said = "; ".join(f"line{'s' if len(lines) > 1 else ''} {', '.join(map(str, lines))} still {'say' if len(lines) > 1 else 'says'} {name}" for name, lines in sorted(left.items()))
             self.graph.failures_told.failed(OldNameLeft(renamed, written.name, str(path), said))
 
-    def _text_read(self, path: Path, kept: str | None) -> str | None:
-        """The text the graph's nodes were made from: the one kept of the file or the one read, whichever the graph's
-        manifest says it holds; None when neither is."""
-        hashed = self._hash_held(path)
+    def _text_read(self, path: Path, kept: str | None, graph: Graph | None = None) -> str | None:
+        """The text the nodes of graph, else of this one, were made from: the one kept of the file or the one read,
+        whichever that graph's manifest says it holds; None when neither is."""
+        hashed = self._hash_held(path, graph)
         if not hashed:
             return None
         if kept is not None and hash_of(kept.encode("utf-8", LOSSLESS)) == hashed:
@@ -341,9 +353,10 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         packed = self._read.get(_by_path(path), {}).get(hashed)
         return zlib.decompress(packed).decode("utf-8", LOSSLESS) if packed is not None else None
 
-    def _hash_held(self, path: Path) -> str:
-        """The hash of the text the graph's nodes of the file at path were made from, as its manifest keeps it."""
-        manifest = self.graph.manifest
+    def _hash_held(self, path: Path, graph: Graph | None = None) -> str:
+        """The hash of the text the nodes of graph, else of this one, of the file at path were made from, as that
+        graph's manifest keeps it."""
+        manifest = (graph or self.graph).manifest
         state = manifest.file_key.state_of(manifest.file_key.name_of(path)) if manifest is not None else None
         return state.content_hash if state is not None else ""
 
@@ -366,10 +379,35 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         if why.startswith(_OTHER_BRANCH):
             return FileWaits(*told, "Nothing needs calling again.", "It is read as it is on disk until that branch is back, and written there then")
         way_out = _WAYS_OUT.get(next((each for each in (_OUTSIDE, _TOGETHER) if why.startswith(each)), why), "Close the program that has it open; nothing needs calling again.")
+        by_hand = self._changed_by_hand(file, edit) if why.startswith(_OUTSIDE) else ""
+        way_out = f"{_undoing(way_out, edit)} The hand edit:\n{by_hand}" if by_hand else _undoing(way_out, edit)
+        gone = self._node_gone(file, edit) if by_hand else ""
         with_it = sorted({each for each, edits in self._files.items() for one in edits if one.waits.get(each) == f"{_TOGETHER} {file}"})
         if with_it:
-            return FileWaits(*told, _undoing(way_out, edit), f"{FileWaits.read_as}. These code files are written together with it, and say what they said before the edit until then: {', '.join(with_it)}")
-        return FileWaits(*told, _undoing(way_out, edit))
+            return FileWaits(*told, way_out, f"{FileWaits.read_as}. These code files are written together with it, and say what they said before the edit until then: {', '.join(with_it)}", by_hand, gone)
+        return FileWaits(*told, way_out, hand_edit=by_hand, node_gone=gone)
+
+    def _node_gone(self, file: str, edit: EditInLog) -> str:
+        """The name of the node of edit's last change when file is that node's own file and the hand edit changed the
+        lines the edit took out of it, as a story renamed there by hand: the lines are found by the file's text, not the
+        node's name, which a longer name given by hand may still hold. Empty for any other file or hand edit."""
+        change = edit.changes[-1] if edit.changes else None
+        if change is None or self._on_disk(file) != whole_path(os.path.normpath(self.graph.file_on_disk(change))):
+            return ""
+        now = text_on_disk(self._on_disk(file))
+        taken = {line for write in edit.writes if write.file == file and write.before is not None for line in set(write.before.splitlines()) - set((write.after or "").splitlines())}
+        if now is None or not taken or not taken - set(now.splitlines()):
+            return ""
+        return change.node_name or change.node_path
+
+    def _changed_by_hand(self, file: str, edit: EditInLog) -> str:
+        """What was changed by hand in file since the graph read it, as a unified difference from the text the first edit
+        it waits for found there to the text on disk now; empty when either is not known."""
+        first = next(iter(self._files.get(file, ())), edit)
+        found, now = next((write.before for write in first.writes if write.file == file), None), text_on_disk(self._on_disk(file))
+        if found is None or now is None:
+            return ""
+        return "".join(difflib.unified_diff(found.splitlines(keepends=True), now.splitlines(keepends=True), fromfile=f"{file} (read)", tofile=f"{file} (now)"))
 
     ## the files as the log names them
 

@@ -51,10 +51,15 @@ with description("the calls of test files kept across a refresh in which a class
 with description("the calls of test files kept with the saved graph, taken back by a graph opened from it") as self:
     with before.all:
         self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, **_TESTS})
-        TestFileCalls().called(self.fixture.practice.reading, _TESTS)
-        self.fixture.practice.reading.graph.save_json()
+        # The graph opened the one way, by names, its files opened as views open them, the calls of its test files worked
+        # out on it, then saved, as a cdd server leaves it before a restart.
+        named = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+        named.load_json(self.fixture.root)
+        named.reads.open_files([self.fixture.root / path for path in ("shop/cart.py", "shop/shelf.py", *_TESTS)])
+        TestFileCalls().called(named.practices.named("clean_engineering").reading, _TESTS)
+        named.save_json()
         opened = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
-        opened.reads.open_saved(self.fixture.root)
+        opened.load_json(self.fixture.root)
         reading = opened.practices.named("clean_engineering").reading
         self.walked: list[str] = []
         walk = reading.code_index.file
@@ -129,7 +134,7 @@ with description("the calls of test files kept across a refresh with no rules in
         self.walked = dict(self.calls._calls)
         shelf = self.fixture.root / "shop/shelf.py"
         shelf.write_text(_SHELF_TOTALLED, encoding="utf-8")
-        reading.graph.reads.refresh([str(shelf)], apart=False, checks=False)
+        reading.graph.reads.refresh([str(shelf)], checks=False)
         reading.graph.refresh([str(shelf)])
         self.called = self.calls.called(reading, _TESTS)
 

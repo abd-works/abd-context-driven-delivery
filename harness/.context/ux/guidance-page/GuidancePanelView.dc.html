@@ -14,7 +14,7 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- GuidancePanelView: where you are and what is wrong, the panes you can open, and the chat: the repository and session, the stages, the status row with the CDD server's health, the version and the failure icon, the formats, fidelities and git rows a step opens, the pane bar with each app's dot, the practices, and the chat box -->
+<!-- GuidancePanelView: where you are and what is wrong, the panes you can open, and the chat: the repository and session, the stages, the status row with the CDD server's health, the version and the failure icon, the formats with which files every pane shows (All files, Session files, Changes) and Rules and Cross-file beside them, the git row a step opens, the pane bar with each app's dot, the practices, and the chat box -->
 <div style="background: #111113; border: 1px solid #2A2A2A; border-radius: 4px; display: flex; flex-direction: column">
 <div style="display: flex; align-items: center; gap: 16px; padding: 8px 12px; flex-wrap: wrap">
 <span style="display: flex; align-items: baseline; gap: 6px; font-size: 15px">
@@ -42,22 +42,25 @@ body{margin:0}
 </sc-if>
 </span>
 </div>
-<sc-if value="{{hasFormats}}" hint-placeholder-val="{{false}}">
 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px">
+<sc-if value="{{hasFormats}}" hint-placeholder-val="{{false}}">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8; margin-right: 4px">Formats</span>
 <sc-for list="{{formats}}" as="format" hint-placeholder-count="4">
 <button type="button" title="{{format.tip}}" style="{{format.style}}">{{format.mark}} {{format.name}}</button>
 </sc-for>
-</div>
 </sc-if>
-<sc-if value="{{hasFidelities}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8; margin-right: 4px">Fidelities</span>
-<sc-for list="{{fidelities}}" as="fidelity" hint-placeholder-count="4">
-<button type="button" style="{{fidelity.style}}">{{fidelity.mark}} {{fidelity.name}}</button>
+<span role="group" aria-label="Files shown" style="display: flex; gap: 4px; margin-left: 8px">
+<sc-for list="{{filesShown}}" as="shown" hint-placeholder-count="3">
+<button type="button" title="{{shown.tip}}" style="{{shown.style}}">{{shown.label}}<sup>{{shown.count}}</sup></button>
 </sc-for>
+</span>
+<span role="group" aria-label="Rules" style="display: flex; gap: 4px; margin-left: 8px">
+<sc-for list="{{rules}}" as="collection" hint-placeholder-count="2">
+<button type="button" title="{{collection.tip}}" style="{{collection.style}}">{{collection.label}}<sup>{{collection.count}}</sup></button>
+</sc-for>
+<button type="button" title="{{crossFileTip}}" style="{{crossFileStyle}}">Cross-file</button>
+</span>
 </div>
-</sc-if>
 <sc-if value="{{hasGit}}" hint-placeholder-val="{{false}}">
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 12px 8px">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Branch</span><span style="font-weight: 600">{{gitBranch}}</span>
@@ -81,6 +84,8 @@ body{margin:0}
 <sc-for list="{{practices}}" as="practice" hint-placeholder-count="5">
 <button type="button" onClick="{{practice.flip}}" onDoubleClick="{{practice.toggle}}" title="{{practice.tip}}" style="{{practice.style}}"><span style="{{practice.dotStyle}}"></span>{{practice.name}}</button>
 </sc-for>
+<sc-for list="{{patterns}}" as="pattern" hint-placeholder-count="2"><button type="button" onClick="{{pattern.flip}}" aria-pressed="{{pattern.on}}" title="{{pattern.tip}}" style="{{pattern.style}}">{{pattern.name}}</button></sc-for>
+<button type="button" title="Turn on the pattern kept in a folder" style="border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; color: #9B9BA8">Add folder…</button>
 </span>
 <sc-if value="{{hasParent}}" hint-placeholder-val="{{true}}">
 <button type="button" onClick="{{syncAll}}" title="Make every following pane show what the parent selected" style="align-self: center; margin-left: 8px; color: #E5531A; background: transparent; border: 1px solid #E5531A; border-radius: 4px; padding: 3px 10px; font-weight: 600">⇄ Sync all</button>
@@ -142,6 +147,13 @@ class Component extends DCLogic {
         dotStyle: 'display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; ' + (s.practices[name] && s.practiceOn[name] ? 'background: ' + colors[name] + ';' : 'border: 1px solid ' + (s.practices[name] ? colors[name] : BRAND.border) + ';'),
         style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? ('color: ' + BRAND.muted + '; opacity: 0.5; text-decoration: line-through;') : s.practiceOn[name] ? ('color: ' + BRAND.text + ';') : ('color: ' + BRAND.muted + ';')),
       })),
+      // the patterns laid over the session's graph, beside its practices
+      patterns: ['LERN', 'MERN'].map(name => {
+        const on = !!(this.state && this.state.patterns || {})[name];
+        return { name, on, tip: (on ? 'on' : 'off') + ': click to turn ' + (on ? 'off' : 'on'),
+          flip: () => this.setState({ patterns: Object.assign({}, this.state && this.state.patterns, { [name]: !on }) }),
+          style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; color: ' + (on ? BRAND.text : BRAND.muted) + ';' + (on ? ' font-weight: 600;' : '') };
+      }),
       // the pane bar keeps one fixed order, whatever panes are on and however they are arranged
       toggles: PANE_KINDS.map(k => s.panes.find(p => p.kind === k)).map(p => {
         const app = appHealth[p.kind];
@@ -158,7 +170,8 @@ class Component extends DCLogic {
       hasOnlyActive: typeof s.onlyActive === 'boolean',
       onlyActiveLabel: s.onlyActive ? 'on' : 'off',
       onlyActiveStyle: 'display: flex; gap: 6px; align-items: center; font-size: 11px; border-radius: 4px; padding: 3px 8px; white-space: nowrap; ' + (s.onlyActive ? ('color: ' + BRAND.success + '; border: 1px solid ' + BRAND.success + '; font-weight: 600;') : ('color: ' + BRAND.muted + '; border: 1px solid ' + BRAND.border + ';')),
-      // Board.set_sends_fixes_directly: work goes into the chat box for the person to send, or straight to the chat
+      // Board.set_sends_fixes_directly, the repository's one setting, which left the File Explorer's head: work goes into
+      // the chat box for the person to send, or straight to the chat
       sendLabel: s.sendsDirectly ? '⇢ direct to chat' : '✎ through you',
       sendTip: s.sendsDirectly ? 'Work goes straight to the chat: click to put it in the chat box for you to send instead' : 'Work goes into the chat box for you to send: click to send it straight to the chat',
       sendStyle: 'border-radius: 4px; padding: 4px 10px; white-space: nowrap; ' + (s.sendsDirectly ? ('color: ' + BRAND.success + '; background: transparent; border: 1px solid ' + BRAND.success + '; font-weight: 600;') : ('color: ' + BRAND.muted + '; background: transparent; border: 1px solid ' + BRAND.border + ';')),
@@ -198,9 +211,20 @@ class Component extends DCLogic {
       healthLabel: 'CDD', repoLabel: s.repo || 'abd-cdd', sessionLabel: s.session === null ? 'main' : (s.session || 'graph-fixes'),
       healthTip: health.tip || (!health.text || health.text === 'server healthy' ? 'The CDD server is running.' : 'The CDD server: ' + health.text + '.'),
       healthStyle: 'font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; cursor: default; color: ' + tone(health.tone || 'green') + ';',
-      hasFidelities: !!ui.fidelities,
+      // Which files every pane shows (GuidanceSelection.files_shown), one at a time, Session files as the page opens.
+      filesShown: [['all', 'All files', "Every file in the session's folders"], ['session', 'Session files', 'The files of the stages, practices and formats chosen'], ['changes', 'Changes', 'The files changed since the last commit']].map(([key, label, tip]) => ({
+        label, tip, count: key === 'changes' ? String(ui.changeCount == null ? 0 : ui.changeCount) : '',
+        style: pill((ui.filesShown || 'session') === key, BRAND.accent) + ' font-size: 11px;' })),
+      // The session's one choice of rules, which every pane reads (GuidanceSelection.rules, is_cross_file): a
+      // RulesCollectionView for each practice's shared rules and each fidelity's own, with its count of violations in the
+      // live graph, and Cross-file beside them, all off as the page opens. The File Explorer's head has no rules control.
+      rules: (ui.rules || [{ label: 'Stories', count: 0 }, { label: 'Story map', count: 2 }]).map(c => ({
+        label: c.label, count: String(c.count || 0),
+        tip: c.label + ' rules: ' + (c.on ? 'shown in every pane, press to hide them' : 'hidden, press to show them in every pane'),
+        style: pill(!!c.on, BRAND.accent) + ' font-size: 11px;' })),
+      crossFileTip: "Cross-file: the rules that link files and practices, beside each file's own; the graph reads the whole working copy first, which takes far longer",
+      crossFileStyle: pill(!!ui.crossFile, BRAND.accent) + ' font-size: 11px;',
       hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, BRAND.accent) + ' font-size: 11px;' })),
-      fidelities: (ui.fidelities || []).map(f => ({ name: f.name, mark: f.on ? '◉' : '○', style: pill(!!f.on, colors[f.practice] || BRAND.text) + ' font-size: 11px;' })),
       hasGit: !!git,
       gitBranch: git ? git.branch || 'graph-fixes' : '',
       // The session's change count is the Files app's This session filter (Δ with its count), not the panel's: the git row

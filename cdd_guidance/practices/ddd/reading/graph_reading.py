@@ -42,10 +42,13 @@ from cdd_guidance.practices.clean_engineering.reading.code_read import CODE_FIDE
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
-from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND
+from cdd_guidance.practices.ddd.model.aggregate_links import EventConsumers, MappedAggregates
+from cdd_guidance.practices.ddd.model.block_links import AssociatedEntities, BlockLinks, CreatedRoot, JudgedObject, KeptRoot, WorkedOnAggregates
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.clean_engineering.model import Operation, Property
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
+from cdd_guidance.practices.ddd.model.class_summary import ClassSummary, Responsibility
+from cdd_guidance.practices.clean_engineering.model.property import Invariant
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
 from harness.graph.files_of_edit import FilesOfEdit
 from harness.process.whole_path import whole_path
@@ -260,6 +263,9 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     types = DddNodeTypes()
     # A building block's class is declared in the code, and the steps and examples of a story name it.
     linked_with = ("clean_engineering", "stories")
+    # The writers the schema's written: blocks name: an aggregate's integrations, an event's consumers, and what each
+    # building block is linked to by its members' types.
+    link_writers = (MappedAggregates, EventConsumers, AssociatedEntities, KeptRoot, CreatedRoot, JudgedObject, WorkedOnAggregates)
     class_types = (*BUILDING_BLOCK_KINDS, "Aggregate", "DomainEvent")
     # The drawings rendered beside the documents the last read read, looked for as its files are placed.
     _drawn: DrawnDocuments | None = None
@@ -1510,6 +1516,7 @@ class _DescribedDomain:
         held = {_member_key(each): each for each in index.direct_children(block) if each.type in _MEMBER_KINDS and _posix(each.source.file) == document.relative}
         self._dropped([each for name, each in held.items() if name not in written])
         self._dropped([each for each in index.direct_children(block) if each.type == "Concept" and _posix(each.source.file) == document.relative])
+        self._dropped(self._summary_nodes(block, document.relative))
         for name, member in written.items():
             if name in held:
                 member.keep_owner()
@@ -1710,7 +1717,9 @@ class _DescribedDomain:
         a view that shows the class's card, such as the story explorer's class box, reads its members from the graph, and
         a scenario's realization that names an operation links its step to it, as a story test's step links to the code
         it calls. An event the event map puts on the root's card is read by ``_read_events``, under the aggregate that
-        emits it, not as a property. Each member's id names its card owner. The members block holds already, named in held, are left as they are."""
+        emits it, not as a property. Each member's id names its card owner. The members block holds already, named in held, are left as they are.
+        The responsibilities and rules its summary states come first, as the card writes them above its members."""
+        self._read_summary(document, block, oclass, owner)
         for prop in (item for item in oclass.properties if not isinstance(item, DomainEvent) and _member_key(item) not in held):
             prop.keep_owner()
             line = prop.line or block.source.start_line
@@ -1720,6 +1729,29 @@ class _DescribedDomain:
             self._typed.setdefault(document.relative, []).append((node, "hasType", getattr(prop, "type_hint", "") or ""))
         self._read_operations(document, block, oclass, owner, held)
         self._read_concepts(document, block, oclass, owner)
+
+    def _read_summary(self, document: _DomainDocument, block: Node, oclass: OoadClass, owner: str) -> None:
+        """Each responsibility the card's summary names, under its block, holding the business rules written under its
+        bullet, and each rule of the whole class, under the block itself (*ClassSummary*), all at the card's line, so a
+        rule is found by the path of what it governs."""
+        summary = ClassSummary(oclass.intent)
+        line = oclass.line or block.source.start_line
+        at = Location(document.relative, line, line)
+        for bullet in summary.bullets:
+            node = self._in_graph.add(Responsibility(bullet.name), f"ddd:Responsibility:{document.relative}:{bullet.name}:{owner}", at)
+            self._edges.link("responsibilities", block, node)
+            for rule in bullet.rules:
+                self._edges.link("rules", node, self._in_graph.add(Invariant(rule), f"ddd:Invariant:{document.relative}:{bullet.name}:{rule}:{owner}", at))
+        # A card written before summaries stated their rules lists those of the whole class under **Invariants**.
+        for rule in dict.fromkeys([*summary.class_rules, *oclass.invariants]):
+            self._edges.link("invariants", block, self._in_graph.add(Invariant(rule), f"ddd:Invariant:{document.relative}:{rule}:{owner}", at))
+
+    def _summary_nodes(self, block: Node, relative: str) -> list[Node]:
+        """The responsibilities and rules block holds from its card in the document at relative, with the rules under
+        each responsibility."""
+        index = self._in_graph.edge_index
+        held = [each for each in index.direct_children(block) if each.type in ("Responsibility", "Invariant") and _posix(each.source.file) == relative]
+        return [*held, *(rule for each in held if each.type == "Responsibility" for rule in index.direct_children(each))]
 
     def _read_concepts(self, document: _DomainDocument, block: Node, oclass: OoadClass, owner: str) -> None:
         """Each concept the card gathers its members by, under its block at the line of its heading, grouping the
@@ -1768,7 +1800,7 @@ class _DescribedDomain:
         """What block is linked to by its members' types, as its kind is linked (*BlockLinks*): an entity to the entities
         it associates with, a factory to the root it creates, a specification to what it judges, and a domain service
         to the aggregate of each root it takes. A repository's link is made of its operations (``_link_kept_root``)."""
-        links = LINKS_OF_KIND.get(block.type)
+        links = next((each for each in self._reading.links_written_by(block, block.type).values() if isinstance(each, BlockLinks)), None)
         if links is None or block.type == "Repository":
             return
         for named in classes.named_in(links.named_on(card), block):

@@ -28,7 +28,7 @@ _MARKED_SLICE = (
     '{"version": 9, "practices": {"ux": {"nodes": [], "edges": ['
     '{"parent": "ux:Interaction:ux.json:display-plans.See the plan catalog: when the **User** opens My Paradise", '
     '"child": "stories:When:story_tests/choose-lines/display-plans/display_plans_story.test.md:See the plan catalog <!-- id:sc-d45vjf -->:11541804", '
-    '"kind": "whenStep", "facts": {"step_path": ["display-plans-id-st-8vte1z/see-the-plan-catalog-id-sc-d45vjf/step-2"]}}, '
+    '"kind": "when", "facts": {"step_path": ["display-plans-id-st-8vte1z/see-the-plan-catalog-id-sc-d45vjf/step-2"]}}, '
     '{"parent": "ux:Screen:ux.json:display-plans", "child": "stories:Story:.context/story-map.md:Display Plans", "kind": "shows", '
     '"facts": {"note": "a paid-id-ex-abc123 slug outside a step path stays"}}]}}}\n'
 )
@@ -36,7 +36,7 @@ _UNMARKED_SLICE = (
     '{"version": 9, "practices": {"ux": {"nodes": [], "edges": ['
     '{"parent": "ux:Interaction:ux.json:display-plans.See the plan catalog: when the **User** opens My Paradise", '
     '"child": "stories:When:story_tests/choose-lines/display-plans/display_plans_story.test.md:See the plan catalog:11541804", '
-    '"kind": "whenStep", "facts": {"step_path": ["display-plans/see-the-plan-catalog/step-2"]}}, '
+    '"kind": "when", "facts": {"step_path": ["display-plans/see-the-plan-catalog/step-2"]}}, '
     '{"parent": "ux:Screen:ux.json:display-plans", "child": "stories:Story:.context/story-map.md:Display Plans", "kind": "shows", '
     '"facts": {"note": "a paid-id-ex-abc123 slug outside a step path stays"}}]}}}\n'
 )

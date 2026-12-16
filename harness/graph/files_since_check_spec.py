@@ -59,9 +59,10 @@ class CheckedShop:
         (self.root / "shop/till.py").write_text(caller_of("Till", "add('a')"), encoding="utf-8")
         made_first(self.root)
         self._opened()
-        self.names.reads.whole_check.checked_at(["."], None, self.root / "whole.json", apart=False)
+        self.names.reads.whole_check.checked_at(["."], None, self.root / "whole.json")
         self.said()
         if restarted:
+            self.names.reads.saving.wait_until_saved()
             self.names.reads.let_go()
         change(self.root)
         if restarted:
@@ -114,7 +115,7 @@ with description("what a whole check found on an operation, once another file ch
 
     with it("should be shown as found while no file changed"):
         expect(self.same.found).to(equal({"add": Said("passing", False), "clear": Said("violating", False)}))
-        expect(self.same.root_says).to(equal((0, "clean_engineering (1 file with broken rules not shown)")))
+        expect(self.same.root_says).to(equal((0, "clean_engineering")))
 
     with context("whose only caller is gone"):
         with it("should say it is not checked, never that it passes"):
@@ -125,7 +126,7 @@ with description("what a whole check found on an operation, once another file ch
             expect([shop.found["clear"] for shop in (self.added, self.added_restarted)]).to(equal([Said("violating", True)] * 2))
 
         with it("should say how many files changed on the practice's root"):
-            said = 1, "clean_engineering (1 file not checked, 1 file with broken rules not shown, 1 file changed since the whole check)"
+            said = 1, "clean_engineering (1 file not checked, 1 file changed since the whole check)"
             expect([self.added.root_says, self.added_restarted.root_says]).to(equal([said, said]))
 
     with context("whose own file was checked again"):
@@ -139,7 +140,7 @@ with description("a class a node tool edits after a whole check") as self:
     with before.all:
         shop = ShopOfTwoModules()
         names = shop.graph
-        names.reads.whole_check.checked_at(["."], None, Path(names.folder) / "whole.json", apart=False)
+        names.reads.whole_check.checked_at(["."], None, Path(names.folder) / "whole.json")
         self.before = rules_of_cart(names)
         shop.new_member(CART_CODE, CART, "late(): None")
         self.after = rules_of_cart(names)
@@ -164,9 +165,9 @@ class SessionRoot:
 
 
 # The judge of b87917ef2e1a: on this repository, with nothing changed, the tree counted 44 files changed since the whole
-# check, so the 15 rules that read the whole copy never said "passing". The session names a folder for each practice; the
-# whole check makes its practices anew, without the session, and reads the module drawings the graph opened by names does
-# not list, which were taken as deleted.
+# check, so the 15 rules that read the whole copy never said "passing". The session names a folder for each practice, and
+# the module drawings it leaves out were taken as deleted. The whole check now runs on the graph opened by names
+# (68c063cf7), so it reads only what that graph lists, and a code file it read is the one that can go.
 with description("a whole check of practices their session gives a folder each") as self:
     with before.all:
         self._folder = SPEC_FOLDERS.temporary()
@@ -174,6 +175,7 @@ with description("a whole check of practices their session gives a folder each")
         (root / "shop/.context").mkdir(parents=True)
         (root / ".context").mkdir()
         (root / "shop/cart.py").write_text(CART_OF_TWO, encoding="utf-8")
+        (root / "shop/till.py").write_text("class Till:\n    def ring(self) -> None:\n        return None\n", encoding="utf-8")
         (root / "shop/.context/shop-model.drawio").write_text(SHOP_DRAWING, encoding="utf-8")
         (root / ".context/story-map.md").write_text("# Story map\n\n## Sell\n\n### Fill cart\n", encoding="utf-8")
         practices = [practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in ("stories", "clean_engineering")]
@@ -185,10 +187,10 @@ with description("a whole check of practices their session gives a folder each")
         names.kept_in.mkdir(parents=True, exist_ok=True)
         names.reads.open_names(root)
         check = names.reads.whole_check
-        check.checked_at(["."], None, root / "whole.json", apart=False)
+        check.checked_at(["."], None, root / "whole.json")
         check.look_again()
         self.changed = check.files_changed_since(self.engineering)
-        (root / "shop/.context/shop-model.drawio").unlink()
+        (root / "shop/till.py").unlink()
         check.look_again()
         self.gone = check.files_changed_since(self.engineering)
         names.reads.let_go()
@@ -200,7 +202,7 @@ with description("a whole check of practices their session gives a folder each")
         expect(self.changed).to(be_empty)
 
     with it("should count a file the check read as gone once it is gone from disk"):
-        expect(self.gone).to(equal(["shop/.context/shop-model.drawio"]))
+        expect(self.gone).to(equal(["shop/till.py"]))
 
 
 def measures_of_cart(names: Graph) -> dict[str, object]:

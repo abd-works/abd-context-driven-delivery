@@ -31,6 +31,16 @@ def _names(listing) -> list[str]:
 
 
 with description("a cdd server answering every chat"):
+    with before.all:
+        # The first action a process works reads every practice's guidance for the session's graph, which takes most of a
+        # second; worked once here, outside the examples' time, so no example pays for that first read.
+        warm = _project("order.md")
+        warm_sessions = Sessions(warm)
+        warm_sessions.opened.open(warm_sessions.create("warm", warm), "")
+        McpHost.from_refs((_FILE_MANAGER, _GENERATE), repo=str(_REPO_ROOT), project=str(warm)).dispatch(
+            "generate.generate", {"guidance": "stories-story-map"}, warm)
+        shutil.rmtree(warm, ignore_errors=True)
+
     with before.each:
         self.orders = _project("order.md")
         self.billing = _project("invoice.md")

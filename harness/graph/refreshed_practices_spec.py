@@ -56,7 +56,7 @@ with description("a graph's refresh") as self:
         self.folder = Path(SPEC_FOLDERS.made(prefix="refreshed-practices-"))
         _project(self.folder)
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.folder), {"stories": ".", "clean_engineering": "."}, force=True)
+        self.graph.load_files(str(self.folder), ["stories", "clean_engineering"], ["."])
         self.reads = ReadsCounted(self.graph)
 
     with after.all:

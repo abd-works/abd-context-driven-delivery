@@ -35,12 +35,12 @@ from cdd_guidance.practices.clean_engineering.model import marks_in
 from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, PART_EDITS
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
-from cdd_guidance.practices.ddd.model.aggregate_links import EventConsumers
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove
-from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
+from cdd_guidance.practices.ddd.model.block_links import BlockLinks, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.card_node_lines import CardNodeLines
+from cdd_guidance.practices.ddd.model.class_summary import ClassRuleNotFound, ClassSummary
 from cdd_guidance.practices.ddd.model.class_in_code import ClassInCode, ClassLinkedInCode, ClassRemovedInCode, ClassRenamedInCode
 from cdd_guidance.practices.ddd.model.described_block import DescribedBlock
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent, refused_when_twice
@@ -49,7 +49,7 @@ from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.event_mentions import EventMentions
 from cdd_guidance.practices.ddd.model.one_name import is_one_name
 from cdd_guidance.practices.ddd.model.persons_words import PersonsWords, retyped
-from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
+from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, base_names, kind_named_by, plain_class_name
 from cdd_guidance.practices.ddd.model.types_to_import import TypesToImport
 from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
 from cdd_guidance.practices.ddd.model.whole_card import WholeCard
@@ -377,14 +377,18 @@ class DomainClass(DomainNode, OoadClass):
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``): it is each of the
     # domain's building blocks, and a domain event is one of its properties, renamed through its member tools.
     schema_types = ("entityRoot", "entity", "valueObject", "repository", "domainService", "factory", "specification")
-    part_types = ()
-    fact_tools = {}
-    facts_not_edited = {}
+    # A responsibility is a bullet of its summary, added and taken off by its responsibility tools and reworded with the
+    # summary (edit_description), and the rules that govern it are written under it by the invariant tools.
+    part_types = ("responsibility",)
+    fact_tools = {"responsibility.name": "edit_description", "responsibility.rules": "new_invariant"}
+    # An entity's identity is the one of its own properties named for it, `orderId: OrderId`, which set_identity writes.
+    facts_not_edited = {
+        "identity": "derived: read from the property named for its identity",
+        "responsibility.belongsTo": "a responsibility is what one block does, so it is written in that block's summary and never moved to another",
+    }
     movable_under = ("Aggregate",)
     document_edits = frozenset({"move_under", "new_class_after"})
     heading_lines_class = CardNodeLines
-    # What each link writes is a member's type, on the card and in the code (*BlockLinks*).
-    editable_links = OoadClass.editable_links | {links.relation: links for links in LINKS_OF_KIND.values()}
     tool_details = {
         "link": "An entity or a root associates with an entity, a repository accesses its aggregate's root, a factory creates one root, a specification judges one domain object, and a domain service works on aggregates; each is written as a member's type, on the card and in the code.",
         "unlink": "A repository keeps its root, a factory creates one and a specification judges one, so each of those links is changed with relink, never taken off. An aggregate a domain service's code still uses is refused, naming each line.",
@@ -407,6 +411,9 @@ class DomainClass(DomainNode, OoadClass):
         # Whether that line stands above the card's ``------``, where a class card writes it, rather than among its
         # operations.
         self.constructor_above = False
+        # Whether the card lists the rules of the whole class under **Invariants**, as cards did before a class's summary
+        # stated them; an edit of its summary writes them there (*ClassSummary*).
+        self.lists_invariants = False
 
     @classmethod
     def loads_type(cls, node_type: str) -> bool:
@@ -476,9 +483,9 @@ class DomainClass(DomainNode, OoadClass):
         it is checked (*LinkEdit*)."""
         node, relation = self._graph_node, arguments["relation"]
         LinkEdit.from_arguments(self, edit, arguments).checked()
-        if relation in OoadClass.editable_links:
+        if not self._is_block_link(relation):
             return super()._link_edited(edit, **arguments)
-        links = self.editable_links[relation]
+        links = self.link_fields[relation]
         if edit == "link" and LinkText(arguments["target"]).path in [each.path for each in links.led_to(node)]:
             return self
         if not self._is_written_whole:
@@ -487,6 +494,11 @@ class DomainClass(DomainNode, OoadClass):
         self.edited_with_code(edit, lambda sections, line: in_code.made_on(sections.card(line)), in_code)
         self._code_left_alone = in_code.left_alone
         return self
+
+    def _is_block_link(self, relation: str) -> bool:
+        """Whether relation is a link the block writes as a member's type (*BlockLinks*), as its kind's ``written:`` block
+        in the DDD schema says, rather than one it writes as any class does, such as its dependencies."""
+        return isinstance(self.link_fields.get(relation), BlockLinks)
 
     @property
     def _is_written_whole(self) -> bool:
@@ -499,7 +511,7 @@ class DomainClass(DomainNode, OoadClass):
     def _link_change(self, operation: str, arguments: dict) -> LinkChange:
         """The classes a link edit takes out of and puts into the block's members' types. What it takes out may be of a
         kind the relation no longer leads to, such as the root a repository kept that is an entity now."""
-        links = self.editable_links[arguments["relation"]]
+        links = self.link_fields[arguments["relation"]]
         taken_out, put_in = (LinkText(arguments[name]).path if name else "" for name in LINK_EDITS[operation])
         out = next((each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(taken_out) if each.type in (*BUILDING_BLOCK_KINDS, "Aggregate")), None) if taken_out else None
         into = links.target_of(self, put_in) if put_in else None
@@ -539,6 +551,83 @@ class DomainClass(DomainNode, OoadClass):
         marked = self._marked(stereotypes)
         self._identity_kept(path, kind)
         return marked
+
+    @mcp
+    @agent_tool
+    def new_invariant(self, member: str, text: str) -> "DomainClass":
+        """Write text as a business rule, one sentence, where member, a path as the knowledge graph holds it, says: under a
+        responsibility of this block's summary, in italics on the next line of its bullet, after the rules it states;
+        under the block's own path, in italics at the summary's end, as a rule of the whole block; under a property or an
+        operation, as a `//` line under it (``OoadClass.new_invariant``). Answer the block. A responsibility the summary
+        does not name, and a rule the place states already, are refused before any line is written
+        (*ClassRuleNotFound*, *ClassRuleNotWritten*)."""
+        if self._member_held(member) is not None:
+            return OoadClass.new_invariant(self, member, text)
+        return self._summary_written(self._summary.with_rule(text, self._responsibility_at(member)))
+
+    @mcp
+    @agent_tool
+    def edit_invariant(self, member: str, invariant: str, text: str) -> "DomainClass":
+        """Write text in place of invariant, the words of a rule stated where member, a path as the knowledge graph holds
+        it, says: a responsibility of this block's summary, the block itself for a rule of the whole block, or a property
+        or an operation (``new_invariant``); answer the block."""
+        if self._member_held(member) is not None:
+            return OoadClass.edit_invariant(self, member, invariant, text)
+        return self._summary_written(self._summary.with_rule_reworded((self._responsibility_at(member), Name(invariant).kebab), text))
+
+    @mcp
+    @agent_tool
+    def remove_invariant(self, member: str, invariant: str) -> "DomainClass":
+        """Take invariant, the words of a rule stated where member, a path as the knowledge graph holds it, says, off
+        this block (``new_invariant``); answer the block."""
+        if self._member_held(member) is not None:
+            return OoadClass.remove_invariant(self, member, invariant)
+        return self._summary_written(self._summary.without_rule((self._responsibility_at(member), Name(invariant).kebab)))
+
+    @mcp
+    @agent_tool
+    def new_responsibility(self, name: str, text: str = "") -> "DomainClass":
+        """Write a responsibility in this block's summary: a bullet that names name in bold, the concept with a link to
+        the block it involves, such as `Answers whether a [Plan](#plan) qualifies.`, and text after it, which says how;
+        after the responsibilities it has; answer the block. Its rules are written under it by ``new_invariant``. A
+        name the summary names already is refused (*ClassRuleNotWritten*)."""
+        return self._summary_written(self._summary.with_responsibility(name, text))
+
+    @mcp
+    @agent_tool
+    def remove_responsibility(self, responsibility: str) -> "DomainClass":
+        """Take the responsibility at responsibility, a path as the knowledge graph holds it, off this block's summary,
+        with the rules written under it; answer the block."""
+        local = self._responsibility_at(responsibility)
+        if not local:
+            raise ClassRuleNotFound(f"{responsibility!r}, which is the block itself", [f"{self._graph_node.path}/{each.local_name}" for each in self._summary.bullets])
+        return self._summary_written(self._summary.without_responsibility(local))
+
+    def _responsibility_at(self, path: str) -> str:
+        """The name, as a path names it, of the responsibility of this block's summary at path; empty for the block's own
+        path, which names a rule of the whole block. Refused when path names neither (*ClassRuleNotFound*)."""
+        own = self._graph_node.path
+        if path.strip("/") == own:
+            return ""
+        held = [f"{own}/{each.local_name}" for each in self._summary.bullets]
+        if path.strip("/") not in held:
+            raise ClassRuleNotFound(f"{path!r}, which names no responsibility, property or operation of {own}", [own, *held])
+        return path.strip("/").rsplit("/", 1)[-1]
+
+    @property
+    def _summary(self) -> ClassSummary:
+        """The summary its card writes, with each rule of the whole class an older card lists under **Invariants** at its
+        end; refused for a block with no card, which writes no summary (*OwnLinesNotWritten*)."""
+        self._refused("edit_description")
+        card = self._document_adapter().card_read(CardNodeLines(self._graph_node, self.persisted_on.file_texts, self._graph_node.places.get("markdown")).text)
+        if card is None:
+            raise OwnLinesNotWritten(self, "edit_description")
+        return ClassSummary(ClassSummary(card.intent).with_class_rules(card.invariants))
+
+    def _summary_written(self, summary: str) -> "DomainClass":
+        """The block once its card's summary is written as summary, through the description edit, which the change log
+        keeps (``edit_description``)."""
+        return self.edit_description(summary)
 
     def _identity_kept(self, path: str, kind: str | None) -> None:
         """Have the block at path, now of kind, hold exactly one identity as an entity or a root, and none as a value
@@ -659,7 +748,7 @@ class DomainClass(DomainNode, OoadClass):
         if change.operation != "remove" or not change.written_at.code:
             return
         files = {change.file, *change.written_at.cards.values(), *(file for declaring in change.written_at.code.values() for file in declaring)}
-        self.persisted_on.reads.refresh([str(self._source_root / file) for file in sorted(files)], apart=False, checks=False)
+        self.persisted_on.reads.refresh([str(self._source_root / file) for file in sorted(files)], checks=False)
 
     @mcp
     @agent_tool
@@ -758,7 +847,7 @@ class DomainClass(DomainNode, OoadClass):
     def _block_read_again(self, path: str, document: str) -> "Node":
         """The block at path, once the graph read document, which writes its card, again beside its class in the code
         the class went to, so the two are joined as a read of both files joins them."""
-        self.persisted_on.reads.refresh([str(self._source_root / document)], apart=False, checks=False)
+        self.persisted_on.reads.refresh([str(self._source_root / document)], checks=False)
         return next(each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if each.type in BUILDING_BLOCK_KINDS)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
@@ -873,8 +962,8 @@ class DomainClass(DomainNode, OoadClass):
         every other edit, its rename, a new member and its doc comment in code among them, as any class makes it. An edit the block cannot take is refused
         before any line is written (``_refused``)."""
         self._refused(operation)
-        if operation in LINK_EDITS and arguments["relation"] not in OoadClass.editable_links:
-            self.editable_links[arguments["relation"]].made_on(read, self._link_change(operation, arguments))
+        if operation in LINK_EDITS and self._is_block_link(arguments["relation"]):
+            self.link_fields[arguments["relation"]].made_on(read, self._link_change(operation, arguments))
         elif operation == "set_identity":
             identity_set(read, read.member_of(arguments["declaration"]))
         elif operation in ("set_stereotypes", "set_bases") and isinstance(read, DomainClass) and read.written_in_root:
@@ -882,6 +971,10 @@ class DomainClass(DomainNode, OoadClass):
             raise OwnLinesNotWritten(self, operation)
         elif operation == "edit_description" and isinstance(read, DomainClass):
             read.intent = arguments["description"].strip()
+            if read.lists_invariants:
+                # The rules its **Invariants** listed go to the summary's end, unless the description states them.
+                read.intent, read.lists_invariants = ClassSummary(read.intent).with_class_rules(read.invariants), False
+            read.invariants = ClassSummary(read.intent).class_rules
         elif operation == "new_member" and not isinstance(read, DomainClass):
             return
         else:
@@ -891,8 +984,8 @@ class DomainClass(DomainNode, OoadClass):
         """Whether read, this block as a format read it, is already as the edit leaves it: for a link of a building
         block, its members name what the edit links it to and not what it takes out, since a block's link is the type
         of one of its members; any other edit as a class holds it."""
-        if operation in LINK_EDITS and arguments["relation"] not in OoadClass.editable_links:
-            return self.editable_links[arguments["relation"]].is_made_on(read, self._link_change(operation, arguments))
+        if operation in LINK_EDITS and self._is_block_link(arguments["relation"]):
+            return self.link_fields[arguments["relation"]].is_made_on(read, self._link_change(operation, arguments))
         return super().span_holds_edit(read, operation, arguments)
 
     def reference_renamed(self, old: str, name: str) -> None:
@@ -944,7 +1037,7 @@ class DomainClass(DomainNode, OoadClass):
         """Write operation's edit in format, as any class's is; a link's or the identity's is written in code on the
         lines of the members it changes, every other line as a person wrote it (*MembersInCode*), with the import of each
         type they then name that the file does not have (*TypeImports*)."""
-        is_own = operation == "set_identity" or (operation in LINK_EDITS and arguments["relation"] not in OoadClass.editable_links)
+        is_own = operation == "set_identity" or (operation in LINK_EDITS and self._is_block_link(arguments["relation"]))
         if operation == "new_member" and Format(format).is_code and self._declared_class is not None:
             return self._member_rendered_in_code(lambda: super(DomainClass, self)._span_rendered(format, place, operation, arguments, logged))
         if not is_own or not Format(format).is_code:
@@ -1134,8 +1227,10 @@ class DomainClass(DomainNode, OoadClass):
 
     @staticmethod
     def from_heading(heading: str) -> "DomainClass":
-        """An empty card for `Name <<Stereotype>> …`."""
-        return DomainClass.from_stereotypes(plain_class_name(heading), marks_in(heading))
+        """An empty card for `Name <<Stereotype>> … : Base`, holding the bases its heading names."""
+        card = DomainClass.from_stereotypes(plain_class_name(heading), marks_in(heading))
+        card.bases = base_names(heading)
+        return card
 
     @staticmethod
     def from_code(oclass: OoadClass) -> "DomainClass":
@@ -1166,8 +1261,9 @@ class DomainClass(DomainNode, OoadClass):
 
     @property
     def heading(self) -> str:
-        """The card's name and its stereotypes: `Cart <<Aggregate Root>> <<Entity>>`."""
-        return f"{self.name} {' '.join(f'<<{item}>>' for item in self.stereotypes)}".rstrip()
+        """The card's name, its stereotypes and the bases it extends: `MultiLineDiscount <<Value Object>> : Discount`."""
+        marked = f"{self.name} {' '.join(f'<<{item}>>' for item in self.stereotypes)}".rstrip()
+        return f"{marked} : {', '.join(self.bases)}" if self.bases else marked
 
     @property
     def plain_properties(self) -> list[Property]:
@@ -1320,11 +1416,15 @@ class DomainEvent(DomainNode, Property):
     _semantic_type_name = "DomainEvent"
     schema_types = ("domainEvent",)
     movable_under = ("Aggregate",)
-    editable_links = {"consumers": EventConsumers()}
     document_edits = frozenset({"rename", "remove", "move_under", "link", "unlink", "relink", "set_payload"})
     # The aggregate it is under is the one that publishes it.
     fact_tools = {"producer": "move_under"}
-    facts_not_edited = dict.fromkeys(("type", "value", "hasType", "invokes"), "an event is named by its fact and holds its payload's properties; it has no type or value of its own and calls nothing")
+    facts_not_edited = {
+        **dict.fromkeys(("type", "value", "hasType", "invokes"), "an event is named by its fact and holds its payload's properties; it has no type or value of its own and calls nothing"),
+        # The aggregate it is under, which move_under changes, publishes it; set_payload writes its card's properties.
+        "producer": "derived: read from the aggregate it is under",
+        "payload": "derived: read from the properties its card declares",
+    }
     tool_details = {
         "move_under": "The aggregate it is moved under publishes it from then on, and reacts to it no more.",
         "link": "The aggregate reacts to the event: it is named in the event map and lists the event under `consumes events:`.",
@@ -1417,7 +1517,7 @@ class DomainEvent(DomainNode, Property):
         except LinkNotHeld as refused:
             self._refuse_reaction_in_words(LinkText(refused.link).path)
             raise
-        links = self.editable_links[arguments["relation"]]
+        links = self.link_fields[arguments["relation"]]
         for path in (LinkText(arguments[name]).path for name in LINK_EDITS[edit] if name):
             # A graph opened by names holds an aggregate no tool named yet without its code, which may still read the event.
             self._opened_beside(path)

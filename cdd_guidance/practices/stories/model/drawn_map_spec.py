@@ -9,6 +9,7 @@ from expects import equal, expect
 from mamba import after, before, description, it
 
 from cdd_guidance.practices.stories.model.drawn_map import DrawnMap
+from cdd_guidance.practices.stories.model.node_links import NodeLinks
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.stories.stories_formats import EpicDrawnAlone, ThinSlicedMap
@@ -17,6 +18,7 @@ from harness.catalog_generator.git_citation import GitCitation
 from harness.graph.drawn_again import DrawnAgain
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.spec_support import GraphOfModel
+from harness.guidance.link_target import LinkTarget
 from harness.markdown.format import Format
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -47,9 +49,11 @@ def _epic(name: str, above: str, stories: list[Story] = (), epics: list[Epic] = 
 
 
 def _bookshop(sell: str = _SELL, fill: str = _FILL, add: str = "Add Book") -> StoryMap:
-    """A bookshop's story map of two epics, sliced into two increments that both deliver Pay."""
+    """A bookshop's story map of two epics, sliced into two increments that both deliver Pay; Add Book's card links
+    to its heading in the map, as a story the map writes notes under does."""
     top, cart = Name(sell).kebab, f"{Name(sell).kebab}/{Name(fill).kebab}"
     adding, pay = _story(add, "Reader", cart), _story("Pay", "Reader", cart)
+    adding.node_links = NodeLinks(entry=LinkTarget(Path("map.md"), Name(add).kebab))
     stock = _story("Count Stock", "Clerk", "stock-books")
     bookshop = StoryMap()
     bookshop.epics.refill([_epic(sell, "", [_story("Browse", "Reader", top)], [_epic(fill, top, [adding, pay])]), _epic("Stock Books", "", [stock])])
@@ -95,6 +99,9 @@ class _PartsOfMaps(_WholeMaps):
     def part_drawn_alone(self, drawn, path):
         return self._formats.part_drawn_alone(drawn, path)
 
+    def read_back_by(self, format, cell):
+        return self._formats.read_back_by(format, cell)
+
     def render(self, request):
         self.alone += isinstance(request.drawn, EpicDrawnAlone)
         return self._formats.render(request)
@@ -121,6 +128,13 @@ def _drawn_twice(formats: _WholeMaps, format: str, sliced: bool, node: str) -> t
         again.renamed(formats, graph, [file], before_edit, to)
         drawn.append(drawing.read_text(encoding="utf-8"))
     return drawn, again.before(formats, graph, file, root, was).of_its_edit().drawn
+
+
+with description("the part of a story map that holds one story") as self:
+    # Card c682c9808a5b: drawn alone without its links, a linked story card's rename was drawn over the whole map.
+    with it("should keep the links the story's node gives it"):
+        part = DrawnMap(_bookshop(), with_slice=False).part_at("sell-books/fill-cart/add-book")
+        expect(part.epics[0].epics[0].stories[0].node_links.entry).to(equal(LinkTarget(Path("map.md"), "add-book")))
 
 
 with description("a rename of a story, a sub-epic and an epic, in each drawing of a story map") as self:

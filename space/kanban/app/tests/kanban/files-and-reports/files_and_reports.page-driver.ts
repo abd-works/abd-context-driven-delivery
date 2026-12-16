@@ -7,7 +7,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { card, openBoard } from '../../support'
 import type { ReportsDriver } from './files_and_reports.spec.shared'
 
-// The board's page reads reports; a ticket's files open in the Files app, which has its own page tier.
+// The board's page reads reports; a ticket's files open in the guidance page, which has its own page tier.
 export class FilesAndReportsPageDriver implements ReportsDriver {
   private readonly page: Page
 

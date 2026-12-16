@@ -8,21 +8,24 @@ import time
 from functools import cached_property
 from pathlib import Path
 
+from harness.installation.data_class import data_field, language_adapter
 from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileUnreadable
 from harness.agent_tools import agent_tool, agent_toolset
-from harness.agent_tools.agent_tools import tool_subject
+from harness.agent_tools.agent_tools import noSessionLog, tool_subject
 from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.installation.files import command
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.annotations.name import Name
+from harness.chat.chat import Chats
 from space.repo.repo import Repo
 from space.session.files.file_manager import FileManager
 from space.session.fix_sending import BOARD_FILE, FixSending
 from space.session.session_saves import SERVED_SAVES, SessionSaves
 from harness.process.answer_reads import HeldForAnswer, ServedAnswers
-from space.session.open_sessions import OpenSessions
+from space.session.open_sessions import OpenSessions, UnknownSessionError
 from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundError
 from space.session.session_record import SESSION_FILE, SessionFields
+from space.session.checkout_graph import CheckoutGraph
 from space.session.branch_owners import BranchOwners, SessionClaims, WithheldBranches
 from space.session.checkout_worktrees import CheckoutWorktrees
 from space.session.resolved_folders import RESOLVED_FOLDERS
@@ -33,6 +36,9 @@ BACKLOG_FOLDER = "_backlog"
 _SHARED_FOLDER_MARK = "_"
 # How often the held sessions are checked for a graph nobody asks for any more.
 SECONDS_BETWEEN_IDLE_SWEEPS = 60
+
+
+@language_adapter(language="typescript")
 @agent_toolset
 class Sessions:
     """The work sessions of one checkout: open ones in ``.sessions/{name}/``, closed ones in ``.sessions/_complete/``.
@@ -58,6 +64,8 @@ class Sessions:
         self.answers = ServedAnswers()
         # Which session each chat has open in this checkout, and switching a chat to another.
         self.opened = OpenSessions(self)
+        # The checkout's one knowledge graph, which every session working on the whole checkout holds (CDR 0007).
+        self._graph = CheckoutGraph(self)
 
     @classmethod
     @tool_subject
@@ -78,16 +86,28 @@ class Sessions:
         return self.repo.main_clone.root / SESSIONS_FOLDER
 
     @property
+    @data_field
+    def names(self) -> list[str]:
+        """The sessions a person can open: main, then the open work sessions in name order."""
+        return [MAIN_SESSION_NAME, *self.listing.open_names()]
+
+    @property
+    @data_field
+    def open_session(self) -> Session:
+        """The session open in this checkout for a call that names no chat, as a page's first read before it opens one of
+        its own: the ticket whose own worktree this is, else the one a call naming no chat switched to here, else main."""
+        return self.opened.current("")
+
+    @property
     def board_file(self) -> Path:
         """The file in the sessions' folder that keeps what they share on the board."""
         return self.folder / BOARD_FILE
 
     @cached_property
     def fix_sending(self) -> FixSending:
-        """Whether a fix or a comment sent to a chat goes straight to it or into its prompt, for every app of the
-        repository: the CDD Kanban's reports and the Files app's comments and fixes; made once, reading the board's file
-        on every ask."""
-        return FixSending(self.board_file)
+        """Where every app of the repository sends its messages: the chat chosen for them and whether each goes straight
+        to it or into its prompt; made once, reading the board's file on every ask."""
+        return FixSending(self.board_file, Chats.load())
 
     @property
     def saves(self) -> SessionSaves:
@@ -213,6 +233,34 @@ class Sessions:
         A chat in a ticket's own worktree always opens that ticket's session, whatever name it asks for, because the
         worktree holds only that ticket's work; the answer says so when it asked for another."""
         return self.opened.switch(name, workpath, create, call).instructions
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def show(self) -> Sessions:
+        """The sessions a person can open, by name, and the one open in this checkout, as a page draws them."""
+        return self
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def open(self, name: str) -> Session:
+        """Open the session called ``name`` in the page that asks: answer it as the checkout it works in reads it, its own
+        worktree, else the repository's main clone. The page keeps the session by its name and names that checkout in
+        every call it makes next, so each of them works on this session. Nothing is kept for the checkout or any chat, so
+        two pages on one checkout keep a session each: a chat opens one with ``sessions.switch``. A name no open session
+        has is refused, naming those there are."""
+        if name not in self.names:
+            raise UnknownSessionError(name, self.names)
+        worktree = self.held.load(self.folder_of(name)).placed().checkout.own_worktree
+        there = SERVED_SESSIONS.of_project(worktree.root if worktree is not None else self.repo.main_clone.root)
+        return there.held.load(there.folder_of(name))
+
+    @property
+    def graph(self) -> CheckoutGraph:
+        """The checkout's one knowledge graph (*CheckoutGraph*), made with the sessions and kept: every session working on
+        the whole checkout holds it, so a second session adds its own objects and its filter, never a graph."""
+        return self._graph
 
 
 class SessionsRead:
@@ -385,11 +433,24 @@ class HeldSessions:
             session.session_graph.let_go()
 
     def graphs_open(self) -> list[OpenGraph]:
-        """The graph of each session held that has made one and not let it go."""
+        """Each graph a session held made and has not let go of, once: the checkout's one graph under the main session's
+        name, whichever sessions hold it."""
         with self._held_lock:
             held = list(self._held.values())
         repository = self._sessions.repo.main_clone.root
-        return [OpenGraph(repository, session.name, count) for session in held if (count := session.session_graph.node_counter) is not None]
+        counted: dict[int, OpenGraph] = {}
+        for session in held:
+            graph, count = session.session_graph.made, session.session_graph.node_counter
+            if graph is not None and count is not None and id(graph) not in counted:
+                name = MAIN_SESSION_NAME if session.session_graph.checkout_graph is not None else session.name
+                counted[id(graph)] = OpenGraph(repository, name, count)
+        return list(counted.values())
+
+    def holding(self, graph: CheckoutGraph) -> list[Session]:
+        """The sessions held that hold graph, their checkout's one graph."""
+        with self._held_lock:
+            held = list(self._held.values())
+        return [session for session in held if session.session_graph.checkout_graph is graph]
 
     def removed(self, session: Session) -> None:
         """Hold session no more, its folders deleted."""
@@ -427,8 +488,8 @@ class CallSessions:
     def forget_under(self, folder: Path) -> None:
         """Let go of the sessions of every checkout inside folder, such as a spec's throwaway project once it is removed,
         so their graphs and practices are not kept for as long as the process runs; a later call in a project there
-        makes its sessions again. Each session is let go of (``HeldSessions.let_go``): its graph stops reading what calls
-        put off, so none is left reading a folder being removed, and its graph's kept worker ends."""
+        makes its sessions again. Each session is let go of (``HeldSessions.let_go``), so its graph reads nothing more of a
+        folder being removed."""
         top = folder.resolve()
         with self._lock:
             forgotten = [self._of_project.pop(root) for root in [root for root in self._of_project if root.is_relative_to(top)]]

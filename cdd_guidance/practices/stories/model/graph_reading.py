@@ -14,6 +14,7 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
+from harness.graph.node_links import JoinedLinks
 from harness.graph.names_in_text import NameInText
 from harness.graph.practice_reading import PracticeReading, files_read_under
 from harness.graph.earlier_reads import EarlierReads
@@ -36,7 +37,7 @@ from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
 from cdd_guidance.practices.stories.model.example_links import ExampleReferences
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
-from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
+from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT, CellLinks
 from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
 from cdd_guidance.practices.stories.model.story_recording import imported_modules_of
 from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
@@ -48,7 +49,7 @@ from cdd_guidance.practices.stories.model.story_tests_off_the_map import StoryTe
 from cdd_guidance.practices.stories.model.story_part_files import MAP_TYPES, files_read_from
 from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
-from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks, documents_linked_in
+from cdd_guidance.practices.stories.model.term_links import ModelHeadings, ModelLinks, TermLinks, documents_linked_in
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, may_hold_scenarios
@@ -95,6 +96,10 @@ class StoriesReading(PracticeReading):
     operations it names (*RealizationLinks*), so it reads after Clean Engineering and DDD;
     and says which areas of the map a model is written for (*ModelledAreas*), where alone a Then must observe an
     Example."""
+
+    # The writers the Stories schema's ``written:`` blocks name: a step's and an example's links to the classes of a model
+    # document, an example's cells' links to other examples, and the stories an increment retires.
+    link_writers = (ModelLinks, CellLinks, JoinedLinks)
 
     reads_after = (CleanEngineering, Ddd)
     # Read again only because Clean Engineering or DDD was, it links again only the steps and examples that reached a
@@ -489,7 +494,7 @@ class StoriesReading(PracticeReading):
 
     def names_found_in(self, file: Path, text: str) -> list[NameInText]:
         """The stories a story test in code names (``story_names_in``)."""
-        return story_names_in(self._story_files().reader_of(file), text)
+        return story_names_in(self._story_files().reader_of(file), file, text)
 
     def map_folder(self, story: Node) -> Path:
         """The folder of the story map story was read from, whose ``story_tests`` sits in it or beside it, such as a
@@ -655,7 +660,7 @@ class StoriesReading(PracticeReading):
             self._headed = {}
         kept = self._headed.get(document)
         if kept is None or kept[0] != written:
-            kept = self._headed[document] = (written, [node for link in headings.links_written_in(document, written) for node in headings.nodes_at(link)])
+            kept = self._headed[document] = (written, headings.nodes_at_each(headings.links_written_in(document, written)))
         return any(node is scenario for node in kept[1])
 
     def _record_read_fidelities(self) -> None:

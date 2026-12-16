@@ -113,7 +113,7 @@ function CardFaceView({ ticket, stage, isOpen = false }: { ticket: TicketClient;
       <ChildRowsView ticket={ticket} />
       <div className="card-files">
         <SessionActionsView ticket={ticket} />
-        <FileViewsView ticket={ticket} progress={ticket.work.progressIn(stage)} />
+        <FileViewsView ticket={ticket} />
       </div>
     </>
   )

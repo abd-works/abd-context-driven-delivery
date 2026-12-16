@@ -23,9 +23,7 @@ from harness.graph.explorer import PracticeInventory
 from harness.graph.pattern_overlays import PatternOverlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
-from harness.git.folder_deletion import FolderDeletion
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
-from space.session.spec_support.copied_tree import copy_tree
 
 _ROOT = _HERE
 _SAMPLE = _ROOT / "_examples" / "input"
@@ -213,8 +211,7 @@ with description("a graph"):
     with context("loaded from the account credentials working copy"):
         with before.all:
             self.graph = Graph()
-            roots = {name: str(_SAMPLE) for name in _PRACTICES}
-            data_of(self.graph.load_working_copy(str(_ROOT), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-"), force=True))
+            data_of(self.graph.load_files(str(_SAMPLE), list(_PRACTICES), ["."]))
 
         with context("with clean engineering"):
             with before.all:
@@ -965,8 +962,7 @@ with description("a graph"):
     with context("loaded from only the edited files of a working copy that every graph practice reads"):
         with before.all:
             self.full = Graph()
-            roots = {name: str(_SAMPLE) for name in _PRACTICES}
-            data_of(self.full.load_working_copy(str(_ROOT), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-"), force=True))
+            data_of(self.full.load_files(str(_SAMPLE), list(_PRACTICES), ["."]))
 
         with context("with an edited entity root"):
             with before.all:
@@ -1571,32 +1567,6 @@ with description("the language of a node's file"):
         expect(_file_language(self.graph, "clean_engineering", "src/cart.unknown")).to(equal("graph"))
 
 
-with description("a graph a validate judges on") as self:
-    with context("that was opened on a folder with nothing saved"):
-        with before.all:
-            self.folder = Path(SPEC_FOLDERS.made(prefix="graph-whole-"))
-            copy_tree(_SAMPLE, self.folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".context"))
-            self.graph = Graph()
-            self.graph.reads.open(self.folder)
-
-        with after.all:
-            # The sample's folders carry Windows' read-only flag, which the copy keeps and a plain rmtree is refused on.
-            FolderDeletion(self.folder).delete_unheld()
-
-        with it("should hold none of the working copy yet"):
-            expect(self.graph.scope.over_whole).to(be(False))
-
-        with context("that a validate makes hold the whole working copy"):
-            with before.all:
-                self.graph.reads.hold_whole()
-
-            with it("should hold the whole working copy"):
-                expect(self.graph.scope.over_whole).to(be(True))
-
-            with it("should hold every practice's nodes, the clean engineering model among them"):
-                expect(len(self.graph.practices.held["clean_engineering"].reading.in_graph.nodes())).to(be_above(1))
-
-
 with description("a filter asked whether it lists a file no node stands for") as self:
     with context("with no path chosen"):
         with it("should list no file"):
@@ -1625,7 +1595,7 @@ with description("a filter asked whether it lists a file no node stands for") as
 with description("the graph's toolset") as self:
     with it("should publish its own loads and the explorer's queries under the one toolset name graph"):
         expect(sorted(Graph().tools)).to(equal(sorted([
-            "load_working_copy", "load_practice_roots", "load_files", "refresh", "save_json", "set_overlays",
+            "load_practice_roots", "load_files", "refresh", "save_json", "set_overlays",
             "overlay_of", "practice_names", "inventory", "filter_choices", "source", "editable_facts", "correction_prompt", "return_nodes", "explorer_trees", "explorer_branch", "synch", "discard", "batch",
         ])))
 

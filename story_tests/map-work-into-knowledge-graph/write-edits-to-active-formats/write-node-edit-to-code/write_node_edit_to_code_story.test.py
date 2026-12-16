@@ -104,7 +104,7 @@ class CodeProject:
 
     def members_read_again(self, path: str) -> list[tuple]:
         """The members the graph holds on the class at path once it reads every file again (``members_held``)."""
-        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file) for file in self.files], apart=False, checks=False)
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file) for file in self.files], checks=False)
         return self.members_held(path)
 
     def nodes_held_in(self, file: str) -> list[tuple]:
@@ -118,7 +118,7 @@ class CodeProject:
 
     def nodes_read_again_in(self, file: str) -> list[tuple]:
         """The nodes the graph reads from file once it reads the file again (``nodes_held_in``)."""
-        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file)], apart=False, checks=False)
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file)], checks=False)
         return self.nodes_held_in(file)
 
     def nodes_placed_in(self, file: str) -> list[tuple]:
@@ -136,7 +136,7 @@ class CodeProject:
 
     def nodes_placed_read_again_in(self, file: str) -> list[tuple]:
         """The nodes the graph places in file once it reads every file again (``nodes_placed_in``)."""
-        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / each) for each in self.files], apart=False, checks=False)
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / each) for each in self.files], checks=False)
         return self.nodes_placed_in(file)
 
     def passed(self, format: str) -> int:

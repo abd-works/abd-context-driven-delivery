@@ -1,0 +1,730 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { GuidanceSelectionData, SessionData } from '@cdd/space/session/session';
+import type { PaneData } from '@cdd/harness/panes/pane';
+import type { ChatData } from '@cdd/harness/chat/chat';
+import type { FixSendingData } from '@cdd/space/session/fix-sending';
+import { NO_CHAT_CONNECTED } from '@session-app/fix-sending-view';
+
+// The Knowledge Graph's own page is proven in knowledge-graph-pane.test.tsx; here it says what the page gives it, and
+// stops drawing once told to.
+const graph = vi.hoisted(() => ({ fails: false, made: 0 }));
+vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
+  const { useState } = await import('react');
+  return {
+    KnowledgeGraphPane: ({ practicesOn, nodeFilter, rulesShownOf, paths }: { practicesOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: unknown) => unknown[]; paths: string[] }) => {
+      const [made] = useState(() => (graph.made += 1));
+      if (graph.fails) throw new Error('the tree has no root');
+      const project = new URL(window.location.href).searchParams.get('project');
+      return <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(rulesShownOf(STORY_WITH_RULE).length)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>;
+    },
+  };
+});
+
+const REPOSITORY = 'C:/dev/abd-cdd';
+const WORKTREE = 'C:/dev/abd-c-graph-fixes';
+const PANES: [string, string][] = [['kanban', 'CDD Kanban'], ['story-ui', 'Story UI'], ['knowledge-graph', 'Knowledge Graph'], ['file-explorer', 'File Explorer'], ['content-viewer', 'Content Viewer'], ['node-editor', 'Node Editor'], ['story-explorer', 'Story Explorer']];
+// The panes whose UI is in this application.
+const IN_APP = ['knowledge-graph', 'file-explorer', 'content-viewer', 'node-editor'];
+const PRACTICES: [string, string][] = [['stories', 'Stories'], ['clean_engineering', 'Clean Eng'], ['ux', 'UX'], ['ddd', 'DDD'], ['bdd', 'BDD']];
+
+// A story the graph holds that breaks verb-noun-format, a rule of the Stories story map.
+const STORY_WITH_RULE = { node: { node_id: 'pay', name: 'Pay', practice: 'stories' }, rules: [{ slug: 'verb-noun-format', status: 'violating', violations: [] }] };
+// The collections of rules the panel offers for the selection: the Stories story map's and Clean Engineering code's.
+const RULES = { 'stories/story_map': ['verb-noun-format', 'story-name-captures-system-mechanic'], 'clean_engineering/code': ['keep-operations-small-focused'] };
+const rulesOf = (on: string[]) =>
+  Object.entries(RULES).map(([key, slugs]) => ({ key, is_on: on.includes(key), violation_count: key === 'stories/story_map' ? 2 : 0, rules: slugs.map((slug) => ({ slug, body: `${slug} says`, is_on: on.includes(key) })) }));
+const CHECKOUT_CHAT: ChatData = { id: 'checkout-chat', name: 'checkout', is_busy: false, folder: WORKTREE };
+const BILLING_CHAT: ChatData = { id: 'billing-chat', name: 'billing', is_busy: true, folder: REPOSITORY };
+const session = (name: string, root: string) => ({ name, session_file: name, root, repo_name: 'abd-cdd' }) as SessionData;
+const selection = (version: number, on: string[], stages: string[] = ['Specification'], rulesOn: string[] = [], isCrossFile = false): GuidanceSelectionData => ({
+  version,
+  is_stage_chosen: true,
+  stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map((title) => ({ name: title.toLowerCase(), title, is_selected: stages.includes(title) })),
+  covered_stages: stages,
+  practices: PRACTICES.map(([key, short_name]) => ({
+    key,
+    short_name,
+    colour: '#888',
+    is_selected: on.includes(key),
+  })),
+  formats: [],
+  fidelities: [],
+  files_shown: 'session',
+  rules: rulesOf(rulesOn),
+  is_cross_file: isCrossFile,
+  change_count: 0,
+  changes_mark: '',
+  commands: {},
+});
+
+// The files under each session's workpath, and what one of them says.
+const listed = (path: string) => ({ path, exists: true, is_changed: false, link: '', format: 'markdown', fidelities: [], is_listed: true, is_in_changes: true, hidden_by_formats: [] });
+const FILES: Record<string, ReturnType<typeof listed>[]> = { main: [listed('docs/shipping.md')], 'graph-fixes': [listed('docs/cart.md'), listed('docs/order.md')] };
+const opened = (path: string) => ({ path, text: `# What ${path} says\n`, language: 'markdown', rendered_form: 'markdown', comments: [], folds: [], violations: [], changes: [], callouts: [] });
+
+// The server as the page meets it: abd-cdd with main in the repository and graph-fixes in a checkout of its own.
+class GuidancePageServer {
+  sessions: Record<string, SessionData> = { main: session('main', REPOSITORY), 'graph-fixes': session('graph-fixes', WORKTREE), loose: session('loose', REPOSITORY) };
+  // The session a call naming no chat finds open in a checkout, by the checkout, as another chat or page may leave it;
+  // else the first session working there.
+  openInCheckout: Record<string, string> = {};
+  selections: Record<string, GuidanceSelectionData> = { main: selection(1, ['stories', 'ux']), 'graph-fixes': selection(41, ['stories', 'clean_engineering']) };
+  // What each session's selection narrows the graph to, which a press in the panel changes.
+  graphFilters: Record<string, Record<string, string[]> | null> = { main: { types: ['Epic'] }, 'graph-fixes': { types: ['Epic', 'Story'] } };
+  // Where every window's messages go, as FixSending keeps it beside the board: Send directly, the chats checking in, and
+  // the one chosen, which the chat that opened a page becomes while none is chosen (open_from).
+  sendsDirectly = false;
+  chats: ChatData[] = [CHECKOUT_CHAT, BILLING_CHAT];
+  chosenChat = '';
+  // The collections of rules turned on and Cross-file, as the session keeps them, and how many presses changed them.
+  rulesOn: string[] = [];
+  isCrossFile = false;
+  presses = 0;
+  // The page's waiting reads of a session's selection, each answered once the selection changes elsewhere.
+  waitingReads: { session: string; answered: (selection: GuidanceSelectionData) => void }[] = [];
+  panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind), is_parent: false }));
+  // The checkout each call named, beside its path.
+  readonly calls: { path: string; project: string | null; body: Record<string, unknown> }[] = [];
+  // What a test holds back until it lets it answer, by path, and what it makes fail.
+  readonly held = new Map<string, Promise<void>>();
+  readonly failing = new Map<string, string>();
+
+  readonly fetch = async (url: string, init?: RequestInit): Promise<Response> => {
+    const path = url.replace('/api', '');
+    const project = new Headers(init?.headers).get('X-CDD-Project');
+    this.calls.push({ path, project, body: JSON.parse(String(init?.body ?? '{}')) });
+    await this.held.get(path);
+    const failure = this.failing.get(path);
+    if (failure) return Response.json({ error: failure }, { status: 500 });
+    return Response.json(await this.answer(path, JSON.parse(String(init?.body ?? '{}')), project));
+  };
+
+  private async answer(path: string, body: Record<string, unknown>, project: string | null): Promise<unknown> {
+    const names = Object.keys(this.sessions);
+    if (path === '/sessions/show') return { names, open_session: this.sessions[this.openInCheckout[project ?? '']] ?? Object.values(this.sessions).find(({ root }) => root === project) };
+    if (path === '/sessions/open') return this.sessions[String(body.name)];
+    if (/^\/ticket\/.+\/(overlay-choices|choose-overlays)$/.test(path)) return ['cdd_architecture', 'lern_domain_driven'].map((pattern) => ({ pattern, icon: '', is_chosen: ((body.overlays as string[]) ?? ['cdd_architecture']).includes(pattern) }));
+    if (path === '/pane-layout/show') return { panes: this.panes };
+    if (path.startsWith('/fix-sending/')) return this.fixSending(path.slice('/fix-sending/'.length), body);
+    // The project's windows (harness/windows): synchronized, with no window driving, as the hub starts.
+    if (path === '/windows/since') return [];
+    if (path.startsWith('/windows/')) return { is_on: true, parent: '', version: 0, windows: [] };
+    const pane = /^\/pane\/(.+)\/turn-on$/.exec(path);
+    if (pane) return this.panes.find(({ kind }) => kind === pane[1]) && { ...this.panes.find(({ kind }) => kind === pane[1]), is_on: body.is_on };
+    // One pane is the parent at most: making one the parent makes the one before a child (PaneLayout.lead_with).
+    const parent = /^\/pane\/(.+)\/make-parent$/.exec(path);
+    if (parent) {
+      this.panes = this.panes.map((each) => ({ ...each, is_parent: each.kind === parent[1] ? Boolean(body.is_parent) : body.is_parent ? false : each.is_parent }));
+      return this.panes.find(({ kind }) => kind === parent[1]);
+    }
+    const name = /^\/session\/(.+)\/(.+)$/.exec(path);
+    if (name?.[2] === 'guidance-selection') return this.selections[name[1]];
+    if (name?.[2] === 'toggle-guidance') {
+      this.graphFilters[name[1]] = { types: ['Epic', 'Story', 'Scenario'], written_in: ['story-map.md'] };
+      const named = String(body.name);
+      if (body.part === 'rules') this.rulesOn = this.rulesOn.includes(named) ? this.rulesOn.filter((key) => key !== named) : [...this.rulesOn, named];
+      if (body.part === 'cross_file') this.isCrossFile = !this.isCrossFile;
+      this.presses += 1;
+      return { ...selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile), files_shown: body.part === 'files' ? body.name : 'session' };
+    }
+    if (name?.[2] === 'graph-filter') return this.graphFilters[name[1]];
+    // The waiting read of the selection answers once the selection changes elsewhere (changedElsewhere).
+    if (name?.[2] === 'guidance-selection-after') {
+      const session = name[1];
+      return new Promise((answered) => this.waitingReads.push({ session, answered }));
+    }
+    if (name?.[2] === 'show') return this.sessions[name[1]];
+    if (name?.[2] === 'all-files') return FILES[name[1]];
+    if (name?.[2] === 'file') return opened(String(body.path));
+    if (name?.[2] === 'graph-members') return [];
+    const ticket = /^\/ticket\/(.+)\/files-under-workpath$/.exec(path);
+    if (ticket) return this.filesUnder(ticket[1]);
+    return {};
+  }
+
+  // The files under a session's workpath, its code among them while the code format is chosen.
+  private filesUnder(session: string): ReturnType<typeof listed>[] {
+    const isCodeChosen = this.selections[session]?.formats.some((group) => group.label === 'code' && group.is_chosen);
+    return [...(FILES[session] ?? []), ...(isCodeChosen ? [{ ...listed('src/cart.py'), format: 'python' }] : [])];
+  }
+
+  // A press made elsewhere, such as on the chat bar: the session's selection changes, and every waiting read of it answers.
+  changedElsewhere(session: string, change: (selection: GuidanceSelectionData) => GuidanceSelectionData): void {
+    const changed = change(this.selections[session]!);
+    this.selections[session] = changed;
+    const answering = this.waitingReads.filter((read) => read.session === session);
+    this.waitingReads = this.waitingReads.filter((read) => read.session !== session);
+    for (const read of answering) read.answered(changed);
+  }
+
+  private fixSending(operation: string, body: Record<string, unknown>): FixSendingData {
+    if (operation === 'open-from') this.chosenChat ||= String(body.chat);
+    if (operation === 'choose-chat') this.chosenChat = String(body.chat);
+    if (operation === 'send-directly') this.sendsDirectly = Boolean(body.is_on);
+    const chat = this.chats.find(({ id }) => id === this.chosenChat) ?? null;
+    return { chat, chats: this.chats, sends_directly: this.sendsDirectly };
+  }
+}
+
+let server: GuidancePageServer;
+
+// The page as a person opens it on graph-fixes' checkout. Its panel is the module's own, so each test loads it anew.
+async function openPage() {
+  vi.resetModules();
+  const { GuidancePage } = await import('./guidance-page');
+  render(<GuidancePage />);
+}
+const panel = () => screen.getByRole('banner', { name: 'Guidance panel' });
+const pressed = (group: string) => within(screen.getByRole('group', { name: group })).getAllByRole('button').filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => button.textContent);
+const paneSwitch = (title: string) => within(screen.getByRole('group', { name: 'Panes' })).getByRole<HTMLButtonElement>('button', { name: title });
+
+beforeEach(() => {
+  server = new GuidancePageServer();
+  graph.fails = false;
+  graph.made = 0;
+  window.history.replaceState(null, '', `/?project=${WORKTREE}`);
+  vi.stubGlobal('fetch', server.fetch);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the guidance page opened on the session graph-fixes', () => {
+  it('should draw the guidance panel above the panes', async () => {
+    await openPage();
+    await screen.findByTestId('graph');
+    expect(panel().compareDocumentPosition(screen.getByRole('main')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('should give the Knowledge Graph what the session narrows the graph to', async () => {
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.filter).toBe('{"types":["Epic","Story"]}'));
+  });
+
+  it('should give the Knowledge Graph the files the session lists, with no other pane on', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_on: pane.kind === 'knowledge-graph' }));
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.paths).toBe('docs/cart.md,docs/order.md'));
+  });
+
+  it('should give the Knowledge Graph what the session narrows the graph to once a stage is pressed', async () => {
+    await openPage();
+    await screen.findByTestId('graph');
+    await userEvent.click(within(screen.getByRole('group', { name: 'Stages' })).getByRole('button', { name: /Implementation/ }));
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.filter).toBe('{"types":["Epic","Story","Scenario"],"written_in":["story-map.md"]}'));
+  });
+
+  it('should say it reads the open session until the server answers it', async () => {
+    server.held.set('/sessions/show', new Promise(() => undefined));
+    await openPage();
+    expect(panel().textContent).toContain('Reading the open session…');
+  });
+
+  it('should draw the panel for a session its address names while the server still reads every session', async () => {
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&session=graph-fixes`);
+    server.held.set('/sessions/show', new Promise(() => undefined));
+    await openPage();
+    expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' })).value).toBe('graph-fixes');
+  });
+
+  it('should name the repository, not the checkout the session works in', async () => {
+    await openPage();
+    expect((await screen.findByText('abd-cdd')).title).toBe(WORKTREE);
+  });
+
+  it('should offer every session with the open one chosen', async () => {
+    await openPage();
+    const picker = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' });
+    expect([picker.value, Array.from(picker.options).map((option) => option.value)]).toEqual(['graph-fixes', ['main', 'graph-fixes', 'loose']]);
+  });
+
+  it('should show the stage and the practices the session saved', async () => {
+    await openPage();
+    await screen.findByRole('group', { name: 'Stages' });
+    expect([pressed('Stages'), pressed('Practices')]).toEqual([['▤Specification'], ['Stories', 'Clean Eng']]);
+  });
+
+  it('should turn a practice on in the session', async () => {
+    await openPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'UX' }));
+    await waitFor(() => expect(pressed('Practices')).toEqual(['Stories', 'Clean Eng', 'UX']));
+  });
+
+  it('should give the Knowledge Graph the practices on', async () => {
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').textContent).toContain('with stories,clean_engineering'));
+  });
+
+  it('should keep one Knowledge Graph while the practices arrive and change', async () => {
+    await openPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'UX' }));
+    await waitFor(() => expect(screen.getByTestId('graph').textContent).toBe(`${WORKTREE} with stories,clean_engineering,ux made 1`));
+  });
+
+  it('should dim the switch of a pane the application does not have yet, saying so', async () => {
+    await openPage();
+    await screen.findByTestId('graph');
+    expect([paneSwitch('CDD Kanban').disabled, paneSwitch('CDD Kanban').title]).toEqual([true, 'CDD Kanban: not in this application yet']);
+  });
+
+  it('should draw the Node Editor as a pane of its own, saying to choose a node', async () => {
+    await openPage();
+    const editor = await screen.findByTestId('node-editor');
+    expect([paneSwitch('Node Editor').disabled, editor.textContent]).toEqual([false, 'Choose a node in any pane, or press Edit on one, to edit it here.']);
+  });
+
+  it("should lay a pattern over every pane's graph from the panel, beside those on", async () => {
+    await openPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Lern domain driven' }));
+    await waitFor(() => expect(pressed('Patterns')).toEqual(['Cdd architecture', 'Lern domain driven']));
+  });
+});
+
+describe('the guidance panel of a session with Stories on', () => {
+  it('should draw the stages and the practices, and no fidelity of its own', async () => {
+    await openPage();
+    await screen.findByRole('group', { name: 'Stages' });
+    expect(within(panel()).getAllByRole('group').map((group) => group.getAttribute('aria-label')).filter((name) => ['Stages', 'Practices', 'Fidelities'].includes(String(name)))).toEqual(['Stages', 'Practices']);
+  });
+});
+
+// Which files every pane shows is chosen in the panel (the person, 2026-12-15: "belongs in the panel anyway").
+describe('the guidance panel choosing which files every pane shows', () => {
+  it('should show Session files chosen beside the formats, with how many files changed on Changes', async () => {
+    await openPage();
+    await screen.findByRole('group', { name: 'Files shown' });
+    expect([pressed('Files shown'), within(panel()).getByRole('button', { name: /^Changes/ }).textContent]).toEqual([['Session files'], 'Changes0']);
+  });
+
+  it('should ask the session to show the changes in every pane when Changes is pressed', async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByRole('button', { name: /^Changes/ }));
+    await waitFor(() => expect(pressed('Files shown')).toEqual(['Changes0']));
+    expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'files', name: 'changes' }]);
+  });
+});
+
+describe('the guidance panel choosing which rules every pane shows and where fixes go', () => {
+  const explorer = () => screen.getByRole('region', { name: 'File Explorer' });
+  const fileReads = () => server.calls.filter(({ path }) => path.endsWith('/file') && path.startsWith('/session/'));
+
+  const rulesSwitch = (label: string) => within(panel()).getByRole('button', { name: label });
+
+  it('should offer each collection of rules and Cross-file in the panel, all off, and none in the File Explorer', async () => {
+    await openPage();
+    await within(panel()).findByRole('group', { name: 'Rules' });
+    expect([pressed('Rules'), within(explorer()).queryByRole('button', { name: 'Cross-file' }), within(explorer()).queryByRole('button', { name: 'Rules' })]).toEqual([[], null, null]);
+  });
+
+  it("should ask the session to turn the Stories story map's rules on when its switch is pressed", async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByRole('button', { name: 'stories story map' }));
+    await waitFor(() => expect(pressed('Rules')).toEqual(['stories story map', ...RULES['stories/story_map']]));
+    expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'rules', name: 'stories/story_map' }]);
+  });
+
+  it('should ask the session to turn one rule off alone when its switch is pressed', async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByRole('button', { name: 'verb-noun-format' }));
+    expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'rule', name: 'stories/story_map/verb-noun-format' }]);
+  });
+
+  it('should read the open file with its rules once a collection of rules is on in the panel', async () => {
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&file=docs/cart.md`);
+    await openPage();
+    await waitFor(() => expect(fileReads().length).toBeGreaterThan(0));
+    await userEvent.click(rulesSwitch('stories story map'));
+    await waitFor(() => expect(fileReads().at(-1)?.body.rules).toBe(true));
+  });
+
+  it('should read the open file with the rules across the whole working copy once Cross-file is on in the panel', async () => {
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&file=docs/cart.md`);
+    await openPage();
+    await waitFor(() => expect(fileReads().length).toBeGreaterThan(0));
+    await userEvent.click(rulesSwitch('Cross-file'));
+    await waitFor(() => expect(fileReads().at(-1)?.body.cross_file).toBe(true));
+  });
+
+  it('should show the Knowledge Graph only the rules the panel has on', async () => {
+    await openPage();
+    expect((await screen.findByTestId('graph')).dataset.rules).toBe('0');
+    await userEvent.click(rulesSwitch('stories story map'));
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.rules).toBe('1'));
+  });
+
+  it("should show each collection's count of violations from the session", async () => {
+    await openPage();
+    const counts = (await within(panel()).findAllByTitle(/violations of the .* rules in the session's live graph/)).map((count) => count.textContent);
+    expect(counts).toEqual(['2', '0']);
+  });
+
+  describe("with the Stories story map's count pressed", () => {
+    const rightPanel = () => screen.queryByRole('complementary', { name: 'Violations of the stories story map rules' });
+
+    it('should open its violations in the right panel', async () => {
+      await openPage();
+      await userEvent.click((await within(panel()).findAllByTitle(/violations of the stories story map rules/))[0]!);
+      expect(await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' })).not.toBeNull();
+    });
+
+    it('should give the panes the whole width again once the right panel is closed', async () => {
+      await openPage();
+      await userEvent.click((await within(panel()).findAllByTitle(/violations of the stories story map rules/))[0]!);
+      await userEvent.click(within((await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' }))).getByRole('button', { name: 'Close the right panel' }));
+      expect(rightPanel()).toBeNull();
+    });
+  });
+
+  it("should say on the panel's last line that fixes go through you, and none in the File Explorer", async () => {
+    await openPage();
+    const sending = await within(panel()).findByRole('button', { name: /through you/ });
+    expect([sending.textContent, within(explorer()).queryByText('Send fixes directly')]).toEqual(['✎ through you', null]);
+  });
+
+  it('should send fixes direct to chat once pressed, as the repository keeps it', async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByRole('button', { name: /through you/ }));
+    await within(panel()).findByRole('button', { name: /direct to chat/ });
+    expect(server.sendsDirectly).toBe(true);
+  });
+});
+
+// Choose Chat For Messages, as the guidance panel shows it: the chat every window's messages go to, picked beside Send
+// directly on the panel's last line. Which chat is chosen is FixSending's (space/session/fix_sending_spec.py).
+describe('the guidance panel choosing the chat messages go to', () => {
+  const picker = () => within(panel()).findByRole<HTMLSelectElement>('combobox', { name: 'Chat to send messages to' });
+  const shown = async () => [...(await picker()).options].map((option) => option.textContent);
+
+  it('should list the chats checking in, and ask for one while none is chosen', async () => {
+    await openPage();
+    expect(await shown()).toEqual(['Pick a chat', 'checkout', 'billing (busy)']);
+  });
+
+  it('should choose the chat picked for every window', async () => {
+    await openPage();
+    await userEvent.selectOptions(await picker(), 'billing-chat');
+    await waitFor(() => expect(server.chosenChat).toBe('billing-chat'));
+  });
+
+  it('should choose the chat that opened the page while none is chosen', async () => {
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&chat=checkout-chat`);
+    await openPage();
+    await waitFor(async () => expect((await picker()).value).toBe('checkout-chat'));
+  });
+
+  it('should keep the chat a person chose when another chat opens the page', async () => {
+    server.chosenChat = 'billing-chat';
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&chat=checkout-chat`);
+    await openPage();
+    await waitFor(async () => expect((await picker()).value).toBe('billing-chat'));
+  });
+
+  it('should say no chat is connected while none checks in', async () => {
+    server.chats = [];
+    await openPage();
+    expect((await within(panel()).findByText(NO_CHAT_CONNECTED)).getAttribute('role')).toBe('status');
+  });
+});
+
+describe('the guidance page with the File Explorer and the Content Viewer on', () => {
+  const explorer = () => screen.getByRole('region', { name: 'File Explorer' });
+  const viewer = () => screen.getByRole('region', { name: 'Content Viewer' });
+  const asked = (ending: string) => server.calls.filter(({ path }) => path.endsWith(ending));
+  const press = async (path: string) => userEvent.click(await within(explorer()).findByTitle(path));
+
+  async function openAsList() {
+    await openPage();
+    await screen.findByTestId('graph');
+    await userEvent.click(await within(explorer()).findByRole('button', { name: 'List' }));
+  }
+
+  it('should draw no choice of the files listed in the File Explorer, and list every file once All files is pressed in the panel', async () => {
+    await openAsList();
+    expect(within(explorer()).queryByRole('group', { name: 'Files listed' })).toBeNull();
+    await userEvent.click(within(panel()).getByRole('button', { name: 'All files' }));
+    await waitFor(() => expect(asked('/all-files').length).toBeGreaterThan(0));
+  });
+
+  it("should list the session's files in the File Explorer and open none", async () => {
+    await openAsList();
+    await within(explorer()).findByTitle('docs/cart.md');
+    expect([within(explorer()).queryByTitle('docs/order.md') !== null, within(viewer()).getByText('Choose a file.').textContent, asked('/file')]).toEqual([true, 'Choose a file.', []]);
+  });
+
+  describe('by a link naming main, the two panes and a file', () => {
+    beforeEach(() => {
+      for (const pane of server.panes) pane.is_on = pane.kind === 'knowledge-graph';
+      window.history.replaceState(null, '', `/?project=${WORKTREE}&session=main&panes=file-explorer,content-viewer&file=docs/shipping.md`);
+    });
+
+    it('should turn both panes on and open the file in the Content Viewer', async () => {
+      await openPage();
+      expect(await within(await screen.findByRole('region', { name: 'Content Viewer' })).findByRole('heading', { name: 'What docs/shipping.md says' })).toBeTruthy();
+      expect([paneSwitch('File Explorer'), paneSwitch('Content Viewer'), paneSwitch('Knowledge Graph')].map((pane) => pane.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
+    });
+
+    it('should open main, though the checkout has another session open', async () => {
+      await openPage();
+      expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' })).value).toBe('main');
+    });
+
+    it('should keep the session it opened in its address and ask for the panes once, so a reload keeps what the person left', async () => {
+      await openPage();
+      await within(await screen.findByRole('region', { name: 'Content Viewer' })).findByRole('heading', { name: 'What docs/shipping.md says' });
+      const address = new URLSearchParams(window.location.search);
+      expect([address.get('project'), address.get('session'), address.get('panes')]).toEqual([REPOSITORY, 'main', null]);
+    });
+
+    it('should forget the file once the person opens another session', async () => {
+      await openPage();
+      await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Session' }), 'graph-fixes');
+      expect(new URLSearchParams(window.location.search).get('file')).toBeNull();
+    });
+  });
+
+  it('should open the session of the checkout when the one its link names is not there, saying so', async () => {
+    server.failing.set('/sessions/open', 'no session is called gone');
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&session=gone`);
+    await openPage();
+    expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' })).value).toBe('graph-fixes');
+    expect(panel().textContent).toContain('no session is called gone');
+  });
+
+  it('should list every file while the files of the selection are still being worked out', async () => {
+    server.held.set('/ticket/graph-fixes/files-under-workpath', new Promise(() => undefined));
+    await openAsList();
+    await userEvent.click(within(panel()).getByRole('button', { name: 'All files' }));
+    expect(await within(explorer()).findByTitle('docs/cart.md')).toBeTruthy();
+  });
+
+  it('should open a file pressed in the File Explorer in the Content Viewer', async () => {
+    await openAsList();
+    await press('docs/cart.md');
+    expect(await within(viewer()).findByRole('heading', { name: 'What docs/cart.md says' })).toBeTruthy();
+    expect(within(explorer()).queryByRole('heading', { name: 'What docs/cart.md says' })).toBeNull();
+  });
+
+  it('should open a file pressed while the Content Viewer is off once it is turned on', async () => {
+    await openAsList();
+    await userEvent.click(paneSwitch('Content Viewer'));
+    await press('docs/order.md');
+    expect(asked('/file')).toEqual([]);
+    await userEvent.click(paneSwitch('Content Viewer'));
+    expect(await within(viewer()).findByRole('heading', { name: 'What docs/order.md says' })).toBeTruthy();
+  });
+
+  it('should list the files again for a practice turned on in the panel', async () => {
+    await openAsList();
+    await within(explorer()).findByTitle('docs/cart.md');
+    const before = asked('/files-under-workpath').length;
+    await userEvent.click(await screen.findByRole('button', { name: 'UX' }));
+    await waitFor(() => expect(asked('/files-under-workpath').length).toBeGreaterThan(before));
+  });
+
+  it('should wait for one change of the selection, not one for each pane', async () => {
+    await openAsList();
+    await within(explorer()).findByTitle('docs/cart.md');
+    expect(asked('/guidance-selection-after').length).toBe(1);
+  });
+
+  it("should list main's files, and none of graph-fixes', once main is open", async () => {
+    await openAsList();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Session' }), 'main');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'File Explorer' })).not.toBeNull());
+    await userEvent.click(await within(explorer()).findByRole('button', { name: 'List' }));
+    await within(explorer()).findByTitle('docs/shipping.md');
+    expect(within(explorer()).queryByTitle('docs/cart.md')).toBeNull();
+  });
+});
+
+describe('the guidance page keeping its own session on a checkout another page works in', () => {
+  beforeEach(() => window.history.replaceState(null, '', `/?project=${REPOSITORY}&session=loose`));
+
+  async function openLoose() {
+    await openPage();
+    await waitFor(() => expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Session' }).value).toBe('loose'));
+  }
+
+  it('should keep loose open when another page opens main there and the person comes back', async () => {
+    await openLoose();
+    server.openInCheckout[REPOSITORY] = 'main';
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(server.calls.filter(({ path }) => path === '/session/loose/show')).toHaveLength(1));
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Session' }).value).toBe('loose');
+  });
+
+  it('should name loose in its address once another session is chosen and back again', async () => {
+    await openLoose();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Session' }), 'main');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Session' }), 'loose');
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('session')).toBe('loose'));
+  });
+});
+
+describe('the guidance page with every pane turned off', () => {
+  it('should keep the panel and say every pane is off', async () => {
+    await openPage();
+    for (const title of ['Knowledge Graph', 'File Explorer', 'Content Viewer', 'Node Editor']) await userEvent.click(await screen.findByRole('button', { name: `Turn off ${title}` }));
+    await screen.findByText('Every pane is off. Turn one on in the guidance panel above.');
+    expect([within(panel()).getByText('abd-cdd').textContent, pressed('Panes')]).toEqual(['abd-cdd', []]);
+  });
+
+  it('should show the pane again from its switch in the panel', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_on: false }));
+    await openPage();
+    await screen.findByText(/Every pane is off/);
+    await userEvent.click(paneSwitch('Knowledge Graph'));
+    expect(await screen.findByTestId('graph')).toBeTruthy();
+  });
+});
+
+describe('the guidance page switched to the main session', () => {
+  async function switchToMain() {
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').textContent).toContain('with stories'));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Session' }), 'main');
+  }
+
+  it('should say it opens the session, and draw no pane of the one before, until it answers', async () => {
+    server.held.set('/sessions/open', new Promise(() => undefined));
+    await switchToMain();
+    expect([within(panel()).getByRole('status').textContent, screen.queryByTestId('graph')]).toEqual(['Opening main…', null]);
+  });
+
+  it('should make the Knowledge Graph anew on the checkout main works in', async () => {
+    await switchToMain();
+    await waitFor(() => expect(screen.getByTestId('graph').textContent).toBe(`${REPOSITORY} with stories,ux made 2`));
+  });
+
+  it('should show the practices main saved', async () => {
+    await switchToMain();
+    await waitFor(() => expect(pressed('Practices')).toEqual(['Stories', 'UX']));
+  });
+
+  it('should name main\'s checkout in every later call', async () => {
+    await switchToMain();
+    await waitFor(() => expect(server.calls.find(({ path }) => path === '/session/main/guidance-selection')?.project).toBe(REPOSITORY));
+  });
+
+  it('should keep graph-fixes open and say why when the session does not open', async () => {
+    server.failing.set('/sessions/open', 'no session called main');
+    await switchToMain();
+    expect((await within(panel()).findByRole('alert')).textContent).toBe('Opening the session main failed: no session called main');
+    expect(screen.getByTestId('graph').textContent).toContain(WORKTREE);
+  });
+});
+
+describe('the guidance page whose Knowledge Graph stops drawing', () => {
+  beforeEach(() => {
+    // React writes the error it caught to the console, which would read as a failure of this test.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    graph.fails = true;
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should say so in the pane\'s own place and keep the panel', async () => {
+    await openPage();
+    const pane = await screen.findByRole('region', { name: 'Knowledge Graph' });
+    await within(pane).findByText('The Knowledge Graph pane stopped rendering.');
+    expect([within(pane).getByText('the tree has no root').tagName, within(panel()).getByText('abd-cdd').textContent]).toEqual(['PRE', 'abd-cdd']);
+  });
+});
+
+// Only the File Explorer takes several formats at once; while another pane is the parent, a format is chosen alone
+// (the person, 2026-12-07, "toggle formats (only multiple allowed for file explorer)").
+describe('the guidance panel choosing formats', () => {
+  const formatPresses = () => server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body);
+  const pressCode = async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByTitle(/^code:/));
+    await waitFor(() => expect(formatPresses()).toHaveLength(1));
+  };
+
+  beforeEach(() => {
+    for (const each of Object.values(server.selections)) {
+      each.formats = [
+        { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true },
+        { label: 'code', offered: 1, formats: ['python'], is_chosen: false },
+      ];
+    }
+  });
+
+  it('should choose a format beside the others while no pane is the parent', async () => {
+    await pressCode();
+    expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: false }]);
+  });
+
+  it('should choose a format beside the others while the File Explorer is the parent', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'file-explorer' }));
+    await pressCode();
+    expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: false }]);
+  });
+
+  it('should choose a format alone while the Knowledge Graph app is the parent', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
+    await pressCode();
+    expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]);
+  });
+
+  it('should show within a second a format chosen on the chat bar, in the panel and in the File Explorer, with no press on the page', async () => {
+    const explorer = () => screen.getByRole('region', { name: 'File Explorer' });
+    await openPage();
+    await screen.findByTestId('graph');
+    await userEvent.click(await within(explorer()).findByRole('button', { name: 'List' }));
+    await within(explorer()).findByTitle('docs/cart.md');
+    await waitFor(() => expect(server.waitingReads.length).toBeGreaterThan(0));
+    expect([within(panel()).getByTitle(/^code:/).getAttribute('aria-pressed'), within(explorer()).queryByTitle('src/cart.py') !== null]).toEqual(['false', false]);
+    const pressedAt = Date.now();
+    server.changedElsewhere('graph-fixes', (selection) => ({ ...selection, version: selection.version + 1, formats: selection.formats.map((group) => ({ ...group, is_chosen: true })) }));
+    await waitFor(
+      () => expect([within(panel()).getByTitle(/^code:/).getAttribute('aria-pressed'), within(explorer()).queryByTitle('src/cart.py') !== null]).toEqual(['true', true]),
+      { timeout: 1_000 },
+    );
+    expect(Date.now() - pressedAt).toBeLessThan(1_000);
+  });
+
+  it('should choose a format alone once Parent is pressed on the Knowledge Graph pane', async () => {
+    await openPage();
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Knowledge Graph' })).findByRole('button', { name: 'Make Knowledge Graph the parent' }));
+    await userEvent.click(await within(panel()).findByTitle(/^code:/));
+    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]));
+  });
+
+  it('should choose a format alone once another window made the Knowledge Graph app the parent', async () => {
+    await openPage();
+    await screen.findByRole('region', { name: 'Knowledge Graph' });
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
+    await userEvent.click(await within(panel()).findByTitle(/^code:/));
+    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'code', alone: true }]));
+  });
+});
+
+describe('the panes choosing their parent', () => {
+  const parentSwitches = () => screen.getAllByRole('button', { name: /^Make .* the parent$/ }).map((button) => [button.getAttribute('aria-label'), button.getAttribute('aria-pressed')]);
+
+  it("should show on each pane's title that no pane is the parent", async () => {
+    await openPage();
+    await screen.findByRole('region', { name: 'Knowledge Graph' });
+    expect(parentSwitches()).toEqual(['Knowledge Graph', 'File Explorer', 'Content Viewer', 'Node Editor'].map((title) => [`Make ${title} the parent`, 'false']));
+  });
+
+  it("should show on the Knowledge Graph pane's title that it is the parent once Parent is pressed there", async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'file-explorer' }));
+    await openPage();
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Knowledge Graph' })).findByRole('button', { name: 'Make Knowledge Graph the parent' }));
+    await waitFor(() => expect(parentSwitches().filter(([, pressed]) => pressed === 'true')).toEqual([['Make Knowledge Graph the parent', 'true']]));
+  });
+
+  it('should ask the session to make the Knowledge Graph a parent no longer when its pressed Parent is pressed again', async () => {
+    server.panes = server.panes.map((pane) => ({ ...pane, is_parent: pane.kind === 'knowledge-graph' }));
+    await openPage();
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Knowledge Graph' })).findByRole('button', { name: 'Make Knowledge Graph the parent' }));
+    await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/make-parent')).map(({ path, body }) => [path, body])).toEqual([['/pane/knowledge-graph/make-parent', { is_parent: false }]]));
+  });
+});

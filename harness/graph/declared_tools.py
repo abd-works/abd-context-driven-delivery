@@ -5,22 +5,28 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable, Iterator, Mapping
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 from harness.annotations.name import Name
+from harness.graph.kind_schema import KindSchema
 
 if TYPE_CHECKING:
     from harness.graph.persistent_node import PersistentNode
 
 # How the text of a field that holds each type is written, for a field that holds no text.
 _TEXT_OF = {dict: "a JSON object", list: "a JSON list", int: "a JSON number", bool: "true or false"}
+# What a link tool made for a kind holds of the relations it edits, so a class that inherits it with no other relations
+# keeps it.
+_RELATIONS = "declared_relations"
 # How a link tool's caller names a linked node.
 _LINK_NAMED = "by its path, or by a markdown link to it, ``[Its name](#its/path)``"
 
 
 class DeclaredTools:
     """*DeclaredTools* are the tools a kind of node, a class of persistent node, declares: ``edit_field`` for its
-    ``editable_fields``, ``link``, ``unlink`` and ``relink`` for its ``editable_links``, ``move_under`` for
+    ``editable_fields``, ``link``, ``unlink`` and ``relink`` for the links the ``written:`` blocks of its types in its
+    practice's schema name, ``move_under`` for
     ``movable_under``, ``move_before`` and ``remove`` for ``ordered_under``, and ``new_<type>`` for each type of its
     ``child_kinds``. Each declaration makes its tools on the
     class that writes it, which a subclass inherits. A tool is described from what the kind declares, with what the
@@ -37,7 +43,7 @@ class DeclaredTools:
         declared = vars(self._kind)
         if declared.get("editable_fields"):
             yield self._edit_field()
-        if declared.get("editable_links"):
+        if self._links and self._links != self._links_inherited:
             yield from self._link_tools()
         if declared.get("movable_under"):
             yield self._move_under()
@@ -58,8 +64,28 @@ class DeclaredTools:
                           f"the {self._called} (``PersistentNode.field_edited``).{kept} Another field, or text that writes no value of "
                           "the field's type, is refused before any line is written.")
 
+    @cached_property
+    def _links(self) -> tuple[str, ...]:
+        """The relations the kind's link tools edit: those the ``written:`` blocks of its types in its practice's schema
+        name (*KindSchema*)."""
+        return tuple(KindSchema(self._kind).written())
+
+    @property
+    def _relations_said(self) -> str:
+        """The relations its link tools edit, as a sentence lists them: those every type it edits writes, then each that
+        only some write, with them, ``and bound_property on a story demo control only``."""
+        only_on = KindSchema(self._kind).written_only_on()
+        every = [relation for relation in self._links if relation not in only_on]
+        some = [f"{relation} on {_with_article(' or '.join(_words(key) for key in keys))} only" for relation, keys in only_on.items()]
+        return ", and ".join(part for part in (_listed(dict.fromkeys(every)) if every else "", *some) if part)
+
+    @property
+    def _links_inherited(self) -> tuple[str, ...]:
+        """The relations of the link tool the kind takes from a base class, made for that class; none when it takes none."""
+        return getattr(getattr(self._kind, "link", None), _RELATIONS, ())
+
     def _link_tools(self) -> Iterator[Callable[..., Any]]:
-        relations = _listed(self._kind.editable_links)
+        relations = self._relations_said
         written = f"written in its own lines and on the knowledge graph; answer the {self._called}"
 
         def link(self: PersistentNode, relation: str, target: str) -> PersistentNode:
@@ -71,6 +97,8 @@ class DeclaredTools:
         def relink(self: PersistentNode, relation: str, old: str, new: str) -> PersistentNode:
             return self.relinked(relation, old, new)
 
+        for tool in (link, unlink, relink):
+            setattr(tool, _RELATIONS, self._links)
         yield self._tool(link, {"relation": str, "target": str},
                          f"Link this {self._called} to the node target names by relation, one of {relations}, after those it links and once "
                          f"for each path: {written} (``PersistentNode.linked``). target names the node {_LINK_NAMED}, which is written as it "

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import cached_property
 from typing import TYPE_CHECKING, Iterable
 
 from harness.guidance.link_target import LinkTarget
@@ -19,12 +20,14 @@ if TYPE_CHECKING:
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # The name a heading gives: its first word once its stereotypes and bold or code marks are gone.
 _HEADING_NAME = re.compile(r"[A-Za-z_$][\w$]*")
-# A member line: its visibility, its `{static}` mark, any stereotypes, then the member's name.
-_MEMBER_LINE = r"^\s*[+\-#~]\s*(?:\{{\w+\}}\s*)?(?:<<[^>]*>>\s*)*{name}\b"
+# The start of a member line, up to the member's name: its visibility, its `{static}` mark and any stereotypes.
+_MEMBER_START = re.compile(r"^\s*[+\-#~]\s*(?:\{\w+\}\s*)?(?:<<[^>]*>>\s*)*")
 # The line above a card's members.
 _SECTIONS = re.compile(r"-{6}\s*$")
 # What follows the name of a property and of an operation on its member line.
 _PROPERTY, _OPERATION = r"(?!\s*\()", r"\s*\("
+# The end of a member's name, followed by what follows the name of either kind of member, or of one of them.
+_NAME_ENDS = {shape: re.compile(rf"\b{shape}") for shape in ("", _PROPERTY, _OPERATION)}
 
 
 class CardLines:
@@ -108,12 +111,22 @@ class CardLines:
         one that writes a private member without its underscore (`- words(): int` for `_words`), else the card's
         heading."""
         first, last = card
+        # Each line's name is found where its start ends (``_member_starts``): a pattern made for each name and shape,
+        # four for some members, missed the cache of patterns, and placing the members of the model document a class
+        # rename wrote took 0.07 s of the rename of the class with the most arrows (card 80a52d31028f).
+        starts = [(number, at) for number in range(first + 1, last + 1) if (at := self._member_starts[number - 1]) is not None]
         for spelled, shape in ((name, declared_as), (name, ""), (name.lstrip("_") or name, declared_as), (name.lstrip("_") or name, "")):
-            pattern = re.compile(_MEMBER_LINE.format(name=re.escape(spelled)) + shape)
-            line = next((number for number in range(first + 1, last + 1) if pattern.match(self._lines[number - 1])), None)
+            ends = _NAME_ENDS[shape]
+            line = next((number for number, at in starts if self._lines[number - 1].startswith(spelled, at) and ends.match(self._lines[number - 1], at + len(spelled))), None)
             if line is not None:
                 return line
         return first
+
+    @cached_property
+    def _member_starts(self) -> list[int | None]:
+        """Where the member's name begins on each line, by its index, past the start of a member line (``_MEMBER_START``);
+        none on a line that is no member line."""
+        return [found.end() if (found := _MEMBER_START.match(line)) else None for line in self._lines]
 
     def _concept_line(self, name: str, card: tuple[int, int]) -> int:
         """The line in the card that names the concept called name, its `// Lines` heading; the card's heading when none

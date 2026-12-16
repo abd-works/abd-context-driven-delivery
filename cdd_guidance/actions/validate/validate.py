@@ -59,7 +59,6 @@ class Validate(GuidanceAction):
         self,
         guidance: GuidanceArg,
         rule: str | None = None,
-        graph: bool | str | list[str] | None = None,
         paths: list[str] | None = None,
         judge_all: bool = False,
         edited_only: bool = False,
@@ -67,15 +66,16 @@ class Validate(GuidanceAction):
     ) -> str:
         """Check artifacts against rules.
         rule: the name of one rule to check, such as verb-noun-format. A name none of the listed guidance checks is refused. Omit it to walk each guidance's rules.
-        graph: true for the session's graph (graph.json in the session's own folder, created for the session and loaded
-        when it is missing), or path(s) to graph_return_nodes JSON
-        or a saved graph.json. When set, append a graph-rule report for each guidance's practice and still run AI validation.
         paths: the files or folders being edited, named from the project's root or absolute (e.g. src/my-paradise/order.ts).
-        For graph-backed guidance, the session's graph is refreshed with exactly these files as they are now and its rules
-        run on them; the saved graph is not read or rebuilt. A path that is not there, or not under the session's root, is refused.
-        With no paths and no graph file, the folders holding the fidelity's written output are checked, narrowed to what the
+        For graph-backed guidance, the checkout's graph, loaded from its saved file, reads the files at paths no rule has
+        judged as they are now, with what they use and what uses them, and runs its rules there; the report keeps what is
+        found at paths, and what a rule of scope all finds elsewhere, marked. A path that is not there, or not under the
+        session's root, is refused. With no paths, the folders holding the fidelity's written output are checked, narrowed to what the
         session's areas hold once it has areas; when they hold none of them, the call is refused. A graph rule of scope
-        all runs over the whole working copy whatever paths are given, and what it finds outside them is reported, marked.
+        all compares what the graph holds: the files read for this check, with what they use and what uses them, and what
+        it finds outside paths is reported, marked; the report says how many files it did not read. At hardening (a
+        Hardening fidelity listed, or the session's selection at Hardening) the call also begins a read of every file in
+        the background and answers at once, saying how far that read is; once it ends, the rules of scope all see every file.
         judge_all: true to run the judged pass, which lists for the judge the candidates of the judged rules of scope all,
         over the whole working copy. Without it those rules list their candidates inside paths only; checked rules run on
         every validate.
@@ -86,9 +86,8 @@ class Validate(GuidanceAction):
         only when the person asks for the whole repository, since another part of it is another session's work."""
         self._work_on(guidance)
         self._rule = self._rule_named(rule, paths)
-        self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only, whole))
-        report = self._report_released(graph_named=bool(graph))
-        return report
+        self._check(NamedToCheck(paths, self.call, judge_all, edited_only, whole))
+        return self._report_released()
 
     def _rule_named(self, name: str | None, paths: list[str] | None) -> Rule | None:
         """The rule name names among the rules the listed guidance checks, each at the fidelity this call works at, and
@@ -103,11 +102,11 @@ class Validate(GuidanceAction):
             raise UnknownRule(name, list(dict.fromkeys(rule.slug for rule in rules)))
         return found
 
-    def _report_released(self, graph_named: bool) -> str:
+    def _report_released(self) -> str:
         """The report, saved, with this call's claim on its checked graph ended once it is saved or has failed: a newer
         report of its fidelity may then drop the graph, as it drops every earlier one."""
         try:
-            return self._saved(self._report(graph_named))
+            return self._saved(self._report())
         finally:
             self._graph.reports.release()
 
@@ -125,28 +124,17 @@ class Validate(GuidanceAction):
         guidance = [self.work.at_fidelity(item) for item in self.listed() if not isinstance(item, str)]
         self._report_of = ReportText([item for item in guidance if item not in self._graph.outside_areas], self._graph, self._rule)
 
-    def _report(self, graph_named: bool) -> str:
+    def _report(self) -> str:
         """The report: how to validate, what the judge judges, the graph's violations, each listed guidance's rules
         (or the one rule named), and the overlaid patterns' rules."""
         sections = [
             _VALIDATE_MARKDOWN,
             self._judging_instruction(),
-            self._graph_section(graph_named),
+            self._graph_and_ai_rule_report() if self._graph.files else "",
             *self.run(self._rules_text, action="validate"),
             self._overlay_section(),
         ]
         return "\n\n".join(section for section in sections if section)
-
-    def _graph_section(self, graph_named: bool) -> str:
-        """The graph rules' report when this call checks a graph; when it named one and none was found, how to make one."""
-        if self._graph.files:
-            return self._graph_and_ai_rule_report()
-        if not graph_named:
-            return ""
-        return (
-            "No saved graph found. Run graph.load_working_copy on the session's folder, which saves "
-            "graph.json in the session's folder, or pass graph as a path to graph_return_nodes JSON."
-        )
 
     def _rules_text(self, worked: Guidance | str) -> str:
         """What the judge checks worked against: the text itself, the one rule named, or the fidelity's rules; none

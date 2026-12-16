@@ -1,0 +1,70 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "baseUrl": ".",
+    "paths": {
+      "@cdd/*": [
+        "../../../.claude/language-adapters/typescript/*"
+      ],
+      "@comment-box/*": [
+        "../../../harness/chat/app/comment-box/*"
+      ],
+      "@guidance-app/*": [
+        "../../../harness/guidance/app/*"
+      ],
+      "@graph-app/*": [
+        "./knowledge-graph/*"
+      ],
+      "@panes-app/*": [
+        "../../../harness/panes/app/*"
+      ],
+      "@session-app/*": [
+        "../../session/app/*"
+      ],
+      "@session-practices/*": [
+        "../../session/practices/app/*"
+      ],
+      "@stories-client/*": [
+        "../../../cdd_guidance/practices/stories/client/*"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ],
+      "react/jsx-runtime": [
+        "./node_modules/@types/react/jsx-runtime"
+      ],
+      "@monaco-editor/react": [
+        "./node_modules/@monaco-editor/react"
+      ],
+      "react-dom": [
+        "./node_modules/@types/react-dom"
+      ],
+      "monaco-editor": [
+        "./node_modules/monaco-editor/esm/vs/editor/editor.api.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "*.ts",
+    "*.tsx",
+    "knowledge-graph",
+    "file-explorer",
+    "content-viewer",
+    "shared",
+    "server",
+    "../../../harness/panes/app",
+    "../../../harness/guidance/app",
+    "../../session/app",
+    "../../../cdd_guidance/practices/stories/client"
+  ]
+}

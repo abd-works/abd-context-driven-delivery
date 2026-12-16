@@ -37,6 +37,7 @@ from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, MODULE_FUNCTION_HOLDER, CleanEngineeringModel, OoadClass
+from cdd_guidance.practices.clean_engineering.model.class_parts import DependencyLinks
 from cdd_guidance.practices.clean_engineering.measures.checked_measures import MEASURED_FACTS, MEASURES_TAKEN_FACT, CheckedCodeMeasures
 from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     CLASSES_DEPENDED_ON,
@@ -94,6 +95,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     as a whole. Every practice that links to the code asks its code index; a realization asks its model documents."""
 
     class_types = ("OoadClass",)
+    # The writers the schema's written: blocks name: a class's arrows to the classes it acts on as it runs.
+    link_writers = (DependencyLinks,)
     # Code in any other file, a spec and a step of a story may use a class or a member.
     linked_with = ("clean_engineering", "bdd", "stories")
     # A folder's digests of its files change with each edit of one; its rules read what the files document, kept apart.
@@ -193,6 +196,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self._calls_before = None
         for kept in self.kept_operations.values():
             kept.settle(self.in_graph)
+
+    def rules_about_to_run(self) -> None:
+        """Record the compared facts a read that ran no rule left to the rules (``ComparedFacts.waiting_recorded``)."""
+        ComparedFacts(self).waiting_recorded()
 
     @property
     def chosen_tools(self) -> ChosenTools:
@@ -611,7 +618,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """What gives the folder that holds a file of code, by its path from the source root, or the practice's root for a
         file in none; a folder of code the graph does not hold yet is added first."""
         held = {node.source.file: node for node in folders_of(self.in_graph)}
-        unheld = [str(file) for relative, file in code.items() if PurePosixPath(relative).parent.as_posix() not in (".", *held)]
+        unheld = [file for relative, file in code.items() if PurePosixPath(relative).parent.as_posix() not in (".", *held)]
         if unheld:
             folders = CodeFolders(self, LoadScope(self.graph.scope.folder, unheld))
             folders.add()
@@ -623,8 +630,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """Keep the class model each model document describes, then read each source file with its language's class
         model, adding the folders, classes, properties, operations, and parameters it parsed as nodes, and each class a
         document describes. A read that names its files, as the refresh a validate asks for does, keeps the code
-        measures of those files as facts too; a read of the whole working copy keeps none, because a measuring tool run
-        over every file would slow every load of the graph."""
+        measures of those files as facts too; a load that names the whole working copy (``LoadScope.over_whole``), as a
+        spec's fixture loads its project, keeps none, because a measuring tool run over every file would slow every load
+        of the graph. A refresh keeps them whatever it names, so a validate of the project's top folder measures it."""
         self.code_index.forget()
         # A file the refresh names gone, or the old path of one renamed, is no longer kept.
         self.code_index.kept_files.forget_gone(self.scope.named or [])
@@ -642,7 +650,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         StatementLinks(self).link()
         FieldLinks(self).link()
         ComparedFacts(self).record()
-        self.keep_code_measures(list(self.scope.edited_files or []), self.graph.build.checking)
+        if self.graph.build.refreshing or not self.scope.over_whole:
+            self.keep_code_measures(list(self.scope.edited_files or []), self.graph.build.checking)
         self._exempt_test_code()
 
     def _exempt_test_code(self) -> None:

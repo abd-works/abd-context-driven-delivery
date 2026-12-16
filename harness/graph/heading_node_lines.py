@@ -225,7 +225,7 @@ class HeadingNodeLines(NodeLines):
         """other's place in this file when it is read from another; none when it is read from this one."""
         if other.source is not None and other.source.file == self._file:
             return None
-        return next(place for place in other.places.values() if place.file == self._file)
+        return other.place_in(self._file)
 
     @property
     def _start(self) -> int:

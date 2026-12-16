@@ -191,7 +191,7 @@ class FileEntry:
         # Whether a page lists it, and whether it is the session's own work, for the guidance selection a listing
         # applied (*FileListing*); a file no listing looked at is listed and is no one's work.
         self._is_listed = True
-        self._is_session_work = False
+        self._is_in_changes = False
         self._hidden_by_formats: tuple[str, ...] = ()
 
     @property
@@ -250,10 +250,10 @@ class FileEntry:
 
     @property
     @data_field
-    def is_session_work(self) -> bool:
-        """Whether it is the session's own work, which This session lists: in a git repository, a file its branch
-        changed; in a plain folder no branch changes any file, so a file a fidelity declares or holds that is there."""
-        return self._is_session_work
+    def is_in_changes(self) -> bool:
+        """Whether Changes lists it: in a git repository, a file changed or added since the last commit; in a plain
+        folder nothing is ever committed, so a file a fidelity declares or holds that is there."""
+        return self._is_in_changes
 
     @property
     @data_field
@@ -262,12 +262,12 @@ class FileEntry:
         list, as the listing that answered it decided; none for a file listed, or one left out for its fidelity."""
         return list(self._hidden_by_formats)
 
-    def listed_as(self, is_listed: bool, is_session_work: bool, hidden_by_formats: list[str] | None = None) -> FileEntry:
-        """This file, listed or not, the session's own work or not, and left out by the formats selected or not, as a
-        listing decided."""
+    def listed_as(self, is_listed: bool, is_in_changes: bool, hidden_by_formats: list[str] | None = None) -> FileEntry:
+        """This file, listed or not, in Changes or not, and left out by the formats selected or not, as a listing
+        decided."""
         copy = self._copied(self._published, self._fidelities)
         copy._is_listed = is_listed
-        copy._is_session_work = is_session_work
+        copy._is_in_changes = is_in_changes
         copy._hidden_by_formats = tuple(hidden_by_formats or ())
         return copy
 
@@ -285,7 +285,7 @@ class FileEntry:
         copy._published = published
         copy._fidelities = fidelities
         copy._is_listed = self._is_listed
-        copy._is_session_work = self._is_session_work
+        copy._is_in_changes = self._is_in_changes
         copy._hidden_by_formats = self._hidden_by_formats
         return copy
 

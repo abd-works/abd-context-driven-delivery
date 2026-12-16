@@ -21,6 +21,12 @@ The work sessions of one checkout: open ones in `.sessions/{name}/`, closed ones
 + << composition >> held: HeldSessions
 + << composition >> answers: ServedAnswers
 + << composition >> file_manager: FileManager
++ names: list[str]
+	// the sessions a person can open: main, then the open work sessions
++ open_session: Session
+	// the one open in this checkout for a call that names no chat, as a page's
++ << composition >> graph: CheckoutGraph
+	// 1
 ----
 + of_project(project: Path): Sessions
 	-> CallSessions.of_project
@@ -37,6 +43,12 @@ The work sessions of one checkout: open ones in `.sessions/{name}/`, closed ones
 + switch(name: str = '', workpath: Path | None = None, create: bool = False, call: ToolCall | None = None): str
 	// a name no session has is refused with UnknownSessionError unless create is true
 	-> OpenSessions.switch
++ show(): Sessions
+	// an MCP tool, sessions.show
++ open(name: str): Session
+	// an MCP tool, sessions.open: the page's, where switch is the chat's; answers the session called name as the checkout it works in reads it, keeping nothing for the checkout, so two pages on one checkout keep a session each
+	-> CallSessions.of_project
+	-> HeldSessions.load
 ---<<creates>>--> Name
 ---<<calls of_project on>>--> Repo
 ---<<creates>>--> Session
@@ -52,6 +64,58 @@ The work sessions of one checkout: open ones in `.sessions/{name}/`, closed ones
 ---<<annotated with>>--> AgentToolAnnotation
 ---<<annotated with>>--> Mcp
 ---<<annotated with>>--> Command
+
+## CheckoutGraph
+
+The one knowledge graph of a checkout (CDR 0007 of harness/graph; the person, 2026-12-16: "A session with named folders / files is now a filter on the repo graph; we don't create session specific graphs anymore"). Its *Sessions*, one for each checkout, make it once and keep it; every session working on the whole checkout holds it (`SessionGraph.graph`), so a second session of the same folder adds its own objects and its filter, never a second graph.
+
+- **Making the Graph.** Made once, with the practices of the checkout's main session, which always exists and works on the checkout's top, and opened there by names; saved, its change log kept and its drawings stamped in `.sessions/main` (`Graph.saved_in`, `Graph.kept_in`).
+- **Asking the Calling Session.** What differs from one session to another is asked of the session the call being answered is for (`Sessions.current(call)`), else the session that last asked for the graph (`asked_by`), else the main session: the practices switched on (*SwitchedOn*), the areas (*NarrowedBy*) and what each fidelity has in the session, its formats chosen, folders and reports (*SessionOutputs*, which each of the main session's practices asks, `PracticeGuidance.outputs_asked_of`, so `fidelity.session_output` answers the calling session's own and a second session's choices never change main's). A view a session draws reads its own session's switches and areas (`SessionGraph.viewed`).
+- **Telling the Sessions.** It is the *WriteFailuresTold* and *MovesTold* of every graph of its checkout: a failure goes to the call's chat, else the checkout's chat; a rename or move of a story is followed in the idea file of every session of the checkout.
+- **Letting Go.** It keeps when any session last asked for it; the idle sweep lets it go once none has in `IDLE_GRAPH_SECONDS`, saving what its file does not hold yet, and the next ask restores it from its saved file.
+- **Carrying over a Session's Log.** As it is made, a log, its stamps and last drawings kept in the work folder of a session of the checkout before there was one graph are taken in: moved as they are when `.sessions/main` keeps none, so every position stays; else written through the graph by a synch and removed. A log that still waits on a hand edit is kept, and the chat told its file.
+
++ CheckoutGraph(sessions: Sessions)
+------
+
+// Making the Graph
++ << composition >> graph: Graph
+	// 1
++ made: Graph | None
++ main: Session
+	// the main session, loaded once: the graph is made with its practices, and made again once they are made again
++ folder: Path
+	// .sessions/main of the checkout
++ changes: ChangeLog
+
+// Asking the Calling Session
++ working: list[str]
++ shown_areas: dict[str, list[str]]
++ session_output_of(fidelity: FidelityGuidance): FidelitySessionOutput | None
++ asked_by(session: Session): Graph
++ overlay(): None
+
+// Telling the Sessions
++ failed(failure: FailedWrite): None
++ hand_edit(edit: HandEdit): None
++ taken_back(said: str, chat: str): None
++ moved(practice: str, moved_to: Callable[[str], str]): None
+
+// Letting Go
++ let_go_when_idle(now: float): None
++ forget(): None
++ let_go(): None
+
+// Carrying over a Session's Log
+- _logs_taken_in(): None
+
+## SessionGraph
+
+A session's knowledge graph (`session.session_graph`). A session working on the whole checkout holds its checkout's one graph (*CheckoutGraph*, `Sessions.graph`) and makes none of its own; a session working in a folder of its own (`workpath`) still makes its graph rooted there and saved in its work folder, until that folder is a filter on the checkout's graph too (CDR 0007).
+
+- **Holding the Graph.** `graph` answers the checkout's graph, or the workpath session's own, made once; asking for it counts as an ask of the checkout's graph, which the idle sweep reads.
+- **Viewing the Graph.** A view reads the practices switched on, the areas and the guidance selection of this session, never of the session a call happens to answer for (`viewed`).
+- **Letting Go.** `let_go_when_idle` and `forget` of a session on the whole checkout reach the checkout graph's sweep and never drop the graph another session holds; a workpath session's own graph is let go and forgotten as before.
 
 ## SessionsRead
 
@@ -280,15 +344,11 @@ The *SelectionPath* is the node a person is on and the path taken to reach it, s
 Mixed into *Session*: the published tools that list, read, and write a session's files and put a file into a chat's context, each asking its *SessionFiles*. A toolset publishes the tools its class's bases declare under its own name, so they stay `session.*`.
 ------
 ----
-+ folder_files(): list[FileEntry]
-	-> SessionFiles.in_folder
-+ workpath_files(): list[FileEntry]
-	-> SessionFiles.in_workpath
 + read_file(path: str = ''): FileText
 	-> SessionFiles.read
 + write_file(path: str, text: str): FileText
 	-> SessionFiles.write
-+ file(path: str, rules: bool = False, cross_file: bool = False): SessionFile
++ file(path: str, rules: bool = False, cross_file: bool = False, folds: bool = False, follows_selection: bool = False): SessionFile
 + add_to_chat_context(chat: str, path: str, start_line: int = 0, end_line: int = 0): Chat
 
 ## SessionGuidanceTools
@@ -346,6 +406,7 @@ The three areas one session narrows its checkout's one knowledge graph to, in th
 The session's knowledge graph asked whether a path is a node's: the one place the filter reads the graph. The graph opens by names, so it first lists every name and reads the files the paths asked of are in, all at once; and, to work out what links reach, the files that name a class of the primary area.
 ------
 + GraphNodePaths(session: Session)
++ opened: OpenedPaths
 ----
 + missing(practice: str, paths: list[str]): list[str]
 	-> GraphReads.list_every_name
@@ -361,6 +422,14 @@ The session's knowledge graph asked whether a path is a node's: the one place th
 + matching(text: str): list[AreaNode]
 + read_from(path: Path): list[AreaNode]
 + files_of(area: Area): AreaFiles
+
+## OpenedPaths
+
+The node paths of a session's areas whose files its graph was asked to read, each by its practice with the files read for it, so they are looked for on the disk once and not again for every list. A practice's paths are opened again once a file the graph has not read, and the practice may read, is added or changed; a path, once the graph let go of a file read for it.
+
+------
+----
++ open(graph: Graph, paths_by_practice: dict[str, list[str]], stamps: FileStamps): None
 
 ## WrittenPlaces
 

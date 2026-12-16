@@ -19,14 +19,14 @@ describe('Send commands to a chat', () => {
     const { page } = await board.page()
     await board.chat('chat-1').checkIn()
     await board.chat('chat-2').checkIn()
-    await page.chat.refresh()
+    await page.chat.follow()
     expect([page.store.state.targetChat, page.chat.canSend]).toEqual([null, true])
   })
 
   it('should ask for a chat rather than send with none chosen', async () => {
     const { page, asked } = await board.page()
     await board.chat('chat-1').checkIn()
-    await page.chat.refresh()
+    await page.chat.follow()
     await page.chat.command('/actions-validate a')
     expect([asked.filter(request => request.path.endsWith('/send')), page.store.state.toasts.at(-1)?.text]).toEqual([[], 'Pick the chat to send to in the chat list first.'])
   })
@@ -34,10 +34,10 @@ describe('Send commands to a chat', () => {
   it('should choose again the chat a person picked once it is back', async () => {
     const { page } = await board.page()
     page.chat.choose('chat-2')
-    await page.chat.refresh()
+    await page.chat.follow()
     await board.chat('chat-1').checkIn()
     await board.chat('chat-2').checkIn()
-    await page.chat.refresh()
+    await page.chat.follow()
     expect(page.store.state.targetChat).toBe('chat-2')
   })
 
@@ -45,7 +45,7 @@ describe('Send commands to a chat', () => {
     const { page } = await board.page()
     await board.chat('chat-1').checkIn()
     await board.chat('chat-2').checkIn()
-    await page.chat.refresh()
+    await page.chat.follow()
     page.chat.choose('chat-2')
     expect(page.chat.canSend).toBe(true)
   })
@@ -55,14 +55,14 @@ describe('Send commands to a chat', () => {
     await board.chat('chat-1').checkIn()
     await board.chat('chat-2').checkIn(true)
     page.chat.choose('chat-2')
-    await page.chat.refresh()
+    await page.chat.follow()
     expect(page.store.state.targetChat).toBe('chat-2')
   })
 
   it('should let go of a chat that has gone', async () => {
     const { page } = await board.page()
     page.chat.choose('chat-2')
-    await page.chat.refresh()
+    await page.chat.follow()
     expect(page.chat.canSend).toBe(false)
   })
 
@@ -83,7 +83,7 @@ describe('Send commands to a chat', () => {
   it('should name the chat a command went to and the whole command', async () => {
     const { page } = await board.page()
     await board.chat('chat-2', 'repo · fix the board').checkIn()
-    await page.chat.refresh()
+    await page.chat.follow()
     page.chat.choose('chat-2')
     await page.chat.command('/actions-validate stories-story-map session=.sessions/checkout-flow/session.json')
     expect(page.store.state.toasts[0]?.text).toBe('Sent to repo · fix the board: /actions-validate stories-story-map session=.sessions/checkout-flow/session.json')
@@ -111,28 +111,28 @@ describe('Send commands to a chat', () => {
     it('should show a message as taken, not yet shown, once the chat has taken it', async () => {
       const { page, chat } = await sent()
       await chat.checkIn()
-      await page.chat.refresh()
+      await page.chat.follow()
       expect(page.store.state.messages.map(message => message.state)).toEqual(['taken', 'taken'])
     })
 
     it('should say why the chat could not show a message', async () => {
       const { page, chat } = await sent()
       await chat.refuseNext('the chat dropped it: a Stop stands')
-      await page.chat.refresh()
+      await page.chat.follow()
       expect(page.store.state.messages.find(message => message.state === 'failed')?.reason).toBe('the chat dropped it: a Stop stands')
     })
 
     it('should show a message as done once the chat has finished working on it', async () => {
       const { page, chat } = await sent()
       await chat.finishNext()
-      await page.chat.refresh()
+      await page.chat.follow()
       expect(page.store.state.messages.find(message => message.text === '/actions-validate a')?.state).toBe('done')
     })
 
     it('should put a message the chat did not show back in its queue when a person resends it', async () => {
       const { page, chat } = await sent()
       await chat.refuseNext('the chat dropped it')
-      await page.chat.refresh()
+      await page.chat.follow()
       const failed = page.store.state.messages.find(message => message.state === 'failed')!
       await page.chat.resend(failed.message)
       expect(page.store.state.messages.find(message => message.message === failed.message)?.state).toBe('waiting')

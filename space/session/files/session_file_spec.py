@@ -12,8 +12,11 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import PracticeNodes
+from harness.graph.saved_graph import SavedGraph
+from harness.installation.json_file import JsonFile
 from space.session import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.validation.violation_identity import node_within_file
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.kanban.graph_view_examples import STORY_MAP, session_of
 from space.kanban.graph_view_rule_examples import VIOLATING_MAP_TEXT, seed_checkout_flow_with_violating_stories
@@ -123,6 +126,16 @@ with description("a session's file opened in the viewer with its folds, once the
     with it("should find them by the file, never reading every node the graph holds"):
         expect(self.every_node_read).to(equal(0))
 
+    # Card 0bcd3fe6578c: a file of no class was looked for in what the last validate saved as well, a graph of 250 MB
+    # on this repository, over two seconds each time such a file was opened.
+    with context("that holds no class"):
+        with it("should answer no fold without reading what the session's last validate saved"):
+            graph = self.session.session_graph
+            JsonFile(graph.saved_file, compact=True).write(SavedGraph.from_graph(graph.graph).document)
+            (Path(self.session.checkout.root) / "work" / "code" / "constants.py").write_text("LIMIT = 3\n", encoding="utf-8")
+            with patch.object(SavedGraph, "from_file", side_effect=AssertionError("read what the last validate saved")):
+                expect(self.session.file("work/code/constants.py", folds=True).folds).to(equal([]))
+
 
 # Card ff6d88a35590: a session's graph opens by names (card baf9af6cecfc), so a file shown with the rules only the whole
 # working copy finds reads that file into the graph itself, or the view finds nothing of it there.
@@ -194,8 +207,11 @@ with description("a session's file shown with the rules only the whole working c
             (code / f"{name.lower()}.py").write_text(_class_of(name) + "\n", encoding="utf-8")
         with _FilesParsed() as parsed:
             shown = self.session.file("work/code/cart.py", cross_file=True)
-            self.unused_after, self.files_left = _unused(shown), shown.files_left
+            self.unused_after = _unused(shown)
         self.parsed = parsed.names
+        # The Cross-file switch reads every file in the background (the person, 2026-12-16; card 66d34c3befd1).
+        self.session.graph.reads.every_file_read.wait()
+        self.files_left = self.session.file("work/code/cart.py", cross_file=True).files_left
 
     with after.all:
         shutil.rmtree(Path(self.session.checkout.root), ignore_errors=True)
@@ -204,9 +220,69 @@ with description("a session's file shown with the rules only the whole working c
     with it("should find what is broken now that another file uses it no more"):
         expect((self.unused_before, self.unused_after)).to(equal((False, True)))
 
-    with it("should read again the changed file that used it, and no other, before it answers"):
+    with it("should read again the changed file that used it before it answers"):
         expect(self.parsed).to(contain("desk.py"))
-        expect(self.parsed).not_to(contain("lamp.py"))
 
-    with it("should say in one line how many files it did not read"):
-        expect(self.files_left).to(contain("files were not read, so the rules that compare files did not see them."))
+    with it("should read every other file in the background, so none is left once that read ends"):
+        expect(self.files_left).to(equal(""))
+
+
+# Card 6b3c6bef9123: the panel counts a file's violations from the session's graph, which names the file from the
+# session's folder (code/ticket.py), and leaves out those a person accepted; the file viewer reads the file on its own
+# from the project's root (work/code/ticket.py) and the rules that compare files from the session's folder.
+_TICKET = "work/code/ticket.py"
+_TICKET_CODE = "class Ticket:\n    def activate(self) -> int:\n        return 86400\n\n    def close(self) -> int:\n        return 3600\n"
+
+
+def _told(violation) -> tuple:
+    """A violation as both reads agree on it: its rule, the node it is on named without its file, and its message."""
+    return (violation.rule, node_within_file(violation.node_id, violation.location), violation.message)
+
+
+def _seen_by_viewer(session) -> list[tuple]:
+    """Each violation the file viewer shows in the ticket's file, read with its own rules and those that compare files."""
+    return sorted(_told(found.violation) for found in session.file(_TICKET, rules=True, cross_file=True).violations)
+
+
+def _held_by_panel(session) -> list:
+    """Each violation the panel counts in the ticket's file, whichever of the session's folders names it."""
+    ticket = (Path(session.checkout.root) / _TICKET).resolve()
+    folders = (Path(session.work_root), Path(session.checkout.root))
+    return [violation for violation in session.session_graph.violations_held("clean_engineering") if any((folder / violation.location).resolve() == ticket for folder in folders)]
+
+
+with description("a session's file shown with its own rules and those that compare files, in a session working in a folder of its project") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.session = _session_of_code_files()
+        (Path(self.session.checkout.root) / _TICKET).write_text(_TICKET_CODE, encoding="utf-8")
+        self.session.session_graph.current()
+        self.viewer_before = _seen_by_viewer(self.session)
+        self.panel_before = sorted(_told(violation) for violation in _held_by_panel(self.session))
+
+    with after.all:
+        shutil.rmtree(Path(self.session.checkout.root), ignore_errors=True)
+        self.home.close()
+
+    with it("should show the violations the panel counts in it"):
+        expect(self.viewer_before).to(equal(self.panel_before))
+
+    # One accepted as the session's graph names the file (code/ticket.py), one as the file's own read names it from the
+    # project's root (work/code/ticket.py).
+    with context("with a violation a person accepted under each of the session's folders"):
+        with before.all:
+            held = _held_by_panel(self.session)
+            self.accepted = [violation for violation in held if violation.rule == "delete-unused-classes" or violation.node_id.endswith(":activate:Ticket")]
+            for violation in self.accepted:
+                self.session.accepted_violations.accept(violation)
+            self.viewer_after = _seen_by_viewer(self.session)
+            self.panel_after = sorted(_told(violation) for violation in _held_by_panel(self.session))
+
+        with it("should be accepted under both folders"):
+            expect(sorted(violation.location for violation in self.accepted)).to(equal(["code/ticket.py", "work/code/ticket.py"]))
+
+        with it("should leave out of the viewer each violation the panel leaves out"):
+            expect(self.viewer_after).to(equal(self.panel_after))
+
+        with it("should still show the violations nobody accepted"):
+            expect([rule for rule, _node, _message in self.viewer_after]).to(equal(["missing-module-context", "provide-meaningful-context"]))

@@ -1,6 +1,6 @@
 """What one small batch of the rules not yet run costs, run as a catch-up after a restart runs
-them (``GraphReads.run_rules_batch_not_yet_run``), on a real-size project: a copy of this repository's files at HEAD, its graph read
-whole for the spec, then the node rules of 20 Stories nodes not yet run and run, round after round.
+them (``GraphReads.run_rules_batch_not_yet_run``), on a real-size project: a copy of this repository's files at HEAD, its graph opened
+by names with every file opened for the spec (``opened_whole``) and every rule standing as run, then the node rules of 20 Stories nodes not yet run and run, round after round.
 
 On 2026-12-13 every such batch on a copy of the main session's saved graph took 0.42 to 0.51 s, though the rules of its
 20 nodes took about 0.05 s in this process: each batch read the TDD supplement's and the CDD architecture pattern's
@@ -22,11 +22,12 @@ from harness.graph.file_lines import extended_length_form
 from harness.graph.graph import Graph
 from harness.graph.memory_spec_support import copy_of_repository
 from harness.graph.rules_not_run import FEWEST_BATCH_NODES, RulesNotRun
+from harness.graph.spec_support import opened_whole
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-# Fewer nodes than this repository's graph holds by far: a graph holding fewer was not read whole.
+# Fewer nodes than this repository's graph holds by far: a graph holding fewer did not open every file.
 _NODES_OF_THE_REPOSITORY = 50_000
 # The rounds run before those timed: the first orders after a whole read wait for the walk of everything.
 _WARM_ROUNDS = 2
@@ -36,7 +37,7 @@ _BATCH_BUDGET_SECONDS = 0.2
 
 
 class _SmallBatchesOfTheRepository:
-    """A copy of this repository's files at HEAD, its graph read whole, then the node rules of a few Stories
+    """A copy of this repository's files at HEAD, its graph opened with every file, then the node rules of a few Stories
     nodes not yet run and run, a round at a time, each round's time kept."""
 
     def __init__(self) -> None:
@@ -56,9 +57,12 @@ class _SmallBatchesOfTheRepository:
         kept = self._folder / "kept"
         kept.mkdir()
         self.graph.kept_in = kept
-        self.graph.reads.open_saved(self.copy)
-        self.graph.reads.current(True)
+        opened_whole(self.graph, self.copy)
         self.held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
+        # Opened by names, no rule has run on what it read; running them all takes minutes. Every rule stands as run, as
+        # on the saved graph of a server whose catch-up finished, so each round's batch is the 20 nodes it adds alone.
+        for practice in self.graph.practices.opened.values():
+            RulesNotRun(practice.reading.in_graph.root).all_run()
 
     def _run_rounds(self) -> list[float]:
         """The seconds each timed round's batch took, each the node rules of FEWEST_BATCH_NODES Stories nodes."""

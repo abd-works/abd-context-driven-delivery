@@ -1,6 +1,6 @@
 # harness/panes
 
-The panes of the GuidancePage: every CDD UI is a pane under the guidance panel, housed in its own app, and the person chooses which are on, lays them out, and names the parent the others follow (`.context/story-map.md`, (E) Arrange Panes and (E) Drive Child Windows From A Parent). It replaces the window hub of `harness/windows`: a pane is not a window and passes no messages; the Session's version is the one notice the page follows. Views: `space/guidance_panel/.context/guidance-panel-model.md`, PaneTogglesView, PanesView and PaneView.
+The panes of the GuidancePage: every CDD UI is a pane under the guidance panel and a folder of the one master app (`space/guidance_panel/app`), and the person chooses which are on, lays them out, and names the parent the others follow (`.context/story-map.md`, (E) Arrange Panes and (E) Drive Child Windows From A Parent). It replaces the window hub of `harness/windows`: a pane is not a window and passes no messages; the Session's version is the one notice the page follows. Views: `space/guidance_panel/.context/guidance-panel-model.md`, PaneTogglesView, PanesView and PaneView.
 
 - **Purpose:** keep, for a project, which panes are on, their order and widths, which are stacked, which is the parent and which follow it.
 - **Seam (terms):** PaneLayout, Pane.
@@ -8,7 +8,7 @@ The panes of the GuidancePage: every CDD UI is a pane under the guidance panel, 
 
 ## PaneLayout
 
-The panes of one project, in their order from left to right, and the one that is the parent. It is kept in the project's CDD folder, so the page opens as the person left it, and tells the open Session at every change, so every page waiting on the Session's version draws the new layout.
+The panes of one project, in their order from left to right, and the one that is the parent. It is kept for the repository under `~/.cdd`, beside which session each chat has open, and never in the checkout, so the page opens as the person left it whichever session's checkout it shows. It tells the open Session at every change, so every page waiting on the Session's version draws the new layout.
 
 - **Laying Out the Panes.** The PaneLayout holds every pane in order; a pane moved, resized or stacked changes its place in it.
 - **Turning On Their Practice.** Turning a pane on turns on the practice it shows: the Story UI and the Story Explorer turn Stories on; a pane that shows every practice turns none on.
@@ -22,20 +22,22 @@ The panes of one project, in their order from left to right, and the one that is
 	// the kind of the parent pane, empty when none
 ----
 + load(project: Path, session: Session): PaneLayout
-	// an MCP tool, pane-layout.load; a project with no layout yet opens every pane, side by side, in equal shares
+	// a project with no layout yet opens every pane the master app has, side by side, in equal shares
 + sync_all(): PaneLayout
 	// an MCP tool, pane-layout.sync_all
 + changed(): None
 	-> Session.changed
++ show(): PaneLayout
+	// an MCP tool, pane-layout.show: the layout as it is kept
 ---<<tells>>--> Session
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 
 ## Pane
 
-One UI as a pane of the page: its kind, its title, the app that houses it, whether it is on and how, its share of the row, the pane it is stacked on, and whether it is the parent or follows it.
+One UI as a pane of the page: its kind, its title, whether the master app has its UI yet, whether it is on and how, its share of the row, the pane it is stacked on, and whether it is the parent or follows it. The master app (`space/guidance_panel/app`) keeps each UI in a folder named by its pane's kind.
 
-- **Showing the Pane.** A pane is on or off, by hand or by the practices it shows.
+- **Showing the Pane.** A pane is on or off, by hand or by the practices it shows. A pane whose UI is not in the master app yet stays off, and turning it on is refused.
 - **Placing the Pane.** A pane sits before or after another, takes a share of the row, or is stacked on another pane's place.
 - **Keeping Its Nodes Open.** A pane keeps the nodes open and selected in it, so a reloaded pane and the agent see them as the person left them (Increment 3).
 - **Following the Parent.** A pane is the parent, or follows it while synced: the parent puts the node a person selects on the Session, and a synced pane selects and opens the deepest node of its own practice on the Session's selection path.
@@ -46,7 +48,8 @@ One UI as a pane of the page: its kind, its title, the app that houses it, wheth
 + kind: str
 	// kanban, story-ui, file-explorer, content-viewer, knowledge-graph, story-explorer or mockup (the design canvas's screens)
 + title: str
-+ app: str
++ is_in_app: bool
+	// whether the master app has its UI yet
 + practices: list[str]
 	// empty for a pane that shows every practice: the board, the File Explorer, the Content Viewer, the Knowledge Graph app
 
@@ -71,8 +74,8 @@ One UI as a pane of the page: its kind, its title, the app that houses it, wheth
 // Following the Parent
 + is_parent: bool
 + is_synced: bool
-+ make_parent(): Pane
-	// an MCP tool, pane.make_parent; the pane that was the parent becomes a child
++ make_parent(is_parent: bool): Pane
+	// an MCP tool, pane.make_parent; the pane that was the parent becomes a child, and false leaves no parent; a pane turned off is no parent until it is on again
 + sync(is_synced: bool): Pane
 	// an MCP tool, pane.sync
 + filters_to_parent: bool

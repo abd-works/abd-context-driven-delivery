@@ -441,7 +441,6 @@ def _restart_everything(args: argparse.Namespace, installer: Installer, server: 
 def _registered_apps() -> Apps:
     """The one registry of apps, with every app CDD ships registered: each registers when its module is imported."""
     import space.kanban  # noqa: F401  registers the Kanban and Story UI apps
-    import space.session  # noqa: F401  registers the Files app
     import harness.graph.graph_app  # noqa: F401  registers the Graph app
     from harness.apps.app import APPS
 

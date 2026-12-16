@@ -26,6 +26,7 @@ from harness.graph.declared_tools import DeclaredTools
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
 from harness.graph.files_of_edit import FilesOfEdit, edit_whole
+from harness.graph.file_lines import SearchedTexts
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.files_of_change import held_back
 from harness.graph.graph_reads import GraphLetGo
@@ -35,22 +36,26 @@ from harness.graph.practice_drawings import PracticeDrawings
 from harness.graph.removal_places import RemovalPlaces
 from harness.graph.held_still import HeldStill
 from harness.graph.removal_written import RemovalWritten
+from harness.graph.heading_links import HeadingLinks
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
+from harness.graph.links_to_moved import LinksToMoved, LinksToRenumbered
 from harness.graph.links_to_removed import LinksToRemoved
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd
 from harness.graph.node_move import NodeMove
 from harness.graph.node_rename import NodeRename
+from harness.graph.settled_heap import SETTLED_HEAP
+from harness.graph.writes_put_off import WRITES_PUT_OFF
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
-from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
+from harness.graph.node_links import LEADING_LINKS_TO_MOVED, LINK_EDITS, LinkEdit, WrittenLinks
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import CodeFilesInConflict, EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict, NodeLeftAsItWas
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import DataField, SourceFile, data_field, data_of, identity
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
-from harness.process.whole_path import whole_path
+from harness.process.whole_path import whole_path, whole_paths_kept
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
@@ -93,7 +98,20 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
             said = {name: _said(value) for name, value in handed.items()}
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
-            return _with_links_to_removed_taken_out(node, persisted) if edit.__name__ == _REMOVE else persisted()
+            renumbered = _renumbering(node, edit.__name__, handed)
+            # One edit in the change log with the links of markdown documents to each heading it rewords (*HeadingLinks*).
+            # The project's files it searches for links to what it moves or rewords are read from disk once for the whole
+            # edit (*SearchedTexts*): a story's rename searched every markdown file four times, 0.3 s of 0.55 s on this
+            # repository's story map (card c682c9808a5b).
+            # The collector waits while the edit is made (``SettledHeap.paused_while_editing``), and the disk is asked
+            # for each file's whole path once (``whole_paths_kept``): the change log names a file the edit reads or writes
+            # by it at every turn, 900 asks of 0.1 ms each in the rename of the class with the most arrows (card 80a52d31028f).
+            with SETTLED_HEAP.paused_while_editing(), whole_paths_kept(), SearchedTexts(), edit_whole(node.persisted_on), HeadingLinks(node.persisted_on, node._source_root).led_on():
+                if edit.__name__ == _REMOVE:
+                    return _with_links_to_removed_taken_out(node, (lambda: _with_links_led_on(renumbered, persisted)) if renumbered else persisted)
+                if edit.__name__ in _MOVES:
+                    return _with_links_led_on(LinksToMoved(node), persisted)
+                return _with_links_led_on(renumbered, persisted) if renumbered else persisted()
 
     return logged
 
@@ -110,6 +128,42 @@ def _with_links_to_removed_taken_out(node: PersistentNode, removal: Callable[[],
         left = links.taken_out(held)
         answer = removal()
         links.left_checked(left)
+        return answer
+
+
+def _renumbering(node: PersistentNode, edit: str, handed: dict[str, Any]) -> LinksToRenumbered | None:
+    """For edit, a move before another sibling or a removal of node, whose path is its place among its siblings, as a
+    step's ``step-2`` (``path_names_it``), the links reaching the siblings it gives other places (*LinksToRenumbered*);
+    none for any other edit or kind."""
+    if type(node).path_names_it or edit not in (_MOVE_BEFORE, _REMOVE):
+        return None
+    other = handed.get("other")
+    return LinksToRenumbered(node, other if isinstance(other, PersistentNode) else None)
+
+
+def _with_links_led_on(links: LinksToMoved, move: Callable[[], Answer]) -> Answer:
+    """What move, a rename, a move or a removal, answers, once every link that reaches a node whose path it changes, or
+    a node under it, from a node it leaves where it is, is led to its new path, each by its holder's own relink edit
+    (links, *LinksToMoved*). The links and the move are one edit: when the move or a relink fails, every file is put
+    back as it was (*FilesOfEdit*); each is made in its own format first, and every other format writes them in order
+    once the last is made (*WritesPutOff*), since a file holding the node and a link to it names a path no node is
+    at until then. The call is answered with the node moved, not the last holder relinked."""
+    held = links.held
+    graph = links.graph
+    if not held:
+        with graph.changes.appended_here() as appended:
+            answer = move()
+        if appended:
+            links.told(appended[0])
+        return answer
+    with FilesOfEdit(graph).or_taken_back(), graph.changes.appended_here() as appended, WRITES_PUT_OFF.held():
+        answer = move()
+        call = CALLS_BEING_ANSWERED.current
+        edited = call.edited if call is not None else None
+        links.led_on(held, appended[0])
+        if call is not None:
+            # Each relink notes its holder as the node its call edited; the call edited the node moved.
+            call.edited = edited
         return answer
 
 
@@ -130,7 +184,7 @@ def _said(value: Any) -> str:
 
 def _written_in(node: Node, file: str) -> bool:
     """Whether node is written in file: the file it was read from, or another it is written in (``Node.places``)."""
-    return node.source is not None and (node.source.file == file or any(place.file == file for place in node.places.values()))
+    return node.source is not None and node.place_in(file) is not None
 
 # The formats that draw a node: a draw.io file's cells, a board's elements, each drawn again from the graph's model.
 DRAWN_FORMATS = ("drawio", "claude_artifact")
@@ -145,8 +199,17 @@ _HEADING_EDITS = ("move_before", "edit_description", "remove")
 _MOVE_UNDER = "move_under"
 # The edit that calls a node by a new name, which a name another child of its parent has refuses (*NodeRename*).
 _RENAME = "rename"
+# The edits that give a node, and every node under it, another path: each link to one of them is led to its new path
+# (*LinksToMoved*).
+_MOVES = (_RENAME, "move_under", "move_to")
+# The edit that moves a node before a sibling, which gives the siblings between their places new paths when a node's
+# path is its place (*LinksToRenumbered*).
+_MOVE_BEFORE = "move_before"
 # The edit that takes a node and every node under it out, with every link that reaches one of them (*LinksToRemoved*).
 _REMOVE = "remove"
+# The link edit a rename or a move makes on each node linking the node it moved, leading the link to its new path
+# (*LinksToMoved*).
+_RELINK = "relink"
 # The one fact each edit every kind of node has changes, as a format's adapter names the facts it leaves out.
 _FACT_EDITED = {"edit_description": "description", "move_before": "order"}
 # The edit every kind of node writes any of its ``editable_fields`` by.
@@ -159,16 +222,23 @@ class PersistentNodeNotFound(LookupError):
     """A tool named a node of a model by a file and a path the knowledge graph holds no such node at; held_at names the
     path of each node of that kind the graph holds written in the file, so the caller can name the node again, as a
     class of a module's model markdown that code declares is held at the path its code gives it. A file that waits holds
-    other names than the graph does, so one that names a node by those is told so."""
+    other names than the graph does, so one that names a node by those is told so. A node the graph holds at path but
+    written in other files, written_in, is named with them: the graph keeps one file of each format a node is written in,
+    so a class carded in two model documents is held in one of them, and a tool that names it by the other is told which
+    files to name it by (card 001bfc807fd2), where the classes of file alone made the class look unread. because, when
+    the kind knows why file holds no such node, says it in place of those files, as a module's section in a model
+    document, which is prose and no Module (card 171c6d1d8bae)."""
 
-    def __init__(self, file: str, path: str, kind: type, held_at: list[str] | None = None, waits: bool = False) -> None:
+    def __init__(self, file: str, path: str, kind: type, held_at: list[str] | None = None, waits: bool = False, written_in: list[str] | None = None, because: str = "") -> None:
+        elsewhere = f": {because}" if because else f"; the graph holds the {kind.__name__} at {path!r} written in {' and '.join(written_in)}, one file of each format, so name it by one of those" if written_in else ""
         held = f"; the {kind.__name__} nodes written in {file} are at: {', '.join(held_at)}" if held_at else ""
         waiting = f". {file} still waits to be written with an edit, so name a node as that edit left it, not as the file has it" if waits else ""
-        super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it{held}{waiting}")
+        super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it{elsewhere}{held}{waiting}")
         self.file = file
         self.path = path
         self.kind = kind
         self.held_at = list(held_at or [])
+        self.written_in = list(written_in or [])
 
 
 class NodeFileOutsideProject(LookupError):
@@ -252,13 +322,10 @@ class PersistentNode(ModelNode):
     # The fields its kind's edit_field tool writes, each with the type it holds, such as ``{"state": dict}``
     # (``field_edited``, *FieldText*); none for a kind with no such tool.
     editable_fields: Mapping[str, type] = {}
-    # The relations its kind's link, unlink and relink tools edit, each with how its formats write the relation's links
-    # (``linked``, *WrittenLinks*); none for a kind with no such tools.
-    editable_links: Mapping[str, WrittenLinks] = {}
-    # The relations its formats write as links that another tool writes, not its own link tools, each with how its
-    # formats write them, such as an interaction's When→Then pair, which its screen or control sets whole; none for most
-    # kinds. The graph reads them as edges like any other, so a removal takes them out (``link_fields``).
-    links_written_elsewhere: Mapping[str, WrittenLinks] = {}
+    # What its ``load`` raises for a node its tools name by another file than the graph reads it from, such as a Stories
+    # increment read from the thin slice, which its tools name by the story map: a removal leaves such a link to the
+    # removal itself and refuses it only if it is still held (*LinksToRemoved*); every other failure stops the removal.
+    named_elsewhere: tuple[type[Exception], ...] = ()
     # The types of node its kind's ``new_<type>`` tools add under it, each as its practice's schema names it, with the
     # fields an add of one takes beside its name and the type each holds, such as ``{"Region": {"area": str}}``
     # (``added``, *NodeAdd*); none for a kind with no such tools.
@@ -420,21 +487,48 @@ class PersistentNode(ModelNode):
         """The node at read_path read from file, as the knowledge graph of the session the call works in holds it now:
         the graph's own object when the graph holds the one its practice read, else this kind of node standing on the
         plain node a graph loaded from its saved JSON holds (``from_graph_node``). A file outside
-        the folder the graph reads the practice from is refused (*NodeFileOutsideProject*): the graph never reads it."""
+        the folder the graph reads the practice from is refused (*NodeFileOutsideProject*): the graph never reads it. The
+        node is looked for as the graph holds it, so a file changed by hand since is not read over before the edit, which
+        takes the hand edit as it writes and tells the chat when they conflict; only a path the graph holds no node at has
+        the file read again first when it changed on disk, as after a merge renamed the node (card 556ebd3823f5)."""
         session = call.session
         held = session.paths.path_named(file)
         graph = session.session_graph
         key = graph.graph.practices.of(cls.practice_class).key
         cls._refused_before_waiting(held, file, read_path, graph.graph, key)
         graph.current_of(key, [held], call)
-        graph.graph.reads.open_path(key, read_path)
-        with graph.graph.reads.unchanging([key]):
-            return cls._held_at(held, file, read_path, graph.graph)
+        reads = graph.graph.reads
+        try:
+            return cls._held_now(held, file, read_path, graph.graph, key)
+        except PersistentNodeNotFound:
+            if not reads.read_changed_by_hand([held]):
+                raise
+        return cls._held_now(held, file, read_path, graph.graph, key, opening=False)
+
+    @classmethod
+    def _held_now(cls, held: Path, file: str, read_path: str, graph: Graph, key: str, *, opening: bool = True) -> PersistentNode:
+        """The node at read_path read from file, its files opened first (``GraphReads.open_path``) unless opening is
+        false, as when a path not found is looked for again after a read of its changed file, the first look having opened them."""
+        if opening:
+            graph.reads.open_path(key, read_path)
+        with graph.reads.unchanging([key]):
+            return cls._held_at(held, file, read_path, graph)
+
+    @classmethod
+    def held_on(cls, graph: Graph, file: str, read_path: str) -> PersistentNode:
+        """The node at read_path read from file, named from the folder its practice is read from, as graph, a graph no
+        session holds, holds it now: for an edit made there on the nodes of one graph, as a removal takes out the links
+        to its node (*LinksToRemoved*). A node tool loads its node through the session's graph (``load``)."""
+        practice = graph.practices.of(cls.practice_class)
+        held = whole_path(Path(practice.reading.in_graph.source_root) / file)
+        with graph.reads.unchanging([practice.key]):
+            return cls._held_at(held, file, read_path, graph)
 
     @classmethod
     def _refused_before_waiting(cls, held: Path, file: str, read_path: str, graph: Graph, key: str) -> None:
         """Refuse read_path at once (*PersistentNodeNotFound*) when the graph as it holds it now, taken without its
-        reads, holds no node of this kind there in held but holds others in it, and holds what a read would find
+        reads, holds no node of this kind there in held but holds others in it, or holds the node there written in
+        other files, and holds what a read would find
         (``GraphReads.holds_path_as_read``): a refusal writes nothing, and the reads another call holds kept one waiting
         over a minute (issue 241). The node is looked for first, and the files are compared only when it is not there,
         so an edit that finds its node pays for no comparison. Whatever this look cannot be sure of, the load decides
@@ -447,7 +541,7 @@ class PersistentNode(ModelNode):
         try:
             cls._held_at(held, file, read_path, graph)
         except PersistentNodeNotFound as refused:
-            if refused.held_at and graph.reads.holds_path_as_read(key, held, read_path) and graph.paths.revision == revision:
+            if (refused.held_at or refused.written_in) and graph.reads.holds_path_as_read(key, held, read_path) and graph.paths.revision == revision:
                 raise
 
     @classmethod
@@ -460,11 +554,20 @@ class PersistentNode(ModelNode):
         if not held.is_relative_to(project):
             raise NodeFileOutsideProject(held, project)
         read_from = Path(os.path.relpath(held, project)).as_posix()
-        found = next((node for node in in_graph.nodes_at_path(read_path) if cls.loads_type(node.type) and _written_in(node, read_from)), None)
+        at_path = [node for node in in_graph.nodes_at_path(read_path) if cls.loads_type(node.type)]
+        found = next((node for node in at_path if _written_in(node, read_from)), None)
         if found is None:
             held_at = sorted({node.path for node in in_graph.nodes() if cls.loads_type(node.type) and _written_in(node, read_from)})
-            raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held))
+            written_in = list(dict.fromkeys(place.file for node in at_path for _, place in node.all_places if place.file))
+            because = cls.not_found_because(read_from, read_path, in_graph)
+            raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held), written_in=written_in, because=because)
         return cls._standing_on_held(found, read_from)
+
+    @classmethod
+    def not_found_because(cls, file: str, read_path: str, in_graph: Any) -> str:
+        """Why file, by its path from the project, holds no node of this kind at read_path, when the kind knows it, such
+        as a module named by its section in a model document; empty when it does not."""
+        return ""
 
     @classmethod
     def _standing_on_held(cls, found: Node, read_from: str) -> PersistentNode:
@@ -681,8 +784,7 @@ class PersistentNode(ModelNode):
         draws again; a move under another parent is drawn again in each drawing, and code writes none until its kind
         says how; a markdown file besides its own writes a move, a description or a removal on its card's heading
         lines; a rename is written where each format writes the name; a field its kind declares (``editable_fields``) and
-        a link of a relation it declares (``editable_links``) are
-        rendered through each format's adapter (``_renders_in``). A kind that renders an edit, or whose code holds
+        a link of a relation its schema's ``written:`` blocks declare (``link_fields``) are rendered through each format's adapter (``_renders_in``). A kind that renders an edit, or whose code holds
         its own lines, says so in its own ``writes_edit_in`` (``_renders_in``)."""
         drawn, code = format in DRAWN_FORMATS, Format(format).is_code
         if (edit == _FIELD_EDIT and self.editable_fields) or (edit in LINK_EDITS and self.link_fields):
@@ -766,13 +868,27 @@ class PersistentNode(ModelNode):
 
     @property
     def link_fields(self) -> Mapping[str, WrittenLinks]:
-        """Every relation its formats write as links, each with how they write it: those its link tools edit
-        (``editable_links``) and those another tool writes (``links_written_elsewhere``). A link edit of any of them is
-        written on its own lines, as the graph's edges to a removed node are taken out (*LinksToRemoved*)."""
-        return {**self.editable_links, **self.links_written_elsewhere}
+        """Every relation its formats write as links, each with how they write it, as the ``written:`` block of its
+        type's schema, or of a type its ``is:`` chain reaches, says, whichever tool puts them in, such as an
+        interaction's When→Then pair, which its screen or control sets whole. A link edit of any of them is written on
+        its own lines, as the graph's edges to a removed node are taken out (*LinksToRemoved*)."""
+        return self.links_written_by(self._graph_node.type)
+
+    @property
+    def linked_relations(self) -> Mapping[str, WrittenLinks]:
+        """The relations of ``link_fields`` its own ``link`` and ``relink`` tools put links of in: all but those whose
+        links another tool puts in (``WrittenLinks.put_in_by``), such as an interaction's When→Then pair."""
+        return {relation: links for relation, links in self.link_fields.items() if not links.put_in_by}
+
+    def links_written_by(self, node_type: str) -> dict[str, WrittenLinks]:
+        """Each relation a node of node_type, of this node's practice, writes as links, as the ``written:`` block of its
+        type, or of a type its ``is:`` chain reaches, says (``PracticeReading.links_written_by``), with that writer, such
+        as the screens a transition the map adds joins; none for a node no practice of the graph holds."""
+        node = self._graph_node
+        return node.practice.reading.links_written_by(node, node_type) if node.practice is not None else {}
 
     def linked(self, relation: str, target: str) -> PersistentNode:
-        """Link this node by relation, one its kind's formats write as links (``editable_links``), to the node target
+        """Link this node by relation, one its kind's formats write as links (``link_fields``), to the node target
         names, by its path or a markdown link to it, after those the relation links, on its own lines and on the
         knowledge graph (``_link_edited``); answer the node. A node linked already is linked once. A practice's node
         class declares the tool, ``link``, and names the relations its formats write."""
@@ -870,6 +986,17 @@ class PersistentNode(ModelNode):
         lines = written.span_lines_read(self.persisted_on.file_texts, place)
         return written.span_read(lines.text, self._formats_writing(format).adapter_class(format)) if lines is not None else None
 
+    def writes_link_to(self, relation: str, path: str) -> bool:
+        """Whether its own lines write a link of relation to the node at path now, as its format's adapter reads them
+        (``read_in``): a link the knowledge graph joins from the words its file writes (*JoinedLinks*) leads, on the
+        graph, to the new path of a node renamed or moved, while the file still names the old one until its holder
+        writes it again (*LinksToMoved*)."""
+        read = self.read_in(self.lines_format)
+        if read is None:
+            return False
+        links = self.link_fields[relation]
+        return any(links.path_of(self, link) == path for link in links.written_in(read))
+
     def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines | None:
         """This node's own span in its format's file, at place, else the lines it is read from, as this format's kind
         of node spans it; none for a kind no format renders one node of."""
@@ -923,7 +1050,7 @@ class PersistentNode(ModelNode):
     def _own_place(self) -> Location | None:
         """Its place in the file its tools named it by, when that is not the file it was read from."""
         node = self._graph_node
-        return None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
+        return None if self.change_file == node.source.file else node.place_in(self.change_file)
 
     def described(self, description: str) -> PersistentNode:
         """Write description as the paragraphs just under this node's heading, every other line as it was
@@ -1009,7 +1136,7 @@ class PersistentNode(ModelNode):
         otherwise, such as a class written in a block inside its root's card, or at no line of the file, refuses edit
         (*OwnLinesNotWritten*): a node at no line would edit the file's last line."""
         node = self._graph_node
-        place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
+        place = None if self.change_file == node.source.file else node.place_in(self.change_file)
         if self.lines_format != "markdown" or (place is None and self.change_file != node.source.file):
             raise OwnLinesNotWritten(self, edit)
         if not self._has_lines(place):
@@ -1072,7 +1199,7 @@ class PersistentNode(ModelNode):
         self.references_renamed(format, old, new)
         return written
 
-    def _place_renamed(self, format: str, change: NodeChange) -> bool:
+    def _place_renamed(self, format: str, change: NodeChange, at: Location | None = None) -> bool:
         """Write the rename at the node's place in format, a format it is written in besides its own file's, such as the
         card a model document gives a class its code declares, as that format's node class writes its own lines;
         whether that class could write it there. A node with no place in format has nothing to write there
@@ -1080,7 +1207,7 @@ class PersistentNode(ModelNode):
         there, refuses the rename (*OwnLinesNotWritten*), which ``write_in`` tells as the format's failure, so each
         cause is told by its own refusal."""
         node = self._graph_node
-        place = node.places.get(format)
+        place = at or node.places.get(format)
         if place is None:
             return self._nothing_to_write_in(format)
         kind = type(self).kind_written_by(self._formats_writing(format).adapter_class(format))
@@ -1147,7 +1274,7 @@ class PersistentNode(ModelNode):
         elif not node.lines_written_in(format, change):
             raise OwnLinesNotWritten(node, change.operation)
         root = Path(left.practice.reading.in_graph.source_root)
-        graph.reads.refresh([str(root / each) for each in dict.fromkeys((file, change.file, *node.renamed_files_taken()))], apart=False, checks=False)
+        graph.reads.refresh([str(root / each) for each in dict.fromkeys((file, change.file, *node.renamed_files_taken()))], checks=False)
         return [file]
 
     @classmethod
@@ -1167,7 +1294,7 @@ class PersistentNode(ModelNode):
         root, path = Path(graph.practices.named(change.practice).reading.in_graph.source_root), change.node_path
         if not (root / file).is_file() and (left := graph.left_in(change, Format.from_extension(Path(file).suffix).name)) is not None:
             file, path = left.source_file, left.path
-        graph.reads.refresh([str(root / file)], apart=False, checks=False)
+        graph.reads.refresh([str(root / file)], checks=False)
         practice = graph.practices.named(change.practice)
         in_graph = practice.reading.in_graph
         found = next((node for node in in_graph.nodes_at_path(path) if cls.loads_type(node.type) and node.source_file == file), None)
@@ -1187,7 +1314,7 @@ class PersistentNode(ModelNode):
         format removes a node (``removed``); whether it was written. A card that no longer holds the node holds the
         removal already, so it counts as written there."""
         root = Path(graph.practices.named(change.practice).reading.in_graph.source_root)
-        graph.reads.refresh([str(root / card)], apart=False, checks=False)
+        graph.reads.refresh([str(root / card)], checks=False)
         try:
             node = cls.load(card, change.node_path, call=call)
         except PersistentNodeNotFound:
@@ -1330,13 +1457,13 @@ class PersistentNode(ModelNode):
         place = self._graph_node.places.get(format)
         return place if place is not None and place.file != self.change_file else None
 
-    def _card_written(self, change: NodeChange) -> bool:
+    def _card_written(self, change: NodeChange, at: Location | None = None) -> bool:
         """Write change, a move, a description or a removal, at the node's heading in the markdown file it is written in besides
         the file its tools named, such as the card of a class code declares, found by its path there, as its own
         format writes it (*HeadingNodeLines*); whether it was written, or there is nothing to write
         (``_nothing_to_write_in``)."""
         node = self._graph_node
-        place = self._other_place_in("markdown")
+        place = at or self._other_place_in("markdown")
         if place is None:
             return self._nothing_to_write_in("markdown")
         lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
@@ -1410,7 +1537,7 @@ class PersistentNode(ModelNode):
         """Its lines in the file its tools named it by: its place there, when that is not the file it was read from. A
         node at no line there refuses edit (*OwnLinesNotWritten*), since no line of the file is its own."""
         node = self._graph_node
-        place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
+        place = None if self.change_file == node.source.file else node.place_in(self.change_file)
         return self.plain_lines_edited(node, place, edit)
 
     def _has_lines(self, place: Location | None) -> bool:
@@ -1455,8 +1582,7 @@ class PersistentNode(ModelNode):
     def _other_files_written(self) -> list[Path]:
         """Each other file the graph places this node in (``Node.places``), as a path on disk."""
         node = self._graph_node
-        places = node.places.values() if node.other_places else ()
-        return [self._source_root / place.file for place in places if place.file != self.change_file]
+        return [self._source_root / place.file for place in node.other_places if place.file != self.change_file]
 
     def _formats_writing(self, format: str) -> Any:
         """The practice's formats as the fidelity writing this node in format draws them (``fidelities_writing_in``),
@@ -1527,11 +1653,20 @@ class PersistentNode(ModelNode):
                 # A node of a model shown keeps the path it was shown at through its rename or move, which the change gives.
                 path = edited.change_path
                 edited._path_answered = logged.path_after(path) or path if path == logged.node_path else path
-                self._written_before_the_answer(logged, call)
+                WRITES_PUT_OFF.made(lambda: self._written_before_the_answer(logged, call))
                 WRITES_AFTER_ANSWER.of(log).add(lambda: self._drawn_unchanging(logged, call))
-            else:
+            elif replaying:
                 self._written_in_other_formats(logged)
+            else:
+                WRITES_PUT_OFF.made(lambda: self._written_in_other_formats_unchanging(logged))
             return answer
+
+    def _written_in_other_formats_unchanging(self, change: NodeChange) -> None:
+        """Write change in each other format (``_written_in_other_formats``) while no other edit is made and no read of
+        files changes the graph, as ``persist`` writes it: a write put off until a rename's relinks are made
+        (*WritesPutOff*) is made after persist has let go of both."""
+        with self.persisted_on.reads.unchanging([self.practice_key]), self.persisted_on.changes.making():
+            self._written_in_other_formats(change)
 
     # The node of the graph its add took in (``_taken_in``); none until it adds one.
     _added: Node | None = None
@@ -1680,7 +1815,46 @@ class PersistentNode(ModelNode):
             for format in self._other_formats(drawings):
                 self.write_in(format, change)
             if not drawings:
+                self._written_on_other_cards(change)
                 self._finished_once_written(change)
+
+    def _written_on_other_cards(self, change: NodeChange) -> None:
+        """Write change at each place of the node that no format's write writes: a second file of a format it is
+        written in (``Node.all_places``), such as a class carded in two model documents of its module, and its place in
+        the format of the file its tools named it by when that file is its second one, so every card of a class takes
+        each edit of it, whichever card or file the edit named it by. Drawings and code are left to their own writes. A
+        card that cannot take the edit is told as a failed write of that file, as any format's is. A format's write
+        (``write_in``) writes its place in ``Node.places``, so that file is passed over, found by its name: a *Location*
+        is equal only to itself, and a card written twice refused the second rename, as the old name was gone (card
+        c68ec89b405d)."""
+        node = self._graph_node
+        if node.source is None:
+            return
+        held = node.places
+        for format, place in node.all_places:
+            if format in DRAWN_FORMATS or format not in self.persisted_on.active_formats or Format(format).is_code or place.file == self.change_file:
+                continue
+            if format != self.lines_format and format in held and held[format].file == place.file:
+                continue
+            try:
+                written = self._written_at_card(format, place, change)
+            except (OwnLinesNotWritten, NodeLeftAsItWas, OSError) as refused:
+                self._told_failed(FailedWrite(change, format, place.file, str(refused)), self.persisted_on.changes)
+                continue
+            if not written:
+                self._told_failed(FailedWrite(change, format, place.file, f"the card of {self.name} in {place.file} did not take the {change.operation}; make it there by hand"), self.persisted_on.changes)
+
+    def _written_at_card(self, format: str, place: Location, change: NodeChange) -> bool:
+        """Write change at place, a place of the node in format that no format's write writes (``_written_on_other_cards``),
+        the way format writes it (``writes_edit_in``); whether it was written."""
+        way = self.writes_edit_in(format, change.operation)
+        if way in (EditWrite.RENDERED, EditWrite.RENDERED_ONCE_TAKEN):
+            return self._span_rendered(format, place, change.operation, {**self._arguments_of(change), "named_before": change.named_before}, logged=True)
+        if way is EditWrite.CARD:
+            return self._card_written(change, place)
+        if way is EditWrite.RENAMED:
+            return self._place_renamed(format, change, place)
+        return True
 
     def written_behind_in(self, format: str, change: NodeChange) -> None:
         """Write change in format, a format other than the node's own that ``graph.synch`` found behind on it
@@ -1833,7 +2007,13 @@ class PersistentNode(ModelNode):
             self.persisted_on.changes.wrote(each, position)
 
     def replay(self, change: NodeChange) -> Any:
-        """Make change again on this node from the log, without appending it again."""
+        """Make change again on this node from the log, without appending it again. A relink the log keeps was checked as
+        it was made, and every one that leads a link another tool of the node puts in, as an interaction's screen sets
+        its When→Then pair, was made leading the links to a node renamed or moved (*LinksToMoved*), so it is replayed as
+        that edit made it (``LEADING_LINKS_TO_MOVED``), not refused as a relink of a link the node does not edit."""
+        if change.operation == _RELINK:
+            with LEADING_LINKS_TO_MOVED.editing():
+                return self.persist(change, self._made_again_by(change), replaying=True)
         return self.persist(change, self._made_again_by(change), replaying=True)
 
     def _made_again_by(self, change: NodeChange) -> Callable[[], Any]:
@@ -1927,7 +2107,7 @@ class PersistentNode(ModelNode):
         graph = self.persisted_on
         if call is None or graph.replaying_log:
             return None
-        graph.reads.refresh([str(refused.path)], apart=False, checks=False)
+        graph.reads.refresh([str(refused.path)], checks=False)
         try:
             node = graph.node_changed_by(change, call)
         except LookupError:

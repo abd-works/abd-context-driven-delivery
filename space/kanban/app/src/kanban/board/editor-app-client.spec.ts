@@ -13,7 +13,6 @@ const BOARD_PROJECT = 'C:/dev/shop'
 const SERVER = { folder: 'space/kanban/app', command: ['node', '--import', 'tsx', 'packages/session-board/serve.ts'] }
 // The Story UI editor as BoardFidelity.editor sends it for the Stories story-map row.
 const STORY_UI: AppData = { label: 'Story UI', status: 'running', port: 8778, url: 'http://127.0.0.1:8778/story-map', server: SERVER }
-const FILES: AppData = { label: 'Files', status: 'running', port: 9783, url: 'http://127.0.0.1:9783/', server: SERVER }
 const GRAPH: AppData = { label: 'Graph', status: 'running', port: 5173, url: 'http://127.0.0.1:5173/', server: SERVER }
 
 // What Python's app.open answers for an app, as the generated client posts it.
@@ -84,46 +83,37 @@ describe('Filter Knowledge Graph To Ticket Scope', () => {
   })
 })
 
-// The board shows no file itself: every link to a ticket's files opens the Files app (proposal 24).
-describe('Open Files App On Ticket Files', () => {
-  const TICKET = { name: 'checkout-flow', session: { session_file: '.sessions/checkout-flow/session.json' }, workingChat: { id: 'chat-7' } }
+// The board shows no file itself: every link to a ticket's files opens the guidance page on its session (proposal 24).
+describe("Open A Ticket's Files In The Guidance Page", () => {
+  const TICKET = { name: 'checkout-flow', workingChat: { id: 'chat-7' } }
+  const PANES = 'file-explorer,content-viewer'
   const query = (windows: string[]) => Object.fromEntries(new URL(windows[0]!).searchParams)
 
-  describe("with a fidelity's files asked for", () => {
-    it("should open the Files app on those fidelities of the ticket, in the board's project, for its chat", async () => {
-      const { posted, windows } = await opened(FILES, 'running', client => client.openFilesOn(TICKET, { fidelities: ['stories-story-map', 'ddd-bounded-context'] }))
-      expect([posted, query(windows)]).toEqual([
-        ['/app/Files/open'],
-        { project: BOARD_PROJECT, chat: 'chat-7', files: 'checkout-flow', fidelity: 'stories-story-map,ddd-bounded-context', session: '.sessions/checkout-flow/session.json' },
-      ])
+  describe("with the ticket's files asked for", () => {
+    it("should open the page on the ticket's session with both file panes on, in the board's project, for its chat", async () => {
+      const { posted, windows } = await opened(GRAPH, 'running', client => client.openFilesOn(TICKET))
+      expect([posted, query(windows)]).toEqual([['/app/Graph/open'], { project: BOARD_PROJECT, chat: 'chat-7', session: 'checkout-flow', panes: PANES }])
     })
   })
 
   describe("with a violation's place asked for", () => {
     it('should open its file at its line', async () => {
-      const { windows } = await opened(FILES, 'running', client => client.openFilesOn(TICKET, { fidelities: ['stories-story-map'], file: 'src/order.py', line: 42 }))
+      const { windows } = await opened(GRAPH, 'running', client => client.openFilesOn(TICKET, { file: 'src/order.py', line: 42 }))
       expect([query(windows).file, query(windows).line]).toEqual(['src/order.py', '42'])
     })
   })
 
-  describe('with the folder the session works in asked for', () => {
-    it('should name that folder, not the session folder', async () => {
-      const { windows } = await opened(FILES, 'running', client => client.openFilesOn(TICKET, { folder: 'workpath' }))
-      expect([query(windows)['workpath-folder'], query(windows)['session-folder']]).toEqual(['checkout-flow', undefined])
+  describe('with the handoff in the session folder asked for', () => {
+    it("should open the handoff on the ticket's session", async () => {
+      const { windows } = await opened(GRAPH, 'running', client => client.openFilesOn(TICKET, { file: '.sessions/checkout-flow/handoff.md' }))
+      expect([query(windows).session, query(windows).file, query(windows).line]).toEqual(['checkout-flow', '.sessions/checkout-flow/handoff.md', undefined])
     })
   })
 
-  describe('with the session folder and its handoff asked for', () => {
-    it('should name the session folder and the handoff', async () => {
-      const { windows } = await opened(FILES, 'running', client => client.openFilesOn(TICKET, { folder: 'session', file: '.sessions/checkout-flow/handoff.md' }))
-      expect([query(windows)['session-folder'], query(windows).file, query(windows).line]).toEqual(['checkout-flow', '.sessions/checkout-flow/handoff.md', undefined])
-    })
-  })
-
-  describe('with the Files app not running', () => {
+  describe('with the Graph app not running', () => {
     it("should open nothing and say to open it from the chat bar's status row", async () => {
-      const { windows, toasts } = await opened(FILES, 'not running', client => client.openFilesOn(TICKET, { folder: 'session' }))
-      expect([windows, toasts]).toEqual([[], ["The Files app is not running: open it from the chat bar's status row, which starts it for that chat."]])
+      const { windows, toasts } = await opened(GRAPH, 'not running', client => client.openFilesOn(TICKET))
+      expect([windows, toasts]).toEqual([[], ["The Graph app is not running: open it from the chat bar's status row, which starts it for that chat."]])
     })
   })
 })

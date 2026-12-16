@@ -3,10 +3,11 @@ in and none a scan never enters, so the map search and the story-file search fin
 
 from pathlib import Path
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.stories.model.story_map_files import StoryMapFiles
+from cdd_guidance.practices.stories.model import story_map_files
+from cdd_guidance.practices.stories.model.story_map_files import ScenariosTemplateWithoutSettings, StoryMapFiles, scenarios_front_matter
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = "# Story Map\n"
@@ -17,6 +18,15 @@ def _write(root: Path, relative: str, text: str) -> None:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+
+
+def _refusal() -> str:
+    """What scenarios_front_matter refuses with, as its failure says it; empty when it answers."""
+    try:
+        scenarios_front_matter()
+    except ScenariosTemplateWithoutSettings as refused:
+        return str(refused)
+    return ""
 
 
 def _named(root: Path, paths: list) -> list:
@@ -161,3 +171,29 @@ with description("the story files of a project's .context"):
         with it("should not reach the story_tests beside it"):
             _write(self.root, "shop/notes.md", _MAP)
             expect(StoryMapFiles(self.root / "shop").scenario_files_below()).to(equal([]))
+
+
+with description("the settings a story's first scenarios file opens with"):
+    with before.each:
+        self.folder = SPEC_FOLDERS.temporary()
+        self.template = Path(self.folder.name) / "templates" / "md" / "scenarios.md"
+        self.shipped = story_map_files._SCENARIOS_TEMPLATE
+        story_map_files._SCENARIOS_TEMPLATE = self.template
+
+    with after.each:
+        story_map_files._SCENARIOS_TEMPLATE = self.shipped
+        self.folder.cleanup()
+
+    with context("with the scenarios template"):
+        with it("should open with the template's settings between their --- lines"):
+            _write(self.template.parent, self.template.name, "---\nfidelity: scenarios\n---\n# Story\n")
+            expect(scenarios_front_matter()).to(equal("---\nfidelity: scenarios\n---"))
+
+    with context("with the scenarios template not there"):
+        with it("should refuse, naming the template's path"):
+            expect(_refusal()).to(contain(str(self.template)))
+
+    with context("with a scenarios template that opens with no settings"):
+        with it("should refuse, naming the template's path"):
+            _write(self.template.parent, self.template.name, "# Story\n")
+            expect(_refusal()).to(contain(str(self.template)))

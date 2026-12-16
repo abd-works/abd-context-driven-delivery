@@ -118,6 +118,11 @@ def _status(page) -> str:
     return page.locator(".status-rail").inner_text().strip()
 
 
+def _settled(page) -> None:
+    """Wait until the page has taken the answer of its last edit, its status saying how the edit stands, not saving."""
+    page.wait_for_function("() => !document.querySelector('.status-rail').innerText.includes('saving')", timeout=SHOWN_MILLISECONDS)
+
+
 def _story_card(page, name: str):
     return page.locator(".story-card-header").filter(has_text=name).first
 
@@ -216,6 +221,8 @@ with description("Story: Switch Format On And Synch It") as self:
                 with _answered(self.page, "activate-format") as self.synching:
                     _badge(self.page, "markdown").click()
                 self.page.locator(f'.format-badge.failed[title*="{STORY}"]').wait_for(timeout=SHOWN_MILLISECONDS)
+                # The tooltip named the story already before the click, so wait for the page to take the synch's answer.
+                _settled(self.page)
 
             with it("Then the markdown badge is still red and shows 1"):
                 expect(_badge_shown(self.page, "markdown")).to(equal(("failed", "1")))

@@ -2,11 +2,12 @@
 package beside its tests (card e8ba6f4fecb3)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
+
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from cdd_guidance.practices.source_code import ClassReference, ImportRoots
 
@@ -16,7 +17,7 @@ _SOURCE = {"src/shop/ledger.py": "class Ledger: ...\n", "src/shop/desk.py": _IMP
 
 with description("the folder an import is read from"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made(prefix="spec-"))
 
     with after.each:
         shutil.rmtree(self.root, ignore_errors=True)

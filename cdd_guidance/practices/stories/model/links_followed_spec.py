@@ -16,7 +16,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from harness.agent_tools.tool_call import ToolCall  # noqa: E402
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest  # noqa: E402
 from harness.graph.graph_reads import GraphReads  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
@@ -89,7 +89,10 @@ class LinkedProject:
         target.write_text(text, encoding="utf-8")
 
     def call(self, tool: str, **arguments):
-        return self.server.invoke(tool, arguments)
+        """tool called with arguments while it is answered, as the cdd server answers every call (``McpHost``)."""
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool))
+        with CALLS_BEING_ANSWERED.answering(call):
+            return self.server.answer(tool, call)
 
     @property
     def links(self) -> list[str]:
@@ -241,7 +244,7 @@ with description("a link from a UX map to a story map's node") as self:
             self.project.session_graph.graph.reads.open_path("stories", STORY)
             self.refreshed = []
             refresh = GraphReads.refresh
-            GraphReads.refresh = lambda reads, paths, apart, checks=True: (self.refreshed.append(paths), refresh(reads, paths, apart, checks))[1]
+            GraphReads.refresh = lambda reads, paths, checks=True: (self.refreshed.append(paths), refresh(reads, paths, checks))[1]
             try:
                 self.project.call("story.rename", file=MAP_FILE, read_path=STORY, name="List Books")
             finally:
@@ -255,7 +258,38 @@ with description("a link from a UX map to a story map's node") as self:
             expect(self.project.ux_facts("Screen")[0]["shows"][0]).to(equal(f"[List Books](#{self.renamed})"))
 
         with it("should have the graph's interaction name its steps at their new paths"):
-            expect(self.project.ux_facts("Interaction")[0]["step_pair"]["when"]).to(equal(f"[List Books › List every book › the **Customer** opens the book list](#{self.renamed}/list-every-book/step-2)"))
+            expect(self.project.ux_facts("Interaction")[0]["pair"]["when"]).to(equal(f"[List Books › List every book › the **Customer** opens the book list](#{self.renamed}/list-every-book/step-2)"))
+
+    # Issue #256: a story rename saved the story map, then read each file linking a node it moved through the text the
+    # graph kept of it, and a file changed outside since the graph read it, whose text the graph had never kept, refused
+    # the read as a hand edit of the whole file: the rename was told to wait in the change log though the story map
+    # already held it.
+    with description("that a Stories tool renames the story it names, once the UX map was changed outside since the graph read it"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("story-map.show", file=MAP_FILE)
+            graph = self.project.session_graph.graph
+            graph.reads.refresh([str(self.project.root / UX_FILE)], checks=False)
+            ux = self.project.root / UX_FILE
+            ux.write_text(ux.read_text(encoding="utf-8").replace('"name": "Shelf"', '"name": "Shelves"'), encoding="utf-8")
+            # The server holds none of the text the graph read the UX map from, as a server holds none of a file whose
+            # nodes it took from the graph's saved file, which is how the scenarios file of the issue stood.
+            graph.files_waiting._read.clear()
+            try:
+                self.project.call("story.rename", file=MAP_FILE, read_path=STORY, name="List Books")
+                self.failure = ""
+            except Exception as failed:  # noqa: BLE001 - the spec names whatever the rename raised
+                self.failure = f"{type(failed).__name__}: {failed}"
+            self.renamed = "sell-books/browse-books/list-books"
+
+        with it("should rename the story without telling a hand edit"):
+            expect(self.failure).to(equal(""))
+
+        with it("should name the story's new path in the UX map"):
+            expect(self.project.links[0]).to(equal(self.renamed))
+
+        with it("should keep what was changed in the UX map outside the graph"):
+            expect([screen["name"] for screen in json.loads((self.project.root / UX_FILE).read_text(encoding="utf-8"))["screens"]]).to(equal(["Book list", "Shelves"]))
 
     # Theme 5: a Then added under a When, or taken off it, changed which Thens the When has, and no Stories tool paired
     # the interaction again, so every later pair set and render met a pair that left out a Then.
@@ -291,7 +325,16 @@ with description("a link from a UX map to a story map's node") as self:
 
         with it("should leave the graph's interaction linked to no step"):
             interaction = self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")[0]
-            expect([edge.kind for edge in interaction.practice.reading.in_graph.edge_index.leaving(interaction) if edge.kind in ("whenStep", "thenSteps")]).to(equal([]))
+            expect([edge.kind for edge in interaction.practice.reading.in_graph.edge_index.leaving(interaction) if edge.kind in ("when", "thens")]).to(equal([]))
+
+    with description("that a Stories tool removes the Given before the When and Then it pairs"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("story-map.show", file=SCENARIOS_FILE)
+            self.project.call("step.remove", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-1")
+
+        with it("should pair the When and the Then at the places they moved up to"):
+            expect(self.project.pair).to(equal({"when": f"{SCENARIO}/step-1", "thens": [f"{SCENARIO}/step-2"]}))
 
     with after.all:
         made = getattr(self, "made_describe", None)

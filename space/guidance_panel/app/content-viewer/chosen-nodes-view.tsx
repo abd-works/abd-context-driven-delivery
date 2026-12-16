@@ -1,0 +1,182 @@
+import type { Monaco } from '@monaco-editor/react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+
+import type { NodeSourceData } from '@cdd/harness/graph/graph'
+import type { SessionFileData } from '@cdd/space/session/session'
+
+import { FileCommentsActions, type CommentLines } from '../shared/files/file-comments-actions'
+import type { PressedNode } from '../shared/files/chosen-nodes'
+import type { FilesPage } from '../shared/files/files-page'
+import type { ChosenNode } from '../shared/files/files-state'
+import { partKeyOf } from '../shared/files/open-files'
+import { calloutsOf, isStoryTest, monacoLanguageOf, wholePartOf } from '../shared/files/source-of-file'
+import { useFilesState } from '../shared/files/use-files-state'
+import { ruleHits, selectionForRule } from '../shared/graph/graph-selection'
+import { SourceRulesView, SourceView, type SourceEditorInstance } from '../shared/source/SourceView'
+import type { SourceCallout } from '../shared/source/source-callouts'
+import type { RenderedForm } from './file-rendering'
+import { WrapToggleView, useWrap } from './file-source-view'
+import { RenderedPageView, RenderedToggleView } from './file-view'
+import { CommentToolbarView, OpenFilesBarView, wrapFailed } from './open-files-bars'
+import { useSourceComments } from './source-comments'
+
+// The nodes chosen, one part each in the order they were chosen: the node's file, its rules, and its own lines.
+export function ChosenNodesView({ page }: { page: FilesPage }) {
+  const { nodes } = useFilesState(page)
+  const files = new Map(nodes.flatMap(({ file }) => (file ? [[file.path, file]] : [])))
+  const isSeveral = nodes.length > 1
+  return (
+    <section className="open-file" aria-label="Chosen nodes">
+      <CommentToolbarView page={page} comments={[...files.values()].flatMap(file => file.comments)} />
+      {isSeveral ? <OpenFilesBarView page={page} /> : null}
+      {nodes.map(node => (
+        <NodePartView key={partKeyOf(node)} page={page} node={node} isOneOfSeveral={isSeveral} />
+      ))}
+    </section>
+  )
+}
+
+function NodePartView({ page, node, isOneOfSeveral }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean }) {
+  const isCollapsed = isOneOfSeveral && page.openFiles.isCollapsed(partKeyOf(node))
+  return (
+    <section className="chosen-node-part" aria-label={node.name} data-node-id={node.nodeId}>
+      <NodeHeadView page={page} node={node} isOneOfSeveral={isOneOfSeveral} isCollapsed={isCollapsed} />
+      {isCollapsed ? null : <NodeBodyView page={page} node={node} />}
+    </section>
+  )
+}
+
+const NO_FORM = ''
+
+// The form a node's lines render in, as its file does. Any run of a markdown file's lines is a page of its own; part of an
+// HTML, SVG or JSON file is none, so a node of one renders only when it covers the file.
+function formOf(source: NodeSourceData, file: SessionFileData | null): RenderedForm | '' {
+  const form = (file?.rendered_form ?? NO_FORM) as RenderedForm | ''
+  return form === 'markdown' || source.text?.trim() === file?.text.trim() ? form : NO_FORM
+}
+
+// A chosen node's whole part of its file, its rules above it: rendered, when its file opens rendered, with Source a press away, else
+// in the source view. The rule pressed marks the lines it names, which the source view does.
+function NodeBodyView({ page, node }: { page: FilesPage; node: ChosenNode }) {
+  const { source: read, file, rule, nodeId, path } = node
+  // The node's part with what its lines reach: what the graph answered for the node, then for its file.
+  const members = page.members.of(path)
+  const source = useMemo(() => (read ? { ...wholePartOf(read, file), members: [...(read.members ?? []), ...members] } : null), [read, file, members])
+  const [isRendered, setRendered] = useState(!rule)
+  useEffect(() => {
+    if (rule) setRendered(false)
+  }, [rule])
+  if (node.note) return <p className="files-note">{node.note}</p>
+  if (!source || node.isReadingFile) return <p className="files-note">Opening {node.name || 'the node'}…</p>
+  const chooseRule = (slug: string) => {
+    page.nodes.chooseRule(nodeId, slug)
+    setRendered(false)
+  }
+  const form = formOf(source, file)
+  const toggle = form ? <RenderedToggleView rendered={isRendered} onChoose={setRendered} /> : null
+  if (!file || !form || !isRendered) return <NodeSourceView page={page} node={node} source={source} toggle={toggle} onSelectRule={chooseRule} />
+  return <NodePageView page={page} node={node} source={source} file={file} form={form} toggle={toggle} onSelectRule={chooseRule} />
+}
+
+type NodeLinesProps = { page: FilesPage; node: ChosenNode; source: NodeSourceData; toggle: ReactNode; onSelectRule: (slug: string) => void }
+
+const rulesShown = ({ rules }: ChosenNode) => rules.map(rule => ({ name: rule.slug, status: rule.status, messages: ruleHits(rule).map(hit => hit.message).filter(Boolean) }))
+
+// What both views of a node's lines do beside drawing them: comment on them, add them to the chat, and follow a callout.
+function useNodeActions(page: FilesPage, path: string) {
+  const actions = useMemo(() => new FileCommentsActions(page, () => path), [page, path])
+  const addLines = useCallback((lines: CommentLines) => void page.chatContext.add(path, lines), [page, path])
+  const goToFile = useCallback((foldOut: SourceCallout) => void page.goTo(foldOut), [page])
+  return { actions, addLines, goToFile }
+}
+
+// The node's lines in the page every file renders in.
+function NodePageView({ page, node, source, file, form, toggle, onSelectRule }: NodeLinesProps & { file: SessionFileData; form: RenderedForm }) {
+  const { actions, addLines, goToFile } = useNodeActions(page, node.path)
+  return (
+    <>
+      <SourceRulesView rules={rulesShown(node)} activeRule={node.rule} onSelectRule={onSelectRule} />
+      <RenderedPageView form={form} file={file} text={source.text ?? ''} firstLine={source.node.source?.start_line ?? 1} toggle={toggle} callouts={page.callouts} members={source.members} frames={page.frames} actions={actions} onAddToContext={addLines} onGoToFile={goToFile} />
+    </>
+  )
+}
+
+// A chosen node as Edit hands it to the Node Editor: the node the graph answered with its lines, when that answer names
+// its place; a folder's part, made from its range, names none, so the Node Editor reads it.
+function pressedOf({ nodeId, name, rules, source }: ChosenNode): PressedNode {
+  return { nodeId, name, rules, node: source?.node.path ? source.node : undefined }
+}
+
+// Where the node sits, with Edit, which shows it in the Node Editor, and its whole file and each other file it is
+// written in a press away. One of several nodes also
+// names itself, and collapses to this line.
+function NodeHeadView({ page, node, isOneOfSeveral, isCollapsed }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean; isCollapsed: boolean }) {
+  return (
+    <div className="chosen-node-head">
+      {isOneOfSeveral ? (
+        <button type="button" className="chosen-node-name" aria-expanded={!isCollapsed} title={isCollapsed ? `Show ${node.name}` : `Collapse ${node.name} to its name`} onClick={() => page.nodes.togglePart(node)}>
+          <span className="open-file-mark">{isCollapsed ? '▸' : '▾'}</span> {node.name}
+        </button>
+      ) : null}
+      <span className="chosen-node-path">{node.path}</span>
+      <button type="button" title={`Edit ${node.name} in the Node Editor`} aria-label={`Edit ${node.name}`} onClick={() => void page.nodes.edit(pressedOf(node))}>
+        Edit
+      </button>
+      {node.source ? (
+        <button type="button" title={`Open the whole of ${node.path}, with these lines in view`} onClick={() => void page.nodes.openWholeFile(node)}>
+          Whole file
+        </button>
+      ) : null}
+      {page.nodes.othersOf(node).map(file => (
+        <button key={file} type="button" title={`Open ${file}, which ${node.name} is written in too`} onClick={() => void page.nodes.openOther(node, file)}>
+          {file.split('/').at(-1)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// The node's lines in the source view every file shows in, under the numbers its file gives them: the rule pressed marks
+// the lines it names and offers Fix this one. Its calls and links open in place, and the comments on its lines show and
+// are written as on the whole file.
+function NodeSourceView({ page, node, source, toggle, onSelectRule }: NodeLinesProps) {
+  const { file, path, nodeId } = node
+  const start = source.node.source?.start_line ?? 1
+  const end = source.node.source?.end_line ?? start
+  const wrapper = useRef<HTMLDivElement>(null)
+  const [editor, setEditor] = useState<SourceEditorInstance | null>(null)
+  const onEditor = useCallback((made: SourceEditorInstance, monacoApi: Monaco) => {
+    page.foldKeys.bindIn(monacoApi)
+    setEditor(made)
+  }, [page])
+  const [wrap, toggleWrap] = useWrap(wrapFailed(page))
+  const { actions, addLines, goToFile } = useNodeActions(page, path)
+  const callouts = useMemo(() => (file ? calloutsOf(file).filter(callout => callout.line >= start && callout.line <= end) : []), [file, start, end])
+  const chosenRule = node.rules.find(rule => rule.slug === node.rule)
+  const violation = useMemo(() => (chosenRule ? (selectionForRule(nodeId, chosenRule).violation ?? null) : null), [nodeId, chosenRule])
+  const commentBox = useSourceComments({ editor, wrapper, file, shown: { start, end }, actions, onAddToContext: addLines })
+  return (
+    <div className="file-source" ref={wrapper}>
+      <div className="file-source-bar">
+        {toggle}
+        <WrapToggleView isOn={wrap} onToggle={toggleWrap} />
+      </div>
+      <SourceView
+        source={source}
+        violation={violation}
+        rules={rulesShown(node)}
+        activeRule={node.rule}
+        onSelectRule={onSelectRule}
+        fixes={{ one: page.nodes.fixOne }}
+        language={file ? monacoLanguageOf(file) : undefined}
+        keepGlyphMargin
+        wordWrap={wrap}
+        callouts={callouts}
+        onGoToFile={goToFile}
+        opensCalls={!file || !isStoryTest(file)}
+        onEditor={onEditor}
+      />
+      {commentBox}
+    </div>
+  )
+}

@@ -29,6 +29,7 @@ from harness.agent_tools.chat_pointer import CHAT_ID_ARGUMENTS, ChatPointer
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.process.claude_chat_process import ClaudeChatProcess, is_desktop_spare
 from harness.process.process_ending import PROCESS_ENDING
+from harness.process.whole_path import whole_path
 from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, SESSION_OPENING, ToolCall, ToolRequest
 from harness.installation.destination import ChannelServer, RegisteredChannel, SkippedTool, SkippedTools, StandUp
 from harness.installation.data_class import SentValue, data_of
@@ -126,6 +127,8 @@ class CddEntry:
     def path(self) -> Path:
         """The IDE's user-level MCP config. A temp install tree keeps ``<ide>/mcp.json``
         (Claude Code: ``.mcp.json`` at the project root) so specs never touch the user's own."""
+        if self._layout.ide == "VS Code":
+            return self._project_root / ".vscode" / "mcp.json"
         if self.is_user_level:
             return self._layout.user_mcp_config
         if self._layout.is_claude_code:
@@ -145,6 +148,11 @@ class CddEntry:
             self._write_claude_plugin()
             return
         manifest = self._server_manifest()
+        if self._layout.ide == "VS Code":
+            self._enable_vscode_copilot()
+            self._write_vscode_project_entry()
+            self._drop_cdd_entry(self._layout.user_mcp_config, "user's", remove_when_empty=False)
+            return
         if self._has_cdd_entry(dest, manifest):
             self._installation.wrote(dest)
             return
@@ -152,6 +160,18 @@ class CddEntry:
             manifest = self._merged_with_other_servers(dest, manifest)
         self._ide_config(dest).write(manifest)
         self._installation.wrote(dest)
+
+    def _write_vscode_project_entry(self) -> None:
+        """Write the cdd server where this VS Code workspace discovers MCP servers."""
+        path = self._project_root / ".vscode" / "mcp.json"
+        server = {
+            "type": "http",
+            "url": self._installation.daemon.url,
+            "headers": {PROJECT_HEADER: str(self._project_root.resolve())},
+        }
+        manifest = self._merged_with_other_servers(path, {"servers": {"cdd": server}})
+        self._ide_config(path).write(manifest)
+        self._installation.wrote(path)
 
     def _write_claude_plugin(self) -> None:
         self._allow_cdd_tools(self._layout.user_settings_folder / "settings.json")
@@ -205,6 +225,33 @@ class CddEntry:
             return
         allow.append(CLAUDE_TOOLS_PERMISSION)
         settings_file.write(data)
+
+    def _enable_vscode_copilot(self) -> None:
+        """Enable the VS Code settings Copilot needs to discover and run CDD MCP tools and skills."""
+        settings = {
+            "chat.mcp.enabled": True,
+            "chat.mcp.access": "all",
+            "chat.mcp.autostart": "newAndOutdated",
+            "chat.mcp.discovery.enabled": True,
+            "chat.agentHost.mcpSkills.enabled": True,
+            "chat.agentHost.experimental.mcpToolRouting": True,
+            "chat.promptFilesLocations": {".github/prompts": True},
+            "chat.agentSkillsLocations": {".github/skills": True},
+            "github.copilot.chat.skillTool.enabled": True,
+        }
+        self._merge_vscode_settings(self._layout.user_settings_folder / "settings.json", settings)
+        self._merge_vscode_settings(self._project_root / ".vscode" / "settings.json", settings)
+
+    def _merge_vscode_settings(self, settings_path: Path, additions: dict[str, Any]) -> None:
+        """Merge CDD's Copilot settings into one IDE settings file without replacing the user's other settings."""
+        settings_file = self._ide_config(settings_path)
+        try:
+            settings = settings_file.read()
+        except McpConfigUnreadable as unreadable:
+            logger.warning("VS Code will not apply CDD Copilot settings automatically: %s", unreadable)
+            return
+        settings.update(additions)
+        settings_file.write(settings)
 
     def _drop_cdd_entry(self, config_path: Path, whose: str, *, remove_when_empty: bool) -> None:
         """A ``cdd`` entry in the project's ``.mcp.json`` outranks the cdd plugin in Claude Code, and a user-level one
@@ -660,7 +707,7 @@ class ChatProjects:
 
     def __init__(self, front_door: LaneFrontDoor | None = None) -> None:
         self._front_door = front_door
-        self._projects: dict[str, Path] = {}
+        self._projects: dict[str, Path | None] = {}
         self._lock = threading.Lock()
 
     def hold(self, chat_id: str, connection: str, project: Path) -> None:
@@ -687,11 +734,13 @@ class ChatProjects:
             if key in self._projects:
                 return self._projects[key]
         named = self._front_door.held(key) if self._front_door is not None else None
-        if named is None:
-            return None
+        # A key the front door holds nothing for is kept as none: only this server's own hold gives it one now, and the
+        # front door is asked over HTTP on the loop every chat's answer waits for, twice for every call of a chat that
+        # never named a folder, which beside six refreshes held a ping 2.4 s (card 94ec19ac1b39).
+        project = Path(named) if named is not None else None
         with self._lock:
-            self._projects[key] = Path(named)
-        return Path(named)
+            self._projects.setdefault(key, project)
+            return self._projects[key]
 
 
 _CHAT_HELD = "chat:"
@@ -750,7 +799,7 @@ class ChatRequest:
         project = self._held_project(sent)
         if project is None:
             raise ProjectNotNamed(tool, self._chat_id_of(sent), str(sent.get(CHAT_FOLDER_ARGUMENT) or "").strip())
-        if project.resolve() == self._claude_settings:
+        if whole_path(project) == self._claude_settings:
             raise ProjectIsClaudeSettings(tool, project)
         return project
 
@@ -1125,14 +1174,21 @@ class ChatProtocol:
         from mcp.server import NotificationOptions, Server
 
         class _CddProtocolServer(Server):
+            # The options every chat opens with, once worked out.
+            _opened_with: InitializationOptions | None = None
+
             def create_initialization_options(
                 self,
                 notification_options: NotificationOptions | None = None,
                 experimental_capabilities: dict[str, dict[str, Any]] | None = None,
             ) -> InitializationOptions:
-                return super().create_initialization_options(
-                    notification_options or NotificationOptions(tools_changed=True), experimental_capabilities
-                )
+                # Worked out once and given to every chat that opens: they look up the MCP package's version among every
+                # package installed, on the loop every chat's answer waits for (card 94ec19ac1b39).
+                if notification_options is not None or experimental_capabilities is not None:
+                    return super().create_initialization_options(notification_options, experimental_capabilities)
+                if self._opened_with is None:
+                    self._opened_with = super().create_initialization_options(NotificationOptions(tools_changed=True), None)
+                return self._opened_with
 
         return _CddProtocolServer(name)
 

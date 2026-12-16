@@ -59,7 +59,7 @@ class _StoriesCopied:
         git.run("-c", "user.name=spec", "-c", "user.email=spec@example.invalid", "commit", "-q", "--allow-empty", "-m", "copied")
         self._changes = 0
         self._graph = Graph()
-        self._graph.load_working_copy(str(self.root), {practice: str(self.root) for practice in _PRACTICES}, database=str(self.root), force=True)
+        self._graph.load_files(str(self.root), list(_PRACTICES), ["."])
 
     def refreshed_after_adding(self, file: str, after_line: str, added: str) -> float:
         """The seconds a refresh of file took once added was written by hand after the first line that holds after_line,
@@ -73,7 +73,7 @@ class _StoriesCopied:
         line_end = text.index("\n", text.index(after_line))
         path.write_text(f"{text[:line_end]}{added} {self._changes}{text[line_end:]}", encoding="utf-8")
         started = time.perf_counter()
-        self._graph.reads.refresh([str(path)], apart=False, checks=True)
+        self._graph.reads.refresh([str(path)], checks=True)
         return time.perf_counter() - started
 
 

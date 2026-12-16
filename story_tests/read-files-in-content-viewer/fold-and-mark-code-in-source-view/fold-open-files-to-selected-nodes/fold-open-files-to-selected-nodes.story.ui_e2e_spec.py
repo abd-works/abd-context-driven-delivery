@@ -12,7 +12,6 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from files_app_browser import (
-    CODE_FIDELITIES,
     DELETE_LINES,
     DELETE_TICKET_BRANCHES,
     GRAPH_READ_MILLISECONDS,
@@ -22,7 +21,7 @@ from files_app_browser import (
     graph_view,
     line,
     open_branches,
-    select,
+    open_whole_file_of,
     settled,
     shown_lines,
 )
@@ -45,10 +44,10 @@ with description("Story: Fold Open Files To Selected Nodes") as self:
 
     with context("Scenario: An open file unfolds only the selected node"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
-            select(self.page, "Operation delete")
+            open_whole_file_of(self.page, "Operation delete")
             line(self.page, "self.close()").wait_for(timeout=SHOWN_MILLISECONDS)
 
         with after.all:
@@ -64,10 +63,10 @@ with description("Story: Fold Open Files To Selected Nodes") as self:
 
     with context("Scenario: Selecting a step in a Python story test unfolds its function"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "stories", *DELETE_TICKET_BRANCHES, "a ticket on the board is deleted")
-            select(self.page, "Given given a ticket on the board")
+            open_whole_file_of(self.page, "Given given a ticket on the board")
             # The source shows unfolded while the folds are read, so the step's body shows before anything folds: the
             # folds are read first, then the lines the step opens are looked at.
             self.page.locator(".reading-folds").wait_for(state="detached", timeout=GRAPH_READ_MILLISECONDS)
@@ -86,7 +85,7 @@ with description("Story: Fold Open Files To Selected Nodes") as self:
 
     with context("Scenario: A code file opens with its classes open and their members folded"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             self.page.get_by_role("button", name="List", exact=True).click()
             self.page.locator(f'button.file-entry[title="{TICKET_CODE}"]').click()
             line(self.page, "class Ticket:").wait_for(timeout=SHOWN_MILLISECONDS)
@@ -104,10 +103,10 @@ with description("Story: Fold Open Files To Selected Nodes") as self:
 
     with context("Scenario: A selected node is marked by one orange line beside its lines"):
         with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+            self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
-            select(self.page, "Operation delete")
+            open_whole_file_of(self.page, "Operation delete")
             self.page.locator(".file-selected-range").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
         with after.all:

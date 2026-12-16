@@ -2,13 +2,13 @@
 changed or removed, a child added, moved or removed, read from the schema, the node classes' tools and the marks each
 class keeps beside its graph facts."""
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import agent_tool, agent_toolset
-from harness.graph.node_links import WrittenLinks
 from harness.guidance.node_tool_coverage import NodeToolCoverage
 from harness.guidance.node_tools import PracticeNodeTools
 from harness.guidance.schema import Schema
@@ -28,6 +28,8 @@ shelf:
   holds?: [reader]
   sections?: [room]
   belongsTo: library
+  written:
+    - recommends: recommended_keys
 
 book:
   fidelity: plan
@@ -39,12 +41,18 @@ loan:
   fidelity: plan
   text: string
   belongsTo: shelf
+
+stamp:
+  fidelity: plan
+  belongsTo: shelf
 """
 
 
 class _Library:
     """A practice of shelves and books, enough of one for its node tools to be read: its schema and its tools."""
 
+    key = "library"
+    module_dir = Path(__file__).resolve().parent
     schema = Schema(_SCHEMA)
     extends = ""
 
@@ -59,7 +67,6 @@ class _LibraryNode:
 @agent_toolset
 class Shelf(_LibraryNode):
     editable_fields = {"colour": str}
-    editable_links = {"recommends": WrittenLinks("recommends", "recommended_keys")}
     part_types = ("book",)
     fact_tools = {"book.title": "retitle_book", "holds": "add_hold", "belongsTo": "send_to"}
     facts_not_edited = {"shelvedBy": "derived: read from the rota"}
@@ -140,9 +147,19 @@ class Shelf(_LibraryNode):
         return title
 
 
+@agent_toolset
+class Stamp(_LibraryNode):
+    """A stamp a shelf's link tools put on it and take off, as a context mapping is the integration its local aggregate's
+    link tools write."""
+
+    fact_tools = {"belongsTo": "shelf.link"}
+
+
 class _School:
     """A practice that extends the library's, whose desks are shelves."""
 
+    key = "school"
+    module_dir = Path(__file__).resolve().parent
     schema = Schema("desk:\n  is: shelf\n  fidelity: plan\n  name: string\n")
     extends = "library"
 
@@ -214,6 +231,10 @@ with description("the node tool coverage of a practice") as self:
         with it("should find the move covered by that tool, and ask for it once the tool is gone"):
             moved = "shelf.belongsTo moved on Shelf"
             expect((moved in _missing(), moved in _missing_without("send_to", "shelf.belongsTo"))).to(equal((False, True)))
+
+    with context("whose node class names another toolset's published tool for its place"):
+        with it("should find its add, its move and its removal covered by that toolset"):
+            expect([each for each in _missing() if each.startswith("stamp.belongsTo")]).to(equal([]))
 
     with context("whose node class has no tool for a relation"):
         with it("should ask for each edit of a link, of the node class that lacks it"):

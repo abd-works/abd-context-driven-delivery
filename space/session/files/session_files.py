@@ -3,17 +3,24 @@
 from __future__ import annotations
 
 import os
+import stat
 import time
+import weakref
+import zlib
+from concurrent.futures import ThreadPoolExecutor
 from functools import cache
-from itertools import takewhile
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING, Iterable, NamedTuple
 
 from harness.graph.file_lines import long_path, walk
+from harness.process.whole_path import whole_path, whole_paths_kept
+from space.repo.cdd_written import CDD_WRITTEN
 from space.session.files.file_deletion import FileDeletion
 from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
 from space.session.files.working_copy_files import WORKING_COPY_FILES
 from space.session.practices.practice_session_output import publication_of
+from space.session.session_log import LOG_FILE
+from space.session.session_record import SESSION_FILE
 
 if TYPE_CHECKING:
     from space.session.practices.file_listing import FileListing
@@ -66,6 +73,28 @@ class PathOutsideAreasError(PermissionError):
         self.path = path
 
 
+# When each file was last written, and its size, as the disk had them: a file with the same stamp holds the same text.
+FileStamps = dict[Path, tuple[int, int]]
+
+
+class FilesLookedAt(NamedTuple):
+    """The files one look at the disk found under a folder, those of them that are links themselves, whose real path is
+    another file's, and the stamp of each."""
+
+    files: list[Path]
+    links: frozenset[Path]
+    stamps: FileStamps
+
+
+class HeldByFidelity(NamedTuple):
+    """The files each fidelity held of those it was asked about, by its slug, with what that was worked out from: the
+    fidelities' folders and the graph as it was, and each file asked about with its stamp, none for one not listed."""
+
+    made_from: tuple
+    asked: dict[Path, tuple[int, int] | None]
+    held: dict[str, set[Path]]
+
+
 class SessionFiles:
     """The files one session works with, read through two file managers that name paths from two tops: the session's
     own, named from its workpath, which a page lists and reads; and one named from the project's top, which reads and
@@ -83,11 +112,15 @@ class SessionFiles:
         self._listing = WORKING_COPY_FILES
         # The files the session's branch changed, which the board's changed-files filter reads.
         self.branch_changes = BranchChanges(session)
+        # The files changed since the last commit, which the guidance panel's Changes counts and shows alone.
+        self.uncommitted = UncommittedFiles(session)
         # Each folder's files as last looked at on the disk, with the listing they were looked at for: looking at some
         # 7,000 files takes seconds, so the look is kept for as long as the working copy's listing is.
-        self._looked: dict[Path, tuple[list[str], list[Path]]] = {}
+        self._looked: dict[Path, tuple[list[str], FilesLookedAt]] = {}
         # under_root's answer, with the files and the branch's changes it was made from.
         self._under_root: tuple[list[Path], set[Path], list[FileEntry]] | None = None
+        # The files each fidelity holds, with what they were worked out from (``_held_by_fidelity``).
+        self._by_fidelity: HeldByFidelity | None = None
 
     @property
     def file_manager(self) -> FileManager:
@@ -140,37 +173,46 @@ class SessionFiles:
         folders = (self._session.record_folder, self._session.work_folder)
         return tuple(dict.fromkeys(folder for folder in folders if folder is not None))
 
-    def in_folder(self) -> list[FileEntry]:
-        """Every file in the session's record folder and its work folder, each with its path from the project. What a
-        change to session.json leaves beside it, its lock file and a killed writer's staged text, is no file of the
-        session's work, so it is left out."""
-        repo = self._session.repo
-        record = self._session.record
-        files = sorted(path for folder in self._own_folders if folder.is_dir() for path in _files_below(folder) if not record.is_left_beside(path))
-        return [FileEntry(repo.path_from_top(path), True) for path in files]
-
-    def in_workpath(self) -> list[FileEntry]:
-        """Every file directly in the folder the session works in, each with its path from the project; its folders
-        are left out, so a workpath of the whole repository lists only the repository's top files."""
-        repo = self._session.repo
-        files = sorted(path for path in self._session.work_root.iterdir() if path.is_file())
-        return [FileEntry(repo.path_from_top(path), True) for path in files]
-
     def under_root(self) -> list[FileEntry]:
         """Every file under the folder the session works in, its folders included, each with its path from the project
         and whether the session's branch changed it: in a repository the files git tracks or would track there, so what
         .gitignore leaves out, such as node_modules or a build, is left out; elsewhere every file under it but those
         folders' kind."""
-        changed = self.branch_changes.files()
-        files = self.files_at(self._session.work_root)
+        root = self._session.work_root
+        # Git says which files there are and which the branch changed in about the same time, so both are asked at once.
+        with ThreadPoolExecutor(max_workers=1) as beside:
+            changes = beside.submit(self.branch_changes.files)
+            looked = self._look_at(root)
+            changed = changes.result()
         held = self._under_root
-        if held is not None and held[0] is files and held[1] is changed:
+        if held is not None and held[0] is looked.files and held[1] is changed:
             return held[2]
-        repo = self._session.repo
-        # A file's real path asks the disk, so it is found only while the branch changed something to look for.
-        entries = [FileEntry(repo.path_from_top(path), True, bool(changed) and path.resolve() in changed) for path in sorted(files)]
-        self._under_root = (files, changed, entries)
+        entries = self._entries_of(root, looked, changed)
+        self._under_root = (looked.files, changed, entries)
         return entries
+
+    def _entries_of(self, root: Path, looked: FilesLookedAt, changed: set[Path]) -> list[FileEntry]:
+        """Each file looked found under root, in path order, with its path from the project and whether it is in changed,
+        the real paths of the files the branch changed."""
+        from_top = self._session.repo.path_from_top
+        marked = self._changed_under(root, looked, changed)
+        return [FileEntry(from_top(path), True, path in marked) for path in sorted(looked.files)]
+
+    def _changed_under(self, root: Path, looked: FilesLookedAt, changed: set[Path]) -> set[Path]:
+        """The files looked found under root that are in changed, as looked names them. A file is listed under no linked
+        folder, so its real path is root's with its own name below it, and only root's and a link's own are asked of the
+        disk: asked for each of some 8,000 files, it was most of the seconds a page waited for its list."""
+        if not changed:
+            return set()
+        real = root.resolve()
+        named = {root / path.relative_to(real) for path in changed if path.is_relative_to(real)}
+        return (named - looked.links) | {link for link in looked.links if link.resolve() in changed}
+
+    def named_from_work_root(self, paths: Iterable[str]) -> list[str]:
+        """paths, each named from the project's top as a listing names it, named from the folder the session works in, as
+        the nodes of its graph name their files."""
+        top = os.path.relpath(self._session.repo.root, self._session.work_root)
+        return [Path(os.path.normpath(os.path.join(top, path))).as_posix() for path in paths]
 
     def in_roots(self) -> list[FileEntry]:
         """Every file in the session's folders: under the folder it works in, as ``under_root`` lists it, and in each
@@ -178,18 +220,22 @@ class SessionFiles:
         changed it."""
         work_root = self._session.work_root.resolve()
         outside = [root for root in self._roots if root != work_root and work_root not in root.parents]
-        files = {Path(entry.path): entry for entry in self.under_root()}
+        listed = self.under_root()
+        if not outside:
+            return listed
         changed = self.branch_changes.files()
-        repo = self._session.repo
-        for path in (file for root in outside for file in self.files_at(root)):
-            entry = FileEntry(repo.path_from_top(path), True, path.resolve() in changed)
+        files = {Path(entry.path): entry for entry in listed}
+        for entry in (entry for root in outside for entry in self._entries_of(root, self._look_at(root), changed)):
             files.setdefault(Path(entry.path), entry)
         return [files[path] for path in sorted(files)]
 
     def listed_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
         """entries, files of the session's folders, each with the fidelities whose files it is and the link it is
         published at, as listing lists them for the selection (``of_root``): Session files, the rule
-        ticket.files_under_workpath answers by."""
+        ticket.files_under_workpath answers by. The files the session's areas are written in are asked for first, since
+        that has the graph read them, and which fidelity holds a file is the graph's to say once it has read it: asked the
+        other way round, the first list of a server differed from the next, and the next worked both out again."""
+        self._session.filter.area_files
         return [listing.of_root(entry) for entry in self._placed(entries)]
 
     def every_one_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
@@ -214,36 +260,96 @@ class SessionFiles:
         about all of them: what it reads to decide, such as its roots' real paths, is worked out once, not again for each
         of some 6,000 files. None of a fidelity whose practice works in no session, nor of a practice switched off in the
         session, which a page hides the fidelities of and which would otherwise read the graph for nothing, as DDD's
-        claims do (card 16954ff0f043)."""
-        fidelities = [fidelity for practice in self._session.own_practices.values() if practice.enabled for fidelity in practice.fidelities]
-        return {fidelity.slug: set(fidelity.session_output.written.held_among(files)) for fidelity in fidelities if fidelity.session_output is not None}
+        claims do (card 16954ff0f043). Kept while those fidelities, the folders they write in, and what the graph holds
+        and has read stay as they are, and asked again only about the files added or changed since: a list asked again
+        asked every fidelity about every file again."""
+        outputs = {
+            fidelity.slug: fidelity.session_output
+            for practice in self._session.own_practices.values() if practice.enabled
+            for fidelity in practice.fidelities if fidelity.session_output is not None
+        }
+        root = self._session.work_root
+        stamps = self.stamps_at(root)
+        asked = {file: stamps.get(file) for file in files}
+        made_from = ({slug: output.roots for slug, output in outputs.items()}, self._graph_as_read())
+        kept = self._by_fidelity
+        if kept is None or kept.made_from != made_from:
+            kept = HeldByFidelity(made_from, {}, {slug: set() for slug in outputs})
+        changed = [file for file, stamp in asked.items() if stamp is None or kept.asked.get(file) != stamp]
+        if changed or len(asked) != len(kept.asked):
+            stay = asked.keys() - changed
+            with whole_paths_kept(self.whole_paths_at(root)):
+                held = {slug: (kept.held[slug] & stay) | set(output.written.held_among(changed)) for slug, output in outputs.items()}
+            kept = HeldByFidelity(made_from, asked, held)
+        self._by_fidelity = kept
+        return kept.held
+
+    def _graph_as_read(self) -> tuple | None:
+        """What tells the session's graph as it is now from the same one once it holds, or has read, anything else, and
+        from one made again; none while it is not made, which asking never makes."""
+        if self._session.session_graph.node_counter is None:
+            return None
+        graph = self._session.session_graph.graph
+        # The manifest, made again for each file the graph reads, says which files those are.
+        read = weakref.ref(graph.manifest) if graph.manifest is not None else None
+        return weakref.ref(graph), graph.build.revision, graph.render_stamps.revision, read
 
     def files_at(self, root: Path) -> list[Path]:
         """The file root is, or every file under the folder it is, as ``under_root`` lists a folder's files: each once,
         under its own path, so a file reached through a link under root is left out, listed under its own path when that
         is in a root and not at all when it lies outside every root; what a change to a session.json leaves beside it is
         no one's work and is left out; and a root inside a .git folder lists nothing, as git lists nothing there."""
+        return self._look_at(root).files
+
+    def stamps_at(self, root: Path) -> FileStamps:
+        """Each file ``files_at`` lists for root with its stamp, so what was worked out from them is told from what must
+        be worked out again; the same one while the listing is kept."""
+        return self._look_at(root).stamps
+
+    def whole_paths_at(self, root: Path) -> dict[str, Path]:
+        """The whole path of each file ``files_at`` lists for root but a link, by the path it lists: a file is listed
+        under no linked folder, so its whole path is root's with its own name below it, and the disk is not asked."""
+        looked, real = self._look_at(root), whole_path(root)
+        named = {str(path): path for path in looked.files if path not in looked.links}
+        return named if real == root else {name: real / path.relative_to(root) for name, path in named.items()}
+
+    def _look_at(self, root: Path) -> FilesLookedAt:
+        """The files ``files_at`` lists for root, with those of them that are links."""
         if inside_version_control(root.parts):
-            return []
+            return FilesLookedAt([], frozenset(), {})
         if root.is_file():
-            return [root]
+            found = root.lstat()
+            return FilesLookedAt([root], frozenset([root] if is_link(root) else []), {root: _stamp_of(found)})
         if not root.is_dir():
-            return []
+            return FilesLookedAt([], frozenset(), {})
         if not self._session.repo.is_clone:
             return self._on_disk(root, self._walked_under(root))
         names = self._listing.tracked_under(root)
         held = self._looked.get(root)
         if held is not None and held[0] is names:
             return held[1]
-        files = self._on_disk(root, [root / name for name in names])
-        self._looked[root] = (names, files)
-        return files
+        looked = self._on_disk(root, [root / name for name in names])
+        self._looked[root] = (names, looked)
+        return looked
 
-    def _on_disk(self, root: Path, listed: list[Path]) -> list[Path]:
+    def _on_disk(self, root: Path, listed: list[Path]) -> FilesLookedAt:
         """The files among listed, files under root, that are on the disk under their own path and someone's work."""
         record = self._session.record
-        linked = cache(is_link)
-        return [path for path in listed if long_path(path).is_file() and not record.is_left_beside(path) and not any(map(linked, _folders_between(root, path)))]
+
+        @cache
+        def is_under_a_link(folder: Path) -> bool:
+            # A linked folder between root and a file would lead the listing to the file twice, or to one outside root.
+            return folder != root and (is_link(folder) or is_under_a_link(folder.parent))
+
+        links, stamps = set(), {}
+        for path in listed:
+            found = _file_at(path)
+            if found is None or record.is_left_beside(path) or is_under_a_link(path.parent):
+                continue
+            stamps[path] = _stamp_of(found)
+            if stat.S_ISLNK(found.st_mode):
+                links.add(path)
+        return FilesLookedAt(list(stamps), frozenset(links), stamps)
 
     def _walked_under(self, root: Path) -> list[Path]:
         return [path for path in _files_below(root) if not UNREAD_FOLDERS.intersection(path.relative_to(root).parts)]
@@ -346,16 +452,29 @@ def _files_below(folder: Path) -> list[Path]:
     return [Path(found, name) for found, _folders, names in walk(folder) for name in names]
 
 
-def _folders_between(root: Path, path: Path) -> Iterable[Path]:
-    """The folders path lies in below root, root left out: a link among them would lead the listing to a file twice, or
-    to a file outside root."""
-    return takewhile(lambda folder: folder != root, path.parents)
+def _stamp_of(found: os.stat_result) -> tuple[int, int]:
+    return found.st_mtime_ns, found.st_size
+
+
+def _file_at(path: Path) -> os.stat_result | None:
+    """What the disk says of path, a file or a link to one, itself and not what it points to, in one look; none when it
+    holds neither."""
+    try:
+        found = os.lstat(long_path(path))
+    except OSError:
+        return None
+    is_there = long_path(path).is_file() if stat.S_ISLNK(found.st_mode) else stat.S_ISREG(found.st_mode)
+    return found if is_there else None
 
 
 # The folders a root outside a repository never lists files from: version control, dependencies, builds, caches.
 
 # How long a session keeps the files its branch changed before git is asked again.
 CHANGED_KEPT_SECONDS = 3.0
+
+
+# How long git's answer of the files not committed is kept, so a page's list, its count and its wait ask once.
+UNCOMMITTED_KEPT_SECONDS = 2.0
 
 
 # The folders a walk under a root that is not a repository leaves out: tools, caches, and builds hold no one's work.
@@ -393,3 +512,50 @@ class BranchChanges:
         changed = {(root / path).resolve() for path in branch.changed_files()}
         self._held = (time.monotonic(), changed)
         return changed
+
+
+class UncommittedFiles:
+    """The files of one session's folders changed or added since the last commit of the checkout it works in, which the
+    guidance panel's Changes counts and shows alone: those there to open, so not one deleted, and never a file CDD itself
+    writes as it works, such as a session's log and its session.json, which a press in the panel changes."""
+
+    # The files CDD keeps of each session, changed by working in it.
+    _OF_SESSIONS = (LOG_FILE, SESSION_FILE)
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        # When git was last asked, and the files it answered; nothing before the first ask.
+        self._held: tuple[float, list[Path]] | None = None
+
+    def files(self) -> list[Path]:
+        """The files, in path order; none in a folder that is no clone, where nothing is ever committed. Kept for
+        UNCOMMITTED_KEPT_SECONDS."""
+        held = self._held
+        if held is None or time.monotonic() - held[0] >= UNCOMMITTED_KEPT_SECONDS:
+            held = self._held = (time.monotonic(), self._asked())
+        return held[1]
+
+    @property
+    def from_top(self) -> list[str]:
+        """The files, each named from the project's top, as a page lists it."""
+        return [self._session.repo.path_from_top(path) for path in self.files()]
+
+    @property
+    def from_work_root(self) -> list[str]:
+        """The files, each named from the folder the session works in, as the nodes of its graph name theirs."""
+        root = self._session.work_root
+        return [Path(os.path.relpath(path, root)).as_posix() for path in self.files()]
+
+    @property
+    def mark(self) -> str:
+        """A short text that differs whenever the files do, so a page can wait for the next change."""
+        return f"{zlib.crc32(chr(10).join(map(str, self.files())).encode()):08x}"
+
+    def _asked(self) -> list[Path]:
+        repo = self._session.repo
+        if not repo.is_clone:
+            return []
+        checkout = self._session.checkout.own_worktree or repo
+        roots = (self._session.work_root, *self._session.session_files.file_manager.roots)
+        named = [checkout.root / path for path in checkout.working_tree.uncommitted() if not CDD_WRITTEN.holds(path) and Path(path).name not in self._OF_SESSIONS]
+        return sorted(path for path in named if any(path.is_relative_to(root) for root in roots) and path.is_file())

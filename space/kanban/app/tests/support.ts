@@ -119,12 +119,12 @@ export class ClaudeLinks {
   }
 }
 
-// The Files app as running, and every page the board opens in a window of its own kept on the page, so a spec reads the
-// Files app's link a press opens instead of opening it: the board shows no file itself.
-const FILES_APP_RUNNING = { label: 'Files', status: 'running', port: 9783, url: 'http://127.0.0.1:9783/', server: { folder: 'harness/files_app/app', command: ['node', 'serve.ts'] } }
+// The Graph app as running, and every page the board opens in a window of its own kept on the page, so a spec reads the
+// guidance page's link a press opens instead of opening it: the board shows no file itself.
+const GRAPH_APP_RUNNING = { label: 'Graph', status: 'running', port: 6173, url: 'http://127.0.0.1:6173/', server: { folder: 'space/guidance_panel/app', command: ['node', 'start.ts'] } }
 
-export async function catchFilesAppLinks(page: Page): Promise<() => Promise<URL[]>> {
-  await page.route('**/api/app/Files/open', route => route.fulfill({ json: FILES_APP_RUNNING }))
+export async function catchFileLinks(page: Page): Promise<() => Promise<URL[]>> {
+  await page.route('**/api/app/Graph/open', route => route.fulfill({ json: GRAPH_APP_RUNNING }))
   await page.addInitScript(() => {
     const opened: string[] = []
     Object.assign(window, { openedWindows: opened, open: (url: string) => void opened.push(String(url)) })

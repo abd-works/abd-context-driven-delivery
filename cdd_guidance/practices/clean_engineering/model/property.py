@@ -137,6 +137,11 @@ class Property(InvariantHolder, OoadNode):
         declaring = self._declaring_class()
         return declaring.name if declaring is not None else self._declared_by
 
+    def owner_renamed(self, old: str, new: str) -> None:
+        """Keep new as the name of the class that declares this property, kept as old, once that class is called new."""
+        if self._declared_by == old:
+            self._declared_by = new
+
     def keep_owner(self) -> None:
         """Keep the class that declares this property as its owner from now on: a graph's tree may hang it under a group
         of its class's members, and its owner, which saves with the graph, stays the class."""

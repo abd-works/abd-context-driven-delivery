@@ -19,7 +19,7 @@ def _changed_lines(was: str, now: str) -> list[str]:
 with description("a UX map whose stories' scenarios files are not read yet") as self:
     with context("kept as the knowledge graph's slice, with a transition edited, which links to no story"):
         with before.all:
-            written = UxGraphSlice(shop.graph_read_from(shop.FILES)).text_of("ux.json")
+            written = UxGraphSlice(shop.graph_read_from(shop.FILES)).text_of(shop.MAP_FILE)
             project = ShopProject(ux_map=written, beside={})
             self.refused = project.call_from_chat("transition.edit_field", {**shop.at(shop.REFRESH), "field": "trigger", "text": "reload"})
             self.changed = _changed_lines(written, project.map_text)
@@ -52,7 +52,7 @@ with description("a UX map whose stories' scenarios files are not read yet") as 
 
 with description("a button of a UX map kept as the knowledge graph's slice, on a screen that shows a story, the button showing none") as self:
     with before.all:
-        written = UxGraphSlice(shop.graph_read_from(shop.FILES)).text_of("ux.json")
+        written = UxGraphSlice(shop.graph_read_from(shop.FILES)).text_of(shop.MAP_FILE)
         graph = shop.graph_read_from({**shop.FILES, shop.MAP_FILE: written})
         sort = graph.practices.named("ux").reading.in_graph.node_at_path(f"{shop.BOOKS}/sort")
         self.shown = [edge.child.name for kind in ("shows", "shows_scenarios") for edge in graph.edges.from_parent(kind, sort)]

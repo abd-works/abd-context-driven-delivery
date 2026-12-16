@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import ast
 import builtins
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
@@ -341,7 +341,12 @@ def names_annotating(tree: ast.AST) -> set[str]:
 
 def annotations_of(tree: ast.AST) -> Iterator[ast.expr]:
     """Each type annotation tree writes: of a parameter, an answer, or a variable."""
-    for node in ast.walk(tree):
+    return annotations_among(ast.walk(tree))
+
+
+def annotations_among(nodes: Iterable[ast.AST]) -> Iterator[ast.expr]:
+    """Each type annotation of nodes, the nodes of a syntax tree a walk of it gave already."""
+    for node in nodes:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.returns is not None:
             yield node.returns
         if isinstance(node, ast.arg) and node.annotation is not None:

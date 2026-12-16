@@ -1,0 +1,32 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "0ae289d4c474",
+      "text": "Read this handoff, the three scenario files and `panes-model.md`, then open the canvas.",
+      "title": "Read this handoff, the three scenario files and\u2026"
+    },
+    {
+      "id": "6ee52721fe68",
+      "text": "Put \"Flesh out the guidance panel and its panes from the graph-fixes scenarios and canvas\" on this chat's backlog. Work it inside the domain-generated views refactoring, where each pane is a domain-generated view.",
+      "title": "Put \"Flesh out the guidance panel and its panes from the\u2026"
+    },
+    {
+      "id": "a0b9a0e6f32c",
+      "text": "For a scenario change, use `/stories-scenarios`, then `/generate`, then `/validate`. Then run `cdd.restart`, then `ux.render_story_canvas`, then publish to the canvas artifact (publish_files, mode patch).",
+      "title": "For a scenario change, use `/stories-scenarios`, then\u2026"
+    },
+    {
+      "id": "108d003ba5d3",
+      "text": "For the build, use `/stories-acceptance-tests` with `/clean-engineering-code`, then `/generate`. The TDD supplement applies.",
+      "title": "For the build, use `/stories-acceptance-tests` with\u2026"
+    },
+    {
+      "id": "5df04a77aa35",
+      "text": "Start at the parent and sync stories (`drive-child-windows-from-a-parent`), because the domain-generated views will need them first.",
+      "title": "Start at the parent and sync stories\u2026"
+    }
+  ],
+  "themes": {},
+  "kinds": {}
+}

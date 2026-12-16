@@ -1,11 +1,13 @@
-"""Heavy spec: the explorer trees of this repository's graph, held from a copy of the main session's saved graph as the
-cdd server restores it after a restart, placed in the background, beside a call reading
+"""Heavy spec: the explorer trees of this repository's graph, held from the save of its graph opened by names, made first
+in a folder of the run's own, as the cdd server restores it after a restart, placed in the background, beside a call reading
 files, then read by graph.return_nodes (#216).
 
 graph.return_nodes, the first read of the trees after a restore, placed every practice's tree on the call's own thread:
 about 8 s of Python on this repository (9.9 s profiled), which every other call of the cdd server waited behind, so the
 server named whichever call had waited longest as holding its thread past 10 s. A background read now places them, giving
-way to the calls beside it (``GraphPractices.place_each_tree``), and return_nodes finds them placed."""
+way to the calls beside it (``GraphPractices.place_each_tree``), after the names the files of code give
+(``GraphReads.list_every_name``), as the server's warm read does, and return_nodes finds them placed. The graph opened by
+names holds a few thousand nodes, so placing them takes a few hundredths of a second now."""
 
 import os
 import re
@@ -17,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-from expects import be_above, be_below, expect
+from expects import be_above, be_below, be_none, expect
 from mamba import after, before, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -25,13 +27,16 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
+from harness.graph.spec_support import saved_by_names_in
 from harness.process.process import RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
-_SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
-# Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not restored whole.
-_NODES_OF_THE_REPOSITORY = 50_000
+# Fewer nodes than the names of this repository's hierarchy alone (about 1,800: the story map's epics and stories, the
+# module cards, the UX map ...), which a graph opened by names holds at the least, from its save or read: a graph holding
+# fewer was not opened. A save holds the names and the nodes of the files opened before it, never the whole working copy
+# (graph.load_json).
+_NAMES_OF_THE_REPOSITORY = 1_000
 # How long graph.return_nodes may take once the trees are placed: it took 0.26 s, against 9.9 s (profiled) placing them
 # on its own thread first.
 _RETURN_NODES_BUDGET_SECONDS = 1.0
@@ -42,9 +47,11 @@ _ROUND_BUDGET_SECONDS = 0.1
 _BETWEEN_CALLS_SECONDS = 0.1
 # The files the call beside the placement looks at each round, as board.overview looks at each session's files.
 _FILES_A_ROUND = 1500
-_FILTER = {"name": "return_nodes"}
+# The nodes of one practice, read by no search: a filter by name opens the files naming it first (*FilesNaming*), a cost
+# of its own.
+_FILTER = {"practices": ["stories"]}
 
-# Each run keeps a copy of the saved graph, about 200 MB, in a folder named by its process; a run stopped before it
+# Each run keeps the saved graph in a folder named by its process; a run stopped before it
 # removed its folder leaves it, and the next run removes it once that process has ended.
 _PREFIX = "cdd-trees-after-restore-"
 _OF_A_RUN = re.compile(re.escape(_PREFIX) + r"(\d+)-")
@@ -68,7 +75,7 @@ def _folders_of_ended_runs() -> list[Path]:
 
 
 class _TreesPlacedAfterRestore:
-    """The repository's graph restored from a copy of its saved graph, its trees placed on a run in the background
+    """The repository's graph restored from its save by names, its trees placed on a run in the background
     while a call reads files beside it, then read by graph.return_nodes."""
 
     def __init__(self) -> None:
@@ -76,12 +83,18 @@ class _TreesPlacedAfterRestore:
             _removed(folder)
         self.kept = Path(SPEC_FOLDERS.made(prefix=f"{_PREFIX}{os.getpid()}-"))
         try:
-            shutil.copyfile(_SAVED, self.kept / "graph.json")
+            saved_by_names_in(_REPOSITORY, self.kept)
             self.graph = Graph()
             self.graph.kept_in = self.kept
-            self.graph.reads.open_saved(_REPOSITORY)
+            self.dropped = self.graph.load_json(_REPOSITORY)
             self.held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
+            # As the server's warm read does before it places the trees (``SessionGraph._warmed``).
+            self.graph.reads.list_every_name()
+            # Listed before the placement starts, so the first round is taken while it runs.
+            self.files = sorted((_REPOSITORY / "harness").rglob("*.py"))[:_FILES_A_ROUND]
             self.rounds = self._rounds_beside(self._placing())
+            # The first call after a restart lists the files not read yet, once, as a first read does.
+            self.graph.return_nodes(_FILTER)
             started = time.perf_counter()
             self.graph.return_nodes(_FILTER)
             self.return_nodes_seconds = time.perf_counter() - started
@@ -100,10 +113,12 @@ class _TreesPlacedAfterRestore:
 
     def _rounds_beside(self, placing: threading.Thread) -> list[float]:
         """The seconds each round of a call looking at files took while placing ran."""
-        files = sorted((_REPOSITORY / "harness").rglob("*.py"))[:_FILES_A_ROUND]
+        files = self.files
         call = ToolCall({}, _REPOSITORY, ToolRequest(tool="board.overview", answers_a_chat=True))
         rounds = []
-        while placing.is_alive():
+        # At least one round: the trees of a graph opened by names place in a few hundredths of a second, often before
+        # the first round begins.
+        while placing.is_alive() or not rounds:
             with CALLS_BEING_ANSWERED.answering(call):
                 started = time.perf_counter()
                 for file in files:
@@ -128,8 +143,11 @@ with description("this repository's explorer trees placed in the background afte
         if run is not None:
             run.leave()
 
-    with it("should hold the repository's whole graph"):
-        expect(self.run.held).to(be_above(_NODES_OF_THE_REPOSITORY))
+    with it("should hold the saved graph as saved, through the one way a graph is opened, dropping it for no reason"):
+        expect(self.run.dropped).to(be_none)
+
+    with it("should hold the names of the repository's hierarchy"):
+        expect(self.run.held).to(be_above(_NAMES_OF_THE_REPOSITORY))
 
     with it("should let a call beside the placement answer each round within its budget, at the median"):
         expect(statistics.median(self.run.rounds)).to(be_below(_ROUND_BUDGET_SECONDS))

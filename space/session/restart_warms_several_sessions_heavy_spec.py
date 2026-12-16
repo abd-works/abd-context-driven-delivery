@@ -32,6 +32,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS  # noqa: E402
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, SESSION_OPENING, ToolCall, ToolRequest  # noqa: E402
 from harness.diagnostics.server_health import ServerHealth  # noqa: E402
 from harness.graph.memory_spec_support import ProcessTreeMemory  # noqa: E402
+from harness.graph.spec_support import opened_whole  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from space.kanban.board_tools_examples import ProjectTools  # noqa: E402
 from space.session.sessions import SERVED_SESSIONS  # noqa: E402
@@ -52,21 +53,21 @@ SESSIONS = ("main", "second", "third")
 CALL_BUDGET_SECONDS = 2.0
 # The longest the warms and their catch-ups are given to end.
 WARM_LIMIT_SECONDS = 300.0
-# The most memory this spec's process and the workers it starts may hold at once, in MB.
+# The most memory this spec's process may hold at once, in MB.
 MEMORY_BUDGET_MB = 1024
 # How long a call waits before it is asked again.
 ASKED_AGAIN_SECONDS = 0.2
-# The threads a restart's warm starts for each session: its warm read, its worker's warm and its catch-up's reads.
-WARM_RUNS = ("warm-graph-", "warm-worker-", "put-off-reads")
+# The threads a restart's warm starts for each session: its warm read.
+WARM_RUNS = ("warm-graph-",)
 
 
 def _shop_saved_in(project: ProjectTools, session: str) -> Path:
-    """The session's saved graph written as its own graph reads the project whole and saves it, with its manifest: the
-    saved graph holds the session's roots, so a start opens on it and catches up only what changed since."""
+    """The session's saved graph written as its own graph, opened by names, opens every file of the project and saves
+    it, with its manifest: the saved graph holds the session's roots, so a start opens on it and catches up only what
+    changed since. Every session working on the whole project saves in the one file of its checkout (Graph.saved_in)."""
     sessions = SERVED_SESSIONS.of_project(project.root.resolve())
     held = sessions.named(session) or sessions.create(session)
-    graph = held.session_graph.graph
-    graph.current()
+    graph = opened_whole(held.session_graph.graph, project.root.resolve())
     graph.save_json()
     return held.session_graph.saved_file
 
@@ -99,6 +100,16 @@ def _warm_started(project: ProjectTools) -> None:
 def _warming() -> list[str]:
     """The threads of the warm and its catch-ups running now."""
     return [thread.name for thread in threading.enumerate() if thread.name.startswith(WARM_RUNS)]
+
+
+def _cart_total_opened_in_main(project: ProjectTools) -> str:
+    """The text of Cart's total as main's warmed graph holds it once a call opens the cart's file: a graph opened by
+    names forgets the nodes of a file changed since it was saved and reads that file when a node of it is opened (CDR
+    0007); nothing reads it after a call answers (card 1032736f2259)."""
+    graph = SERVED_SESSIONS.of_project(project.root.resolve()).named("main").session_graph.graph
+    graph.reads.open_files([project.root.resolve() / SHOP / "cart.ts"])
+    totals = [node for node in graph.practices.opened["clean_engineering"].reading.in_graph.nodes("Operation") if node.name == "total" and node.source.file.endswith(f"{SHOP}cart.ts")]
+    return "".join(node.source.text for node in totals)
 
 
 class _CallsAsked:
@@ -145,7 +156,8 @@ def _warmed(spec) -> None:
     # Files unchanged beside the one changed, so the catch-up reads that one again rather than the whole project.
     for index in range(UNCHANGED_FILES):
         (shop / f"shelf{index}.ts").write_text(f"export class Shelf{index} {{\n  size() {{ return {index}; }}\n}}\n", encoding="utf-8")
-    for saved in [_shop_saved_in(spec.project, session) for session in SESSIONS]:
+    # The sessions share the checkout's one saved graph, so its shop is copied once, however many sessions saved it.
+    for saved in dict.fromkeys(_shop_saved_in(spec.project, session) for session in SESSIONS):
         _shop_copied_in(saved)
     # A file changed since the graphs were saved, which each session's catch-up reads in its worker.
     (shop / "cart.ts").write_text(CART.replace("return 1", "return 12"), encoding="utf-8")
@@ -175,8 +187,8 @@ with description("a restarted cdd server, with chats on several sessions, warmin
     with it("should leave the graph of every other session a chat has open until a call asks for it"):
         expect([run for run in self.calls.runs_seen if run.startswith("warm-graph-") and run != "warm-graph-main"]).to(equal([]))
 
-    with it("should catch up the file changed since the graphs were saved"):
-        expect(self.calls.runs_seen).to(contain("put-off-reads"))
+    with it("should read the file changed since the graphs were saved when a call opens it"):
+        expect(_cart_total_opened_in_main(self.project)).to(contain("return 12"))
 
     with it("should answer board.overview within its budget all along"):
         expect(self.calls.longest["board.overview"]).to(be_below(CALL_BUDGET_SECONDS))

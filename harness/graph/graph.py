@@ -41,6 +41,7 @@ from harness.graph.files_of_edit import edit_whole
 from harness.graph.edits_taken_out import EditsTakenOut
 from harness.graph.files_waiting import FilesWaiting
 from harness.graph.render_stamps import RenderStamps
+from harness.graph.moves_told import MovesTold
 from harness.graph.write_failures import FailedWrite, HandEditConflict, NodeLeftAsItWas, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.graph.graph_build import GraphBuild
@@ -369,6 +370,12 @@ _NOT_HELD = object()
 _NEVER_CHANGED_IN_PLACE = frozenset({str, int, float, bool, type(None)})
 
 
+
+def _format_of_place(name: str) -> str:
+    """The format a key of a node's written-in fact names: ``markdown`` for ``markdown`` and for ``markdown#2``, its
+    second file of that format (``Node.written_at``)."""
+    return name.split("#", 1)[0]
+
 class Node:
     """children is the list populate writes on this node. Direct edges are the children. Grouped and relationship edges sit under one child named for the kind.
 
@@ -485,6 +492,7 @@ class Node:
         return self.local_name_by(self.schema if self.practice is not None else None)
 
     @property
+    @data_field
     def path(self) -> str:
         """The node's full identity, by its practice's schema (``path_by``): worked out once, and kept until the node
         or a node above it is renamed, let go of or moved (``HeldPaths``)."""
@@ -572,9 +580,10 @@ class Node:
                 levels.append(above)
                 break
             seen.add(id(node))
-            folder = schema.declaring(node.type, "path") if schema is not None else None
+            declaring = schema.declaring(node.type, "path") if schema is not None else None
+            folder = declaring.folder if declaring is not None else ""
             name = node.local_name_by(schema)
-            levels.append(f"{folder.field('path')}/{name}" if folder is not None else name)
+            levels.append(f"{folder}/{name}" if folder else name)
             node = node._place_in_tree()[0]
         path = "/".join(reversed(levels))
         if known is not None:
@@ -852,48 +861,83 @@ class Node:
         return self.fidelity_read_at == fidelity
 
     def written_at(self, location: Location) -> None:
-        """Record that this node is written at location too, in another format than its own file's. One thing written
-        in several formats, such as a class a model document describes and code declares, is one node: it keeps the
-        file of the format with the most detail as its source, and each other format's place as a fact
-        (``written_in``), so the file view can show each of its files and a saved graph keeps them. The format is the
-        one that reads location's file. A node keeps one place for each format: the first one given, which its reader
-        gives the nearest file first, moved when the same file gives it again, as a refresh of that file does. Its own
-        file is no other format's place: a refresh that reads a document again finds the nodes the document alone wrote
-        under the class it describes, and they stay as a fresh read leaves them."""
+        """Record that this node is written at location too, in another format than its own file's, or in a second file
+        of a format it is written in already. One thing written in several files, such as a class a model document
+        describes and code declares, is one node: it keeps the file of the format with the most detail as its source,
+        and each other place as a fact (``written_in``), so the file view can show each of its files, an edit named by
+        any of them finds it, its edits write every one of them, and a saved graph keeps them. The format is the one that
+        reads location's file. The first place given in a format is its place in that format (``places``), which its
+        reader gives the nearest file first; a place in another file of that format, such as a class carded in two model
+        documents of its module, is kept beside it under the format's name and a count (``markdown#2``), one of
+        ``all_places``. A place is moved when the same file gives it again, as a refresh of that file does. Its own file
+        is no other place: a refresh that reads a document again finds the nodes the document alone wrote under the
+        class it describes, and they stay as a fresh read leaves them."""
         if location.file == self.source_file:
             return
         written = Path(location.file)
         format_name = str(self.practice.formats.reading_with(written, self.graph.practices.held.values()) or "graph")
         held = dict(self.data.get(WRITTEN_IN_FACT) or {})
-        if format_name in held and held[format_name][0] != location.file:
-            return
-        held[format_name] = [location.file, location.line or 0, location.end_line or 0]
+        key = next((name for name, place in held.items() if _format_of_place(name) == format_name and place and place[0] == location.file), None)
+        if key is None:
+            # Its own file's format is taken by its own file, so a second file of that format is that format's second.
+            taken = {*held, self._own_format}
+            key = format_name if format_name not in taken else next(f"{format_name}#{count}" for count in range(2, len(taken) + 3) if f"{format_name}#{count}" not in taken)
+        held[key] = [location.file, location.line or 0, location.end_line or 0]
         self.set_fact(WRITTEN_IN_FACT, held)
+
+    @property
+    def _own_format(self) -> str:
+        """The format of the file this node is read from, the one ``places`` gives first; empty for a node read from no
+        source."""
+        return "" if self.source is None else str(self.file_language or "graph")
 
     def not_written_in(self, file: str) -> None:
         """Take off this node's place in file, a file besides its own, once file no longer writes it, as a card whose
-        line for a member was taken out or renamed; nothing when file never wrote it."""
+        line for a member was taken out or renamed; nothing when file never wrote it. A second file of the format, such
+        as a class's second model document, becomes its place in that format."""
         held = dict(self.data.get(WRITTEN_IN_FACT) or {})
         kept = {name: place for name, place in held.items() if place[0] != file}
-        if kept != held:
-            self.set_fact(WRITTEN_IN_FACT, kept)
+        if kept == held:
+            return
+        for name in [name for name in kept if "#" in name]:
+            if _format_of_place(name) not in {*kept, self._own_format}:
+                kept[_format_of_place(name)] = kept.pop(name)
+        self.set_fact(WRITTEN_IN_FACT, kept)
 
     @property
     def places(self) -> dict[str, Location]:
         """Where this node is written, by format: its own file's format first, then each other format it is written in
-        (``written_at``); a node read from no source, such as a thin slice's increment, has no file of its own."""
-        own = {} if self.source is None else {str(self.file_language or "graph"): Location(self.source.file, self.source.start_line, self.source.end_line)}
-        others = {name: Location(*place) for name, place in (self.data.get(WRITTEN_IN_FACT) or {}).items()}
+        (``written_at``), one place each; a node read from no source, such as a thin slice's increment, has no file of
+        its own. A second file of a format, such as a class's second card, is one of ``all_places``."""
+        own = {} if self.source is None else {self._own_format: Location(self.source.file, self.source.start_line, self.source.end_line)}
+        others = {name: Location(*place) for name, place in (self.data.get(WRITTEN_IN_FACT) or {}).items() if "#" not in name}
         return {**own, **{name: place for name, place in others.items() if name not in own}}
 
     @property
+    def all_places(self) -> list[tuple[str, Location]]:
+        """Every place this node is written in, each with its format: ``places`` first, then each second file of a
+        format it is written in already, such as the second model document that cards a class (``written_at``), its own
+        file's format among them."""
+        own, held = self._own_format, (self.data.get(WRITTEN_IN_FACT) or {}).items()
+        seconds = [(_format_of_place(name), Location(*place)) for name, place in held if place and ("#" in name or name == own)]
+        return [*self.places.items(), *seconds]
+
+    def place_in(self, file: str) -> Location | None:
+        """Its place in file: the lines it is read from when that is file, else its place there in another format or a
+        second file of one (``all_places``); none when file does not write it."""
+        if self.source is not None and self.source.file == file:
+            return Location(self.source.file, self.source.start_line, self.source.end_line)
+        return next((place for _, place in self.all_places if place.file == file), None)
+
+    @property
     def other_places(self) -> list[Location]:
-        """Each place this node is written in besides its own file, as ``places`` lists them after its own; none for a
-        node written only in its own file, which most are, found without working out its own file's format, so a save
+        """Each place this node is written in besides its own file, as ``all_places`` lists them after its own; none for
+        a node written only in its own file, which most are, found without working out its own file's format, so a save
         or a filter that asks it of every node in a large graph stays fast."""
         if not self.data.get(WRITTEN_IN_FACT):
             return []
-        return list(self.places.values())[1:]
+        own = self.source_file
+        return [place for _, place in self.all_places if not own or place.file != own]
 
     @property
     def written_files(self) -> list[Path]:
@@ -1843,13 +1887,23 @@ class PracticeNodes:
         """Whether node itself, not another of its id, is among the practice's nodes."""
         return id(node) in self._held
 
-    def place_held_at(self, node: Node) -> tuple[int, int]:
-        """Where node, one the practice holds, comes among its nodes: its type's place, then its own among that type's;
-        one held by its name only comes after every other."""
-        if node.is_named_only:
-            return len(self._by_type), next(index for index, key in enumerate(self._named_only) if key == id(node))
-        place = next(index for index, each in enumerate(self._by_type[node.type]) if each is node)
-        return list(self._by_type).index(node.type), place
+    def in_held_order(self, groups: list[list[Node]]) -> None:
+        """Put the nodes of each group, all held by the practice, in the order it holds them: by their type's place,
+        then their own among that type's, one held by its name only after every other. Each type's places are worked
+        out once for every group: found node by node, each walked its type's nodes, 3,897 walks of 16,000 nodes, 1.5 s of
+        the 3.9 s check of one file on this repository (card 94ec19ac1b39)."""
+        types = {kind: place for place, kind in enumerate(self._by_type)}
+        places: dict[str, dict[int, int]] = {}
+
+        def place_of(node: Node) -> tuple[int, int]:
+            kind = None if node.is_named_only else node.type
+            if kind not in places:
+                held = self._named_only if kind is None else (id(each) for each in self._by_type[kind])
+                places[kind] = {key: index for index, key in enumerate(held)}
+            return (len(types) if kind is None else types[kind]), places[kind][id(node)]
+
+        for group in groups:
+            group.sort(key=place_of)
 
     def duplicate_paths(self) -> dict[str, list[Node]]:
         """Each path two or more of the practice's nodes read from one file are at, with those nodes in the order they
@@ -2215,6 +2269,7 @@ class PracticeRuleRun:
         if not checks:
             not_run.all_run()
             return
+        practice.reading.rules_about_to_run()
         context = RuleCheckContext(practice)
         whole = [check for check in checks if check.checks_whole_practice]
         not_run_checks, not_run_nodes = self._not_run_by(not_run, EVERY_RULE_NOT_YET_RUN if reach is None else rules_batch)
@@ -2603,13 +2658,12 @@ class Graph(GraphExplorer):
     (``practice.reading.in_graph.nodes("Story")``); the graph aggregates those parts. A session gives its graph the session's own
     practices, the same objects its actions work with; a graph no session holds makes a set of its own from the
     catalogue; a model object made apart from any graph joins one when a graph adopts it. The graph changes only when a
-    call asks: ``load_working_copy`` and ``load_files`` read a folder or files, and ``refresh`` reads again exactly the
+    call asks: ``load_json`` opens it by names on a folder, ``load_files`` reads the files a call names, and ``refresh`` reads again exactly the
     files an action wrote. Each of its jobs is a part it makes once and keeps: its practices, the scope of the read it
     last made (``scope``, a *LoadScope* each read makes for itself), its build (``build``), the schema edges between its
     model objects (``schema_edges``), and its reads (``reads``). Its MCP operations are the one entry: its own loads and
     saves, and the explorer's queries, which *GraphExplorer* publishes under the same toolset name. The call a tool
-    answers stops here: a tool says whether its build is for a chat's call (``apart``), which reads the practices its views show first, as it does for a call the cdd
-    server answers for a chat."""
+    answers stops here."""
 
     def __init__(self, practices: Iterable[PracticeGuidance] | None = None) -> None:
         # The File node of any file a view opens, and the links drawn to or from a file no practice reads.
@@ -2632,6 +2686,9 @@ class Graph(GraphExplorer):
         # The folder a session's graph is saved in, the session's own folder; none for a graph no session holds, such as
         # the graph tool's, which saves in the folder it loads.
         self.kept_in: Path | None = None
+        # The folder the graph's file is saved in when it is not the one it is kept in: a session's graph is saved in a
+        # folder of its checkout every session there shares, while its change log stays the session's own.
+        self.saved_in: Path | None = None
         # What the nodes the graph holds were read from (CDR 0005 §2), saved with them; none when that is not known,
         # as for a graph read only in part, or read whole by a load that was not made current.
         self.manifest: GraphManifest | None = None
@@ -2663,6 +2720,9 @@ class Graph(GraphExplorer):
         self.replaying_log = False
         # Who is told a write a format of the graph failed: the server's log, until a session's graph tells its chat.
         self.failures_told: WriteFailuresTold = WriteFailuresLogged()
+        # Who is told a node's rename or move, for links kept outside the practices' files: nobody, until a session's
+        # graph keeps some (*MovesTold*).
+        self.moves_told: MovesTold = MovesTold()
         # The change log of every edit made on the graph's persistent nodes, made once the first edit asks for it.
         self._changes: ChangeLog | None = None
 
@@ -2698,9 +2758,9 @@ class Graph(GraphExplorer):
     def file_in_log(self, path: Path) -> str:
         """path as the change log names a file: from the graph's folder, so a project that was moved finds it; whole for
         one on another drive."""
-        folder = self.scope.folder
+        folder = self.scope.whole_folder
         try:
-            return Path(os.path.relpath(path, whole_path(folder))).as_posix() if folder is not None else path.as_posix()
+            return Path(os.path.relpath(path, folder)).as_posix() if folder is not None else path.as_posix()
         except ValueError:
             return path.as_posix()
 
@@ -2731,10 +2791,13 @@ class Graph(GraphExplorer):
 
     def format_state(self, written: FidelityFormat, active: bool) -> FormatState:
         """Where a fidelity's format (written) stands against the change log (``ChangeLog.state_of``), and what failed on
-        its last write, or why a file of it an edit wrote waits to be written (*FilesWaiting*)."""
+        its last write, or why a file of it an edit wrote waits to be written (*FilesWaiting*). A change the log passed
+        while its file waits is behind still, since the file holds none of it, so a badge red for a hand edit says how
+        many changes wait there."""
         state = self.changes.state_of(written, active)
         waits = [each.said for each in self.files_waiting.failures if each.format == written.format and (each.change is None or written.writes(each.change))]
-        return FormatState(state.format, active, state.behind, state.failure or next(iter(waits), ""))
+        in_files = [change for change in self.files_waiting.changes_in(written.format) if written.writes(change) and self.changes.holds(written, change.position)]
+        return FormatState(state.format, active, state.behind + len(in_files), state.failure or next(iter(waits), ""))
 
     def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
         """format as each fidelity of a practice the graph holds writes it, of those whose declared outputs name path in
@@ -3024,7 +3087,7 @@ class Graph(GraphExplorer):
         was, in_graph = part or change.node_path, self.practices.named(change.practice).reading.in_graph
         below = was[len(change.node_path.rpartition("/")[0]):].lstrip("/")
         for node in [each for path in dict.fromkeys((was, *(f"{each.rpartition('/')[0]}/{below}".lstrip("/") for each in held))) for each in in_graph.nodes_at_path(path)]:
-            files = [place.file for place in (node.source, *node.places.values()) if place is not None]
+            files = [place.file for place in (node.source, *(place for _, place in node.all_places)) if place is not None]
             if (part or kind.loads_type(node.type)) and not {change.file, file_now} & set(files) and any(Format.from_extension(Path(file).suffix).name == format for file in files):
                 return node
         return None
@@ -3043,8 +3106,8 @@ class Graph(GraphExplorer):
         if not part and change.path_after(change.node_path) == change.node_path or (left := self.left_in(change, format, part)) is None:
             return
         practice = self.practices.named(change.practice)
-        files = [place.file for place in (left.source, *left.places.values()) if place is not None]
-        self.reads.refresh([str(Path(practice.reading.in_graph.source_root) / file) for file in dict.fromkeys(files)], apart=False, checks=False)
+        files = [place.file for place in (left.source, *(place for _, place in left.all_places)) if place is not None]
+        self.reads.refresh([str(Path(practice.reading.in_graph.source_root) / file) for file in dict.fromkeys(files)], checks=False)
         if (left := self.left_in(change, format, part)) is not None:
             raise NodeLeftAsItWas(change, left.source.file, part)
 
@@ -3214,7 +3277,7 @@ class Graph(GraphExplorer):
             return now
         self.reads.open_path(change.practice, now[0])
         nodes = self.practices.named(change.practice).reading.in_graph.nodes_at_path(now[0])
-        places = [place.file for node in nodes for place in (node.source, *node.places.values()) if place is not None]
+        places = [place.file for node in nodes for place in (node.source, *(place for _, place in node.all_places)) if place is not None]
         return now[0], next((file for file in places if Path(file).suffix == Path(change.file).suffix), now[1])
 
     def _held_since(self, change: NodeChange) -> tuple[str, list[str]]:
@@ -3293,34 +3356,6 @@ class Graph(GraphExplorer):
     @long_call
     @mcp
     @agent_tool
-    def load_working_copy(
-        self,
-        folder: str,
-        practices: dict[str, str],
-        database: str | None = None,
-        overlays: list[str] | None = None,
-        force: bool = False,
-        call: ToolCall | None = None,
-    ) -> GraphLoaded:
-        """Open each practice on its source root and build the explorer tree.
-
-        A saved graph in the folder's ``.context`` is used when it already holds
-        every requested practice (extra cached practices are fine), each on the
-        same source root, with the same overlays. Nothing watches the files: a
-        file changed since is read again only by ``refresh`` with that file, or
-        by a forced load, which always rebuilds. Every rebuild merges into the
-        serialized graph so other practices already cached stay put.
-        """
-        # Taken as every load takes them, waiting for the rest of a whole read under way before choosing anything.
-        with self.reads.taken():
-            self.scope = LoadScope(whole_path(database or folder))
-            self.practices.choose({self.practices.named(key): whole_path(Path(folder) / root) for key, root in practices.items()})
-            self.overlays = list(overlays or [])
-            return self.reads.load(force, _builds_apart(call))
-
-    @long_call
-    @mcp
-    @agent_tool
     def load_practice_roots(self, call: ToolCall | None = None) -> GraphLoaded:
         """Read each practice this graph's views show from the files under the folders its session names for it (its
         session roots: the practice's folder and every folder added to one of its fidelities), with the overlays the graph
@@ -3330,7 +3365,7 @@ class Graph(GraphExplorer):
         turned off offers no tree, no roots, and no filter choice. Made again, the load reads only the files changed or
         added since, and an edit made after it leaves the graph holding what it gave. A practice no session works in
         has no root, and one whose folders are not written yet has nothing to read: both are left out."""
-        return self.reads.practice_roots(_builds_apart(call))
+        return self.reads.practice_roots()
 
     @long_call
     @mcp
@@ -3355,23 +3390,25 @@ class Graph(GraphExplorer):
             self.scope = LoadScope.of_paths(root, files)
             self.practices.choose({self.practices.named(key): root for key in practices})
             self.overlays = list(overlays or [])
-            return self.reads.edited_files(_builds_apart(call))
+            return self.reads.edited_files()
 
     def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
-        """Make the graph hold the whole working copy as it is now before it is read: every practice it holds read
-        from its folder, only the files changed, added, or removed since it was read read again, in one refresh that
-        saves it; or the whole graph read again when what it was read from cannot be trusted, answering why."""
-        return self.reads.current(_builds_apart(call))
+        """Make a graph opened by names hold the working copy as it is now before it is read (``GraphReads.current``):
+        the files it read that changed since read again, or opened by names again when what it was read from cannot be
+        trusted, answering why. A graph that read only the files a call named reads nothing."""
+        return self.reads.current()
 
     def load_json(self, folder: str | Path, call: ToolCall | None = None, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
-        """Hold the graph saved in its JSON file for folder, as ``save_json`` wrote it, and read again only the files
-        changed, added, or removed since it was written; a graph open on folder already is only made current. The whole
-        working copy is read instead, answering why, when the file is missing, cannot be read, is in another shape, or
-        was read from other practices, roots, or overlays. The file is held as saved, with its rule results, whatever
-        code saved it, so a cdd server restarted for any reason, a repin onto other code included, answers in seconds.
-        With practices named, only the files they read are checked and read again (``GraphReads.current``); with files
-        named too, only those, the files of the nodes a view shows."""
-        return self.reads.load_saved(Path(folder), _builds_apart(call), practices, files)
+        """Open the graph on folder the one way a graph is read (the person, 2026-12-16), unless it is open on folder
+        already, then make it current: hold the graph saved in its JSON file, as ``save_json`` wrote it, when there is one
+        it can use, read again the files holding the hierarchy (the story map, the bounded context map ...) that are
+        newer, and forget the nodes of every other file changed since, which is read once a node of it is opened. With no
+        saved graph it can use, as when the file is missing, cannot be read, is in another shape, or was read from other
+        practices, roots, or overlays, it reads the files holding the hierarchy alone. The file is held as saved, with
+        its rule results, whatever code saved it, so a cdd server restarted for any reason answers in seconds. With
+        practices named, only the files they read are checked and read again (``GraphReads.current``); with files named
+        too, only those, the files of the nodes a view shows."""
+        return self.reads.load_saved(Path(folder), practices, files)
 
     @long_call
     @mcp
@@ -3383,7 +3420,7 @@ class Graph(GraphExplorer):
         only once refresh is called with it.
         paths: the files written, absolute or from the graph's folder (the session's root); a folder stands for the
         source files under it. A file that is gone is dropped from the graph."""
-        return self.reads.refresh(paths, _builds_apart(call))
+        return self.reads.refresh(paths)
 
     @mcp
     @agent_tool
@@ -3422,10 +3459,12 @@ class Graph(GraphExplorer):
 
     @property
     def saved_file(self) -> SavedGraphFile:
-        """The saved graph file of the loaded folder, made once for each folder the graph loads; a validate that checks
-        the session's saved graph reads it here."""
+        """The saved graph file of the loaded folder, made once for each folder the graph loads, in the folder it is
+        saved in (``saved_in``), else the one it is kept in; a validate that checks the session's saved graph reads it
+        here."""
         folder = self.scope.folder or Path()
-        path = self.kept_in / GRAPH_FILE_NAME if self.kept_in is not None else None
+        saved_in = self.saved_in or self.kept_in
+        path = saved_in / GRAPH_FILE_NAME if saved_in is not None else None
         held = self._saved_graph_file
         if held is None or held[0] != folder:
             held = self._saved_graph_file = (folder, SavedGraphFile(folder, report_progress, path))
@@ -3436,7 +3475,7 @@ class Graph(GraphExplorer):
     @agent_tool
     def set_overlays(self, overlays: list[str], call: ToolCall | None = None) -> AppliedOverlays:
         """Apply pattern overlays, folders holding practices/, and rebuild the explorer tree from the open folder; answer with the graph's inventory."""
-        return AppliedOverlays(self.reads.apply_overlays(overlays, _builds_apart(call)))
+        return AppliedOverlays(self.reads.apply_overlays(overlays))
 
     @contextmanager
     def synch_turn(self) -> Iterator[None]:
@@ -3445,9 +3484,3 @@ class Graph(GraphExplorer):
         batch broke the batch's writes (card b9cd2b3b9702)."""
         with self.changes.taking_turns, self._synching:
             yield
-
-
-def _builds_apart(call: ToolCall | None) -> bool:
-    """Whether the build a call asks for is for a chat's call (``apart``), which reads the practices its views show first: it
-    does for a call the cdd server answers for a chat. The build runs in this process, as every build does."""
-    return call is not None and call.request.answers_a_chat

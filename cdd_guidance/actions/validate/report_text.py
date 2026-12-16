@@ -137,8 +137,9 @@ class ReportText:
             lines.append(self._accepted_line(accepted))
         if unread:
             lines.append(self._unread_line(unread))
-        if self._checked.files_left:
-            lines.append(f"**Not a check of everything:** {files_left_said(self._checked.files_left)}")
+        left = files_left_said(self._checked.files_left, self._checked.every_file_said)
+        if left:
+            lines.append(f"**Not a check of everything:** {left}")
         if self._checked.outside_areas:
             lines.append(self._outside_areas_line(self._checked.outside_areas))
         lines.extend([f"**AI rules in scope:** {len(self._rules_in_scope())}", ""])

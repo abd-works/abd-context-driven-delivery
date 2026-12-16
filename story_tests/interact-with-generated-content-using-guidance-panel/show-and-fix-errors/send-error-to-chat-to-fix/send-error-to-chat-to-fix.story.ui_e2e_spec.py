@@ -46,9 +46,6 @@ MISSING_POLICY = f"{STORY_MAP} has a link that leads nowhere: .context/returns-p
 LENS_CHAT = "lens-chat"
 
 
-FIDELITY = "stories-story-map"
-
-
 def _seed_bookshop(root: Path) -> None:
     for path, text in ((STORY_MAP, STORY_MAP_TEXT), (THIN_SLICE, "# Thin Slice\n")):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -65,8 +62,7 @@ def _opened(stack: FilesStack, ticket: str, chat: str = "", file: str = ""):
     """The Files app on ticket's story map files, opened by chat, or by no chat, on file when the link names one: a link
     that names no file opens none."""
     page = stack.browser.new_page(viewport={"width": 1600, "height": 900})
-    named = {"files": ticket, "fidelity": FIDELITY, "project": str(stack.project), **({"chat": chat} if chat else {}), **({"file": file} if file else {})}
-    page.goto(f"http://127.0.0.1:{stack.port}/?{urllib.parse.urlencode(named)}")
+    page.goto(stack.address(ticket, **({"chat": chat} if chat else {}), **({"file": file} if file else {})))
     return page
 
 

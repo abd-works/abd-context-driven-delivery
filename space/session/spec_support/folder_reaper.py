@@ -30,7 +30,7 @@ SPEC_FOLDER_PREFIX = "cdd-s-"
 REAPED_PREFIXES = ("cdd-p-", "cdd-spec-home-", "cdd-example-home-", SPEC_FOLDER_PREFIX)
 
 # How long a reaper keeps trying to remove a folder after its process ended: the ended process's own children, such as
-# a kept graph worker reading a pipe of that process, let go of the folder's files only once they end too.
+# a worker process reading a pipe of that process, let go of the folder's files only once they end too.
 _REMOVAL_SECONDS = 60.0
 _RETRY_SECONDS = 0.5
 

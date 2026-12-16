@@ -18,16 +18,20 @@ from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.mcp_server import ProjectToolsets
 from space.session.session import Session
-from harness.process.capped_log_file import LOG_SIZE_LIMIT_BYTES
+from harness.process.capped_log_file import LOG_SIZE_LIMIT_BYTES, CappedLogFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.process.log_timestamp import LogTimestamp
 from harness.graph.graph_rebuilt import GraphRebuilt
+from harness.graph.rules_code import RULES_OF_PRACTICES
 from space.session.session_log import LogLine, ParsedLog
 from space.session.sessions import SERVED_SESSIONS, Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+# The size the log of a size-limit example rolls at: what rolls is the same at any size.
+SMALL_LOG_LIMIT_BYTES = 4 * 1024
 
 # The first practices a process makes read and parse their guidance for every later one; made once here, before any
 # example, so no example pays for that first read.
@@ -178,6 +182,11 @@ with description("a session loop"):
             expect(self.sessions_inside is self.sessions_at_top).to(equal(True))
 
     with context("whose practice a call reaches"):
+        # The guidance's rule files and git's versions of them are listed once for the process, as the server lists them
+        # before anyone waits on a graph, so the session's first graph does not wait on git.
+        with before.all:
+            RULES_OF_PRACTICES.read_ahead()
+
         with it("should be the practice's own session, the one the call opened"):
             repo = Path(SPEC_FOLDERS.made())
             (repo / ".git").mkdir()
@@ -217,6 +226,9 @@ with description("a session loop"):
     # A session's log is written on every tool call; capped, it cannot grow until it fills the disk.
     with context("whose log reached its size limit"):
         with before.each:
+            # A log a few kilobytes long rolls as a full-size one does, without writing two 4 MB lines for each example.
+            self.small_limit = patch.object(CappedLogFile.__init__, "__defaults__", (SMALL_LOG_LIMIT_BYTES,))
+            self.small_limit.start()
             repo = Path(SPEC_FOLDERS.made())
             Sessions(repo).switch("alpha", repo, create=True)
             self.session = Sessions(repo).current()
@@ -225,9 +237,12 @@ with description("a session loop"):
             self.session.log.record(LogLine("validate", practices=["Stories"], fidelities=["scenarios"], detail="graph-rule broken"))
             self.session.log.record(LogLine("validate", practices=["Stories"], fidelities=["scenarios"], detail="passed"))
             self.session.log.record(LogLine("moved-into", subject="Hardening"))
-            self.session.log.record(LogLine("tool", subject="x" * LOG_SIZE_LIMIT_BYTES))
+            self.session.log.record(LogLine("tool", subject="x" * SMALL_LOG_LIMIT_BYTES))
             self.session.log.record(LogLine("tool", subject="board.show"))
             self.folder = repo / ".sessions" / "alpha"
+
+        with after.each:
+            self.small_limit.stop()
 
         with it("should keep the earlier lines in session.log.1"):
             expect((self.folder / "session.log.1").read_text(encoding="utf-8")).to(contain("--- 3 chat-a"))
@@ -238,7 +253,7 @@ with description("a session loop"):
                 ["generate stories scenarios", "validate Stories scenarios passed", "moved-into Hardening"]))
 
         with it("should keep the work and moves when the new session.log is full in its turn"):
-            self.session.log.record(LogLine("tool", subject="x" * LOG_SIZE_LIMIT_BYTES))
+            self.session.log.record(LogLine("tool", subject="x" * SMALL_LOG_LIMIT_BYTES))
             self.session.log.record(LogLine("tool", subject="board.show"))
             expect([line.verb for line in self.session.log.reading.lines if line.verb != "---"]).to(equal(["generate", "validate", "moved-into"]))
 

@@ -69,7 +69,7 @@ with describe("a check of how code is used"):
         self.root = Path(SPEC_FOLDERS.made()) / "input"
         copy_tree(_SAMPLE, self.root)
         graph = Graph()
-        graph.load_working_copy(str(self.root), {"clean_engineering": "."}, force=True)
+        graph.load_files(str(self.root), ["clean_engineering"], ["."])
         self.typescript = _reads_beyond(graph.practices.named("clean_engineering"))
         self.python = _reads_beyond(practice_from_files(_SHOP).practice)
 

@@ -22,17 +22,37 @@ class SessionPractices:
     def __init__(self, session: Session) -> None:
         self._session = session
         self._outputs: dict[str, PracticeSessionOutput] | None = None
+        # The main session's practices the outputs wrap, for a session holding its checkout's one graph; none for
+        # outputs of practices of the session's own.
+        self._shared_from: dict[str, PracticeSessionOutput] | None = None
         self.lock = threading.RLock()
 
     @property
     def every(self) -> dict[str, PracticeSessionOutput]:
-        """A new instance of every practice, by key, each working in the session: made once on its root."""
+        """Every practice, by key, as the session has it: made once on its root. A session holding its checkout's one
+        graph (*CheckoutGraph*) other than the main session has the main session's instances, which that graph is made
+        with, each in an output of its own, so its practices read the one graph while what it switches on and the
+        formats it chooses stay its own; any other session makes a new instance of every practice, working in it."""
         with self.lock:
-            if self._outputs is None:
+            shared = self._shared()
+            if shared is not None:
+                if self._outputs is None or self._shared_from is not shared:
+                    self._outputs = {key: PracticeSessionOutput(output.guidance, self._session) for key, output in shared.items()}
+                    self._shared_from = shared
+                return self._outputs
+            if self._outputs is None or self._shared_from is not None:
                 self._outputs = {practice.key: PracticeSessionOutput(practice, self._session) for practice in PRACTICE_CATALOGUE.create_all()}
+                self._shared_from = None
                 for output in self._outputs.values():
                     output.guidance.work_in(output)
             return self._outputs
+
+    def _shared(self) -> dict[str, PracticeSessionOutput] | None:
+        """The main session's practices, when the session holds its checkout's one graph and is not the main session."""
+        checkout_graph = self._session.session_graph.checkout_graph
+        if checkout_graph is None or checkout_graph.main is self._session:
+            return None
+        return checkout_graph.shared_practices
 
     @property
     def working(self) -> list[str]:
@@ -45,3 +65,4 @@ class SessionPractices:
         """The practices were made on the session's old root, so they are made again when next asked for."""
         with self.lock:
             self._outputs = None
+            self._shared_from = None

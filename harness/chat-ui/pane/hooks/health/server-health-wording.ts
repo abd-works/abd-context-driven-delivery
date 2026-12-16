@@ -21,7 +21,7 @@ export function colourOf(part: Part): string {
   return part.app === undefined ? BRAND.muted : BRAND.text
 }
 
-// What hovering a part's icon shows, its name and how it stands: Files: running :8783.
+// What hovering a part's icon shows, its name and how it stands: Graph: running :5173.
 export function tooltipOf(part: Part): string {
   return `${part.label}: ${part.value}`
 }
@@ -30,8 +30,6 @@ export function tooltipOf(part: Part): string {
 const APP_ICONS: Record<string, string> = { Kanban: '▦', 'Story UI': '✎' }
 const APP_ICON = '▣'
 const RUNNING: AppData['status'] = 'running'
-// The Graph is a view inside the Files app, so the status row gives it no icon of its own.
-const SHOWN_IN_FILES = 'Graph'
 
 // An app reads its status, and the port it answers on while it runs: running :8778, not running, not installed. One a
 // person pressed that did not open reads why, and is down until a press opens it.
@@ -70,7 +68,7 @@ export function partsOf(health: ServerHealthJson, opening: AppOpeningJson): Part
   const { apps, e2eReview } = client
   return [
     hostPartOf(health),
-    ...apps.filter(app => app.label !== SHOWN_IN_FILES).map(app => appPartOf(app, opening)),
+    ...apps.map(app => appPartOf(app, opening)),
     ...client.testRuns.map(testRunPartOf),
     ...(e2eReview ? [e2eReviewPartOf(e2eReview)] : []),
   ]

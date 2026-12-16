@@ -47,8 +47,8 @@ class DrawnMap:
             self._epic_parts(child, depth + 1, parts)
 
     def part_at(self, path: str) -> StoryMap:
-        """A story map of only the node at path, every node under it and the epics above it, without their scenarios or
-        prose, which no drawing shows, sliced by every increment when it is drawn as a thin slice, each delivering those
+        """A story map of only the node at path, every node under it and the epics above it, with the links each node
+        gives its cell and without their scenarios or prose, which no drawing shows, sliced by every increment when it is drawn as a thin slice, each delivering those
         of its stories the part holds; for an increment, the whole map sliced by it alone, whose lane holds its cards."""
         part, stories = StoryMap(), {}
         own = [increment for increment in self._map.increments if increment.read_path == path] if self._with_slice else []
@@ -70,7 +70,7 @@ class DrawnMap:
         if not _in_line(epic.read_path, path):
             return None
         copy = Epic(epic.name, epic.sequential_order)
-        copy.read_path, copy.estimate = epic.read_path, epic.estimate or ""
+        copy.read_path, copy.estimate, copy.node_links = epic.read_path, epic.estimate or "", epic.node_links
         copy.epics = self._held(epic.epics, path, stories)
         copy.stories = list(self._stories_held(epic, path, stories))
         return copy
@@ -79,7 +79,7 @@ class DrawnMap:
         for story in epic.stories:
             if _in_line(story.read_path, path):
                 copy = Story(story.name, story.sequential_order, story.story_type)
-                copy.read_path, copy.actors = story.read_path, list(story.actors)
+                copy.read_path, copy.actors, copy.node_links = story.read_path, list(story.actors), story.node_links
                 stories[story.read_path] = copy
                 yield copy
 

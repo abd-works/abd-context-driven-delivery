@@ -1,0 +1,21 @@
+/* What the File Explorer and the Content Viewer share. Each pane is a .files-ui, which keeps these styles off the rest of
+   the page. The tokens are the guidance page's. */
+:where(.files-ui) button { color: inherit; font: inherit; cursor: pointer; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-sm); padding: 2px var(--space-xs); }
+:where(.files-ui) button:disabled { cursor: default; opacity: 0.5; }
+.files-ui .files-problem { margin: var(--space-xs) var(--space-md); padding: var(--space-xs); border: 1px solid var(--error); color: var(--error); white-space: pre-wrap; }
+.files-ui .files-note { color: var(--muted); }
+.files-ui .drawio-tab-link { color: var(--muted); text-decoration: none; padding: 0 var(--space-2xs); }
+.files-ui .drawio-tab-link:hover { color: var(--select); }
+.files-ui .source-path { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--muted); padding: var(--space-2xs) var(--space-sm); }
+.files-ui .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-xs); }
+.files-ui .empty-state { color: var(--muted); }
+.files-ui .copy-prompt { align-self: center; }
+.files-ui .toasts { position: fixed; right: var(--space-md); bottom: var(--space-md); display: grid; gap: var(--space-xs); max-width: 28rem; }
+.files-ui .toast { padding: var(--space-xs) var(--space-sm); background: var(--text); color: var(--surface); border-radius: var(--radius-sm); }
+/* The switch and the parent window chooser every window shows in its head. */
+.files-ui .window-sync-bar {
+  display: inline-flex;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.8rem;
+}

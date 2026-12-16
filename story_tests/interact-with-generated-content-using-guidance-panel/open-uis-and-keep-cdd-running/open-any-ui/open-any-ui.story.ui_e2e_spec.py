@@ -29,9 +29,6 @@ from files_app_browser import (
 )
 
 
-FIDELITIES = "ux-mockup,stories-story-map"
-
-
 with description("Story: Open Whiteboard In Files App") as self:
     with before.all:
         self.stack = FilesStack()
@@ -41,7 +38,7 @@ with description("Story: Open Whiteboard In Files App") as self:
 
     with context("Scenario: Open a whiteboard's board in Claude"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             # The board's address is in Claude; the tab a press opens is answered here, so the example needs no network.
             self.page.context.route(f"{BOARD_LINK}**", lambda route: route.fulfill(status=200, content_type="text/html", body="<html></html>"))
             diagram = self.page.locator('.format-toggle[title^="diagram:"]')
@@ -76,7 +73,7 @@ with description("Story: Open Whiteboard In Files App, opened on another project
 
     with context("Scenario: Open a whiteboard's board in Claude, Example: another project"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             diagram = self.page.locator('.format-toggle[title^="diagram:"]')
             diagram.wait_for(timeout=SHOWN_MILLISECONDS)
             if diagram.get_attribute("aria-pressed") != "true":

@@ -83,7 +83,7 @@ class SlicedShop(ShopProject):
     SCREEN = {"file": MAP_FILE, "read_path": "shop/book-list"}
 
     def __init__(self) -> None:
-        super().__init__(ux_map=UxGraphSlice(graph_read_from(FILES)).text_of("ux.json"), beside={})
+        super().__init__(ux_map=UxGraphSlice(graph_read_from(FILES)).text_of(MAP_FILE), beside={})
         # Written once by a node tool, so the file reads as each later write of the slice leaves it.
         self.call_from_chat("screen.edit_field", {**self.SCREEN, "field": "layout", "text": "two columns"})
         self.seeded = self.map_text

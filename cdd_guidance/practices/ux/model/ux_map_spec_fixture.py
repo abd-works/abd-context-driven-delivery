@@ -95,7 +95,7 @@ class OrderingMap:
         catalog.show_story(BROWSE_STORY)
         catalog.show_scenario(BROWSE_SCENARIO)
         catalog.append_interaction(made(Interaction, "open catalog", 0, trigger="opens", effect="lists the products",
-                                        step_pair=BROWSE_PAIR, state=BROWSE_STATE))
+                                        pair=BROWSE_PAIR, state=BROWSE_STATE))
         catalog.attach_domain_term("Product")
         catalog.domain_concepts = ["Catalog"]
         catalog.image = "screens/catalog.png"
@@ -112,11 +112,11 @@ class OrderingMap:
         browse = made(Control, "Browse", 0, control_type="button", label="Browse <all>", bound_field="")
         browse.states = ["primary"]
         browse.append_interaction(made(Interaction, "open cart", 0, trigger="click", effect="shows the cart", destination=cart,
-                                       step_pair=OPEN_CART_PAIR))
+                                       pair=OPEN_CART_PAIR))
         region.append_control(browse)
         products = made(StoryDemoControl, "Products", 1, control_type="bound-list", label="Products", bound_field="catalog.products", set_input="product", item_value="name", item_label="{name}")
         products.append_interaction(made(Interaction, "select product", 0, trigger=Interaction.EACH_ITEM, effect="chooses it",
-                                         step_pair=SELECT_PRODUCT_PAIR))
+                                         pair=SELECT_PRODUCT_PAIR))
         region.append_control(products)
         return region
 
@@ -164,7 +164,7 @@ def _control_outline(control: Control) -> tuple:
 
 def _interaction_outline(interaction: Interaction) -> tuple:
     return (interaction.name, interaction.trigger, interaction.effect, _name(interaction.destination),
-            interaction.step_pair, interaction.state, interaction.example_states)
+            interaction.pair, interaction.state, interaction.example_states)
 
 
 def _name(screen: Screen | None) -> str:

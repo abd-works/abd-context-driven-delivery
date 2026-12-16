@@ -32,6 +32,8 @@ class NotEditable(ValueError):
             return f"its {node.fact_tools[named]} tool changes it"
         if named in node.facts_not_edited:
             return f"no tool edits it: {node.facts_not_edited[named]}"
+        if named in node.linked_relations:
+            return "it is a link: its link, unlink and relink tools change it"
         edited = getattr(node, self.parts_named_in)
         return f"its {self.part}s are {', '.join(edited)}" if edited else f"it has no {self.part} an edit writes"
 

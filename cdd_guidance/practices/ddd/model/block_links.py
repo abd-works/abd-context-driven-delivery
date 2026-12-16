@@ -51,10 +51,11 @@ class LinkChange(NamedTuple):
 
 class BlockLinks(JoinedLinks):
     """*BlockLinks* are a building block's links of relation to other nodes of its domain, each written as the type of
-    one of the block's members. A relation to one node holds at most one link."""
+    one of the block's members, as the DDD schema's ``written:`` block of the block's type names it. A relation to one
+    node holds at most one link."""
 
-    def __init__(self, relation: str) -> None:
-        super().__init__(relation, relation)
+    def __init__(self, relation: str, fact: str = "") -> None:
+        super().__init__(relation, fact or relation)
 
     def named_on(self, card: Any) -> str:
         """The types on card, a block as a format reads it, that write the relation's links, as one text."""
@@ -124,8 +125,6 @@ class AssociatedEntities(BlockLinks):
     """The entities an entity refers to without owning them, each a property of its own, ``<< association >>
     payment: Payment``. An aggregate is entered by its root alone, so an entity of another aggregate is refused."""
 
-    def __init__(self) -> None:
-        super().__init__("associates")
 
     def named_on(self, card: Any) -> str:
         return " ".join(each.type_hint or "" for each in card.properties if isinstance(each, Property) and getattr(each, "stereotype", "") == _ASSOCIATION)
@@ -154,9 +153,8 @@ class OperationLinks(BlockLinks):
     """The links an operation of the block writes, by what it answers or takes; operation is how the block declares one
     when it has none to write a link in."""
 
-    def __init__(self, relation: str, operation: str) -> None:
-        super().__init__(relation)
-        self._operation = operation
+    # How the block declares the operation, such as ``+ create(): {root}``, which each kind names.
+    _operation = ""
 
 
 class AnsweredRoot(OperationLinks):
@@ -211,12 +209,17 @@ class AnsweredRoot(OperationLinks):
         return public if len(public) == 1 else []
 
 
+class CreatedRoot(AnsweredRoot):
+    """The one root a factory creates, which its ``create`` answers."""
+
+    _operation = "+ create(): {root}"
+
+
 class KeptRoot(AnsweredRoot):
     """The root a repository keeps: the root of the aggregate it is in, which no second repository keeps. Its one
     operation may be the one that saves the root, so only one called as it loads answers it."""
 
-    def __init__(self) -> None:
-        super().__init__("accesses", "+ load({variable}Id: {root}Id): {root}")
+    _operation = "+ load({variable}Id: {root}Id): {root}"
 
     def _only_operation(self, read: Any) -> list[Any]:
         return []
@@ -303,8 +306,7 @@ class JudgedObject(TakenObjects):
     """The one entity or value object a specification judges, handed to its ``isSatisfiedBy``; an entity inside another
     aggregate is reached only by its root, so it is refused."""
 
-    def __init__(self) -> None:
-        super().__init__("judges", "+ isSatisfiedBy({parameters}): boolean")
+    _operation = "+ isSatisfiedBy({parameters}): boolean"
 
     def refused_in(self, aggregate: Node, target: Node) -> str:
         return entered_only_by_root(aggregate, target)
@@ -313,8 +315,7 @@ class JudgedObject(TakenObjects):
 class WorkedOnAggregates(TakenObjects):
     """The aggregates a domain service works on, each handed to its operation by its root."""
 
-    def __init__(self) -> None:
-        super().__init__("worksOn", "+ {block}({parameters}): void")
+    _operation = "+ {block}({parameters}): void"
 
     def name_of(self, target: Node) -> str:
         root = next((edge.child for edge in target.practice.reading.in_graph.edge_index.from_parent("root", target)), None)
@@ -323,14 +324,3 @@ class WorkedOnAggregates(TakenObjects):
     def refused_in(self, aggregate: Node, target: Node) -> str:
         roots = target.practice.reading.in_graph.edge_index.from_parent("root", target)
         return "" if roots else f"{target.path} states no root yet, and a service is handed an aggregate by its root; add it with aggregate.new_entity_root"
-
-
-# The links each kind of building block holds.
-LINKS_OF_KIND: dict[str, BlockLinks] = {
-    "Repository": KeptRoot(),
-    "Factory": AnsweredRoot("creates", "+ create(): {root}"),
-    "Specification": JudgedObject(),
-    "DomainService": WorkedOnAggregates(),
-}
-ASSOCIATED_ENTITIES = AssociatedEntities()
-LINKS_OF_KIND.update({"EntityRoot": ASSOCIATED_ENTITIES, "Entity": ASSOCIATED_ENTITIES})

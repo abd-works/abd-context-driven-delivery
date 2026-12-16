@@ -6,6 +6,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices and TDD with the practice catalogue
+from harness.graph.rules_code import RULES_OF_PRACTICES
 from space.session import Sessions
 from space.session.session_record import MisshapenTestTiersError
 from space.session.spec_support.throwaway_project import ThrowawayProject
@@ -21,6 +22,11 @@ def _written(project, path, text="\n"):
 
 
 with description("the test tiers TDD records for a module's tests") as self:
+    # The guidance's rule files and git's versions of them are listed once for the process, as the server lists them
+    # before anyone waits on a graph, so the first example's graph does not wait on git.
+    with before.all:
+        RULES_OF_PRACTICES.read_ahead()
+
     with before.each:
         self.throwaway = ThrowawayProject()
         self.project = self.throwaway.root

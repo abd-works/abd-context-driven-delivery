@@ -54,6 +54,54 @@ class ExampleNodeLines(NodeLines):
                 rows.append(at)
         return rows
 
+    def taken_out_with_emptied_table(self) -> None:
+        """Take its row out of its table; when it is the table's last, take out the table, the heading of its group
+        when nothing else stands under that heading, and the Examples heading over them when no other table is left
+        under it, with the blank lines after them, so no empty table or heading stays behind for a read to find no
+        examples under. An outline's own table keeps its header, since its steps take their values from its columns:
+        ``take_out`` takes its row alone."""
+        row, _ = self._span
+        lines = self._stripped
+        top, last = row, row
+        if not row:
+            self.take_out()
+            return
+        while top > 1 and lines[top - 2].lstrip().startswith("|"):
+            top -= 1
+        while last < len(lines) and lines[last].lstrip().startswith("|"):
+            last += 1
+        if last - top > 2:
+            self.take_out()
+            return
+        start = self._headings_emptied(top, last)
+        end = last
+        while end < len(lines) and not lines[end].strip():
+            end += 1
+        if end == len(lines):
+            while start > 1 and not lines[start - 2].strip():
+                start -= 1
+        self._replace(start, end, [])
+
+    def _headings_emptied(self, top: int, last: int) -> int:
+        """The first line to take out with the table on lines top to last: the heading of its group just above it, and
+        the Examples heading above that when the next line written after the table is no table of it, but a heading of
+        its level or above, or the file's end."""
+        lines = self._stripped
+        start, above = top, _written_above(lines, top)
+        if above and heading_of(lines[above - 1])[0] == "heading":
+            start, above = above, _written_above(lines, above)
+        if not above or heading_of(lines[above - 1])[0] != "examples":
+            return start
+        below = next((at for at in range(last + 1, len(lines) + 1) if lines[at - 1].strip()), None)
+        ends = below is None or (lines[below - 1].lstrip().startswith("#") and _level(lines[below - 1]) <= _level(lines[above - 1]))
+        return above if ends else start
+
+
+def _written_above(lines: list[str], line: int) -> int:
+    """The last line above line that is not blank, counted from 1; 0 when none is."""
+    return next((at for at in range(line - 1, 0, -1) if lines[at - 1].strip()), 0)
+
+
 class ExampleTableLines(ExampleNodeLines):
     """*ExampleTableLines* are the lines of the table an example is written in, from its header row down to the
     example's own row: the span the markdown adapter reads the example from and renders it over, so a field edited

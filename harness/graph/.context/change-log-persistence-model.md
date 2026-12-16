@@ -47,11 +47,14 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 + Graph(practices: Iterable[PracticeGuidance] | None = None)
 ------
 + waiting: FilesWaiting
++ << composition >> file_texts: FileTexts
++ << composition >> render_stamps: RenderStamps
 + synch_turn(): Iterator
 + text_read(path: Path): str | None
 + refresh(paths: list[str], call: ToolCall | None = None): GraphLoaded
 	// one build for each file, its text read and its nodes replaced in one hold of the graph, let go between files while a call waits
 	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).text_of(path)
++ load_practice_roots(call: ToolCall | None = None): GraphLoaded
 
 // Keeping Changes
 + << composition >> changes: ChangeLog
@@ -148,7 +151,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 ## WrittenLinks
 
-*WrittenLinks* is how the formats of a kind of node write its links of one relation (`PersistentNode.editable_links`): the relation, the fact that holds each link as it is written, and the edge each target records back. It reads and writes them on a node, finds the node a path leads to among the types the practice's schema lets the relation lead to (`PracticeSchema.linked_types`), and says why an edit of them cannot be made, each time by asking the practice's schema: a path that leads to no node of those types (`refused`), a second link where the schema lets the relation lead to one node (`refused_as_second`, `PracticeSchema.leads_to_one`), and the last link of one the schema requires (`refused_as_last`, `PracticeSchema.requires`), which is the question the conforms-to-schema rule asks of every node. `refused_for_type` and `target_for_type` say the same for a node not on the graph yet, such as one being added. A practice asks here and repeats none of it; it extends *WrittenLinks* for a relation whose links it writes another way, or that asks of its target what no schema says, such as that another aggregate is entered only by its root.
+*WrittenLinks* is how the formats of a kind of node write its links of one relation, as the `written:` block of the node's type in its practice's schema names it, a field or a writer of the practice's reading (`PracticeReading.links_written_by`, `PersistentNode.link_fields`): the relation, the fact that holds each link as it is written, and the edge each target records back. It reads and writes them on a node, finds the node a path leads to among the types the practice's schema lets the relation lead to (`PracticeSchema.linked_types`), and says why an edit of them cannot be made, each time by asking the practice's schema: a path that leads to no node of those types (`refused`), a second link where the schema lets the relation lead to one node (`refused_as_second`, `PracticeSchema.leads_to_one`), and the last link of one the schema requires (`refused_as_last`, `PracticeSchema.requires`), which is the question the conforms-to-schema rule asks of every node. `refused_for_type` and `target_for_type` say the same for a node not on the graph yet, such as one being added. A practice asks here and repeats none of it; it extends *WrittenLinks* for a relation whose links it writes another way, or that asks of its target what no schema says, such as that another aggregate is entered only by its root.
 
 + WrittenLinks(relation: str, fact: str, back: str = "")
 ------
@@ -172,6 +175,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + refused(node: PersistentNode, path: str): str
 	// why node cannot be linked to the node at path; empty when it can
 	-> PracticeSchema.linked_types(node_type, relation)
++ text_from(node: PersistentNode, target: Node): str
 
 ## JoinedLinks
 
@@ -190,6 +194,58 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + write_in(read: PersistentNode)
 + is_written_in(read: PersistentNode): bool
 + taken(moved: MovedInGraph)
+
+## LinksReaching
+
+*LinksReaching* are the links that reach a node a node tool is about to remove, rename or move, or a node under it, from nodes outside them, in any practice: each edge on an open practice's edges whose holder's formats write it as a link (`PersistentNode.link_fields`, from the `written:` block of its type in its practice's schema), read before the edit as the holder writes it (*ReachingLink*), with the file and path its tools load the holder by. A removal takes each out (*LinksToRemoved*) and a rename or a move leads each to its node's new path (*LinksToMoved*), always by the holder's own link edit, so there is one way a link follows its node, in every practice.
+
+------
++ graph: Graph
++ reaching: list[ReachingLink]
+----
++ taken_in(): list[Node]
+
+## LinkTargetsWritten
+
+## LinksToRemoved : LinksReaching
+
+*LinksToRemoved* are the *LinksReaching* of a node a node tool is about to remove: before any kind's `remove` (`persisted`), each is taken out by its holder's own `unlink` edit, an edit of its own in the change log written in every format, never refused as the last link of a relation the schema requires (`TAKING_OUT_LINKS_TO_REMOVED`), since nothing is left to lead it to. The links and the removal are one edit (*FilesOfEdit*): a removal refused or failed puts every link back.
+
+------
++ held: list[HeldLink]
+----
++ taken_out(held: list[HeldLink]): list[tuple[HeldLink, Exception]]
++ left_checked(left: list[tuple[HeldLink, Exception]])
+
+## LinksToMoved : LinksReaching
+
+*LinksToMoved* are the *LinksReaching* of a node a node tool is about to rename or move (`rename`, `move_under`, `move_to`, wrapped by `persisted`), held as each holder writes it before the edit (*MovedLink*). Once the edit is made, each node is at the path the edit's change gives it (`NodeChange.path_after`, or the kind's `moved_to_file` for a move to another file), and each link still held as it was written is led there by the holder's own `relink` edit, its words naming each renamed level by its new name (`LinkText.led_to`). A link the edit wrote itself, as a class's name in another's declaration, and one the graph joins from the holder's own words (*JoinedLinks*), are left as the edit left them. A relink may lead a link another tool of its holder puts in, as an interaction's screen sets its When→Then pair (`LEADING_LINKS_TO_MOVED`), and a relink replayed from the change log is made the same way (`PersistentNode.replay`). The links and the edit are one edit (*FilesOfEdit*): a refused or failed relink puts every file back, and the formats besides each holder's own are written once the last relink is made (*WritesPutOff*). Whoever keeps links outside the practices' files, as the session's idea file keeps its Story links, is told the new paths (*MovesTold*).
+
+------
++ held: list[MovedLink]
+----
++ led_on(held: list[MovedLink], change: NodeChange)
++ told(change: NodeChange)
+
+## LinksToRenumbered : LinksToMoved
+
+*LinksToRenumbered* are the links that reach the siblings whose paths change when a node whose path is its place among them, as a step's `step-2` (`path_names_it` false), is moved before another sibling or taken out: each sibling after the place it left or took is at the path its new place gives, and the links to it, and to the nodes under it, are led there as *LinksToMoved* leads a rename's.
+
+------
+----
++ starts(): list[Node]
+
+## HeadingLinks
+
+*HeadingLinks* leads the links of markdown documents to a heading an edit gives other words: a link to `#late--job` leads nowhere once `## Late : Job` reads `## Late : Task`, whether the edit renames the node or only rewords its heading, as setting a class's bases does. `persisted` wraps every saved edit in it, inside one `edit_whole`: it notes what each file the edit writes held before and after (`FileTexts.noted`, as a reader, not an edit that puts files back), pairs the headings of each markdown file written by their place when the file keeps as many and a heading's words are gone (a move only reorders them), and leads each link of every markdown document of the project, in the same file too, to the new anchor, its words given the node's new name when they were its old name alone. In a file the edit wrote, a link to an anchor some heading still has may be one the edit led already, so it is left. Links in code files are code's to write, and a link the graph holds as an edge is led by its holder's relink (*LinksToMoved*) before this reads it. It took the place of Clean Engineering's own rewrite (`CardHeadings.followed`), so one markdown writer leads every practice's heading links (card a8a4d9d9dfb9).
+
+## MovesTold
+
+*MovesTold* is who is told each rename or move of a node, by the practice's key and the path each node is at now: nobody on a graph alone; a session's graph tells its idea file, whose Story links the knowledge graph does not hold (`SessionGraph.moved`). It is told on every rename or move, whether or not a link the graph holds reaches the node.
+
+------
+----
++ moved(practice: str, moved_to: Callable[[str], str])
 
 ## NodeMove
 
@@ -220,7 +276,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 ## DeclaredTools
 
-*DeclaredTools* is the node tools one kind of node gets from what its class says is edited of it: `edit_field` from `PersistentNode.editable_fields`, `link`, `unlink` and `relink` from `editable_links`, `move_under` from `movable_under`, `move_before` and `remove` from `ordered_under`, and `new_<type>` for each type of `child_kinds`. They are made once, on the class that declares them, each calling the base edit of *PersistentNode*; a class that writes one of these tools itself keeps its own.
+*DeclaredTools* is the node tools one kind of node gets from what its class says is edited of it: `edit_field` from `PersistentNode.editable_fields`, `link`, `unlink` and `relink` from the `written:` blocks of the types it edits in its practice's schema, the patterns' schemas that add to it and the schema of the practice it extends (*KindSchema*, through *WrittenBlocks*), the one place a link is declared, `move_under` from `movable_under`, `move_before` and `remove` from `ordered_under`, and `new_<type>` for each type of `child_kinds`. They are made once, on the class that declares them, each calling the base edit of *PersistentNode*; a class that writes one of these tools itself keeps its own.
 
 ------
 ----
@@ -250,10 +306,10 @@ The NodeChange replays itself by finding its node on a graph and asking it to ma
 + from_line(line: str): NodeChange
 	// a line that does not parse is refused with the log file and the position before it, never skipped
 + replay_on(graph: Graph): PersistentNode
-	-> [Graph](graph-populate-model.md#graph).node(node_path)
+	-> [Graph](change-log-persistence-model.md#graph).node(node_path)
 	-> [PersistentNode](change-log-persistence-model.md#persistentnode--modelnode).replay(change)
 + write_on(graph: Graph, format: str): None
-	-> [Graph](graph-populate-model.md#graph).node(node_path)
+	-> [Graph](change-log-persistence-model.md#graph).node(node_path)
 	-> [PersistentNode](change-log-persistence-model.md#persistentnode--modelnode).write_in(format, change)
 
 ## ChangeLog
@@ -472,6 +528,7 @@ This takes the place of two things: making a tool's edit again on the file as a 
 	// all of the edit's code files are written, or all wait; with noted, an edit that cannot wait fails (*CodeFilesInConflict*)
 + not_written_of(edit: EditInLog): list[str]
 	// what the edit's own answer says, each time
++ changes_in(format: str): list[NodeChange]
 
 ## HandEdit
 

@@ -1,7 +1,8 @@
 """A graph replaying its change log as it loads, inside the chat's call that loaded it, on a throwaway project whose
 story map draws in drawio: a drawing changed by hand after the load read it is not read again in that call, since on a
 large project reading a story map's drawing again reads every story for minutes and the call never answers
-meanwhile (the epic.new_story that hung on 2026-12-09). The hand edit is told and the change waits for graph.synch."""
+meanwhile (the epic.new_story that hung on 2026-12-09). The change is drawn onto the drawing with what the person
+changed put back onto it (*DrawingMerge*, card 8821c7a75dd6), so nothing waits for graph.synch."""
 
 import json
 import sys
@@ -82,19 +83,19 @@ class _StoppedProject:
         (*RenderStamps* ``changed_by_hand``), and a graph opened by names reads no drawing as it loads."""
         replayed_once, drawing = self._replayed_once, self.root / _DRAWING
 
-        def hand_edited(reads: GraphReads, apart: bool) -> None:
+        def hand_edited(reads: GraphReads) -> None:
             if not reads._replayed and reads.holds_whole_read:
                 reads._graph.render_stamps.stamp(drawing, drawing.read_text(encoding="utf-8"))
                 drawing.write_text(drawing.read_text(encoding="utf-8").replace("</root>", _HAND_CELL), encoding="utf-8")
-            replayed_once(reads, apart)
+            replayed_once(reads)
         return hand_edited
 
     def _counted_refresh(self):
         refresh, refreshed = self._refresh, self.refreshed
 
-        def counted(reads: GraphReads, paths: list[str], apart: bool, checks: bool = True):
+        def counted(reads: GraphReads, paths: list[str], checks: bool = True):
             refreshed.append(list(paths))
-            return refresh(reads, paths, apart, checks)
+            return refresh(reads, paths, checks)
         return counted
 
     def leave(self) -> None:
@@ -125,5 +126,5 @@ with description("a graph replaying its change log as a chat's call loads it, on
     with it("should keep the hand edit in the drawing"):
         expect((self.project.root / _DRAWING).read_text(encoding="utf-8")).to(contain("drawn by hand"))
 
-    with it("should keep the change waiting for the drawing, for graph.synch"):
-        expect(self.project.drawio_behind).to(equal(1))
+    with it("should draw the change onto the drawing, the hand edit kept"):
+        expect(self.project.drawio_behind).to(equal(0))

@@ -622,7 +622,6 @@ class Description(DescribeBlock):
     child_kinds = _HELD_KINDS
     # The schema facts no node tool edits, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     facts_not_edited = {"belongsTo": "a top describe is the subject its spec file is written for, with that file's imports and fixtures; its file moves it, by spec.move_to"}
-    editable_links = {ALIGNS_WITH.relation: ALIGNS_WITH}
     tool_details = {"new_context": _NESTED, "unlink": "A describe left with no link aligns with the class its words name."}
     ordered_under: tuple = ("Spec",)
 
@@ -663,7 +662,6 @@ class Observation(BehaviorNode):
     _semantic_type_name = "Observation"
     graph_facts = (*BehaviorNode.graph_facts, SPECIFIES.fact)
     movable_under = ("Description", "Context")
-    editable_links = {SPECIFIES.relation: SPECIFIES}
     # The schema facts no node tool edits, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     facts_not_edited = {
         "demonstrates": "derived: read from the classes its body reaches",

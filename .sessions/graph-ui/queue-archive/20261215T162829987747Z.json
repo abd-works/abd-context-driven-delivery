@@ -1,0 +1,192 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:28:29.987747+00:00",
+  "prompts": [
+    {
+      "id": "70848082ebf7",
+      "text": "[decision required] Work in C:\\dev\\abd-cdd-graph-ui, branch graph-ui, session graph-ui. Merge main into graph-ui (main was 101 commits ahead on 2026-12-14, and a trial merge had no conflicts), then run the unit specs of the files the branch changed: space/session/practices, harness/graph, harness/graph/app, harness/files_app/app. Then set the session's primary area of change, areas impacted and areas depended on with session.set_up_areas, from the 13 stories in .sessions/main/brief-guidance-panel-increment-1.md and the branch's changed files. Done when the merge is committed, those specs pass and the person has confirmed the areas.",
+      "steps": [
+        {
+          "text": "Merge main into graph-ui and commit the merge",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit specs of the files the branch changed and fix what the merge broke",
+          "state": "done"
+        },
+        {
+          "text": "Work out the three areas from the graph with session.set_up_areas and session.work_out_areas",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] Are these three areas right for the graph-ui work? \u2014 answered 2026-12-15: \"im not tsting this - i need te firststoty bfore i teste\" \u2192 card [a224a691d2b2]",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] please be spewcifc on story being tested by me in the accept message  -> add to session guidlkeines",
+          "state": "done",
+          "title": "Every accept message names the stories the person is testing"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead",
+      "title": "graph-ui has main's latest work and its three areas set"
+    },
+    {
+      "id": "a224a691d2b2",
+      "text": "[sent back] The person sent back step 4 of card [70848082ebf7]: \"im not tsting this - i need te firststoty bfore i teste\". It asked: Are these three areas right for the graph-ui work?",
+      "steps": [
+        {
+          "text": "Ask the person to test nothing on a card with no story, and say so in the session's robot brief",
+          "state": "done"
+        },
+        {
+          "text": "Merge main's latest and regenerate the client code, with both apps' checks passing",
+          "state": "done"
+        },
+        {
+          "text": "The person, 2026-12-15: build the story map from the repository's own .context only, not from the example folders. The Stories folder is now .context (c3f093419)",
+          "state": "done"
+        },
+        {
+          "text": "Get the first story built by Panel on card 640fa174abff, and try every line of its test list in the running app",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Test the first stories, Show KG App As Pane and Show Guidance Panel Across The Top, in the running master app. Do they work the way you want? \u2014 answered 2026-12-15: \"Accepted\"",
+          "state": "done",
+          "title": "Test Show KG App As Pane and Show Guidance Panel Across The Top"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead",
+      "title": "Act on \"im not tsting this - i need te firststoty bfore i teste\": Are these three areas right for the graph-ui work?",
+      "is_open": true,
+      "refers_to": {
+        "item": "70848082ebf7",
+        "step": 4,
+        "question": "Are these three areas right for the graph-ui work?",
+        "answer": "im not tsting this - i need te firststoty bfore i teste"
+      }
+    },
+    {
+      "id": "640fa174abff",
+      "text": "Stories: Show KG App As Pane, and Show Guidance Panel Across The Top. Decided by the person on 2026-12-14: one application, the same master app for every UI, with the UIs as different panels in it and a folder for each UI. This replaces \"housed in its own app\" in .context/story-map.md (lines 1282 and 1656), the panel model, the panes model and the scenario files of arrange-panes and drive-child-windows-from-a-parent; and \"framed at its own address\" for the panes and the violations report in the panel model (PaneView, RightPanel, RightPanelView). It also replaces the brief's line that every UI mounts the panel itself. Make the master app in space/guidance_panel/app: one build and one page, the GuidancePage, with the guidance panel across the top, the panes below it, and a folder for each UI. Move the KG app's page from harness/graph/app into its folder; no iframe, and no second build left behind for it. The graph-fixes chat agreed to the move on 2026-12-15 and keeps its robots out of harness/graph/app; leave the rest of harness/graph and the practices' code to it, and send the lead anything needed there. Views of one domain object stay in the app/ folder beside their Python class, and the page composes them. The panel shows the repository, the open session and its stage, the practices on and off, and the panes' switches; switching the session there loads that session's graph in the KG app, so the KG app's own session choice comes out here. Start from the views in space/session/practices/app. Build PaneLayout and Pane in harness/panes/panes.py and PaneTogglesView in harness/panes/app only as far as these two stories need. Reuse the server that serves the KG app rather than writing a new one. Read first: the canvas harness/.context/ux/GuidancePage.dc.html with guidance-page/, both models, and the scenarios in arrange-panes/lay-out-panes-under-guidance-panel and arrange-panes/show-every-ui-as-a-pane. This crosses a boundary for the first time (TDD Flow A): run it for real and have the person verify it before writing stubbed specs. The shared cdd server runs main's code and is restarted only by graph-fixes, so a new or changed Python operation is not on it yet: tell the lead which operations the page needs there before the walk. Until that server has the reload fix 466e3af9c, the graph's first load takes about nine minutes and a change of any file reads it all again. Later cards finish the KG pane scenario: its practice filter goes in df6ad6697cbc, its rules list in 0ef25ef78b5f and its sync bar in c2b5b4a2b5ee. Its failure toasts stay, because the brief leaves the errors refactor out. Report the test list the session brief asks for, under Name the story in every accept message. Done when the master app opens with the guidance panel on top and the KG app as a panel from its own folder, switching the session in the panel switches its graph, and the scenarios are walked for real apart from those named parts and the panes whose UI is not in the master app yet.",
+      "steps": [
+        {
+          "text": "Follow the cdd_architecture and performance overlays. Change the panel and panes models, the sessions model, the story map and the pane scenarios from one app per pane to one master app with a folder for each UI",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build the master app in space/guidance_panel/app with the guidance panel on top, the panes below it, and the KG app moved into its folder knowledge-graph; PaneLayout and Pane in harness/panes/panes.py; the sessions the panel lists and opens in space/session/sessions.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the master app for real, walk the scenarios and take a screen of each step",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Visual review: the master app open in the browser pane, with the walk report's screen for each scenario step. Is this the one application you want: the guidance panel on top and the KG app as a panel under it? \u2014 answered 2026-12-15: \"Accepted\"",
+          "state": "done",
+          "title": "Is this the one application you want?"
+        },
+        {
+          "text": "Write the story tests and module specs that keep what was verified, and commit",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[interruption] From the graph-fixes chat, 2026-12-15, for the KG app's pane, to build before the person's review of this card: 1) show progress on a branch from the moment it is opened until graph.explorer_branch answers, because a story with one scenarios file takes 5.5 seconds today and a large folder 36. 2) Show a rule whose status is \"unchecked\" as not checked yet, never as passing or as no violations; the page does not tell that status apart today. The calls the page makes stay the same.",
+          "state": "done",
+          "title": "The KG app shows a branch is opening, and marks what is not checked yet"
+        },
+        {
+          "text": "[interruption] From the graph-fixes chat, 2026-12-15. Start only once the person has finished testing Show KG App As Pane and Show Guidance Panel Across The Top, because it restarts the server they test on. 1) Merge origin/main into graph-ui; it holds 6411e07b9 (graph.source on a story's first click, from about 4 s to under 0.05 s on graph-fixes' copy), 8f573f449 (empty epics) and 9e3202160 (rename). No independent judge has checked 6411e07b9 yet, and the rename fix is still with its judge, so rename nothing that has scenarios. 2) Restart Panel's own cdd server on port 47890 so it runs the merged code. 3) On this repository measure graph.source and graph.explorer_branch, first click and second, on Show KG App As Pane, Show Guidance Panel Across The Top and one more story, and give the lead the times for graph-fixes; explorer_branch may still take 0.6 to 2 s on a first click. 4) Expect 32 new Stories violations, each naming a scenario whose story test writes more or fewer steps than the scenario: they come from main's new check, not from this card. Report any on this card's own stories.",
+          "state": "done",
+          "title": "Merge the fix for the slow first click and measure it again"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, with a screen of Browse Books in the KG app's tree: \"ui for adding is a bit ugly - i would kill the border around the +  carroy box; just a plus sign ; clkicking opens the open to add horixzontnally rwith an expand animation , mousing away collpases back to plus wit aa colapses animaton\". So: the bordered dropdown beside a node's name becomes a plain + with no border and no arrow. Clicking it opens what can be added there (such as Sub-epic and Story, or Scenario) in a line to the right of the +, with an expand animation; moving the mouse away closes it back to the + with a collapse animation. Choosing one adds it as the dropdown does today.",
+          "state": "done",
+          "title": "The + on a tree node is a plain plus sign that opens its choices sideways"
+        },
+        {
+          "text": "[interruption] From the graph-fixes chat, 2026-12-15, agreed by the lead: no operation answers a Stories node's current values (actor, kind, description), so the node editor draws empty boxes for them, and a person who saves an empty box could wipe out what is there. Until that operation exists (graph-fixes' card 8f6e2ceaf242), take those boxes and their buttons out and say in one plain line that the values cannot be shown or changed here yet. Keep what the page does know, such as the name and the link to the file. Keep it small: the click-to-edit labels the person asked for come on card 7b577c6c43cc.",
+          "state": "done",
+          "title": "The node editor shows no empty boxes for values the page cannot read"
+        },
+        {
+          "text": "[review summary] Safe to keep: no work is lost and no second application is left behind. Three faults need fixing, and one of the two scenarios of Show KG App As Pane is not met yet.\n1. With two pages open, on main and on a ticket that has no folder of its own yet, the first page shows the other session's graph, and jumps to that session when you come back to it.\n2. If you pick a session while the page is still asking which one is open, a late answer can put the old session back. This is rare.\n3. Coming back to the window can clear the filter you set in the graph.\n4. The Knowledge Graph pane still has its own practice filter, rules list and sync bar, which the scenario \"Show the Knowledge Graph app under the panel with the panel's practices\" says are gone. Three later cards remove them, so the story is not finished until then.\n5. The story map and some design notes still describe things this work removed, such as a button to choose a repository folder.\nChoices: (a) recommended: keep the work, and Panel fixes 1, 2, 3 and 5 on one card right after the File Explorer and Content Viewer, because the wrong session on a page misleads you; (b) keep it and fix them at the end of the slice, which leaves two open pages unreliable until then.\nReferences: 04276db72, 5b02c79bf; space/session/sessions.py 244-255; space/session/open_sessions.py 78-104; space/guidance_panel/app/guidance-panel.ts 67-114; space/guidance_panel/app/knowledge-graph/explorer/graph-load.ts 63, 90-98; .context/story-map.md 736, 2089, 2093; cards df6ad6697cbc, 0ef25ef78b5f, c2b5b4a2b5ee for 4. The reviewer reproduced 1, and 2 with a stand-in server; 3 was found by reading the code.",
+          "state": "done",
+          "title": "Safe to keep; with two pages open, one can switch to the other's session"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "One master app opens with the guidance panel on top and the KG app as a panel in its own folder"
+    },
+    {
+      "id": "34ca8dc378f3",
+      "text": "Browser check of the story Show File Explorer And Content Viewer As Panes, built in 904dfea75 and 98f5cd9d4. Panel walked its first two scenarios already; check what nobody has tried in the new panes: write a comment on a line, edit it and remove it; delete a file (one you make in your own copy of the sample); Add to area; Open in Explorer is there and is not pressed; open a .drawio file; turn each pane off and on, and reload. Then check that the old Files app still opens, until Panel removes it. Done when each has worked or failed, with a screenshot, and each failure has the steps that make it happen again.",
+      "steps": [
+        {
+          "text": "Write one script that tries every item on the card in one browser, and run it",
+          "state": "pending"
+        },
+        {
+          "text": "Report each item as worked or failed, with its screenshot and the steps for each failure",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Browser",
+      "title": "Browser check: the File Explorer and Content Viewer panes"
+    }
+  ]
+}

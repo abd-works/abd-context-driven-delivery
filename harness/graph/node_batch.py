@@ -120,7 +120,8 @@ class BatchAnswered:
     @property
     @data_field
     def files_written(self) -> list[str]:
-        """Each file the batch wrote, once, from the project's root."""
+        """Each file the batch wrote an edit it kept in, once, from the project's root; not one only a failed edit wrote
+        and put back as it was."""
         return list(self._files)
 
     @property
@@ -184,7 +185,8 @@ class NodeBatch:
                     self._told_failed_write(path, failure, taken.positions_writing(path), passes, after)
         kept = (before + 1, after) if after > before else (0, 0)
         waiting = [path for path in writes.written if self._graph.files_waiting.is_waiting(path)]
-        written = [path for path in writes.written if path not in waiting]
+        # A file only a failed edit wrote, and put back as it was, holds no edit of the batch, so it is not named.
+        written = [path for path in writes.written if path not in waiting and taken.positions_writing(path)]
         return BatchAnswered(answered, self._named(written), self._named([*(refused.path for refused in writes.refused), *writes.failed, *waiting]), *kept)
 
     def _practices_edited(self, edits: list[dict[str, Any]]) -> list[str] | None:

@@ -1,20 +1,20 @@
-"""The Files app in a real browser, on its real server, talking to a real cdd server about a real git project: what
-the browser tier of the Files app's story tests (`*.story.ui_e2e_spec.py`, each in its story's folder under
-story_tests) runs on. The twins of the Files app's unit specs (``harness/files_app/app/files/source-folding.spec.ts``, ``reached-members.spec.ts``,
-``file-bar.spec.ts``), which stub the session's answers and the editor: here the page is built from this checkout's
-source, served by the Files server (``harness/files_app/app/spec-files-server.ts``, as ``serve.ts`` serves it), and drives Monaco in
-Chromium, while the session's files, graph and members come from a cdd server of the spec's own.
+"""The guidance page's File Explorer and Content Viewer in a real browser, on the page's real server, talking to a real
+cdd server about a real git project: what the browser tier of the story tests about a session's files
+(`*.story.ui_e2e_spec.py`, each in its story's folder under story_tests) runs on. The twins of the panes' unit specs
+(``space/guidance_panel/app/shared/files/source-folding.spec.ts``, ``reached-members.spec.ts``, ``file-bar.spec.ts``),
+which stub the session's answers and the editor: here the master app runs from this checkout's source
+(``space/guidance_panel/app/start.ts``, as its chat starts it) and drives Monaco in Chromium, while the session's files,
+graph and members come from a cdd server of the spec's own.
 
-Everything is the spec's own, so it runs beside anything else: the page is built into a temporary folder, never the
-app's ``dist``; the Files server, the cdd server and the draw.io viewer answer on free ports, never 8783, 8791 or the
-person's cdd server; the cdd server runs from a throwaway ``~/.cdd`` (*SpecServer*); the draw.io viewer is already
-running, from a throwaway folder of its own, as the person's shared viewer runs from whichever project started it; and
-the project is a throwaway git repository. Monaco loads as the live page loads it, and draw.io from embed.diagrams.net
-as the viewer loads it.
+Everything is the spec's own, so it runs beside anything else: the page, the cdd server and the draw.io viewer answer on
+free ports, never 5173, 8791 or the person's cdd server; the cdd server runs from a throwaway ``~/.cdd`` (*SpecServer*),
+which also keeps which panes are on; the draw.io viewer is already running, from a throwaway folder of its own, as the
+person's shared viewer runs from whichever project started it; and the project is a throwaway git repository. Monaco loads
+as the live page loads it, and draw.io from embed.diagrams.net as the viewer loads it.
 
-``FilesStack.on_another_project`` starts the Files server for this CDD checkout, as ``serve.ts`` starts it for
-FILES_PROJECT, and opens the page on the throwaway project, as a chat working in another project opens it: every file,
-graph and diagram the page shows must then come from the project its link names."""
+``FilesStack.on_another_project`` starts the master app for this CDD checkout, as its chat starts it for GRAPH_PROJECT,
+and opens the page on the throwaway project, as a chat working in another project opens it: every file, graph and diagram
+the page shows must then come from the project its link names."""
 
 import json
 import re
@@ -35,24 +35,20 @@ if str(_REPO_ROOT) not in sys.path:
 from playwright.sync_api import Page, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
+from guidance_page_browser import free_page_port, master_app, page_started
 from harness.mcp.spec_support import SpecServer
+from harness.panes.panes import PaneLayout
 from harness.whiteboard import Whiteboard
 from space.session import Sessions
 from space.kanban.graph_view_rule_examples import VIOLATING_MAP_TEXT
 from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW, EXAMPLES_SCENARIOS, EXAMPLES_SCENARIOS_TEXT, SCENARIOS, SCENARIOS_TEXT, STEP_STORY, STEP_STORY_TEXT, STORY_MAP, STORY_MAP_WITH_REOPEN_TEXT, TICKET_EXAMPLES, TICKET_EXAMPLES_TEXT
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-_APP = _REPO_ROOT / "harness" / "files_app" / "app"
-_NODE_TSX = _APP / "node_modules" / "tsx" / "dist" / "cli.mjs"
-_NODE_VITE = _APP / "node_modules" / "vite" / "bin" / "vite.js"
 _SERVER_STARTS_WITHIN_SECONDS = 60
 # A graph read builds the session's graph of the files listed on the cdd server, which takes seconds on a cold server.
 GRAPH_READ_MILLISECONDS = 180_000
 SHOWN_MILLISECONDS = 30_000
 SETTLE_SECONDS = 10
-# Interaction: the fidelities a page lists for checkout-flow's story tests and code, and for a story map alone.
-CODE_FIDELITIES = "stories-acceptance-tests,clean-engineering-code"
-STORY_MAP_FIDELITIES = "stories-story-map"
 # Interaction: the first line of the seed's ticket.py; the CDD checkout's own space/kanban/ticket.py opens with its
 # docstring.
 TICKET_FIRST_LINE = "class Ticket:"
@@ -63,7 +59,7 @@ DELETE_LINES = ["        self.close()", "        reread_all(board)", "        Bo
 # Manage Tickets and Remove Tickets, as the Python tiers' Stories tree holds it; story-review's map, in its own review
 # folder, places nothing for checkout-flow. The story test is a shared story file named delete-ticket in the folder
 # remove-tickets, so it is a sub-epic of its own, Delete Ticket, holding the story Delete Ticket: each opens in turn.
-DELETE_TICKET_BRANCHES = ["Manage Tickets", "Remove Tickets", "Delete Ticket", "Delete Ticket"]
+DELETE_TICKET_BRANCHES = ["Manage Tickets", "Remove Tickets", "Delete Ticket"]
 # Seed: a markdown file beside board.py, which the page renders as a page, and its text.
 README = str(Path(BOARD_CODE).with_name("README.md").as_posix())
 README_TEXT = "# Checkout\n\nPlace an order from a [cart](cart.md).\n"
@@ -268,12 +264,12 @@ def _seed_plain_folder(root: Path) -> None:
 
 
 class FilesStack:
-    """The Files app as a person meets it, every part of it the spec's own: the page built from this checkout, the Files
-    server serving it, the cdd server it asks, a project, a git repository unless seeded otherwise, and Chromium.
+    """A session's files as a person meets them, every part of it the spec's own: the master app run from this checkout,
+    the cdd server it asks, a project, a git repository unless seeded otherwise, and Chromium.
     ``close`` stops and removes all of them."""
 
     def __init__(self, started_for: Path | None = None, seed=_seed_project) -> None:
-        """started_for is the project the Files server is started for, the one a call naming no project is about; the
+        """started_for is the project the master app is started for, the one a call naming no project is about; the
         seeded project when none is given. seed writes the project."""
         self.top = Path(SPEC_FOLDERS.made(prefix="files-e2e-")).resolve()
         self.project = self.top / "project"
@@ -282,23 +278,23 @@ class FilesStack:
         self.cdd = SpecServer()
         self.cdd.start()
         seed(self.project)
-        self._build_page()
+        # The session's files alone: the Knowledge Graph's trees would answer to the names of the File Explorer's own.
+        PaneLayout.load(project=self.project).pane("knowledge-graph").turn_on(False)
         self.drawio_root = self.top / "drawio-viewer"
         self.drawio_root.mkdir()
         self.drawio_port = _free_port()
         self._drawio = subprocess.Popen([sys.executable, str(_DRAWIO_VIEWER), str(self.drawio_root), str(self.drawio_port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self._wait_for(self.drawio_port, "the draw.io viewer")
-        self.port = _free_port()
-        started = str(started_for or self.project)
-        self._files = subprocess.Popen(["node", str(_NODE_TSX), "spec-files-server.ts", str(self.top / "dist"), str(self.port), started, str(self.drawio_port)], cwd=_APP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self._wait_for(self.port, "the Files server")
+        self.port = free_page_port()
+        self._app = master_app(self.port, GRAPH_PROJECT=str(started_for or self.project), DRAWIO_PORT=str(self.drawio_port))
+        page_started(self.port)
         self._playwright = sync_playwright().start()
         self.browser = self._playwright.chromium.launch()
         self._user_agent = self._browser_user_agent()
 
     @classmethod
     def on_another_project(cls) -> "FilesStack":
-        """The Files app opened on a project other than the CDD checkout: its server started for this checkout, the
+        """The page opened on a project other than the CDD checkout: its server started for this checkout, the
         draw.io viewer running from a folder of its own, and the page on the seeded project, which also holds
         design-review's story map diagram, chosen in draw.io for that session."""
         stack = cls(started_for=_REPO_ROOT)
@@ -309,29 +305,26 @@ class FilesStack:
 
     @classmethod
     def on_a_project_that_measures_its_code(cls) -> "FilesStack":
-        """The Files app opened on the seeded project once its config holds a code measures section, so its code is
+        """The page opened on the seeded project once its config holds a code measures section, so its code is
         held to Clean Engineering's shipped limits and a node's metrics group shows."""
         return cls(seed=_seed_measured_project)
 
     @classmethod
     def with_files_to_act_on(cls) -> "FilesStack":
-        """The Files app opened on the seeded project once story-review's folder holds what its file menu acts on: a
+        """The page opened on the seeded project once story-review's folder holds what its file menu acts on: a
         note to delete, a note no fidelity declares and a folder of scenarios."""
         return cls(seed=_seed_files_to_act_on)
 
     @classmethod
     def on_a_shop(cls) -> "FilesStack":
-        """The Files app opened on shop-work's project, whose files hold nodes of several practices to add to an area."""
+        """The page opened on shop-work's project, whose files hold nodes of several practices to add to an area."""
         return cls(seed=_seed_shop)
 
     @classmethod
     def in_a_plain_folder(cls) -> "FilesStack":
-        """The Files app opened on a project that is a plain folder, no git repository: plain-work's story map and a
+        """The page opened on a project that is a plain folder, no git repository: plain-work's story map and a
         note."""
         return cls(seed=_seed_plain_folder)
-
-    def _build_page(self) -> None:
-        subprocess.run(["node", str(_NODE_VITE), "build", "--outDir", str(self.top / "dist"), "--emptyOutDir"], cwd=_APP, capture_output=True, text=True, check=True)
 
     def _wait_for(self, port: int, server: str) -> None:
         deadline = time.monotonic() + _SERVER_STARTS_WITHIN_SECONDS
@@ -352,18 +345,22 @@ class FilesStack:
         finally:
             page.close()
 
-    def open(self, ticket: str, fidelities: str) -> Page:
-        """A new page on the files of ticket's fidelities, as the chat bar's files button opens it."""
+    def address(self, ticket: str, **named: str) -> str:
+        """The page's address on ticket's session with its two file panes on, as the chat bar's files button names it;
+        named is what else the link carries, such as the file to open first."""
+        query = {"project": str(self.project), "session": ticket, "panes": "file-explorer,content-viewer", **named}
+        return f"http://localhost:{self.port}/?{urllib.parse.urlencode(query)}"
+
+    def open(self, ticket: str) -> Page:
+        """A new page on the files of ticket's session."""
         page = self.browser.new_page(viewport={"width": 1600, "height": 900}, user_agent=self._user_agent)
-        query = urllib.parse.urlencode({"files": ticket, "fidelity": fidelities, "project": str(self.project)})
-        page.goto(f"http://127.0.0.1:{self.port}/?{query}")
+        page.goto(self.address(ticket))
         return page
 
     def viewing(self, path: str) -> Page:
-        """A new page on checkout-flow's code files opened on path, as a link naming the file to open first opens it."""
+        """A new page on checkout-flow's files opened on path, as a link naming the file to open first opens it."""
         page = self.browser.new_page(viewport={"width": 1600, "height": 900})
-        query = urllib.parse.urlencode({"files": CHECKOUT_FLOW.name, "fidelity": CODE_FIDELITIES, "project": str(self.project), "file": path})
-        page.goto(f"http://127.0.0.1:{self.port}/?{query}")
+        page.goto(self.address(CHECKOUT_FLOW.name, file=path))
         page.locator(f'section.open-file[aria-label="{path}"]').wait_for(timeout=SHOWN_MILLISECONDS)
         return page
 
@@ -381,8 +378,8 @@ class FilesStack:
     def close(self) -> None:
         self.browser.close()
         self._playwright.stop()
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(self._files.pid)], capture_output=True) if sys.platform == "win32" else self._files.kill()
-        self._files.wait()
+        self._app.kill()
+        self._app.wait()
         self._drawio.kill()
         self._drawio.wait()
         self.cdd.stop()
@@ -390,13 +387,14 @@ class FilesStack:
 
 
 def drawio_editor(page: Page):
-    """The draw.io editor the file view shows: the viewer's page in the Files app's frame, and draw.io in the viewer's."""
+    """The draw.io editor the file view shows: the viewer's page in the Content Viewer's frame, and draw.io in the viewer's."""
     return page.frame_locator("iframe.drawio-frame").frame_locator("iframe#drawio")
 
 
 def all_session_files(page: Page) -> None:
-    """Every file under the session's root listed, not only the files the session's branch changed."""
-    page.get_by_role("button", name="All session files").click()
+    """Every file of the chosen stages, practices and formats listed, chosen in the guidance panel as Session files, not only
+    the files the session changed (Changes)."""
+    page.get_by_role("button", name="Session files", exact=True).click()
     page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
 
@@ -510,6 +508,27 @@ def tab_opened_by(page: Page, entry) -> str:
     return address
 
 
+def rules_shown(page: Page, collection: str) -> None:
+    """The panel's rules switch of collection (such as "STORY MAP") pressed on, so every pane shows those rules and the
+    graph view draws their violations under the nodes that break them; a switch already on stays on."""
+    switch = page.locator(".rules-toggle", has_text=collection)
+    if switch.get_attribute("aria-pressed") != "true":
+        switch.click()
+    page.locator(f'.rules-toggle[aria-pressed="true"]:has-text("{collection}")').wait_for(timeout=SHOWN_MILLISECONDS)
+
+
+def validated(page: Page, path: str) -> None:
+    """The file at path, listed under All session files, validated from its file menu as the person does, so the graph
+    shows what the rules found broken there; the rules of a graph opened by names are unchecked until a check runs."""
+    all_session_files(page)
+    page.get_by_role("button", name="List", exact=True).click()
+    entry = page.locator(f'button.file-entry[title^="{path}"]').first
+    entry.wait_for(timeout=SHOWN_MILLISECONDS)
+    entry.click(button="right")
+    menu_choice(page, "Validate").click()
+    page.locator(".toast", has_text=f"Validated {path}").wait_for(timeout=GRAPH_READ_MILLISECONDS)
+
+
 def graph_view(page: Page) -> None:
     """Every file under the session's root listed, shown as the session's graph, read for real."""
     all_session_files(page)
@@ -518,24 +537,45 @@ def graph_view(page: Page) -> None:
 
 
 def open_branches(page: Page, *names: str) -> None:
+    """Each branch of names opened inside the one opened before it, so a name two branches share, such as Remove Tickets
+    under stories and under Manage Tickets, opens the one on the path."""
+    scope = page.locator("ul.graph-tree")
     for name in names:
-        page.get_by_role("button", name=f"Open {name}", exact=True).first.click()
-        page.get_by_role("button", name=f"Close {name}", exact=True).first.wait_for(timeout=GRAPH_READ_MILLISECONDS)
+        scope.locator(f'.tree-row > button[aria-label="Open {name}"]').first.click()
+        scope = scope.locator(f'li.graph-entry:has(> .tree-row > button[aria-label="Close {name}"])').first
+        scope.wait_for(timeout=GRAPH_READ_MILLISECONDS)
 
 
 def select(page: Page, title: str) -> None:
     page.locator(f'button.graph-node[title="{title}"]').first.click()
 
 
+def open_whole_file_of(page: Page, title: str) -> None:
+    """Choose the node title names, then open its whole file at its lines."""
+    select(page, title)
+    page.locator(".chosen-node-head").get_by_role("button", name="Whole file").first.click(timeout=SHOWN_MILLISECONDS)
+
+
+def chosen_nodes(page: Page) -> list[list[str]]:
+    """The nodes the Content Viewer shows, top to bottom: each one's name and file."""
+    return page.locator(".chosen-node-part").evaluate_all("parts => parts.map(part => [part.getAttribute('aria-label'), part.querySelector('.chosen-node-path').textContent])")
+
+
+# A callout mark's text at the end of a line, a no-break space then the mark and the name it opens.
+CALLOUT_MARK_TEXT = r"(?:\s+▸\s.*)?\s*"
+
+
 def line(page: Page, text: str):
     """The editor's line reading text and nothing else, its indent aside: Monaco keeps its lines' elements in no order,
     so a line that only holds text, such as reread_all's definition holding reread_all(board), must never answer. Its
-    spaces are no-break spaces, which the page's whitespace class matches."""
-    return page.locator(".view-lines .view-line", has_text=re.compile(r"^\s*" + r"\s".join(re.escape(word) for word in text.split(" ")) + r"\s*$")).first
+    spaces are no-break spaces, which the page's whitespace class matches. A callout mark the line carries (``▸ Ticket.close``)
+    is not part of its text."""
+    return page.locator(".view-lines .view-line", has_text=re.compile(r"^\s*" + r"\s".join(re.escape(word) for word in text.split(" ")) + CALLOUT_MARK_TEXT + r"$")).first
 
 
 def shown_lines(page: Page) -> list[str]:
-    return [line.replace(NBSP, " ") for line in page.locator(".view-lines .view-line").all_inner_texts()]
+    """The editor's lines as the file holds them: the callout mark a line carries is left off."""
+    return [re.sub(CALLOUT_MARK_TEXT + r"$", "", line.replace(NBSP, " ")) for line in page.locator(".view-lines .view-line").all_inner_texts()]
 
 
 def lines_in_order(page: Page, path: str) -> list[str]:

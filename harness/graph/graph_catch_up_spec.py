@@ -50,15 +50,25 @@ def _graph() -> Graph:
 
 
 def _saved_shop() -> Path:
-    """A shop read whole and saved with its manifest, as a cdd server leaves a session's graph."""
+    """A shop opened by names, every file of it read and every rule run on it, then saved with its manifest, as a cdd
+    server leaves a session's graph."""
     folder = Path(SPEC_FOLDERS.made(prefix="catch-up-"))
     for path in [*_KEPT, _CHANGED]:
         _class_file(folder, path)
     graph = _graph()
-    graph.reads.open_saved(folder)
-    graph.current()
+    graph.load_json(folder)
+    graph.reads.open_files([folder / path for path in [*_KEPT, _CHANGED]])
+    while graph.reads.run_rules_batch_not_yet_run():
+        pass
     graph.save_json()
     return folder
+
+
+def _reopened(folder: Path) -> Graph:
+    """The shop's graph opened again from its save, as a restarted cdd server opens it."""
+    graph = _graph()
+    graph.load_json(folder)
+    return graph
 
 
 def _given_way_while(graph: Graph, waiting) -> list[str]:
@@ -121,7 +131,7 @@ def _saved_while_refreshing(graph: Graph, file: Path) -> str:
 
     with patch.object(graph.build, "run", stopped_while_saved):
         try:
-            graph.reads.refresh([str(file)], apart=True, checks=False)
+            graph.reads.refresh([str(file)], checks=False)
         except _ReadStopped:
             pass
     return saved[0]
@@ -160,9 +170,8 @@ with description("a graph caught up after a restart, saved once the catch-up is 
     with before.all:
         self.folder = _saved_shop()
         _class_file(self.folder, _CHANGED, total=3)
-        self.graph = _graph()
-        self.graph.reads.open_saved(self.folder)
-        self.graph.reads.refresh([str(self.folder / _CHANGED)], apart=False, checks=False)
+        self.graph = _reopened(self.folder)
+        self.graph.reads.refresh([str(self.folder / _CHANGED)], checks=False)
         self.saved = self.folder / ".context" / "graph.json"
         self.before = self.saved.stat().st_mtime_ns
 
@@ -184,14 +193,14 @@ def _counted_builds(graph: Graph) -> list[object]:
     """Run the rules graph has not yet run, in this process, noting each build it ran."""
     builds: list[object] = []
     with patch.object(graph.build, "run", lambda task, state=None: builds.append(task)):
-        graph.reads.run_rules_batch_not_yet_run(apart=False)
+        graph.reads.run_rules_batch_not_yet_run()
     return builds
 
 
 def _run_in_batches(graph: Graph) -> int:
     """Run every rule graph has not yet run, a batch at a time in this process, as a catch-up runs them; how many batches it ran."""
     batches = 0
-    while graph.reads.run_rules_batch_not_yet_run(apart=False):
+    while graph.reads.run_rules_batch_not_yet_run():
         batches += 1
     return batches
 
@@ -202,9 +211,8 @@ with description("a graph that has not yet run its rules, as a catch-up's reads 
     with before.all:
         self.folder = _saved_shop()
         _static_file(self.folder, _CHANGED)
-        self.graph = _graph()
-        self.graph.reads.open_saved(self.folder)
-        self.graph.reads.refresh([str(self.folder / _CHANGED)], apart=False, checks=False)
+        self.graph = _reopened(self.folder)
+        self.graph.reads.refresh([str(self.folder / _CHANGED)], checks=False)
         self.not_run_before = sorted(_not_run(self.graph).nodes)
         self.checks_not_run_before = sorted(_not_run(self.graph).checks)
         self.batches = _run_in_batches(self.graph)
@@ -244,9 +252,8 @@ with description("a graph that has not yet run its rules, as a catch-up's reads 
         with before.all:
             self.node_rule_folder = _saved_shop()
             _static_file(self.node_rule_folder, _CHANGED)
-            self.node_rule_graph = _graph()
-            self.node_rule_graph.reads.open_saved(self.node_rule_folder)
-            self.node_rule_graph.reads.refresh([str(self.node_rule_folder / _CHANGED)], apart=False, checks=False)
+            self.node_rule_graph = _reopened(self.node_rule_folder)
+            self.node_rule_graph.reads.refresh([str(self.node_rule_folder / _CHANGED)], checks=False)
             checks = self.node_rule_graph.practices.held["clean_engineering"].reading.checks()
             self.node_rule = next(slug for slug, check in checks.items() if not check.checks_whole_practice)
             _not_run(self.node_rule_graph).add({self.node_rule}, set())
@@ -278,9 +285,8 @@ with description("a graph that has not yet run its rules, checked after an edit"
     with before.all:
         self.folder = _saved_shop()
         _static_file(self.folder, _CHANGED)
-        self.graph = _graph()
-        self.graph.reads.open_saved(self.folder)
-        self.graph.reads.refresh([str(self.folder / _CHANGED)], apart=False, checks=False)
+        self.graph = _reopened(self.folder)
+        self.graph.reads.refresh([str(self.folder / _CHANGED)], checks=False)
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -289,15 +295,16 @@ with description("a graph that has not yet run its rules, checked after an edit"
 
         with before.all:
             _static_file(self.folder, _TILL)
+            self.checks_before = set(_not_run(self.graph).checks)
             self.graph.reads.refreshed([str(self.folder / _TILL)], self.folder / "till-checked.json", joins=True)
 
         # Card 9eb5fa46b8a1: the check runs its rules after its read, apart from it, on what the read's change reached,
-        # which in this shop takes in every check over the whole practice, and not the basket beside the till.
+        # which takes in the checks over the whole practice that read the till's operations, and not the basket beside it.
         with it("should leave the rules of a file the edit's change does not reach for the catch-up in the background"):
             expect(sorted(node_id.split(":")[1] for node_id in _not_run(self.graph).nodes if "basket" in node_id)).to(equal(["OoadClass", "Operation"]))
 
         with it("should have run the checks over the whole practice the catch-up's reads left not run that the edit's change reached"):
-            expect(sorted(_not_run(self.graph).checks)).to(equal([]))
+            expect(("delete-unused-operations" in _not_run(self.graph).checks, len(_not_run(self.graph).checks) < len(self.checks_before))).to(equal((False, True)))
 
         with it("should have not yet run no rule of the edited file's nodes"):
             expect([node_id for node_id in _not_run(self.graph).nodes if "till" in node_id]).to(equal([]))

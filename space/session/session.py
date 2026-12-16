@@ -29,6 +29,7 @@ from space.session.files.session_files import SessionFiles
 from space.session.handoffs import HANDOFF_FORMAT_FILE, Handoffs
 from space.session.idea_file import IdeaFile
 from space.session.practices.guidance_selection import GuidanceSelection, SelectionPart
+from space.session.practices.rules_chosen import SessionRulesChosen
 from space.session.practices.practice_session_output import PracticeSessionOutput
 from space.session.practices.session_practices import SessionPractices
 from space.session.session_checkout import SessionCheckout
@@ -95,28 +96,12 @@ class SessionFileTools:
 
     session_files: SessionFiles
 
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def folder_files(self) -> list[FileEntry]:
-        """List every file in this session's record folder and work folder, each with its path from the project: its session.json, log, handoffs, kept notes, and validation reports; each listed, and the session's own work when the branch changed it."""
-        listing = self.guidance.listing([])
-        return [listing.of_folder(entry) for entry in self.session_files.in_folder()]
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def workpath_files(self) -> list[FileEntry]:
-        """List every file directly in the folder this session works in, each with its path from the project, as the board's details open it from the workpath; each listed, and the session's own work when the branch changed it."""
-        listing = self.guidance.listing([])
-        return [listing.of_folder(entry) for entry in self.session_files.in_workpath()]
-
     @long_call
     @mcp
     @agent_tool
     @noSessionLog
     def all_files(self) -> list[FileEntry]:
-        """List every file in this session's folders, the folder it works in and the folder each of its practices writes in, each once with its path from the project, its format and where it is published: what the Files app's All files button lists. Every one is listed (is_listed) whatever stages, practices, fidelities and formats are selected: those filters apply to Session files (ticket.files_under_workpath) and Changed, never to All files, so no file names its fidelities here and the listing never waits on the session's knowledge graph. Each says too whether it is the session's own work, changed by the branch. What git ignores, such as node_modules, is left out."""
+        """List every file in this session's folders, the folder it works in and the folder each of its practices writes in, each once with its path from the project, its format and where it is published: what the guidance panel's All files shows. Every one is listed (is_listed) whatever stages, practices, fidelities and formats are selected: those filters apply to Session files (ticket.files_under_workpath) and Changes, never to All files, so no file names its fidelities here and the listing never waits on the session's knowledge graph. Each says too whether the branch changed it, and whether it changed since the last commit (is_in_changes). What git ignores, such as node_modules, is left out."""
         files = self.session_files
         return files.every_one_by(self.guidance.listing(self.guidance.fidelities_of_practices), files.in_roots())
 
@@ -164,9 +149,9 @@ class SessionFileTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def file(self, path: str, rules: bool = False, cross_file: bool = False, folds: bool = False, paths: list[str] | None = None, node_filter: dict | None = None) -> SessionFile:
-        """Return path, a file named as read_file names it, as the viewer shows it, refused when the file is not there, such as one deleted or moved since a page listed it, or is longer than the viewer shows: its text and language, the comments on it, and with any of folds, rules or cross_file the folds of its classes, operations, and properties. With folds alone, the folds and no broken rule. With rules, the rules it breaks read on its own, under a second; with cross_file, the rules only the whole working copy finds broken in it, linking files and practices, which takes far longer. Each on its range of lines. All off, browsing never reads a graph. paths and node_filter are the file view's filters, as graph_trees takes them: the files the page lists for the stages, practices and formats chosen, and the graph view's node filter (practices, types, relationships). They decide which callouts the answer holds, by the graph's own filter: a link into a file of a stage, practice or format turned off is left out, a file no fidelity declares always shows, and what a step invokes or observes is left out while the node filter leaves out that connector or the node type it reaches. Neither sent, the answer holds every callout."""
-        return SessionFile(self, path, RuleReads(rules, cross_file, folds), FileViewFilter(self, paths, node_filter))
+    def file(self, path: str, rules: bool = False, cross_file: bool = False, folds: bool = False, follows_selection: bool = False) -> SessionFile:
+        """Return path, a file named as read_file names it, as the viewer shows it, refused when the file is not there, such as one deleted or moved since a page listed it, or is longer than the viewer shows: its text and language, the comments on it, and with any of folds, rules or cross_file the folds of its classes, operations, and properties. With folds alone, the folds and no broken rule. With rules, the rules it breaks read on its own, under a second; with cross_file, the rules only the whole working copy finds broken in it, linking files and practices, which takes far longer. Each on its range of lines. All off, browsing never reads a graph. With follows_selection, as every pane of the guidance page reads a file, its callouts follow the session's guidance selection: a link into a file of a stage, practice or format turned off is left out, and so is what a step invokes or observes in such a file, while a file no fidelity declares always shows; whether the session's areas hold the file does not matter, since a link leads out of the session's own work as often as within it. Without it, as an agent reads, the answer holds every callout."""
+        return SessionFile(self, path, RuleReads(rules, cross_file, folds), FileViewFilter(self, follows_selection))
 
     @mcp
     @agent_tool
@@ -192,12 +177,20 @@ class SessionGuidanceTools:
         """Return the session's guidance selection: each stage and practice selected or not, the formats the selected stages' fidelities of the selected practices offer, each selected or not, those fidelities by slug, and the version every change raises. The chat bar's stage buttons, practice dots and format chips and the Files app's toggles all show it."""
         return self.guidance
 
+    @long_call
     @mcp
     @agent_tool
     @noSessionLog
-    def toggle_guidance(self, part: SelectionPart, name: str) -> GuidanceSelection:
-        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the Files app asks; part is stage, practice, or format. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it."""
-        return self.guidance.toggle(part, name)
+    def graph_filter(self) -> dict[str, list[str]] | None:
+        """Return what the session's guidance selection narrows every view of the knowledge graph to, as graph.explorer_trees takes it as its filter: the node types the chosen stages and practices write, the format groups shown, and, while a stage is off or only the changes show, the files a node must be written in, named from the folder the session works in. Empty while nothing narrows it, as with All files; none when no file shows, so no node does. A page reads it again whenever the guidance selection changes."""
+        return self.guidance.graph_filter
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def toggle_guidance(self, part: SelectionPart, name: str, alone: bool = False) -> GuidanceSelection:
+        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the guidance panel asks; part is stage, practice, format, or files. Which rules every pane shows is the session's too: part rules turns the collection whose key is name on or off, a practice's shared rules (stories) or one fidelity's (stories/story_map); part rule turns one rule of it on or off alone (stories/story_map/verb-noun-format); part cross_file, with name empty, turns on or off the rules only the whole working copy finds. Which files every pane shows is one choice, all, session or changes: the one pressed takes the place of the one before, and pressed again leaves session. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it. With alone, name selected takes the place of the others of its part in the same change, as the guidance panel chooses one format at a time while a pane other than the File Explorer is the parent."""
+        return self.guidance.toggle(part, name, alone)
 
     @mcp
     @skill
@@ -218,9 +211,9 @@ class SessionGuidanceTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def guidance_selection_after(self, version: int) -> GuidanceSelection:
-        """Return the session's guidance selection once its version is past version: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
-        self.guidance.wait_past(version)
+    def guidance_selection_after(self, version: int, changes_mark: str = "") -> GuidanceSelection:
+        """Return the session's guidance selection once its version is past version, or, with changes_mark as the page last read it, once other files are changed since the last commit: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
+        self.guidance.wait_past(version, changes_mark)
         return self.guidance
 
 
@@ -508,6 +501,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         self.folder = SessionFolder(self)
         self.hierarchy = SessionHierarchy(self)
         self.guidance = GuidanceSelection(self)
+        self.rules_chosen = SessionRulesChosen(self)
         self.test_tiers = TestTiers(self)
         self.filter = SessionFilter(self)
         self.decision_records = DecisionRecords(self.work_root / CONTEXT_FOLDER / _DECISION_RECORDS_FOLDER)
@@ -715,8 +709,9 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     @data_field
     def repo_name(self) -> str:
-        """The repository the session works in, by its folder's name, as a page heads it."""
-        return self.repo.root.name
+        """The repository the session works in, by the name of its main clone's folder, as a page heads it: a ticket's own
+        worktree is a folder of the same repository."""
+        return self.repo.main_clone.root.name
 
     @property
     @data_field
@@ -859,7 +854,10 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
 
     def practice(self, name: str) -> PracticeSessionOutput:
         """The practice called name in this session, on or off for it: the session's one instance of it, so a practice
-        turned off can be turned on again. It is opened in the session's graph first, which holds every practice."""
+        turned off can be turned on again. It is opened in the session's graph first, which holds every practice; a
+        name the session has no practice of is refused before the graph is opened, since no graph holds it."""
+        if name not in self.session_practices.every:
+            raise UnknownPracticeError(name)
         found = self.practices.get(name)
         if found is None:
             raise UnknownPracticeError(name)

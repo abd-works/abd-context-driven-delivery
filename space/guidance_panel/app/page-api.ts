@@ -1,0 +1,68 @@
+import { PROJECT_HEADER, projectOfPage, type CddApi } from '@cdd/cdd-shared';
+
+const API_ROOT = '/api';
+
+type Failure = { error?: string; diagnosis?: string };
+
+class PageCallFailure extends Error {
+  constructor(diagnosis: string) {
+    super(diagnosis);
+    this.name = 'PageCallFailure';
+  }
+}
+
+// Every call the page and its panes make to their server. The page shows a failure where the operation that met it was
+// started, so a failed call throws its diagnosis instead of answering null.
+// Every call names the project the page is open on, a checkout, so it works in the session open there.
+export class PageApi implements CddApi {
+  private openProject: string;
+
+  constructor(project: string = projectOfPage()) {
+    this.openProject = project;
+  }
+
+  get project(): string {
+    return this.openProject;
+  }
+
+  // Names another checkout in every call from now on, as when the person opens a session that works in a checkout of its
+  // own; the page's address follows, so a reload opens the same one.
+  openOn(project: string): void {
+    this.openProject = project;
+    const address = new URL(window.location.href);
+    address.searchParams.set('project', project);
+    window.history.replaceState(null, '', address);
+  }
+
+  async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+    const response = await fetch(`${API_ROOT}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(this.project ? { [PROJECT_HEADER]: this.project } : {}) },
+      body: JSON.stringify(body),
+    });
+    const raw = await response.text();
+    if (!raw.trim()) {
+      throw new PageCallFailure(
+        `Empty response from ${path} (HTTP ${response.status}). The server may have restarted during a long load — try Reload working copy.`,
+      );
+    }
+    const answer = this.parsed(path, response.status, raw);
+    if (!response.ok) {
+      const failure = (answer ?? {}) as Failure;
+      throw new PageCallFailure(failure.diagnosis || failure.error || `${path} failed (HTTP ${response.status})`);
+    }
+    return answer as Result | null;
+  }
+
+  private parsed(path: string, status: number, raw: string): unknown {
+    try {
+      return JSON.parse(raw);
+    } catch (cause) {
+      const detail = cause instanceof Error ? cause.message : String(cause);
+      throw new PageCallFailure(`Invalid JSON from ${path} (HTTP ${status}): ${detail}`);
+    }
+  }
+}
+
+// The page's one way to its server, shared by the panel and every pane.
+export const pageApi = new PageApi();

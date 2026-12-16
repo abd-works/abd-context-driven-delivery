@@ -1,0 +1,80 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import type { ViteDevServer } from 'vite';
+import { defineConfig, type Plugin } from 'vitest/config';
+// The app's ports, written once for this config, the web server, and the Python that reports and starts the app.
+import ports from './ports.json';
+import { servedByWeb } from './server/served-by-web';
+import { isFromThisMachine } from './server/this-machine';
+
+const resolved = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
+
+// The generated graph classes and views sit in the install, outside this package, as do the views of the sessions and the
+// panes beside their own classes, so they take React and Monaco from here.
+const aliases = {
+  '@cdd': resolved('../../../.claude/language-adapters/typescript'),
+  '@comment-box': resolved('../../../harness/chat/app/comment-box'),
+  '@graph-app': resolved('./knowledge-graph'),
+  '@guidance-app': resolved('../../../harness/guidance/app'),
+  '@panes-app': resolved('../../../harness/panes/app'),
+  '@session-app': resolved('../../session/app'),
+  '@session-practices': resolved('../../session/practices/app'),
+  '@stories-client': resolved('../../../cdd_guidance/practices/stories/client'),
+  react: resolved('./node_modules/react'),
+  '@monaco-editor/react': resolved('./node_modules/@monaco-editor/react'),
+};
+
+// The ping a page or a script asks to learn the app answers: where it listens, as a page would reach it.
+function pingAnswer(listening: ReturnType<NonNullable<ViteDevServer['httpServer']>['address']> | undefined): string {
+  const heard = typeof listening === 'object' && listening ? listening.port : ports.app[0];
+  const host = typeof listening === 'object' && listening ? listening.address : '127.0.0.1';
+  const origin = host === '::1' || host === '::' ? `http://localhost:${heard}` : `http://127.0.0.1:${heard}`;
+  return JSON.stringify({ ok: true, ping: 'pong', service: 'graph_app', url: origin, port: heard });
+}
+
+function ping(): Plugin {
+  return {
+    name: 'cdd-ping',
+    configureServer(server) {
+      server.middlewares.use('/ping', (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          next();
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader('content-type', 'application/json');
+        res.end(req.method === 'HEAD' ? undefined : pingAnswer(server.httpServer?.address()));
+      });
+    },
+  };
+}
+
+// The page reaches a server that changes this person's files and chats, so only this machine is answered.
+function onlyThisMachine(): Plugin {
+  return {
+    name: 'cdd-only-this-machine',
+    configureServer(server) {
+      server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+        if (isFromThisMachine(req)) return next();
+        res.statusCode = 403;
+        res.end('Refused: the guidance page answers only this machine.');
+      });
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [onlyThisMachine(), react(), ping()],
+  resolve: { alias: aliases },
+  test: {
+    environment: 'jsdom',
+    // Node 26 makes its own localStorage, empty without a file, which hides jsdom's; the tests use jsdom's.
+    poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } },
+  },
+  server: {
+    host: '::',
+    port: ports.app[0],
+    proxy: servedByWeb(ports.web[0]),
+  },
+});

@@ -27,6 +27,7 @@ from space.kanban.graph_view_rule_examples import (
     STORY_NAME_CAPTURES_SYSTEM_MECHANIC,
     VIOLATING_MAP_TEXT,
     VIOLATIONS,
+    checked_as_written,
     entries_in,
     names_of,
     seed_checkout_flow_with_violating_stories,
@@ -196,6 +197,7 @@ def _(s):
         seed_checkout_flow_with_violating_stories(world)
         names_of(world, "Story", LISTED, VIOLATIONS)
         world.project.seed_file(STORY_MAP, FIXED_MAP_TEXT)
+        checked_as_written(world, STORY_MAP)
 
     @s.when("the Files app reads story-map.md again")
     def _(world):

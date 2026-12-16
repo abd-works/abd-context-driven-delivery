@@ -369,7 +369,7 @@ def _card_compared_after(field: str, text: str) -> tuple[list, list]:
     shop = ShopOnGraph()
     shop.edited(Module, "shop", SHOP_MODULE, "edit_field", {"field": field, "text": text})
     graph = shop.practice.reading.graph
-    graph.reads.refresh([str(shop.root / SHOP_MODULE)], apart=False, checks=False)
+    graph.reads.refresh([str(shop.root / SHOP_MODULE)], checks=False)
     held, fresh = (
         next(node for node in practice.reading.in_graph.nodes("Module") if node.path == "shop").get_fact("card_drift")
         for practice in (graph.practices.named("clean_engineering"), shop.read())
@@ -431,7 +431,7 @@ def _retyped_from(file: str) -> tuple[list, list]:
     for declaration in ("holds(line: Line): Line", "holds(coin: Coin): int"):
         shop.edited(OoadClass, _RULE, file, "edit_member", {"member": f"{_RULE}/holds", "declaration": declaration})
     graph = shop.practice.reading.graph
-    graph.reads.refresh([str(shop.root / _RULE_FILE)], apart=False, checks=False)
+    graph.reads.refresh([str(shop.root / _RULE_FILE)], checks=False)
     held = [_compared(practice) for practice in (graph.practices.named("clean_engineering"), shop.read())]
     shop.removed()
     return held[0], held[1]

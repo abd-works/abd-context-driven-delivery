@@ -9,13 +9,13 @@ section: body
 
 Map: [story-map.md](../../../../.context/story-map.md#e-show-every-ui-as-a-pane). Model: [panes-model.md](../../../../harness/panes/.context/panes-model.md), [guidance-panel-model.md](../../../../space/guidance_panel/.context/guidance-panel-model.md), [ux-model.md](../../../../cdd_guidance/practices/ux/.context/ux-model.md).
 
-Each UI is a pane below the guidance panel, housed in its own app and drawn without the top bar it shows when it is opened on its own: the session picker and the filters the panel now draws once for every pane. The chat bar stays in Claude Code and shows the panel's choices in its own bar.
+Each UI is a pane below the guidance panel, drawn from its own folder of the one master app without the top bar it showed when it was an app of its own: the session picker and the filters the panel now draws once for every pane. The chat bar stays in Claude Code and shows the panel's choices in its own bar.
 
 ### Domain terms
 
 - [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage): the one page the CDD UIs open in, the guidance panel's pane across the top and every other UI a pane below it.
 - [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel): the pane across the top that holds the session, the guidance selection, the panes' switches, the chat, the apps and the version.
-- [pane](../../../../harness/panes/.context/panes-model.md#pane): one UI under the panel, housed in its own app: the board, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app, the Story Explorer or the UX Mockup.
+- [pane](../../../../harness/panes/.context/panes-model.md#pane): one UI under the panel, drawn from its own folder of the one master app: the board, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app, the Story Explorer or the UX Mockup.
 - [session](../../../../space/session/.context/session-model.md#session): the work the page shows; its version moves at every change to what the panes show, the one notice every pane follows.
 - [format group](../../../../space/guidance_panel/.context/guidance-panel-model.md#formatgroupview): one group of formats the panel's format chips choose, such as markdown or code.
 - [Story Explorer pane](../../../../space/guidance_panel/.context/guidance-panel-model.md#storyexplorerpane): the wrapper that makes the story explorer the canvas renders a pane, keeping its selection on the session and moving it to what the parent selected.
@@ -28,12 +28,13 @@ Each UI is a pane below the guidance panel, housed in its own app and drawn with
 | Source | Note |
 |--------|------|
 | `.context/story-map.md`, (E) Show Every UI As A Pane, the person, 2026-12-07 | Each UI is a pane below the panel, drawn without its own top bar; the chat bar stays in Claude Code and shows the panel's choices in its own bar |
+| The person, 2026-12-14 | One application: the same master app for every UI, with the UIs as different panels in it and a folder for each UI; this replaces "housed in different apps" |
 | `space/guidance_panel/.context/guidance-panel-model.md`, GuidancePanelView, "What each UI removes" | For the board, the chat bar, the File Explorer and Content Viewer, the Knowledge Graph app, the Story UI and the Story Explorer: what each removes from its head and what it keeps for now |
 | `space/guidance_panel/.context/guidance-panel-model.md`, FormatGroupView | Choosing a format group unchooses the others, except while the File Explorer is the parent pane, which takes several formats at once |
 | `space/guidance_panel/.context/guidance-panel-model.md`, StoryExplorerPane, StoryPlace | A step group selected in the explorer is kept on the Session by the steps' identities; a selection moves the explorer by identity through its `go`, never by name |
 | `.context/story-map.md`, Show Story Explorer As Pane, the person, 2026-12-07 | "the mockup needs a component to wrap the syncing and orchestration with other views so the story explorer is also a UI, not a rendered design canvas" |
 | `.context/story-map.md`, Show Design Canvas As A Pane, and `cdd_guidance/practices/ux/.context/ux-model.md`, UxMockupApp, UxMockupView, DesignCanvasSync | The UX Mockup pane frames the design canvas when it can, and otherwise opens it as its own window and syncs with it the same way; the canvas keeps no selection of its own |
-| `harness/files_app/app/files/files-link.ts`, `files-page.ts` (Built, not walked) | `?window=explorer` shows the file bar and Knowledge Graph app and opens no file; `?window=viewer` shows only the open files |
+| `space/guidance_panel/app/shared/files/files-link.ts`, `files-page.ts` (Built, not walked) | `?window=explorer` shows the file bar and Knowledge Graph app and opens no file; `?window=viewer` shows only the open files |
 
 ---
 
@@ -108,7 +109,7 @@ Each UI is a pane below the guidance panel, housed in its own app and drawn with
 *And* the Content Viewer is on, beside it
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the File Explorer shows the session's files and the Knowledge Graph app, and opens no file itself
-*And* the Content Viewer shows only the open files, beside it
+*And* the Content Viewer shows only the open files, or the nodes chosen, beside it
 *And* the File Explorer keeps its title, its scope toggles, the Cross-file read toggle, the theme, the violations panel, the format alignment and the graph's node filter
 *But* neither pane draws stage, practice or format toggles, a Rules toggle, a Send fixes directly switch, a failure band or a sync bar of its own
 
@@ -132,6 +133,94 @@ Each UI is a pane below the guidance panel, housed in its own app and drawn with
 *When* the Person chooses the code [format group](../../../../space/guidance_panel/.context/guidance-panel-model.md#formatgroupview) in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the panel shows code chosen and markdown no longer chosen
 *And* the File Explorer lists the session's code files only
+
+
+#### Scenario: Show the node chosen in the Knowledge Graph app
+
+The person, 2026-12-15: "the KG shouldn't have its own copy of the content viewer; this IS the content viewer; just scope to node(s) not files".
+
+*Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) shows the Knowledge Graph app and the Content Viewer, each a [pane](../../../../harness/panes/.context/panes-model.md#pane)
+*And* *add_book_to_cart_story.test.md* holds the scenario *Add a book in stock* on its lines 42 to 53
+*When* the Person presses the scenario *Add a book in stock* in the Knowledge Graph app's tree
+*Then* the Content Viewer shows that scenario alone: the name of its file, then lines 42 to 53 rendered as a page, with Source a press away
+*And* it shows the rules that scenario runs above its lines, each coloured by what it found
+*But* the Knowledge Graph app draws no source of its own
+
+
+#### Scenario: Show everything below a chosen epic or story
+
+The person, 2026-12-15: "callouts still don't work for the KG, FIX".
+
+*Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) shows the Knowledge Graph app and the Content Viewer, each a [pane](../../../../harness/panes/.context/panes-model.md#pane)
+*And* the graph names an epic and a story of *story-map.md* by the line of its heading
+*When* the Person presses the epic *Fill Cart* in the Knowledge Graph app
+*Then* the Content Viewer shows the story map from that epic's heading up to the next epic, rendered
+*And* each story with a link in it carries the callout it has in the whole file
+*But* a story shows only its own line and the text under it
+
+
+#### Scenario: Open a callout on a chosen node's line
+
+The person, 2026-12-15: "callouts work when file viewer is open; file viewer opens in markdown; kg in markdown; these should be consistent".
+
+*Given* line 31 of *story-map.md*, the story *Add Book To Cart*, links to *add_book_to_cart_story.test.md*
+*When* the Person presses the story *Add Book To Cart* in the Knowledge Graph app's tree
+*Then* the Content Viewer shows line 31 rendered, with the callout that line has in the whole file
+*When* the Person presses that callout
+*Then* the section it names opens in place under the line
+
+
+#### Scenario: Mark the lines a broken rule names on a chosen node
+
+*Given* the Content Viewer shows the scenario *Add a book in stock* rendered, which breaks a rule
+*When* the Person presses that rule above its lines
+*Then* the Content Viewer shows the scenario's lines as source, under the numbers the file gives them, with the lines the rule names marked and Fix this one offered
+
+
+#### Scenario: Show part of a file that renders only whole
+
+*Given* a chosen node covers some lines of a JSON or HTML file, which are no document of their own
+*When* the Content Viewer shows it
+*Then* it shows those lines in the source view, with no Rendered toggle
+
+
+#### Scenario: Show several chosen nodes, each as a part of its own
+
+*Given* the Content Viewer shows the scenario *Add a book in stock*, chosen in the Knowledge Graph app
+*When* the Person presses the scenario *Cart total follows the quantity* of *change_cart_line_quantity_story.test.md* with Ctrl held
+*Then* the Content Viewer shows both scenarios, *Add a book in stock* first, each with its own file's name, its rules and its lines
+*When* the Person presses *Add a book in stock* without Ctrl
+*Then* the Content Viewer shows *Add a book in stock* alone
+
+
+#### Scenario: Show the node chosen in the File Explorer's graph list
+
+*Given* the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) lists the session's graph, and the Content Viewer is on beside it
+*When* the Person presses the scenario *Add a book in stock* there
+*Then* the Content Viewer shows it as it shows the same scenario pressed in the Knowledge Graph app
+*And* both trees mark it as the one chosen
+
+
+#### Scenario: Open the whole file of a node
+
+*Given* the Content Viewer shows the scenario *Add a book in stock*, lines 42 to 53 of *add_book_to_cart_story.test.md*
+*When* the Person presses Whole file beside that file's name
+*Then* the Content Viewer shows the whole of *add_book_to_cart_story.test.md* rendered, with that scenario at the top
+
+
+#### Scenario: Choose a file after a node
+
+*Given* the Content Viewer shows the scenario *Add a book in stock*
+*When* the Person presses *story-map.md* in the File Explorer's list
+*Then* the Content Viewer shows the whole of *story-map.md*
+*But* no longer the scenario, and neither tree marks a node as chosen
+
+
+#### Scenario: Turn the Content Viewer on for a chosen node
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) has the Knowledge Graph app on and the Content Viewer off
+*When* the Person presses the scenario *Add a book in stock* in the Knowledge Graph app's tree
+*Then* the Content Viewer turns on and shows that scenario
 
 
 ## Story: Show Story Explorer As Pane
@@ -178,8 +267,8 @@ Each UI is a pane below the guidance panel, housed in its own app and drawn with
 *And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the Knowledge Graph app shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) the practice trees of Stories and Clean Engineering only, the practices the panel has on
-*And* it keeps its site navigation, its overlay catalog, its node type and relationship lists and its Fix button
-*But* it draws no practice filter, no rules list, no session choice, no failure toasts and no sync bar of its own
+*And* it keeps its site navigation and its list of connectors, behind one Filters button
+*But* it draws no source of a node, which the Content Viewer shows, no practice, pattern, node type or rules list, no Violations switch, no session choice, no failure toasts and no sync bar of its own
 
 
 #### Scenario: Load the graph of the session the panel switches to

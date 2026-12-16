@@ -92,7 +92,7 @@ Inject all feedback back into the context, so Ai benefts from compunded leanring
 
 Collaboratively build artifacts at the right level of abstraction to support the right level of decision making.
 
-The [knowledge graph](https://github.com/abd-works/abd-context-driven-delivery/tree/main/harness/graph) loads these models and the relationships between them from source: `graph.load_working_copy` reads every practice's files into one graph, and the graph explorer shows it.
+The [knowledge graph](https://github.com/abd-works/abd-context-driven-delivery/tree/main/harness/graph) loads these models and the relationships between them from source: the graph opens from its saved json, reads again the files holding each practice's hierarchy that changed since, reads the other files when a node of theirs is opened or a check names them, and the graph explorer shows it.
 
 - **Stories** — actors, systems, and the interactions that deliver the solution
 - **Domain-driven design** — the business concepts and the boundaries that protect them

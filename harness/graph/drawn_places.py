@@ -238,6 +238,12 @@ class DrawnPlaces:
         last = self.last(drawing) or self._last_in_main_clone(drawing, held)
         if placed is None and last is None:
             return ()
+        if placed is None and text == held:
+            # Only named again: every cell stands where it stood, so the record is kept under the new ids, unread. A
+            # cell a person moved since still differs from it at the next draw. Reading both drawings was a sixth of a
+            # story's rename on this repository's story map (card c682c9808a5b).
+            self._keep(drawing, last.rekeyed(ids))
+            return ()
         format = Format.from_extension(Path(drawing).suffix)
         put_back = PlacesPutBack((last or LastDrawn()).rekeyed(ids), boxes_on(held, format), boxes_on(text, format), placed or CellsPlaced())
         self._keep(drawing, put_back.drawn)

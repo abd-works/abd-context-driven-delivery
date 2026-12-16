@@ -1,0 +1,324 @@
+import { useSyncExternalStore } from 'react'
+
+import { GraphClientGenerated, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
+import type { RangeData, SessionFileData } from '@cdd/space/session/session'
+
+import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
+import type { SyncedSelection, WindowSync } from '../sync/window-sync'
+import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
+import type { ChosenNode, EditedNode, FilesStore } from './files-state'
+import { partKeyOf } from './open-files'
+import { listAnswered, reasonOf } from './reason'
+
+const NO_SOURCE = 'The graph holds no source for this node. Load the graph again if it should.'
+// How many files of a folder's node show open; the rest show their names, to press.
+const OPEN_PARTS = 10
+
+// A node as a tree hands it over when it is pressed: its id and name, the rules it runs, the one pressed under it, if
+// any, and the node as the tree holds it, which the Node Editor edits; a pane that holds no more than its id leaves it out.
+export type PressedNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule?: string; node?: NodeData }
+
+const started = ({ nodeId, name, rules, rule = '' }: PressedNode): ChosenNode => ({ nodeId, name, rules, rule, path: '', source: null, file: null, isReadingFile: true, note: '' })
+
+// Lines of a file a folder's node covers, as a source of that node.
+const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
+  node: { node_id: node.nodeId, name: node.name, type: '', type_label: '', practice: '', path: '', source: { file: range.path, start_line: range.start_line, end_line: range.end_line } },
+  owner: '',
+  files: [range.path],
+  text: range.content,
+  members: [],
+  heading_folds: [],
+  reaches: [],
+})
+
+// The nodes a person chose, in the Knowledge Graph's tree, the File Explorer's graph list or another window, in the order
+// they were pressed: the one place the page keeps them, which every tree marks and the Content Viewer shows, each with
+// its own lines and rules. A node shows once the graph answers its lines and the session its file, which says
+// whether the lines render and holds their comments and links. A node no file's lines hold, such as a folder, shows the lines it covers in
+// each file listed below it.
+export class ChosenNodes {
+  private readonly graph: GraphClientGenerated
+  private timer: ReturnType<typeof setTimeout> | null = null
+
+  // showViewer turns the Content Viewer on when it is off, so a node pressed always shows; showEditor turns the Node
+  // Editor on, as Edit on a node does.
+  constructor(
+    private readonly page: FilesPage,
+    private readonly showViewer: () => void,
+    private readonly showEditor: () => void = () => undefined,
+  ) {
+    this.graph = new GraphClientGenerated(page.api)
+  }
+
+  get all(): ChosenNode[] {
+    return this.page.state.nodes
+  }
+
+  get store(): FilesStore {
+    return this.page.store
+  }
+
+  // The chosen nodes' ids, which every tree marks; while a node's whole file shows, that node's.
+  get ids(): string[] {
+    const { nodes, graph } = this.page.state
+    return [...new Set((nodes.length ? nodes : graph.selected).map(node => node.nodeId))]
+  }
+
+  // What the page tells the project's other windows was chosen.
+  get selection(): SyncedSelection {
+    const files = this.all.flatMap(({ nodeId, source }) => (source?.node.source ? [{ path: source.node.source.file, start: source.node.source.start_line, end: source.node.source.end_line, nodeId }] : []))
+    return { nodeIds: this.ids, files }
+  }
+
+  // The node chosen last in any pane of the page, which the Node Editor edits; none until one is chosen.
+  get edited(): EditedNode | null {
+    return this.page.state.edited
+  }
+
+  // Edit on a node in any pane: the Node Editor is turned on and edits it. In window, the pane the node was pressed in,
+  // it is chosen too, as a press there chooses it; the Content Viewer's nodes are chosen already.
+  async edit(pressed: PressedNode, window?: WindowSync): Promise<void> {
+    if (window) await this.chooseIn(window, pressed)
+    else this.chooseToEdit(pressed)
+    this.showEditor()
+  }
+
+  // An edit the Node Editor made: every tree reads its nodes again (edits), and the chosen nodes their lines.
+  async changedByEdit(): Promise<void> {
+    this.store.change(({ edits }) => ({ edits: edits + 1 }))
+    await this.readAgain()
+  }
+
+  // Chooses the node pressed, alone or, with also, after those already chosen, and shows it.
+  async choose(pressed: PressedNode, also = false): Promise<void> {
+    const kept = also ? this.all.filter(node => node.nodeId !== pressed.nodeId) : []
+    const before = this.all.filter(node => node.nodeId === pressed.nodeId && node.source)
+    // A node chosen already keeps its lines on show while they are read again.
+    const parts = before.length ? before.map(node => ({ ...node, rules: pressed.rules, rule: pressed.rule ?? '' })) : [started(pressed)]
+    this.page.showNodesOnly([...kept, ...parts])
+    this.showViewer()
+    await this.read(pressed.nodeId)
+  }
+
+  // Edit on a node of the File Explorer's graph list.
+  async editHere(pressed: PressedNode): Promise<void> {
+    await this.edit(pressed, this.page.sync)
+  }
+
+  // A node pressed in the File Explorer's graph list.
+  async chooseHere(pressed: PressedNode, also = false): Promise<void> {
+    await this.chooseIn(this.page.sync, pressed, also)
+  }
+
+  // A node pressed in the pane that joins the project's windows as window, alone or, with also, beside those pressed
+  // there before. The Content Viewer shows it only while that pane drives it (WindowSync.drives: Synchronize windows on,
+  // and Driven by that pane or any window); otherwise the Content Viewer stays as it is and the pane alone marks the
+  // node. The project's other windows hear of it either way, and their hub decides whether they follow.
+  async chooseIn(window: WindowSync, pressed: PressedNode, also = false): Promise<void> {
+    const before = also ? (this.page.state.pressed[window.id] ?? []).filter(nodeId => nodeId !== pressed.nodeId) : []
+    const nodeIds = [...before, pressed.nodeId]
+    this.store.change(({ pressed: inPanes }) => ({ pressed: { ...inPanes, [window.id]: nodeIds } }))
+    this.chooseToEdit(pressed)
+    if (!window.drives(window.id)) return window.selected({ nodeIds, files: [] })
+    await this.choose(pressed, also)
+    window.selected(this.selection)
+  }
+
+  // The nodes the pane that joins the project's windows as window marks: while it drives the Content Viewer, those the
+  // Content Viewer shows, else those pressed in it.
+  markedIn(window: WindowSync): string[] {
+    return window.drives(window.id) ? this.ids : (this.page.state.pressed[window.id] ?? [])
+  }
+
+  // The nodes the File Explorer's graph list marks.
+  get markedHere(): string[] {
+    return this.markedIn(this.page.sync)
+  }
+
+  // Follows another window: the nodes it chose are chosen here, unless they are chosen already.
+  async follow(selection: SyncedSelection): Promise<void> {
+    if (selection.nodeIds.join('\n') === this.ids.join('\n')) return
+    this.page.showNodesOnly(selection.nodeIds.map(nodeId => started({ nodeId, name: '', rules: [] })))
+    await Promise.all(selection.nodeIds.map(nodeId => this.read(nodeId)))
+  }
+
+  // Chooses the rule called slug on the node nodeId, whose broken places show and can be fixed.
+  chooseRule(nodeId: string, slug: string): void {
+    this.change(nodeId, node => ({ ...node, rule: slug }))
+  }
+
+  // Takes the rules of each chosen node as a tree read again holds them; a node the tree does not hold keeps its own.
+  acceptRules(rulesOf: (nodeId: string) => RuleOnNodeData[] | null): void {
+    for (const nodeId of this.ids) {
+      const rules = rulesOf(nodeId)
+      if (rules) this.change(nodeId, node => (node.rules === rules ? node : { ...node, rules }))
+    }
+  }
+
+  // The whole file of a chosen node, with its lines in view.
+  async openWholeFile({ nodeId, path, source }: ChosenNode): Promise<void> {
+    const lines = source?.node.source
+    if (lines) await this.page.showLines([{ nodeId, lines: { path, start_line: lines.start_line, end_line: lines.end_line, content: '', anchor: '' } }])
+  }
+
+  // Another file the node is written in, such as the story test of a scenario its markdown writes, with the node's lines
+  // in view.
+  async openOther({ nodeId, name }: ChosenNode, file: string): Promise<void> {
+    try {
+      const path = this.pathOf(file)
+      const ranges = await this.rangesOf(nodeId, [path])
+      if (ranges.length) return await this.page.showLines(ranges.map(lines => ({ nodeId, lines })))
+      await this.page.open(path)
+    } catch (failure) {
+      this.page.notices.fail(`${file} did not open at ${name}: ${reasonOf(failure)}`, 'Opening another file of a node, calling session.graph_node_ranges', { kind: 'file_display' })
+    }
+  }
+
+  // Collapses a node's part to its name or opens it again, reading its file when it was not read yet.
+  togglePart(node: ChosenNode): void {
+    this.page.openFiles.toggle(partKeyOf(node))
+    if (!node.file && node.path) void this.readFile(node.path)
+  }
+
+  // The other files the node is written in, one for each format beside the one shown.
+  othersOf({ source }: ChosenNode): string[] {
+    return (source?.files ?? []).filter(file => file !== source?.node.source?.file)
+  }
+
+  // A file as the page lists it, named from the project: the graph names it from its practice's folder, such as
+  // .context/story-map.md for a session working in review. A file the page does not list keeps the graph's name.
+  pathOf(file: string): string {
+    const { entries, workpathFiles, everyFile } = this.page.state
+    const listed = [...new Set([...entries, ...(workpathFiles ?? []), ...(everyFile ?? [])].map(entry => entry.path))]
+    if (listed.includes(file)) return file
+    const under = listed.filter(path => path.endsWith(`/${file}`))
+    return under.length === 1 ? under[0]! : file
+  }
+
+  // The chosen nodes read again, as when the person comes back to the page or a comment on one was kept.
+  async readAgain(): Promise<void> {
+    await Promise.all(this.ids.map(nodeId => this.read(nodeId)))
+  }
+
+  stopRefreshing(): void {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+  }
+
+  // Fix this one on a rule a chosen node breaks: the fix Python writes from the node and the rule goes to the chat chosen
+  // for messages, into its prompt or straight to it, as Send directly says (FixSending.send).
+  readonly fixOne: FixOne = async ({ rule, nodeId }) => {
+    const { notices, fixSending } = this.page
+    const context = `Fix this one, on ${rule} in the Content Viewer`
+    try {
+      const prompt = await this.graph.correctionPrompt(nodeId, rule)
+      if (!prompt) {
+        notices.fail(`The graph holds no fix for ${rule} on this node: load the graph again if it should.`, context)
+        return NOT_SENT
+      }
+      await fixSending.send(prompt)
+      return SENT_TO_CHAT
+    } catch (failure) {
+      notices.fail(`The fix for ${rule} was not sent: ${reasonOf(failure)}`, context)
+      return NOT_SENT
+    }
+  }
+
+  // The node pressed becomes the one the Node Editor edits. A pane that handed over no more than its id leaves the node
+  // to be read from the graph.
+  private chooseToEdit({ nodeId, name, node }: PressedNode): void {
+    this.store.change(() => ({ edited: { nodeId, name, node: node ?? null } }))
+    if (!node) void this.readToEdit(nodeId)
+  }
+
+  private async readToEdit(nodeId: string): Promise<void> {
+    try {
+      const source = await this.graph.source(nodeId)
+      const node = source?.node
+      if (node && this.edited?.nodeId === nodeId) this.store.change(() => ({ edited: { nodeId, name: node.name, node } }))
+    } catch (failure) {
+      this.page.notices.fail(`The node to edit did not read: ${reasonOf(failure)}`, `Reading ${nodeId} for the Node Editor, calling graph.source`, { kind: 'file_display' })
+    }
+  }
+
+  // Reads the lines of the node nodeId from the graph, then its file's comments and links.
+  private async read(nodeId: string): Promise<void> {
+    try {
+      const source = await this.graph.source(nodeId)
+      if (!source?.text || !source.node.source) return await this.readBelow(nodeId)
+      const path = this.pathOf(source.node.source.file)
+      this.change(nodeId, node => ({ ...node, name: source.node.name, path, source, note: '' }))
+      await this.readFile(path)
+    } catch (failure) {
+      this.tell(nodeId, failure)
+    }
+  }
+
+  // The lines a node of no lines of its own covers, in each file listed: one part for each file, in the node's place.
+  private async readBelow(nodeId: string): Promise<void> {
+    const ranges = await this.rangesOf(nodeId, this.page.graph.paths)
+    if (!ranges.length) return this.change(nodeId, node => (node.source ? node : { ...node, note: NO_SOURCE }))
+    const closed = ranges.slice(OPEN_PARTS).map(range => range.path)
+    this.page.store.change(({ nodes, collapsedFiles }) => {
+      const at = nodes.findIndex(node => node.nodeId === nodeId)
+      const node = nodes[at]
+      if (!node) return {}
+      const shown = nodes.filter(each => each.nodeId === nodeId)
+      const parts = ranges.map(range => ({ ...node, path: range.path, source: sourceOfRange(node, range), file: shown.find(each => each.path === range.path)?.file ?? null, note: '' }))
+      // Read again, the parts stay open or collapsed as the person left them.
+      const isFirstRead = !shown.some(each => each.source)
+      const collapsed = isFirstRead ? parts.filter(part => closed.includes(part.path)).map(partKeyOf) : []
+      return { collapsedFiles: [...new Set([...collapsedFiles, ...collapsed])], nodes: [...nodes.slice(0, at), ...parts, ...nodes.slice(at).filter(each => each.nodeId !== nodeId)] }
+    })
+    await Promise.all(this.all.filter(node => node.nodeId === nodeId && !this.page.openFiles.isCollapsed(partKeyOf(node))).map(node => this.readFile(node.path)))
+  }
+
+  private async rangesOf(nodeId: string, paths: string[]): Promise<RangeData[]> {
+    if (!paths.length) return []
+    return listAnswered<RangeData>('session.graph_node_ranges', await this.page.session.graphNodeRanges(nodeId, paths))
+  }
+
+  // The file at path as the session answers it without the graph, for its comments, the chat's changes and its links.
+  // A file that does not read leaves the node's lines on show.
+  private async readFile(path: string): Promise<void> {
+    const file = await this.page.callouts.source(path).catch(failure => {
+      // Until the page has listed the session's files it may not know the file by its own name; it is read again then.
+      if (this.page.state.workpathFiles === null) return null
+      this.page.notices.fail(`The comments and links of ${path} did not read: ${reasonOf(failure)}`, 'Showing a node in the Content Viewer, calling session.file', { kind: 'file_display' })
+      return null
+    })
+    if (!file) return this.ofFile(path, node => ({ ...node, isReadingFile: false }))
+    this.ofFile(path, node => ({ ...node, file, isReadingFile: false }))
+    // What the callouts on its lines open in turn, read beside it as a whole file's is.
+    void this.page.members.read(path)
+    this.followSent(file)
+  }
+
+  private ofFile(path: string, change: (node: ChosenNode) => ChosenNode): void {
+    this.page.store.change(({ nodes }) => ({ nodes: nodes.map(node => (node.path === path ? change(node) : node)) }))
+  }
+
+  // While a comment on a chosen node's file is with the chat, the nodes are read again, so the chat's change shows.
+  private followSent(file: SessionFileData): void {
+    if (!file.comments.some(comment => comment.state === 'sent')) return
+    this.stopRefreshing()
+    this.timer = setTimeout(() => void this.readAgain(), SENT_REFRESH_MILLISECONDS)
+  }
+
+  private tell(nodeId: string, failure: unknown): void {
+    this.change(nodeId, node => ({ ...node, note: `${node.name || 'The node'} did not open: ${reasonOf(failure)}` }))
+    this.page.notices.fail(`A chosen node did not open: ${reasonOf(failure)}`, `Showing ${nodeId} in the Content Viewer`, { kind: 'file_display' })
+  }
+
+  // A node no longer chosen when its answer arrives changes nothing.
+  private change(nodeId: string, change: (node: ChosenNode) => ChosenNode): void {
+    if (!this.all.some(node => node.nodeId === nodeId)) return
+    this.page.store.change(({ nodes }) => ({ nodes: nodes.map(node => (node.nodeId === nodeId ? change(node) : node)) }))
+  }
+}
+
+// What a tree marks, drawn again whenever it changes: the chosen nodes' ids, and the rule pressed on the last.
+export function useChosenNodes(nodes: ChosenNodes, window: WindowSync): { ids: string[]; rule: string } {
+  useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state)
+  return { ids: nodes.markedIn(window), rule: nodes.all.at(-1)?.rule ?? '' }
+}

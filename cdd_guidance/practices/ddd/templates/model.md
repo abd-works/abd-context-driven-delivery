@@ -33,6 +33,14 @@ Dependencies on other aggregates are properties held by identity, `<< associatio
 
 #### {{Root}} <<Aggregate Root>> <<Entity>>
 
+The *{{Root}}* {{is what, in the business's words: two or three short sentences on what it is for and the states it moves through}}.
+
+- **{{Does what, naming the concept and linking the class it involves: Answers whether a [Plan](#plan) qualifies.}}** The {{Root}} {{does it how; where it needs another class, it asks the *{{OtherClass}}* to do its part}}.
+  *{{The business rule that governs this responsibility, one sentence: A plan qualifies when the voucher's Discount covers every plan, or names that plan.}}*
+- **{{Another responsibility, with its [Member](#member).}}** The {{Root}} {{does it how}}.
+
+*{{A rule of the whole {{Root}}, no single responsibility governs: A voucher always brings exactly one Discount.}}*
+
 ------
 
 // {{Root, its own identity first: only when the class serves more than one concept; a class with one concept writes no // heading at all}}
@@ -50,10 +58,6 @@ Dependencies on other aggregates are properties held by identity, `<< associatio
 + {{operationNeedingAnotherAggregate}}({{otherRoot}}: {{OtherRoot}}, {{parameters}}): {{ReturnType}}
 	-> {{OtherRoot}}.{{operation}}
 	// {{what crosses and why}}
-
-**Invariants**
-
-- {{what the root keeps true across its members}}
 
 #### {{Root}}Repository <<Repository>>
 

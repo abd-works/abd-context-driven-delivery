@@ -2274,7 +2274,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the Person views the scenarios file with Clean Engineering turned off, so the files listed are the story map and the scenarios](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the Person views the scenarios file with Clean Engineering turned off](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the scenarios file carries no callout, in the rendered view and the source view alike](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-3)"
             ]
@@ -2290,7 +2290,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the Person turns Clean Engineering on again, so ticket.py and the class model are listed too](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-4)",
+            "when": "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a the Person turns Clean Engineering on again](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-4)",
             "thens": [
               "[Toggle Rules And Violations \u203a A practice turned off leaves out the callouts into its files \u203a line 7 carries its callout into ticket.py and line 9 its callout into the class model](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-practice-turned-off-leaves-out-the-callouts-into-its-files/step-5)"
             ]
@@ -2306,7 +2306,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A callout into a file no practice declares shows whatever is turned off \u203a the Person views notes/reading.md with every practice turned off, so no file is listed](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-callout-into-a-file-no-practice-declares-shows-whatever-is-turned-off/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A callout into a file no practice declares shows whatever is turned off \u203a the Person views notes/reading.md with Clean Engineering turned off](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-callout-into-a-file-no-practice-declares-shows-whatever-is-turned-off/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A callout into a file no practice declares shows whatever is turned off \u203a line 1 carries its callout into notes/plain.md](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-callout-into-a-file-no-practice-declares-shows-whatever-is-turned-off/step-3)"
             ]
@@ -2322,7 +2322,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A link to a heading not there, in a file left out, says nothing \u203a the Person views it with Clean Engineering turned off](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-heading-not-there-in-a-file-left-out-says-nothing/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A link to a heading not there, in a file left out, says nothing \u203a the Person views it with Clean Engineering turned off, then on again](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-heading-not-there-in-a-file-left-out-says-nothing/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A link to a heading not there, in a file left out, says nothing \u203a the line carries no callout](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-heading-not-there-in-a-file-left-out-says-nothing/step-3)",
               "[Toggle Rules And Violations \u203a A link to a heading not there, in a file left out, says nothing \u203a with the class model listed, the line's callout says the model has no heading no-such-heading](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-heading-not-there-in-a-file-left-out-says-nothing/step-3/step-1)"
@@ -2339,7 +2339,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A link to a file not there says so whatever is turned off \u203a the Person views it with every practice turned off, so no file is listed](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-file-not-there-says-so-whatever-is-turned-off/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A link to a file not there says so whatever is turned off \u203a the Person views it with Clean Engineering turned off](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-file-not-there-says-so-whatever-is-turned-off/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A link to a file not there says so whatever is turned off \u203a the line's callout says nowhere/gone.md is not there](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-link-to-a-file-not-there-says-so-whatever-is-turned-off/step-3)"
             ]
@@ -2355,7 +2355,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Rules And Violations \u203a A read that sends no filter holds every callout \u203a an agent reads the shared story test, sending no files listed and no node filter](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-read-that-sends-no-filter-holds-every-callout/step-2)",
+            "when": "[Toggle Rules And Violations \u203a A read that sends no filter holds every callout \u203a an agent reads the shared story test, following no guidance selection](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-read-that-sends-no-filter-holds-every-callout/step-2)",
             "thens": [
               "[Toggle Rules And Violations \u203a A read that sends no filter holds every callout \u203a the When's line carries delete and the Then's line carries CHECKOUT_TICKET](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/a-read-that-sends-no-filter-holds-every-callout/step-3)"
             ]
@@ -4751,7 +4751,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Fidelities \u203a Every open pane shows only the stages and fidelities chosen \u203a the Person selects only the fidelity ++story map++ in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/every-open-pane-shows-only-the-stages-and-fidelities-chosen/step-2)",
+            "when": "[Toggle Fidelities \u203a Every open pane shows only the stages and fidelities chosen \u203a the **Person** turns the stage Specification off in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/every-open-pane-shows-only-the-stages-and-fidelities-chosen/step-2)",
             "thens": [
               "[Toggle Fidelities \u203a Every open pane shows only the stages and fidelities chosen \u203a within a second the {pane} shows {what it shows}](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/every-open-pane-shows-only-the-stages-and-fidelities-chosen/step-3)",
               "[Toggle Fidelities \u203a Every open pane shows only the stages and fidelities chosen \u203a it shows {what it hides}](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/every-open-pane-shows-only-the-stages-and-fidelities-chosen/step-3/step-1)"
@@ -4889,7 +4889,7 @@
             "when": "[Toggle Stages \u203a Choose a second stage beside the first \u203a the **Person** chooses the stage Specification too in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-2)",
             "thens": [
               "[Toggle Stages \u203a Choose a second stage beside the first \u203a the guidance panel shows Discovery and Specification chosen](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-3)",
-              "[Toggle Stages \u203a Choose a second stage beside the first \u203a it shows the fidelities ++story map++, ++bounded context++, ++scenarios++ and ++domain model++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-3/step-1)",
+              "[Toggle Stages \u203a Choose a second stage beside the first \u203a the chat bar shows the fidelities ++story map++, ++bounded context++, ++scenarios++ and ++domain model++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-3/step-1)",
               "[Toggle Stages \u203a Choose a second stage beside the first \u203a ++scenarios++ and ++domain model++ are tinted, since checkout-flow stands in Discovery](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-3/step-2)"
             ]
           },
@@ -4907,7 +4907,7 @@
             "when": "[Toggle Stages \u203a Turn a stage off \u203a the **Person** turns the stage Discovery off in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-2)",
             "thens": [
               "[Toggle Stages \u203a Turn a stage off \u203a the guidance panel shows only Specification chosen](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-3)",
-              "[Toggle Stages \u203a Turn a stage off \u203a it shows the fidelities ++scenarios++ and ++domain model++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-3/step-1)",
+              "[Toggle Stages \u203a Turn a stage off \u203a the chat bar shows the fidelities ++scenarios++ and ++domain model++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-3/step-1)",
               "[Toggle Stages \u203a Turn a stage off \u203a not ++story map++ or ++bounded context++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-3/step-2)"
             ]
           },
@@ -4941,7 +4941,7 @@
             "when": "[Toggle Stages \u203a Turn the last stage off to show every stage \u203a the **Person** turns the stage Specification off in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-the-last-stage-off-to-show-every-stage/step-2)",
             "thens": [
               "[Toggle Stages \u203a Turn the last stage off to show every stage \u203a the guidance panel shows no stage chosen](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-the-last-stage-off-to-show-every-stage/step-3)",
-              "[Toggle Stages \u203a Turn the last stage off to show every stage \u203a it shows the fidelities of every stage: ++story map++, ++bounded context++, ++scenarios++ and ++domain model++, and those of Implementation and Hardening](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-the-last-stage-off-to-show-every-stage/step-3/step-1)"
+              "[Toggle Stages \u203a Turn the last stage off to show every stage \u203a the chat bar shows the fidelities of every stage: ++story map++, ++bounded context++, ++scenarios++ and ++domain model++, and those of Implementation and Hardening](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-the-last-stage-off-to-show-every-stage/step-3/step-1)"
             ]
           },
           "state": {
@@ -5832,7 +5832,7 @@
             "when": "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a the **Person** turns Send directly on in the guidance panel](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-2)",
             "thens": [
               "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a the CDD Kanban's *Send fixes directly* switch shows on](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-3)",
-              "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a the File Explorer's switch shows on](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-3/step-1)"
+              "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a a comment sent from the Content Viewer goes straight to the chat chosen](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-3/step-1)"
             ]
           },
           "state": {
@@ -6718,10 +6718,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Node In Practice Explorer \u203a A node dragged before a sibling moves there \u203a the Person drags *Gift Wrap A Book* before *Add Book To Cart* in the Knowledge Graph Explorer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dragged-before-a-sibling-moves-there/step-2)",
+            "when": "[Edit Node In Practice Explorer \u203a A node dragged before a sibling moves there \u203a the Person drags *Change Quantity* before *Add Book To Cart* in the Knowledge Graph Explorer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dragged-before-a-sibling-moves-there/step-2)",
             "thens": [
-              "[Edit Node In Practice Explorer \u203a A node dragged before a sibling moves there \u203a every pane lists *Gift Wrap A Book* first under *Sell Books*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dragged-before-a-sibling-moves-there/step-3)",
-              "[Edit Node In Practice Explorer \u203a A node dragged before a sibling moves there \u203a the story map holds *Gift Wrap A Book* before *Add Book To Cart*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dragged-before-a-sibling-moves-there/step-3/step-1)"
+              "[Edit Node In Practice Explorer \u203a A node dragged before a sibling moves there \u203a every pane lists *Change Quantity* first under *Fill Cart*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dragged-before-a-sibling-moves-there/step-3)",
+              "[Edit Node In Practice Explorer \u203a A node dragged before a sibling moves there \u203a the story map holds *Change Quantity* before *Add Book To Cart*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dragged-before-a-sibling-moves-there/step-3/step-1)"
             ]
           },
           "state": {
@@ -6735,10 +6735,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Node In Practice Explorer \u203a A node dropped on another parent moves under it \u203a the Person drops *Gift Wrap A Book* on *Ship Books* in the Knowledge Graph Explorer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dropped-on-another-parent-moves-under-it/step-2)",
+            "when": "[Edit Node In Practice Explorer \u203a A node dropped on another parent moves under it \u203a the Person drops *Change Quantity* on *Check Out* in the Knowledge Graph Explorer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dropped-on-another-parent-moves-under-it/step-2)",
             "thens": [
-              "[Edit Node In Practice Explorer \u203a A node dropped on another parent moves under it \u203a every pane shows *Gift Wrap A Book* under *Ship Books*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dropped-on-another-parent-moves-under-it/step-3)",
-              "[Edit Node In Practice Explorer \u203a A node dropped on another parent moves under it \u203a not under *Sell Books*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dropped-on-another-parent-moves-under-it/step-3/step-1)"
+              "[Edit Node In Practice Explorer \u203a A node dropped on another parent moves under it \u203a every pane shows *Change Quantity* under *Check Out*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dropped-on-another-parent-moves-under-it/step-3)",
+              "[Edit Node In Practice Explorer \u203a A node dropped on another parent moves under it \u203a not under *Fill Cart*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-dropped-on-another-parent-moves-under-it/step-3/step-1)"
             ]
           },
           "state": {
@@ -6752,9 +6752,9 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Node In Practice Explorer \u203a A node removed goes with every node under it \u203a the Person removes *Add One Book* from its entry in the Knowledge Graph Explorer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-removed-goes-with-every-node-under-it/step-2)",
+            "when": "[Edit Node In Practice Explorer \u203a A node removed goes with every node under it \u203a the Person removes *Add one book* from its entry in the Knowledge Graph Explorer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-removed-goes-with-every-node-under-it/step-2)",
             "thens": [
-              "[Edit Node In Practice Explorer \u203a A node removed goes with every node under it \u203a no pane shows *Add One Book* or its steps](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-removed-goes-with-every-node-under-it/step-3)",
+              "[Edit Node In Practice Explorer \u203a A node removed goes with every node under it \u203a no pane shows *Add one book* or its steps](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-removed-goes-with-every-node-under-it/step-3)",
               "[Edit Node In Practice Explorer \u203a A node removed goes with every node under it \u203a the scenarios file of *Add Book To Cart* no longer holds them](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-removed-goes-with-every-node-under-it/step-3/step-1)"
             ]
           },

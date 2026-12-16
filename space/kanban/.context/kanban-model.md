@@ -88,8 +88,6 @@ A `@tool_subject` loader or class tool that takes `project` is handed the projec
 	// the sessions of its repository, handed to it: each one a ticket, and which is open
 + project: str
 	// data field: the repository folder's name
-+ sends_fixes_directly: bool
-	// data field: whether a report's Fix sends its prompt straight to the chat, or, by default, fills the chat's box for the person to edit; read from `_board.json`, set once per repository
 + << aggregation >> practices: list[PracticeGuidance]
 	// data field: the practices every ticket works through, each with its key, slug, short name, and colour: the practice each held catalog view is of
 + << aggregation >> catalogued_practices: BoardPractices
@@ -141,9 +139,6 @@ A `@tool_subject` loader or class tool that takes `project` is handed the projec
 	// `board.help`: the help of the board's practice named practice, such as `stories`; a fidelity's help comes from its progress, `fidelity-progress.help`
 	-> BoardPractices.keyed
 	-> Help.on_practice
-+ set_sends_fixes_directly(sends: bool): Board
-	// `board.set_sends_fixes_directly`: keeps sends in `_board.json`, committed on main and pushed
-	-> BoardFile.set_sends_fixes_directly
 + unsaved: SaveFailure
 	// the latest save of the tickets' records on main that git refused, naming each change not yet saved; none while every save went through
 	-> Sessions.saves
@@ -209,17 +204,14 @@ What one read of a board finds, each read once when first asked for: its tickets
 
 ## BoardFile
 
-`.sessions/_board.json`, what a repository's sessions share on its board, read once per board read; the board is its one reader and writer.
+`.sessions/_board.json`, what a repository's sessions share on its board, read once per board read; the board writes its stages' limits and its columns' order, and *FixSending* (space/session/fix_sending.py) keeps beside them the chat chosen for every window's messages and Send directly. Each write reads the file again first, so neither writes back what the other kept.
 
 + BoardFile(board: Board)
 ------
-+ sends_fixes_directly: bool
 - _file: Path
 	// `.sessions/_board.json`, in the folder of the board's sessions
 	-> Sessions.folder
 ----
-+ set_sends_fixes_directly(sends: bool)
-	// keeps whether a report's Fix sends straight to the ticket's chat, beside whatever else the file holds
 + wip_limit(stage: Stage): int
 	// the limit saved for stage, else 3
 + set_wip_limit(stage: Stage, limit: int)
@@ -746,7 +738,9 @@ How far one fidelity has got through its stage's actions on one ticket, read fro
 + report_file: str
 	// data field: its latest validation report, as a path from the project
 + violation_count: int
-	// data field
+	// data field: the violations of its fidelity's rules its session's live graph holds, with the open findings its latest report's judgment adds
+	-> RulesCollection.violation_count
+	-> ReportFile.judged_count
 + has_violations: bool
 	// data field: its latest validate left violations
 + is_done: bool
@@ -948,7 +942,7 @@ Marked `@identity("title")`. Its two order tools, `move_before` and `move_after`
 	// `backlog-item.edit_text`: rewrites the text under its file's heading, which keeps its title; committed on main and pushed
 	-> IdeaFile.rewrite_text
 + delete()
-	// `backlog-item.delete`: Delete on its selected card, after one confirmation; its file goes, or its whole folder for a parent or a ticket moved back; committed on main and pushed. Its file opens in the Files app through main's session, since it has none of its own
+	// `backlog-item.delete`: Delete on its selected card, after one confirmation; its file goes, or its whole folder for a parent or a ticket moved back; committed on main and pushed. Its file opens in the guidance page through main's session, since it has none of its own
 	-> IdeaPlace.remove
 	-> SessionSaves.later
 + move_before(other: BacklogItem): BacklogItem

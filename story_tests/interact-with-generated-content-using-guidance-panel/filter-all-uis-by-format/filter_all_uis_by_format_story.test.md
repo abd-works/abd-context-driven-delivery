@@ -64,6 +64,8 @@ section: body
 
 ## Story: Show Only Chosen Formats In Every Open UI
 
+Observed (2026-12-15): the File Explorer and the Knowledge Graph app are panes under the guidance panel and follow its formats: the File Explorer lists only the files of the format groups shown (`GuidanceSelection.formats_shown`), and the Knowledge Graph app reads its trees with the filter the session answers (`session.graph_filter`), so a format turned off in the panel or on the chat bar takes its files and nodes out of both, and a branch open in the Knowledge Graph stays open. While a pane other than the File Explorer is the parent, a format pressed in the panel is chosen alone.
+
 ### Evidence
 
 | Source | Note |
@@ -73,8 +75,6 @@ section: body
 | `space/session/practices/guidance_selection.py` `format_groups_of` | the format groups chosen are what a page lists a fidelity's files in |
 | `.context/main-sketch.md`, Content Viewer and panes | every explorer shows only what the session's guidance selection lets through; no pane keeps its own copy of the selection |
 | `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md` | Observed in the Files app: a chip turned on the chat bar shows in the Files app within a second, with no press there; the Knowledge Graph app holds only the nodes of the files listed |
-
-Intended: the File Explorer and the Knowledge Graph app follow the guidance panel's formats once they are panes under it; today the Files app follows the chat bar's chips.
 
 #### Scenario: Show only the files of the format chosen in every open pane
 

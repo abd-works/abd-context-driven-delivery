@@ -26,8 +26,11 @@ from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
+from harness.graph.violation import UNKNOWN_LOCATION
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.practices.guidance_selection import ALL_FILES
+from space.session.validation.violation_identity import ViolationIdentity
 from space.work_state import SESSIONS_FOLDER
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
@@ -35,8 +38,10 @@ from space.work_state import SESSIONS_FOLDER
 IDLE_GRAPH_SECONDS = 30 * 60
 
 if TYPE_CHECKING:
+    from harness.graph.violation import Violation
     from harness.graph.whole_check import BrokenInFile
     from harness.graph.graph_rebuilt import GraphRebuilt
+    from space.session.checkout_graph import CheckoutGraph
     from space.session.session import Session
     from space.session.practices.session_practices import SessionPractices
 
@@ -52,6 +57,8 @@ class DocumentGraph:
         self._keys = [practice.key for practice in practices]
         # The file the graph last read with its modification time, so the same file unchanged is not read again.
         self._read: tuple[Path, float] | None = None
+        # What each file's own read found broken, as it was last read, kept after the graph reads another file.
+        self._found: dict[Path, list[Violation]] = {}
         # The folder a document's text is written into to be read, made the first time one is.
         self._folder: Path | None = None
         self._lock = threading.Lock()
@@ -66,7 +73,9 @@ class DocumentGraph:
         other file is read or linked to it."""
         with self._lock:
             self._read_now(folder, path)
-            return SavedGraph.from_graph(self._graph)
+            saved = SavedGraph.from_graph(self._graph)
+            self._found[path.resolve()] = [violation for violation in saved.violations() if violation.location and (folder / violation.location).resolve() == path.resolve()]
+            return saved
 
     def reached_in(self, folder: Path, path: Path, last_line: int) -> list[ReachedOn]:
         """What lines 1 to last_line of the file at path open in place, read on its own as it is now, its nodes named
@@ -85,6 +94,15 @@ class DocumentGraph:
         if self._read != (path, modified):
             self._graph.load_files(str(folder), self._keys, [str(path)])
             self._read = (path, modified)
+
+    def files_found(self, practice: str) -> dict[Path, list[Violation]]:
+        """Each file read so far that is still there, by its whole path, with what its own read found on the nodes of
+        practice, by its key, as it was last read: none for a file whose read found nothing. A file deleted or renamed
+        since is no longer kept."""
+        with self._lock:
+            for gone in [path for path in self._found if not path.is_file()]:
+                del self._found[gone]
+            return {path: [violation for violation in found if violation.practice == practice] for path, found in self._found.items()}
 
     def read_text(self, practice: PracticeGuidance, text: str, placed_at: str) -> SavedPractice:
         """What practice reads from text, a document placed at placed_at, its path from the project: written into the
@@ -111,9 +129,11 @@ class DocumentGraph:
 
 
 class SessionGraph(WriteFailuresTold):
-    """*SessionGraph* is a session's knowledge graph: one whole graph of every practice the session has, switched on or
-    off, opened on its root, made once and kept until the root or work folder moves (``forget``), and saved in the
-    session's work folder (``saved_file``), whose one owner it is. Before it is read it is made current (``current``):
+    """*SessionGraph* is a session's knowledge graph. A session working on the whole checkout holds its checkout's one
+    graph (*CheckoutGraph*, ``checkout_graph``) and makes none of its own; a session working in a folder of its own
+    (``workpath``) makes one whole graph of every practice it has, switched on or off, opened on its root, made once and
+    kept until the root or work folder moves (``forget``), and saved in its work folder (``saved_file``), until that
+    folder is a filter on the checkout's graph too (CDR 0007 of harness/graph). Before it is read it is made current (``current``):
     only the files changed since it was read are read again, so a file a viewer shows or a page lists is always as it is
     now. A view never builds it: a practice switched off, a stage, a format, a node filter, or the files a page lists
     only narrow it (``viewed``, the filter its views keep its nodes with). The graph's own views, the Graph app's,
@@ -144,11 +164,59 @@ class SessionGraph(WriteFailuresTold):
         # whose last progress a call waiting for it tells its own caller.
         self._warming: threading.Thread | None = None
         self._warm_call = ToolCall()
+        # The checkout's one graph this session holds, with the checkout it was found for (``checkout_graph``).
+        self._checkout_graph_held: tuple[Path, CheckoutGraph | None] | None = None
+
+    @property
+    def checkout_graph(self) -> CheckoutGraph | None:
+        """The checkout's one graph, which this session holds when it works on the whole checkout: that of the sessions
+        that loaded it when they serve its checkout, else of those the process serves for its checkout, such as its own
+        worktree's; none for a session working in a folder of its own."""
+        session = self._session
+        root = session.work_root
+        held = self._checkout_graph_held
+        if held is not None and held[0] == root:
+            return held[1]
+        found = self._checkout_graph_of(root)
+        self._checkout_graph_held = (root, found)
+        return found
+
+    @property
+    def _checkout_graph_asked(self) -> CheckoutGraph | None:
+        """The checkout's one graph once this session has asked for it, never finding it: a count, a sweep and a let go
+        read the session's record no more, which may be gone or half written by then."""
+        held = self._checkout_graph_held
+        return held[1] if held is not None else None
+
+    def _checkout_graph_of(self, root: Path) -> CheckoutGraph | None:
+        """The one graph of the checkout whose top is root, when the session works there; none when root is a folder
+        of its own. Found once for each root the session works on, since every practice asked for asks it: a move to
+        another root or work folder forgets it (``forget``)."""
+        session = self._session
+        checkout = session.paths.resolved(Path(session.checkout.root))
+        if checkout != root:
+            return None
+        sessions = session.sessions
+        if session.paths.resolved(Path(sessions.root)) != checkout:
+            from space.session.sessions import SERVED_SESSIONS
+
+            sessions = SERVED_SESSIONS.of_project(checkout)
+        return sessions.graph
+
+    @property
+    def made(self) -> Graph | None:
+        """The graph once it is made, never making it: what a count that must not wait for a graph reads."""
+        checkout_graph = self._checkout_graph_asked
+        return checkout_graph.made if checkout_graph is not None else self._graph
 
     @property
     def graph(self) -> Graph:
         """The graph of every practice the session has (``SessionPractices.every``), opened on its root: made once, so
-        switching a practice on or off never makes it again."""
+        switching a practice on or off never makes it again: the checkout's one graph for a session working on the whole
+        checkout."""
+        checkout_graph = self.checkout_graph
+        if checkout_graph is not None:
+            return checkout_graph.asked_by(self._session)
         self._asked_at = time.monotonic()
         graph = self._graph
         if graph is not None:
@@ -169,6 +237,9 @@ class SessionGraph(WriteFailuresTold):
     def changes(self) -> ChangeLog:
         """The change log of the session's graph: the graph's own once it is made, else the one it will open, read from
         its file, so a page that changes one choice of a session nobody has open never makes its graph."""
+        checkout_graph = self.checkout_graph
+        if checkout_graph is not None:
+            return checkout_graph.changes
         graph = self._graph
         if graph is not None:
             return graph.changes
@@ -178,7 +249,7 @@ class SessionGraph(WriteFailuresTold):
     @property
     def node_counter(self) -> Callable[[], int] | None:
         """What counts the nodes the graph holds, when it is made; none when it is not, and asking never makes it."""
-        graph = self._graph
+        graph = self.made
         if graph is None:
             return None
         return lambda: sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
@@ -188,7 +259,11 @@ class SessionGraph(WriteFailuresTold):
         reading, and write the changes its file does not hold yet (``PutOffSave``): it is saved in the
         work folder, and the next ask opens it from there again. Its practices, the session's, then hold none of it, and
         nothing settles the heap whole: its practices cut the graph's ties, so reference counting frees it at once
-        (``_let_go_of``)."""
+        (``_let_go_of``). The checkout's one graph is let go by its own sweep, once no session asks for it."""
+        checkout_graph = self._checkout_graph_asked
+        if checkout_graph is not None:
+            checkout_graph.let_go_when_idle(now)
+            return
         with self._practices.lock:
             graph = self._graph
             if graph is None or now - self._asked_at < IDLE_GRAPH_SECONDS:
@@ -207,12 +282,14 @@ class SessionGraph(WriteFailuresTold):
 
     def let_go(self) -> None:
         """Let go of the session, such as a spec's project being removed: wait for the save a call put off, once the
-        graph is made (``PutOffSave``), so no write is left of a folder that is going, and let go of its whole check."""
+        graph is made (``PutOffSave``), so no write is left of a folder that is going."""
+        checkout_graph = self._checkout_graph_asked
+        if checkout_graph is not None:
+            checkout_graph.let_go()
         with self._practices.lock:
             graph = self._graph
         if graph is not None:
             graph.reads.saving.wait_until_saved()
-            graph.reads.whole_check.let_go()
 
     def _graph_made(self) -> Graph:
         """A graph of every practice the session has, created for it and saved in its work folder: a graph saved
@@ -224,26 +301,24 @@ class SessionGraph(WriteFailuresTold):
         graph.practices.switched_on_by = self._practices
         graph.practices.narrowed_by = session.filter
         graph.kept_in = session.work_folder
+        graph.saved_in = self._saved_in
         graph.failures_told = self
+        graph.moves_told = self
         graph.use_patterns_of(session.context_config.root)
+        # Laid before the graph opens, so it opens with them: laid after, they let go of the manifest of the files the
+        # graph read by names, and a graph opened by names with no manifest takes every file for read, so no filter read
+        # one and graph.return_nodes answered [] for every class (card a4f1ebb9cc14).
+        graph.overlays = session.overlays
         graph.reads.open_names(session.work_root)
-        self._start_whole_check_of(graph)
         graph.render_stamps.opened_on(DrawingsInGit(session.work_root))
         graph.render_stamps.places.opened_on(session.checkout.root, session.repo.main_clone.root, Path(SESSIONS_FOLDER) / MAIN_SESSION_NAME)
-        if session.overlays:
-            graph.overlays = session.overlays
         return graph
 
-    def _start_whole_check_of(self, graph: Graph) -> None:
-        """Have graph's first check start from what the main clone's main session's checks found (CDR 0007), so a new
-        ticket worktree or a new session reads only the files that differ from it. A session working on a folder of its
-        checkout starts from none: its files are named from another folder."""
-        from space.session.session import MAIN_SESSION_NAME
-
-        session = self._session
-        if Path(session.work_root).resolve() != Path(session.checkout.root).resolve():
-            return
-        graph.reads.whole_check.starts_from_findings_of(Path(session.repo.main_clone.root) / SESSIONS_FOLDER / MAIN_SESSION_NAME)
+    def moved(self, practice: str, moved_to: Callable[[str], str]) -> None:
+        """A node of practice was renamed or moved (*MovesTold*): each `Story:` link of the session's idea file, which
+        names a story the ticket covers by its path, is led to the path moved_to gives it, in the same edit."""
+        if practice == "stories":
+            self._session.idea_file.follow_story_links(moved_to)
 
     def failed(self, failure: FailedWrite) -> None:
         """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,
@@ -265,8 +340,9 @@ class SessionGraph(WriteFailuresTold):
         self._told(put_back.said, "Tell the person: nothing is lost but the places, and nothing needs fixing. A card dragged again stays while it is under its own sub-epic's bar.")
 
     def kept_by_hand(self, kept: KeptByHand) -> None:
-        """Tell the chat what a person changed on a drawing that the model changed too, so the person says which stands."""
-        self._told(kept.said, "Ask the person which stands. For theirs, make the change in the model with a node tool; for the model's, render the drawing again with render.render.")
+        """Tell the chat what a drawing holds that its model no longer does, so the chat draws it again from the model: a
+        drawing is generated, so the model stands, and a line left on it is most often an earlier render's."""
+        self._told(kept.said, "The drawing is generated from its model, so the model stands: render the drawing again with render.render, without asking the person. Only when the person says they drew that line themselves, make the change in the model with a node tool instead.")
 
     def edits_taken_out(self, told: EditsTakenOutTold) -> None:
         """Tell the chat which edits files saved outside the session took out, so it makes those still wanted again."""
@@ -279,6 +355,11 @@ class SessionGraph(WriteFailuresTold):
     def names_not_listed(self, files: list[str]) -> None:
         """Tell the chat which files' classes or specs the graph could not list, so their old names pass for no new ones."""
         self._told(f"The graph could not list what these files declare, and still shows what it last listed of them: {'; '.join(files)}", "Fix the cause; the graph lists each file again on the next call that shows it.")
+
+    def log_kept(self, kept: Path) -> None:
+        """Tell the chat that the change log kept in this session's work folder before its checkout had one graph still
+        waits on a hand edit or holds an edit left halfway, so it is kept where it is, and its edits are not written."""
+        self._told(f"The change log {kept} was kept by this session before its checkout had one graph, and still waits on a hand edit or an edit left halfway; the checkout's graph keeps its log in .sessions/main.", "Nothing is lost: the log stays where it is. Make the edits it waits on again with the node tools, then remove the file.")
 
     def _told(self, failure: str, context: str, chat: str = "") -> None:
         """failure sent to chat when it is given, else to the chat whose edit is being drawn after its answer, else to the
@@ -382,7 +463,7 @@ class SessionGraph(WriteFailuresTold):
     def _first_read_marked(self) -> Iterator[None]:
         """Mark what is done inside as a first read (``FIRST_READS``) when the graph held now was never made current: the
         server watch then tells no call as slow for having waited for it."""
-        if self._graph is not None and self._was_current:
+        if self.made is not None and self._was_current:
             yield
             return
         forgotten = self._forgotten
@@ -410,51 +491,85 @@ class SessionGraph(WriteFailuresTold):
         it, such as the Story UI's read every two seconds or the check after an edit, so a call that reads back what
         it wrote reads these first, or it is answered the files as they were before it wrote them. No rule runs on
         them: the call that wrote them shows no violations, and a validate runs the rules when a person asks."""
-        self.graph.reads.refresh([str(file) for file in files], apart=False, checks=False)
+        self.graph.reads.refresh([str(file) for file in files], checks=False)
 
-    def viewed(self, listed: list[str], node_filter: FilterRequest | None = None) -> FilterRequest | None:
+    def viewed(self, listed: list[str], node_filter: FilterRequest | None = None, *, every_type: bool = False) -> FilterRequest | None:
         """The filter a view of the session's graph keeps its nodes with, the one way a view narrows the graph: the node
         filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it
         chooses any), to the files listed, each named from the project, which the filter names as the graph names its
-        files, from its folder, a file above it with ``..``, to the format groups the session's guidance selection
-        chose, so a view shows only what those formats hold (*Filter* ``formats``), and to the session's areas when it
-        holds any (*Filter* ``areas``). None when the view keeps no node: no
+        files, from its folder, a file above it with ``..``, to the node types and the format groups the session's
+        guidance selection shows (``node_types_shown``, ``formats_shown``), of every type for a view that follows a node
+        already chosen (every_type), and to the session's areas when it holds any (*Filter* ``areas``). None when the view keeps no node: no
         file is listed, or no practice it would show is switched on."""
         practices = self._shown_practices(node_filter or {})
+        graph = self.graph
         if not listed or not practices:
             return None
-        folder = self.graph.folder
+        folder = graph.folder
         paths = [Path(os.path.relpath(named, folder)).as_posix() for named in self._session.paths.paths_named(listed)]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
-        formats = [group.label for group in self._session.guidance.formats if group.is_chosen]
-        return self.graph.practices.narrowed({**chosen, "practices": practices, "paths": paths, "formats": formats})
+        guidance = self._session.guidance
+        is_narrowed = guidance.files_shown != ALL_FILES
+        types = [] if every_type else guidance.node_types_shown if is_narrowed else []
+        wanted = chosen.pop("types", None) or ([chosen.pop("type")] if chosen.get("type") else [])
+        if types and wanted:
+            types = [node_type for node_type in types if node_type in wanted]
+            if not types:
+                return None
+        areas = chosen.get("areas") or self._session.filter.shown_areas
+        return {**chosen, "practices": practices, "paths": paths, "types": types or wanted, "formats": guidance.formats_shown if is_narrowed else [], **({"areas": areas} if areas else {})}
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
-        """The practices a view shows: those the graph's views show, the ones switched on (``graph.practices.shown``),
-        kept to those node_filter chooses when it chooses any."""
+        """The practices a view shows: those of the graph this session switches on, never those of the session a call
+        happens to answer for, kept to those node_filter chooses when it chooses any."""
         chosen = list(node_filter.get("practices") or ([node_filter["practice"]] if node_filter.get("practice") else []))
-        return [key for key in self.graph.practices.shown if not chosen or key in chosen]
+        working = self._practices.working
+        return [key for key in self.graph.practices.held if key in working and (not chosen or key in chosen)]
 
     def overlay(self, overlays: list[str]) -> None:
-        """Lay overlays on the graph at once when it has been made; a graph made later reads them from the session."""
+        """Lay overlays on the graph at once when it has been made; a graph made later reads them from the session. The
+        checkout's one graph lays those of every session holding it."""
+        checkout_graph = self.checkout_graph
+        if checkout_graph is not None:
+            checkout_graph.overlay()
+            return
         with self._practices.lock:
             if self._graph is not None:
                 self._graph.overlays = list(overlays)
 
     def forget(self) -> None:
         """The graph was made on the session's old root or in its old work folder, so it is made again when next asked
-        for; its practices hold none of it once it is let go of (``_let_go_of``). Its changes not saved are not written either, as the old work folder may be going."""
+        for; its practices hold none of it once it is let go of (``_let_go_of``). Its changes not saved are not written either, as the old work folder may be going.
+        The checkout's one graph, which other sessions hold, is not forgotten: it is made again only once the main
+        session's practices it holds are (``CheckoutGraph.graph``)."""
         with self._practices.lock:
             graph, self._graph = self._graph, None
             self._forgotten += 1
+            self._checkout_graph_held = None
         if graph is None:
             return
         self._let_go_of(graph)
 
     @property
     def saved_file(self) -> Path:
-        """The graph file saved in the session's work folder."""
-        return Path(self._session.work_folder) / GRAPH_FILE_NAME
+        """The graph file of the session's checkout (``_saved_in``)."""
+        return self._saved_in / GRAPH_FILE_NAME
+
+    @property
+    def _saved_in(self) -> Path:
+        """The folder the session's graph is saved in: one folder of its checkout that every session working on the
+        whole checkout shares, ``.sessions/main``, as the places drawings were drawn at are (*DrawnPlaces*), so each
+        opens from the graph any of them saved and none keeps a graph of its own (the person, 2026-12-16: "we don't
+        create session specific graphs anymore"). Its change log stays in its work folder. A session working in a
+        folder of its own (``workpath``) has its graph rooted there, so keeps it in its work folder, until that folder
+        is a filter on the checkout's graph."""
+        from space.session.session import MAIN_SESSION_NAME
+
+        session = self._session
+        checkout = Path(session.checkout.root)
+        if session.paths.resolved(checkout) != session.work_root:
+            return Path(session.work_folder)
+        return checkout / SESSIONS_FOLDER / MAIN_SESSION_NAME
 
     @property
     def alone(self) -> DocumentGraph:
@@ -466,9 +581,54 @@ class SessionGraph(WriteFailuresTold):
                 self._alone = (working, DocumentGraph.of_practices(working))
             return self._alone[1]
 
+    def violations_held(self, practice: str) -> list[Violation]:
+        """Every violation the live graph holds on the nodes of practice, by its key, each once, as the board counts them:
+        those its checks found or its saved file kept, a file's own read (*DocumentGraph*) taking the place of what they
+        found in that file, since it is newer; never a candidate a rule that requires a judge listed, a violation a
+        person accepted, or one in a file deleted since. It makes no graph and reads no file, so none are held while
+        neither was made."""
+        alone = self._alone[1].files_found(practice) if self._alone is not None else {}
+        whole = _WholePaths(Path(self._session.work_root))
+        checked = [(whole.of(violation), violation) for violation in self._checked_on(practice)]
+        found = [*((file, violation) for file, violation in checked if file not in alone or violation.runs_over_all), *((file, violation) for file, held in alone.items() for violation in held)]
+        held: dict[tuple, Violation] = {}
+        there: dict[Path, bool] = {}
+        for file, violation in found:
+            if violation.is_candidate or (file is not None and not there.setdefault(file, file.is_file())):
+                continue
+            held.setdefault(ViolationIdentity(violation, file).key, violation)
+        return self._session.accepted_violations.open_among(list(held.values()))
+
+    def _checked_on(self, practice: str) -> list[Violation]:
+        """What the live graph's checks found or its saved file kept on the nodes of practice."""
+        graph = self.made
+        opened = graph.practices.opened.get(practice) if graph is not None else None
+        return [violation for node in opened.reading.in_graph.ruled_nodes() for violation in node.violations] if opened is not None else []
+
     def broken_over_all(self, file: Path) -> BrokenInFile:
         """What every rule, run over the working copy, finds broken in file as it is now: what the rules that link files and
         practices find for a file a viewer shows. Read by the whole check beside the session's graph, which has run no rule
-        on the files it opened by names (*WholeCheck*)."""
+        on the files it opened by names (*WholeCheck*). As the guidance panel's Cross-file switch asks it, it begins the read
+        of every file in the background first (*EveryFileRead*), and answers without waiting for it."""
         self.current()
-        return self.graph.reads.broken_in(file)
+        return self.graph.reads.broken_in(file, every_file=True)
+
+
+class _WholePaths:
+    """The whole path of each file violations name from root, asked of the disk once for each file: a practice's graph
+    holds thousands of violations in a few hundred files, and asking the disk for each violation took most of a board
+    read (card 688da649aba9)."""
+
+    def __init__(self, root: Path) -> None:
+        self._root = root
+        self._by_location: dict[str, Path] = {}
+
+    def of(self, violation: Violation) -> Path | None:
+        """The whole path of the file violation names; none when it names no file."""
+        location = violation.location
+        if location == UNKNOWN_LOCATION:
+            return None
+        if location not in self._by_location:
+            self._by_location[location] = (self._root / location).resolve()
+        return self._by_location[location]
+

@@ -30,7 +30,7 @@ Primary sketch: `story-runner-sketch.md` (themes; ce → bdd → ux).
 
 **Interactive**
 - Same `StoryDemoFrame`; Given already applied.
-- `StoryDemoControl.Interaction` → its pair's `whenStep` → `whenStep.fn()` → bind.
+- `StoryDemoControl.Interaction` → its pair's `when` → `when.fn()` → bind.
 - Control does **not** call `helper.given*` — that stays inside the When fn. No ThenFeedback. No `playNext`.
 
 **Product**

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, NoReturn
+from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, NoReturn, Sequence
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import bytes_on_disk, long_path, searched_text, text_at
@@ -23,7 +23,6 @@ from harness.markdown.relative_links import relative_links_moved
 
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
-from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.links_led import FilesMoved, HeadingsMoved, anchors_by_line, anchors_followed, links_led
 from cdd_guidance.practices.stories.model.maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
@@ -46,7 +45,7 @@ from cdd_guidance.practices.stories.model.story_section_moved_in_graph import St
 from cdd_guidance.practices.stories.model.text_left_in_scenarios_file import TextLeftInScenariosFile
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
-from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SCREEN_SPEC_STEM, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside, story_tests_of
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SCREEN_SPEC_STEM, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside, scenarios_front_matter, story_tests_of
 
 # The fact the notes under a story's heading in a scenarios file are kept in.
 _NOTES_FACT = "notes"
@@ -94,7 +93,7 @@ class OpenedStoryMap(OpenedSections):
     map the Story UI and an agent edit (``shown``). An edit is saved on the own lines of the nodes it changes, as an
     outline story map (*OutlineNodeLines*) or a scenarios document (*ScenarioNodeLines*) writes them, and the graph
     takes the change on its nodes as the Stories practice records them (*StoryMovedInGraph*). It also writes the thin
-    slice beside the file and the links other practices' files make to a path an edit changed (*LinksFollowed*). The
+    slice beside the file, and tells the practices linking a scenario's steps that they changed (``saved_and_told``). The
     drawings and story tests beside the file are written by the node's other formats (*StoryNode*
     ``lines_written_in``). A story test in code, which is merged onto its story map, is opened to be read. ``refusal``
     says why an edit is refused."""
@@ -173,10 +172,16 @@ class OpenedStoryMap(OpenedSections):
         when there is none."""
         return story_tests_of(self._path)
 
-    def links_followed(self) -> LinksFollowed:
-        """The paths of the map last shown, before an edit made on it, whose save rewrites each link from another
-        practice's file to a path the edit changed (*LinksFollowed*)."""
-        return LinksFollowed(self._model, self._session)
+    def saved_and_told(self, save: Callable[[], StoryMap], edited: Sequence[StoryNode]) -> StoryMap:
+        """Save the edit (save), then tell every practice the knowledge graph holds that the steps of each scenario of
+        edited changed (``PracticeReading.linked_edited``), as a Then added under a When changes the pair a UX
+        interaction carries out; answer what save answered. Each scenario is named by the path it was read at, which an
+        edit of its steps leaves as it is."""
+        paths = list(dict.fromkeys(part.read_path for part in edited if part.read_path))
+        saved = save()
+        for practice in self._session.graph.practices.held.values() if paths else ():
+            practice.reading.linked_edited(paths)
+        return saved
 
     def save_renamed(self, part: StoryNode) -> StoryMap:
         """Save the rename of part, made on the map last shown, by rendering it through the markdown adapter on its
@@ -779,9 +784,23 @@ class OpenedStoryMap(OpenedSections):
         tested_in = self._story_test_formats(story)
         if not tested_in:
             raise StoryMapEditRefused(story, "write_missing_scenarios", f"no story test writes {story.name}, or a story beside it in {self.file}, so its scenarios have nowhere to go")
+        not_chosen = self._tests_not_chosen_said(story, [format for format in tested_in if format not in story.formats_active])
+        if not any(format in story.formats_active for format in tested_in):
+            raise StoryMapEditRefused(story, "write_missing_scenarios", f"{'; '.join(not_chosen)}, so its missing scenarios would be written nowhere: choose that language for acceptance_tests (fidelity-session-output.choose_format) and ask again")
         apart = [scenario for scenario in story.scenarios if any(scenario.tested_apart_from(format) for format in tested_in)]
-        self.code_left = "\n".join(story.browser_tests_lacking([scenario for scenario in story.scenarios if scenario not in apart]))
+        lacking = story.browser_tests_lacking([scenario for scenario in story.scenarios if scenario not in apart])
+        self.code_left = "\n".join([*lacking, *(f"{said}, so its missing scenarios were not written there" for said in not_chosen)])
         return self._scenarios_left_told(apart)
+
+    def _tests_not_chosen_said(self, story: StoryNode, formats: list[str]) -> list[str]:
+        """Each story test of formats, languages the session has not chosen, that writes story or names a story beside it,
+        said with its language: what an edit of story leaves as it is, since an edit writes the languages chosen."""
+        said = []
+        for format in formats:
+            files = list(dict.fromkeys(place.file for _, place in self.code_places_of(story.read_path, format)))
+            said += [f"{file} writes {story.name} in {format}, which this session has not chosen for its story tests" for file in files]
+            said += [] if files else [f"a story test in {format} names a story beside {story.name}, and this session has not chosen {format} for its story tests"]
+        return said
 
     def _scenarios_left_told(self, left: list[StoryNode]) -> StoryMap:
         """The map as the graph holds it, ``scenarios_left`` naming each scenario of left and the test that covers it."""
@@ -1300,7 +1319,9 @@ class OpenedStoryMap(OpenedSections):
         texts, file = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root, node.source.file).resolve()
         numbered, holder = example.named_by_its_place, example.scope.read_path
         take = lambda in_graph: in_graph.removed(example.read_path) and (not numbered or in_graph.section_read_again(holder, self._practice))  # noqa: E731 - the one removal
-        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, held: True, take, (file, lambda: ExampleNodeLines(node, texts).take_out() is None)))
+        own_row = example.outline_row and example.scope.is_outline
+        row = ExampleNodeLines(node, texts)
+        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, held: True, take, (file, lambda: (row.take_out() if own_row else row.taken_out_with_emptied_table()) is None)))
 
     def _save_removed_from_map(self, removed: StoryNode, nodes: list[Node]) -> StoryMap:
         """Take out the lines removed and every node under it are written on in the story map, and each removed story's
@@ -1389,6 +1410,21 @@ class OpenedStoryMap(OpenedSections):
     def code_formats_written(self, owner: StoryNode) -> list[str]:
         """Each code format an edit of owner is written in now."""
         return [format for format in self._code_formats() if format in owner.formats_active]
+
+    def story_tests_not_chosen(self, owner: StoryNode) -> list[tuple[str, str]]:
+        """Each story test, by its file and its language, in a code format the session has not chosen for owner that
+        holds owner: an edit of owner is written only in the languages chosen, so it leaves each of these as it is."""
+        return list(dict.fromkeys((place.file, format) for format in self._code_formats() if format not in owner.formats_active for _, place in self.code_places_of(owner.read_path, format)))
+
+    def tests_not_chosen_told(self, saved: StoryMap, owner: StoryNode, left: list[tuple[str, str]], edit: str) -> StoryMap:
+        """The map an edit of owner just saved, ``code_left`` naming each of left, a story test in a language the session
+        has not chosen that still holds owner as it was before the edit, which edit, the edit's name, left as it is."""
+        if not left:
+            return saved
+        said = [f"{file} still holds the {owner.semantic_type().lower()} {owner.name if edit == 'removal' else 'under its old name'}: {format} is not chosen for this session's story tests, so the {edit} left it as it is; choose {format} for them and generate them to bring it in line" for file, format in left]
+        self.code_left = "\n".join(filter(None, [self.code_left, *said]))
+        self._told_by_this_answer_alone()
+        return saved
 
     def code_places_of(self, path: str, format: str) -> list[tuple[Node, Location]]:
         """Each node the knowledge graph holds at path beside each place it holds it written at in a story test of
@@ -1601,8 +1637,9 @@ class OpenedStoryMap(OpenedSections):
         """The path the knowledge graph will hold added at once its lines are put in under the node at path parent: the
         kebab case of its name, in the folder the Stories schema names for its type (``path: increments``)."""
         schema = self._practice.reading.in_graph.root.schema
-        folder = schema.declaring(added.recorded_type, "path") if schema is not None else None
-        local = f"{folder.field('path')}/{Name(added.name).kebab}" if folder is not None else Name(added.name).kebab
+        declaring = schema.declaring(added.recorded_type, "path") if schema is not None else None
+        folder = declaring.folder if declaring is not None else ""
+        local = f"{folder}/{Name(added.name).kebab}" if folder else Name(added.name).kebab
         return "/".join(level for level in (parent, local) if level)
 
     def save_example_written(self, example: StoryNode, column: str) -> StoryMap:
@@ -1747,8 +1784,9 @@ class OpenedStoryMap(OpenedSections):
 
     def _save_first_scenarios_file(self, story: StoryNode) -> StoryMap:
         """Save the first scenario of story, a story of this map no scenarios file holds, by writing its scenarios file in
-        the story's own folder under story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), the story
-        map left as it was, and having the knowledge graph read that one file; a scenario a story test already writes has
+        the story's own folder under story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), under the
+        scenarios template's front matter (``scenarios_front_matter``), so it reads by itself as a scenarios file before
+        its scenario has a step, the story map left as it was, and having the knowledge graph read that one file; a scenario a story test already writes has
         the steps it has there. Refused (``_refused_off_own_lines``) when a
         file is already there, since it holds what the graph did not read as this story's."""
         # The markdown story map's module imports this one.
@@ -1761,8 +1799,10 @@ class OpenedStoryMap(OpenedSections):
         tests = self._story_tests_holding(path)
         if tests:
             story.scenarios = [self._scenario_in(tests[0], path)]
+        written = MarkdownStory.copy_of(story)
+        written.front_matter = written.front_matter or scenarios_front_matter()
         with self._taking_turns:
-            self._session.graph.file_texts.write_now(file, MarkdownStory.copy_of(story).scenarios_text())
+            self._session.graph.file_texts.write_now(file, written.scenarios_text())
             try:
                 root = Path(self._practice.reading.in_graph.source_root)
                 self._session.session_graph.read_again([file, *(root / test for test in tests)])
@@ -1957,6 +1997,12 @@ class OpenedStoryMap(OpenedSections):
             MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
         return self._model
 
+    def kept_again(self) -> None:
+        """Keep the map an edit saved for the next call again, once a call that only reads it took it, while the graph
+        has changed in nothing since (*MapsKeptAfterEdits*); nothing for a map no edit kept."""
+        if self._still_as_saved:
+            MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
+
     def keep_held_still(self) -> None:
         """Keep the map last shown as the model a render of its file draws while the graph is held still (*HeldStill*
         ``keep``), when the graph took no edit since it was shown, so the drawings' renders before an edit draw it rather
@@ -2004,6 +2050,16 @@ class OpenedStoryMap(OpenedSections):
             return self._shown_as_held()
         with self.graph.reads.unchanging([self._practice.key]):
             return self._kept_for_next_call(self._showing(self._model)) if self._takes_in_place(edit) else self._shown_as_held()
+
+    def _taken_in_batch(self, edit: LinesEdit, edited: StoryMap) -> StoryMap:
+        """The map a batch's edit but its last stands for: the map edited, kept for the next edit of the batch when the
+        graph takes the edit on it in place (``_takes_in_place``), so that edit's load does not make the map from the
+        graph again. Each edit of a batch of 26 story renames on a map of 640 stories made it again, 3 of the batch's
+        6.6 s (card 33c0429ed024)."""
+        if edit.kind is None or self._model is not self._shown or not is_story_map_file(self._path):
+            return edited
+        with self.graph.reads.unchanging([self._practice.key]):
+            return self._kept_for_next_call(self._showing(self._model)) if self._takes_in_place(edit) else edited
 
     def _takes_in_place(self, edit: LinesEdit) -> bool:
         """Whether the map last shown, with edit made on it, is the one the graph now holds, the part renamed or added
@@ -2200,9 +2256,17 @@ class UnopenedStoryMap:
     def keep_held_still(self) -> None:
         """A map opened from no file was made from no graph, so no render of the graph draws it: nothing is kept."""
 
-    def links_followed(self) -> LinksFollowed:
-        """No graph reads a map opened from no file, so no link to it is followed: its save is refused."""
-        return LinksFollowed(self._model, None)
+    def saved_and_told(self, save: Callable[[], StoryMap], edited: Sequence[StoryNode]) -> StoryMap:
+        """No graph reads a map opened from no file, so no practice links its scenarios: it is saved, or refused, as save
+        says."""
+        return save()
+
+    def story_tests_not_chosen(self, owner: StoryNode) -> list[tuple[str, str]]:
+        """No graph reads a map opened from no file, so it holds no story test of owner."""
+        return []
+
+    def tests_not_chosen_told(self, saved: StoryMap, owner: StoryNode, left: list[tuple[str, str]], edit: str) -> StoryMap:
+        return saved
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)

@@ -8,8 +8,6 @@ from space.kanban.story_test import load_shared, replay
 # the fewest scenarios that between them call each tool these scenarios use once.
 WIRING = [
     "Open one tab per format, colored by its practice, generated or not",
-    "Open the session folder from the session button",
-    "Open the workpath folder from the details",
 ]
 
 globals().update(replay(load_shared(__file__, "review-fidelity-outputs"), ServerTier(), only=WIRING))

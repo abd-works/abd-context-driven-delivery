@@ -33,6 +33,8 @@ description:
     - alignsWith is the class it describes, linked on the line under its own, else the imported class its words name
     - sibling describes are mutually exclusive
     - reading this describe through each nested that and with to it should is one sentence
+  written:
+    - alignsWith: ClassLinks(class_links)
   rules:
     - describe-is-subject-not-internal
     - describe-is-plain-english
@@ -81,6 +83,8 @@ observation:
     - invokes lists what the nearest enclosing setup calls first, then what the observation's own body calls or reads
     - realization fidelity draws invokes, each followed through the clean engineering model's interactions for that operation
     - specifies is the story scenario this observation makes executable, linked on the line under its own
+  written:
+    - specifies: BlockLinks(scenario_links)
   rules:
     - observable-behavior
     - full-surface-coverage

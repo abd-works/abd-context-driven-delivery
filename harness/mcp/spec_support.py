@@ -8,9 +8,12 @@ import json
 import os
 import shutil
 import socket
+import ssl
 import threading
 import uuid
 from collections.abc import AsyncIterator
+from functools import cache
+from typing import Any
 from datetime import timedelta
 from pathlib import Path
 
@@ -22,6 +25,27 @@ from harness.process.server_daemon import RunningServer
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+@cache
+def _certificates() -> ssl.SSLContext:
+    """The certificates every spec chat's client holds, loaded once: each client the MCP SDK makes loads Windows'
+    certificate store again on the event loop its chat shares with every other spec chat, about a second each, so six
+    chats opening at once held every other chat's answers for seconds that graph_build_heavy_spec took for the server's
+    (card 94ec19ac1b39)."""
+    return ssl.create_default_context()
+
+
+def _client(headers: dict[str, str] | None = None, timeout: Any = None, auth: Any = None) -> Any:
+    """An HTTP client for one spec chat, as the MCP SDK makes it, holding the certificates loaded once, and asking no
+    proxy of the environment: the spec server is on this machine, and each client read Windows' proxy settings from the
+    registry on the shared event loop."""
+    import httpx
+    from mcp.shared._httpx_utils import MCP_DEFAULT_SSE_READ_TIMEOUT, MCP_DEFAULT_TIMEOUT
+
+    return httpx.AsyncClient(headers=headers, timeout=timeout or httpx.Timeout(MCP_DEFAULT_TIMEOUT, read=MCP_DEFAULT_SSE_READ_TIMEOUT), auth=auth, verify=_certificates(), trust_env=False)
+
+
 _TOOLSET_REFS_ENV = "MCP_TOOLSET_REFS"
 # The folder every chat's mailbox lives in, as harness/chat reads it; unnamed, it is the person's own.
 CHATS_FOLDER_ENV = "CDD_CHATS_FOLDER"
@@ -119,7 +143,7 @@ class SpecServer:
 
         headers = {PROJECT_HEADER: str(project)} if project is not None else {}
         timeout = None if seconds is None else timedelta(seconds=seconds)
-        async with streamablehttp_client(self.url, headers=headers) as (read_stream, write_stream, _session_id):
+        async with streamablehttp_client(self.url, headers=headers, httpx_client_factory=_client) as (read_stream, write_stream, _session_id):
             async with ClientSession(read_stream, write_stream, read_timeout_seconds=timeout) as session:
                 await session.initialize()
                 yield session
@@ -167,7 +191,7 @@ class HeldConnection:
 
         self._calls = asyncio.Queue()
         try:
-            async with streamablehttp_client(url, headers=headers, timeout=_CALL_SECONDS, sse_read_timeout=_CALL_SECONDS) as (read, write, _):
+            async with streamablehttp_client(url, headers=headers, timeout=_CALL_SECONDS, sse_read_timeout=_CALL_SECONDS, httpx_client_factory=_client) as (read, write, _):
                 async with ClientSession(read, write) as session:
                     await session.initialize()
                     opened.set_result(None)

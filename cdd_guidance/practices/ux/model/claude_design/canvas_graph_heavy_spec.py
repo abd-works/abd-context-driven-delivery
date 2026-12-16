@@ -1,7 +1,7 @@
 """Heavy mamba spec: this repository's design canvas, drawn from its whole knowledge graph, carries its graph in a file an
 artifact can publish (card 3c1f8a1a79d6). The canvas carried the whole graph, 75 MB, so versions 5 and 6 were published
 without it and the story explorer's class cards could not open. The graph is the main session's saved graph, copied so
-nothing of the session's is written, and made current with the files as they read now."""
+nothing of the session's is written, opened by names with every file opened as it reads now (``opened_whole``)."""
 
 import shutil
 from pathlib import Path
@@ -16,6 +16,7 @@ from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCR
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import GRAPH_FILE_NAME
+from harness.graph.spec_support import opened_whole
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO = Path(__file__).resolve().parents[5]
@@ -32,8 +33,7 @@ with description("this repository's design canvas, drawn from its whole knowledg
             shutil.copy(saved, self.kept / GRAPH_FILE_NAME)
         graph = Graph()
         graph.kept_in = self.kept
-        graph.reads.open_saved(_REPO)
-        graph.reads.current(False)
+        opened_whole(graph, _REPO)
         canvas = ProjectStoryCanvas(project_root=_REPO, ux_root=_UX_ROOT, stories_root=_REPO, graph=graph,
                                     fixtures=CddArchitecture().canvas_fixtures(_REPO))
         self.script = canvas.drawn(canvas.ux_map()).files()[f"project/{GRAPH_SCRIPT}"]

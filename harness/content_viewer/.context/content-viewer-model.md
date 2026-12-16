@@ -10,7 +10,7 @@ format: md
 
 **Module:** `harness/content_viewer`
 
-The Content Viewer as a pane of its own, taken out of `harness/files_app/app` in Increment 3. Its views are written by hand and kept; each reads its object through that object's generated client and keeps no state of its own: the files open are its Pane's open nodes, the callouts are the graph's edges, and what it shows is filtered by the guidance panel and the Graph.
+The Content Viewer as a pane of its own, built in the master app, `space/guidance_panel/app/content-viewer`. Its views are written by hand and kept; each reads its object through that object's generated client and keeps no state of its own: the files open are its Pane's open nodes, the callouts are the graph's edges, and what it shows is filtered by the guidance panel and the Graph.
 
 - **Purpose:** read any file the session works with beside the nodes of the knowledge graph it holds, and move from a line to any node it is linked to.
 - **Seam (terms):** ContentViewerApp, ContentViewerView, NodeCalloutView
@@ -30,7 +30,7 @@ The *ContentViewerApp* is the Content Viewer's composition root: its server and 
 
 ### **ContentViewerView**
 
-The *ContentViewerView* shows the files of the nodes open in its Pane, the selected node's file first, scrolled to the node's lines. The ContentViewerView asks the *FileManagerClientGenerated* for each file as the graph gives it (*FileGeneratedFromGraph*), and draws it with the views the Files app has today: the source view with its folds and change bars, and the rendered page.
+The *ContentViewerView* shows the nodes chosen in any pane, one below another in the order they were chosen: each one's file, its rules, and its own lines of that file, with the whole file a press away. A file chosen shows whole. The ContentViewerView asks the *FileManagerClientGenerated* for each file as the graph gives it (*FileGeneratedFromGraph*), and draws it with the views the Files app has today: the source view with its folds and change bars, and the rendered page.
 
 The ContentViewerView follows the other panes through its *Pane*: on the Session's change it asks the Pane to follow, then draws the Pane's open nodes. As the parent, a node a person selects in a file, or a callout followed, goes to the Pane's select, which puts it on the Session for the other panes. It keeps none of the page store it replaces (reads, linked, moreFiles, collapsedFiles, openAnchor, graph.selected).
 

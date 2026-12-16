@@ -30,7 +30,7 @@ with description("a node of the graph sent as data"):
         self.switch_on = Node(None, SWITCH_ON, Source("desk/lamp.py", 10, 16))
         self.light = Node(None, LIGHT, Source("desk/lamp.py", 20, 22))
 
-    with it("should send its id, name, type and the label a person reads it by, practice and source under the model's names"):
+    with it("should send its id, name, type, the label a person reads it by, practice, source and the path its tools name it by under the model's names"):
         expect(data_of(self.switch_on)).to(equal({
             "node_id": "desk/lamp.py::Lamp.switch_on",
             "name": "switch_on",
@@ -38,6 +38,7 @@ with description("a node of the graph sent as data"):
             "type_label": "Operation",
             "practice": "",
             "source": {"file": "desk/lamp.py", "start_line": 10, "end_line": 16},
+            "path": "switch-on",
         }))
 
     with context("joined to another by an edge"):

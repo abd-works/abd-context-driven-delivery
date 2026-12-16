@@ -699,6 +699,7 @@ required_relationships: dict[str, tuple[str, ...]]
 rules: list[str]
 fidelity: str
 supertype: str
++ folder: str
 ----
 field(name: str): str
 add_field(name: str, value: str, optional: bool): None

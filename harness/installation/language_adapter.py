@@ -37,7 +37,7 @@ _VIEWS_FILE = "cdd-views.tsx"
 _FILES_FILE = "cdd-files.tsx"
 # What a page a chat opened does with a failure: shows it and tells that chat, once each, through the chat's client.
 _PAGE_FAILURES_FILE = "cdd-page-failures.ts"
-_CHAT_CLASS = "Chat"
+_FIX_SENDING_CLASS = "FixSending"
 _FAILURE_FIX_CLASS = "FailureFix"
 _VIEWS_SUFFIX = "-views"
 _TEMPLATES = Path(__file__).resolve().parent / "templates" / _TYPESCRIPT
@@ -908,14 +908,14 @@ class LanguageAdapters(InstallPlace):
         for peer in peers.values():
             if DataClass.of(type(peer.toolset)).shares_file_views:
                 files[root / _FILES_FILE] = self._file_views(peer)
-        if _CHAT_CLASS in peers and _FAILURE_FIX_CLASS in peers:
-            files[root / _PAGE_FAILURES_FILE] = self._page_failures(peers[_CHAT_CLASS], peers[_FAILURE_FIX_CLASS])
+        if _FIX_SENDING_CLASS in peers and _FAILURE_FIX_CLASS in peers:
+            files[root / _PAGE_FAILURES_FILE] = self._page_failures(peers[_FIX_SENDING_CLASS], peers[_FAILURE_FIX_CLASS])
         return [self._written(path, text) for path, text in files.items()]
 
-    def _page_failures(self, chat: TypeScriptToolset, failure_fix: TypeScriptToolset) -> str:
-        """The shared page failures, importing the chat's client and the failure fix's from wherever their toolsets were
-        installed."""
-        template = self._template(_PAGE_FAILURES_FILE).replace("__CHAT__", f"./{chat.file_path.with_suffix('').as_posix()}")
+    def _page_failures(self, fix_sending: TypeScriptToolset, failure_fix: TypeScriptToolset) -> str:
+        """The shared page failures, importing the fix sending's client and the failure fix's from wherever their
+        toolsets were installed."""
+        template = self._template(_PAGE_FAILURES_FILE).replace("__FIX_SENDING__", f"./{fix_sending.file_path.with_suffix('').as_posix()}")
         return template.replace("__FAILURE_FIX__", f"./{failure_fix.file_path.with_suffix('').as_posix()}")
 
     def _file_views(self, file_manager: TypeScriptToolset) -> str:

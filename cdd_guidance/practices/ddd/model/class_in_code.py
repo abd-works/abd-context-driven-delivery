@@ -117,7 +117,7 @@ class ClassInCode:
     def _read_again(self) -> None:
         graph, document = self._reading.graph, self._reading.document_place(self._aggregate).file
         graph.file_texts.write_held()
-        graph.reads.refresh([str(self._root / file) for file in [*self.files, document]], apart=False, checks=False)
+        graph.reads.refresh([str(self._root / file) for file in [*self.files, document]], checks=False)
 
 
 class ClassRenamedInCode(ClassInCode):

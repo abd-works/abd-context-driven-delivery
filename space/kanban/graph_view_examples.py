@@ -16,6 +16,8 @@ CHECKOUT_FLOW = SessionSeed(
     "Checkout flow",
     fields={
         "practices": {key: {"enabled": False} for key in ("ux", "ddd", "bdd")},
+        # Every stage chosen: the ticket stands in Discovery, which shows no class's operation and no scenario.
+        "guidance": {"version": 1, "stages": ["discovery", "specification", "implementation", "hardening"]},
     },
 )
 # Seed: checkout-flow as above, working in the folder space, so its story tests under story_tests sit outside the

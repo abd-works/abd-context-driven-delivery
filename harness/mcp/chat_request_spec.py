@@ -141,11 +141,14 @@ class _FrontDoorHolding:
 
     def __init__(self) -> None:
         self.values: dict[str, str] = {}
+        # Each key it was asked for, as often as it was asked.
+        self.asked: list[str] = []
 
     def hold(self, key: str, value: str) -> None:
         self.values[key] = value
 
     def held(self, key: str) -> str | None:
+        self.asked.append(key)
         return self.values.get(key)
 
 
@@ -173,3 +176,21 @@ with description("a chat's project held with the lane's front door") as self:
         with it("should work on the folder held for the chat's session"):
             request = ChatRequest(_CONNECTION, None, _SETTINGS, ChatProjects(self.front_door))
             expect(request.project_for("generate.generate", {})).to(equal(self.worktree))
+
+    # Card 94ec19ac1b39: the server asked the front door, over HTTP and on the loop every chat's answer waits for, for the
+    # project of each chat that never named one, on every call that chat made: with twenty pages asking twice a second
+    # beside six refreshes, a ping waited 2.4 s.
+    with context("asked by a chat it holds no folder for, which works where its request names"):
+        with before.each:
+            self.held = ChatProjects(self.front_door)
+            self.unheld = Path(SPEC_FOLDERS.made(prefix="chat-unheld-"))
+            for _call in range(3):
+                ChatRequest({PROJECT_HEADER: str(self.unheld)}, None, _SETTINGS, self.held).project_for("graph.practice_names", {"conversation_id": "other-chat"})
+
+        with it("should ask the front door for that chat once, however many calls it makes"):
+            expect(self.front_door.asked.count("chat:other-chat")).to(equal(1))
+
+        with it("should work on the folder held for it once it names one"):
+            moved = Path(SPEC_FOLDERS.made(prefix="chat-named-"))
+            ChatRequest({}, None, _SETTINGS, self.held).project_for("chat.check_in", {"chat_folder": str(moved), "conversation_id": "other-chat"})
+            expect(ChatRequest({}, None, _SETTINGS, self.held).project_for("session.show", {"conversation_id": "other-chat"})).to(equal(moved))

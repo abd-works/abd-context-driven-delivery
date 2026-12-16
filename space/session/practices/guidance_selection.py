@@ -13,7 +13,9 @@ import time
 from typing import TYPE_CHECKING, Callable, ClassVar, Literal
 
 from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.graph.schema_edges import SchemaKey
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
+from harness.guidance.rule import RulesCollection
 from harness.guidance.stages import STAGES
 from harness.installation.data_class import data_field
 from space.session.practices.file_listing import FileListing
@@ -22,6 +24,7 @@ from harness.process.answer_reads import HeldForAnswer
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
+    from space.session.files.session_files import UncommittedFiles
     from space.session.practices.practice_session_output import PracticeSessionOutput
     from space.session.session import Session
 
@@ -32,15 +35,22 @@ GUIDANCE_CHECK_SECONDS = 1.0
 # Wakes every waiting read of a guidance selection this server changed, so none of them checks the disk in a loop.
 _GUIDANCE_CHANGED = threading.Condition()
 
-# The part of the selection a press toggles: a stage, a practice, or a format group.
-SelectionPart = Literal["stage", "practice", "format"]
+# The part of the selection a press toggles: a stage, a practice, a format group, which files every pane shows, a
+# collection of rules, one rule, or the rules only the whole working copy finds.
+SelectionPart = Literal["stage", "practice", "format", "files", "rules", "rule", "cross_file"]
+SELECTION_PARTS = ("stage", "practice", "format", "files", "rules", "rule", "cross_file")
+
+# Which files every pane shows, one of them at a time: every file in the session's folders, whatever else is chosen; those
+# of the chosen stages, practices, fidelities and formats; or of these, the ones changed since the last commit.
+FilesShown = Literal["all", "session", "changes"]
+ALL_FILES, SESSION_FILES, CHANGES = FILES_SHOWN = ("all", "session", "changes")
 
 
 class UnknownSelectionPart(ValueError):
-    """A press named a part of the guidance selection there is none of: the parts are stage, practice, and format."""
+    """A press named a part of the guidance selection there is none of: the parts are stage, practice, format, and files."""
 
     def __init__(self, part: str) -> None:
-        super().__init__(f"no part {part!r} of the guidance selection; the parts are stage, practice, and format")
+        super().__init__(f"no part {part!r} of the guidance selection; the parts are {', '.join(SELECTION_PARTS)}")
         self.part = part
 
 
@@ -231,6 +241,104 @@ class GuidanceSelection:
         return FormatGroup.every(self.covered, self._chips)
 
     @property
+    def formats_shown(self) -> list[str]:
+        """The format groups whose files and nodes every page shows, by label, once a person pressed a chip off: the
+        others offered. Empty, so every format shows, until then and while no chip is left on. A fidelity that could not
+        follow a press keeps its formats, so a page reads this and not what the fidelities chose."""
+        labels = [group.label for group in self.formats]
+        shown = [label for label in labels if self._chips.get(label) is not False]
+        return shown if len(shown) < len(labels) else []
+
+    @property
+    @data_field
+    def files_shown(self) -> FilesShown:
+        """Which files every pane of the guidance page shows; those of the chosen stages, practices, fidelities and
+        formats before anyone chose."""
+        chosen = self._session.record.fields.guidance.files_shown
+        return chosen if chosen in FILES_SHOWN else SESSION_FILES
+
+    @property
+    @data_field
+    def rules(self) -> list[RulesCollection]:
+        """The rules every pane can show for this selection, each collection on or off with its rules and how many
+        violations the live graph holds of them: each selected practice's shared rules, then each covered fidelity's own,
+        in stage order. Each collection is the checkout's main session's, shared, and asks the calling session whether it
+        is on, so outside any call this session is made the one asked (``CheckoutGraph.asked_for``)."""
+        checkout_graph = self._session.session_graph.checkout_graph
+        if checkout_graph is not None:
+            checkout_graph.asked_for(self._session)
+        covered = self.covered
+        practices = list({id(fidelity.practice_guidance): fidelity.practice_guidance for fidelity in covered}.values())
+        collections = [*(practice.rules for practice in practices), *(fidelity.rules for fidelity in covered)]
+        return [collection for collection in collections if isinstance(collection, RulesCollection) and collection.entries]
+
+    @property
+    @data_field
+    def is_cross_file(self) -> bool:
+        """Whether every pane shows, beside each file's own broken rules, those only the whole working copy finds."""
+        return self._session.rules_chosen.is_cross_file
+
+    @property
+    @data_field
+    def change_count(self) -> int:
+        """How many files of the session's folders changed since the last commit, whatever is chosen."""
+        return len(self._uncommitted.files())
+
+    @property
+    @data_field
+    def changes_mark(self) -> str:
+        """A short text that differs whenever those files do: a page that drew it waits for the next change with it."""
+        return self._uncommitted.mark
+
+    @property
+    def graph_filter(self) -> dict[str, list[str]] | None:
+        """What the selection narrows every view of the knowledge graph to, as the graph's filter takes it: the node types
+        the fidelities covered write (``node_types_shown``), the format groups shown, and the files a node must be written
+        in, those of the fidelities covered while a stage is off, and of these the ones changed while only the changes
+        show; nothing while every file shows. Two stages write nodes of one type, such as the scenario of a scenarios file
+        and that of a story test, so the files tell them apart. None when no file shows, so no node does. No answer of the
+        selection holds it, since which fidelity a file is of can wait for the graph."""
+        if self.files_shown == ALL_FILES:
+            return {}
+        chosen = {"types": self.node_types_shown, "formats": self.formats_shown}
+        files = self._files_shown_of(are_all_covered=not chosen["types"])
+        if files is not None:
+            if not files:
+                return None
+            chosen["written_in"] = files
+            # Of a few files changed, the folders the graph has not read yet say nothing, so no view stands them in its tree.
+            chosen["paths"] = files if self.files_shown == CHANGES else []
+        return {key: named for key, named in chosen.items() if named}
+
+    def _files_shown_of(self, are_all_covered: bool) -> list[str] | None:
+        """The files Session files lists, or Changes of them, named from the folder the session works in, as the nodes of
+        its graph name theirs; none named when no file is left out."""
+        changed = self._uncommitted.from_work_root if self.files_shown == CHANGES else None
+        if are_all_covered:
+            return changed
+        files = self._session.session_files
+        listed = files.named_from_work_root(entry.path for entry in files.listed_by(self.listing(self.fidelities), files.in_roots()) if entry.is_listed)
+        return listed if changed is None else sorted(set(changed) & set(listed))
+
+    @property
+    def node_types_shown(self) -> list[str]:
+        """The node types the fidelities covered write, as each practice's schema declares them: those a fidelity
+        creates and those of a lower one, which it builds out, so Discovery shows stories without their scenarios. A type
+        whose schema names no fidelity, such as a context mapping, shows with any of its practice's. Empty, so every type
+        shows, while every fidelity of the practices selected is covered."""
+        covered = self.covered
+        if len(covered) == len(self._of_practices_in(STAGES.names)):
+            return []
+        selected: dict[str, set[str]] = {}
+        for fidelity in covered:
+            selected.setdefault(fidelity.practice_guidance.key, set()).add(fidelity.name)
+        shown: set[str] = set()
+        for practice in {fidelity.practice_guidance.key: fidelity.practice_guidance for fidelity in covered}.values():
+            writing = practice.schema.node_fidelities(list(practice.fidelities.entries))
+            shown.update(node_type for key in practice.schema.types if key not in writing or selected[practice.key].intersection(writing[key]) for node_type in SchemaKey(key).node_types)
+        return sorted(shown)
+
+    @property
     @data_field
     def fidelities(self) -> list[str]:
         """The fidelities the stages and practices selected translate to, by slug, in stage order: what the dots stand
@@ -289,20 +397,59 @@ class GuidanceSelection:
 
     def listing(self, linked: list[str]) -> FileListing:
         """What a page lists of the session's files for this selection and linked, the fidelities its link names."""
-        return FileListing(self, linked, self._session.is_repository, self._session.paths, self._session.filter, is_main=self._session.is_main)
+        return FileListing(self, linked, self._uncommitted if self._session.is_repository else None, self._session.paths, self._session.filter)
 
-    def toggle(self, part: SelectionPart, name: str) -> GuidanceSelection:
-        """Select the stage, practice, or format group called name beside those selected, or no longer; before anyone
-        chose stages, a stage toggles beside the one the session's ticket stands in. The selection it toggles is read
-        while session.json is held, so a press another chat or page makes at the same moment is kept beside this one."""
-        if part not in ("stage", "practice", "format"):
+    def toggle(self, part: SelectionPart, name: str, alone: bool = False) -> GuidanceSelection:
+        """Select the stage, practice, or format group called name beside those selected, or alone in their place, or no
+        longer; before anyone chose stages, a stage toggles beside the one the session's ticket stands in. Of the files
+        every pane shows, name takes the place of the one before, and pressed again leaves Session files. The selection
+        it toggles is read while session.json is held, so a press another chat or page makes at the same moment is kept
+        beside this one."""
+        if part not in SELECTION_PARTS:
             raise UnknownSelectionPart(part)
-        self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+        if part == "files":
+            self._show_files(name)
+            return self
+        if part in ("rules", "rule", "cross_file"):
+            self._turn_rules(part, name)
+            return self
+        self._select_while_held(lambda: self._toggled(part, name, alone), f"guidance {part} {name} toggled")
         return self
 
-    def _toggled(self, part: SelectionPart, name: str) -> tuple[list[str] | None, list[str] | None, list[str] | None]:
+    def _turn_rules(self, part: SelectionPart, name: str) -> None:
+        """Turn the collection of rules known by name, such as stories/story_map, or the rule known by name, such as
+        stories/story_map/verb-noun-format, the other way, or Cross-file; a name the selection does not show is refused
+        (*UnknownSelectionName*), so nothing is written. Each is turned in this session's own choice of rules, never the
+        one its practices would ask of whichever session calls, since they are the checkout's main session's, shared."""
+        chosen = self._session.rules_chosen
+        if part == "cross_file":
+            chosen.turn_cross_file_on(not chosen.is_cross_file)
+            return
+        collections = self.rules
+        if part == "rules":
+            found = next((collection for collection in collections if collection.key == name), None)
+            if found is None:
+                raise UnknownSelectionName(part, name, [collection.key for collection in collections])
+            chosen.turn_collection_on(found.key, not chosen.collection_on(found.key))
+            return
+        rule = next((rule for collection in collections for rule in collection if rule.key == name), None)
+        if rule is None:
+            raise UnknownSelectionName(part, name, [rule.key for collection in collections for rule in collection])
+        chosen.turn_rule_off(rule.key, not chosen.rule_off(rule.key))
+
+    def _show_files(self, name: str) -> None:
+        if name not in FILES_SHOWN:
+            raise UnknownSelectionName("files", name, list(FILES_SHOWN))
+
+        def chosen(fields: SessionFields) -> None:
+            fields.guidance.files_shown = SESSION_FILES if fields.guidance.files_shown == name else name
+
+        self._session.record.update(chosen, f"guidance files {name} pressed")
+        self.changed()
+
+    def _toggled(self, part: SelectionPart, name: str, alone: bool) -> tuple[list[str] | None, list[str] | None, list[str] | None]:
         """The stages, practices, and format groups selected once name, of part, is toggled, None for the parts it leaves
-        as they are. A name the part does not offer is refused (*UnknownSelectionName*), so nothing is written."""
+        as they are; selected alone, it takes the place of the others of its part. A name the part does not offer is refused (*UnknownSelectionName*), so nothing is written."""
         offered = {
             "stage": lambda: [(stage.name, stage.is_selected) for stage in self.stages],
             "practice": lambda: [(practice.key, practice.is_selected) for practice in self.practices],
@@ -311,7 +458,7 @@ class GuidanceSelection:
         if name not in [each for each, _ in offered]:
             raise UnknownSelectionName(part, name, [each for each, _ in offered])
         selected = [each for each, is_selected in offered if is_selected]
-        toggled = [each for each in selected if each != name] if name in selected else [*selected, name]
+        toggled = [each for each in selected if each != name] if name in selected else [*([] if alone else selected), name]
         return (toggled if part == "stage" else None, toggled if part == "practice" else None, toggled if part == "format" else None)
 
     def select(self, stages: list[str] | None, practices: list[str] | None, formats: list[str] | None) -> None:
@@ -384,14 +531,15 @@ class GuidanceSelection:
         with _GUIDANCE_CHANGED:
             _GUIDANCE_CHANGED.notify_all()
 
-    def wait_past(self, version: int) -> None:
-        """Return once the version is past version: at once when it already is, else as soon as a change raises it, else
+    def wait_past(self, version: int, changes_mark: str = "") -> None:
+        """Return once the version is past version, or, for a page that names the changes it drew (``changes_mark``),
+        once other files are changed: at once when it already is, else as soon as a change raises it, else
         after GUIDANCE_WAIT_SECONDS with it unchanged. A version below the one asked about waits too, so a chat bar that
         drew a selection past its session's, as after a session switch, reads again only as often as one that is up to
         date, never in a tight loop, and takes the lower answer when the wait ends. The thread holds no interpreter while
         it waits, so the time counts as waiting (*ThreadWaits*), not as running Python."""
         deadline = time.monotonic() + GUIDANCE_WAIT_SECONDS
-        while self._on_disk() <= version and time.monotonic() < deadline:
+        while self._on_disk() <= version and (not changes_mark or changes_mark == self.changes_mark) and time.monotonic() < deadline:
             # Woken at once by a change this server makes; a change another process writes is seen within a check.
             with THREAD_WAITS.waiting(), _GUIDANCE_CHANGED:
                 _GUIDANCE_CHANGED.wait(min(GUIDANCE_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
@@ -409,6 +557,10 @@ class GuidanceSelection:
             return saved
         stage = STAGES.of(self._ticket_stage_read.get(self._session.answer, lambda: self._ticket_stage(self._session)).lower())
         return [stage.name] if stage is not None else None
+
+    @property
+    def _uncommitted(self) -> UncommittedFiles:
+        return self._session.session_files.uncommitted
 
     @property
     def _chips(self) -> dict[str, bool]:

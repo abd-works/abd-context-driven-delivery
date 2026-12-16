@@ -1,0 +1,86 @@
+"""The sessions a page can open: their names, the one open in the checkout the page names, and opening another."""
+
+import shutil
+from pathlib import Path
+
+from expects import contain, equal, expect, raise_error
+from mamba import after, before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.installation.data_class import data_of
+from space.repo.mock_repo import MockGit
+from space.session.sessions import UnknownSessionError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.throwaway_project import ExampleHome
+
+# The first practices a process makes read their guidance for every later one, so no example pays for that read.
+PRACTICE_CATALOGUE.create_all()
+
+with description("the sessions a page can open") as self:
+    with before.each:
+        self.home = ExampleHome()
+        self.repo = Path(SPEC_FOLDERS.made()).resolve() / "abd-cdd"
+        self.repo.mkdir()
+        self.git = MockGit(self.repo)
+        self.git.make_clone()
+        self.home.sessions(self.repo).create("graph-fixes")
+        self.worktree = self.repo.parent / "abd-c-graph-fixes"
+        self.git.add_worktree("graph-fixes", self.worktree)
+        self.home.begin_answer()
+
+    with after.each:
+        self.home.close()
+        shutil.rmtree(self.repo.parent, ignore_errors=True)
+
+    with it("should be main, then the open work sessions by name"):
+        expect(data_of(self.home.sessions(self.repo).show())["names"]).to(equal(["main", "graph-fixes"]))
+
+    with context("shown in a ticket's own worktree"):
+        with before.each:
+            self.shown = data_of(self.home.sessions(self.worktree).show())
+
+        with it("should have that ticket's session open"):
+            expect(self.shown["open_session"]["name"]).to(equal("graph-fixes"))
+
+        with it("should name the repository by its main clone, not by the worktree's folder"):
+            expect(self.shown["open_session"]["repo_name"]).to(equal("abd-cdd"))
+
+        with it("should list the same sessions as the main clone"):
+            expect(self.shown["names"]).to(equal(["main", "graph-fixes"]))
+
+    with context("with a ticket's session opened from the main clone"):
+        with before.each:
+            self.opened = self.home.sessions(self.repo).open("graph-fixes")
+
+        with it("should answer the checkout that session works in"):
+            expect(Path(data_of(self.opened)["root"])).to(equal(self.worktree))
+
+    with context("with the main session opened from a ticket's worktree"):
+        with before.each:
+            self.opened = self.home.sessions(self.worktree).open("main")
+
+        with it("should answer main"):
+            expect(self.opened.name).to(equal("main"))
+
+        with it("should answer the main clone"):
+            expect(Path(data_of(self.opened)["root"])).to(equal(self.repo))
+
+        with it("should leave the ticket's session open in its worktree"):
+            expect(self.home.sessions(self.worktree).open_session.name).to(equal("graph-fixes"))
+
+    with context("with main opened by one page, and a session of no worktree of its own by another, on the main clone"):
+        with before.each:
+            self.home.sessions(self.repo).create("loose")
+            self.first_page = self.home.sessions(self.repo).open("main")
+            self.second_page = self.home.sessions(self.repo).open("loose")
+
+        with it("should answer the second page the session it opened, in the main clone"):
+            expect([self.second_page.name, Path(data_of(self.second_page)["root"])]).to(equal(["loose", self.repo]))
+
+        with it("should keep nothing for the checkout, so the first page's session is not swapped"):
+            expect(self.home.sessions(self.repo).open_session.name).to(equal("main"))
+
+    with context("asked to open a session there is none of"):
+        with it("should refuse it, naming the sessions there are"):
+            expect(lambda: self.home.sessions(self.repo).open("billing")).to(raise_error(UnknownSessionError, contain("graph-fixes")))

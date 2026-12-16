@@ -55,7 +55,7 @@ def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
         return
     read_again = [*EditsLeftHalfway(graph).taken_back(), *(waiting.tried() if tries_waiting else ())]
     if read_again:
-        graph.reads.refresh([str(path) for path in read_again], apart=False, checks=False)
+        graph.reads.refresh([str(path) for path in read_again], checks=False)
     call = CALLS_BEING_ANSWERED.current
     try:
         with log.edit_whole(call.chat_id if call is not None else "", waiting.branch) as edit:
@@ -80,7 +80,7 @@ def _read_again(graph: Graph, paths: list[Path]) -> None:
     if not paths:
         return
     try:
-        graph.reads.refresh([str(path) for path in paths], apart=False, checks=False)
+        graph.reads.refresh([str(path) for path in paths], checks=False)
     except GraphLetGo:
         return
 

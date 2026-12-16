@@ -10,12 +10,14 @@ from space.kanban.graph_view_examples import CHECKOUT_FLOW, STORY_MAP, STORY_MAP
 from harness.graph.spec_support import node_sent
 
 # Seed: checkout-flow working in the whole project with Stories, DDD and Clean Engineering on, so a class stereotyped as
-# an aggregate root is a DDD entity root, the node LERN's Domain tier rules sit on.
+# an aggregate root is a DDD entity root, the node LERN's Domain tier rules sit on; every file shown, so the Knowledge
+# Graph app keeps the code's nodes whatever stage the session stands in.
 CHECKOUT_FLOW_WITH_DDD = SessionSeed(
     "checkout-flow",
     "Checkout flow",
     fields={
         "practices": {key: {"enabled": False} for key in ("ux", "bdd")},
+        "guidance": {"files_shown": "all"},
     },
 )
 # Seed: Ticket in ticket.py, stereotyped as an aggregate root, so DDD reads it as an entity root.
@@ -76,14 +78,26 @@ LISTED_WITH_TICKET = [STORY_MAP, TICKET_CODE]
 
 
 def seed_checkout_flow_with_violations_in_two_practices(world) -> None:
-    """checkout-flow with its two stories that open with a generic verb and Ticket.activate's vague parameter x."""
-    seed_checkout_flow_with_violating_stories(world)
+    """checkout-flow with its two stories that open with a generic verb and Ticket.activate's vague parameter x, each
+    file checked as it was written."""
+    world.project.seed_session(CHECKOUT_FLOW)
+    world.project.seed_file(STORY_MAP, VIOLATING_MAP_TEXT)
     world.project.seed_file(TICKET_CODE, VAGUE_PARAMETER_TICKET_TEXT)
+    checked_as_written(world, STORY_MAP, TICKET_CODE)
 
 
 def seed_checkout_flow_with_violating_stories(world) -> None:
     world.project.seed_session(CHECKOUT_FLOW)
     world.project.seed_file(STORY_MAP, VIOLATING_MAP_TEXT)
+    checked_as_written(world, STORY_MAP)
+
+
+def checked_as_written(world, *paths: str) -> None:
+    """The check the chat bar runs on each file Claude Code writes (``Session.check_changed_artifact``): a graph opened
+    by names runs no rule until a check, so a view shows a file not checked as not checked, never as passing."""
+    session = session_of(world)
+    for path in paths:
+        session.check_changed_artifact(path=path, named_by_person=True)
 
 
 def entries_in(world, paths: list[str], node_filter: dict | None = None) -> list[dict]:

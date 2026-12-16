@@ -55,9 +55,9 @@ class Transitions(UxComponentCollection):
 
 class ContentTypes(UxComponentCollection):
     _item_type = ContentType
-    _edge_kind = "contentTypes"
+    _edge_kind = "content_types"
 
 
 class NavComponents(UxComponentCollection):
     _item_type = NavComponent
-    _edge_kind = "navComponents"
+    _edge_kind = "nav_components"

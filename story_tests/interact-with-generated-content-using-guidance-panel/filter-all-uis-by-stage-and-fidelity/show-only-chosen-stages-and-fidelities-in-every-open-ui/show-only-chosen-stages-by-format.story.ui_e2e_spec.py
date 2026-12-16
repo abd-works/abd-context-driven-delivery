@@ -26,9 +26,6 @@ from files_app_browser import (
 )
 
 
-FIDELITIES = "ux-mockup,stories-story-map"
-
-
 with description("Story: Filter Files By Format In Files App") as self:
     with before.all:
         self.stack = FilesStack()
@@ -38,7 +35,7 @@ with description("Story: Filter Files By Format In Files App") as self:
 
     with context("Scenario: Show a design canvas in its design-canvas folder"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             folders_opened_to(self.page, CANVAS)
             self.entry = self.page.locator(f'a.file-entry.is-published[title^="{CANVAS}"]')
             self.entry.wait_for(timeout=SHOWN_MILLISECONDS)
@@ -62,7 +59,7 @@ with description("Story: Filter Files By Format In Files App, opened on another 
 
     with context("Scenario: Show a design canvas in its design-canvas folder, Example: another project"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             folders_opened_to(self.page, CANVAS)
             self.entry = self.page.locator(f'a.file-entry.is-published[title^="{CANVAS}"]')
             self.entry.wait_for(timeout=SHOWN_MILLISECONDS)

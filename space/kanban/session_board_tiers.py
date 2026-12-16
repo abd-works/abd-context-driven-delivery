@@ -35,6 +35,7 @@ from space.kanban.story_test import held_ticket_in, progress_in  # noqa: E402
 from space.kanban.ticket import Ticket  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from harness.chat.chat import Chat  # noqa: E402
+from space.session.fix_sending import FixSending  # noqa: E402
 from space.session import Session, Sessions  # noqa: E402
 from cdd_guidance.actions.validate.validate import Validate  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
@@ -64,7 +65,7 @@ class DomainTier:
         # Our Repo, Branch, and Worktrees are mocked, so no scenario here starts git; the heavy specs and the board app's
         # page specs prove real git.
         project = SessionsProject(SURFACE_FIXTURE_PROJECT, mocks_git=True)
-        on_project = {name: OnProject(domain_class, project.root) for name, domain_class in (("Board", Board), ("Stage", Stage), ("Ticket", Ticket), ("BacklogItem", BacklogItem))}
+        on_project = {name: OnProject(domain_class, project.root) for name, domain_class in (("Board", Board), ("Stage", Stage), ("Ticket", Ticket), ("BacklogItem", BacklogItem), ("FixSending", FixSending))}
         # The cdd server makes each action for the session open in the call's project, among the sessions this process
         # holds for the project, which the board reads too; so does this tier.
         sessions = Sessions.of_project(project.root)
@@ -187,8 +188,6 @@ class CddTools:
                     "show",
                     "file",
                     "read_file",
-                    "folder_files",
-                    "workpath_files",
                     "all_files",
                     "guidance_selection",
                     "guidance_selection_after",

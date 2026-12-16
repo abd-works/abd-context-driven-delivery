@@ -62,8 +62,8 @@ class _HeldByAnotherProcess:
     def __init__(self, held: Path) -> None:
         self._held = held
         self._patches = [
-            patch.object(Path, "read_text", self._refused_unless_let_go(Path.read_text, lambda path, *_, **__: Path(path))),
-            patch.object(file_swap.os, "replace", self._refused_unless_let_go(os.replace, lambda _, target, *__, **___: Path(target))),
+            patch.object(JsonFile, "_read_letting_swaps", autospec=True, side_effect=self._refused_unless_let_go(JsonFile._read_letting_swaps, lambda file, *_, **__: file.path)),
+            patch.object(file_swap, "_replace", self._refused_unless_let_go(file_swap._replace, lambda _, target, *__, **___: Path(target))),
         ]
         self._started = False
 

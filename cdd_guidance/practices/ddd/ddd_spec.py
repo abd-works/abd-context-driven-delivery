@@ -265,7 +265,7 @@ with description("a file the DDD practice claims as its own, so a page filtering
                 expect([node.name for node in self.ddd.reading.in_graph.nodes() if node.source.file == "kiosk/basket.py"]).to(equal([]))
 
             with it("should claim it once a refresh has read it"):
-                self.ddd.reading.graph.reads.refresh([str(self.basket)], apart=False, checks=False)
+                self.ddd.reading.graph.reads.refresh([str(self.basket)], checks=False)
                 expect(self.ddd.claims(self.basket)).to(be_true)
 
         with context("holding a plain class"):

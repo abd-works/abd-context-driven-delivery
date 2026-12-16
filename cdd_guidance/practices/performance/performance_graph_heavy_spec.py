@@ -144,7 +144,7 @@ with description("a Then step holding a speed target") as self:
 
         with it("should hold its measured fact once git answers again"):
             (self.folder / ".git" / "objects-away").rename(self.objects)
-            self.fixture.practice.reading.graph.reads.refresh([str(self.fixture.root / ".context/story-map.md")], apart=False)
+            self.fixture.practice.reading.graph.reads.refresh([str(self.fixture.root / ".context/story-map.md")])
             expect([_then(self.fixture).get_fact("latest_measurement")["figure"], self.fixture.hits(BY_SLUG["latest-measurement-meets-target"])]).to(equal([0.17, []]))
 
     with context("raised past the limit its fact was measured against"):

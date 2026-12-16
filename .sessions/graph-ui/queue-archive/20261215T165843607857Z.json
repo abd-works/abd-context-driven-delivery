@@ -1,0 +1,40 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:58:43.607857+00:00",
+  "prompts": [
+    {
+      "id": "0503cde47614",
+      "text": "The person, 2026-12-15, over a picture of the File Explorer's All files, \u25a4 and \u0394 buttons: \"belongs in the panel anyway\". Build: the three buttons leave the File Explorer and go in the guidance panel, beside the formats, with readable names: All files, Session files and Changes, the last with its count. It is one choice for the whole page, kept with the session's guidance selection and starting on Session files, and the File Explorer and the Knowledge Graph app follow it within a second.\n\nChanges is an existing story, View Changes In Panel (.context/story-map.md 1352), so build that story and write no new one. Its count and its filter are the files changed since the session's last commit, not everything the branch changed. Its scenarios are in story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md 129-156: the count, show only the changes in every pane, show everything again, and the count following each new change. The story map links them at an old folder, deliver-work-with-context-guidance/track-changes-in-git: correct the links there. The Story UI and the Story Explorer are not panes of the page yet, so their part waits for them; say so in the report.\n\nThe other meanings stay: All files is every file under the session's roots with no other filter (the person, 2026-12-05, .context/story-map.md 2340); Session files are those of the chosen practices, stages, fidelities and formats. In the KG app, Changes keeps only the nodes of changed files, and All files shows every node of the practices that are on.\n\nThe name and path line the File Explorer loses has its place already: the story Select Session Branch And Worktree, and the first line of the panel's mockup, show the repository, session, branch and worktree.\n\nReview before you start: those stories and scenarios; the mockups harness/.context/ux/guidance-page/GuidancePanelView.dc.html and FileExplorerView.dc.html; and guidance-panel-model.md. Both mockups and the model's table \"What each UI removes\" still keep these buttons in the File Explorer. The person's words are newer, so correct all three in this card.\n\nCode: space/guidance_panel/app/file-explorer/files-head-view.tsx, shared/files/files-page.ts 276-300, shared/files/file-bar.ts 108, space/session/practices/guidance_selection.py. Nothing of the File Explorer's own buttons or page state for this is left. Add the missing scenarios: the choice followed by both panes, kept after a reload, and starting on Session files. Done when those scenarios pass in unit and app tests and the page works on the sample.",
+      "steps": [
+        {
+          "text": "Story, scenarios and panel model: the choice of files sits in the guidance panel",
+          "state": "pending"
+        },
+        {
+          "text": "The choice kept with the session's guidance selection, starting on Session files",
+          "state": "pending"
+        },
+        {
+          "text": "The three buttons in the panel; the File Explorer's own removed",
+          "state": "pending"
+        },
+        {
+          "text": "Both panes follow the choice within a second",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Choose All files, Session files and Changed files in the panel",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, over a picture of the line \"FILE EXPLORER abd-cdd \u00b7 graph-fixes \u00b7 C:\\Users\\...\" at the top of the File Explorer: \"same\", that is, replaced by what the panel shows. Remove that line: the pane's title names the pane, and the guidance panel names the repository and the session, with the checkout's whole path on the repository's name when pointed at. Correct the scenarios and model that describe the line. Done when the line is gone and the panel still shows the whole path.",
+          "state": "pending",
+          "title": "The File Explorer loses its own name and path line"
+        }
+      ],
+      "is_done": false,
+      "robot": "Choices",
+      "title": "Choose all, session or changed files in the guidance panel"
+    }
+  ]
+}

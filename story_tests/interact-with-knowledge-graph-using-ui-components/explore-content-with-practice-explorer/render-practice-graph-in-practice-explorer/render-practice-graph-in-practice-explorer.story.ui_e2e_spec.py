@@ -12,18 +12,17 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 from files_app_browser import (
-    CODE_FIDELITIES,
     GRAPH_READ_MILLISECONDS,
     SHOWN_MILLISECONDS,
     TICKET_CODE,
     FilesStack,
+    chosen_nodes,
     graph_view,
     line,
-    marked_lines,
     open_branches,
-    open_files,
     select,
     settled,
+    shown_lines,
 )
 from space.kanban.graph_view_examples import BOARD_CODE, CHECKOUT_FLOW
 
@@ -55,7 +54,7 @@ with description("Story: Render Practice Graph In Practice Explorer") as self:
 
         with context("Scenario: The graph view shows the practice trees of the listed files"):
             with before.all:
-                self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                self.page = self.stack.open(CHECKOUT_FLOW.name)
                 graph_view(self.page)
 
             with after.all:
@@ -67,11 +66,11 @@ with description("Story: Render Practice Graph In Practice Explorer") as self:
         with context("Scenario: Selecting a related node opens the related node alone, in its own file"):
             with context("Given Ticket.delete is selected and ticket.py is open"):
                 with before.all:
-                    self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                    self.page = self.stack.open(CHECKOUT_FLOW.name)
                     graph_view(self.page)
                     open_branches(self.page, "clean_engineering", "space/kanban", "Ticket", "delete", "invokes")
                     select(self.page, "Operation delete")
-                    self.page.locator(f'section.open-file[aria-label="{TICKET_CODE}"]').wait_for(timeout=SHOWN_MILLISECONDS)
+                    self.page.locator(".chosen-node-path", has_text=TICKET_CODE).wait_for(timeout=SHOWN_MILLISECONDS)
 
                 with after.all:
                     self.page.close()
@@ -79,14 +78,14 @@ with description("Story: Render Practice Graph In Practice Explorer") as self:
                 with context("that the Person selects Board.reread under Ticket.delete's invokes"):
                     with before.all:
                         self.page.locator('li.graph-entry[data-kind="invokes"] button.graph-node[title="Operation reread"]').first.click()
-                        self.page.locator(f'section.open-file[aria-label="{BOARD_CODE}"]').wait_for(timeout=SHOWN_MILLISECONDS)
+                        self.page.locator(".chosen-node-path", has_text=BOARD_CODE).wait_for(timeout=SHOWN_MILLISECONDS)
                         line(self.page, REREAD_LINES.strip()).wait_for(timeout=SHOWN_MILLISECONDS)
 
-                    with it("Then board.py opens at Board.reread"):
-                        expect(marked_lines(self.page, BOARD_CODE)).to(equal(["    def reread(self) -> None:", "        return None"]))
+                    with it("Then the Content Viewer shows the lines of Board.reread, from board.py"):
+                        expect(shown_lines(self.page)).to(equal(["    def reread(self) -> None:", "        return None"]))
 
-                    with it("But ticket.py, which holds Ticket.delete, is no longer open"):
-                        expect(open_files(self.page)).to(equal([BOARD_CODE]))
+                    with it("But Ticket.delete, in ticket.py, no longer shows"):
+                        expect(chosen_nodes(self.page)).to(equal([["reread", BOARD_CODE]]))
 
     with context("on a project that measures its code"):
         with before.all:
@@ -98,7 +97,7 @@ with description("Story: Render Practice Graph In Practice Explorer") as self:
         with context("Scenario: An operation lists its metrics, each with its value and its limit"):
             with context("Given the Files app shows checkout-flow's graph with Ticket opened"):
                 with before.all:
-                    self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                    self.page = self.stack.open(CHECKOUT_FLOW.name)
                     graph_view(self.page)
                     open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
 
@@ -127,7 +126,7 @@ with description("Story: Render Practice Graph In Practice Explorer") as self:
 
         with context("Scenario: The graph view shows the practice trees of the listed files, Example: another project"):
             with before.all:
-                self.page = self.stack.open(CHECKOUT_FLOW.name, CODE_FIDELITIES)
+                self.page = self.stack.open(CHECKOUT_FLOW.name)
                 graph_view(self.page)
 
             with after.all:

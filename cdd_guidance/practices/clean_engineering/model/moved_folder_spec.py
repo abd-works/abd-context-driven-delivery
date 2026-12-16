@@ -2,11 +2,12 @@
 and each line that still names the old place (card 92a30153e17a)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
+
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from cdd_guidance.practices.clean_engineering.model.moved_folder import MovedFolder, path_lines
 from cdd_guidance.practices.clean_engineering.model.python.package_imports import ImportCannotFollow
@@ -26,7 +27,7 @@ def _moved(folder: MovedFolder, file: str, text: str) -> str:
 
 with description("a folder moved a level deeper"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made(prefix="spec-"))
         for file, text in _FILES.items():
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8")

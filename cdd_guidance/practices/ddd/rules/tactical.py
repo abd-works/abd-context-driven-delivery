@@ -220,12 +220,22 @@ class NoOrphanedObjects(PracticeGraphRule):
         depends on it, as the classes a domain model's cards compose, aggregate, associate with, or type a member by."""
         if not node.has_fact("peer_names"):
             return []
-        if len(node.get_fact("peer_names")) > 1 or self._depends_either_way(node, context):
+        if len(node.get_fact("peer_names")) > 1 or self._depends_either_way(node, context) or self._extends_either_way(node, context):
             return []
         return [Finding(node, f"Domain type '{node.name}' has no relationship to other concepts in this module.")]
 
     def _depends_either_way(self, node: Node, context: RuleCheckContext) -> bool:
         return any((edge.parent is node) != (edge.child is node) for edge in context.edges("dependsOn"))
+
+    def _extends_either_way(self, node: Node, context: RuleCheckContext) -> bool:
+        """Whether the type, or the class it is (``isA``), extends another class or is extended by one (``baseClass``):
+        a generalisation is a relationship, the one shared-identity-is-generalisation asks a kind of another type for.
+        A card's base is already among what it depends on (``dependsOn``)."""
+        for each in [node, *context.targets(node, "isA")]:
+            index = each.practice.reading.in_graph.edge_index
+            if context.targets(each, "baseClass") or any(edge.kind == "baseClass" for edge in index.reaching(each)):
+                return True
+        return False
 
 
 class ScreenInterfaceNotADomainObject(PracticeGraphRule):

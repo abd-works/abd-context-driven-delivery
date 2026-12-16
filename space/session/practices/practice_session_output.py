@@ -175,7 +175,7 @@ class PracticeSessionOutput:
         """Every folder this practice's fidelities write their declared outputs in, up to the first part a name or a
         pattern fills in, such as ``story_tests`` for ``story_tests/{epic}/{sub-epic}/...``: a viewer of the session's
         files reads each of them."""
-        paths = (path for fidelity in self.fidelities.entries.values() for paths in fidelity.session_output.written.output_paths().values() for path in paths)
+        paths = (path for fidelity in self.fidelities.entries.values() for paths in self.of_fidelity(fidelity).written.output_paths().values() for path in paths)
         return {Path(DeclaredFile(path).fixed_folder) for path in paths}
 
     @property
@@ -248,12 +248,14 @@ class FidelitySessionOutput:
     def load(cls, session: str, practice: str, fidelity: str, *, call: ToolCall) -> FidelitySessionOutput:
         """The fidelity fidelity names, by its name (story_map, story-map) or its slug (stories-story-map), of the
         practice named practice in the session whose session.json is session, a path from the project the call names."""
-        guidance = call.session_named(session).practice(practice).guidance
+        output = call.session_named(session).practice(practice)
+        guidance = output.guidance
         found = guidance.fidelities.called(fidelity) or guidance.answers_to(fidelity)
         # The practice's own slug answers the practice, which is not one of its fidelities.
         if found is None or found is guidance:
             raise FidelityNotInPractice(guidance, fidelity)
-        return found.session_output
+        # The named session's own output: a session sharing the checkout's practices with main keeps its own choices.
+        return output.of_fidelity(found)
 
     @property
     @data_field

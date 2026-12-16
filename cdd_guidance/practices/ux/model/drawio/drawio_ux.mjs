@@ -698,7 +698,7 @@ function noteLine(heading, value) {
 // component's note keeps the path of each screen it reaches (uxPaths), which is how it reaches them when read back;
 // its Destinations line shows their names for a person to read.
 function sharedNotes(state) {
-  const contentTypes = (state.contentTypes || []).map(kind => ({
+  const content_types = (state.content_types || []).map(kind => ({
     lines: [
       noteLine('Content type', kind.name),
       noteLine('Hierarchy', kind.hierarchy),
@@ -706,7 +706,7 @@ function sharedNotes(state) {
     ],
     keeps: '',
   }))
-  const navComponents = (state.navComponents || []).map(nav => ({
+  const nav_components = (state.nav_components || []).map(nav => ({
     lines: [
       noteLine('Nav component', nav.name),
       noteLine('Kind', nav.uxType),
@@ -714,7 +714,7 @@ function sharedNotes(state) {
     ],
     keeps: keepEach('uxPaths', nav.destinationPaths),
   }))
-  return [...contentTypes, ...navComponents].map(note => ({ ...note, lines: note.lines.filter(Boolean) }))
+  return [...content_types, ...nav_components].map(note => ({ ...note, lines: note.lines.filter(Boolean) }))
 }
 
 // ─── Site map page ─────────────────────────────────────────────────────────────

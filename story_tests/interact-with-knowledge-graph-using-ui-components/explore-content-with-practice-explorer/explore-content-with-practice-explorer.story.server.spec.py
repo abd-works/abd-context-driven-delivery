@@ -7,7 +7,7 @@ from space.kanban.story_test import load_shared, replay
 # The domain tier proves every scenario's behaviour; this tier proves the cdd tools reach it, so it replays only the
 # fewest scenarios that between them call each tool these scenarios use once.
 WIRING = [
-    "Selecting a folder's node opens every listed file below it",
+    "Selecting a folder's node shows the lines it covers in every listed file below it",
 ]
 
 globals().update(replay(load_shared(__file__, "explore-content-with-practice-explorer"), ServerTier(), only=WIRING))

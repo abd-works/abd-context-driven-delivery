@@ -1,4 +1,4 @@
-"""Spec support for graph rules: a small tree of fixture files read through the real working-copy build, and the hits
+"""Spec support for graph rules: a small tree of fixture files read through the real build of the files a call names, and the hits
 one graph rule finds in it. Every practice's rule specs check a rule this one way."""
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class RuleFixture:
-    """Fixture files written to a folder of their own and read by one practice, the way a live load reads a working
-    copy: its language model parses each file and every node loads its own facts. A practice that extends another,
+    """Fixture files written to a folder of their own and read whole by one practice, as a load of the files a call names
+    reads them: its language model parses each file and every node loads its own facts. A practice that extends another,
     such as DDD reading Clean Engineering's classes, is read with that practice, as a live load reads them, and so is
     each practice of ``beside``, for a rule that reads the edges from one practice's nodes to another's. The fixture
     keeps the folder, which goes when the fixture does; made ``within`` a folder of the caller's, it leaves the files
@@ -29,7 +29,7 @@ class RuleFixture:
         practice = graph.practices.of(practice_class)
         extended = practice.working_set.extended
         read = [practice, *([extended] if extended is not None else []), *(graph.practices.of(other) for other in beside)]
-        graph.load_working_copy(str(self.root), {each.key: str(self.root) for each in read}, force=True)
+        graph.load_files(str(self.root), [each.key for each in read], ["."])
         self.practice = practice
 
     def read_only(self, paths: list[str]) -> None:

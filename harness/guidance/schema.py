@@ -7,7 +7,8 @@ format, so the graph's edges, rules, and fidelities all see the same types and f
 A type is a key alone on its line, at the top level (``epic:``) or listed under the type that
 owns it (``  - entityRoot:``). Every other ``name: value`` line under it is a field of that type,
 written plain (``  uses?: [module]``) or listed (``  - root: entityRoot``). The ``rules:`` and
-``where:`` blocks under a type hold its rule slugs and its constraints, not fields.
+``where:`` blocks under a type hold its rule slugs and its constraints, not fields; its ``written:``
+block says how the type's files write a relationship as links (``SchemaType.written``).
 """
 
 from __future__ import annotations
@@ -21,7 +22,9 @@ _TOP_TYPE = re.compile(r"^([A-Za-z]\w*):\s*$")
 _LISTED_TYPE = re.compile(r"^\s+-\s+([A-Za-z]\w*):\s*$")
 _FIELD = re.compile(r"^(\s+)(?:-\s+)?([A-Za-z]\w*)(\??):\s*(.*?)\s*$")
 _BULLET = re.compile(r"^\s+-\s+(\S+)\s*$")
-_BLOCKS = {"rules", "where"}
+_BLOCKS = {"rules", "where", "written"}
+# One line of a ``written:`` block: a relationship and how the type's files write it.
+_WRITTEN = re.compile(r"^\s+-\s+([A-Za-z]\w*):\s*(\S.*?)\s*$")
 # A reference to another schema type: a key of the same schema (``route``) or ``practice.type`` (``ddd.entityRoot``).
 _REFERENCE = re.compile(r"^[A-Za-z]\w*(?:\.[A-Za-z]\w*)?$")
 # Fields that describe the type itself rather than relate it to another type: what it is, the fidelity that creates it,
@@ -96,6 +99,10 @@ class SchemaType:
         self.optional: set[str] = set()
         self.relationships: list[SchemaRelationship] = []
         self.rules: list[str] = []
+        # How the type's files write each relationship its ``written:`` block names: the field that holds its links
+        # (``domain_terms``), or the writer a practice's reading names for links no field alone holds, with that field
+        # (``DomainTermLinks(domain_terms)``). The graph's link edits and removals write the relationship through it.
+        self.written: dict[str, str] = {}
 
     def field(self, name: str) -> str:
         """The first value written for ``name``; empty when the type does not name it."""
@@ -119,6 +126,14 @@ class SchemaType:
             if relationship.is_required:
                 found.setdefault(relationship.name, relationship.references)
         return found
+
+    @property
+    def folder(self) -> str:
+        """The folder of its parent a node of this type sits in, as a level of its path (``path: increments``); none
+        when the type writes no path, or writes a template of where a pattern's code for it goes
+        (``path: "{boundedContext}/{aggregate}/"``), which names a place in the code, not a part of the node's identity."""
+        written = self.field("path")
+        return "" if "{" in written or written.startswith('"') else written
 
     @property
     def fidelity(self) -> str:
@@ -206,6 +221,11 @@ class Schema:
         return ""
 
     def _read_block_item(self, current: SchemaType, block: str, line: str) -> None:
+        if block == "written":
+            written = _WRITTEN.match(line)
+            if written is not None:
+                current.written.setdefault(written.group(1), written.group(2))
+            return
         bullet = _BULLET.match(line)
         if block == "rules" and bullet is not None and bullet.group(1) not in current.rules:
             current.rules.append(bullet.group(1))

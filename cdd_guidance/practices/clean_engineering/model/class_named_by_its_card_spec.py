@@ -423,7 +423,7 @@ with description("a class with a card, while a spec beside its code has a privat
 # code's docstring are two texts, each written for its own reader.
 _DOCUMENTED_CODE = {_CODE: 'class Queue:\n    """Hold the cards a chat queued."""\n\n    def show(self) -> "Queue":\n        return self\n'}
 # Card 0b5d20ce528c: a card may write its description as `- ` bullets, each with its `  - ->` calls under it, as
-# harness/files_app/.context/files-app-model.md does; the card's read takes them all as the description, so an edit of
+# space/guidance_panel/.context/files-app-model.md does; the card's read takes them all as the description, so an edit of
 # the description writes over them all.
 _BULLETED_MODEL = {_MODEL: (
     "# tools\n\n## Queue\n\n- The work a chat has queued.\n- `show()` shows it to the person.\n  - -> Chat.show\n\n------\n----\n+ show(): Queue\n\n"
@@ -768,13 +768,117 @@ with description("a class carded in two model documents, edited"):
     with after.all:
         _projects_closed()
 
-    with it("should name the line of the card each edit left, by the member it names or by the card's heading"):
-        left = next(file for file in (_POST, _SENT) if "## Parcel" in self.project.text(file))
-        heading, weight, send = (f"{left} line {at}: {line}" for at, line in ((3, "## Parcel"), (6, "+ weight: int"), (8, "+ send(): None")))
-        expect(self.told).to(equal({"edit_member": [weight], "rename_member": [send], "new_member": [heading], "set_bases": [heading], "remove_member": [weight], "rename": [heading]}))
+    # Card 001bfc807fd2, the person's "accept all" of 2026-12-16: a node keeps a place in every file of a format it is
+    # written in, so each edit writes both cards, and neither is left as it was.
+    with it("should write each edit on both cards"):
+        cards = [self.project.text(file).split("\n", 2)[2] for file in (_POST, _SENT)]
+        expect(cards[0]).to(equal(cards[1]))
 
-    with it("should name none once no second card has the class's name"):
-        expect(self.one_card).to(equal({}))
+    with it("should write the last edit on both cards"):
+        expect(["colour: str" in self.project.text(file) for file in (_POST, _SENT)]).to(equal([True, True]))
+
+    with it("should name no card left as it was"):
+        expect([*self.told.values(), self.one_card]).to(equal([[]] * len(_EDITS_OF_PARCEL) + [{}]))
+
+
+# Card 001bfc807fd2: ooad-class.remove_member named Graph by graph-model.md, its second card in harness/graph, and was
+# refused with the classes of graph-model.md the graph holds, Graph not among them, so the class looked unreadable: the
+# graph held one card of a class, and now holds both (the person, 2026-12-16).
+with description("a class carded in two model documents, named by its second card"):
+    with before.all:
+        project = _ToolsProject(("markdown", "python"), files=_TWO_CARDS)
+        project.call("ooad-class.remove_member", file=_SENT, read_path="tools/post/parcel", member="tools/post/parcel/weight")
+        self.texts = {file: project.text(file) for file in _TWO_CARDS}
+
+    with after.all:
+        _projects_closed()
+
+    with it("should take the member off the card it was named by"):
+        expect(self.texts[_SENT]).to(equal("# sent\n\n## Parcel\n\n------\n----\n+ send(): None\n"))
+
+    with it("should take the member off the other card"):
+        expect(self.texts[_POST]).to(equal("# post\n\n## Parcel\n\n------\n----\n+ send(): None\n"))
+
+    with it("should take the member out of the code"):
+        expect(self.texts["tools/post/parcel.py"]).not_to(contain("weight"))
+
+
+# Card c9d2d5c287b6: ooad-class.remove_member named Graph by graph-model.md to take off load_working_copy, a member only
+# that second card declares, neither the code nor the first card: the server ran code from before d9378476d and refused
+# it with PersistentNodeNotFound.
+_SECOND_CARD_ONLY = {**_TWO_CARDS, _SENT: f"# sent\n\n{_PARCEL_CARD}+ load(folder: str): None\n"}
+
+
+with description("a member only the second card of its class declares, removed by naming that card"):
+    with before.all:
+        project = _ToolsProject(("markdown", "python"), files=_SECOND_CARD_ONLY)
+        project.call("ooad-class.remove_member", file=_SENT, read_path="tools/post/parcel", member="tools/post/parcel/load")
+        project.settled()
+        self.texts = {file: project.text(file) for file in _SECOND_CARD_ONLY}
+
+    with after.all:
+        _projects_closed()
+
+    with it("should take the member off the card it was named by"):
+        expect(self.texts[_SENT]).to(equal(_TWO_CARDS[_SENT]))
+
+    with it("should leave the first card and the code as they were"):
+        expect([self.texts[_POST], self.texts["tools/post/parcel.py"]]).to(equal([_TWO_CARDS[_POST], _TWO_CARDS["tools/post/parcel.py"]]))
+
+
+# Card e477126c485d: a member of a class carded in two model documents that only the cards declare, as Graph's
+# load_working_copy is on graph-model.md, is read from the first card, so its own file is markdown, and its place on the
+# second card was kept under the plain format's name, which its own file's format already took: the graph dropped that
+# place, so the member was found by no tool, file view or drawing that names that card.
+_CARD_MEMBER = {**_TWO_CARDS, "tools/post/parcel.py": "class Sent:\n    pass\n\n\nclass Parcel:\n    weight: int\n"}
+
+
+with description("a member only the two cards of its class declare"):
+    with before.all:
+        project = _ToolsProject(files=_CARD_MEMBER)
+        session = ToolCall({}, project.root).session
+        session.session_graph.current_of("clean_engineering", [project.root / file for file in _CARD_MEMBER])
+        graph = session.session_graph.graph
+        in_graph = next(each for each in graph.practices.opened.values() if each.key == "clean_engineering").reading.in_graph
+        self.member = next(each for each in in_graph.nodes("Operation") if each.path == "tools/post/parcel/send")
+
+    with after.all:
+        _projects_closed()
+
+    with it("should be held at its line on the card it was read from"):
+        expect(self.member.place_in(_POST).line).to(equal(8))
+
+    with it("should be held at its line on its second card"):
+        expect(self.member.place_in(_SENT).line).to(equal(8))
+
+
+# Card 1773026f777c: ooad-class.rename_member and edit_member of such a member, named by its card with code active, were
+# refused with "MemberNotOnClass: Parcel holds no property or operation at tools/post/parcel/send": the code has no line
+# of it to write, so it is left as it is, and every card that declares the member is written.
+_CARD_MEMBER_EDITS = {
+    "rename_member": ({"name": "post"}, "+ post(): None"),
+    "edit_member": ({"declaration": "send(to: str): None"}, "+ send(to: str): None"),
+}
+
+
+with description("a member only the two cards of its class declare, edited with its code active"):
+    with before.all:
+        self.written = {}
+        for tool, (arguments, _) in _CARD_MEMBER_EDITS.items():
+            project = _ToolsProject(("markdown", "python"), files=_CARD_MEMBER)
+            project.call(f"ooad-class.{tool}", file=_POST, read_path="tools/post/parcel", member="tools/post/parcel/send", **arguments)
+            project.settled()
+            self.written[tool] = {file: project.text(file) for file in _CARD_MEMBER}
+
+    with after.all:
+        _projects_closed()
+
+    with it("should write the member as edited on every card that declares it"):
+        wanted = {tool: [_CARD_MEMBER[card].replace("+ send(): None", line) for card in (_POST, _SENT)] for tool, (_, line) in _CARD_MEMBER_EDITS.items()}
+        expect({tool: [texts[card] for card in (_POST, _SENT)] for tool, texts in self.written.items()}).to(equal(wanted))
+
+    with it("should leave the code as it was"):
+        expect({tool: texts["tools/post/parcel.py"] for tool, texts in self.written.items()}).to(equal(dict.fromkeys(_CARD_MEMBER_EDITS, _CARD_MEMBER["tools/post/parcel.py"])))
 
 
 # Card e8ba6f4fecb3: a class renamed left every other card that named it typed by, and extending, a class that was gone.

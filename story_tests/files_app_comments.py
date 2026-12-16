@@ -6,10 +6,9 @@ a chat checking in with that server takes from its mailbox. No Claude chat runs 
 chat bar would put in its prompt or run."""
 
 import json
-import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
-from files_app_browser import REVIEW_MAP, SHOWN_MILLISECONDS, STORY_MAP_FIDELITIES, STORY_REVIEW, FilesStack
+from files_app_browser import REVIEW_MAP, SHOWN_MILLISECONDS, STORY_REVIEW, FilesStack
 from harness.mcp.spec_support import SpecChat
 
 # Seed: the chat that opened the Files app, checked in with the cdd server as its chat bar checks in.
@@ -43,8 +42,7 @@ SELECT = """([start, end]) => {
 def opened_by_lens_chat(stack: FilesStack):
     """The Files app on story-review's story map, opened by lens-chat on review/.context/story-map.md, rendered."""
     page = stack.browser.new_page(viewport={"width": 1600, "height": 900})
-    named = {"files": STORY_REVIEW, "fidelity": STORY_MAP_FIDELITIES, "project": str(stack.project), "chat": LENS_CHAT, "file": REVIEW_MAP}
-    page.goto(f"http://127.0.0.1:{stack.port}/?{urllib.parse.urlencode(named)}")
+    page.goto(stack.address(STORY_REVIEW, chat=LENS_CHAT, file=REVIEW_MAP))
     page.locator(".markdown-page.is-commentable [data-source-line]").first.wait_for(state="attached", timeout=SHOWN_MILLISECONDS)
     return page
 

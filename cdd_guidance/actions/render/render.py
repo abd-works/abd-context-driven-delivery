@@ -271,9 +271,8 @@ class Render(GuidanceAction):
         each, and the screens that show it; worked from now on at the Stories fidelity that writes it. The files that
         hold what is at the paths the anchor writes are read first, since a graph opened by names holds a story's
         scenarios and steps only once its files are read (``GraphReads.open_path``). The graph is first made current, so a scenarios file changed on disk since it was read
-        is read again and the answer names its lines and words as they are now (wren-06); while another call is changing
-        a graph that already holds the whole working copy, it is read as it is, so the answer never waits behind that
-        call's validate (#137)."""
+        is read again and the answer names its lines and words as they are now (wren-06); the graph is then read as it is
+        held, so the answer never waits behind another call's validate (#137)."""
         if not anchor.strip():
             raise CanvasCommentNeedsAnchor(board)
         self.session.session_graph.current(self.call)
@@ -281,7 +280,7 @@ class Render(GuidanceAction):
         stories = self._stories_fidelities()
         for path in RowAnchor(anchor).paths if stories else []:
             self.graph.reads.open_path("stories", path)
-        comment, answer = self.graph.reads.read_whole(lambda graph: self._answered(CanvasComment(canvas, anchor, graph, work_root, stories)))
+        comment, answer = self._answered(CanvasComment(canvas, anchor, self.graph, work_root, stories))
         fidelity = self._stories_fidelity(comment.fidelity)
         if fidelity is not None:
             self._work_on(fidelity.slug)

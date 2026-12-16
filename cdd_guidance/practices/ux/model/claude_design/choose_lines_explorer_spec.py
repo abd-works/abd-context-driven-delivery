@@ -55,7 +55,7 @@ def _drawn_tree() -> tuple:
         root = (Path(folder) / "pml-web").resolve()
         copy_tree(_PROJECT, root)
         graph = Graph()
-        graph.load_working_copy(str(root), {key: str(root) for key in ("stories", "ddd", "ux")}, force=True)
+        graph.load_files(str(root), list(("stories", "ddd", "ux")), ["."])
         canvas = ProjectStoryCanvas(root, root / "ux", root / "tests", graph, NoCanvasFixtures([]))
         ux_map = canvas.ux_map()
         # pml-web's published version carried each screen's screenshot, which the explorer's step groups show.

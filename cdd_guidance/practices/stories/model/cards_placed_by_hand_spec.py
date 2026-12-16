@@ -263,6 +263,20 @@ with description("the drawings of a story map whose cards a person moved, drawn 
         expect([set(again.moved_from(held).values()) for again, held, _ in self.among_them]).to(equal([{(0, 0)}] * 10))
         expect([again.outline == outline(MarkdownStoryMap().parse(markdown), with_scenarios=False) for again, _, markdown in self.among_them]).to(equal([True] * 10))
 
+    with context("with an actor given to a story whose card a person moved"):
+        with before.all:
+            no_actor = STORY_MAP.replace("### (S) Customer --> Change Quantity", "### (S) Change Quantity")
+            self.moved = Drawn(DrawIOStoryMap, DrawIOStoryMap().render(MarkdownStoryMap().parse(no_actor))).with_cards_moved({"Change Quantity": (0, CARD_DOWN)})
+            cells = {cell.id: cell.box for cell in DrawioFile.from_text(self.moved.again(STORY_MAP).text).whole.cells if cell.is_vertex}
+            card = next(name for name in cells if name.endswith("/change-quantity"))
+            self.card, self.actor = cells[card], cells[f"{card}/actor"]
+
+        with it("should keep the card where the person put it"):
+            expect(self.card).to(equal(self.moved.boxes["Change Quantity"]))
+
+        with it("should draw the actor over the card, where the person put it"):
+            expect((self.actor.x, self.card.y - self.actor.h - self.actor.y < 10, self.actor.y < self.card.y)).to(equal((self.card.x, True, True)))
+
     with context("with a sub-epic or an epic added where no room is left for its bar"):
         with before.all:
             self.added = [(edit, bar, before_it, after_it, held, held.again(markdown)) for edit, (markdown, bar, before_it, after_it) in BARS_ADDED.items() for held in self.sideways]

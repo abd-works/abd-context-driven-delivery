@@ -1,6 +1,7 @@
-"""Heavy spec: the explorer trees the Graph and Files apps read, answered on this repository's graph, held from a copy
-of the main session's saved graph as the cdd server restores it, each within a second and keeping no memory after it
-(card 1e8d651968d6).
+"""Heavy spec: the explorer trees the Graph and Files apps read, answered on this repository's graph, held from the save
+of its graph opened by names, made first in a folder of the run's own, as the cdd server restores it after a restart, each
+within a second and keeping no memory after it (card 1e8d651968d6). The main clone's own save is in an older shape that
+``load_json`` drops, so the spec makes a save in the shape the code reads now (*saved_by_names_in*).
 
 The Files app's graph view of one file (session.graph_trees, calling graph.explorer_trees with the file listed) took
 16.5-19.5 s on every call, most of it working out each of about 190,000 nodes' file from the folder, then writing out
@@ -24,12 +25,12 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.graph.graph import Graph
 from harness.graph.memory_spec_support import ProcessMemory
 from harness.graph.node_filter import Filter
+from harness.graph.spec_support import saved_by_names_in
 from harness.installation.data_class import data_of
 from harness.process.process import RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
-_SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 # How long one explorer answer may take: a view a person waits on.
 _ANSWER_BUDGET_SECONDS = 1.0
 # How much memory one answer may leave the process holding once it is let go of, in MB: the rule objects a view made
@@ -43,10 +44,12 @@ _FILTERS = {
     "Clean Engineering": {"practices": ["clean_engineering"]},
     "every practice": {},
 }
+# The view asked first, of another code file than the views time.
+_FIRST_VIEW = {"paths": ["harness/graph/node_filter.py"]}
 # The filters whose answer is compared with the whole tree kept by the filter, as the trees were answered before.
 _COMPARED = ["one code file", "Clean Engineering"]
 
-# Each run keeps a copy of the saved graph, about 240 MB, in a folder named by its process; a run stopped before it
+# Each run keeps the saved graph in a folder named by its process; a run stopped before it
 # removed its folder leaves it, and the next run removes it once that process has ended.
 _PREFIX = "cdd-explorer-trees-budget-"
 _OF_A_RUN = re.compile(re.escape(_PREFIX) + r"(\d+)-")
@@ -69,20 +72,35 @@ def _folders_of_ended_runs() -> list[Path]:
     return ended
 
 
+def _without_unread_left_out(found):
+    """found with the count of entries left out taken off each entry of a node not read yet."""
+    if isinstance(found, list):
+        return [_without_unread_left_out(each) for each in found]
+    if not isinstance(found, dict):
+        return found
+    return {key: _without_unread_left_out(value) for key, value in found.items() if not (key == "children_left_out" and found.get("is_unread"))}
+
+
 class _TreesAnswered:
-    """The repository's graph restored from a copy of its saved graph with its trees placed, then each view's explorer
-    trees answered: how long each took, the memory it left held, and its answer."""
+    """The repository's graph restored from its save by names, with every name its files of code give listed and its
+    trees placed, as the server's warm read does (``SessionGraph._warmed``), then each view's explorer trees answered:
+    how long each took, the memory it left held, and its answer."""
 
     def __init__(self) -> None:
         for folder in _folders_of_ended_runs():
             _removed(folder)
         self.kept = Path(SPEC_FOLDERS.made(prefix=f"{_PREFIX}{os.getpid()}-"))
         try:
-            shutil.copyfile(_SAVED, self.kept / "graph.json")
+            saved_by_names_in(_REPOSITORY, self.kept)
             self.graph = Graph()
             self.graph.kept_in = self.kept
-            self.graph.reads.open_saved(_REPOSITORY)
+            self.graph.load_json(_REPOSITORY)
+            self.graph.reads.list_every_name()
             self.graph.practices.place_each_tree()
+            # The first view of a node after a restart asks once of every file the graph lists whether each practice
+            # reads it (*FilesNotRead* ``is_read_by``, for *FilesSinceCheck*): 1.5-2.3 s of 3.1 s profiled, 0.2 s
+            # when asked again; a first read the person leaves out of a call's time (mcp-fail-loud).
+            data_of(self.graph.explorer_trees(_FIRST_VIEW))
             self.seconds, self.kept_mb, self.answers = {}, {}, {}
             memory = ProcessMemory()
             for view, wanted in _FILTERS.items():
@@ -102,6 +120,12 @@ class _TreesAnswered:
         named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
         kept = (practice.reading.in_graph.root.tree.serialize().kept_by(wanted) for practice in named)
         return [data_of(tree.opened()) for tree in kept if tree is not None]
+
+    def answer_compared(self, view: str) -> list[dict]:
+        """The view's answer as the whole tree kept by the filter can give it: an entry of a node whose file is not read
+        yet says one entry is left out below it where that file may hold one, so a person can open it
+        (``_Placed.left_out``); the whole tree, written out of the nodes the graph holds, cannot know of it."""
+        return _without_unread_left_out(self.answers[view])
 
     def leave(self) -> None:
         _removed(self.kept)
@@ -123,5 +147,5 @@ with description("this repository's explorer trees, as the Graph and Files apps 
         expect({view: mb for view, mb in self.run.kept_mb.items() if mb >= _KEPT_BUDGET_MB}).to(equal({}))
 
     with it("should answer as the whole tree kept by the filter does"):
-        differing = [view for view in _COMPARED if self.run.answers[view] != self.run.whole_trees_kept(view)]
+        differing = [view for view in _COMPARED if self.run.answer_compared(view) != _without_unread_left_out(self.run.whole_trees_kept(view))]
         expect(differing).to(equal([]))

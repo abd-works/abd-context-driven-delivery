@@ -24,13 +24,11 @@ class BuildsAsked:
     what each asks without building a graph."""
 
     def __init__(self, session) -> None:
-        self.apart: list[bool] = []
         self.steps: list[str] = []
         build = session.graph.build
         in_process = build.run
 
         def run(task: BuildTask, state=None) -> None:
-            self.apart.append(task.apart)
             self.steps.append(task.step.value)
             in_process(task, state)
 
@@ -64,9 +62,9 @@ class RefreshesJoining:
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, apart=False, joins=False, practices=None) -> int:
+        def refreshed(paths, checked, joins=False, practices=None, every_file=False) -> int:
             self.joins.append(joins)
-            return refreshes(paths, checked, apart, joins, practices)
+            return refreshes(paths, checked, joins=joins, practices=practices)
 
         reads.refreshed = refreshed
 
@@ -126,8 +124,8 @@ class ChangingAfterFirstRefresh:
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, apart=False, joins=False, practices=None) -> int:
-            left = refreshes(paths, checked, apart, joins, practices)
+        def refreshed(paths, checked, joins=False, practices=None, every_file=False) -> int:
+            left = refreshes(paths, checked, joins=joins, practices=practices)
             if self._started is None:
                 self._start(reads.changing)
             return left
@@ -164,7 +162,7 @@ class StaleGraph:
 
         build.run = fails
         try:
-            session.graph.reads.refresh([path], apart=False)
+            session.graph.reads.refresh([path])
         except RuntimeError:
             pass
         finally:
@@ -260,9 +258,6 @@ with description("ChangedArtifact") as self:
         with it("should run that fidelity's graph rules on the folder"):
             expect(self.checked.checked).to(equal(["stories-story-map"]))
 
-        with it("should ask for a build beside the views, as a chat's call does"):
-            expect(bool(self.builds.apart) and all(self.builds.apart)).to(be_true)
-
         with context("that is followed by the next edit's check"):
             with before.all:
                 self.steps_before = len(self.builds.steps)
@@ -357,7 +352,7 @@ with description("ChangedArtifact") as self:
             expect(self.reports_after).to(equal(1))
 
     # Issue #138: on the stable lane one after-edit check held the graph while its build ran, and three
-    # more checks waited on the graph's lock (GraphReads.hold_whole), each holding a server thread; board.overview
+    # more checks waited on the graph's lock (`GraphReads.changing`), each holding a server thread; board.overview
     # stalled 60 s beside them.
     with context("that arrives while another after-edit check's build is running"):
         with before.all:

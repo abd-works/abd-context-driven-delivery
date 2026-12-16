@@ -551,8 +551,8 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
                 for transition in self.transitions
             ],
             "scope": self.scope,
-            "contentTypes": [content_type.cli_record() for content_type in self.content_types],
-            "navComponents": [nav.cli_record() for nav in self.nav_components],
+            "content_types": [content_type.cli_record() for content_type in self.content_types],
+            "nav_components": [nav.cli_record() for nav in self.nav_components],
         }
 
     def save(self) -> str:

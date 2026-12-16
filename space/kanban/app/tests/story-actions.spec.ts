@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { fixtureRoot, resetSessions } from '../test-utils/fixture-repo'
-import { BOARD_POST_HEADERS, card, catchClaudeLinks, catchFilesAppLinks, FakeChat, openBoard, openCardOf, openTileBarOf, startBoard, toast, turnOffActiveSessionOnly } from './support'
+import { BOARD_POST_HEADERS, card, catchClaudeLinks, catchFileLinks, FakeChat, openBoard, openCardOf, openTileBarOf, startBoard, toast, turnOffActiveSessionOnly } from './support'
 
 const BROKEN_BOARD_PORT = 8781
 
@@ -53,13 +53,13 @@ test.beforeEach(async ({ page }) => {
 test.describe('Restrict Actions To Active Session', () => {
   // A move runs nothing in a chat, so only what runs in the session's chat waits for the ticket to be active.
   test('should let a ticket that is not active be dragged, activated, and its files opened', async ({ page }) => {
-    const opened = await catchFilesAppLinks(page)
+    const opened = await catchFileLinks(page)
     await openBoard(page)
     const billing = card(page, 'billing-report')
     await expect(billing).toHaveAttribute('draggable', 'true')
     await expect(billing.getByRole('button', { name: 'Activate' })).toBeEnabled()
     await billing.getByRole('button', { name: 'files', exact: true }).click()
-    await expect.poll(async () => (await opened()).map(url => url.searchParams.get('files'))).toEqual(['billing-report'])
+    await expect.poll(async () => (await opened()).map(url => url.searchParams.get('session'))).toEqual(['billing-report'])
   })
 
   test('should keep its practice switches off until Active session only is turned off', async ({ page }) => {
@@ -303,12 +303,12 @@ test.describe('Open Validation Report', () => {
     await expect(report.locator('.code-line.is-failing')).toContainText('Handle Payment')
   })
 
-  test("should open a violation's file at its line in the Files app", async ({ page }) => {
-    const opened = await catchFilesAppLinks(page)
+  test("should open a violation's file at its line in the guidance page", async ({ page }) => {
+    const opened = await catchFileLinks(page)
     await openBoard(page)
     await card(page, 'checkout-flow').getByRole('button', { name: 'Run next: validate' }).first().click()
     await page.locator('[data-panel="report"]').getByRole('button', { name: '.context/story-map.md:6', exact: true }).click()
-    await expect.poll(async () => (await opened()).map(url => [url.searchParams.get('files'), url.searchParams.get('file'), url.searchParams.get('line')])).toEqual([['checkout-flow', '.context/story-map.md', '6']])
+    await expect.poll(async () => (await opened()).map(url => [url.searchParams.get('session'), url.searchParams.get('file'), url.searchParams.get('line')])).toEqual([['checkout-flow', '.context/story-map.md', '6']])
   })
 })
 
@@ -337,22 +337,21 @@ test.describe('Display Violations Band', () => {
   })
 })
 
-// The board shows no file itself: every files button and folder link opens the Files app on what it names.
+// The board shows no file itself: every files button and folder link opens the guidance page on the ticket's session.
 test.describe('Open Files App On Ticket Files', () => {
-  test("should open the Files app on the card's stage fidelities, in the ticket's session", async ({ page }) => {
-    const opened = await catchFilesAppLinks(page)
+  test("should open the guidance page on the ticket's session, its file panes on, from the card", async ({ page }) => {
+    const opened = await catchFileLinks(page)
     await openBoard(page)
     await card(page, 'checkout-flow').getByRole('button', { name: 'files', exact: true }).first().click()
-    await expect.poll(async () => (await opened()).map(url => [url.searchParams.get('files'), url.searchParams.get('session')])).toEqual([['checkout-flow', '.sessions/checkout-flow/session.json']])
-    expect((await opened())[0]!.searchParams.get('fidelity')).toContain('stories-story-map')
+    await expect.poll(async () => (await opened()).map(url => [url.searchParams.get('session'), url.searchParams.get('panes')])).toEqual([['checkout-flow', 'file-explorer,content-viewer']])
   })
 
-  test("should open the Files app on one fidelity's files from its tile", async ({ page }) => {
-    const opened = await catchFilesAppLinks(page)
+  test("should open the guidance page on the ticket's session from a fidelity's tile", async ({ page }) => {
+    const opened = await catchFileLinks(page)
     await openBoard(page)
     await page.locator('.details-body [data-tile="stories-story-map"]').getByRole('button', { name: 'story-map', exact: true }).click()
     await page.locator('.details-body [data-tile="stories-story-map"] .expansion').getByRole('button', { name: 'files', exact: true }).click()
-    await expect.poll(async () => (await opened()).map(url => url.searchParams.get('fidelity'))).toEqual(['stories-story-map'])
+    await expect.poll(async () => (await opened()).map(url => url.searchParams.get('session'))).toEqual(['checkout-flow'])
   })
 })
 
@@ -383,7 +382,7 @@ test.describe('Display Connected Status', () => {
   })
 
   // The ticket a violation belongs to is gone, so fidelity-progress.accept_violation really refuses it. (A violation's
-  // place opens the Files app, which the board shows no file of, so the refusal comes from accepting it.)
+  // place opens the guidance page, which the board shows no file of, so the refusal comes from accepting it.)
   test('should show a tool failure in a toast', async ({ page }) => {
     await card(page, 'checkout-flow').getByRole('button', { name: 'Run next: validate' }).first().click()
     const accept = page.locator('[data-panel="report"]').getByRole('button', { name: 'Accept .context/story-map.md:6', exact: true })

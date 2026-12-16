@@ -1,5 +1,5 @@
 # harness/content_viewer
-The *Content Viewer* is the pane that shows the files of the nodes open in it, the selected node's file first, scrolled to the node's lines. Each node written on a file's lines carries one *NodeCallout* for each of its edges, of any kind and any practice, and following one opens the other node's lines in place under the line, or selects it for every pane.
+The *Content Viewer* is the pane that shows the nodes chosen in any pane, each as its own lines with its file and its rules above them, or a file chosen, whole. Each node written on a file's lines carries one *NodeCallout* for each of its edges, of any kind and any practice, and following one opens the other node's lines in place under the line, or selects it for every pane.
 
 The viewer keeps no state of its own: the files open are its *Pane*'s open nodes, what it shows is filtered by the guidance panel's selection and the graph's filter and show rules, and a node followed or selected goes to the Pane, which puts it on the session for the other panes.
 
@@ -7,7 +7,7 @@ The viewer keeps no state of its own: the files open are its *Pane*'s open nodes
 - **Seam (terms):** ContentViewerApp, ContentViewerView, NodeCalloutView
 - **Dependencies (one-way):** harness/panes, harness/graph, space/session, space/session/files, space/session/comments
 
-Sources / context: the Increment 3 sketch, `.context/main-sketch.md` (content_viewer), and the stories Read Files In Content Viewer in `.context/story-map.md`. Taken out of `harness/files_app/app`, where the Content Viewer is part of the Files app today.
+Sources / context: the Increment 3 sketch, `.context/main-sketch.md` (content_viewer), and the stories Read Files In Content Viewer in `.context/story-map.md`. Built in the master app, `space/guidance_panel/app/content-viewer`.
 
 ## Constraint
 

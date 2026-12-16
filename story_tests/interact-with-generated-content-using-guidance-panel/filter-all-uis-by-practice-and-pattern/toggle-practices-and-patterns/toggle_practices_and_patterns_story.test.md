@@ -18,7 +18,7 @@ section: body
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `harness/files_app/app/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no Knowledge Graph app yet.
+> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `space/guidance_panel/app/shared/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no Knowledge Graph app yet.
 
 ## Examples
 
@@ -67,3 +67,23 @@ section: body
 *When* the Person takes LERN off the session  
 *Then* the LERN rules on Ticket in ticket.ts leave the Knowledge Graph app  
   *And* the chat bar's LERN chip shows off
+
+#### Scenario: A pattern turned on in the guidance panel shows in every pane
+
+*Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) is open on checkout-flow's session with no pattern on  
+*When* the Person presses LERN beside the panes' buttons of the guidance panel  
+*Then* Ticket in ticket.ts carries LERN's Domain tier rules in the Knowledge Graph app and in the File Explorer's graph  
+  *And* the chat bar's LERN chip shows on
+
+#### Scenario: A pattern is turned on by its folder
+
+*Given* the guidance page is open on checkout-flow's session with no pattern on  
+*When* the Person presses Add folder and picks the folder of LERN  
+*Then* LERN shows as on in the guidance panel
+
+#### Scenario: A folder that is no pattern of the project is refused
+
+*Given* the guidance page is open on checkout-flow's session with LERN on  
+*When* the Person presses Add folder and picks a folder that is no pattern of the project  
+*Then* the guidance panel says the folder is not a pattern, and names the patterns the session can use  
+  *And* LERN stays on

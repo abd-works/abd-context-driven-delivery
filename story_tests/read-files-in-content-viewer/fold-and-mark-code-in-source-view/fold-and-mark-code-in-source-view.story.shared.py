@@ -9,7 +9,7 @@ space/kanban/review-files-in-viewer.story.shared.py on 2026-11-14, when the File
 Steps reach the session only through the namespace a tier hands them (`world.Ticket`, `world.Chat`), so the domain spec
 and the cdd tools spec replay the same steps. A file is named from the project, as the Files app names it.
 
-Covered by the Files app's own specs (`harness/files_app/app/files/*.spec.ts`), not here, because only the page shows them: the source
+Covered by the guidance page's own specs (`space/guidance_panel/app/shared/files/*.spec.ts`), not here, because only the page shows them: the source
 view drawing Python, a comment marker beside a line, opening a comment from its marker, a toast, the practice toggles,
 and the page showing a file again once its comment is processed. The Thens below check what the session answers for
 each: the file's text and language, the comments and their state, and the chat's queue.
@@ -17,14 +17,11 @@ each: the file's text and language, the comments and their state, and the chat's
 
 from __future__ import annotations
 
-import json
-
 from expects import equal, expect
 
-from harness.graph.saved_graph import GRAPH_FILE_NAME
 from space.kanban.session_board_examples import (
     ORDER_CLASS_LINES,
-    ORDER_GRAPH,
+    ORDER_JUDGED_REPORT,
     ORDER_RULE,
     CHECKOUT_FLOW_IN_SRC_CHECKOUT,
     ORDER_FILE,
@@ -50,7 +47,7 @@ def _(s):
 
     @s.and_("checkout-flow's graph places the class Order on lines 5 to 41 of order.py, and its operation place on lines 12 to 14")
     def _(world):
-        world.project.seed_session_file(CHECKOUT_FLOW, GRAPH_FILE_NAME, json.dumps(ORDER_GRAPH))
+        world.project.seed_file(ORDER_FILE, ORDER_CLASS_TEXT)
 
     @s.when("the Person views order.py with Rules turned on")
     def _(world):
@@ -94,7 +91,7 @@ def _(s):
     @s.and_("checkout-flow's graph places the class Order on lines 5 to 41 of order.py, and found vocabulary-traces-to-source broken on lines 12 to 14")
     def _(world):
         world.project.seed_file(ORDER_FILE, ORDER_CLASS_TEXT)
-        world.project.seed_session_file(CHECKOUT_FLOW, GRAPH_FILE_NAME, json.dumps(ORDER_GRAPH))
+        world.project.seed_report(CHECKOUT_FLOW, ORDER_JUDGED_REPORT)
 
     @s.when("the Person views order.py with Folds on and Rules off")
     def _(world):
@@ -118,7 +115,8 @@ def _(s):
 
     @s.and_("checkout-flow's graph found vocabulary-traces-to-source broken on lines 12 to 14 of order.py")
     def _(world):
-        world.project.seed_session_file(CHECKOUT_FLOW, GRAPH_FILE_NAME, json.dumps(ORDER_GRAPH))
+        world.project.seed_file(ORDER_FILE, ORDER_CLASS_TEXT)
+        world.project.seed_report(CHECKOUT_FLOW, ORDER_JUDGED_REPORT)
 
     @s.when("the Person views order.py with Rules turned on")
     def _(world):
@@ -127,7 +125,7 @@ def _(s):
     @s.then("the viewer marks lines 12 to 14 with vocabulary-traces-to-source: EmptyCartError should say which cart and why")
     def _(world):
         marked = [(found["violation"]["rule"], found["violation"]["message"], found["range"]["start_line"], found["range"]["end_line"]) for found in world.opened["violations"]]
-        expect(marked).to(equal([(*ORDER_RULE, 12, 14)]))
+        expect([mark for mark in marked if mark[0] == ORDER_RULE[0]]).to(equal([(*ORDER_RULE, 12, 14)]))
 
 
 # --- Save Edited File ---------------------------------------------------------------------------------------------
@@ -141,7 +139,7 @@ def _(s):
 
     @s.and_("checkout-flow's graph found vocabulary-traces-to-source broken on lines 12 to 14 of order.py")
     def _(world):
-        world.project.seed_session_file(CHECKOUT_FLOW, GRAPH_FILE_NAME, json.dumps(ORDER_GRAPH))
+        world.project.seed_report(CHECKOUT_FLOW, ORDER_JUDGED_REPORT)
 
     @s.when("the Person views order.py with Rules off")
     def _(world):

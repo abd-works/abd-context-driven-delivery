@@ -1,6 +1,6 @@
 # harness/graph
 
-A *Graph* holds the practices it is given and, for each, a *PracticeNodes*: that practice's part of the graph, a tree of *Node* objects read from source, with its edges and the run of its graph rules; *PracticeGraphRule* checks report *Violation* records, and *SavedGraph* is the graph as `.context/graph.json` keeps it. What a practice gives the graph is its *PracticeReading* (harness/guidance), not a class of this module, and the graph's own jobs sit in parts of their own files: `graph_practices.py` (*GraphPractices*), `load_scope.py` (*LoadScope*), `graph_build.py` (*GraphBuild*, the worker build), `explorer.py` (the explorer's answers), `saved_graph.py`, `model_node.py`, `pattern_overlays.py`. The whole model of this module, internals included, is `harness/graph/.context/graph-populate-model.md`; that document is canonical, and this section shows only the classes other modules use.
+A *Graph* holds the practices it is given and, for each, a *PracticeNodes*: that practice's part of the graph, a tree of *Node* objects read from source, with its edges and the run of its graph rules; *PracticeGraphRule* checks report *Violation* records, and *SavedGraph* is the graph as `.context/graph.json` keeps it. What a practice gives the graph is its *PracticeReading* (harness/guidance), not a class of this module, and the graph's own jobs sit in parts of their own files: `graph_practices.py` (*GraphPractices*), `load_scope.py` (*LoadScope*), `graph_build.py` (*GraphBuild*, the build that reads files into the graph in the server), `explorer.py` (the explorer's answers), `saved_graph.py`, `model_node.py`, `pattern_overlays.py`. The whole model of this module, internals included, is `harness/graph/.context/graph-populate-model.md`; that document is canonical, and this section shows only the classes other modules use.
 
 - **Purpose:** Turn a working copy into a graph of its practices that rules can check and a person can explore.
 - **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, FormatSettings, CurrentFormat (CDR 0006, `format_settings.py`), Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)`, listed from one walk of each folder kept in the process (`WALKS`, a *KeptWalks*, whose `walked_once` has a call that lists every practice's candidate files walk each folder once), and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
@@ -27,7 +27,6 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 ----
 + for_call(call: ToolCall): Graph
 + node(node_id: str): Node | None
-+ load_working_copy(folder: str, practices: dict[str, str], database: str | None = None, overlays: list[str] | None = None, force: bool = False, call: ToolCall | None = None): GraphLoaded
 + load_files(folder: str, practices: list[str], files: list[str], overlays: list[str] | None = None, call: ToolCall | None = None): GraphLoaded
 + refresh(paths: list[str], call: ToolCall | None = None): GraphLoaded
 + save_json(): GraphSaved
@@ -101,7 +100,7 @@ A practice whose class subclasses another practice the graph holds, and reads wi
 
 ## GraphReads
 
-What a graph reads, and when (`graph.reads`): open it on a folder, with or without its saved graph; load a working copy, its practices' session roots, or some files; refresh the files an action wrote; make sure it holds the whole working copy; apply pattern overlays. Each read runs alone, in the process that holds the graph (CDR 0008). The graph's load tools choose what to read while they hold its lock (`changing`), and say with `apart` whether a chat's call reads the views' practices first (*ViewsFirst*).
+What a graph reads, and when (`graph.reads`): open it on a folder by names, the one way a graph is read (`open_names`, which `Graph.load_json` calls through `load_saved`), from its saved graph when it can use it, else from the files holding the hierarchy; open the files of the nodes a view opens (`open_files`); load its practices' session roots or some files; refresh the files an action wrote; apply pattern overlays. Each read runs alone, in the process that holds the graph (CDR 0008). The graph's load tools choose what to read while they hold its lock (`changing`).
 
 + GraphReads(graph: Graph)
 ------
@@ -110,19 +109,20 @@ What a graph reads, and when (`graph.reads`): open it on a folder, with or witho
 + changing: RLock
 ----
 + open(folder: Path): None
-+ open_saved(folder: Path): None
-+ load(force: bool, apart: bool): GraphLoaded
-+ edited_files(apart: bool): GraphLoaded
-+ practice_roots(apart: bool): GraphLoaded
-+ refresh(paths: list[str], apart: bool): GraphLoaded
-+ hold_whole(apart: bool = False): None
-+ refreshed(paths: list[str], checked: Path, apart: bool = False): None
-+ apply_overlays(overlays: list[str], apart: bool): Graph
-+ made_current_waiting(apart: bool, practices: list[str], files: list[Path]): None
-+ holds_checked(practices: list[str]): bool
++ edited_files(): GraphLoaded
++ practice_roots(): GraphLoaded
++ refresh(paths: list[str], checks: bool = True): GraphLoaded
++ refreshed(paths: list[str], checked: Path, joins: bool = False, practices: list[str] | None = None): int
++ apply_overlays(overlays: list[str]): Graph
++ made_current_waiting(practices: list[str], files: list[Path] | None): None
++ open_names(folder: Path): GraphRebuilt | None
 - _manifest_before_read(sources: GraphSources): GraphManifest
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope
+
+## PathsOpened
+
+The paths whose files GraphReads.open_path read, kept while the graph holds the same files and nothing it holds changed since (GraphBuild.revision): a path asked again reads nothing, where working its files out again walked the story folders of every story a screen links for each look-up of it, as an edit's load, its writes before the answer and the drawing after it each make (card 4a59321f0013).
 
 ## GraphSynch
 
@@ -223,6 +223,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 + places: dict[str, Location]
 + failed_rules: list[str]
 + passing_rules: list[str]
++ all_places: list[tuple[str, Location]]
 ----
 + set_fact(key: str, value): None
 + get_fact(key: str, default = None): None
@@ -232,6 +233,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 + cut_ties(): None
 + place(file: str, start_line: int, end_line: int): None
 + written_at(location: Location): None
++ place_in(file: str): Location | None
 ---<<creates>>--> NodeTree
 ---<<reads its part of the graph from>>--> PracticeReading
 ---<<calls changed on>>--> PracticeNodes

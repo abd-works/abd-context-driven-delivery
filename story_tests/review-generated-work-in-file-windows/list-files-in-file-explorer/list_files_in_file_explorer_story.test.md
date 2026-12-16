@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: List Files In File Explorer
 
-Map: [story-map.md](../../../.context/story-map.md#e-list-files-in-file-explorer). Acceptance tests: `space/session/practices/practice_session_output_spec.py` and `space/kanban/kanban_tools_spec.py` for what the session answers; `harness/files_app/app/files/file-bar.spec.ts` for what only the page shows. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md).
+Map: [story-map.md](../../../.context/story-map.md#e-list-files-in-file-explorer). Acceptance tests: `space/session/practices/practice_session_output_spec.py` and `space/kanban/kanban_tools_spec.py` for what the session answers; `space/guidance_panel/app/shared/files/file-bar.spec.ts` for what only the page shows. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md).
 
 ### Domain terms
 
@@ -18,13 +18,13 @@ Map: [story-map.md](../../../.context/story-map.md#e-list-files-in-file-explorer
 
 ## Story: Keep Folders Open In Files App
 
-Requested (the person, 2026-12-02): "we should only open top level folders by default - and remember open and closed state of folders when changing the filter"; "when you open a folder reveal its immediate children not the whole tree expanded". Seen live on pml-web's main session the same day: All files opened all 515 of its folders, and opening one showed every folder under it open. Browser test: `keep-folders-open-in-files-app.story.ui_e2e_spec.py`; unit: `harness/files_app/app/files/file-bar.spec.ts`.
+Requested (the person, 2026-12-02): "we should only open top level folders by default - and remember open and closed state of folders when changing the filter"; "when you open a folder reveal its immediate children not the whole tree expanded". Seen live on pml-web's main session the same day: All files opened all 515 of its folders, and opening one showed every folder under it open. Browser test: `keep-folders-open-in-files-app.story.ui_e2e_spec.py`; unit: `space/guidance_panel/app/shared/files/file-bar.spec.ts`.
 
-#### Scenario: Open on All files, changed work in orange
+#### Scenario: Open on Session files, changed work in orange
 
 *Given* the branch of ticket checkout-flow changed *space/kanban/ticket.py*
 *When* the Person opens the Files app on checkout-flow
-*Then* All files is the scope shown
+*Then* Session files are shown, those of the chosen practices, stages, fidelities and formats
 *And* *space/kanban*, the top folder holding the changed file, shows in orange
 
 #### Scenario: Show only the top folders, each closed, as the tree shows
@@ -78,6 +78,7 @@ The person's definition (2026-12-05): All files is every file under the session'
 *When* the Files app opens on All files
 *Then* the file bar lists the story test, a file of Stories
 *And* it lists the design canvas, a file of UX, a practice turned off
+  *And* it leaves out *README.md*, a file no fidelity declares, while a practice is selected  
 *And* it lists *README.md*, a file no fidelity declares, while a practice is selected
 
 #### Scenario: List each file once when roots overlap

@@ -6,7 +6,7 @@ Toggling a format chip (diagram, markdown, code, grid) on the chat bar or in the
 
 ## Where a filter change builds the graph today
 
-1. **Format chip, node filter, or file list in the graph view → a fresh read of every listed file.** `ticket.choose_formats` or `session.toggle_guidance` (format) writes `session.json` and raises the guidance version (`GuidanceSelection.changed`). The Files app reads the listing again (`ticket.files_under_workpath` / `ticket.fidelity_files`, which set `is_listed`). `FilesGraph.read` (`harness/files_app/app/files/files-graph.ts`) sees a new read key (the listed paths and the node filter) and calls `session.graph_trees`. `SessionExplorer._read_listed` (`space/session/files/session_explorer.py`) calls `Graph.load_files(root, working, listed)`, which:
+1. **Format chip, node filter, or file list in the graph view → a fresh read of every listed file.** `ticket.choose_formats` or `session.toggle_guidance` (format) writes `session.json` and raises the guidance version (`GuidanceSelection.changed`). The Files app reads the listing again (`ticket.files_under_workpath` / `ticket.fidelity_files`, which set `is_listed`). `FilesGraph.read` (`space/guidance_panel/app/shared/files/files-graph.ts`) sees a new read key (the listed paths and the node filter) and calls `session.graph_trees`. `SessionExplorer._read_listed` (`space/session/files/session_explorer.py`) calls `Graph.load_files(root, working, listed)`, which:
    - narrows the graph's scope to the listed files (`LoadScope.of_paths`, so `over_whole` is false);
    - forgets every node (`GraphPractices.open_chosen`);
    - runs `BuildStep.READ` in a worker, which parses every listed file, links them, and runs every rule;

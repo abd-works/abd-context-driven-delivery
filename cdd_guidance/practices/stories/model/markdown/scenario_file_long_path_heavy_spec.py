@@ -34,7 +34,7 @@ with description("a story test whose whole path is longer than Windows opens pla
         shutil.move(str(self.root / _ADD_BOOKS / _STORY_TEST), str(long_path(self.moved)))
         self.named = self.moved.relative_to(self.root).as_posix()
         graph = Graph()
-        graph.load_working_copy(str(self.root), {"stories": str(self.root)}, force=True)
+        graph.load_files(str(self.root), ["stories"], ["."])
         stories = graph.practices.named("stories").reading.in_graph
         self.scenarios = [node for node in stories.nodes() if node.name == _SCENARIO]
 

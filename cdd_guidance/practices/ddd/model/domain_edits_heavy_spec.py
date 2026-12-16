@@ -14,6 +14,8 @@ from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, DomainOnG
 
 # The bookshop whose Order aggregate holds two roots, Order and Payment, as a document can before the rule is kept.
 _TWO_ROOTS = BOOKSHOP.replace("#### Payment <<Entity>>", "#### Payment <<Aggregate Root>> <<Entity>>")
+# The bookshop whose Book aggregate holds no repository yet: the one its person wrote by hand taken out.
+_BOOK_WITHOUT_REPOSITORY = BOOKSHOP.replace("**BookRepository** «Repository»\n\n------\n+ << aggregation >> books: Collection<Book>\n----\n+ load(bookId: BookId): Book\n\n", "")
 
 
 def made(path: str, tool: str, arguments: tuple[Any, ...], writes: tuple[str, ...] = (), writes_no_more: tuple[str, ...] = (), text: str = BOOKSHOP) -> None:
@@ -93,7 +95,7 @@ with description("the edits of a domain model") as self:
             made("catalogue/shelf", "new_entity_root", ("Shelf", "shelfId: ShelfId", "A place books stand."), ("#### Shelf <<Aggregate Root>> <<Entity>>\n\nA place books stand.\n\n------\n+ shelfId: ShelfId\n",))
 
         with it("should add the repository that keeps the root"):
-            made("catalogue/book", "new_repository", ("BookRepository",), ("#### BookRepository <<Repository>>\n\n------\n+ << aggregation >> books: Collection<Book>\n----\n+ load(bookId: BookId): Book\n",))
+            made("catalogue/book", "new_repository", ("BookRepository",), ("#### BookRepository <<Repository>>\n\n------\n+ << aggregation >> books: Collection<Book>\n----\n+ load(bookId: BookId): Book\n",), text=_BOOK_WITHOUT_REPOSITORY)
 
         with it("should add a factory that creates the root"):
             made("catalogue/book", "new_factory", ("BookFactory",), ("#### BookFactory <<Factory>>\n", "+ create(): Book\n"))
@@ -198,7 +200,7 @@ with description("the edits of a domain model") as self:
             made("ordering/order/order-placed", "remove", (), (), ("emits events:", "consumes events:", "#### OrderPlaced", "## Event Map"))
 
         with it("should have another aggregate react to an event"):
-            made("ordering/order/order-placed", "link", ("consumers", "catalogue/book"), ("consumed by [Basket](#basket), [Book](#book)", "+ reprice(price: Money): void\n\nconsumes events:\n  - OrderPlaced\n"))
+            made("ordering/order/order-placed", "link", ("consumers", "catalogue/book"), ("consumed by [Basket](#basket), [Book](#book)", "+ load(bookId: BookId): Book\n\nconsumes events:\n  - OrderPlaced\n"))
 
         with it("should have an aggregate react to an event no more"):
             made("ordering/order/order-placed", "unlink", ("consumers", "ordering/basket"), (), ("[Basket](#basket)", "consumes events:"))

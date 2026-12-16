@@ -50,20 +50,25 @@ with description("a filter of a practice's explorer tree"):
                 expect(self.found[0].ancestors[-1]).to(equal(self.cart.node_id))
 
 
+def _shop() -> tuple[Graph, object, object]:
+    """A graph of a shop module holding a cart with its total and a till with its charge, each read from a file of its own:
+    the graph, the practice's root and the cart."""
+    graph = Graph()
+    part = graph.practices.named("clean_engineering").reading.in_graph
+    shop = part.add_file("Module", "shop", "shop")
+    cart = part.add_file("OoadClass", "shop/cart.py", "Cart")
+    total = part.add_file("Operation", "shop/cart_total.py", "total")
+    till = part.add_file("OoadClass", "shop/till.py", "Till")
+    charge = part.add_file("Operation", "shop/till_charge.py", "charge")
+    for parent, child in ((part.root, shop), (shop, cart), (cart, total), (shop, till), (till, charge)):
+        graph.edges.link("owns", parent, child)
+    part.root.tree.rebuild()
+    return graph, part.root, cart
+
+
 with description("a filter narrowed to a session's areas"):
     with before.all:
-        self.graph = Graph()
-        part = self.graph.practices.named("clean_engineering").reading.in_graph
-        shop = part.add_file("Module", "shop", "shop")
-        cart = part.add_file("OoadClass", "shop/cart.py", "Cart")
-        total = part.add_file("Operation", "shop/cart_total.py", "total")
-        till = part.add_file("OoadClass", "shop/till.py", "Till")
-        charge = part.add_file("Operation", "shop/till_charge.py", "charge")
-        for parent, child in ((part.root, shop), (shop, cart), (cart, total), (shop, till), (till, charge)):
-            self.graph.edges.link("owns", parent, child)
-        part.root.tree.rebuild()
-        self.root = part.root
-        self.cart = cart
+        self.graph, self.root, self.cart = _shop()
 
     with description("whose area names the cart class"):
         with before.all:
@@ -88,6 +93,22 @@ with description("a filter narrowed to a session's areas"):
 
         with it("should keep every node, as a session holding no area shows the whole graph"):
             expect(self.found).to(equal(["shop", "Cart", "total", "Till", "charge"]))
+
+
+# A guidance panel with Specification off and Implementation on lists the story map and the story tests: a scenario of
+# a scenarios file sits under a story the story map lists, so only the files its nodes are written in leave it out
+# (card f8e72a7139ba part 2).
+with description("a filter naming the files its nodes are written in"):
+    with before.all:
+        self.graph, self.root, _ = _shop()
+
+    with description("that names the cart's file and the charge's"):
+        with before.all:
+            kept = Filter(self.graph, {"written_in": ["shop/cart.py", "shop/till_charge.py"]})
+            self.found = [found.node.name for found in kept.collect([self.root])]
+
+        with it("should keep the cart and the charge, and not the total read under the cart from a file not named"):
+            expect(self.found).to(equal(["Cart", "charge"]))
 
 
 # A chat names a practice as the guidance writes it and a node type as a tool's name does, so graph.return_nodes found

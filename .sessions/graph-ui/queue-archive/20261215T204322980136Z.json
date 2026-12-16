@@ -1,0 +1,162 @@
+{
+  "chat": "f4adb379-ce67-4c20-ada9-c097c4f629b2",
+  "taken_off": "2026-12-15T20:43:22.980136+00:00",
+  "prompts": [
+    {
+      "id": "49667684de69",
+      "text": "Story: Show File Explorer And Content Viewer As Panes, added to the slice by the person on 2026-12-14. It comes after the master app's card (640fa174abff). Move the Files app's page from harness/files_app/app into the master app as two panes, the File Explorer and the Content Viewer, each in its own folder, with no iframe and no second build left behind. The code both they and the KG app use (the source view, filter, tree reading, kind marks and load progress, imported today from harness/graph/app through @graph-app and @source-view) moves to a shared folder of the master app that no UI owns. Neither pane draws stage, practice or format toggles, a Rules toggle or a Send fixes directly switch of its own, since the panel draws them; a control the panel does not have yet goes out in the card that adds it (rules in 0ef25ef78b5f, the sync bar in c2b5b4a2b5ee). The failure band stays, because the brief leaves the errors refactor out, and the Send fixes directly switch stays until the panel shows one. The File Explorer keeps its title, scope toggles, Cross-file toggle, theme, format alignment and node filter. Every way into the Files app opens the master app on these panes, with the old address gone: the chat bar (harness/chat-ui/pane/hooks/chat-bar/fidelity-files-client.ts), the board (space/kanban/app/src/kanban/board/editor-app-client.ts), the app registration (harness/files_app/files_app.py) and the draw.io links. Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane, the three under Show File Explorer And Content Viewer As Panes. Many e2e specs drive the Files app's page (story_tests/files_app_browser.py): update them with the move and list them in the report, without running them. Done when both panes open under the panel in the master app and a file pressed in the File Explorer opens in the Content Viewer, the chat bar and the board open them there, and the three scenarios are walked for real apart from the controls named above.",
+      "steps": [
+        {
+          "text": "Part 1. Move the code the Files app and the KG app share (source view, node filter, tree reading, kind marks, load progress, window sync, look) from knowledge-graph into space/guidance_panel/app/shared, and the files both file panes read (the page's state and its reads) into shared/files, with every import updated. Found: the Files app already draws its list and its open files as two separate views, so each becomes a pane over one shared FilesPage",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Part 1. Draw the File Explorer and the Content Viewer as panes of the master app, each from its own folder, with a file pressed in one opening in the other; every read of session.graph_members names the open file",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Part 1. Run the master app on the sample repository, walk the story's scenarios with a screen of each step, and fix what misses",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] The master app is open with the File Explorer and the Content Viewer as panes under the guidance panel. Do they look and work right beside the Knowledge Graph app? \u2014 answered 2026-12-15: \"calloutsin tthe content viewer arnt orkingw\" \u2192 card [5b465d677b04]",
+          "state": "done",
+          "title": "Do the File Explorer and the Content Viewer work right as panes?"
+        },
+        {
+          "text": "Part 2, after the review. Every way into the Files app (chat bar, board, app registration, draw.io links) opens the master app on these panes; the old page, its build and its address are gone; the e2e specs are updated; the story tests are written",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "The File Explorer and Content Viewer are panels in the master app"
+    },
+    {
+      "id": "5b465d677b04",
+      "text": "[sent back] The person sent back step 4 of card [49667684de69]: \"calloutsin tthe content viewer arnt orkingw\". It asked: The master app is open with the File Explorer and the Content Viewer as panes under the guidance panel. Do they look and work right beside the Knowledge Graph app?",
+      "steps": [
+        {
+          "text": "Reproduced on the sample in the source view, the rendered page and a node's view. A closed callout had its small mark but no label after the line; opening it worked.",
+          "state": "done",
+          "title": "Find why callouts looked broken"
+        },
+        {
+          "text": "Fixed in 5adb8d866. The test's stand-in editor now drops the label as the real editor does: 7 tests failed before the fix, all 94 pass after. Checked on the live page: 12 labels show in the Add Book To Cart scenarios file.",
+          "state": "done",
+          "title": "Show the label again",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[sent back] Stories: Open Linked Sections In Place, and Follow Links And Callouts In A File. Reload the page, open .context/story-map.md in the Content Viewer and choose Source. The Add Book To Cart line ends with the label \u25b8 Add Book To Cart; press the label or the mark beside the line, and its scenarios open under the line; press the mark again, and they close and the label comes back. A callout into a file whose stage or practice is off in the panel does not show, as the scenario Show the callouts the file view's filters select says. Do the callouts work now? \u2014 answered 2026-12-15: \"no i dnot seein kg\" \u2192 card [185c729ad062]",
+          "state": "done",
+          "title": "[human review] Do the callouts work now?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "Act on \"calloutsin tthe content viewer arnt orkingw\": Do the File Explorer and the Content Viewer work right as panes?",
+      "refers_to": {
+        "item": "49667684de69",
+        "step": 4,
+        "question": "The master app is open with the File Explorer and the Content Viewer as panes under the guidance panel. Do they look and work right beside the Knowledge Graph app?",
+        "answer": "calloutsin tthe content viewer arnt orkingw"
+      }
+    },
+    {
+      "id": "0bcd3fe6578c",
+      "text": "The File Explorer takes 11 to 19 s to show its first list on this repository (C:\\dev\\abd-cdd-graph-ui, session graph-ui), and its other two scopes about 27 s or more. Find the root cause of each slow call and fix it there; a longer wait, a retry or a progress sign is not the fix. Measured by Panel on 2026-12-15: session.all_files {} 5 to 14 s; ticket.files_under_workpath {linked: stories-story-map, ddd-bounded-context, ux-ia, clean-engineering-modules, bdd-behavior} 14 to 46 s; ticket.fidelity_files {fidelities and linked: the same five} 6.5 to 13 s; board.show {} 2 to 5 s; session.file {path: harness/files_app/files_app.py, folds: true} 3.2 s. Known so far: SessionFiles.under_root (space/session/files/session_files.py 159-173) resolves the real path of every one of 8,093 files on disk, about 2.4 of 2.9 s in a profile, only to see whether the branch changed it. The ticket calls are in space/kanban/ticket_choices.py 41-53. Code area: space/session/files, space/kanban (Python only) and their specs. harness/graph and the practices' code belong to the chat graph-fixes: when a cause lies there, report it to the lead with the profile and the exact call, and do not change it. Done when each call answers in 1 s or less on this repository, first call and second, with the same answer as before, each fix kept by a fast unit test, and a table of the times before and after in the report.",
+      "steps": [
+        {
+          "text": "Time and profile each slow call before any change, in a process of its own",
+          "state": "done"
+        },
+        {
+          "text": "Make the two ticket file lists answer in 1 s or less: reached once the repository has been read. With graph-ui's code inside one answer, as the server gives it: Session files 0.7 to 1.3 s, the fidelity lists 0.17 s. Left alone, per the brief: the first Session files list after a server start takes about 33 s, the graph's first read of the session's areas (graph-fixes' code). On the live server, which runs main without 1526584f7, Session files still takes 11 to 14 s and All files 2 to 3 s each time, until graph-ui is merged",
+          "state": "done"
+        },
+        {
+          "text": "Make the board and one opened file answer in 1 s or less: reached. Board 0.2 to 0.7 s; a code file opened after the first one 0.07 to 0.55 s, and on the live server that has been up, a code file never opened before takes 1.9 s, then 0.2 s. Left alone, per the brief: the first code file opened after a start takes 23 s, because a refresh of that one file (SessionFile._graph_holds_this_file, graph.refresh) reads the whole working copy ahead (graph_reads._built_reading_ahead), and in that read the TDD overlay walks every test file's calls (tdd/graph_overlay.py _called_by_test_files, code_file.reach_of) for 44 of 54 s profiled. That code is graph-fixes', reported to the lead",
+          "state": "done"
+        },
+        {
+          "text": "Time every call again, check the answers are the same, and report: done. Each call answered the same both times. All files and Session files list the same 8,089 paths as the live server. The only differences are Panel's: is_session_work was renamed is_in_changes, and 139 spec files are now bdd-development alone",
+          "state": "done"
+        },
+        {
+          "text": "Time every call again, check the answers are the same, and report",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "The File Explorer lists this repository's files in about a second",
+      "is_open": true
+    },
+    {
+      "id": "b4780a4ab21d",
+      "text": "Browser check of part 2 of card 49667684de69 (0bc7d972e, 25277a27f): every way into a session's files opens the guidance page. On your own copy of the sample, check: 1) the page's address with &session=main&panes=file-explorer,content-viewer&file=<a file's path> opens session main with both panes on and the file in the Content Viewer, and session and panes leave the address, so a reload keeps what was changed since; 2) &session=gone shows the checkout's own session and the panel says what failed; 3) choosing another session after opening by a link closes the link's file and takes it out of the address; 4) in a .drawio file open in the Content Viewer, a link to a story file opens the guidance page on that file, and saving the diagram leaves its links in the file unchanged. Not here: the chat bar's and the board's files buttons, which need the plugin reloaded and the board rebuilt first. Done when each has worked or failed, with a screenshot, and each failure has the steps that make it happen again.",
+      "is_done": true,
+      "robot": "Browser",
+      "title": "Browser check: opening a session's files by a link"
+    }
+  ]
+}

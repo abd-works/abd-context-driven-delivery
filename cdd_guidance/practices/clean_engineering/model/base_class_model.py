@@ -6,7 +6,7 @@ import json
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterable, Iterator, List, Optional
+from typing import Any, Iterable, Iterator, List, Optional, Sequence
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -33,15 +33,15 @@ from harness.guidance.practice_formats import FormatAdapter
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
 from cdd_guidance.practices.clean_engineering.model.card_calls import CardCalls
-from cdd_guidance.practices.clean_engineering.model.card_headings import CardHeadings
 from cdd_guidance.practices.clean_engineering.model.card_references import CardReferences
+from cdd_guidance.practices.clean_engineering.model.names_in_place import CodeNamesInPlace, NamesInPlace
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
 from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, INVARIANT_EDITS, PART_EDITS, RELATIONSHIP_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.folder_node import FolderNode
-from cdd_guidance.practices.clean_engineering.model.module_card_files import ModuleRemoval, NewModule
+from cdd_guidance.practices.clean_engineering.model.module_card_files import ModuleRemoval
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, PublicSources
 from cdd_guidance.practices.clean_engineering.model.member_overrides import with_overrides
 from cdd_guidance.practices.clean_engineering.model.names_left import ImportsLeft, NamesLeft
@@ -78,8 +78,6 @@ _HANDED_OVER = ("member_read", "member_taken_in", "member_handed_over")
 # The edits a class writes by rendering its card and its declaration through each format's adapter.
 # A class moved to another file, which writes every file it changes as it is made (*ClassMove*).
 _MOVE_TO = "move_to"
-# The edits, besides a rename, that give a card's heading other words.
-_HEADING_EDITS = ("set_stereotypes", "set_bases")
 _CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "edit_description", *_MEMBER_EDITS)
 
 
@@ -94,12 +92,15 @@ class UnreadableSource(ValueError):
 
 class MemberNotOnClass(LookupError):
     """A member edit named, by its path, a property or operation the class does not hold, or its card or declaration
-    does not write; nothing is written."""
+    does not write; nothing is written. held names the path of each member the class holds, when the graph was asked,
+    so a caller who gave a member's name, or a path it no longer holds, sees the path to give (card 9e5b5dbe06a5)."""
 
-    def __init__(self, oclass: "OoadClass", member: str) -> None:
-        super().__init__(f"{oclass.name} holds no property or operation at {member!r}")
+    def __init__(self, oclass: "OoadClass", member: str, held: Sequence[str] = ()) -> None:
+        paths = f"; its properties and operations are at: {', '.join(held)}" if held else ""
+        super().__init__(f"{oclass.name} holds no property or operation at {member!r}{paths}")
         self.oclass = oclass
         self.member = member
+        self.held = list(held)
 
 
 class CardListsNoMembers(ValueError):
@@ -320,7 +321,10 @@ class OoadClass(OoadNode):
         """The class at read_path, as ``PersistentNode.load`` finds it. A path that names none in a model document is
         refused once the graph has read the code that declares the classes the document cards: a class is held at the
         path its code gives it, so the refusal names that path, never the card's own, which an edit would write on the
-        card alone."""
+        card alone. Only the code declaring a class of the path's last part that the document cards is read: a path the
+        document cards no class of, as the old path of a class renamed since, which an edit's write in its other formats
+        looks for first, read every code file of the document's cards, 0.7 s of a class's 5 s rename (card
+        70f94bcaf3b0)."""
         try:
             return super().load(file, read_path, call=call)
         except PersistentNodeNotFound:
@@ -328,7 +332,9 @@ class OoadClass(OoadNode):
             if not graph.reads.opened_by_names or not file.endswith(MODEL_DOCUMENT_ENDING):
                 raise
             reading, document = graph.practices.of(OoadClass.practice_class).reading, call.session.paths.path_named(file)
-            unread = reading.code_of_cards(document.parent.parent, {Name(found.name).kebab for found in reading.names_in_text.of(document)})
+            named = Name(read_path.rsplit("/", 1)[-1]).kebab
+            carded = {Name(found.name).kebab for found in reading.names_in_text.of(document)}
+            unread = reading.code_of_cards(document.parent.parent, {named}) if named in carded else []
             if not unread:
                 raise
             graph.reads.open_files(unread)
@@ -469,8 +475,9 @@ class OoadClass(OoadNode):
     def cards_left_alone(self) -> list[str]:
         """After an edit its card writes, each line that a second card of the class, in the same document or another,
         writes as it was before: `work/.context/job-model.md line 8: + run(): None` for a member edited, renamed or
-        taken off, the card's heading for any other. The graph holds one card of a class and an edit writes that one, so
-        make the edit on the other by hand, or take one of the cards away. A card that writes the member with no
+        taken off, the card's heading for any other. Every card of the class in its module's model documents is one of
+        its places (``Node.all_places``), and an edit writes each of them, so a second card is named only when the
+        graph did not read it as the class's. A card that writes the member with no
         `------` above it lists no members, so no edit writes it, and that line is named too: put a `------` line above
         it. After the class is renamed, each line of another class's card that names it by the old name and that the
         graph links to no class too, such as `desk/.context/desk-model.md line 6: + last: OrderLine`; after a member is,
@@ -508,6 +515,9 @@ class OoadClass(OoadNode):
             other_cards = [*self.references.listed_above_sections(named)[: None if named else 1], *other_cards]
         left = next((place.file for place in self.references.code_places.values()), "") if change.operation == _MOVE_TO and not replaying else ""
         imports_left = ImportsLeft(self.references, change.node_name, left) if left else None
+        # What the code of each file names is kept for one edit alone, its writes put off until after it included: it is
+        # worked out from the other files too.
+        self._graph_node.__dict__.pop("_names_read", None)
         answer = super().persist(change, made, replaying)
         edited = self._edited
         if is_told and isinstance(edited, OoadClass):
@@ -567,8 +577,13 @@ class OoadClass(OoadNode):
             self._cards_of_others = cards.others
             # A domain block's own document is read again by its rename, which goes on with the nodes it then holds.
             self._read_once_written([file for file in cards.files_written if self._is_clean_engineering or file != self.change_file])
-        if Format(format).is_code:
-            self._read_once_written(references.renamed(format, old, new, self.code_references_in(format)))
+        # A code format that neither declares the class nor holds a line an edge says names it has nothing to rename: a
+        # Python class's rename searched the Python files again for TypeScript and JavaScript, 0.1 s of 1.5 s for the
+        # class with the most arrows (card 80a52d31028f).
+        named = self.code_references_in(format) if Format(format).is_code else {}
+        if Format(format).is_code and (format in references.code_places or named):
+            self._read_once_written(references.renamed(format, old, new, named))
+            self._lines_written_kept(references.lines_written)
 
     @property
     def _is_clean_engineering(self) -> bool:
@@ -580,29 +595,50 @@ class OoadClass(OoadNode):
         written it in turn (``written_everywhere``)."""
         self._renamed_files = [*self.__dict__.get("_renamed_files", []), *files]
 
+    def _lines_written_kept(self, written: dict[str, dict[int, tuple[str, str]]]) -> None:
+        """Keep each line of code a rename of the class wrote, as it was and as it is, for the graph to hold the new name
+        in place once every format chosen has written it (``written_everywhere``)."""
+        kept = self.__dict__.setdefault("_renamed_lines", {})
+        for file, lines in written.items():
+            held = kept.setdefault(file, {})
+            for at, (was, now) in lines.items():
+                held[at] = (held.get(at, (was, now))[0], now)
+
     def took_over_from(self, edited: PersistentNode) -> None:
-        """Take the code files a rename wrote too, for the graph to read again once every format has written it: those
-        of the node the edit was made on, once a read of its file changed by hand replaced the one in hand."""
+        """Take the code files a rename wrote too, and the lines it wrote there, for the graph to take once every format
+        has written it: those of the node the edit was made on, once a read of its file changed by hand replaced the one
+        in hand."""
         super().took_over_from(edited)
         made_on = edited._made_on if edited._made_on is not None else edited
         self._renamed_files = [*made_on.__dict__.get("_renamed_files", [])]
+        self._renamed_lines = dict(made_on.__dict__.get("_renamed_lines", {}))
 
     def renamed_files_taken(self) -> list[str]:
         return self.__dict__.pop("_renamed_files", [])
 
     def written_everywhere(self, change: NodeChange) -> None:
-        """Finish a rename of the class, or of one of its members, by having the graph read again each code file the
-        rename wrote, so what a class, a member or a
-        parameter written there says of the class, such as the base of a class that extends it, is what its code says.
-        Read before the class's own card is written, the code and the card would be two classes."""
+        """Finish a rename of the class, or of one of its members, so what a class, a member or a parameter written in
+        each code file the rename wrote says of the class, such as the base of a class that extends it, is what its code
+        says. A class of Clean Engineering's own graph renamed takes its new name in place on each node a line written is
+        in (*CodeNamesInPlace*), as the other cards naming it did when they were written (*CardReferences*), so the rename
+        answers without reading those files again, which took 1.1 to 1.6 s of a 1 s budget (card 70f94bcaf3b0); any other
+        rename has the graph read them again. Read before the class's own card is written, the code and the card would
+        be two classes."""
         super().written_everywhere(change)
         if self.__dict__.get("_overrides_left"):
             # The files are read once each override has the new name too (``overrides_renamed``).
             return
-        if files := self.renamed_files_taken():
+        lines = self.__dict__.pop("_renamed_lines", {})
+        if change.operation == "rename" and self._is_clean_engineering:
+            self.renamed_files_taken()
+            CodeNamesInPlace(self.references, NamesInPlace(change.node_name, change.arguments["name"]), lines).taken(self._graph_node)
+        elif files := self.renamed_files_taken():
             # Its card is read with them: a member the card alone lists would else be left on the class by its old name.
             card = self._graph_node.places.get("markdown")
-            self._read_from_files_again([*files, *([card.file] if card is not None else [])])
+            self._read_from_files_again(list(dict.fromkeys([*files, *([card.file] if card is not None else [])])))
+        # What each file's code names was read for this edit alone: held on the class's node after it, the syntax of
+        # every file it read, a hundred thousand objects, stayed until the class's next edit (card 80a52d31028f).
+        self._graph_node.__dict__.pop("_names_read", None)
 
     @property
     def _writes_cards(self) -> bool:
@@ -610,9 +646,16 @@ class OoadClass(OoadNode):
         return self.lines_format == "markdown" or not self.formats_active or "markdown" in self.formats_active
 
     @property
+    def _names_read(self) -> dict:
+        """What each file's code names as this edit has read it, kept on the class's node, which every format's model of
+        the class stands on: a rename reads each file that names the class once to check it can be made, from its card's
+        model, and again to write it, from its code's (*ClassReferences*)."""
+        return self._graph_node.__dict__.setdefault("_names_read", {})
+
+    @property
     def references(self) -> ClassReferences:
         """The places in other code that name this class or its members (*ClassReferences*)."""
-        return ClassReferences(self._graph_node, self._source_root, self.persisted_on)
+        return ClassReferences(self._graph_node, self._source_root, self.persisted_on, self._names_read)
 
     @mcp
     @agent_tool
@@ -820,7 +863,7 @@ class OoadClass(OoadNode):
     def linked_by_name(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """arguments of an edit of a dependency, each class it names by a path or a link named as the arrow names it;
         arguments as given for links of another relation, or written another way, which their paths name."""
-        links = self.editable_links[arguments["relation"]]
+        links = self.link_fields[arguments["relation"]]
         if not self._links_read_from_file(arguments):
             return arguments
         return {name: links.by_name(self, value) if name in ("target", "old", "new") else value for name, value in arguments.items()}
@@ -829,7 +872,7 @@ class OoadClass(OoadNode):
         """Whether the links of the relation an edit names are the arrows to the classes this class acts on
         (*DependencyLinks*), which the graph takes by reading the class's files again; links written another way are
         taken as every node's are (``PersistentNode.span_taken``)."""
-        return isinstance(self.editable_links.get(arguments["relation"]), DependencyLinks)
+        return isinstance(self.link_fields.get(arguments["relation"]), DependencyLinks)
 
     def _member_rendered(self, operation: str, **arguments: str) -> OoadClass:
         """Make operation, an edit of a member this class holds, in each format (``PersistentNode.rendered``), each
@@ -861,23 +904,7 @@ class OoadClass(OoadNode):
             return self.member_edits.handed_over(format, place, arguments, logged)
         if operation in _MEMBER_EDITS and Format(format).is_code:
             return self.member_edits.written_in_code(format, place, operation, arguments, logged)
-        if operation in _HEADING_EDITS and format == "markdown" and self.references.card is not None:
-            return self._heading_written(place, operation, arguments, logged)
         return super()._span_rendered(format, place, operation, arguments, logged)
-
-    def _heading_written(self, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool) -> bool:
-        """Write operation, which gives the heading of the card at place, or of its own when place is none, other words,
-        with each link of any document to the heading, which the graph reads again once every format has written the
-        edit."""
-        references = self.references
-        card = place or references.card
-        document = references.file_at(card.file)
-        was = references.document_lines(document)[card.line - 1]
-        if not super()._span_rendered("markdown", place, operation, arguments, logged):
-            return False
-        files = CardHeadings(references).led_to_again(document, card.line, was)
-        self._read_once_written(files)
-        return True
 
     def _bases_written_in_code(self, format: str, place: Location | None, arguments: dict[str, Any], logged: bool) -> bool:
         """Write the bases on the class's declaration in format's code, then import each base the code does not have
@@ -911,16 +938,20 @@ class OoadClass(OoadNode):
 
     def _member_at(self, path: str) -> Any:
         """The graph's node of the property or operation of this class at path; refused when it holds none there
-        (*MemberNotOnClass*)."""
+        (*MemberNotOnClass*), naming the path of each member it holds."""
         found = self._member_held(path)
         if found is None:
-            raise MemberNotOnClass(self, path)
+            raise MemberNotOnClass(self, path, [each.path for each in self._members_held()])
         return found
 
     def _member_held(self, path: str) -> Any:
         """The graph's node of the property or operation of this class at path; none when it holds none there."""
+        return next((each for each in self._members_held() if each.path == path), None)
+
+    def _members_held(self) -> list[Any]:
+        """The graph's node of each property and operation of this class."""
         node = self._graph_node
-        return next((edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation") and edge.child.path == path), None)
+        return [edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation")]
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a class: each edit its card and its declaration write is rendered through each
@@ -981,7 +1012,8 @@ class OoadClass(OoadNode):
         name alone (``names_written``). A member is found by the
         local name the graph gives it, so one its format spells otherwise, `lastEntry` for `last_entry`, is still
         written. A rename whose old and new names read both lacks is held by a card, which lists no private member and so
-        has nothing of it to write (``span_is_card``), and by no code, which should declare the member. Code that names
+        has nothing of it to write (``span_is_card``); code that writes neither is not held, but has nothing of it to write
+        either, and is left as it is (*MemberEdits*). Code that names
         no concept has none to edit, as most code whose card gathers its members has not: only the first concepts of a
         class, which name the concept of every member (``new_concept`` with rest), are written there, and only when the
         code declares a member they name and another (``ClassParts.takes_first_concepts``): code that sets the
@@ -1220,7 +1252,7 @@ class OoadClass(OoadNode):
         """Have the graph read files, just written, again, and this class stand on the node it then holds."""
         node = self._graph_node
         node_id, graph = node.node_id, self.persisted_on
-        graph.reads.refresh([str(self._source_root / file) for file in files], apart=False, checks=False)
+        graph.reads.refresh([str(self._source_root / file) for file in files], checks=False)
         held = graph.node(node_id)
         if held is not None and held is not self:
             self.standing_on(held)
@@ -1380,7 +1412,6 @@ class OoadClass(OoadNode):
     # each fact the naming convention does not give is edited by, or why no tool edits it.
     schema_types = ("class",)
     part_types = ("operation", "property", "parameter", "relationship", "concept", "invariant")
-    editable_links = {"dependsOn": DependencyLinks()}
     tool_details = {
         "link": "It is an arrow to a class this one acts on as it runs, `---<<runs>>--> Git` on its card: the link's words are what the arrow says, `[runs](#space/repo/git)`, and a path alone says `uses`.",
     }
@@ -1397,6 +1428,14 @@ class OoadClass(OoadNode):
     }
     facts_not_edited = {
         "demonstratedThrough": "derived: read from the story tests and specs that link the class",
+        "namedBy": "derived: read from the steps whose links name the class, each made by step.link",
+        # Each link below is worked out from a name the class's declaration writes, which set_bases, new_relationship
+        # and edit_member edit: a removal of the class named takes the link with it, and a read leads it there again
+        # only when a class of that name is held again.
+        "baseClass": "derived: read from the base its declaration names",
+        "relationships": "derived: read from each member whose stereotype names a relationship, `<< composition >> lines: CartLine[]`",
+        "relationship.target": "derived: read from the class its member's type names",
+        "operation.returnType": "derived: read from the class its return type names",
         "operation.body": "a body is written by hand, by design (node-tools-first)",
         "operation.invokes": "derived: read from the calls its body makes",
         "operation.invokedBy": "derived: read from the calls other bodies make",
@@ -1775,7 +1814,7 @@ class Module(FolderNode):
 
     _semantic_type_name = "Module"
     # What each edit its card renders writes of the module, besides the facts a field edit names.
-    _CARD_FACTS = {"edit_description": "description", "set_dependencies": "dependencies"}
+    _CARD_FACTS = {"edit_description": "description", "set_dependencies": "dependencies", "set_stereotypes": "stereotypes"}
     # The facts of its card a field edit writes: the lines that open it, its seam in words or as the list of its terms,
     # and what callers must and must not do.
     editable_fields = {"language": str, "seam": str, "seam_terms": list, "constraint": str}
@@ -1802,6 +1841,22 @@ class Module(FolderNode):
         folder = file.removesuffix(f"/.context/{CARD_NAME}")
         return None if folder == file else folder
 
+    @classmethod
+    def not_found_because(cls, file: str, read_path: str, in_graph: Any) -> str:
+        """Why a model document, file, holds no Module at read_path: a module's section in it is prose, and the graph
+        reads a Module from its module card alone, so name that card, or, for a path no folder with a card is at, the
+        card of the module whose code the path is in (card 171c6d1d8bae). Empty for any other file."""
+        if not file.endswith(MODEL_DOCUMENT_ENDING):
+            return ""
+        path = "/".join(Name(part).kebab for part in read_path.strip("/").split("/"))
+        cards = {node.path: node.places["markdown"].file for node in in_graph.nodes() if cls.loads_type(node.type) and "markdown" in node.places}
+        prose = "a module's section in a model document is prose, not the Module"
+        if path in cards:
+            return f"{prose}: the graph reads the Module {path} from its module card alone, {cards[path]}, so name it by that card"
+        nowhere = f"{prose}, and no folder at {read_path} has a module card, so no module is there"
+        holding = max((module for module in cards if path.startswith(f"{module}/")), key=len, default=None)
+        return nowhere if holding is None else f"{nowhere}; its code is the module {holding}'s, whose card is {cards[holding]}: write it there"
+
     @mcp
     @agent_tool
     @persisted
@@ -1822,16 +1877,11 @@ class Module(FolderNode):
     @mcp
     @agent_tool
     @persisted
-    def new_module(self, name: str, description: str = "") -> Module:
-        """Add a module called name, the name of its folder, inside this module's folder, and answer it: its card
-        (`.context/module-context.md`) is written with description as its purpose, in a folder made for it or one
-        already there, and no other file is. Refused before any line is written: a folder that has a card, a name that is
-        no folder's, one in another casing than a folder there, and one no read of the project enters, such as `build`
-        (*ModuleNotAddable*). Give its seam and its dependencies next, with `module.edit_field` and
-        `module.set_dependencies`."""
-        added = NewModule(self.persisted_on, self._source_root_read, self._folder, name, description).checked()
-        added.made()
-        return self._standing_in(added.folder)
+    def set_stereotypes(self, stereotypes: list[str]) -> Module:
+        """Give this module stereotypes, in place of the ones its card names: each a `<<Mark>>` after the name its
+        card's `#` heading names, such as `# src/shop <<Bounded Context>>`, every other line of the card as it was; none
+        takes them all off. Answer it (``PersistentNode.rendered``)."""
+        return self.rendered("set_stereotypes", stereotypes=[each.strip() for each in stereotypes if each.strip()])
 
     @mcp
     @agent_tool
@@ -1919,13 +1969,16 @@ class Module(FolderNode):
     # The kind of class this module holds; a format's module names its own.
     class_type: type = OoadClass
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
-    fact_tools = {"dependsOn": "set_dependencies", "purpose": "edit_description", "description": "edit_description", "name": "rename"}
-    facts_not_edited = {"usedBy": "derived: read from the modules that depend on it"}
+    fact_tools = {"dependsOn": "set_dependencies", "stereotypes": "set_stereotypes", "purpose": "edit_description", "description": "edit_description", "name": "rename"}
+    # Its arrows to other modules are worked out from the folders its files import; the dependencies its card lists,
+    # which set_dependencies writes, keep a module another card names from being removed (*ModuleNotRemovable*).
+    facts_not_edited = {"usedBy": "derived: read from the modules that depend on it", "dependsOn": "derived: read from the folders its files import"}
     graph_facts = (
         "has_module_context",
         "card_purpose",
         "card_seam_terms",
         "card_dependencies",
+        "stereotypes",
         "has_bounded_context",
         "modules_heading",
         "names_seam",
@@ -1956,6 +2009,8 @@ class Module(FolderNode):
         self.constraint = ""
         self.seam_terms: List[str] = []
         self.dependencies: List[str] = []
+        # The marks its card's heading gives it after its name, such as `<<Bounded Context>>`.
+        self.stereotypes: List[str] = []
         self._start_source()
         self._modules = ModelChildren(self, "participants")
         self._classes = ModelChildren(self, "participants")
@@ -1996,6 +2051,7 @@ class Module(FolderNode):
             "seam_terms": list(self.seam_terms),
             "dependencies": list(self.dependencies),
             "constraint": self.constraint,
+            "stereotypes": list(self.stereotypes),
             "place": self.node_place.record() if self.node_place is not None else None,
             **({"path": self.node_path} if self.node_path else {}),
             "modules": [module.as_record() for module in self.modules],
@@ -2032,6 +2088,7 @@ class Module(FolderNode):
         self.constraint = source.constraint
         self.seam_terms = list(source.seam_terms)
         self.dependencies = list(source.dependencies)
+        self.stereotypes = list(source.stereotypes)
         self.preamble = source.preamble
 
     def take_words_from(self, earlier: "Module") -> None:

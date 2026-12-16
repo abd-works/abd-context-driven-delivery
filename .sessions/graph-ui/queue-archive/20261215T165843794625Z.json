@@ -1,0 +1,74 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:58:43.794625+00:00",
+  "prompts": [
+    {
+      "id": "a82199ee94a0",
+      "text": "Fix what the review of card 640fa174abff found. Goal: a page always shows the session the person chose in it, and keeps its graph filter. 1) Two pages swap sessions: Sessions.open (space/session/sessions.py 244-255) keeps the opened session under an empty chat for the whole checkout (space/session/open_sessions.py 78-104), so with page A on main and page B opening a ticket that has no worktree, page A's next calls answer with B's session while A still names its own, and A jumps to it on focus. Each page must name its own session in its calls, or keep its choice under an id of its own; choose after reading how calls find their session, and ask the lead before changing anything under harness/graph, which graph-fixes owns. 2) useReread (space/guidance_panel/app/knowledge-graph/explorer/graph-load.ts 63, 90-98, at 3b9261e2d) keeps the first render's GraphLoad, whose filter is empty, so coming back to the window clears the filter: reload with the filter as it is now. Not on this card: the late answer that puts an old choice back, and the documents that describe what is gone; the person put small fixes on the board's graph-ui-fixes ticket on 2026-12-15. The reviewer's check that shows 1 is repro.py in C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\768526754148\\scratchpad; read it, it runs on a copy of 3b9261e2d. Done when both have a test that failed before its fix and passes after, and two pages open on main and on a ticket without a worktree each keep their own session, graph and filter after the person moves between them, walked for real.",
+      "steps": [
+        {
+          "text": "Show both faults with a failing test each, in the specs beside the code and the story test of Show KG App As Pane where a scenario covers it",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Each page works on the session chosen in it",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Coming back to the window reloads the graph with the filter as it is now",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Do two open pages each keep their own session? Open main in one page and a ticket with no folder of its own in another, go back and forth, and set a filter in the graph before you leave it: each page should keep its session, its graph and its filter.",
+          "state": "pending"
+        }
+      ],
+      "robot": "Panel",
+      "title": "Each open page keeps its own session, and the graph filter survives coming back"
+    }
+  ]
+}

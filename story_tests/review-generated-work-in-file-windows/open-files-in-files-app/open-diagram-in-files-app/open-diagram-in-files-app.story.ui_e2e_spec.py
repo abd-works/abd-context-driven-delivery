@@ -18,7 +18,6 @@ from files_app_browser import (
     DIAGRAM_CELL,
     DIAGRAM_PAGE,
     DRAWIO_LOADS_MILLISECONDS,
-    STORY_MAP_FIDELITIES,
     FilesStack,
     drawio_editor,
     listed,
@@ -34,7 +33,7 @@ with description("Story: Open Diagram In Files App") as self:
 
     with context("Scenario: Open a diagram beside the file list, Example: another project"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, STORY_MAP_FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             listed(self.page, DIAGRAM).click()
             self.editor = drawio_editor(self.page)
             self.editor.locator(".gePageTab.geActivePage").wait_for(timeout=DRAWIO_LOADS_MILLISECONDS)

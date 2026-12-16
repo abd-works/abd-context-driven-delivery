@@ -6,10 +6,10 @@ Open http://127.0.0.1:8791/ for every .drawio file under root, or
 http://127.0.0.1:8791/edit?f=<path> for one file (relative to root, or absolute).
 
 A cell's link to a file, written beside the diagram as the story map writes it (``../story_tests/a_story.test.md`` or
-``story-map.md#e-register``), means nothing to the browser inside the viewer, so the viewer sends it to the Files
-server, which opens the file in the Files app at the heading its anchor names. The editor link may name that server
-(``opener``), the diagram's project, the chat that opened it and the ticket whose files the Files app lists; without
-them the viewer uses the Files port in harness/files_app/app/ports.json and its own root.
+``story-map.md#e-register``), means nothing to the browser inside the viewer, so the viewer sends it to the guidance
+page's server, which opens the file in the page at the heading its anchor names. The editor link may name that server
+(``opener``), the diagram's project, the chat that opened it and the ticket whose session the page opens; without
+them the viewer uses the page's port in space/guidance_panel/app/ports.json and its own root.
 """
 
 import html
@@ -52,29 +52,31 @@ window.addEventListener('message', async event => {{
 </script></body></html>"""
 
 
-# The Files server's route a diagram's link to a file is sent to (DRAWIO_LINK in harness/files_app/app/files/files-paths.ts).
+# The guidance page's route a diagram's link to a file is sent to (DRAWIO_LINK in space/guidance_panel/app/shared/files/files-paths.ts).
 LINK_ROUTE = "/api/drawio/link"
 # A link= attribute of a draw.io cell, its value as the XML file writes it.
 LINK_ATTRIBUTE = re.compile(r'(\blink=")([^"]*)(")')
 # A link that already names where it goes: a scheme such as https: or data:, or a place in the diagram itself.
 WHOLE_LINK = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*:|#)")
-# Where the Files app's ports are kept, from this file: tools/drawio_viewer/ -> harness/files_app/app/ports.json.
-FILES_PORTS = Path(__file__).resolve().parents[2] / "harness" / "files_app" / "app" / "ports.json"
-FILES_PORT = 8783
+# The names the guidance page answers to on this machine, each of which a link the viewer sent can carry.
+PAGE_HOSTS = ("127.0.0.1", "localhost")
+# Where the guidance page's ports are kept, from this file: tools/drawio_viewer/ -> space/guidance_panel/app/ports.json.
+PAGE_PORTS = Path(__file__).resolve().parents[2] / "space" / "guidance_panel" / "app" / "ports.json"
+PAGE_PORT = 5173
 
 
-def files_origin() -> str:
-    """The Files server's address on this machine, from the Files app's ports, else its usual port."""
+def page_origin() -> str:
+    """The guidance page's address on this machine, from its ports, else its usual port."""
     try:
-        port = json.loads(FILES_PORTS.read_text(encoding="utf-8"))["files"][0]
+        port = json.loads(PAGE_PORTS.read_text(encoding="utf-8"))["app"][0]
     except (OSError, ValueError, KeyError, IndexError):
-        port = FILES_PORT
+        port = PAGE_PORT
     return f"http://127.0.0.1:{port}"
 
 
 class DiagramOpening(NamedTuple):
-    """How the viewer was asked to open a diagram: the Files server its links to files go through, the project whose
-    file it is, the chat that opened it, which a broken link is told to, and the ticket whose files the Files app lists."""
+    """How the viewer was asked to open a diagram: the guidance page its links to files go through, the project whose
+    file it is, the chat that opened it, which a broken link is told to, and the ticket whose session the page opens."""
 
     opener: str
     project: str
@@ -83,15 +85,15 @@ class DiagramOpening(NamedTuple):
 
 
 class DiagramLinks:
-    """The links to files a diagram's cells carry, sent through the Files server while the diagram is open in the
-    viewer, so a press on one opens its file in the Files app (``links_written_back`` restores them on save)."""
+    """The links to files a diagram's cells carry, sent through the guidance page while the diagram is open in the
+    viewer, so a press on one opens its file there (``links_written_back`` restores them on save)."""
 
     def __init__(self, diagram: str, opening: DiagramOpening) -> None:
         self._diagram = diagram
         self._opening = opening
 
-    def sent_through_files(self, xml: str) -> str:
-        """xml with each cell link to a file beside the diagram sent to the Files server; every other link as it is."""
+    def sent_through_page(self, xml: str) -> str:
+        """xml with each cell link to a file beside the diagram sent to the guidance page; every other link as it is."""
         return LINK_ATTRIBUTE.sub(self._sent, xml)
 
     def _sent(self, match: re.Match) -> str:
@@ -105,14 +107,14 @@ class DiagramLinks:
 
 
 def links_written_back(xml: str) -> str:
-    """xml with each link the viewer sent to a Files server written back as the link the diagram held, so the file
+    """xml with each link the viewer sent to the guidance page written back as the link the diagram held, so the file
     never holds the viewer's addresses."""
     return LINK_ATTRIBUTE.sub(_restored, xml)
 
 
 def _restored(match: re.Match) -> str:
     url = urllib.parse.urlparse(html.unescape(match.group(2)))
-    if url.path != LINK_ROUTE or url.hostname != "127.0.0.1":
+    if url.path != LINK_ROUTE or url.hostname not in PAGE_HOSTS:
         return match.group(0)
     link = urllib.parse.parse_qs(url.query).get("link", [""])[0]
     return f"{match.group(1)}{html.escape(link)}{match.group(3)}" if link else match.group(0)
@@ -192,7 +194,7 @@ class DrawioViewerHandler(BaseHTTPRequestHandler):
             xml = path.read_text(encoding="utf-8") if path.exists() else ""
         except (ValueError, OSError) as error:
             return self.reply(404, str(error), "text/plain")
-        xml = self._links_of(path, query).sent_through_files(xml)
+        xml = self._links_of(path, query).sent_through_page(xml)
         self.reply(200, EDITOR_PAGE.format(
             title=html.escape(path.name), embed=EMBED_URL,
             file=json.dumps(self.files.label(path)).replace("</", "<\\/"),
@@ -204,7 +206,7 @@ class DrawioViewerHandler(BaseHTTPRequestHandler):
         """The links of the diagram at path, sent to the Files server the editor link names, for its project, chat and
         ticket; the Files app's usual server and the viewer's root when the link names none."""
         named = {key: values[0] for key, values in query.items() if values}
-        opening = DiagramOpening(named.get("opener") or files_origin(), named.get("project") or str(self.files.root), named.get("chat", ""), named.get("ticket", ""))
+        opening = DiagramOpening(named.get("opener") or page_origin(), named.get("project") or str(self.files.root), named.get("chat", ""), named.get("ticket", ""))
         return DiagramLinks(str(path), opening)
 
 

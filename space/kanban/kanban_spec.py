@@ -29,6 +29,7 @@ from space.session.session_log import ParsedLog  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
 from harness.guidance.guidance import FidelityGuidance  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
+from harness.process.answer_reads import ANSWER_READS  # noqa: E402
 from space.kanban.backlog_item import BacklogItem, BacklogNestingError  # noqa: E402
 from space.kanban.board import Board, Card, ColumnNotFoundError, Help, RequiredFidelity  # noqa: E402
 from space.kanban.story_test import refusal_of  # noqa: E402
@@ -149,13 +150,14 @@ with description("a board") as self:
         with it("should find a session's instance of a practice through that view, by its class"):
             from space.session import Sessions
 
-            stories = Sessions(self.project).current().practices["stories"].guidance
+            # Its own practices, which read no graph: the session's instance is the same one its graph holds.
+            stories = Sessions(self.project).current().own_practices["stories"].guidance
             expect(self.board.catalogued_practices.of(type(stories)).practice).to(be(self.board.practices[0]))
 
         with it("should hold practices of its own, not the ones a session works with"):
             from space.session import Sessions
 
-            expect(Sessions(self.project).current().practices["stories"].guidance).not_to(be(self.board.practices[0]))
+            expect(Sessions(self.project).current().own_practices["stories"].guidance).not_to(be(self.board.practices[0]))
 
     # (S) Person --> Open Board
     with context("of a project named by a folder inside its checkout"):
@@ -284,7 +286,8 @@ with description("a board") as self:
         with before.each:
             stories = Stories()
             board = Board(Sessions.of_project(SessionsFolder().project), BoardPractices(CatalogPractice.of_practices([stories])))
-            required = RequiredFidelity(board.stage("Discovery"), FidelityGuidance("unpublished", "discovery"))
+            unpublished = FidelityGuidance("unpublished", "discovery")
+            required = RequiredFidelity(board.stage("Discovery"), unpublished, unpublished.session_output)
             self.help = Help(stories, board.catalogued_practices.of(Stories), required)
 
         with it("should link to its practice's page on the forge"):
@@ -322,21 +325,6 @@ with description("a board") as self:
             with it("should keep what else the board's file holds"):
                 saved = json.loads((self.sessions.root / "_board.json").read_text(encoding="utf-8"))
                 expect(saved).to(equal({"pinned": ["pet-visits"], "wip_limits": {"Discovery": 5}}))
-
-        # A report's Fix goes into the chat's prompt for a person to edit, unless the repository sends fixes directly.
-        with it("should put fixes in the chat's prompt until a person sends them directly"):
-            expect(self.board.sends_fixes_directly).to(be_false)
-
-        with context("that a person sets fixes to be sent directly"):
-            with before.each:
-                self.board.set_sends_fixes_directly(True)
-
-            with it("should send fixes directly"):
-                expect(self.board.sends_fixes_directly).to(be_true)
-
-            with it("should keep it for the repository beside what else the board's file holds"):
-                saved = json.loads((self.sessions.root / "_board.json").read_text(encoding="utf-8"))
-                expect(saved).to(equal({"pinned": ["pet-visits"], "sends_fixes_directly": True}))
 
 with description("a backlog item") as self:
     with after.each:
@@ -705,6 +693,13 @@ with description("a ticket") as self:
         with it("should show its stage selected in its session's guidance selection"):
             expect([stage.title for stage in self.ticket.session.guidance.stages if stage.is_selected]).to(equal([self.ticket.column.name]))
 
+        # Card 0bcd3fe6578c: the board read for the stage began an answer of its own, so a list of a session's files,
+        # which asks the selection about each file, read the whole board again for each, minutes in all.
+        with it("should read its stage within the answer being given, so it is read once for that answer"):
+            answer = ANSWER_READS.current
+            self.ticket.session.guidance.covered_stages
+            expect(ANSWER_READS.current).to(equal(answer))
+
         with it("should command an action that takes no formats naming none"):
             expect(self.ticket.next_fidelity.commands["validate"]).to(equal("/actions-validate stories-story-map session=.sessions/pet-visits/session.json"))
 
@@ -915,8 +910,9 @@ with description("a ticket") as self:
     with context("with every practice but Stories turned off"):
         with before.each:
             self.ticket = ticket_with(every_action("stories", "Stories", "story_map"))
-            self.ticket.session.practice("ddd").enable(False)
-            self.ticket.session.practice("ux").enable(False)
+            # Turned off through the session's own practices, which opens no graph: the state is the session's record.
+            self.ticket.session.own_practices["ddd"].enable(False)
+            self.ticket.session.own_practices["ux"].enable(False)
 
         with it("should be done with the one practice it works on"):
             expect(self.ticket.is_done).to(be_true)

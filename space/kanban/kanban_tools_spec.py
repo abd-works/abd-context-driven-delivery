@@ -37,6 +37,7 @@ from harness.graph.edge import Edge  # noqa: E402
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph, SavedNode  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
 from space.kanban.ticket import FidelityProgress, NoReportToAcceptInError, Ticket  # noqa: E402
+from space.session.session_graph import SessionGraph  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
 from space.session.session import MainStaysOpenError  # noqa: E402
 from space.session.practices.practice_session_output import LastFormatLeftOut  # noqa: E402
@@ -531,6 +532,12 @@ with description("the board tools") as self:
                 )
                 expect([rule["rule"]["slug"] for rule in accepted["rules"]]).to(equal(["verb-noun-format", "do-not-invent-requirements"]))
 
+            with it("should reopen an accepted finding of the judgment"):
+                finding = dict(ticket="pet-visits", fidelity="stories-story-map", rule="story-name-captures-system-mechanic", message="`Do Stuff` does not say what it does.", location="docs/map.md", line=3)
+                self.project.call("fidelity-progress.accept_violation", **finding)
+                reopened = self.project.call("fidelity-progress.reopen_violation", **finding)
+                expect([rule["rule"]["slug"] for rule in reopened["rules"]]).to(equal(["verb-noun-format", "do-not-invent-requirements", "story-name-captures-system-mechanic"]))
+
             with it("should refuse to accept a hit of the saved graph, which the report no longer shows"):
                 accepting = lambda: self.project.call(
                     "fidelity-progress.accept_violation", ticket="pet-visits", fidelity="stories-story-map",
@@ -894,7 +901,7 @@ with description("the board tools") as self:
             # (S) Person --> View Fidelity Files
             with it("should list the files a pattern finds there"):
                 files = self.project.call("fidelity-progress.files", ticket="pet-visits", fidelity="bdd-behavior")["python"]
-                expect(files).to(equal([{"path": (self.outside / "src" / "visits_spec.py").as_posix(), "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "python", "fidelities": [], "is_listed": True, "is_session_work": False, "hidden_by_formats": []}]))
+                expect(files).to(equal([{"path": (self.outside / "src" / "visits_spec.py").as_posix(), "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "python", "fidelities": [], "is_listed": True, "is_in_changes": False, "hidden_by_formats": []}]))
 
             # (S) Person --> View Fidelity Files, a path that names its module
             with it("should list the files a named part of the path finds there, in folders at any depth"):
@@ -902,7 +909,7 @@ with description("the board tools") as self:
                 model.parent.mkdir(parents=True)
                 model.write_text("# Visits\n", encoding="utf-8")
                 files = self.project.call("fidelity-progress.files", ticket="pet-visits", fidelity="clean-engineering-model")["markdown"]
-                expect(files).to(equal([{"path": model.as_posix(), "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "markdown", "fidelities": [], "is_listed": True, "is_session_work": False, "hidden_by_formats": []}]))
+                expect(files).to(equal([{"path": model.as_posix(), "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "markdown", "fidelities": [], "is_listed": True, "is_in_changes": False, "hidden_by_formats": []}]))
 
         with context("with a fidelity's markdown generated"):
             with before.all:
@@ -922,7 +929,7 @@ with description("the board tools") as self:
 
             with it("should list the file with whether it exists"):
                 files = self.project.call("fidelity-progress.files", ticket="pet-visits", fidelity="stories-story-map")["markdown"]
-                expect(files).to(equal([{"path": "docs/.context/story-map.md", "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "markdown", "fidelities": [], "is_listed": True, "is_session_work": False, "hidden_by_formats": []}]))
+                expect(files).to(equal([{"path": "docs/.context/story-map.md", "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "markdown", "fidelities": [], "is_listed": True, "is_in_changes": False, "hidden_by_formats": []}]))
 
             # (S) Person --> View Fidelity Files: the page opens tabs in the order Python sends the formats.
             with it("should send the formats in the order files are shown, markdown before code, and the diagram last"):
@@ -1059,8 +1066,8 @@ with description("the board tools") as self:
                 expect(self.files_under_workpath["notes/plain.txt"]["is_listed"]).to(equal(False))
 
             # A folder that is no git repository has no branch to change a file, so its own work is what a fidelity holds.
-            with it("should say a file a fidelity holds is the session's own work in a folder that is no repository"):
-                expect([self.files_under_workpath[".context/sign-up-sketch.md"]["is_session_work"], self.files_under_workpath["notes/plain.txt"]["is_session_work"]]).to(equal([True, False]))
+            with it("should say a file a fidelity holds is in Changes in a folder that is no repository"):
+                expect([self.files_under_workpath[".context/sign-up-sketch.md"]["is_in_changes"], self.files_under_workpath["notes/plain.txt"]["is_in_changes"]]).to(equal([True, False]))
 
             # Reported 2026-11-18 (Nov 18 demo): the Files app opened without the sketch just written, as no fidelity
             # declares it, so a practice selected hid it.
@@ -1376,8 +1383,8 @@ with description("the board tools") as self:
             with before.all:
                 self.ticket = ticket_of(sign_up_board(*STORY_MAP_VIOLATED, then=lambda project: project.report("sign-up", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)), "sign-up")
 
-            with it("should count the violations of the fidelity on its ticket"):
-                expect(violation_counts_of(self.ticket)).to(equal({"stories-story-map": 2}))
+            with it("should leave the report's graph hits to the session's live graph, which has read none of them"):
+                expect(violation_counts_of(self.ticket)).to(equal({}))
 
         # Quoting the lines around every violation of every ticket's report to count them kept board.overview running
         # for minutes on a big board (card aa732a1b70ec): a count reads no file its violations name, and the lines
@@ -1386,8 +1393,8 @@ with description("the board tools") as self:
             with before.all:
                 self.ticket, self.quoted_while_counted, self.report = ProjectTools.answer_of(story_map_counted_then_shown)
 
-            with it("should count the violations"):
-                expect(violation_counts_of(self.ticket)).to(equal({"stories-story-map": 2}))
+            with it("should count the violations in the report"):
+                expect(self.report["violation_count"]).to(equal(2))
 
             with it("should read no line of the files they name to count them"):
                 expect(self.quoted_while_counted).to(equal([]))
@@ -1526,8 +1533,8 @@ with description("the board tools") as self:
         with it("should list the scenarios rules and the story map rules"):
             expect([rule["rule"]["slug"] for rule in self.report["rules"]]).to(equal(["verb-noun-format", "plain-english-gwt-steps"]))
 
-        with it("should count the same rules on the ticket"):
-            expect(violation_counts_of(self.ticket)).to(equal({"stories-scenarios": 2}))
+        with it("should count the same rules in the report"):
+            expect(self.report["violation_count"]).to(equal(2))
 
         with context("with a story map report newer than the scenarios report"):
             with before.all:
@@ -1536,8 +1543,8 @@ with description("the board tools") as self:
             with it("should leave the story map rules to the story map report"):
                 expect([rule["rule"]["slug"] for rule in self.report["rules"]]).to(equal(["plain-english-gwt-steps"]))
 
-            with it("should count only the rules the scenarios report answers for"):
-                expect(violation_counts_of(self.ticket)).to(equal({"stories-scenarios": 1}))
+            with it("should count only the rules the scenarios report answers for in it"):
+                expect(self.report["violation_count"]).to(equal(1))
 
     with context("with a session open in the project"):
         with before.all:
@@ -1576,6 +1583,29 @@ with description("the board tools") as self:
 
         with it("should stay well inside an MCP answer with a dozen tickets"):
             expect(len(json.dumps(self.overview)) < 40_000).to(be_true)
+
+        # Card 688da649aba9: each fidelity of the active ticket, and its practice's sum of them, asked the live graph
+        # for every violation of the practice again, 27 times a read, which took most of the 2 s a board read took on
+        # this repository's own board.
+        with context("with the violations the live graph holds counted for the active ticket"):
+            with before.all:
+                def asked(project: ProjectTools) -> list[str]:
+                    a_dozen_tickets_overview(project)
+                    practices: list[str] = []
+                    held = SessionGraph.violations_held
+
+                    def counted(graph: SessionGraph, practice: str) -> list[Violation]:
+                        practices.append(practice)
+                        return held(graph, practice)
+
+                    with patch.object(SessionGraph, "violations_held", counted):
+                        project.call("board.overview")
+                    return practices
+
+                self.practices_asked = ProjectTools.answer_of(asked)
+
+            with it("should ask the live graph for each practice's violations once"):
+                expect(sorted(self.practices_asked)).to(equal(sorted(set(self.practices_asked))))
 
         # Placing each card in its column worked out every ticket's fidelity progress, reading each latest validate
         # report, so the overview ran for minutes on a big board (card aa732a1b70ec). A column is picked from the session
@@ -1726,12 +1756,12 @@ with description("the board tools") as self:
         with it("should name each tool after its object"):
             names = set(self.project.server.tools)
             expect(names).to(equal({
-                "board.show", "board.overview", "board.help", "board.folders", "board.set_sends_fixes_directly", "board.save_again", "stage.set_wip_limit",
+                "board.show", "board.overview", "board.help", "board.folders", "board.save_again", "stage.set_wip_limit",
                 "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
                 "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before",
                 "fidelity-progress.report", "fidelity-progress.accept_violation", "fidelity-progress.reopen_violation", "fidelity-progress.files", "fidelity-progress.help",
-                "sessions.current", "sessions.switch", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
-                "session.choose_workpath", "session.folder_files", "session.workpath_files", "session.all_files", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.file_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas",
+                "sessions.current", "sessions.switch", "sessions.open", "sessions.show", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
+                "session.choose_workpath", "session.all_files", "session.graph_filter", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.file_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas",
                 "session.guidance_selection", "session.toggle_guidance", "session.guidance_selection_after", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
                 "practice-session-output.enable", "fidelity-session-output.choose_format",
@@ -1743,7 +1773,7 @@ with description("the board tools") as self:
         with it("should install adding a backlog item as the backlog slash command"):
             installed = SPEC_FOLDERS.made()
             CommandInstallation.into(InstallTarget(IdeLayout("Claude"), installed)).install(ToolsetReference.of(BacklogItem).made().tools["create"])
-            expect([file.name for file in Path(installed).rglob("*.md")]).to(equal(["backlog.md"]))
+            expect([file.relative_to(installed).as_posix() for file in Path(installed).rglob("*.md")]).to(equal(["commands/kanban/backlog.md"]))
 
         # An agent that opens a ticket must work in the ticket's own worktree, not in the chat that opened it.
         with it("should tell an agent opening a ticket to activate it and work in a chat in its worktree"):

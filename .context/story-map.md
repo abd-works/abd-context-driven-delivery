@@ -539,7 +539,7 @@ Observed: the arrow takes an In progress ticket to Done without crossing a colum
 
 Observed: `Board.help`; the ? on a tile or practice name opens the overview, guidance and rules in a side panel, with a link to the Forge page.
 
-### (S) Agent --> Work Out Session Areas From Graph
+### (S) Agent --> [Work Out Session Areas From Graph](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-work-out-session-areas-from-graph)
 
 Requested (2026-12-14, the person: "whenever session starts it must set these values and confirm with the user! read the KG of the repo to determine before assuming"; CDR 0007 in harness/graph): opening a session, the agent finds in the repository's knowledge graph the nodes the ticket names and its branch changed, sets them as the primary area of change, works out from the graph's links the areas impacted (the nodes that link to it) and the areas depended on (the nodes it links to), shows the three areas to the person and generates nothing before they confirm or correct them; new work goes under the nodes of the primary area, in the models already there, and a node reached later is added to an area (`session.set_up_areas`, `session.work_out_areas`, `session.add_to_area`). Replaces Choose Session And Practice Roots (requested 2026-11-16), whose roots were folders.
 
@@ -1279,7 +1279,7 @@ Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, 
 
 # (E) Interact With Generated Content Using Guidance Panel
 
-The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).
+The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes ... we don't need windows or tabs"). The panel and every UI are one application, the master app, which keeps each UI in a folder of its own (2026-12-14, the person, in place of a separate app for each). It replaces the head each app draws for itself today (2026-12-07).
 
 The panel gathers the operations every UI shared, each written once: choosing the session, filtering every open pane by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and turning the other panes on and off. A choice made in the panel updates what every open pane shows: a change notifies each pane, which reads the state again from CDD, so nothing is sent between panes but the notice (2026-12-07, "messaging across should be a simple notify on change").
 
@@ -1371,7 +1371,9 @@ Replaces [Display Stage Strip](../story_tests/move-work-forward-from-chat-bar/se
 
 ### (S) Person --> Toggle Fidelities
 
-Replaces Select Fidelity, Select Several Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+Taken out of the guidance panel (the person, 2026-12-15): a stage and a practice together already name the fidelity, so the panel keeps only their buttons and no fidelity is selected on its own. The story leaves the map with its scenarios.
+
+Replaced Select Fidelity, Select Several Fidelities (2026-12-07).
 
 ### (S) Person --> Show Only Chosen Stages And Fidelities In Every Open UI
 
@@ -1383,13 +1385,15 @@ Replaces the per-app filters (2026-12-06): Filter Files By Format In Files App, 
 
 Requested (2026-12-07, "toggle practices ... but patterns need to be included"): the patterns, such as LERN and MERN, toggle beside the practices.
 
+The patterns sit at the right of the panes' buttons in the guidance panel, with Add folder, which turns on the pattern kept in a folder the person picks (the person, 2026-12-15, over the Knowledge Graph app's own Pattern Overlay list: "these don't make sense, they are part of the panel now"). The session keeps the choice (`ticket.choose_overlays`), so every pane and the chat bar follow it.
+
 Replaces [Choose Session Practices](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md#story-toggle-practices-and-patterns), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
 ### (S) Person --> Show Only Chosen Practices And Patterns In Every Open UI
 
 ## (E) Filter All UIs By Format
 
-### (S) Person --> Toggle Formats
+### (S) Person --> [Toggle Formats](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/toggle_formats_story.test.md)
 
 Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.
 
@@ -1405,7 +1409,7 @@ Requested (2026-11-06, "have format saved across actions in fidelity"): the form
 
 ### (S) Person --> Toggle Rules And Violations
 
-Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window.
+Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window. Observed (2026-12-15): the session keeps which rules every pane shows, and the guidance panel turns them (the person, 2026-12-15: the File Explorer's Rules and Cross-file are "also getting replaced by whatever the panel does"). Beside the formats the panel shows a switch for each practice's shared rules and each fidelity's own, all off as a session opens so opening a file never waits for a rule, each with its count of violations and a switch for each of its rules, then Cross-file. A collection on reads the open files with their own rules and shows its rules and violations in the Content Viewer, the Knowledge Graph's tree and the File Explorer's graph list; a rule turned off alone leaves the others shown; Cross-file adds the rules only the whole working copy finds, and opening a file never waits for it. Neither the Knowledge Graph app nor the File Explorer keeps a rules control of its own.
 
 Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/toggle_rules_and_violations_story.test.md#story-toggle-rules-and-violations); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
@@ -1413,11 +1417,15 @@ Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](..
 
 Replaces [Count Session Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Count Fidelity Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Display Violations Band](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
+Observed (2026-12-15): the guidance panel counts each collection of rules from the session's live graph with no validate run: the violations its checks found or its saved graph kept, and those each file's own read found, each file as it was last read, so a file read again takes the place of what the checks found in it; a rule turned off alone is left out. It counts as the board does: no candidate a rule that requires a judge listed, no violation a person accepted, nothing in a file deleted since, and each violation once, told apart by its file and the node or lines it is on, however many reads found it. Observed (2026-12-16): the chat bar's dots and the board's tiles show the same count, each fidelity's from its rules in the live graph, with the open findings a validating agent's judgment added to the latest report, which no graph holds; a fidelity's latest report decides only whether its validate passed.
+
 ### (S) Person --> Open Violations Window
 
 Requested (2026-12-07, "show violations pane"): opens the violations window of Review Violations In A Violations Window.
 
 Replaces Open Validation Report From Violation Count; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+Observed (2026-12-15): a collection's count in the guidance panel opens that practice and fidelity's violations in the right panel, at the right of the page the whole height under the panel, drawn inside the master app: each rule broken with each violation's file and lines, read from each file the page lists for the fidelity; closing it gives the panes the whole width again.
 
 ## (E) Comment On Any Window
 
@@ -1587,7 +1595,7 @@ Requested (2026-12-07, the chat bar's Chat picker): the chat every message, fix 
 
 ### (S) Person --> Send To Chat Directly Or To Prompt First
 
-Requested (2026-12-07, "send chat messages to user first (same as toggle fixes)"): with Send fixes directly off, every message a window sends to the chat, a fix or not, waits in the chat's prompt for the person to edit and send; on, it is sent. Today the switch is the repository's one setting in the Files app's head and the CDD Kanban's, and covers fixes and comments only (`space/session/fix_sending.py` *FixSending*).
+Requested (2026-12-07, "send chat messages to user first (same as toggle fixes)"): with Send fixes directly off, every message a window sends to the chat, a fix or not, waits in the chat's prompt for the person to edit and send; on, it is sent. Today the switch is the repository's one setting, on the guidance panel's last line, reading "through you" or "direct to chat", and in the CDD Kanban's head; the File Explorer keeps no copy (2026-12-15). It covers fixes and comments only (`space/session/fix_sending.py` *FixSending*).
 
 Replaces Fill Prompt With Fidelity Action, [Send Tile Action To Chat](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-send-tile-action-to-chat); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
@@ -1653,7 +1661,7 @@ Every UI is a pane under the guidance panel; the person chooses which panes show
 
 ### (E) Show Every UI As A Pane
 
-Each UI is a pane below the guidance panel, housed in its own app and drawn without its own top bar, the session picker and filters each app shows when it is opened on its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
+Each UI is a pane below the guidance panel and a panel of one application, the master app (`space/guidance_panel/app`), which keeps each UI in a folder of its own (2026-12-14, the person: one application, the same master app for every UI, with the UIs as different panels in it). A pane is drawn without its own top bar, the session picker and filters each UI showed when it was an app of its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
 
 #### (S) Person --> Put Guidance Panel On Chat Bar
 
@@ -1662,6 +1670,8 @@ Each UI is a pane below the guidance panel, housed in its own app and drawn with
 #### (S) Person --> Show Story UI As Pane
 
 #### (S) Person --> Show File Explorer And Content Viewer As Panes
+
+The Content Viewer is the one place source shows, for a file or for the nodes chosen in any pane; choosing a node turns it on (2026-12-15, the person, in place of the Knowledge Graph app's own source view).
 
 #### (S) Person --> Show Story Explorer As Pane
 
@@ -1746,6 +1756,7 @@ Observed: selecting a node shows its file, lines and text in a read-only editor,
 ### (S) Person --> [Open Several Files From Graph Nodes](../story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/explore_content_with_practice_explorer_story.test.md#story-open-several-files-from-graph-nodes)
 
 Requested (2026-11-15, "except for you're now selecting file(s), eg more than one file opens"): selecting a node in the graph view opens its file in the source view; selecting nodes in more than one file opens each of those files, where the Files app opens one file today and the Graph app shows one node's source.
+Changed (2026-12-15, the person: "the KG shouldn't have its own copy of the content viewer; this IS the content viewer; just scope to node(s) not files"): a node selected in the Knowledge Graph app or the File Explorer shows in the Content Viewer as its own lines, with its file's name and its rules above them; several nodes show one below another, and each opens its whole file with a press.
 
 Built (2026-11-15), not walked: selecting a node opens its file at its lines (`Session.graph_node_ranges`); a node no file's lines hold, such as a package that is a folder or a practice's root, opens each listed file below it, spanning the lines its nodes cover there ("module would show multiple files"); Ctrl, Cmd or Shift with the press selects it beside the others, and each other file opens below the first (`FilesPage.showNodes`).
 
@@ -1781,7 +1792,7 @@ Observed (checked 2026-11-10): each violation that names a file and line shows a
 
 Replaces Open Violation In Files App Source (2026-12-06).
 
-Observed: selecting a violating rule opens the node's source with a banner naming the rule and message and highlights the lines the hit names (`SourceView.tsx`, `graph/graph-selection.ts` `selectionForRule`, `app.test.tsx` "should show the violation banner, highlight the source").
+Observed: selecting a violating rule shows the node in the Content Viewer with a banner naming the rule and message, and highlights the lines the hit names (`SourceView.tsx`, `shared/graph/graph-selection.ts` `selectionForRule`, `knowledge-graph-pane.test.tsx` "should show the violation banner, highlight the source").
 
 #### (S) Person --> Copy Correct Prompt
 
@@ -1831,11 +1842,15 @@ Observed: hovering a violating rule shows its violation messages (`GraphView.tsx
 
 ### (S) Person --> Add An Allowed Child To A Node 
 
-Requested (2026-12-09, Increment 3 sketch, "KG needs to be extended to include adding/editing etc with allowed sub nodes with allowed properties, a generic node editor if you will"; "Add menu belongs on the node hierarchy, eg Add Child To, not the detail view"): Add Child To on a node's entry in the hierarchy offers only the child types the practice's schema allows (*NodeSchema*, `model/schema.yaml`), and adds through the practice's own operation (`ModelNode.add_child`); a type the schema does not allow is refused. 
+Requested (2026-12-09, Increment 3 sketch, "KG needs to be extended to include adding/editing etc with allowed sub nodes with allowed properties, a generic node editor if you will"; "Add menu belongs on the node hierarchy, eg Add Child To, not the detail view"): Add Child To on a node's entry in the hierarchy offers only the child types the practice's schema allows (*NodeSchema*, `model/schema.yaml`), and adds through the practice's own operation (`ModelNode.add_child`); a type the schema does not allow is refused. Since 2026-12-15 the Node Editor pane offers Add Child To too (the person: the node editor keeps "Add Child To, with no Remove button"; Show Node Editor As Pane).
 
 ### (S) Person --> Edit A Node's Allowed Properties 
 
-Requested (2026-12-09): the node's detail view gives a field for each property its schema allows, and saves it through the practice's own operation (`ModelNode.set_property`, *NodeEditorView*); rename and remove sit on the hierarchy entry beside Add Child To. 
+Requested (2026-12-09): the node's detail view gives a field for each property its schema allows, and saves it through the practice's own operation (`ModelNode.set_property`, *NodeEditorView*); rename and remove sit on the hierarchy entry beside Add Child To. Since 2026-12-15 the detail view is the Node Editor pane (Show Node Editor As Pane), reached by Edit from every pane, with a box only for a value the node holds or one that can be added.
+
+### (S) Person --> Show Node Editor As Pane
+
+Requested (2026-12-15, the person: "I would make the node editor a separate panel; it's a great idea but we should be able to get at it from any UI, not just the KG"): the Node Editor is a pane of its own under the guidance panel, in its own folder of the master app (`app/node-editor`) with its own button among the panes. It edits the node chosen last in any pane; Edit on a node in the Knowledge Graph's tree, the File Explorer's graph list or the Content Viewer chooses it there and turns the pane on, and with no node chosen the pane says to choose one. It shows a box only for a value the node holds or one that can be added, and Add Child To, with no Remove: removing stays on the tree, whose entries keep their + and ✕.
 
 ## (E) Decouple UIs
 
@@ -1874,7 +1889,7 @@ Observed: the Force reload button at the top right of the Graph app rebuilds the
 
 ### (S) Agent --> Load Graph For Repo
 
-Observed: `graph.load_working_copy` opens each practice on its source root in a repo folder and builds the explorer tree for every practice asked for (`graph.py` `Graph.load_working_copy`, `graph_spec.py` "loaded from the account credentials working copy").
+Observed: `graph.load_files` opens each practice on its source root in a repo folder, reads the files it is given (`.` for the whole folder) and builds the explorer tree for every practice asked for (`graph.py` `Graph.load_files`, `graph_spec.py` "loaded from the account credentials working copy"); a session's graph is opened from its saved json by names (`Graph.load_json`), and `graph.load_practice_roots` reads each practice the Graph app shows from its session roots.
 
 ### (S) Agent --> Load Only Edited Files
 
@@ -1903,6 +1918,8 @@ Observed: saving merges into the existing `graph.json`, so practices already sav
 ### (S) Guidance --> Add Edit Delete And Move Practice Graph Node
 
 Replaces Create Node Through Graph Tools and Edit Node Live Through Graph Tools (2026-12-06).
+
+Observed (2026-12-16, card cc66f0fcb3bc): a node removed, renamed or moved, in any practice, takes every link that reaches it or a node under it with it: a removal takes each link out, and a rename or a move leads each to the node's new path, its words naming each renamed level by its new name, each by its holder's own link edit, in the same edit, so a UX screen's links to a story, a BDD describe's link to a class and a scenario step's link to a domain class follow the node (`harness/graph/links_to_removed.py`, `links_to_moved.py`, `links_to_moved_spec.py`). A link edit refused partway puts every file back, and a link edit replayed from the change log is made as it was first made.
 
 ### (S) Guidance --> Browse Search And Filter Nodes
 
@@ -2062,7 +2079,7 @@ Observed: an example that demonstrates a class, a then step that observes an exa
 
 ### (S) Person --> Add Named Overlay From Catalog
 
-Observed: the Graph app lists the pattern overlays under `cdd_guidance/patterns` that hold practices, such as Lern domain driven, and applying one rebuilds the graph (`FilterView.tsx`, `graph.py` `available_pattern_overlays`, `app.test.tsx` "should offer built-in overlay names from the catalog").
+Observed: the Graph app lists the pattern overlays under `cdd_guidance/patterns` that hold practices, such as Lern domain driven, and applying one rebuilds the graph (`FilterView.tsx`, `graph.py` `available_pattern_overlays`, `app.test.tsx` "should offer built-in overlay names from the catalog"). Since 2026-12-15 the guidance panel offers the patterns, under Toggle Practices And Patterns, and the Knowledge Graph app has no list of them.
 
 ### (S) Person --> Add Overlay Folder
 
@@ -2208,7 +2225,7 @@ Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "One-cla
 
 ### (S) Validate --> Build Graph From Edited Files
 
-Observed: Validate given edited paths loads every graph practice from just those files and writes `edited-graph.json` beside the session, without touching the workspace graph (`validate.py` `_edited_graph_json`, `validate_spec.py` "should write the edited graph beside the session", "should not write the workspace graph").
+Observed: Validate given edited paths opens the checkout's one graph from its saved json and reads the named files as they are now, with what they use and what uses them; it writes no `edited-graph.json` that every call shares and no graph into the working copy, and keeps the graph it checked beside its report (`checked_graph.py` `CheckedGraph`, `validate_spec.py` "should write no graph that every call in the session shares", "should not write the workspace graph", "should leave out every finding in a file outside the edited paths that bears on none of them").
 
 ### (S) Validate --> Report Own Practice Violations
 
@@ -2216,7 +2233,7 @@ Observed: the graph-rule report lists only the violations of the guidance's own 
 
 ### (S) Validate --> Report Saved Graph Hits
 
-Observed: with `graph: true` or a graph path, Validate reads the hits from the saved `graph.json` or `graph_return_nodes` JSON (`validate.py` `_resolve_graph_json_paths`, `validate_spec.py` "with the saved graph", `checked_graph_spec.py` "that was named a saved graph document").
+Observed: Validate always checks the checkout's one graph, opened from its saved json (`<checkout>/.sessions/main/graph.json`), with no `graph` option and never a graph read for the session alone; the rule hits saved on the nodes of files unchanged since are reported as they were saved, without reading those files again, and only the hierarchy files changed since and the files a check names are read again (`graph_reads.py` `GraphReads.open_names`, `graph_reads_spec.py` "a graph opened by names on a folder whose graph is saved").
 
 ### (S) Validate --> Leave Unedited Files Out
 
@@ -2278,7 +2295,7 @@ Replaces Warn If Formats Out Of Sync and Warn When Formats Are Out Of Sync: each
 
 # (E) Review Generated Work In File Windows
 
-The file viewer is the Files app (`harness/files_app/`): a page of its own, opened beside the chat, where a person reads, filters and comments on the files a session generated, and, once its graph view is built, works the session's graph on those same files. Moved back (2026-11-15) from the Files app's own map, where release-2 had gathered every story about viewing a session's files on 2026-11-14 (commit 5aa8569f3); the person: "move the file viewer stories back to the main map under its own epic". Scenarios: [review_files_in_files_app_story.test.md](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md). Evidence words as there: **Observed** walked in the browser pane on 2026-11-14, **Built** in code and specs but not walked, **Intended** asked for and not done yet. The board's Review Files In Viewer sub-epic moved here on 2026-11-15; on 2026-11-21 (design proposal 24) the board's own files panel and its UI spec were removed, and the board opens the Files app instead.
+The file viewer is the guidance page's File Explorer and Content Viewer panes (`space/guidance_panel/app/file-explorer/`, `space/guidance_panel/app/content-viewer/`), opened beside the chat, where a person reads, filters and comments on the files a session generated, and works the session's graph on those same files. Until 2026-12-15 it was the Files app, a page of its own on its own server, removed in 0bc7d972e. Moved back (2026-11-15) from the Files app's own map, where release-2 had gathered every story about viewing a session's files on 2026-11-14 (commit 5aa8569f3); the person: "move the file viewer stories back to the main map under its own epic". Scenarios: [review_files_in_files_app_story.test.md](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md). Evidence words as there: **Observed** walked in the browser pane on 2026-11-14, **Built** in code and specs but not walked, **Intended** asked for and not done yet. The board's Review Files In Viewer sub-epic moved here on 2026-11-15; on 2026-11-21 (design proposal 24) the board's own files panel and its UI spec were removed, and the board opens the guidance page on the ticket's session instead.
 
 Requested (2026-11-15): the file viewer becomes where the graph is worked too. A toggle at its top switches between its files and the graph; the graph view does what the Graph app does, but on the files the Files app lists, opening every file a person selects and folding them to the nodes selected. The person: "the actual file viewer is going to have a toggle that can switch from folder files and graph ... we basically ingest all of the stories and functionality that the Graph application can do except for you're now selecting file(s), eg more than one file opens; expand and collapse in file viewer based on the nodes in the graph; graph filtered like file filter is". Once these stories work, the Graph app's own epics (Explore Graph In Graph App, Filter Graph In Graph App, Review Violations In Graph App) retire into them.
 
@@ -2290,13 +2307,13 @@ Built (2026-11-14): the chat bar's ▤ files button opens the Files app beside t
 
 ### (S) Person --> [Open Session Folder From Chat Bar](../story_tests/review-generated-work-in-file-windows/open-files-in-files-app/open_files_in_files_app_story.test.md#story-open-session-folder-from-chat-bar)
 
-Observed (2026-11-14): pressing the session's name opens the Files app on `.sessions/<session>`, listing its log, handoffs, notes and reports (`openSessionFolder`, `session.folder_files`).
+Observed (2026-11-14): pressing the session's name opened the Files app on `.sessions/<session>`, listing its log, handoffs, notes and reports. Changed (2026-12-15, 0bc7d972e): it opens the guidance page on the session, its File Explorer and Content Viewer on (`openSessionFolder`); the File Explorer lists the session's folder among the session's files, and the guidance panel chooses which files show.
 
 ### (S) Story UI --> [Open File From Another Page](../story_tests/review-generated-work-in-file-windows/open-files-in-files-app/open_files_in_files_app_story.test.md#story-open-file-from-another-page)
 
 Built: a page the chat opened, such as the Story UI editor, sends the chat an `open_file`, and the chat opens that file in the Files app on its session folder (`harness/chat-ui/pane/hooks/chat-bar/check-in-client.ts` `shown`, `openFileInViewer`).
 
-### (S) Files App --> [List Files The Link Names](../story_tests/review-generated-work-in-file-windows/open-files-in-files-app/open_files_in_files_app_story.test.md#story-list-files-the-link-names)
+### (S) File Explorer --> List Files The Link Names
 
 Observed (2026-11-14): the page reads only the files its link names, each once, and never the board (`files-page.ts` `list`); a file not generated yet is listed but cannot be opened. Was View Fidelity Files on the board and the chat bar.
 
@@ -2322,7 +2339,7 @@ Requested (2026-11-26): Delete deletes the file or folder after a confirmation t
 
 ### (S) Person --> [Add File Or Folder To Area](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-add-file-or-folder-to-area)
 
-Built (2026-12-15; requested 2026-12-14, the person: "session now has a filter property remove all roots"; CDR 0007 in harness/graph): Add to area ▸ lists the session's three areas, primary area of change first, then areas impacted and areas depended on; choosing one adds what the file or folder holds to it, the highest nodes the knowledge graph reads from it, such as a package for its folder or each class of a code file (`session.file_nodes`, `session.add_to_area`; `harness/files_app/app/files/session-areas.ts`). A file the graph reads nothing from is not added, and the page says so. A node is taken out, and one with no file of its own is added, in the board's areas dialog. Was Add File Or Folder To Practice (2026-11-26), which made the file or folder a root of a practice; practice roots are gone (d45b29d8d).
+Built (2026-12-15; requested 2026-12-14, the person: "session now has a filter property remove all roots"; CDR 0007 in harness/graph): Add to area ▸ lists the session's three areas, primary area of change first, then areas impacted and areas depended on; choosing one adds what the file or folder holds to it, the highest nodes the knowledge graph reads from it, such as a package for its folder or each class of a code file (`session.file_nodes`, `session.add_to_area`; `space/guidance_panel/app/shared/files/session-areas.ts`). A file the graph reads nothing from is not added, and the page says so. A node is taken out, and one with no file of its own is added, in the board's areas dialog. Was Add File Or Folder To Practice (2026-11-26), which made the file or folder a root of a practice; practice roots are gone (d45b29d8d).
 
 ## (E) List Files In File Explorer
 
@@ -2453,7 +2470,7 @@ The file opens rendered or as source, its links and callouts open in place, and 
 
 Observed (2026-11-14): the open file shows in the graph explorer's Monaco source view, read-only, its lines numbered and coloured by language (`file-source-view.tsx`, `@source-view/SourceView`). Was the board's View Files In Rich Viewer and the graph's Open Node Source.
 
-Built (2026-11-19, requested: scenarios, story maps and domain models read as pages, their text a press away): a markdown, HTML, SVG or JSON file opens rendered, with Rendered and Source toggles leading the file's bar (`files/file-view.tsx`, `files/file-rendering.ts`); a file opened at lines asked for, such as a node selected in the graph view, opens in the source view. Markdown and SVG are cleaned with DOMPurify, markdown rendered with marked, both the versions Monaco already loads; an HTML page shows in a sandboxed frame that runs no script.
+Built (2026-11-19, requested: scenarios, story maps and domain models read as pages, their text a press away): a markdown, HTML, SVG or JSON file opens rendered, with Rendered and Source toggles leading the file's bar (`files/file-view.tsx`, `files/file-rendering.ts`); a node chosen in a pane opens rendered too, its own lines alone, and its whole file rendered at its place (the person, 2026-12-15: "these should be consistent"); only a violation, whose lines are marked, opens its file in the source view. Markdown and SVG are cleaned with DOMPurify, markdown rendered with marked, both the versions Monaco already loads; an HTML page shows in a sandboxed frame that runs no script.
 
 ### (S) Person --> [Render File As A Page](../story_tests/read-files-in-content-viewer/read-files-in-source-view/read_files_in_source_view_story.test.md#story-render-file-as-a-page)
 
@@ -2566,7 +2583,7 @@ Requested (2026-12-09, "the key is the above and integration with panel and othe
 - Built: the same callouts beside content.
 - Missing: stories and classes shown in them is not confirmed.
 
-### (S) Files App --> [Filter Step Callouts By Node Filter](../story_tests/read-files-in-content-viewer/show-callouts-beside-content/show_callouts_beside_content_story.test.md#story-filter-step-callouts-by-node-filter)
+### (S) Files App --> [Filter Step Callouts By Practice](../story_tests/read-files-in-content-viewer/show-callouts-beside-content/show_callouts_beside_content_story.test.md#story-filter-step-callouts-by-practice)
 
 Built (2026-11-20): a connector or a node type left out of the graph view's node filter leaves out what a step reaches by it, while a step keeps what it reaches in the files listed with it (*FileViewFilter*). Split from Filter Callouts Like The Graph on 2026-11-24.
 

@@ -1,5 +1,5 @@
-"""BDD spec — the graph a validate call checks: built from its files, the session's saved graph, or the graph files it
-names, each read through the one reader of graph files, SavedGraph.from_file."""
+"""BDD spec — the graph a validate call checks: the checkout's graph, loaded from its saved file and checked at the files
+the call names, its nodes there written beside the call's reports and read back through SavedGraph.from_file."""
 
 import sys
 from pathlib import Path
@@ -15,136 +15,83 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.actions.validate.checked_fidelity import CheckedFidelity
 from cdd_guidance.actions.validate.checked_graph import CheckedGraph, NamedToCheck
 from harness.agent_tools.tool_call import ToolCall
-from harness.graph.saved_graph import SavedGraph
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
-_FIXTURES = Path(__file__).resolve().with_name("fixtures")
-_SAVED_GRAPH = _FIXTURES / "saved-graph" / ".context" / "graph.json"
-_NODE_LIST = _FIXTURES / "sample-graph-violations.json"
-_ONE_CONTROL_TWO_GAPS = _FIXTURES / "one-control-two-gaps-graph.json"
-# A class one of whose operations takes more parameters than the limit.
+# A class one of whose operations takes more parameters than the limit, and one that loads with no identity in hand.
 _OVER_LIMIT = "class Cart:\n    def add(self, title, author, price, count, shelf, shop, day):\n        return title\n"
+_WITHIN_LIMIT = "class Till:\n    def ring(self, cart):\n        return cart\n"
 
 
-def _checked(named):
-    """A validate call's checked graph for the graph files named, in a throwaway project, and the project."""
-    throwaway = ThrowawayProject()
-    session = ToolCall(project=throwaway.root).session
-    return CheckedGraph(session, [], NamedToCheck(graph=named)), throwaway
+class CheckedShop:
+    """A throwaway project of shop/cart.py, over the limit, and shop/till.py, within it, whose session's graph a validate
+    call of practice's fidelity checks at paths."""
+
+    def __init__(self, paths: list[str], files: dict[str, str] | None = None, practice: str = "clean_engineering", fidelity: str = "code") -> None:
+        self.throwaway = ThrowawayProject()
+        for name, text in (files or {"shop/cart.py": _OVER_LIMIT, "shop/till.py": _WITHIN_LIMIT}).items():
+            (self.throwaway.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.throwaway.root / name).write_text(text, encoding="utf-8")
+        self.session = ToolCall(project=self.throwaway.root).session
+        self._checked = (practice, fidelity, paths)
+
+    def checked(self) -> CheckedGraph:
+        practice, fidelity, paths = self._checked
+        guidance = self.session.practice(practice).guidance.fidelities.entries[fidelity]
+        return CheckedGraph(self.session, [CheckedFidelity(self.session, guidance, in_areas=False)], NamedToCheck(paths=paths))
+
+    def close(self) -> None:
+        self.throwaway.close()
 
 
 with description("a validate call's checked graph"):
-    with context("that was named a saved graph document"):
-        with before.each:
-            self.graph, self.throwaway = _checked(str(_SAVED_GRAPH))
-            self.violations = self.graph.violations()
-
-        with after.each:
-            self.throwaway.close()
-
-        with it("should read every practice's violations"):
-            expect([violation.rule for violation in self.violations]).to(
-                equal(["limit-operation-parameters", "load-with-identity-in-hand"])
-            )
-
-        with it("should place each violation at its node's file"):
-            expect(self.violations[1].location).to(equal("src/orders/order.ts"))
-
-        with it("should name the practice that found each violation"):
-            expect(self.violations[1].practice).to(equal("ddd"))
-
-    # A control lacks two relationships its schema requires: one rule, two findings.
-    with context("that holds one node found breaking one rule in two ways"):
-        with before.each:
-            self.graph, self.throwaway = _checked(str(_ONE_CONTROL_TWO_GAPS))
-            self.violations = self.graph.violations()
-
-        with after.each:
-            self.throwaway.close()
-
-        with it("should report each finding"):
-            expect([violation.message.split(" relationship")[0] for violation in self.violations]).to(equal([
-                "StoryDemoControl 'Products' has no boundField", "StoryDemoControl 'Products' has no belongsTo"]))
-
-    with context("that was named the node list graph.return_nodes answers with"):
-        with before.each:
-            self.graph, self.throwaway = _checked(str(_NODE_LIST))
-            self.violations = self.graph.violations()
-
-        with after.each:
-            self.throwaway.close()
-
-        with it("should read the violation on each violating rule"):
-            expect([violation.rule for violation in self.violations]).to(equal(["limit-operation-parameters"]))
-
-        with it("should name the practice of the node each violation was found on"):
-            expect(self.violations[0].practice).to(equal("clean_engineering"))
-
-    with context("that was named several graph files and is kept beside a report"):
-        with before.each:
-            self.graph, self.throwaway = _checked([str(_SAVED_GRAPH), str(_SAVED_GRAPH), str(_NODE_LIST)])
-            self.saved = self.throwaway.root / "report.json"
-            self.graph.save_at(self.saved)
-
-        with after.each:
-            self.throwaway.close()
-
-        with it("should keep every hit of every graph"):
-            expect(len(SavedGraph.from_file(self.saved).violations())).to(equal(5))
-
-        with it("should keep each hit's message"):
-            messages = sorted({violation.described for violation in SavedGraph.from_file(self.saved).violations()})
-            named = [*SavedGraph.from_file(_SAVED_GRAPH).violations(), *SavedGraph.from_file(_NODE_LIST).violations()]
-            expect(messages).to(equal(sorted({violation.described for violation in named})))
-
-        with it("should keep only the practices asked for, as the board's report reads them"):
-            rules = {violation.rule for violation in SavedGraph.from_file(self.saved).violations(["ddd"])}
-            expect(rules).to(equal({"load-with-identity-in-hand"}))
-
-    # Card 23b4b00b0916: a session's graph opens by names, so a check of it is a check of the repository, which reads by
-    # names the files whose findings no longer stand, never the file a graph of the whole working copy was saved in.
-    with context("that checks the session's graph, opened by names"):
+    # Card 23b4b00b0916 and the person, 2026-12-16: one graph per checkout, loaded from its json, which a validate checks
+    # at the files it names, never a graph file the call names.
+    with context("that checks the session's graph at the files it names"):
         with before.all:
-            self.throwaway = ThrowawayProject()
-            (self.throwaway.root / "shop").mkdir()
-            (self.throwaway.root / "shop/cart.py").write_text(_OVER_LIMIT, encoding="utf-8")
-            session = ToolCall(project=self.throwaway.root).session
-            self.saved = session.graph.saved_file.path
-            self.graph = CheckedGraph(session, [], NamedToCheck(graph=True))
+            self.shop = CheckedShop(["shop/cart.py"])
+            self.saved = self.shop.session.graph.saved_file.path
+            self.graph = self.shop.checked()
             self.files, self.rules = self.graph.files, [violation.rule for violation in self.graph.violations()]
+            self.locations = sorted({violation.location for violation in self.graph.violations()})
 
         with after.all:
-            self.throwaway.close()
+            self.shop.close()
 
-        with it("should check the files of the repository, not read the file a whole graph was saved in"):
+        with it("should write what it checked beside the call's reports, not read the file the graph is saved in"):
             expect(self.files).not_to(equal([self.saved]))
 
         with it("should report what the check found broken"):
             expect(self.rules).to(contain("limit-operation-parameters"))
 
+        with it("should report only what it found at the files it names"):
+            expect(self.locations).to(equal(["shop/cart.py"]))
+
     with context("that checks a graph one of whose violations a person accepted"):
-        with before.each:
-            self.graph, self.throwaway = _checked(str(_SAVED_GRAPH))
-            self.accepted = self.graph.found()[0]
+        with before.all:
+            self.shop = CheckedShop(["shop/cart.py"])
+            self.graph = self.shop.checked()
+            self.accepted = next(violation for violation in self.graph.found() if violation.rule == "limit-operation-parameters")
             self.graph.session.accepted_violations.accept(self.accepted)
 
-        with after.each:
-            self.throwaway.close()
+        with after.all:
+            self.shop.close()
 
         with it("should leave the accepted violation out of the violations it reports"):
-            expect([violation.rule for violation in self.graph.violations()]).to(equal(["load-with-identity-in-hand"]))
+            expect([violation.rule for violation in self.graph.violations()]).not_to(contain("limit-operation-parameters"))
 
         with it("should name the accepted violation as accepted"):
             expect(self.graph.accepted()).to(equal([self.accepted]))
 
         with it("should still find it, so the session's history never records it as fixed"):
-            expect([violation.rule for violation in self.graph.found()]).to(equal(["limit-operation-parameters", "load-with-identity-in-hand"]))
+            expect([violation.rule for violation in self.graph.found()]).to(contain("limit-operation-parameters"))
 
         with it("should report it again once the acceptance is taken back"):
             self.graph.session.accepted_violations.reopen(self.accepted)
-            expect([violation.rule for violation in self.graph.violations()]).to(equal(["limit-operation-parameters", "load-with-identity-in-hand"]))
+            expect([violation.rule for violation in self.graph.violations()]).to(contain("limit-operation-parameters"))
 
 
 _STORY_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n"
@@ -153,24 +100,20 @@ _UNPLACED = (
     "## Story: Gift Order\n\n#### Scenario: Gift one book\n\n*Given* a Customer\n*When* the Customer gifts a book\n*Then* the gift is sent\n\n"
     "## Story: Wrap Order\n\n#### Scenario: Wrap one book\n\n*Given* a Customer\n*When* the Customer wraps a book\n*Then* the book is wrapped\n"
 )
+_SCENARIOS = "story_tests/sell-books/take-orders/take_orders_story.test.md"
 
 
 with description("a validate call's checked graph in a session that links its stories"):
-    with before.each:
-        from harness.graph.rule_fixture import RuleFixture
-        from cdd_guidance.practices.stories.stories import Stories
-
-        fixture = RuleFixture(Stories, {"story-map.md": _STORY_MAP, "story_tests/sell-books/take-orders/take_orders_story.test.md": _UNPLACED})
-        self.throwaway = ThrowawayProject()
-        session = ToolCall(project=self.throwaway.root).session
-        gift = next(node for node in fixture.practice.reading.in_graph.nodes("Story") if node.name == "Gift Order")
+    with before.all:
+        self.shop = CheckedShop([_SCENARIOS], {".context/story-map.md": _STORY_MAP, _SCENARIOS: _UNPLACED}, practice="stories", fidelity="scenarios")
+        session = self.shop.session
+        session.graph.reads.open_files([self.shop.throwaway.root / _SCENARIOS])
+        gift = next(node for node in session.graph.practices.named("stories").reading.in_graph.nodes("Story") if node.name == "Gift Order")
         session.keep_text(f"## Story: [Gift Order](#{gift.path})\n")
-        saved = self.throwaway.root / "stories-graph.json"
-        saved.write_text(SavedGraph.from_graph(fixture.practice.reading.graph).text, encoding="utf-8")
-        self.found = CheckedGraph(session, [], NamedToCheck(graph=str(saved))).found()
+        self.found = self.shop.checked().found()
 
-    with after.each:
-        self.throwaway.close()
+    with after.all:
+        self.shop.close()
 
     with it("should keep a violation on a story it links"):
         expect(any("Gift Order" in violation.described for violation in self.found)).to(equal(True))

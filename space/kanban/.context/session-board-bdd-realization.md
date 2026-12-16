@@ -55,44 +55,51 @@ Display Connected Status
   ```
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should show a band when the board read answers that cdd is not connected
   ```
   ```
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should drop the band when cdd answers again
   ```
   ```
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should read the board once to find that out
   ```
   ```
   -> TileActionsClient.chat
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should drop the band when the chat list answers, because the chats are read through cdd
   ```
   ```
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should show the band when the server itself does not answer
   ```
   with a tool failing
     ```
     -> BoardPage.reader
     -> BoardReader.refresh()
-    -> ChatClient.refresh()
+    -> ChatClient.follow()
+    -> ChatClient.refreshMessages()
     it should show no band
     ```
     ```
     -> BoardPage.reader
     -> BoardReader.refresh()
-    -> ChatClient.refresh()
+    -> ChatClient.follow()
+    -> ChatClient.refreshMessages()
     it should show a toast
     ```
   that a person has pressed Update
@@ -127,7 +134,8 @@ Refresh Board After Tool Calls
   -> ChatClient.send(kind: CommandKind, text: string, sent: string)
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   -> TicketClient.moveTo(stage: string, done?: boolean)
   it should keep the newer board when an older read answers late
   ```
@@ -138,32 +146,37 @@ Announce Ticket Changes
   -> TicketClient.moveTo(stage: string, done?: boolean)
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should name the new column of a ticket that moves
   ```
   ```
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should name a fidelity that was reviewed
   ```
   ```
   -> TicketClient.movePrevious()
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should say a ticket moved to the Backlog
   ```
   ```
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should raise nothing on each read of a session open and closed under one name
   ```
   ```
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should raise nothing on the first read
   ```
 
@@ -477,7 +490,8 @@ Refresh Board After Tool Calls
     -> FilesPanelClient.openFiles(ticket: string, slugs: string[], mode: string)
     -> BoardPage.reader
     -> BoardReader.refresh()
-    -> ChatClient.refresh()
+    -> ChatClient.follow()
+    -> ChatClient.refreshMessages()
     -> SidePanelClient.reportPanel
     -> _module.reportPanel
     -> ReportClient.rules
@@ -489,7 +503,8 @@ Refresh Board After Tool Calls
     -> FilesPanelClient.openFiles(ticket: string, slugs: string[], mode: string)
     -> BoardPage.reader
     -> BoardReader.refresh()
-    -> ChatClient.refresh()
+    -> ChatClient.follow()
+    -> ChatClient.refreshMessages()
     -> _module.generatedPaths(panel: FilesPanel)
     it should read the files again
     ```
@@ -524,14 +539,16 @@ Send commands to a chat
   -> TileActionsClient.chat
   -> _module.chat
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should choose the only chat connected
   ```
   ```
   -> TileActionsClient.chat
   -> _module.chat
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should choose the first of several when none has been picked
   ```
   ```
@@ -539,14 +556,16 @@ Send commands to a chat
   -> _module.chat
   -> ChatClient.choose(chat: string)
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should choose again the chat a person picked once it is back
   ```
   ```
   -> TileActionsClient.chat
   -> _module.chat
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   -> ChatClient.choose(chat: string)
   -> ChatClient.canSend
   it should send once a person picks one of several
@@ -556,14 +575,16 @@ Send commands to a chat
   -> _module.chat
   -> ChatClient.choose(chat: string)
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should keep a picked chat while it stays connected
   ```
   ```
   -> TileActionsClient.chat
   -> ChatClient.choose(chat: string)
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   -> ChatClient.canSend
   it should let go of a chat that has gone
   ```
@@ -581,7 +602,8 @@ Send commands to a chat
   -> TileActionsClient.chat
   -> _module.chat
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   -> ChatClient.choose(chat: string)
   -> ChatClient.command(text: string)
   -> ReportClient.text
@@ -623,7 +645,8 @@ Send commands to a chat
     -> ChatClient.command(text: string)
     -> ChatClient.fill(text: string)
     -> BoardReader.refresh()
-    -> ChatClient.refresh()
+    -> ChatClient.follow()
+    -> ChatClient.refreshMessages()
     it should show a message as taken, not yet shown, once the chat has taken it
     ```
     ```
@@ -631,7 +654,8 @@ Send commands to a chat
     -> ChatClient.command(text: string)
     -> ChatClient.fill(text: string)
     -> BoardReader.refresh()
-    -> ChatClient.refresh()
+    -> ChatClient.follow()
+    -> ChatClient.refreshMessages()
     it should say why the chat could not show a message
     ```
     ```
@@ -639,7 +663,8 @@ Send commands to a chat
     -> ChatClient.command(text: string)
     -> ChatClient.fill(text: string)
     -> BoardReader.refresh()
-    -> ChatClient.refresh()
+    -> ChatClient.follow()
+    -> ChatClient.refreshMessages()
     -> ReportClient.text
     it should show a message as done once the chat has finished working on it
     ```
@@ -648,7 +673,8 @@ Send commands to a chat
     -> ChatClient.command(text: string)
     -> ChatClient.fill(text: string)
     -> BoardReader.refresh()
-    -> ChatClient.refresh()
+    -> ChatClient.follow()
+    -> ChatClient.refreshMessages()
     -> ChatClient.resend(message: string)
     it should put a message the chat did not show back in its queue when a person resends it
     ```
@@ -1270,7 +1296,8 @@ Refresh Board After Tool Calls
   -> BoardPage.tiles
   -> BoardPage.reader
   -> BoardReader.refresh()
-  -> ChatClient.refresh()
+  -> ChatClient.follow()
+  -> ChatClient.refreshMessages()
   it should read an open bar's files again when the board changes
   ```
 

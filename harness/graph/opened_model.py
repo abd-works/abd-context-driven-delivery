@@ -150,6 +150,12 @@ class OpenedModel(ABC, Generic[Model]):
         again (``_shown_as_held``), unless a practice has the model shown take an edit that changes only a few parts."""
         return self._shown_as_held()
 
+    def _taken_in_batch(self, edit: LinesEdit, edited: Model) -> Model:
+        """The model a batch's edit but its last stands for, edited, as no answer is sent for it: a practice whose model
+        shown takes an edit in place keeps it for the next edit of the batch, so that edit's load does not make the
+        model from the graph again."""
+        return edited
+
     def _lines_of(self, node: Node) -> NodeLines:
         """The lines node is written on, as its file's format writes them."""
         return NodeLines(node, self._session.graph.file_texts)
@@ -171,8 +177,8 @@ class OpenedModel(ABC, Generic[Model]):
                 written = self._written_on_lines(edit)
                 if written and self._taken_in_graph(edit, paths):
                     # An edit of a batch but its last sends no answer, so the model is not built again for one: the model
-                    # edited stands for it, and the next edit shows the model again from the graph.
-                    return edited if self.graph.answers_put_off else self._shown_after(edit)
+                    # edited stands for it (``_taken_in_batch``).
+                    return self._taken_in_batch(edit, edited) if self.graph.answers_put_off else self._shown_after(edit)
             except BaseException:
                 self._put_back(before)
                 raise

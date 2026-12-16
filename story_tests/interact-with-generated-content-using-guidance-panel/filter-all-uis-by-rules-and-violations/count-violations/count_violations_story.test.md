@@ -15,7 +15,7 @@ section: body
 
 > In steps: ++example++ names a row of a table below; ${field} is a column of the scenario's Examples.
 
-> Evidence: every scenario here is Intended. The Files app on release-2 marks the open file's broken rules with the Rules toggle on (Built 2026-11-15), and the Graph app does the rest in its own page (Observed, `.context/story-map.md` Review Violations In Graph App); the board and the chat bar count violations from the last validation report today.
+> Evidence: every scenario here is Intended. The Files app on release-2 marks the open file's broken rules with the Rules toggle on (Built 2026-11-15), and the Graph app does the rest in its own page (Observed, `.context/story-map.md` Review Violations In Graph App); since 2026-12-16 the board and the chat bar count violations from the live graph too (Built).
 
 ## Examples
 
@@ -54,7 +54,7 @@ section: body
 
 *Given* the Stories story map dot shows 2  
   *But* no validate has run since  
-*When* the Files app reads story-map.md again, after Process Ticket Archive name was fixed  
+*When* the Files app reads story-map.md again, after Remove Tickets gained a second story, so it no longer holds a single child  
 *Then* the Stories story map dot shows 1
 
 #### Scenario: A session not generated yet shows no counts
@@ -83,3 +83,9 @@ section: body
 | --- | --- |
 | Stories story map | 2 |
 | Clean Engineering code | 1 |
+
+#### Scenario: The guidance panel counts each fidelity's violations from the live graph
+
+*Given* checkout-flow's ++live graph++ holds 2 ++violation++s of the Stories story map's rules and 1 of the Clean Engineering code's, an unnamed number in Ticket.activate, and no validate has run on it  
+*When* the Person opens checkout-flow in the guidance panel  
+*Then* the Stories story map's rules show a count of 2 and the Clean Engineering code's a count of 1, the same counts as the chat bar's dots

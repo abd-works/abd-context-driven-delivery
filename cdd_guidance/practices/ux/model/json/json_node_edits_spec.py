@@ -2,7 +2,6 @@
 JSON adapter before and after the edit, only the lines the edit changed written, and the knowledge graph holding what a
 fresh read of the file holds."""
 
-import inspect
 import json
 from pathlib import Path
 
@@ -74,8 +73,8 @@ class _EditedMap:
 
 
 def _renamed(node, name: str) -> None:
-    """node renamed as its tool renames it, unlogged."""
-    inspect.unwrap(Screen.rename)(node, name)
+    """node renamed by its tool, which leads each record referring to it to its new path by that record's relink."""
+    Screen.rename(node, name)
 
 
 with description("a record of a UX map's JSON document"):

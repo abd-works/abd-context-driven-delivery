@@ -18,7 +18,7 @@ section: body
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `harness/files_app/app/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no Knowledge Graph app yet.
+> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `space/guidance_panel/app/shared/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no Knowledge Graph app yet.
 
 ## Examples
 
@@ -45,7 +45,7 @@ section: body
 | --- | --- |
 | ++LERN++ | its tier rules on each TypeScript node root, such as the Domain tier on Ticket in ticket.ts; LERN is constrained to TypeScript, so it adds nothing to a Python class such as Ticket in ticket.py (decided 2026-11-16 by the person) |
 
-Map: [story-map.md](../../../../.context/story-map.md#e-filter-all-uis-by-stage-and-fidelity). Acceptance tests: `space/session/practices/practice_session_output_spec.py` and `space/kanban/kanban_tools_spec.py` for what the session answers; `harness/files_app/app/files/file-bar.spec.ts` for what only the page shows. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md).
+Map: [story-map.md](../../../../.context/story-map.md#e-filter-all-uis-by-stage-and-fidelity). Acceptance tests: `space/session/practices/practice_session_output_spec.py` and `space/kanban/kanban_tools_spec.py` for what the session answers; `space/guidance_panel/app/shared/files/file-bar.spec.ts` for what only the page shows. The other scenarios of this epic are in [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md).
 
 ### Domain terms
 
@@ -54,7 +54,7 @@ Map: [story-map.md](../../../../.context/story-map.md#e-filter-all-uis-by-stage-
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-Map: [story-map.md](../../../../.context/story-map.md#e-filter-all-uis-by-stage-and-fidelity). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
+Map: [story-map.md](../../../../.context/story-map.md#e-filter-all-uis-by-stage-and-fidelity). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `space/guidance_panel/app/shared/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
 
 Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (this file, moved from `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-files-in-viewer/`), the chat bar's View Fidelity Files scenarios (`story_tests/move-work-forward-from-chat-bar/guide-work-through-practices/guide_work_through_practices_story.test.md`), the Story UI's acceptance-test link (`.../integrate_practice_content_editor_apps_in_chat_bar_story.test.md`), and the graph's source view stories (`harness/graph/.context/story-map.md`, Open Node Source, Unfold Calls And Classes In Source, Open Violation In Source). Scenario names kept from those sources are unchanged, so the shared steps still find them.
 
@@ -63,10 +63,10 @@ Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (th
 - [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card): one session on the board.
 - [session](../../../../space/kanban/.context/kanban-model.md#session): the work behind a ticket. It works in its workpath, and its files are named from there. The Files app reaches no file outside the session's roots.
 - [chat](../../../../space/kanban/.context/kanban-model.md#chat): a Claude Code chat whose cdd-board mod checks in. Its queue holds the messages sent to it. A message is done once the chat's turn that worked on it has ended.
-- [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets): the file viewer as an app of its own, on its own server and port, opened beside the chat by a link that names the files to show and the chat that opened it (`harness/files_app/files_app.py`). It never reads the board.
-- [practice](../../../../harness/files_app/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
+- [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets): the guidance page's File Explorer and Content Viewer panes, opened beside the chat by a link that names the session, the panes to turn on, the file to open first and the chat that opened it (`space/guidance_panel/app/page-link.ts`); the guidance panel, not the link, chooses which files are listed. It never reads the board.
+- [practice](../../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
 - file manager: the session's reader and writer of the files under its roots (`space/session/files/file_manager.py`).
-- [file comment](../../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
+- [file comment](../../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
 
 ### Evidence
 
@@ -100,7 +100,7 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 ### Domain terms
 
-- ++Files app++ — the page beside the chat that lists the files a link names and shows the open ones in the source view (`harness/files_app/`).
+- ++Files app++ — the guidance page's File Explorer and Content Viewer panes beside the chat, which list the session's files the guidance panel chooses and show the open ones in the source view (`space/guidance_panel/app/file-explorer/`, `space/guidance_panel/app/content-viewer/`).
 - ++file bar++ — the Files app's side bar: the listed files as a list or in their folders.
 - ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's checkout and narrowed to the session's areas and its filters, apart from the File Explorer.
 - ++guidance selection++ — the stages, practices and format groups the session has selected, which the Files app's buttons and the chat bar's dots and chips show (`Session.guidance_selection`).
@@ -110,7 +110,7 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-> Evidence: every scenario here was requested on 2026-11-15 and is Built on the file-manager branch (the Stories root, folder and scroll scenarios on 2026-11-15, from "why is story graph empty", "module would show multiple files" and "we should scroll to line of member if it's below the fold"), held by `harness/files_app/app/files/files-graph.spec.ts` (the page), `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers), and `space/session/session_graph_spec.py` (the edges of the session's graph operations); none is walked in the browser yet.
+> Evidence: every scenario here was requested on 2026-11-15 and is Built on the file-manager branch (the Stories root, folder and scroll scenarios on 2026-11-15, from "why is story graph empty", "module would show multiple files" and "we should scroll to line of member if it's below the fold"), held by `space/guidance_panel/app/shared/files/files-graph.spec.ts` (the page), `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers), and `space/session/session_graph_spec.py` (the edges of the session's graph operations); none is walked in the browser yet.
 
 ## Examples
 
@@ -146,43 +146,11 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 | person's decision, 2026-11-16 | The file list stays the one file filter. A node filter is a different filter, on the graph's nodes, and it extends the file filter rather than replacing it: both apply, the node filter only narrows the nodes of the files listed and never brings back a file the list leaves out. |
 | user request, 2026-11-16 | "Collapse the graph filters by default — let users expand if they want them." |
 
-#### Scenario: The node filter starts collapsed behind one Filters toggle
-
-> Requested 2026-11-16, not walked.
-
-*Given* the Person never opened the Knowledge Graph app's filters in this browser  
-*When* the Person opens the Knowledge Graph app  
-*Then* the Knowledge Graph app shows one closed Filters toggle above the practice trees  
-  *But* not the node type, connector and rule lists or the Violations switch, so the trees get the space
-
-#### Scenario: Pressing Filters opens the node filter, and the browser remembers it
-
-*Given* the Knowledge Graph app shows its Filters toggle closed  
-*When* the Person presses Filters  
-*Then* the node type, connector and rule lists and the Violations switch show above the trees  
-  *And* the Knowledge Graph app opens with them shown the next time this browser opens it, until the Person presses Filters again
-
 #### Scenario: Choosing a node type keeps only those nodes
 
 *Given* the Knowledge Graph app shows checkout-flow's graph with Clean Engineering on  
 *When* the Person filters the graph to operations  
-*Then* the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread  
-  *And* the connectors and rules offered narrow to the ones operations carry
-
-#### Scenario: Choosing a connector keeps the nodes on that edge
-
-*Given* the Knowledge Graph app shows checkout-flow's graph filtered to operations  
-*When* the Person filters the graph to the invokes connector  
-*Then* the tree holds Ticket.delete and Board.reread  
-  *But* not Ticket.activate or Ticket.close, which invoke none of the operations listed
-
-#### Scenario: None clears a filter list
-
-*Given* the graph is filtered to operations  
-*When* the Person clears the node types with None  
-*Then* the Knowledge Graph app holds every node of the files listed again
-
-Requested 2026-11-16, the person: "Make sure design canvas is a filter option for UX, and that if selected a design canvas entry appears in the folder tree at the location where design canvas files / pointers live locally."
+*Then* the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread
 
 #### Scenario: Offer the design canvas under the diagram format while UX is on
 
@@ -223,13 +191,13 @@ Found by the hardening regression run, 2026-11-26 (`bolt-2-format-press-dropped-
 #### Scenario: Show each practice as a toggle in its colour
 
 *Given* checkout-flow works on Stories and has DDD turned off
-*When* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) opens
+*When* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) opens
 *Then* the top of the page shows a Stories toggle filled in Stories' colour, *#6BCB77*
 *And* a DDD toggle drawn as an outline in DDD's colour, *#6C5CE7*
 
 #### Scenario: List only the files of the practices turned on
 
-*Given* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names stories-story-map and ddd-bounded-context
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names stories-story-map and ddd-bounded-context
 *But* checkout-flow has DDD turned off
 *When* the Files app opens
 *Then* it lists *story-map.md*
@@ -237,7 +205,7 @@ Found by the hardening regression run, 2026-11-26 (`bolt-2-format-press-dropped-
 
 #### Scenario: Turn a practice on to show its files
 
-*Given* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle as an outline
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle as an outline
 *When* the Person turns DDD on
 *Then* checkout-flow's session works on DDD, saved in its session.json
 *And* the DDD toggle fills in DDD's colour
@@ -246,7 +214,7 @@ Found by the hardening regression run, 2026-11-26 (`bolt-2-format-press-dropped-
 
 #### Scenario: Turn a practice off to hide its files
 
-*Given* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows the Stories toggle filled
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows the Stories toggle filled
 *When* the Person turns Stories off
 *Then* checkout-flow's session no longer works on Stories
 *And* the Stories toggle shows as an outline
@@ -254,7 +222,7 @@ Found by the hardening regression run, 2026-11-26 (`bolt-2-format-press-dropped-
 
 #### Scenario: Turn a practice off before any stage is selected
 
-Round 3 of exploratory testing (r3-lens-05): with no stage selected yet the page listed every fidelity its link names, whatever practices were on, so a practice turned off kept its files in the list and its tree in the Knowledge Graph app. The page: `harness/files_app/app/files/files-page.spec.ts`.
+Round 3 of exploratory testing (r3-lens-05): with no stage selected yet the page listed every fidelity its link names, whatever practices were on, so a practice turned off kept its files in the list and its tree in the Knowledge Graph app. The page: `space/guidance_panel/app/shared/files/files-page.spec.ts`.
 
 *Given* the Files app's link names stories-story-map and ddd-bounded-context, and no stage was selected for checkout-flow yet
 *When* the Person turns DDD off
@@ -263,14 +231,14 @@ Round 3 of exploratory testing (r3-lens-05): with no stage selected yet the page
 
 #### Scenario: Show a practice turned on in the Files app on the chat bar
 
-*Given* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
 *When* the Person turns DDD on in the Files app
 *Then* *checkout-chat*'s chat bar, waiting on [session.guidance_selection_after](../../../../space/session/session.py), shows ddd-bounded-context's dot
 *And* no refresh message is sent to *checkout-chat*
 
 #### Scenario: Show a practice turned off on the chat bar in the Files app
 
-*Given* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle filled
+*Given* the [Files app](../../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle filled
 *When* the Person turns DDD off on the chat bar
 *Then* within a second, with no press in the Files app, the DDD toggle shows as an outline
 *And* the Files app no longer lists *bounded-context-map.md*
@@ -310,3 +278,35 @@ Round 3 of exploratory testing (r3-lens-06): with no practice on, the graph was 
 *Given* the Knowledge Graph app shows checkout-flow's graph with Stories and Clean Engineering on  
 *When* the Person selects only the Stories dot on the chat bar  
 *Then* the Knowledge Graph app holds only the Stories tree
+
+#### Scenario: Show only what the chosen stage writes in both panes
+
+*Given* checkout-flow's story Add Book is on the story map, with one scenario in its scenarios file  
+*When* the Person opens the guidance page with only Discovery chosen  
+*Then* the Knowledge Graph app shows the story Add Book  
+  *But* no scenario and no step  
+  *And* the File Explorer lists the story map and no file of the story tests
+
+#### Scenario: Turn Specification off while Implementation shows its story tests
+
+*Given* Discovery, Specification and Implementation are chosen, so the Knowledge Graph app shows the scenario Add one book of Add Book's scenarios file and Remove the only book of Remove Book's story test  
+*When* the Person turns Specification off in the guidance panel  
+*Then* the Knowledge Graph app no longer shows Add one book, and still shows Remove the only book under Remove Book
+
+#### Scenario: Turn Implementation off while Specification shows its scenarios
+
+*Given* Discovery, Specification and Implementation are chosen  
+*When* the Person turns Implementation off in the guidance panel  
+*Then* the Knowledge Graph app no longer shows Remove the only book, and still shows Add one book under Add Book
+
+#### Scenario: Show only what a stage writes, under the stories it is of
+
+*Given* only Discovery is chosen, so the Knowledge Graph app shows the stories alone  
+*When* the Person turns Implementation on and Discovery off in the guidance panel  
+*Then* the Knowledge Graph app shows Remove the only book under its story Remove Book and its epics
+
+#### Scenario: Show no node of a code file while markdown alone is chosen
+
+*Given* Discovery, Specification and Implementation are chosen, with the markdown and code formats on  
+*When* the Person turns the code format off in the guidance panel, leaving markdown alone  
+*Then* the Knowledge Graph app shows Add one book and not Remove the only book

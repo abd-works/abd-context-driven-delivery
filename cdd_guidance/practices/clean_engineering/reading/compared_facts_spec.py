@@ -194,7 +194,7 @@ def _parts_run_by_refresh(fixture, file: str, beside: tuple[str, ...] = (), chec
     for part, record in recorders.items():
         part.record = lambda self, _record=record: (run.append(type(self).__name__), _record(self))[1]
     try:
-        fixture.practice.reading.graph.reads.refresh([str(fixture.root / named) for named in (file, *beside)], apart=False, checks=checks)
+        fixture.practice.reading.graph.reads.refresh([str(fixture.root / named) for named in (file, *beside)], checks=checks)
     finally:
         for part, record in recorders.items():
             part.record = record

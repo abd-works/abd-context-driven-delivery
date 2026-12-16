@@ -19,7 +19,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_file_written import GraphFileWritten
-from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
+from harness.graph.graph_manifest import GraphManifest, GraphManifestUnreadable
 from harness.graph.render_stamps import RenderStampsUnreadable, SavedStamps
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
@@ -54,9 +54,12 @@ WRITTEN_IN_FACT = "written_in"
 # keep an answer read in another order; shape 13 keeps a node of its own for each source file that does not parse
 # (``UnreadableSource``), where a folder kept a list of them (``unreadable_sources``); shape 14 names what a UX screen or
 # control shows ``shows`` and ``shows_scenarios``, its facts and its edges alike, where shape 13 kept the facts as
-# ``story_keys`` and ``scenario_keys`` and the scenarios' edges as ``showsScenarios``. A node is named by its path, so an
-# ``identity`` key an older graph.json still writes on a node is not read.
-SAVED_SHAPE_VERSION = 14
+# ``story_keys`` and ``scenario_keys`` and the scenarios' edges as ``showsScenarios``; shape 15 names the UX links as the
+# UX maps write them, an interaction's When→Then pair the fact ``pair`` and the edges ``when``, ``thens``, ``chrome_of``,
+# ``from_screen``, ``to_screen``, ``nav_components`` and ``content_types``, where shape 14 kept the fact ``step_pair``
+# and the edges ``whenStep``, ``thenSteps``, ``chromeOf``, ``from``, ``to``, ``navComponents`` and ``contentTypes``. A
+# node is named by its path, so an ``identity`` key an older graph.json still writes on a node is not read.
+SAVED_SHAPE_VERSION = 15
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
 # One fact a node records: plain JSON data, as a parser read it.
@@ -151,12 +154,7 @@ class SavedGraphOutdated(Exception):
 
 
 class SavedGraphUnusable(Exception):
-    """A saved graph a load cannot use, with the reason (``rebuilt``) the whole graph is read from the working copy
-    instead: no graph is saved, the file cannot be read, it is in another shape, its manifest cannot be read or is
-    missing, or it was made from other practices, roots or overlays. The reason goes into the progress, the answer
-    and the session's log, so a rebuild is never silent. With the render stamps the file keeps (``rendered``), when it
-    was read far enough to say them, so the graph read whole again still knows the drawings it wrote, since the stamps
-    say what is on disk, not what the graph was made under (card 9fc3aeeed014); none when it was not, or keeps none."""
+    """A saved graph a load cannot use, with the reason (``rebuilt``) the graph is opened by names instead: no graph is saved, the file cannot be read, it is in another shape, its manifest cannot be read or is missing, or it was made from other practices, roots or overlays. The reason goes into the progress, the answer and the session's log (``GraphReads.open_names``), so a save is never dropped without a word; a folder with no graph saved yet drops none, and has nothing to tell. With the render stamps the file keeps (``rendered``), when it was read far enough to say them, so the graph read whole again still knows the drawings it wrote, since the stamps say what is on disk, not what the graph was made under (card 9fc3aeeed014); none when it was not, or keeps none."""
 
     def __init__(self, path: Path, rebuilt: GraphRebuilt, rendered: SavedStamps | None = None) -> None:
         super().__init__(f"The saved graph at {path} cannot be used: {rebuilt.reason}.")
@@ -833,6 +831,12 @@ class SavedGraphFile:
         # file is as this object left it (``save``). A save that stamped none keeps them too.
         self._rendered: SavedStamps | None = None
 
+    @property
+    def is_saved(self) -> bool:
+        """Whether a graph is saved in the file: none is before the folder's first save, of which a first open drops
+        nothing, so it has no reason to tell."""
+        return self._file.exists()
+
     def read(self) -> SavedGraph:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
         or it is not a saved graph of the shape this code writes, with a manifest that can be read. The file is a copy
@@ -884,7 +888,9 @@ class SavedGraphFile:
 
     def _restored(self, reading: Path, taker: SavedRecordsTaker) -> SavedGraph:
         """The saved graph the copy at reading holds, its records handed to taker; ``SavedGraphUnusable`` naming why
-        when it cannot be used."""
+        when it cannot be used, with the render stamps a graph saved in another shape keeps, as ``kept_for`` gives them,
+        so a graph opened by names after an upgrade still lists the drawings a render wrote (card 9fc3aeeed014). The file
+        is read whole for them only then, once an upgrade."""
         try:
             return self._rooted(SavedGraphRecords(reading).restored_into(taker))
         except GraphManifestUnreadable as unreadable:
@@ -892,9 +898,18 @@ class SavedGraphFile:
         except RenderStampsUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's render stamps cannot be read: {unreadable}")) from unreadable
         except SavedGraphOutdated as outdated:
-            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}"), self._rendered_of_outdated_at(reading)) from outdated
         except ValueError as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
+
+    def _rendered_of_outdated_at(self, reading: Path) -> SavedStamps | None:
+        """The render stamps the saved graph of another shape copied at reading keeps (``_rendered_of_outdated``); none
+        when the copy cannot be read as one document."""
+        try:
+            document = json.loads(reading.read_bytes())
+        except (OSError, ValueError):
+            return None
+        return self._rendered_of_outdated(document) if isinstance(document, dict) else None
 
     def _copied(self) -> tuple[bytes, tuple[int, int] | None]:
         """The file's bytes and its time and size, read while this holder has the file; ``SavedGraphUnusable`` when no
@@ -1002,28 +1017,6 @@ class SavedGraphFile:
 
     def _stamp(self) -> tuple[int, int] | None:
         return file_stamp(self.path)
-
-    def holding(self, practice_roots: dict[str, Path], overlays: list[str]) -> SavedGraph:
-        """The saved graph, when it holds these practices, each on the same root, and these overlays;
-        ``SavedGraphUnusable`` naming each difference when it does not. It is not checked against the files: a file
-        changed since reaches the graph only when an action refreshes it."""
-        saved = self.read()
-        reasons = saved.differences_from(practice_roots, overlays)
-        if reasons:
-            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
-        return saved
-
-    def kept_for(self, graph_key: GraphKey) -> SavedGraph:
-        """The saved graph, when the manifest it keeps was made under graph_key: the same shape, code, practices, roots
-        and overlays. ``SavedGraphUnusable`` when it keeps no manifest, or names each difference when the keys differ."""
-        saved = self.read()
-        if saved.manifest is None:
-            raise SavedGraphUnusable(self.path, GraphRebuilt("the saved graph keeps no manifest of the files it was made from"), saved.rendered)
-        reasons = graph_key.differences_from(saved.manifest.graph_key)
-        if reasons:
-            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
-        return saved
-
 
 def _on_demand(node: Node) -> bool:
     """Whether node is of a type its practice loads only when asked for."""

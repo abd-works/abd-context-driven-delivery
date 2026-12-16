@@ -20,13 +20,13 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from harness.annotations.name import Name
 from harness.markdown.format import Format
 from harness.graph.location import Location
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd
 from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
+from harness.graph.writes_put_off import WRITES_PUT_OFF
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LINK_EDITS
 from harness.graph.persistent_node import OwnLinesNotWritten
@@ -156,6 +156,12 @@ class JsonRecordNode:
         path = Path(self._graph_node.practice.reading.in_graph.source_root) / file
         return _is_slice_text("".join(self.persisted_on.file_texts.kept(path)))
 
+    def writes_link_to(self, relation: str, path: str) -> bool:
+        """Whether its record writes a link of relation to the node at path now (``PersistentNode.writes_link_to``):
+        never in a map kept as the knowledge graph's slice, which is written again from the graph, whose links lead to a
+        node's new path with it."""
+        return not self._in_slice(self.change_file) and super().writes_link_to(relation, path)
+
     @property
     def holds_shown_steps(self) -> bool:
         """Whether its map is kept as the knowledge graph's slice, which alone holds the steps a screen or a control shows
@@ -165,11 +171,28 @@ class JsonRecordNode:
     def _parts_drawn_again(self, format: str, place: Location | None) -> bool:
         """Write over each part of the file format writes the map in, at place or where it is read from, that the map's
         document no longer draws as it is, only the lines that changed (``parts_drawn``): none in a JSON document, which
-        is only its records."""
+        is only its records. While a rename's or a move's relinks are made, its map names a path no screen is at, so the
+        parts are drawn once the last is made (*WritesPutOff*)."""
         node = self._graph_node
         file = place.file if place is not None else node.source.file
         if self._in_slice(file):
             return True
+        if not WRITES_PUT_OFF.is_holding():
+            return self._parts_written(format, file)
+        WRITES_PUT_OFF.made(lambda: self._parts_written_or_refused(format, file), drawing=("parts drawn", file, format))
+        return True
+
+    def _parts_written_or_refused(self, format: str, file: str) -> None:
+        """Write over each part of file the map's document no longer draws as it is (``_parts_written``), once the
+        relinks of a rename or a move put off drawing them (*WritesPutOff*); refused when a part's lines cannot be found
+        (*OwnLinesNotWritten*), which takes the whole edit back."""
+        if not self._parts_written(format, file):
+            raise OwnLinesNotWritten(self, "draw")
+
+    def _parts_written(self, format: str, file: str) -> bool:
+        """Write over each part of file, which format writes the map in, that the map's document no longer draws as it
+        is, only the lines that changed (``parts_drawn``); whether each was written."""
+        node = self._graph_node
         texts = self.persisted_on.file_texts
         holder = self._map_holding(node)
         lines = [each.rstrip("\r\n") for each in texts.of(Path(node.practice.reading.in_graph.source_root) / file)]
@@ -196,13 +219,12 @@ class JsonRecordNode:
 
     def span_edited(self, read: Any, operation: str, arguments: dict[str, Any]) -> None:
         """Make operation's edit on read, this node's record as the adapter read it: its name, its description, one of
-        its fields, a screen it refers to called by its new path, or a record it holds taken out."""
+        its fields, or a record it holds taken out."""
         record = self._record_in(read)
         edits: dict[str, Callable[[], None]] = {
             "rename": lambda: setattr(record, "name", arguments["name"]),
             "edit_description": lambda: setattr(record, "description", arguments["description"].strip()),
             "edit_field": lambda: self._field_written_on(record, arguments),
-            "reference_renamed": lambda: read.records_read.reference_renamed(arguments["old"], arguments["new"]),
             "take_out": lambda: self._held_taken_out(record, arguments["path"]),
             "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
             "put_in": lambda: self._part_put_in_record(record, read.records_read, arguments["add"]),
@@ -250,21 +272,21 @@ class JsonRecordNode:
         """Write the pair and the state arguments name on the interaction of read, the screen or control's record,
         found by the path of the When that sets it off (``_interaction_in``)."""
         found = self._interaction_in(read, arguments["interaction"], "set_interaction_pair")
-        found.step_pair = arguments["step_pair"]
+        found.pair = arguments["pair"]
         found.state = arguments["state"]
 
     def _shown_written(self, read: Any, arguments: dict[str, Any]) -> None:
         """Write the links arguments name, by relation, as what read, the screen or control's record, shows, in place of
         the links it showed, a link that names no path kept as written."""
         for relation, links in arguments.items():
-            self.editable_links[relation].write_in(read, links)
+            self.link_fields[relation].write_in(read, links)
 
     def _interaction_in(self, read: Any, key: str, operation: str) -> Any:
         """The interaction of read, the screen or control's record, that key names (``ServesStories._interaction_key``):
         the one set off by the When at the path key, else, for one that names no When, the one whose path ends in key;
         a record holding none is not written (*OwnLinesNotWritten*)."""
-        found = next((each for each in read.interactions if when_path_of(each.step_pair) == key), None)
-        found = found or next((each for each in read.interactions if not when_path_of(each.step_pair) and each.local_name == key), None)
+        found = next((each for each in read.interactions if when_path_of(each.pair) == key), None)
+        found = found or next((each for each in read.interactions if not when_path_of(each.pair) and each.local_name == key), None)
         if found is None:
             raise OwnLinesNotWritten(self, operation)
         return found
@@ -305,7 +327,7 @@ class JsonRecordNode:
         links a read of the record gives it; any other edit as every node takes it."""
         if operation == "set_interaction_pair":
             interaction = self.interaction_named(arguments["interaction"])
-            moved.fact_given(interaction, "step_pair", arguments["step_pair"])
+            moved.fact_given(interaction, "pair", arguments["pair"])
             moved.fact_given(interaction, "state", arguments["state"])
             interaction.practice.reading.pair_linked(interaction)
             if self._in_slice(interaction.source.file):
@@ -320,7 +342,7 @@ class JsonRecordNode:
             return
         if operation == "set_shown":
             for relation, links in arguments.items():
-                self.editable_links[relation].taken(moved, self, links)
+                self.link_fields[relation].taken(moved, self, links)
             return
         if operation == "take_interaction_out":
             interaction = self.interaction_named(arguments["interaction"])
@@ -330,20 +352,16 @@ class JsonRecordNode:
         super().span_taken(moved, operation, arguments)
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name in its record, and its new path in each record the graph links to it by a reference, such as a
-        transition's from or an interaction's destination (``_records_referring``), each rendered through the adapter;
-        a record the adapter cannot read, or whose changed line it cannot find, is not renamed (*OwnLinesNotWritten*).
-        The parts of a page drawn from them are drawn again once every record names the new path."""
+        """Write name in its record, rendered through the adapter; a record the adapter cannot read, or whose changed
+        line it cannot find, is not renamed (*OwnLinesNotWritten*). Each record that refers to it, such as a
+        transition's from or an interaction's destination, is led to its new path by its own relink, in the same edit
+        (*LinksToMoved*). The parts of a page drawn from it are drawn again."""
         if self._in_slice(self.change_file):
             NodeNames(self._graph_node.practice.reading.in_graph).call(self._graph_node, name)
             self._placed_again(self._graph_node)
             return
-        old, new = self._graph_node.local_name, Name(name).kebab
         if not self._record_written(self.lines_format, self._own_place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
-        for record in self._records_referring():
-            if not record._record_written(self.lines_format, None, "reference_renamed", {"old": old, "new": new}):
-                raise OwnLinesNotWritten(self, "rename")
         if not self._parts_drawn_again(self.lines_format, self._own_place):
             raise OwnLinesNotWritten(self, "rename")
 
@@ -469,7 +487,7 @@ class JsonRecordNode:
         if sibling is not None:
             MovedInGraph(in_graph, node.source.file).made(part.path, sibling.path)
         if add.kind == "Transition":
-            for links in part.editable_links.values():
+            for links in self.links_written_by(add.kind).values():
                 links.recorded(MovedInGraph(in_graph, node.source.file), part)
         if add.kind == "Interaction":
             node.practice.reading.pair_linked(part)
@@ -581,7 +599,7 @@ class JsonInteraction(JsonRecordNode, Interaction):
         interaction = cls(record.get("name", f"Interaction {index}"), index)
         interaction.trigger, interaction.effect = record.get("trigger", ""), record.get("effect", "")
         interaction.destination = ux_map.screen_referenced(record.get("destination"))
-        interaction.step_pair = record.get("pair") or {}
+        interaction.pair = record.get("pair") or {}
         interaction.state = dict(record["state"]) if record.get("state") is not None else None
         interaction.example_states = {example: dict(kept) for example, kept in (record.get("examples") or {}).items()}
         return interaction
@@ -591,7 +609,7 @@ class JsonInteraction(JsonRecordNode, Interaction):
             "trigger": self.trigger,
             "effect": self.effect,
             "destination": screen_reference(self.destination),
-            **({"pair": self.step_pair} if self.pair is not None else {}),
+            **({"pair": self.pair} if self.step_pair is not None else {}),
             **({"state": dict(self.state)} if self.state is not None else {}),
             **({"examples": {example: dict(kept) for example, kept in self.example_states.items()}} if self.example_states else {}),
         }, self)
@@ -942,7 +960,7 @@ class JsonUxMap(JsonRecordNode, UxMap):
 
 class _ReferencedScreen(JsonScreen):
     """A screen a record read alone refers to, which the record names by its path alone: it stands for the screen at
-    that path, so the record is written again naming the same path, or the new one a rename gives it."""
+    that path, so the record is written again naming the same path."""
 
     def __init__(self, path: str) -> None:
         super().__init__(path, 0)
@@ -1006,12 +1024,6 @@ class RecordsRead(JsonUxMap):
     def path_on_map(self, screen: Screen) -> str:
         """The path on the knowledge graph of screen, one the record refers to by its path on the map."""
         return f"{self.map_path}/{screen.local_name}"
-
-    def reference_renamed(self, old: str, new: str) -> None:
-        """Have the record refer to the screen at path old by new, its path once renamed."""
-        if old not in self.referenced:
-            raise ScreenNotOnMap(old)
-        self.referenced[old].path_named = new
 
     def record_rendered(self, read: Any) -> list[str]:
         """read, a record this map read, written as a render of the whole document writes it, at the indent and with the

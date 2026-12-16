@@ -39,6 +39,12 @@ def _said(text: str) -> dict:
     return {SCENARIOS: text, PYTHON: text, TYPESCRIPT: text, JAVASCRIPT: text}
 
 
+def _said_marked(text: str) -> dict:
+    """text, an actor marked in bold, in the scenarios file, and its plain words in each story test, which says a step's
+    words without their marks (card 1f24ac5d779b)."""
+    return {**_said(text.replace("**", "")), SCENARIOS: text}
+
+
 def _in_code(python: str, brace: str) -> dict:
     """What a story test says, as a Python one writes it and as a TypeScript and a JavaScript one write it."""
     return {PYTHON: python, TYPESCRIPT: brace, JAVASCRIPT: brace}
@@ -91,7 +97,7 @@ CASES = (
         **_said("a stocked Shop"), SCENARIOS: "### Background\n\n*Given* a stocked Shop  \n  *And* an open till\n\n### Behaviors",
     }),
     Case("a given of that background", "step.rename", SCENARIOS, f"{STORY}/background/step-1", {"name": "a Shop full of Books"}, _said("a Shop full of Books")),
-    Case("the actor of a background's given", "step.change_actor", SCENARIOS, f"{STORY}/background/step-1", {"actor": "Shop"}, _said("a **Shop** full of Books")),
+    Case("the actor of a background's given", "step.change_actor", SCENARIOS, f"{STORY}/background/step-1", {"actor": "Shop"}, _said_marked("a **Shop** full of Books")),
     Case("a background one scenario starts from", "scenario.new_background", SCENARIOS, ONE_BOOK, {"name": "background", "givens": ["Given a quiet morning"]}, {
         **_said("a quiet morning"), SCENARIOS: "#### Scenario: Add one book\n\n##### Background\n\n*Given* a quiet morning\n\n*Given*",
     }),
@@ -100,14 +106,14 @@ CASES = (
     Case("a story's background taken out", "background.remove", SCENARIOS, f"{STORY}/background", {}, _said("~full of Books")),
     Case("a scenario's note", "scenario.edit_field", SCENARIOS, ONE_BOOK, {"field": "note", "text": "Built 2026-12-14."}, {SCENARIOS: "total is 5\n\n> Built 2026-12-14.\n\n#### Scenario Outline"}),
     Case("a scenario's note taken out", "scenario.edit_field", SCENARIOS, ONE_BOOK, {"field": "note", "text": ""}, {SCENARIOS: "total is 5\n\n#### Scenario Outline"}),
-    Case("the actor of a step of an outline", "step.change_actor", SCENARIOS, f"{COPIES}/step-2", {"actor": "Customer"}, _said("the **Customer** adds <copies> copies of Tiny Tales")),
+    Case("the actor of a step of an outline", "step.change_actor", SCENARIOS, f"{COPIES}/step-2", {"actor": "Customer"}, _said_marked("the **Customer** adds <copies> copies of Tiny Tales")),
     Case("an outline's last example taken out", "example.remove", SCENARIOS, f"{COPIES}/two-copies", {}, {**_said("~two copies"), SCENARIOS: "~| two copies"}),
     Case("a scenario back from an outline", "scenario.make_plain", SCENARIOS, COPIES, {}, {SCENARIOS: "#### Scenario: Add some copies"}),
-    Case("a step's actor", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-1", {"actor": "Clerk"}, _said("the **Clerk** has an empty Cart")),
-    Case("an actor a step did not mark", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-2", {"actor": "Customer"}, _said("the **Customer** adds Tiny Tales")),
+    Case("a step's actor", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-1", {"actor": "Clerk"}, _said_marked("the **Clerk** has an empty Cart")),
+    Case("an actor a step did not mark", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-2", {"actor": "Customer"}, _said_marked("the **Customer** adds Tiny Tales")),
     Case("a step's actor taken out", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-1", {"actor": ""}, _said("the Clerk has an empty Cart")),
     Case("a step that goes on from another", "step.new_continuation", SCENARIOS, f"{ONE_BOOK}/step-3", {"keyword": "And", "text": "the Clerk packs it"}, _said("the Clerk packs it")),
-    Case("the actor of a step that goes on from another", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-3/step-1", {"actor": "Clerk"}, _said("the **Clerk** packs it")),
+    Case("the actor of a step that goes on from another", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-3/step-1", {"actor": "Clerk"}, _said_marked("the **Clerk** packs it")),
     Case("a step of a kind its scenario had none of", "scenario.new_step", SCENARIOS, OPENED, {"step_type": "then", "text": "the Cart is empty"}, {
         **_said("the Cart is empty"), **_in_code('with then("the Cart is empty"):', 'scenario("Open the Cart", ({ when, then }) => {'),
     }),

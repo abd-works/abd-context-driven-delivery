@@ -20,6 +20,8 @@ _MODEL_BLOCKS = (
 CARD_NAME = "module-context.md"
 # The heading a module card opens with, its words naming the module: `# src/ordering`.
 _CARD_HEADING = re.compile(r"(?m)^#[ \t]+(.+?)[ \t]*$")
+# A stereotype a card's heading gives its module after its name: `<<Bounded Context>>`.
+_MARK = re.compile(r"<<\s*([^>]+?)\s*>>")
 # `- **Seam (terms):** Cart, Order`: the public names other modules use.
 _SEAM = re.compile(r"\*\*Seam(?:\s*\(terms\))?:\*\*", re.IGNORECASE)
 # A `## Constraint` heading, or a `**Constraint:**` line: what callers must or must not do.
@@ -121,7 +123,14 @@ class ModuleContext:
         for `# src/ordering`; empty for a card with no such heading. A person who changes it on the card by
         hand leaves the folder its name, so the two can differ until ``module.rename`` gives both one."""
         heading = _CARD_HEADING.search(self.read())
-        return heading.group(1).strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip() if heading else ""
+        return _MARK.sub("", heading.group(1)).strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip() if heading else ""
+
+    @property
+    def stereotypes(self) -> List[str]:
+        """The stereotypes its card's `#` heading gives the module after its name, such as `Bounded Context` for
+        `# src/ordering <<Bounded Context>>`; none for a card that gives none."""
+        heading = _CARD_HEADING.search(self.read())
+        return [each.strip() for each in _MARK.findall(heading.group(1))] if heading else []
 
     @property
     def line_count(self) -> int:
@@ -170,6 +179,7 @@ class ModuleContext:
             "card_purpose": bullets.purpose,
             "card_seam_terms": bullets.seam_terms,
             "card_dependencies": bullets.dependencies,
+            "stereotypes": self.stereotypes,
             "has_bounded_context": (self.folder / ".context" / "bounded-context.md").is_file(),
             "modules_heading": self.has_modules_heading(),
             "names_seam": self.names_seam(),

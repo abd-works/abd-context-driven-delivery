@@ -6,10 +6,12 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.markdown.format import Format
 from space.session.files.file_manager import FileEntry
 
 if TYPE_CHECKING:
     from space.session.area_files import AreaFiles
+    from space.session.files.session_files import UncommittedFiles
     from space.session.practices.guidance_selection import GuidanceSelection
     from space.session.session_filter import SessionFilter
     from space.session.session_paths import SessionPaths
@@ -17,19 +19,22 @@ if TYPE_CHECKING:
 
 class FileListing:
     """*FileListing* is what a page, such as the Files app, lists of a session's files for the session's guidance
-    selection and the fidelities the page's link names, and which of them are the session's own work. The fidelities
+    selection and the fidelities the page's link names, and which of them Changes lists. The fidelities
     listed are those the selection covers once stages were chosen, else the ones the link names of the practices
     selected, in any stage, so a practice turned off hides its files then too, while the stage the selection shows
     for the ticket until someone chooses hides none a link names. A file is listed in the formats its own fidelity
-    chose, as that fidelity's chips show them, whatever the stage's other fidelities chose. Once the session has areas,
+    chose, as that fidelity's chips show them, whatever the stage's other fidelities chose, but for those whose chip a
+    person pressed off in the panel or on the chat bar. Once the session has areas,
     a file none of them holds is left out; All files alone goes on listing every file. Each file it answers says ``is_listed`` and
-    ``is_session_work``, so a page draws what Python decided and restates no rule."""
+    ``is_in_changes``, so a page draws what Python decided and restates no rule."""
 
-    def __init__(self, selection: GuidanceSelection, linked: list[str], is_repository: bool, paths: SessionPaths, session_filter: SessionFilter, *, is_main: bool = False) -> None:
+    _CODE = Format("python").group
+
+    def __init__(self, selection: GuidanceSelection, linked: list[str], uncommitted: UncommittedFiles | None, paths: SessionPaths, session_filter: SessionFilter) -> None:
         self._selection = selection
         self._linked = list(linked)
-        self._is_repository = is_repository
-        self._is_main = is_main
+        # The files changed since the last commit; none for a project in no git repository.
+        self._uncommitted = uncommitted
         self._paths = paths
         self._filter = session_filter
         self._chosen_by_fidelity: dict[str, list] = {}
@@ -55,7 +60,7 @@ class FileListing:
         keeps its files under, such as the story map's thin_slice."""
         in_format = self._in_formats(entry.format, entry, [slug])
         is_of_listed = slug in self.listed and (not entry.exists or self._areas.holds(entry.path))
-        return entry.listed_as(is_of_listed and in_format, self._is_work(entry, is_declared=True), self._hiding([slug], is_of_listed and not in_format))
+        return entry.listed_as(is_of_listed and in_format, self._is_in_changes(entry, is_declared=True), self._hiding([slug], is_of_listed and not in_format))
 
     def of_root(self, entry: FileEntry) -> FileEntry:
         """entry, a file under the session's root: listed while it is in a format one of the fidelities listed that hold
@@ -69,29 +74,45 @@ class FileListing:
         of_listed = [slug for slug in entry.fidelities if slug in self.listed]
         in_format = self._in_formats(entry.format, entry, of_listed)
         belongs = (bool(of_listed) if entry.fidelities else self._is_no_practice_selected) and self._areas.holds(entry.path)
-        return entry.listed_as(in_format and belongs, self._is_work(entry, is_declared=bool(entry.fidelities)), self._hiding(of_listed, belongs and not in_format))
+        return entry.listed_as(in_format and belongs, self._is_in_changes(entry, is_declared=bool(entry.fidelities)), self._hiding(of_listed, belongs and not in_format))
+
+    def shows(self, entry: FileEntry) -> bool:
+        """Whether the stages, practices and formats chosen show entry, a file with the fidelities whose files it is,
+        whatever the session's areas hold: what a callout into it follows, since a link leads out of the session's own
+        work as often as within it. A file no fidelity declares belongs to no practice, so none turned off hides it."""
+        if not entry.fidelities:
+            return True
+        of_listed = [slug for slug in entry.fidelities if slug in self.listed]
+        return bool(of_listed) and self._in_formats(entry.format, entry, of_listed)
 
     def of_any(self, entry: FileEntry) -> FileEntry:
         """entry, a file under the session's roots as All files lists it: listed whatever stages, practices, fidelities
-        and formats are selected, since those filters apply from Session files onwards; the session's work when it
-        is, by the rule ``of_root`` follows."""
-        return entry.listed_as(True, self._is_work(entry, is_declared=bool(entry.fidelities)))
+        and formats are selected, since those filters apply from Session files onwards."""
+        return entry.listed_as(True, self._is_in_changes(entry, is_declared=bool(entry.fidelities)))
 
     def of_folder(self, entry: FileEntry) -> FileEntry:
         """entry, a file of a session's own folder or workpath, which a page opened on that folder lists whatever is
-        selected, since the folder is no fidelity's output, and which is the folder's work."""
-        return entry.listed_as(True, self._is_work(entry, is_declared=True))
+        selected, since the folder is no fidelity's output."""
+        return entry.listed_as(True, self._is_in_changes(entry, is_declared=True))
 
     def _hiding(self, slugs: list[str], is_hidden_by_formats: bool) -> list[str]:
-        """The labels of the format groups the fidelities called slugs chose, such as markdown or diagram, when they alone
-        leave a file out; none when they do not, so a page tells a list the formats emptied from one with no files yet."""
-        return list(dict.fromkeys(group.label for slug in slugs for group in self._chosen_groups_of(slug))) if is_hidden_by_formats else []
+        """The labels of the format groups the fidelities called slugs chose, such as markdown or diagram, or of the chips
+        on when theirs are all pressed off, when they alone leave a file out; none when they do not, so a page tells a
+        list the formats emptied from one with no files yet."""
+        if not is_hidden_by_formats:
+            return []
+        chosen = list(dict.fromkeys(group.label for slug in slugs for group in self._chosen_groups_of(slug)))
+        shown = self._formats_shown
+        return [label for label in chosen if not shown or label in shown] or shown
 
     def _in_formats(self, format: str, entry: FileEntry, slugs: list[str]) -> bool:
-        """Whether entry, in format, is in a format one of the fidelities called slugs chose, or is published to a link;
+        """Whether entry, in format, is in a format one of the fidelities called slugs chose and no chip left out, or is
+        published to a link; a code file is in the code format whatever language its project writes it in, and
         a file of no fidelity listed has no formats chosen for it, so no format leaves it out."""
-        formats = [name for slug in slugs for group in self._chosen_groups_of(slug) for name in group.formats]
-        return not formats or bool(entry.link) or format in formats
+        groups = [group for slug in slugs for group in self._chosen_groups_of(slug)]
+        shown = self._formats_shown
+        chosen = [group for group in groups if not shown or group.label in shown]
+        return not groups or bool(entry.link) or any(format in group.formats or group.label == self._CODE == Format(format).group for group in chosen)
 
     def _chosen_groups_of(self, slug: str) -> list:
         """The format groups the fidelity called slug chose in the session, each read once for the listing: a fidelity's
@@ -100,12 +121,20 @@ class FileListing:
             self._chosen_by_fidelity[slug] = [group for group in self._selection.format_groups_of(slug) if group.is_chosen]
         return self._chosen_by_fidelity[slug]
 
-    def _is_work(self, entry: FileEntry, is_declared: bool) -> bool:
-        """For main, which works on the whole repository and has no branch of its own to compare, every file there; in a
-        git repository, a file the branch changed; in a plain folder, a file a fidelity declares or holds that is there."""
-        if self._is_main:
-            return entry.exists
-        return entry.is_changed if self._is_repository else entry.exists and is_declared
+    def _is_in_changes(self, entry: FileEntry, is_declared: bool) -> bool:
+        """In a git repository, a file changed or added since the last commit; in a plain folder, where nothing is ever
+        committed, a file a fidelity declares or holds that is there."""
+        return entry.path in self._uncommitted_named if self._uncommitted is not None else entry.exists and is_declared
+
+    @cached_property
+    def _uncommitted_named(self) -> frozenset[str]:
+        """The files changed since the last commit, from the project's top, asked once for the listing."""
+        return frozenset(self._uncommitted.from_top)
+
+    @cached_property
+    def _formats_shown(self) -> list[str]:
+        """The format groups no chip left out, asked once for the listing: each ask works out the ticket's stage."""
+        return self._selection.formats_shown
 
     @cached_property
     def _is_no_practice_selected(self) -> bool:

@@ -12,6 +12,7 @@ import threading
 import time
 import weakref
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +22,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import be, be_below, be_none, contain, contain_only, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session overlays on its graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue, which a ticket's stage reads
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -30,17 +32,22 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.chat.chat import Chat
 from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.explorer import ExplorerEntry
+from harness.installation.data_class import data_of
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphLetGo, GraphReads
+from harness.graph.location import Location
+from harness.graph.practice_rule import SCOPE_ALL
 from harness.graph.settled_heap import SETTLED_HEAP
+from harness.graph.violation import FoundBy, FoundOn, Violation
 from harness.graph.write_failures import FailedWrite, HandEdit, KeptByHand, PutBackOn
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.cells_placed import CellsPlaced
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
-from space.session.session_graph import IDLE_GRAPH_SECONDS
+from space.session.session_graph import IDLE_GRAPH_SECONDS, DocumentGraph, SessionGraph
+from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.files.session_file import VIEWER_SHOWS_LINES, FileTooLongToShowError
 from space.session.files.session_files import NamedPathNotFoundError
 from space.session.spec_support.throwaway_project import ExampleHome
@@ -74,7 +81,8 @@ MANY_CLASSES_TEXT ="".join(f"class Board{number}:\n    def reread(self) -> None:
 
 
 def _session_with_code():
-    """A session working in work/, whose kanban folder holds the ticket and board code, with only Clean Engineering on."""
+    """A session working in work/, whose kanban folder holds the ticket and board code, with only Clean Engineering on,
+    at the Implementation stage, whose code holds classes."""
     repo = Path(SPEC_FOLDERS.made())
     (repo / ".git").mkdir()
     (repo / "work" / "kanban").mkdir(parents=True)
@@ -85,6 +93,7 @@ def _session_with_code():
     for key, practice in session.own_practices.items():
         if key != "clean_engineering":
             practice.enable(False)
+    session.guidance.select(["implementation"], None, None)
     return session
 
 
@@ -108,6 +117,11 @@ def _waited_until(condition) -> None:
     deadline = time.monotonic() + SIDE_BY_SIDE_WAIT_SECONDS
     while not condition() and time.monotonic() < deadline:
         time.sleep(0.001)
+
+
+def _fidelity_named(session, name: str):
+    """The fidelity called name of Clean Engineering as session has it."""
+    return next(fidelity for fidelity in session.practice("clean_engineering").guidance.fidelities if fidelity.name == name)
 
 
 def _session_of_its_own(example) -> None:
@@ -220,6 +234,17 @@ with description("a session's graph"):
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
 
+    with context("asked for the trees of both code files while only Discovery is chosen"):
+        with before.all:
+            def trees(session):
+                session.guidance.select(["discovery"], None, None)
+                return _flattened(_opened_down_to(session, session.graph_trees([TICKET_FILE, BOARD_FILE]).trees, [TICKET_FILE, BOARD_FILE]))
+
+            self.names = _read_once(trees)
+
+        with it("should hold no class, since Discovery writes modules"):
+            expect([name for name in self.names if name in ("Ticket", "Board")]).to(equal([]))
+
     with context("that draws a drawing, in a checkout of two sessions"):
         with before.all:
             _session_of_its_own(self)
@@ -235,25 +260,123 @@ with description("a session's graph"):
         with it("should keep where it drew the cards for the other session's graph too"):
             expect(self.other.last(self.drawing)).not_to(be_none)
 
-    # CDR 0007, kept by the checks since a session's graph opens by names: a new worktree's first check of the repository
-    # starts from what the main clone's main session's checks found, so it reads only the files changed since.
-    with context("checked for the first time, in a repository whose main session was"):
+    # Card a4f1ebb9cc14, sent back: the session opened its graph by names, then laid its pattern overlay on it, which let
+    # go of the manifest of the files read; a graph opened by names with no manifest takes every file for read, so no
+    # filter read one, and graph.return_nodes answered [] for every class of the dev lane's fresh graph.
+    with context("whose session chose a pattern overlay before the graph was made"):
         with before.all:
             _session_of_its_own(self)
-            sessions = Sessions(self.session.checkout.root)
-            sessions.switch("main")
-            root = Path(self.session.checkout.root)
-            sessions.current().graph.reads.refreshed(["."], root / "main-check.json")
-            sessions.switch("desk", self.session.checkout.root, create=True)
-            check = Sessions(self.session.checkout.root).current().graph.reads.whole_check
-            check.checked_at(["."], None, root / "desk-check.json", apart=False)
-            self.read = [file.name for file in root.rglob("*.py") if check.graph.reads.has_read(file)]
+            self.session.choose_overlays(["cdd_architecture"])
+            self.found = [data_of(each) for each in self.session.graph.return_nodes({"name": "Board", "types": ["OoadClass"]})]
 
         with after.all:
             self.home.close()
 
-        with it("should read no file the main session's check found unchanged"):
-            expect(self.read).to(equal([]))
+        with it("should answer a class of a file nobody read"):
+            expect([each["node"]["name"] for each in self.found]).to(contain("Board"))
+
+    # The person, 2026-12-16: "we don't create session specific graphs anymore": one graph per checkout, every session
+    # on the whole checkout opening from the json any of them saved.
+    with context("saved, in a checkout of two sessions"):
+        with before.all:
+            _session_of_its_own(self)
+            sessions = Sessions(self.session.checkout.root)
+            sessions.switch("desk", self.session.checkout.root, create=True)
+            self.desk = sessions.current()
+            sessions.switch("bench", self.session.checkout.root, create=True)
+            self.bench = sessions.current()
+
+        with after.all:
+            self.home.close()
+
+        with it("should be saved in the checkout's shared folder, not in the session's own"):
+            expect(self.desk.session_graph.saved_file).to(equal(Path(self.desk.checkout.root) / ".sessions" / "main" / "graph.json"))
+
+        with it("should be the file the other session's graph opens from"):
+            expect(self.bench.graph.saved_file.path).to(equal(self.desk.graph.saved_file.path))
+
+        # A session working in a folder of its own has its graph rooted there, until its folder is a filter.
+        with it("should leave a session working in a folder of its own saving in its own folder"):
+            expect(self.session.session_graph.saved_file).to(equal(Path(self.session.work_folder) / "graph.json"))
+
+    # CDR 0007 of harness/graph, section 3: the sessions of one checkout hold its one graph in memory, each asked for
+    # what it switches on and chooses (card 40207a047912).
+    with context("held by two sessions of one checkout"):
+        with before.all:
+            _session_of_its_own(self)
+            root = self.session.checkout.root
+            sessions = Sessions.of_project(root)
+            for name in ("desk", "bench"):
+                call = ToolCall({}, root, ToolRequest(chat=ChatPointer(f"{name}-chat")))
+                sessions.switch(name, root, create=True, call=call)
+                setattr(self, f"{name}_call", call)
+            self.desk, self.bench = sessions.current(self.desk_call), sessions.current(self.bench_call)
+            self.desk.practice("stories").enable(False)
+            self.bench.practice("stories").enable(True)
+            self.bench.practice("clean_engineering").of_fidelity(_fidelity_named(self.bench, "modules")).choose_format("claude_artifact", True)
+            self.desk.practice("clean_engineering").of_fidelity(_fidelity_named(self.desk, "modules")).choose_format("claude_artifact", False)
+            self.graph = self.desk.session_graph.graph
+            self.bench_graph = self.bench.session_graph.graph
+            modules = _fidelity_named(self.desk, "modules")
+            with CALLS_BEING_ANSWERED.answering(self.bench_call):
+                self.bench_formats = list(modules.session_output.chosen_formats)
+            with CALLS_BEING_ANSWERED.answering(self.desk_call):
+                self.desk_formats = list(modules.session_output.chosen_formats)
+            self.desk_shows = self.desk.session_graph.viewed([TICKET_FILE])["practices"]
+            self.bench_shows = self.bench.session_graph.viewed([TICKET_FILE])["practices"]
+            self.bench_reads_in = self.bench.practice("clean_engineering").guidance.reading.graph
+            later = time.monotonic() + IDLE_GRAPH_SECONDS + 1
+            self.desk.session_graph.let_go_when_idle(later)
+            self.made_after_let_go = self.desk.session_graph.made
+            self.asked_again = self.bench.session_graph.graph
+
+        with after.all:
+            self.home.close()
+
+        with it("should be the checkout's one graph for both sessions"):
+            expect(self.bench_graph).to(be(self.graph))
+
+        with it("should give the second session's practices the one graph to read"):
+            expect(self.bench_reads_in).to(be(self.graph))
+
+        with it("should show each session's views only the practices that session switches on"):
+            expect(("stories" in self.desk_shows, "stories" in self.bench_shows)).to(equal((False, True)))
+
+        with it("should write the formats the session of the call being answered chose"):
+            expect(("claude_artifact" in self.bench_formats, "claude_artifact" in self.desk_formats)).to(equal((True, False)))
+
+        with it("should let the one graph go once no session asks for it, and make it again at the next ask"):
+            expect((self.made_after_let_go, self.asked_again is self.graph)).to(equal((None, False)))
+
+    with context("made for a checkout whose session kept a change log in its own folder"):
+        with before.all:
+            self.home = ExampleHome()
+            root = Path(SPEC_FOLDERS.made())
+            (root / ".git").mkdir()
+            sessions = Sessions(root)
+            sessions.switch("bench", root, create=True)
+            self.bench_log = Path(sessions.current().work_folder) / "change-log.jsonl"
+            self.bench_log.write_text('{"last": 3}\n', encoding="utf-8")
+            os.utime(self.bench_log, (1, 1))
+            sessions.switch("desk", root, create=True)
+            desk = sessions.current()
+            self.lines = '{"position": 1}\n{"position": 2}\n'
+            (Path(desk.work_folder) / "change-log.jsonl").write_text(self.lines, encoding="utf-8")
+            (Path(desk.work_folder) / "render-stamps.jsonl").write_text('{"stamp": 1}\n', encoding="utf-8")
+            self.main_folder = root / ".sessions" / "main"
+            self.log = desk.session_graph.changes
+
+        with after.all:
+            self.home.close()
+
+        with it("should keep its change log beside the saved graph with every line the session's held"):
+            expect((self.log.file, (self.main_folder / "change-log.jsonl").read_text(encoding="utf-8"))).to(equal((self.main_folder / "change-log.jsonl", self.lines)))
+
+        with it("should keep the session's render stamps beside it"):
+            expect((self.main_folder / "render-stamps.jsonl").is_file()).to(be(True))
+
+        with it("should leave the change log of another session that kept one where it was"):
+            expect(self.bench_log.read_text(encoding="utf-8")).to(equal('{"last": 3}\n'))
 
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below. A
     # session's graph opens by names (card baf9af6cecfc): it reads the files that name epics, stories, modules, contexts
@@ -696,8 +819,8 @@ with description("a session's graph"):
                     self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
                 expect(settles).to(equal([]))
 
-        # A graph opened by names holds what its files write and no more (card baf9af6cecfc): the files are what the next
-        # ask reads, so letting it go writes no graph file.
+        # A graph opened by names is saved as any other (the person, 2026-12-16: "you load a json if it exists"), so the
+        # next ask opens it from its file and reads only what changed since.
         with context("that was opened by names and changed"):
             with before.all:
                 def let_go_changed(session):
@@ -708,8 +831,8 @@ with description("a session's graph"):
 
                 self.saved = _read_once(let_go_changed)
 
-            with it("should write no graph file as it lets it go"):
-                expect(self.saved).to(be(False))
+            with it("should write its graph file as it lets it go"):
+                expect(self.saved).to(be(True))
 
         # Card e7b35642083b: the session gives its graph the session's own practices, which it keeps; each practice's
         # reading went on holding the graph and its nodes after the session let go of it, so no collection freed it.
@@ -775,7 +898,7 @@ with description("a session's graph"):
                 self.session.session_graph.forget()
 
             with it("should refuse the call, naming the graph let go of"):
-                expect(lambda: self.let_go_graph.reads.current(False)).to(raise_error(GraphLetGo))
+                expect(lambda: self.let_go_graph.reads.current()).to(raise_error(GraphLetGo))
 
     # Card 9b99bbcde8f2: no call is being answered once an edit's drawing is written, so what the draw had to say went to
     # the chat the checkout was assigned to, or to the server's log alone.
@@ -811,3 +934,124 @@ with description("a session's graph"):
 
         with it("should tell the other chat nothing"):
             expect(self.sent["chat-rendering"]).to(equal([]))
+
+    with context("counting the violations it holds on a practice"):
+        # A session working in work/ of its project: the session graph names a file from work/, a file's own read from
+        # the project's root, as SessionFile reads it.
+        with before.each:
+            self.project = Path(SPEC_FOLDERS.made(prefix="held-"))
+            self.work = self.project / "work"
+            (self.work / "kanban").mkdir(parents=True)
+            self.ticket = self.work / "kanban" / "ticket.py"
+            self.ticket.write_text(TICKET_TEXT, encoding="utf-8")
+            self.checked = []
+            self.read_alone = {}
+            session = SimpleNamespace(work_root=self.work, checkout=SimpleNamespace(root=self.project), paths=SimpleNamespace(resolved=lambda path: path), accepted_violations=AcceptedViolations(self.work / ".context" / ACCEPTED_VIOLATIONS_FILE, [self.work, self.project]))
+            self.held_by = SessionGraph(session, SimpleNamespace(working=["clean_engineering"]))
+            ruled = SimpleNamespace(ruled_nodes=lambda: [SimpleNamespace(violations=self.checked)])
+            self.held_by._graph = SimpleNamespace(practices=SimpleNamespace(opened={"clean_engineering": SimpleNamespace(reading=SimpleNamespace(in_graph=ruled))}))
+            self.held_by._alone = (["clean_engineering"], SimpleNamespace(files_found=lambda practice: self.read_alone))
+            self.accepted = session.accepted_violations
+
+        with after.each:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should count one rule broken on two nodes of one file twice"):
+            self.checked.extend([_held("kanban/ticket.py", "Ticket.activate"), _held("kanban/ticket.py", "Ticket.close")])
+            expect(len(self.held_by.violations_held("clean_engineering"))).to(equal(2))
+
+        # Card 688da649aba9: a whole path asked of the disk for every violation took most of a board read, 1.7 s of 2 s
+        # on this repository's own board, and over 12 s while the unit tier ran beside it.
+        with it("should ask the disk for the whole path of a file once, however many violations it holds"):
+            self.checked.extend(_held("kanban/ticket.py", f"Ticket.operation_{number}") for number in range(20))
+            real_resolve = Path.resolve
+            asked = []
+
+            def resolved(path: Path, *arguments) -> Path:
+                asked.append(path)
+                return real_resolve(path, *arguments)
+
+            with patch.object(Path, "resolve", resolved):
+                self.held_by.violations_held("clean_engineering")
+            expect(sum(1 for path in asked if path.name == "ticket.py")).to(equal(1))
+
+        with it("should count one rule broken on two lines of one file, on no node, twice"):
+            self.checked.extend([_held("kanban/ticket.py", line=2), _held("kanban/ticket.py", line=5)])
+            expect(len(self.held_by.violations_held("clean_engineering"))).to(equal(2))
+
+        with it("should count once a violation the session graph and the file's own read both found, each naming the file from its own folder"):
+            self.checked.append(_held("kanban/ticket.py", "Ticket.activate"))
+            self.read_alone[self.ticket.resolve()] = [_held("work/kanban/ticket.py", "Ticket.activate")]
+            expect(len(self.held_by.violations_held("clean_engineering"))).to(equal(1))
+
+        with it("should count none of a file fixed and read again on its own since the session graph checked it"):
+            self.checked.append(_held("kanban/ticket.py", "Ticket.activate"))
+            self.read_alone[self.ticket.resolve()] = []
+            expect(self.held_by.violations_held("clean_engineering")).to(equal([]))
+
+        with it("should count none of a file deleted since it was read"):
+            self.checked.append(_held("kanban/ticket.py", "Ticket.activate"))
+            self.ticket.unlink()
+            expect(self.held_by.violations_held("clean_engineering")).to(equal([]))
+
+        with it("should count no candidate a rule that requires a judge listed"):
+            self.checked.append(_held("kanban/ticket.py", "Ticket.activate", candidate=True))
+            expect(self.held_by.violations_held("clean_engineering")).to(equal([]))
+
+        with it("should count no violation a person accepted"):
+            self.checked.append(_held("kanban/ticket.py", "Ticket.activate"))
+            self.accepted.accept(self.checked[0])
+            expect(self.held_by.violations_held("clean_engineering")).to(equal([]))
+
+        # Card 0cbe1c81fd73: the file's own read names the node from the project's root, the acceptance from the
+        # session's folder, and the two never matched, so every accepted violation of a file opened counted again.
+        with it("should count no violation a person accepted under the session graph's naming once its file is read on its own"):
+            self.checked.append(_held("kanban/ticket.py", "Ticket.activate"))
+            self.accepted.accept(self.checked[0])
+            self.read_alone[self.ticket.resolve()] = [_held("work/kanban/ticket.py", "Ticket.activate")]
+            expect(self.held_by.violations_held("clean_engineering")).to(equal([]))
+
+        with it("should count no finding on a line a person accepted under the session graph's naming once its file is read on its own"):
+            self.checked.append(_held("kanban/ticket.py", line=2))
+            self.accepted.accept(self.checked[0])
+            self.read_alone[self.ticket.resolve()] = [_held("work/kanban/ticket.py", line=2)]
+            expect(self.held_by.violations_held("clean_engineering")).to(equal([]))
+
+        with it("should still count a violation accepted on the same node of another file"):
+            (self.work / "kanban" / "board.py").write_text(TICKET_TEXT, encoding="utf-8")
+            self.accepted.accept(_held("kanban/board.py", "Ticket.activate"))
+            self.read_alone[self.ticket.resolve()] = [_held("work/kanban/ticket.py", "Ticket.activate")]
+            expect(len(self.held_by.violations_held("clean_engineering"))).to(equal(1))
+
+        with it("should keep a finding of a rule over the whole working copy beside the file's own read"):
+            self.checked.append(_held("kanban/ticket.py", "Ticket.activate", over_all=True))
+            self.read_alone[self.ticket.resolve()] = [_held("work/kanban/ticket.py", "Ticket.close")]
+            expect(len(self.held_by.violations_held("clean_engineering"))).to(equal(2))
+
+
+def _held(file: str, node: str = "", line: int | None = None, candidate: bool = False, over_all: bool = False) -> Violation:
+    """A violation of one rule with one message, on node of file when one is named (its id names the file, as the
+    graph's do), else on line of it; over_all, of a rule that runs over the whole working copy."""
+    found_on = FoundOn(f"{file}#{node}", node) if node else FoundOn()
+    scope = {"scope": SCOPE_ALL} if over_all else {}
+    return Violation(FoundBy("keep-operations-small-focused", "clean_engineering", found_on, requires_judge=candidate, **scope), "too long", Location(file, line))
+
+
+with description("a document read on its own"):
+    with before.each:
+        self.project = Path(SPEC_FOLDERS.made(prefix="alone-"))
+        self.file = self.project / "ticket.py"
+        self.file.write_text(TICKET_TEXT, encoding="utf-8")
+        self.document = DocumentGraph([])
+        self.document.read(self.project, self.file)
+
+    with after.each:
+        self.document.close()
+        shutil.rmtree(self.project, ignore_errors=True)
+
+    with it("should keep what the file's own read found"):
+        expect(list(self.document.files_found("clean_engineering"))).to(equal([self.file.resolve()]))
+
+    with it("should keep nothing of the file once it is deleted"):
+        self.file.unlink()
+        expect(self.document.files_found("clean_engineering")).to(equal({}))

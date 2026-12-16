@@ -15,6 +15,7 @@ from harness.graph.edit_write import EditWrite
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.graph_reads import GraphLetGo
+from harness.graph.moves_told import MovesTold
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.graph.refused_writes_spec_support import NoFilesWait, NothingTakenOut
 from harness.graph.saved_graph import WRITTEN_IN_FACT
@@ -87,7 +88,10 @@ WHITEBOARD = FidelityFormat("cart", "model", "claude_artifact")
 
 
 class _Reads:
-    """The graph's reading of files: each file read again into it, and what reading one changes."""
+    """The graph's reading of files: each file read again into it, and what reading one changes. It reads every file
+    whole, never by names."""
+
+    opened_by_names = False
 
     def __init__(self) -> None:
         self.refreshed: list[list[str]] = []
@@ -107,7 +111,7 @@ class _Reads:
     def unchanging_after_answer(self, practices):
         return self.unchanging(practices)
 
-    def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> None:
+    def refresh(self, paths: list[str], checks: bool = True) -> None:
         self.refreshed.append(paths)
         self.on_refresh()
 
@@ -118,9 +122,14 @@ class _Practices:
 
     def __init__(self) -> None:
         self.at_paths: dict[str, list] = {}
+        # The practices read into the graph, whose nodes may link the node an edit renames or moves: none.
+        self.opened: dict[str, object] = {}
 
     def of(self, kind: type) -> SimpleNamespace:
         return SimpleNamespace(reading=SimpleNamespace(in_graph=SimpleNamespace(nodes_at_path=lambda path: list(self.at_paths.get(path, [])))))
+
+    def key_of(self, kind: type) -> str:
+        return "fake"
 
 
 class _GraphKept:
@@ -131,6 +140,7 @@ class _GraphKept:
         self.changes = ChangeLog(None)
         self.active_formats = ["markdown", "drawio"]
         self.failures_told = _Told()
+        self.moves_told = MovesTold()
         self.reads = _Reads()
         self.file_texts = FileTexts()
         self.files_waiting = NoFilesWait()

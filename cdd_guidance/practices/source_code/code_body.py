@@ -215,13 +215,18 @@ class CodeBody:
             lines.pop()
         base = next((line[: len(line) - len(line.lstrip())] for line in lines if line.strip()), "")
         # WHY: a line without the first code line's indentation is inside a multi-line string, so it never moves.
-        self._lines = [(line.startswith(base), line[len(base) :] if line.startswith(base) else line) for line in lines]
-        relative = "\n".join(line for _moves, line in self._lines)
+        relative = "\n".join(line[len(base) :] if line.startswith(base) else line for line in lines)
         finished = language is not None and not language.is_unfinished(relative)
         self.text = relative if finished else ""
         self.language = language if finished else None
-        if not finished:
-            self._lines = []
+        # The lines that never move, by their place: the body keeps its text once, where a list of every line beside it
+        # held each line twice, about 100 MB of a whole read of this repository (card 94ec19ac1b39, tracemalloc).
+        self._fixed = frozenset(index for index, line in enumerate(lines) if not line.startswith(base)) if finished else frozenset()
+
+    @property
+    def _lines(self) -> List[tuple[bool, str]]:
+        """Each line of the body, with whether it moves with the body's indentation."""
+        return [(index not in self._fixed, line) for index, line in enumerate(self.text.split("\n"))] if self.text else []
 
     @property
     def is_empty(self) -> bool:
@@ -285,7 +290,8 @@ class CodeBody:
         if kept == self._lines:
             return self
         body = CodeBody()
-        body._lines, body.text, body.language = kept, "\n".join(line for _moves, line in kept), self.language
+        body.text, body.language = "\n".join(line for _moves, line in kept), self.language
+        body._fixed = frozenset(index for index, (moves, _line) in enumerate(kept) if not moves)
         return body
 
     def in_language_of(self, other: "CodeBody", language: CodeLanguage) -> "CodeBody":

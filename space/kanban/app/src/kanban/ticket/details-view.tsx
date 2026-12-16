@@ -46,13 +46,13 @@ function TicketPlaceView({ ticket }: { ticket: TicketClient }) {
   const stageProgress = stage ? ticket.work.progressIn(stage) : []
   return (
     <span className="details-place">
-      <PlaceLinkView label={ticket.name} hint="Browse the session folder" onPress={() => page.editorApp.openFilesOn(ticket, { folder: 'session' })} />
+      <PlaceLinkView label={ticket.name} hint="Browse the session folder" onPress={() => page.editorApp.openFilesOn(ticket)} />
       {ticket.face.origin ? ` · ${ticket.face.origin}` : ''}
       {' · works in '}
-      <PlaceLinkView label={ticket.session.workpath || 'whole repository'} hint="Browse the folder the session works in" onPress={() => page.editorApp.openFilesOn(ticket, { folder: 'workpath' })} />{' '}
+      <PlaceLinkView label={ticket.session.workpath || 'whole repository'} hint="Browse the folder the session works in" onPress={() => page.editorApp.openFilesOn(ticket)} />{' '}
       <PlaceLinkView label="areas" hint="See and change the folder this ticket works in and the three areas it narrows the graph to" onPress={() => void page.roots.openFor(ticket)} />
       {' · '}
-      <PlaceLinkView label={ticket.face.stagePlace} hint={`Browse the files of ${stage?.name ?? 'this stage'}`} isOff={!stageProgress.length} onPress={() => page.editorApp.openFilesOn(ticket, { fidelities: stageProgress.map(progress => progress.fidelity.slug) })} />
+      <PlaceLinkView label={ticket.face.stagePlace} hint={`Browse the files of ${stage?.name ?? 'this stage'}`} isOff={!stageProgress.length} onPress={() => page.editorApp.openFilesOn(ticket)} />
     </span>
   )
 }
@@ -64,7 +64,7 @@ function TicketNotesView({ ticket }: { ticket: TicketClient }) {
     <div className="details-place">
       {ticket.session.handoff ? (
         <>
-          Latest handoff: <PlaceLinkView label={ticket.session.handoff} hint="Open the handoff" onPress={() => page.editorApp.openFilesOn(ticket, { folder: 'session', file: ticket.session.handoff })} />
+          Latest handoff: <PlaceLinkView label={ticket.session.handoff} hint="Open the handoff" onPress={() => page.editorApp.openFilesOn(ticket, { file: ticket.session.handoff })} />
         </>
       ) : (
         'No handoff yet'

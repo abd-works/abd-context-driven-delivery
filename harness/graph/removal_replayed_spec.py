@@ -70,7 +70,7 @@ class _CardedNode(PersistentNode):
 class _Reads:
     """The graph's reading of files: each file read again, read into nothing."""
 
-    def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> None:
+    def refresh(self, paths: list[str], checks: bool = True) -> None:
         """Read nothing."""
 
 

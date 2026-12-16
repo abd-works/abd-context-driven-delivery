@@ -28,12 +28,11 @@ from files_app_browser import (
     STORY_REVIEW,
     FilesStack,
     graph_view,
+    rules_shown,
+    validated,
     open_branches,
 )
 from harness.mcp.spec_support import SpecChat
-
-
-FIDELITIES = "stories-story-map"
 
 
 # Seed: the chat that opened the Files app, checked in with the cdd server as its chat bar checks in.
@@ -46,8 +45,7 @@ STORY_NAME_RULE = "story-name-captures-system-mechanic"
 def opened_from_chat(stack: FilesStack):
     """The Files app on story-review's story map files, opened by review-chat."""
     page = stack.browser.new_page(viewport={"width": 1600, "height": 900})
-    named = {"files": STORY_REVIEW, "fidelity": FIDELITIES, "project": str(stack.project), "chat": REVIEW_CHAT}
-    page.goto(f"http://127.0.0.1:{stack.port}/?{urllib.parse.urlencode(named)}")
+    page.goto(stack.address(STORY_REVIEW, chat=REVIEW_CHAT))
     return page
 
 
@@ -88,9 +86,9 @@ with description("Fix Graph Violations From Files App, in a real browser") as se
         with before.all:
             self.page = opened_from_chat(self.stack)
             markdown_shown(self.page)
+            validated(self.page, REVIEW_MAP)
             graph_view(self.page)
-            self.page.locator(".graph-filters-toggle").click()
-            self.page.get_by_role("button", name="Violations").click()
+            rules_shown(self.page, "STORY MAP")
             self.page.locator('button.graph-node[title="Practice stories"]').wait_for(timeout=GRAPH_READ_MILLISECONDS)
             open_branches(self.page, "stories", "Remove Tickets", "Retire Tickets", "Process Ticket Archive")
             story = self.page.locator('li.graph-entry:has(> .tree-row button.graph-node[title="Story Process Ticket Archive"])')
@@ -124,9 +122,7 @@ with description("Fix Graph Violations From Files App, in a real browser") as se
             self.page = opened_from_chat(self.stack)
             all_session_files(self.page)
             self.page.get_by_role("button", name="List", exact=True).click()
-            rules = self.page.get_by_role("button", name="Rules", exact=True)
-            if rules.get_attribute("aria-pressed") != "true":
-                rules.click()
+            rules_shown(self.page, "STORY MAP")
             self.page.locator(f'button.file-entry[title^="{REVIEW_MAP}"]').first.click()
             self.page.get_by_role("button", name="Source", exact=True).click()
             self.page.locator(f'button.source-rule:has-text("{STORY_NAME_RULE}")').click()
@@ -145,7 +141,7 @@ with description("Fix Graph Violations From Files App, in a real browser") as se
 
         with context("Story: Fix Graph Violations From Files App, Scenario: Fixing one place in the file view sends it alone"):
             with it("Then review-chat is filled with the fix comment on Handle Ticket Deletion's line alone"):
-                place = self.banner.get_by_test_id("violation-place").nth(1)
+                place = self.banner.get_by_test_id("violation-place").filter(has_text="Handle Ticket Deletion")
                 fixed(place, "violation-fix-one")
                 fills = filled(self.stack)
                 expect([len(fills), fills[0].count(f"Rule: {STORY_NAME_RULE}"), "Handle Ticket Deletion" in fills[0]]).to(equal([1, 1, True]))

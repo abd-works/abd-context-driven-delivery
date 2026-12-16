@@ -6,7 +6,7 @@ from dataclasses import replace
 import inspect
 from pathlib import Path, PurePosixPath
 from collections.abc import Collection
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
 from harness.annotations.annotation import hosted_only
 from harness.annotations.class_folder import class_folder
@@ -290,6 +290,16 @@ def _document_scope_of(practice_class: type | None) -> MarkdownScope | None:
         return None
     folder = class_folder(practice_class)
     return MarkdownScope(folder, folder.name, based_on=_document_scope_of(PRACTICE_CATALOGUE.built_on(practice_class)))
+
+
+class SessionOutputs(Protocol):
+    """What answers, for a practice several sessions share, its output (``practice_output_of``) and the output of one
+    of its fidelities (``session_output_of``) in the session the call being answered is for: none when that session
+    works in the practice's own."""
+
+    def practice_output_of(self, practice: PracticeGuidance) -> PracticeOutput | None: ...
+
+    def session_output_of(self, fidelity: FidelityGuidance) -> FidelityOutput | None: ...
 
 
 @hosted_only
@@ -588,29 +598,59 @@ class PracticeGuidance(Guidance):
         """Work in the session that session_output, this practice's PracticeSessionOutput, belongs to: the practice
         knows that session, and each of its fidelities is given what it has there, so it answers its outputs, files and
         reports itself."""
-        self.session = session_output.session
+        self._session = session_output.session
         self._session_output = session_output
-        self._session_folders_held = HeldForAnswer()
+        self._session_folders_held = {}
         for fidelity in self.fidelities:
             fidelity.work_in(session_output.of_fidelity(fidelity))
 
     # The PracticeSessionOutput it works in, which work_in gives it; none until a session works on it.
     _session_output: PracticeOutput | None = None
-    # The folders the session names for it, worked out once for each answer the session gives, since every refresh and
-    # view of the graph asks for them many times in one, and each folder is resolved on disk.
-    _session_folders_held: HeldForAnswer[list[Path]] | None = None
+    # The session it works in, which work_in gives it (``session``).
+    _session: WorkedSession | None = None
+    # What answers its output, and each fidelity's, in the session a call is for, when the sessions of one checkout
+    # share the practice (the checkout's one graph, CDR 0007 of harness/graph, section 3); none while one session works
+    # in it.
+    outputs_asked_of: SessionOutputs | None = None
+    # The folders each session names for it, by the practice's output there, worked out once for each answer that
+    # session gives, since every refresh and view of the graph asks for them many times in one, and each folder is
+    # resolved on disk.
+    _session_folders_held: dict[object, HeldForAnswer[list[Path]]] | None = None
+
+    @property
+    def session_output(self) -> PracticeOutput | None:
+        """What this practice has in the session it works in (a PracticeSessionOutput): its folder there and what each
+        of its fidelities has; none until a session works on it. A practice the sessions of one checkout share answers
+        the output of the session the call being answered is for (``outputs_asked_of``), as each of its fidelities
+        does, so the session, its folder, its reports and its log are that session's own."""
+        asked = self.outputs_asked_of
+        found = asked.practice_output_of(self) if asked is not None else None
+        return found if found is not None else self._session_output
+
+    @property
+    def session(self) -> WorkedSession | None:
+        """The session this practice works in: the session of its output (``session_output``), so a practice the sessions
+        of one checkout share works in the session the call being answered is for; none until a session works on it."""
+        output = self.session_output
+        return output.session if output is not None and output is not self._session_output else self._session
+
+    @session.setter
+    def session(self, session: WorkedSession | None) -> None:
+        self._session = session
 
     @property
     def session_folders(self) -> list[Path]:
         """The folders the session this practice works in names for it, where it writes and the Graph app reads it
         from: the practice's own folder, the one the project's ``.context/config.json`` names for it or else its
         default, then each folder its fidelities declare their outputs under. None outside a session."""
-        if self._session_output is None:
+        output = self.session_output
+        if output is None:
             return []
-        return list(self._session_folders_held.get(getattr(self.session, "answer", None), self._session_folders_now))
+        held = self._session_folders_held.setdefault(output, HeldForAnswer())
+        return list(held.get(getattr(self.session, "answer", None), lambda: self._session_folders_now(output)))
 
-    def _session_folders_now(self) -> list[Path]:
-        folders = [self._session_output.folder, *(root for fidelity in self.fidelities for root in fidelity.session_output.roots)]
+    def _session_folders_now(self, output: PracticeOutput) -> list[Path]:
+        folders = [output.folder, *(root for fidelity in self.fidelities for root in fidelity.session_output.roots)]
         return [Path(folder).resolve() for folder in dict.fromkeys(Path(folder) for folder in folders)]
 
     @agent_instructions
@@ -763,9 +803,22 @@ class PracticeGuidance(Guidance):
 @identity("slug")
 @agent_toolset
 class FidelityGuidance(Guidance):
-    session_output: FidelityOutput = NO_SESSION_OUTPUT
-    """What this fidelity has in the session its practice works in (a FidelitySessionOutput): where it writes each
-    format, the files it declares there, and its reports folder; none until a session works on its practice."""
+    _session_output: FidelityOutput = NO_SESSION_OUTPUT
+
+    @property
+    def session_output(self) -> FidelityOutput:
+        """What this fidelity has in the session its practice works in (a FidelitySessionOutput): where it writes each
+        format, the files it declares there, the formats chosen and its reports folder; none until a session works on
+        its practice. A practice the sessions of one checkout share answers the output of the session the call being
+        answered is for (``PracticeGuidance.outputs_asked_of``), so each session's choices stay its own."""
+        practice = self.practice_guidance
+        asked = practice.outputs_asked_of if practice is not None else None
+        found = asked.session_output_of(self) if asked is not None else None
+        return found if found is not None else self._session_output
+
+    @session_output.setter
+    def session_output(self, session_output: FidelityOutput) -> None:
+        self._session_output = session_output
     judged_on: str = "artifacts"
     """What a validate judges this fidelity's rules against, as its practice document's ``judged_on`` says: the
     ``artifacts`` it writes, read as text, or the ``graph`` validate builds from the code, where rules about the object

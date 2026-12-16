@@ -92,11 +92,25 @@ class FileWaits(FailedWrite):
     way_out: str = ""
     # What the file is read as until it is written.
     read_as: str = "Every screen shows the edit, and the file is written before the next edit or by graph.synch once it can be"
+    # What was changed by hand in the file since the graph read it, where the edit wrote too, as a difference; empty for a
+    # file that waits for anything else.
+    hand_edit: str = ""
+    # The node of the change whose lines in its own file the hand edit changed, as when the person renamed it there, by
+    # the name the change found it by; empty when the hand edit left those lines.
+    node_gone: str = ""
 
     @property
     def said(self) -> str:
         made = f"change {self.change.position} ({self.change.operation} on {self.change.node_path})" if self.change is not None else "its last text"
-        return f"{self.file} waits to be written with {made}: {self.error.rstrip(".")}. {self.read_as}"
+        waits = f"{self.file} was changed by hand since the graph read it, so it waits to be written with {made}" if self.hand_edit else f"{self.file} waits to be written with {made}"
+        return f"{waits}: {self.error.rstrip(".")}.{self._put_back} {self.read_as}"
+
+    @property
+    def _put_back(self) -> str:
+        """How to clear a hand edit that changed the lines of the change's node: put them back as the change found them."""
+        if not self.node_gone:
+            return ""
+        return f" It no longer holds {self.node_gone} as the change found it: put {self.node_gone} back in {self.file} as it was, and the next synch writes the change."
 
 
 @dataclass(frozen=True)

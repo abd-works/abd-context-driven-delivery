@@ -50,6 +50,8 @@ increment:
     - stories are the stories this increment delivers, in the order its thin slice lists them; each stays under its own epic
     - a story is delivered by one increment at most
     - retires are the stories an earlier increment delivered that this increment's new stories replace; each stays on the map, under its own epic, as the spine this increment changes
+  written:
+    - retires: JoinedLinks()
   rules:
 
 story:
@@ -91,10 +93,10 @@ scenario:
   examples?: [example]
   invokes?: [operation | property]
   specifiedBy?: [observation]
-  shownOn?: [screen]
+  shownOn?: [screen | control]
   where:
     - steps match given+ (when then+)+
-    - shownOn is the screen whose shows_scenarios holds this scenario; with none, the scenario shows its story's screen
+    - shownOn is each screen and control whose shows_scenarios holds this scenario; with none, the scenario shows its story's screen
     - outline when two or more examples run through the same steps
     - examples cover every domain concept the steps name
     - invokes is the union of invokes on these steps
@@ -127,6 +129,8 @@ step:
     - a step shows on the screen of each interaction it is pairedOn, else on its scenario's screen, else its story's
     - names is the domain model class each domain term the step links names; a step with no linked term has none
     - but marks a missing state
+  written:
+    - names: ModelLinks()
   rules:
     - plain-english-gwt-steps
     - gwt-steps-trace-to-domain-operations
@@ -139,7 +143,9 @@ given:
   fidelity: scenarios
   is: step
   invokes?: [operation | property]
+  observes?: [example]
   where:
+    - observes is the examples its own text names
     - a realization's invokes are the model operations its calls name, matched through the step's domain-term links
   rules:
     - code-steps-invoke-code
@@ -151,7 +157,9 @@ when:
   fidelity: scenarios
   is: step
   invokes?: [operation | property]
+  observes?: [example]
   where:
+    - observes is the examples its own text names
     - invokes is required only of a When backed by code, a story test's or a realization's (code-steps-invoke-code)
     - a realization's invokes are the model operations its calls name, matched through the step's domain-term links
   rules:
@@ -163,8 +171,10 @@ when:
 then:
   fidelity: scenarios
   is: step
+  invokes?: [operation | property]
   observes?: [example]
   where:
+    - invokes is the model operations and properties its test calls to check the outcome
     - observes is the examples its own text names and those the Givens of its scenario and of its story's Background name; an example of a markdown scenarios file is observed only by the steps of that file
     - observes is required only where a model is written for the story's area of the map (then-observes-an-example)
   rules:
@@ -179,6 +189,7 @@ background:
   is: given
   named_by: name
   given: [given]
+  steps?: [given]
   belongsTo: [story | scenario]
   where:
     - present only when more than one scenario shares the state
@@ -194,6 +205,9 @@ example:
     - demonstrates is the one class its table is the examples of, the class its group heading links, else the class its first column's header links, and each class a step links straight before linking the example by path
     - demonstrates and retrievedUsing are required only where a model is written for the story's area of the map
     - refersTo is each example a cell of its table links by path (example-cells-link-the-examples-they-name); a name with no link refers to nothing
+  written:
+    - demonstrates: ModelLinks()
+    - refersTo: CellLinks()
   rules:
     - examples-declare-seed-vs-interaction
     - examples-trace-domain-model

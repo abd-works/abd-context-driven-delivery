@@ -22,6 +22,8 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.graph.file_lines import long_path
 from harness.graph.graph import Graph
+from harness.graph.spec_support import saved_by_names
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.metrics.measure_types import SPEED
 from harness.metrics.measured_fact_log import FactAlreadyRecorded
 from harness.metrics.measurements import Measurements
@@ -47,7 +49,8 @@ _BUDGET_SECONDS = 0.3
 
 
 class _GraphCodeCopied:
-    """A throwaway copy of the slice, read whole and saved, then opened from the saved graph in a graph of its own."""
+    """A throwaway copy of the slice, opened by names with every file opened and saved (``saved_by_names``), then
+    opened from the saved graph in a graph of its own (``load_json``)."""
 
     def __init__(self) -> None:
         self.root = Path(SPEC_FOLDERS.made(prefix="ce-"))
@@ -56,13 +59,9 @@ class _GraphCodeCopied:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(long_path(source), target)
         (self.root / ".git").mkdir()
-        self._load(force=True)
-        self.graph = self._load(force=False)
-
-    def _load(self, force: bool) -> Graph:
-        graph = Graph()
-        graph.load_working_copy(str(self.root), {practice: str(self.root) for practice in _PRACTICES}, database=str(self.root), force=force)
-        return graph
+        saved_by_names(self.root, rules=False, practices=list(_PRACTICES))
+        self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in _PRACTICES])
+        self.graph.load_json(self.root)
 
     def refreshed_after_changing_a_body(self) -> float:
         """The seconds a refresh of the code file took, running no rules, once one of its bodies was changed by hand."""
@@ -71,7 +70,7 @@ class _GraphCodeCopied:
         changed = text.replace(_BODY, _CHANGED_BODY, 1) if _CHANGED_BODY not in text else text.replace(_CHANGED_BODY, _BODY, 1)
         path.write_text(changed, encoding="utf-8", newline="\n")
         started = time.perf_counter()
-        self.graph.reads.refresh([str(self.root / _CODE)], apart=False, checks=False)
+        self.graph.reads.refresh([str(self.root / _CODE)], checks=False)
         return time.perf_counter() - started
 
 

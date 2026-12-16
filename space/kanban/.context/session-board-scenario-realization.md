@@ -41,7 +41,8 @@ it should drop the band when the chat list answers, because the chats are read t
 -> BoardStore.change({ serverFailure: 'lost' })
   -> board-store.saveLayout()
   -> BoardStore.dismissToast()
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 ```
 
 #### with a tool failing
@@ -1557,12 +1558,14 @@ it should stay open on the new ticket, so its areas can be set up with the chat
 
 ```
 it should choose the only chat connected
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 ```
 
 ```
 it should choose the first of several when none has been picked
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 ```
 
 ```
@@ -1575,12 +1578,14 @@ it should choose again the chat a person picked once it is back
     -> BoardStore.change()
       -> board-store.saveLayout()
       -> BoardStore.dismissToast()
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 ```
 
 ```
 it should send once a person picks one of several
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 -> ChatClient.choose('chat-2')
   -> BoardStore.change()
     -> board-store.saveLayout()
@@ -1602,7 +1607,8 @@ it should keep a picked chat while it stays connected
     -> BoardStore.change()
       -> board-store.saveLayout()
       -> BoardStore.dismissToast()
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 ```
 
 ```
@@ -1615,7 +1621,8 @@ it should let go of a chat that has gone
     -> BoardStore.change()
       -> board-store.saveLayout()
       -> BoardStore.dismissToast()
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 -> ChatClient.canSend
 ```
 
@@ -1631,7 +1638,8 @@ it should send a skill as a command
 
 ```
 it should name the chat a command went to and the whole command
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 -> ChatClient.choose('chat-2')
   -> BoardStore.change()
     -> board-store.saveLayout()
@@ -1661,28 +1669,32 @@ it should show a message as waiting until the chat takes it
 it should show a message as taken, not yet shown, once the chat has taken it
 -> ChatClient.command('/actions-validate a')
 -> ChatClient.fill('Split this')
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 ```
 
 ```
 it should say why the chat could not show a message
 -> ChatClient.command('/actions-validate a')
 -> ChatClient.fill('Split this')
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 ```
 
 ```
 it should show a message as done once the chat has finished working on it
 -> ChatClient.command('/actions-validate a')
 -> ChatClient.fill('Split this')
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 ```
 
 ```
 it should put a message the chat did not show back in its queue when a person resends it
 -> ChatClient.command('/actions-validate a')
 -> ChatClient.fill('Split this')
--> ChatClient.refresh()
+-> ChatClient.follow()
+-> ChatClient.refreshMessages()
 -> ChatClient.resend(failed.message)
 ```
 

@@ -92,16 +92,16 @@ with describe("a practice a refresh reads again only because a practice it reads
         self.root = Path(SPEC_FOLDERS.made()) / "input"
         copy_tree(_SAMPLE, self.root)
         graph = Graph()
-        graph.load_working_copy(str(self.root), {key: "." for key in _EVERY_PRACTICE}, force=True)
+        graph.load_files(str(self.root), list(_EVERY_PRACTICE), ["."])
         with _ReadsRecorded(graph) as self.recorded:
             for file, held, edited in _EDITS.values():
                 path = self.root / file
                 original = path.read_text(encoding="utf-8")
                 assert held in original, held
                 path.write_text(original.replace(held, edited, 1), encoding="utf-8")
-                graph.reads.refresh([str(path)], apart=False)
+                graph.reads.refresh([str(path)])
                 path.write_text(original, encoding="utf-8")
-                graph.reads.refresh([str(path)], apart=False)
+                graph.reads.refresh([str(path)])
 
     with after.all:
         shutil.rmtree(self.root.parent, ignore_errors=True)

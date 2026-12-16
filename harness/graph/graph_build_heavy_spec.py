@@ -16,7 +16,8 @@ Meanwhile a crowd of other chats, as the Session Board's open pages are, keep as
 chat calls ``cdd.ping`` and that tool every half second for as long as any build runs, timing every answer.
 
 Last, the Graph app's whole load (``graph.load_practice_roots``) of a session whose Stories, DDD and Clean Engineering
-roots are three different folders, with a second folder added to DDD's tactics, holds the nodes a load of the same files
+roots are three different folders, with a second folder added to DDD's tactics, once the nodes under the roots are opened
+as the Graph app opens them (``graph.return_nodes`` with the roots in paths), holds the nodes a load of the same files
 (``graph.load_files``) holds.
 
 The four run at the same time, each on a server and a project of its own (``AllAtOnce``), and each context reads the
@@ -40,6 +41,7 @@ import anyio
 from expects import be_above, be_below, contain, equal, expect
 from mamba import after, before, description, _it, it
 
+from harness.graph.load_scope import LoadScope
 from harness.installation.context_config import ContextConfig
 from harness.mcp.spec_support import SpecServer
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -60,7 +62,6 @@ _BUILDERS = 5
 _CROWD = 20
 _ANSWER_WITHIN_SECONDS = 2
 _BUILD_SECONDS = 900
-_LOADED = '{"message": "Loaded the working copies.", "rebuilt_because": ""}'
 # The files each of the six validators refreshes in the shared graph, from the practices folder: code and specs, so
 # every practice that reads the practices folder reads a file again.
 _VALIDATED = (
@@ -98,6 +99,10 @@ _BOOKSHOP = _REPO_ROOT / "cdd_guidance" / "practices" / "stories" / "model" / "f
 # The folder each practice works in, as the project's .context/config.json names it.
 _PRACTICE_FOLDERS = {"stories": "story_tests", "ddd": "ordering", "clean_engineering": "src"}
 _TURNED_OFF = ("ux", "bdd")
+# What graph.return_nodes says on a practice's root while files under the paths asked for are left unread.
+_MORE_TO_READ = "ask for the same paths again to read more of them"
+# How many times the files under one root are asked for at most: each asks reads ten of them.
+_OPENING_ROUNDS = 10
 # What the server answers a call that outlives the seconds it waits for it.
 _STILL_RUNNING = "is still running after"
 
@@ -140,18 +145,28 @@ class Pinging:
         return statistics.median(seconds for _tool, seconds in self.answers)
 
 
+def _loaded_answer(project: Path) -> dict:
+    """What a load of every file under project (``graph.load_files`` of its whole folder) answers, whole: how many files
+    it read, each file under project outside the folders a scan skips (*LoadScope*), counted before the load, and no
+    reason to open the graph again."""
+    read = LoadScope.of_paths(project, ["."]).edited_files or []
+    return {"message": f"Loaded {len(read)} edited files.", "rebuilt_because": ""}
+
+
 class BuildsWhilePinging:
     """Several chats build the graph at once, each on a project of its own, a copy of ``cdd_guidance/practices``, while
     others ask the server small things. Each chat's call works in the session its project opens, as every chat's does
-    now that the server imports the session package with the guidance at start (6c7553188): the build reads the
-    session's project and saves its graph in the session's folder, ``.sessions/main/graph.json``. Before, the builders
+    now that the server imports the session package with the guidance at start (6c7553188): the build reads every file
+    of the session's project (``graph.load_files`` of its whole folder), and the chat then saves its graph in the
+    session's folder (``graph.save_json``), ``.sessions/main/graph.json``. Before, the builders
     loaded the repository's practices folder from an empty project, which a session reads nothing of, so each build
     took seconds and saved its graph in the empty project's session."""
 
     def __init__(self, server: SpecServer) -> None:
         self.server = server
         self.pinging = Pinging(server)
-        self.build_results: list[str] = []
+        # Each build's answer, with the answer a load of its project gives.
+        self.build_results: list[tuple[dict, dict]] = []
         self.progress_reports = 0
 
     def run(self, projects: list[Path]) -> None:
@@ -171,9 +186,11 @@ class BuildsWhilePinging:
 
     async def _build(self, project: Path) -> None:
         async with self.server.chat(project, _BUILD_SECONDS) as builder:
-            arguments = {"folder": str(project), "practices": {key: "." for key in _PRACTICE_KEYS}, "force": True}
-            result = await builder.call_tool("graph.load_working_copy", arguments=arguments, progress_callback=self._heard)
-            self.build_results.append(result.content[0].text)
+            arguments = {"folder": str(project), "practices": list(_PRACTICE_KEYS), "files": ["."]}
+            expected = _loaded_answer(project)
+            result = await builder.call_tool("graph.load_files", arguments=arguments, progress_callback=self._heard)
+            await builder.call_tool("graph.save_json", arguments={})
+            self.build_results.append((json.loads(result.content[0].text), expected))
 
     async def _heard(self, _progress: float, _total: float | None, _message: str | None) -> None:
         self.progress_reports += 1
@@ -187,7 +204,8 @@ class RefreshesWhilePinging:
         self.server = server
         self.project = project
         self.pinging = Pinging(server)
-        self.loaded = ""
+        self.loaded: dict = {}
+        self.loaded_expected: dict = {}
         self.refresh_results: list[str] = []
         self.refresh_seconds: list[float] = []
 
@@ -196,9 +214,9 @@ class RefreshesWhilePinging:
 
     async def _run(self) -> None:
         async with self.server.chat(self.project, _BUILD_SECONDS) as loader:
-            practices = {key: "." for key in _PRACTICE_KEYS}
-            arguments = {"folder": str(self.project), "practices": practices, "force": True}
-            self.loaded = (await loader.call_tool("graph.load_working_copy", arguments=arguments)).content[0].text
+            arguments = {"folder": str(self.project), "practices": list(_PRACTICE_KEYS), "files": ["."]}
+            self.loaded_expected = _loaded_answer(self.project)
+            self.loaded = json.loads((await loader.call_tool("graph.load_files", arguments=arguments)).content[0].text)
         refreshed = anyio.Event()
         async with anyio.create_task_group() as group:
             group.start_soon(self._refresh_all, refreshed)
@@ -236,7 +254,7 @@ class ValidatesWhilePinging(RefreshesWhilePinging):
     async def _refreshed(self, validator, files: tuple[str, ...]) -> str:
         """Whether the validate answered with its graph report: a call that outlives the seconds the server waits is
         called again, as an agent does."""
-        arguments = {"guidance": _VALIDATED_GUIDANCE, "graph": True, "paths": list(files)}
+        arguments = {"guidance": _VALIDATED_GUIDANCE, "paths": list(files)}
         while True:
             result = await validator.call_tool("validate.validate", arguments=arguments)
             answer = result.content[0].text
@@ -271,11 +289,24 @@ class PracticeRootsLoad:
             self.loaded = (await chat.call_tool("graph.load_practice_roots", arguments={})).content[0].text
             # The Graph app opened again, with nothing changed under the roots since.
             self.again = (await chat.call_tool("graph.load_practice_roots", arguments={})).content[0].text
+            # A graph opened by names holds the names alone until a node of a file is opened, as the Graph app opens the
+            # nodes it shows: every file under the roots opened so first.
+            await self._opened_under_roots(chat)
             self.from_roots = await self._saved_nodes(chat)
             files = sorted(set(_PRACTICE_FOLDERS.values()))
             arguments = {"folder": str(self.project), "practices": list(_PRACTICE_FOLDERS), "files": files}
             await chat.call_tool("graph.load_files", arguments=arguments)
             self.from_files = await self._saved_nodes(chat)
+
+    async def _opened_under_roots(self, chat) -> None:
+        """Open every file under each practice's root, as the Graph app opens the nodes it shows: ``graph.return_nodes``
+        with the root in paths reads the first files under it the graph has not read, and says so while some are left
+        (*UncheckedFiles*), so it is asked again until none is."""
+        for root in sorted(set(_PRACTICE_FOLDERS.values())):
+            for _round in range(_OPENING_ROUNDS):
+                answer = (await chat.call_tool("graph.return_nodes", arguments={"filter": {"paths": [root]}})).content[0].text
+                if _MORE_TO_READ not in answer:
+                    break
 
     async def _saved_nodes(self, chat) -> dict[str, set[str]]:
         """The id of every node the session's graph holds now, by practice, read from the file ``graph.save_json``
@@ -394,7 +425,8 @@ with description("the cdd server while several chats build a graph at once") as 
             shutil.rmtree(project.parent, ignore_errors=True)
 
     with it("should finish every build"):
-        expect(self.probe.build_results).to(equal([_LOADED] * _BUILDERS))
+        results = self.probe.build_results
+        expect((len(results), [answer for answer, _expected in results])).to(equal((_BUILDERS, [expected for _answer, expected in results])))
 
     with it("should save each build's graph in its session's folder, which its build writes, holding the classes it read"):
         expect([_classes_saved(project / ".sessions" / "main" / "graph.json") > _CLASSES_READ_AT_LEAST for project in self.projects]).to(equal([True] * _BUILDERS))
@@ -433,7 +465,7 @@ with description("the cdd server while several chats refresh the one graph their
             shutil.rmtree(self.project.parent, ignore_errors=True)
 
     with it("should load every practice into the shared graph first"):
-        expect(self.probe.loaded).to(equal(_LOADED))
+        expect(self.probe.loaded).to(equal(self.probe.loaded_expected))
 
     # Card f4784aebb24b: a chat's second refresh answered that its files were held as they are now, which is right
     # when no other chat's refresh changed the graph between its rounds.
@@ -471,7 +503,7 @@ with description("the cdd server while several chats validate files of the one g
             shutil.rmtree(self.project.parent, ignore_errors=True)
 
     with it("should load every practice into the shared graph first"):
-        expect(self.probe.loaded).to(equal(_LOADED))
+        expect(self.probe.loaded).to(equal(self.probe.loaded_expected))
 
     with it("should answer every validate with its graph report"):
         expected = [f"{' '.join(files)}: True" for files in _VALIDATED for _round in range(_ROUNDS)]
@@ -517,4 +549,4 @@ with description("the Graph app's whole load of a session whose practices work i
 
     # Ryder-3 (card e9f4527ff5f0): each open of the Graph app read every root again, minutes on a whole repository.
     with it("should read nothing again when the Graph app loads it again with nothing changed under the roots"):
-        expect(self.load.again).to(contain("held as they are now"))
+        expect(self.load.again).to(contain("holds the names of every practice as the files are now"))

@@ -141,8 +141,9 @@ with description("a story map drawn in a worker process for a chat's call in a s
         folder = self.project.root / ".context"
         folder.mkdir()
         (folder / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
-        (folder / "orders").mkdir()
-        (folder / "orders" / "browse_product_catalog_story.test.md").write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
+        stories = self.project.root / "story_tests" / "manage-customer-orders" / "place-new-order"
+        stories.mkdir(parents=True)
+        (stories / "browse_product_catalog_story.test.md").write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
         call = ToolCall({}, self.project.root, ToolRequest(answers_a_chat=True))
         self.results = Render().for_call(call).render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
         self.drawing = (folder / "story-map.drawio").read_text(encoding="utf-8")
@@ -151,7 +152,7 @@ with description("a story map drawn in a worker process for a chat's call in a s
         self.project.close()
 
     with it("should link each story to its own file, as its node in the graph places it"):
-        expect(self.drawing).to(contain('link="orders/browse_product_catalog_story.test.md"'))
+        expect(self.drawing).to(contain('link="../story_tests/manage-customer-orders/place-new-order/browse_product_catalog_story.test.md"'))
 
     with it("should link each epic to its entry in the story map"):
         expect(self.drawing).to(contain('link="story-map.md#e-manage-customer-orders"'))

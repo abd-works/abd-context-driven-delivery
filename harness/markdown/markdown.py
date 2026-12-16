@@ -173,6 +173,9 @@ class MarkdownText:
         self._yaml_fields: dict[str, Any] | None = None
         # The name and body of each block under its first heading, found once.
         self._child_blocks_found: list[tuple[str, str]] | None = None
+        # Each heading's section by the anchor a link names it by, found once: a realization's every heading links a
+        # section of one scenarios file, and finding each anchor anew read all of its sections again (issue #205).
+        self._sections_by_anchor: dict[str, HeadingSection] | None = None
 
     @property
     def text(self) -> str:
@@ -280,7 +283,9 @@ class MarkdownText:
         """The lines, counted from 1, of the section under the heading a link names by anchor, such as
         ``story-delete-ticket`` for ``## Story: Delete Ticket``: its heading through its last line with text before the
         next heading as high or higher; none when no heading has that anchor."""
-        found = next((section for section in self.sections() if section.anchor == anchor), None)
+        if self._sections_by_anchor is None:
+            self._sections_by_anchor = {section.anchor: section for section in self.sections()}
+        found = self._sections_by_anchor.get(anchor)
         return (found.start_line, found.end_line) if found is not None else None
 
     def sections(self) -> list[HeadingSection]:

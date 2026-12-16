@@ -1,0 +1,72 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:30:20.507726+00:00",
+  "prompts": [
+    {
+      "id": "1320cc5ff5ea",
+      "text": "The person, 2026-12-15: \"I would make the node editor a separate panel; it's a great idea but we should be able to get at it from any UI, not just the KG\".\n\nBuild: the Node Editor is a pane of the master app, with its own folder beside knowledge-graph, file-explorer and content-viewer, and its own button among the panes in the guidance panel. It edits the node chosen last in any pane: today the KG app's tree, the File Explorer's Graph list, and a node shown in the Content Viewer; the CDD Kanban, Story UI and Story Explorer join when they are panes. Each of those offers Edit on a node, which turns the pane on when it is off. With no node chosen, it says to choose one. It keeps what the editor has now: the boxes only for values that are there or that can be added, Add Child To, and no Remove button (the tree's \u2715 asks first). The KG app keeps its tree, with the + and \u2715, and no editor of its own.\n\nIt comes after the card that moves the KG app's source into the Content Viewer, so one chosen node feeds both panes: keep one place that holds the chosen node, and build no second one, since card c2b5b4a2b5ee moves it onto the Session. Reading values through graph.editable_facts, click-to-edit labels and the story's other faults stay on card 7b577c6c43cc.\n\nRead first: .context/story-map.md 1834 (the generic node editor), harness/panes/panes.py and its spec, space/guidance_panel/.context, harness/graph/.context/graph-model.md, and story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows. Add the story Show Node Editor As Pane beside the other stories of Show Every UI As A Pane, with scenarios for opening it from each pane, with no node chosen, and for a second node chosen while it is open. Choices also changes harness/panes/panes.py, for the parent pane: read that file again just before editing it and commit it at once.\n\nDone when those scenarios pass in unit and app tests, the KG app has no editor of its own, and the page works on the sample.",
+      "steps": [
+        {
+          "text": "Write the story Show Node Editor As Pane with its scenarios, and correct the models that keep the editor in the KG app",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The Node Editor is a pane with its own folder and button, editing the node chosen last in any pane",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The KG app, the File Explorer and the Content Viewer each offer Edit on a node, and the KG app's own editor is gone",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Choose Edit on a node in the KG app, the File Explorer and the Content Viewer: does the Node Editor panel open on it each time?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Panel",
+      "title": "The Node Editor is a panel of its own, reached from every UI"
+    }
+  ]
+}

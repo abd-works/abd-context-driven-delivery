@@ -111,6 +111,16 @@ with description("a session"):
             expect(self.event().session.name).to(equal("main"))
 
         with context("with a named session opened after the hook server started"):
+            with before.all:
+                # The first session a process opens reads every practice's guidance for its graph, which takes most of a
+                # second; opened once here, outside the examples' time, so no example pays for that first read.
+                warm_home = ExampleHome()
+                warm_root = Path(SPEC_FOLDERS.made())
+                (warm_root / "work").mkdir()
+                warm_home.sessions(warm_root).switch("alpha", warm_root / "work", create=True)
+                HookPayload({"hook_event_name": "stop"}, warm_root).session.practice("stories").guidance
+                warm_home.close()
+
             with before.each:
                 self.work = self.root / "work"
                 self.work.mkdir()

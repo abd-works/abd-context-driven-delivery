@@ -3,8 +3,9 @@ nodes with the same facts, the same edges, and the same violations, practice by 
 of CDR 0005 (harness/graph/.context/cdr/0005-session-graph-is-cached-and-filters-never-build.md), run against today's
 ``Graph.refresh``: a session graph kept between changes is only safe once each edit refreshes to what a full build reads.
 
-Each edit runs on a throwaway copy of its project: the copy is built whole, edited, refreshed with the files the edit
-changed, and built whole again from nothing; the refreshed graph must equal the second build. Every build and refresh
+Each edit runs on a throwaway copy of its project: the copy is opened by names with every file opened and every rule
+run, edited, refreshed with the files the edit changed, and opened so again from nothing; the refreshed graph must equal
+the second. Every build and refresh
 runs in this process, for a chat's call as the cdd server runs them, the edits side by side."""
 
 import shutil
@@ -16,7 +17,8 @@ from mamba import before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.spec_support import graph_state, state_differences
+from harness.graph.spec_support import graph_state, opened_whole, state_differences
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -25,7 +27,7 @@ from space.session.spec_support.folder_reaper import remove_folder
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # Every practice, each read from the project's root, as a session that has them all reads them.
-_EVERY_PRACTICE = {key: "." for key in ("stories", "ddd", "ux", "clean_engineering", "bdd")}
+_EVERY_PRACTICE = ("stories", "ddd", "ux", "clean_engineering", "bdd")
 # A build for a chat's call.
 _FOR_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
 # The edits run side by side.
@@ -58,10 +60,10 @@ class _Project:
         return root
 
     def built(self, root: Path) -> Graph:
-        """The graph of the copy at root, built whole from nothing."""
-        graph = Graph()
-        graph.load_working_copy(str(root), _EVERY_PRACTICE, overlays=self.overlays, force=True, call=_FOR_A_CHAT)
-        return graph
+        """The graph of the copy at root, opened from nothing by names with every file opened and every rule run."""
+        graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in _EVERY_PRACTICE])
+        graph.overlays = list(self.overlays)
+        return opened_whole(graph, root, rules=True)
 
 
 # The LERN sample every practice reads: TypeScript code, a markdown story test with its examples, and a server spec.
@@ -144,7 +146,7 @@ _RENAME_PYTHON_FILE = _Edit(_SLICE, "rename a Python file", "harness/graph/locat
 _CHANGE_MODEL_HEADING_CODE_LINKS_TO = _Edit(_SLICE, "change a class heading code links to in a model document", "harness/graph/.context/graph-model.md",
                                             "## ModelChildren : list", "## ModelKids : list")
 _RENAME_PYTHON_OPERATION_STEPS_INVOKE = _Edit(_SLICE, "rename an operation a story's steps invoke", "harness/graph/graph_reads.py",
-                                              "    def load(self, force: bool, apart: bool)", "    def load_all(self, force: bool, apart: bool)")
+                                              "    def open(self, folder: Path)", "    def open_folder(self, folder: Path)")
 _CHANGE_SLICE_SCENARIO_FILE = _Edit(_SLICE, "change a story's scenario file",
                                     "story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md",
                                     "*Then* the file bar lists *order.py* alone", "*Then* the file bar lists *order.py* and nothing else")

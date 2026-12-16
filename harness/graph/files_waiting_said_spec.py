@@ -123,7 +123,7 @@ with description("the files a page lists of which a call reads the first few (Gr
         self.shop = _Shop()
         self.files = [self.shop.project.root / file for file in (DESK, TILL, "shop/page.css")]
         with patch.object(graph_reads, "FILES_OPENED_AT_ONCE", 1):
-            self.shop.project.graph.reads.current(False, files=self.files)
+            self.shop.project.graph.reads.current(files=self.files)
 
     with after.all:
         projects_closed()

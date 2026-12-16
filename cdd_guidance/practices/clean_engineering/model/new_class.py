@@ -70,7 +70,7 @@ class NewClass:
             self._put_at_end(self.document, ["", *self._card])
         self._texts.write_held()
         # Read with the code, a card that was there already and the class it describes are one node.
-        self._reading.graph.reads.refresh([str(self._root / file) for file in (self.code_file, self.document) if file], apart=False, checks=False)
+        self._reading.graph.reads.refresh([str(self._root / file) for file in (self.code_file, self.document) if file], checks=False)
         at = self.code_file or self.document
         node = next((node for node in self._classes_in(at) if node.name == self._name), None)
         if node is None:

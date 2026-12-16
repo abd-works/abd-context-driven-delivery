@@ -744,6 +744,12 @@ class PracticeFormats:
         a practice whose drawings place a part by what the other parts hold, each drawn again whole."""
         return None
 
+    def read_back_by(self, format: Format, cell: str) -> bool:
+        """Whether a drawing in format is read back by where the cell with that id stands, so a part drawn alone must
+        stand clear of it (*DrawnIds* ``stands_clear``); every cell is, as here, for a practice that draws nothing a
+        reading passes over."""
+        return True
+
     def unlinked_parts(self, model: ObjectModel) -> list[str]:
         """The parts of model, drawn from the graph, that carry no link, since no node is written at their place; none
         for a practice whose parts each carry the links of the node they were made from, as here."""

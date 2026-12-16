@@ -1,7 +1,7 @@
 """SliceLinks. The links of a UX map kept as the knowledge graph's slice whose other end the graph no longer holds, as one
 read of the slice settles each, so none leaves ``ux.json`` without being named.
 
-A step is reworded more often than it is deleted, and its node id names a checksum of its words, so an interaction's ``whenStep`` or ``thenSteps``
+A step is reworded more often than it is deleted, and its node id names a checksum of its words, so an interaction's ``when`` or ``thens``
 edge written before the change names an id the graph no longer holds. Each such edge is matched again to the step at
 the path the edge recorded (``STEP_PATH_FACT``), and **re-linked** to it: a step's path, its scenario's and its place
 there, is what a reworded step keeps, and a step is never matched by its words. A step moved by hand to another place
@@ -45,7 +45,7 @@ STEP_PATH_FACT = "step_path"
 SLICE_LINKS_FACT = "slice_links"
 """The fact the UX practice's root keeps of the links each read of a slice re-linked, kept stale or dropped, by file."""
 STEP_EDGES = frozenset({WHEN_STEP, THEN_STEPS})
-"""The edges of an interaction that lead to the steps of its pair: its ``whenStep`` and ``thenSteps``."""
+"""The edges of an interaction that lead to the steps of its pair: its ``when`` and ``thens``."""
 RELINK_TOOL = "ux-map.relink_stale_step"
 """The node tool that points a stale link at the step now at its place."""
 
@@ -274,9 +274,14 @@ class SliceLinkRead:
 
     def _deleted_story_file(self, child: str) -> str:
         """The story file the step child names, when Stories is read, the graph holds no node read from it, and it is
-        under no folder Stories may be named from (*PracticeReading.folders_named_from*); empty otherwise."""
+        under no folder Stories may be named from (*PracticeReading.folders_named_from*), nor, named from the folder the
+        project's config names for Stories as the slice keeps it (*LinkForm*), as this graph names it; empty otherwise."""
         address = StepId.parse(child)
-        if address is None or self.tree is None or self.tree.holds_file(address.file) or self.tree.stories.is_there(address.file):
+        if address is None or self.tree is None:
+            return ""
+        held = StepId.parse(LinkForm(self.graph).held(child))
+        files = dict.fromkeys([address.file, *([held.file] if held is not None else [])])
+        if any(self.tree.holds_file(file) or self.tree.stories.is_there(file) for file in files):
             return ""
         return address.file
 

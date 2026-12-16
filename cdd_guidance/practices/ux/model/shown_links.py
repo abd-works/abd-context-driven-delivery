@@ -1,7 +1,8 @@
 """ShownLinks. The relations a screen or a control shows what it serves by, as every format writes them: each story
 (``shows``), each scenario (``shows_scenarios``) and, in a map kept as the knowledge graph's slice, each step of its
-interactions' pairs it shows itself (``showsSteps``). The base node's one set of link edits writes them
-(``PersistentNode.linked``), with what each relation adds."""
+interactions' pairs it shows itself (``showsSteps``). The UX schema's ``written:`` blocks of a screen and a control
+name each writer, and the base node's one set of link edits writes them (``PersistentNode.linked``), with what each
+relation adds."""
 
 from __future__ import annotations
 
@@ -17,13 +18,18 @@ if TYPE_CHECKING:
     from harness.graph.moved_in_graph import MovedInGraph
 
 
-class ServedLinks(WrittenLinks):
-    """*ServedLinks* are the links of a screen or a control to the stories or the scenarios (kind) it serves, kept in
-    fact as each format writes them, each story or scenario recording ``shownOn`` it."""
+# The kind of node each relation a screen or a control serves by leads to.
+_SERVED_KIND = {"shows": "Story", "shows_scenarios": "Scenario"}
 
-    def __init__(self, kind: str, relation: str, fact: str) -> None:
+
+class ServedLinks(WrittenLinks):
+    """*ServedLinks* are the links of a screen or a control to the stories (``shows``) or the scenarios
+    (``shows_scenarios``) it serves, kept in fact as each format writes them, each story or scenario recording
+    ``shownOn`` it."""
+
+    def __init__(self, relation: str, fact: str) -> None:
         super().__init__(relation, fact, back="shownOn")
-        self.kind = kind
+        self.kind = _SERVED_KIND[relation]
 
     def taken(self, moved: MovedInGraph, node: ServesStories, links: list[str]) -> None:
         """Have the knowledge graph take links, and keep on the node each that names no path, as a read of them does."""
@@ -39,8 +45,8 @@ class ShownStepLinks(WrittenLinks):
     """*ShownStepLinks* are the links of a screen or a control to the steps it shows itself (*ShownSteps*), which only a
     map kept as the knowledge graph's slice holds, as edges of the graph and in no fact."""
 
-    def __init__(self) -> None:
-        super().__init__(SHOWS_STEPS, "")
+    def __init__(self, relation: str = SHOWS_STEPS, fact: str = "") -> None:
+        super().__init__(relation, fact)
 
     def held_by(self, node: ServesStories) -> list[str]:
         """Each step node shows; none in a nested map."""
@@ -78,12 +84,13 @@ class ShownStepLinks(WrittenLinks):
         return ShownSteps(node._graph_node)
 
 
-SERVED_LINKS = (ServedLinks("Story", "shows", "shows"), ServedLinks("Scenario", "shows_scenarios", "shows_scenarios"))
-"""The stories and the scenarios a screen or a control serves, as every format writes them."""
+SERVED_LINKS = tuple(ServedLinks(relation, relation) for relation in _SERVED_KIND)
+"""The stories and the scenarios a screen or a control serves, as every format writes them, for the reading's own reads
+of them; a node's link edits write them by the writer its schema names (``PersistentNode.link_fields``)."""
 SERVING_TYPES = ("Screen", "Control", "StoryDemoControl")
 """The node types that serve stories: a screen, and each kind of control on it."""
-SHOWN_LINKS: dict[str, WrittenLinks] = {links.relation: links for links in (*SERVED_LINKS, ShownStepLinks())}
-"""Each relation a screen or a control shows something by, with how its links are written."""
+SHOWN_RELATIONS = (*_SERVED_KIND, SHOWS_STEPS)
+"""Each relation a screen or a control shows something by."""
 
 SHOWN_LINK_DETAILS = {
     "link": "``shows`` leads to a story, ``shows_scenarios`` to a scenario and ``showsSteps`` to a step, and the story or scenario records "

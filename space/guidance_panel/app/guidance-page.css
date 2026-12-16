@@ -1,0 +1,76 @@
+/* The guidance page: the panel across the top, the panes filling the rest. The tokens are the ones explorer.css names. */
+.guidance-page { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+.guidance-page-body { display: flex; min-height: 0; }
+.guidance-page-body > :first-child { flex: 1 1 auto; min-width: 0; }
+.right-panel { flex: 0 0 min(28rem, 35%); overflow: auto; border-left: 1px solid var(--border); background: var(--surface); padding: var(--space-xs) var(--space-md); font-size: var(--text-sm); }
+.right-panel-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-xs); font-weight: 600; }
+.right-panel button { font: inherit; color: inherit; background: transparent; border: none; cursor: pointer; text-align: left; }
+.right-panel ul { margin: 0; padding-left: var(--space-md); }
+.rules-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); }
+.rules-collection { display: inline-block; position: relative; }
+.rules-collection > summary { display: inline-flex; gap: 2px; list-style: none; cursor: pointer; }
+.rules-collection > summary::-webkit-details-marker { display: none; }
+.rules-collection.is-on .rules-toggle { background: var(--select); color: var(--surface); }
+.rules-count.has-violations { color: var(--error); font-weight: 600; }
+.rules-list { position: absolute; z-index: 10; top: 100%; left: 0; margin: 2px 0 0; padding: var(--space-2xs); list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); max-height: 20em; overflow: auto; white-space: nowrap; }
+.rule-toggle[aria-pressed='false'] { opacity: 0.55; text-decoration: line-through; }
+.guidance-panel { background: var(--surface); border-bottom: 1px solid var(--border); }
+.guidance-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); padding: var(--space-xs) var(--space-md); }
+.guidance-panel button, .guidance-panel select { font: inherit; font-size: var(--text-sm); color: inherit; background: transparent; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.guidance-panel :focus-visible, .pane-head :focus-visible { outline: 2px solid var(--select); outline-offset: 1px; }
+.guidance-panel-failure { margin: 0 var(--space-md) var(--space-xs); padding: var(--space-2xs) var(--space-xs); border-left: 3px solid var(--error); color: var(--error); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8em; overflow: auto; }
+
+.sessions-view { display: flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-base); }
+.sessions-repo, .sessions-divider, .sessions-opening { color: var(--muted); }
+.guidance-panel .sessions-picker { max-width: 14rem; text-overflow: ellipsis; padding: 2px var(--space-2xs); font-size: var(--text-base); font-weight: 600; border-color: transparent; }
+.guidance-panel .sessions-picker:hover { border-color: var(--border); }
+.sessions-picker option { background: var(--surface); color: var(--text); font-weight: 400; }
+
+.stage-toggles { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-pill); }
+.guidance-panel .stage-toggle { display: inline-flex; align-items: center; gap: var(--space-2xs); padding: 1px var(--space-sm); border-color: transparent; border-radius: var(--radius-pill); color: var(--muted); }
+.guidance-panel .stage-toggle.is-shown { background: var(--accent); color: #fff; font-weight: 600; }
+.practice-toggles, .format-toggles { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.practice-toggles { margin-left: auto; }
+.guidance-panel .practice-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--space-xs); }
+.practice-toggle::before { content: ''; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--practice-colour); }
+.practice-toggle.is-on { font-weight: 600; }
+.practice-toggle.is-on::before { background: var(--practice-colour); }
+.practice-toggle.is-off { opacity: 0.5; }
+.guidance-panel .format-toggle { padding: 1px var(--space-xs); font-family: var(--font-mono); color: var(--muted); }
+.guidance-panel .format-toggle.is-chosen { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* Which files every pane shows, beside the formats: one of the three is always chosen. */
+.files-shown-toggles { display: flex; gap: var(--space-2xs); }
+.guidance-panel .files-shown-toggle { padding: 1px var(--space-xs); color: var(--muted); white-space: nowrap; }
+.guidance-panel .files-shown-toggle.is-chosen { background: var(--accent); border-color: var(--accent); color: #fff; }
+.guidance-panel .files-shown-count { font-size: 0.75em; margin-left: 2px; }
+/* The panel's last line: where fixes go, through you or direct to chat. */
+.guidance-panel-sending { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-2xs) var(--space-md); border-top: 1px solid var(--border-sub); }
+.guidance-panel .fix-sending { padding: 1px var(--space-xs); white-space: nowrap; color: var(--text); font-weight: 600; }
+.guidance-panel .fix-sending[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.guidance-panel .fix-sending-view { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
+.guidance-panel .chat-picker { max-width: 220px; min-width: 0; padding: 1px var(--space-xs); background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font: 11px var(--mono); }
+.guidance-panel .chat-missing { min-width: 0; color: var(--progress); font: 11px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.guidance-panel-bar { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--border-sub); }
+.pane-toggles { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 var(--space-xs); }
+.pattern-toggles { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; padding: 0 var(--space-md); }
+.guidance-panel .pattern-toggle { padding: 2px var(--space-2xs); border-color: transparent; border-radius: 0; color: var(--muted); font-size: var(--text-xs); }
+.guidance-panel .pattern-toggle:hover { color: var(--text); }
+.guidance-panel .pattern-toggle.is-on { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+.guidance-panel .pane-toggle { padding: var(--space-2xs) var(--space-sm); border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); }
+.guidance-panel .pane-toggle.is-on { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+.guidance-panel .pane-toggle:disabled { opacity: 0.5; cursor: default; }
+
+.panes { display: flex; min-height: 0; min-width: 0; }
+.panes-none { margin: auto; color: var(--muted); }
+.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); flex: 1 1 0; min-width: 0; border-right: 1px solid var(--border); }
+.pane:last-child { border-right: 0; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; padding: 2px var(--space-md); background: var(--raised); border-bottom: 1px solid var(--border); }
+.pane-title { font-size: var(--text-sm); font-weight: 600; }
+.pane-head .pane-title { margin-right: auto; }
+.pane-parent { font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 3px; cursor: pointer; padding: 0 var(--space-2xs); margin-right: var(--space-2xs); }
+.pane-parent:hover { color: var(--text); }
+.pane-parent.is-parent { color: var(--text); border-color: var(--select); font-weight: 600; }
+.pane-off { font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 0 var(--space-2xs); }
+.pane-off:hover { color: var(--text); }
+.pane-ui { min-height: 0; min-width: 0; overflow: hidden; }

@@ -2,16 +2,39 @@
 under it and the kinds it moves under, with no tool written by hand (card beaf0683a530)."""
 
 import inspect
+from pathlib import Path
 
 from expects import be, contain, equal, expect, have_keys
 from mamba import before, context, description, it
 
+from cdd_guidance.practices.bdd.model.nodes import Description, Observation
+from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
+from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, DomainEvent
+from cdd_guidance.practices.ddd.model.nodes import Aggregate
+from cdd_guidance.practices.ddd.reading.graph_reading import DddReading
+from cdd_guidance.practices.ux.model.graph_reading import UxReading
+from cdd_guidance.practices.ux.model.nodes import Control, Interaction, NavComponent, Screen, Transition
+from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
+from cdd_guidance.practices.stories.model.story_map import CellLinks, Example, Increment, Step
+from cdd_guidance.practices.stories.model.term_links import ModelLinks
+
 from harness.agent_tools.agent_tools import ToolsetMembers
 from harness.agent_tools.parameter_schema import ParameterSchema
-from harness.graph.declared_kinds_spec_support import Shelf, asked_by
+from harness.graph.declared_kinds_spec_support import asked_by
+from harness.graph.fixtures.declared_kinds.shelf_kinds import Shelf
+from harness.graph.kind_schema import KindSchema
+from harness.graph.node_links import JoinedLinks, links_written_as
 from harness.graph.persistent_node import PersistentNode
+from harness.guidance.written_blocks import WrittenBlocks
 from harness.mcp.mcp_annotations import mcp
 
+_UX_KINDS = (Screen, Control, Interaction, Transition, NavComponent)
+
+
+def _every_kind(kind: type) -> list[type]:
+    """kind and every class of it."""
+    return [kind, *(each for sub in kind.__subclasses__() for each in _every_kind(sub))]
 _DECLARED = {"edit_field", "link", "unlink", "relink", "move_under", "move_before", "remove", "new_drawer", "new_price_tag"}
 
 
@@ -94,6 +117,80 @@ with description("a kind of persistent node that declares what is edited of it")
 
         with it("should name the kind of node it moves among and the kind that holds them"):
             expect(Shelf.move_before.__doc__).to(contain("just before other, a shelf of the same bookcase"))
+
+
+with description("a kind of persistent node whose links its practice's schema declares"):
+    with it("should have a tool to link, unlink and relink each"):
+        expect({"link", "unlink", "relink"} - ToolsetMembers.of(Observation).tool_names).to(equal(set()))
+
+    with it("should name the relation its type's written block declares"):
+        expect(Description.link.__doc__).to(contain("by relation, one of alignsWith"))
+
+
+with description("the kinds of Stories, whose links the Stories schema declares"):
+    with it("should read each relation from the written block of its type"):
+        expect(KindSchema(Example).written()).to(equal({"demonstrates": "ModelLinks()", "refersTo": "CellLinks()"}))
+        expect(KindSchema(Increment).written()).to(equal({"retires": "JoinedLinks()"}))
+        expect(KindSchema(Step).written()).to(equal({"names": "ModelLinks()"}))
+
+    with it("should write each by the writer the schema names, which holds its links in no field"):
+        writers = {writer.__name__: writer for writer in StoriesReading.link_writers}
+        written = [links_written_as(relation, how, writers) for kind in (Example, Increment, Step) for relation, how in KindSchema(kind).written().items()]
+        expect([(type(links), links.relation, links.fact) for links in written]).to(equal([
+            (ModelLinks, "demonstrates", ""), (CellLinks, "refersTo", ""), (JoinedLinks, "retires", ""), (ModelLinks, "names", "")]))
+
+    with it("should keep a tool to link, unlink and relink each"):
+        expect({kind.__name__: {"link", "unlink", "relink"} - ToolsetMembers.of(kind).tool_names for kind in (Example, Increment, Step)}).to(
+            equal({"Example": set(), "Increment": set(), "Step": set()}))
+        expect(Example.link.__doc__).to(contain("demonstrates or refersTo"))
+
+
+with description("the kinds of UX, whose links the UX schema declares"):
+    with it("should read each relation its link tools edit from the written block of its type"):
+        expect({kind.__name__: list(KindSchema(kind).written()) for kind in _UX_KINDS}).to(equal({
+            "Screen": ["domain_terms", "shows", "shows_scenarios", "showsSteps", "chrome_of"],
+            "Control": ["shows", "shows_scenarios", "showsSteps", "bound_property"],
+            "Interaction": ["destination"],
+            "Transition": ["from_screen", "to_screen"],
+            "NavComponent": ["destinations"]}))
+
+    with it("should write each link its files hold by the writer the schema names, with the field that holds it"):
+        writers = UxReading.link_writers
+        written = [(type(links).__name__, links.relation, links.fact or getattr(links, "attribute", ""))
+                   for relation, how in WrittenBlocks.beside(Path(inspect.getfile(Interaction)).parent).of("interaction").items()
+                   for links in (links_written_as(relation, how, {writer.__name__: writer for writer in writers}),)]
+        expect(written).to(equal([("ScreenLinks", "destination", "destination"), ("PairLinks", "when", "pair"), ("PairLinks", "thens", "pair")]))
+
+    with it("should leave the interaction's pair to the tool that sets it whole"):
+        expect(Interaction.link.__doc__).to(contain("one of destination, after"))
+
+
+with description("the kinds of DDD and Clean Engineering, whose links their schemas declare"):
+    with it("should read each relation its link tools edit from the written block of its type, a class's dependencies first"):
+        expect({kind.__name__: list(KindSchema(kind).written()) for kind in (OoadClass, DomainClass, DomainEvent, Aggregate)}).to(equal({
+            "OoadClass": ["dependsOn"],
+            "DomainClass": ["dependsOn", "associates", "accesses", "worksOn", "creates", "judges"],
+            "DomainEvent": ["consumers"],
+            "Aggregate": ["mappedTo"]}))
+
+    with it("should write each by the writer the schema names, from the reading of its practice or of the practice it extends"):
+        writers = {writer.__name__: writer for writer in (*DddReading.link_writers, *GraphReading.link_writers)}
+        written = {relation: type(links_written_as(relation, how, writers)).__name__ for relation, how in KindSchema(DomainClass).written().items()}
+        expect(written).to(equal({"dependsOn": "DependencyLinks", "associates": "AssociatedEntities", "accesses": "KeptRoot",
+                                  "worksOn": "WorkedOnAggregates", "creates": "CreatedRoot", "judges": "JudgedObject"}))
+
+    with it("should name in a domain class's link tools the kind of block that writes each link"):
+        expect(DomainClass.link.__doc__).to(contain("one of dependsOn, and associates on an entity root or entity only, and accesses on a repository only"))
+
+
+with description("every kind of persistent node"):
+    with it("should declare no links of its own, its practice's schema declaring each"):
+        expect([kind.__name__ for kind in _every_kind(PersistentNode) if "editable_links" in vars(kind)]).to(equal([]))
+
+
+with description("a kind of persistent node that edits two types, one of which writes a link the other does not"):
+    with it("should name that link in its link tools as the one type's only"):
+        expect(Control.link.__doc__).to(contain("shows_scenarios or showsSteps, and bound_property on a story demo control only"))
 
 
 with description("a kind of persistent node that declares nothing edited"):

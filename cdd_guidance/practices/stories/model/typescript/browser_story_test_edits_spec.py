@@ -57,6 +57,10 @@ LOOPED = (
 )
 OPENS = step('"Then the board opens"', "expect(page).toBeOpen()")
 LOOPED_BESIDE_PLAIN = LOOPED.replace("  for (const row", PLAIN + "  for (const row")
+# The outline written as one test that says no example's value, which runs it once, not in a loop.
+ONCE = LOOPED.replace("  for (const row of rows) {\n", "").replace("`Open by kind | ${row.kind}`", '"Open by kind"').replace("${row.kind}", "board").replace("row.kind", '"board"').replace("    });\n  }\n});", "    });\n});")
+JS_TEST = TEST.replace(".ts", ".js")
+LOOP_TOLD = "12: runs Open by kind in a loop over rows its own code holds, so add this example to them yourself: kind=chart"
 # The same with the loop's test one level in, as a formatter leaves it.
 LOOPED_DEEPER = LOOPED.replace("    await step", "      await step").replace("      await page.click(row", "        await page.click(row").replace("      await see(row", "        await see(row").replace(";\n    });\n", ";\n      });\n").replace("BOARDS);\n      });", "BOARDS);\n    });")
 NO_STEPS = OPENING + "  test('Open a board', async ({ page }) => {\n    await page.click();\n  });\n});\n"
@@ -73,13 +77,15 @@ WRITTEN = (
 )
 
 
-def boards_project(test: str, written: str = WRITTEN, beside: dict[str, str] | None = None) -> BoardsProject:
-    """A project of the story with test as its browser story test, which its session writes, and the files of beside."""
+def boards_project(test: str, written: str = WRITTEN, beside: dict[str, str] | None = None, formats: tuple[str, ...] = ("typescript",), tests: tuple[str, ...] = (TEST,)) -> BoardsProject:
+    """A project of the story with test as each of its browser story tests tests, which its session writes in formats,
+    and the files of beside."""
     project = BoardsProject(
-        {MAP_FILE: "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n", SCENARIOS: written, TEST: test, **(beside or {})},
+        {MAP_FILE: "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n", SCENARIOS: written, **{file: test for file in tests}, **(beside or {})},
         toolsets=("cdd_guidance.practices.stories.model.story_map:Background",),
     )
-    project.call_from_chat("story-map.activate_format", file=SCENARIOS, format="typescript")
+    for format in formats:
+        project.call_from_chat("story-map.activate_format", file=SCENARIOS, format=format)
     return project
 
 
@@ -198,6 +204,49 @@ with description("a browser story test of a story") as self:
 
         with it("should say the new name before the values the loop ends it with"):
             expect(self.caught_up).to(equal(["test(`Open each kind | ${row.kind}`, async ({ page }) => {"]))
+
+    # Judged on 2026-12-15: the example waited with "typescript cannot write one Scenario's own lines yet", the person was not
+    # told what to write, and a scenario rename made after it never reached the test, even after graph.synch.
+    with context("whose outline a loop runs is given an example, then another scenario is renamed"):
+        with before.all:
+            project = boards_project(LOOPED_BESIDE_PLAIN)
+            project.call_from_chat("scenario.new_example", file=SCENARIOS, read_path=f"{STORY}/open-by-kind", cells={"kind": "chart"})
+            self.left, self.waits = project.sent.get("code_left", ""), project.failure_of("typescript")
+            project.call_from_chat("scenario.rename", file=SCENARIOS, read_path=f"{STORY}/open-a-board", name="Open one")
+            project.synch()
+            self.lines, self.waits_at_synch = lines_written(project.text_of(TEST), LOOPED_BESIDE_PLAIN), project.failure_of("typescript")
+
+        with it("should hold back no edit"):
+            expect([self.waits, self.waits_at_synch]).to(equal(["", ""]))
+
+        with it("should name the test, with the example the person adds to the rows its loop runs"):
+            expect(self.left).to(contain(TEST))
+            expect(self.left).to(contain("chart"))
+
+        with it("should write the later rename in the test"):
+            expect(self.lines).to(equal(["test('Open one', async ({ page }) => {"]))
+
+    # Reviewed on 2026-12-15: every browser story test of the outline was said to run it in a loop, the same test was
+    # not checked in JavaScript, and nobody saw what a story with the test in two formats was told.
+    with context("whose outline is given an example, in each way a browser story test runs it"):
+        with before.all:
+            def told(test: str, formats: tuple[str, ...], tests: tuple[str, ...]) -> list[str]:
+                project = boards_project(test, formats=formats, tests=tests)
+                project.call_from_chat("scenario.new_example", file=SCENARIOS, read_path=f"{STORY}/open-by-kind", cells={"kind": "chart"})
+                return [*project.sent.get("code_left", "").splitlines(), *(project.failure_of(format) for format in formats)]
+
+            self.once = told(ONCE, ("typescript",), (TEST,))
+            self.in_javascript = told(LOOPED, ("javascript",), (JS_TEST,))
+            self.in_both = told(LOOPED, ("typescript", "javascript"), (TEST, JS_TEST))
+
+        with it("should say a test that runs it once is no loop over its rows, and holds back no edit"):
+            expect(self.once).to(equal([TEST, "11: holds one test of Open by kind, no loop over its rows, so CDD writes no example there: add this one yourself: kind=chart", ""]))
+
+        with it("should tell a JavaScript test's example as a TypeScript one's, holding back no edit"):
+            expect(self.in_javascript).to(equal([JS_TEST, LOOP_TOLD, ""]))
+
+        with it("should name each test once where the story is written in two formats"):
+            expect(self.in_both).to(equal([JS_TEST, LOOP_TOLD, TEST, LOOP_TOLD, "", ""]))
 
     with context("whose example's cell is changed"):
         with before.all:

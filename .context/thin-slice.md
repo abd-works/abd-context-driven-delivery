@@ -468,7 +468,7 @@ section: body
 - *Open Calls Across Files In Files App*
 - *Expand A Class's Concepts In Files App*
 - *Follow Links And Callouts In A File*
-- *Filter Step Callouts By Node Filter*
+- *Filter Step Callouts By Practice*
 - *Add, Rename, Reorder And Remove Increments*
 - *Assign Stories To Increments*
 - *Add Scenario To Story*

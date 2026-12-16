@@ -1,0 +1,22 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:46:56.347078+00:00",
+  "prompts": [
+    {
+      "id": "28a04f89afc4",
+      "text": "Browser check of the story Toggle Fidelities, card 4d39c6bec39c. Start once the lead says its unit tests pass. Walk its four scenarios: select one fidelity, with nothing sent to the chat; select a second, so the generate command names both; take one out; and select a fidelity of a stage not chosen, which chooses its stage too. Check that the choice survives a reload and shows the same in the File Explorer. Done when each has worked or failed, with a screenshot, and each failure has the steps that make it happen again.",
+      "steps": [
+        {
+          "text": "Walk the four scenarios in one browser run",
+          "state": "pending"
+        },
+        {
+          "text": "Report each scenario as worked or failed, with its screenshot and the steps for each failure",
+          "state": "pending"
+        }
+      ],
+      "robot": "Browser",
+      "title": "Browser check: turning fidelities on and off in the panel"
+    }
+  ]
+}

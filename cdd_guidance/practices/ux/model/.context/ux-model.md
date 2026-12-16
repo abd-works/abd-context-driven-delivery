@@ -15,7 +15,7 @@ drawio = DrawioUxMap.create().render(ux_map)
 - **Seam (terms):** UxMap, Screen, Region, Control, StoryDemoControl, StoryStep, Interaction, StepPair, UxComponent, Transition, ContentType, NavComponent, UxContext, ReferencePaths, and one UxMap subclass per format
 - **Dependencies (one-way):** harness/graph (*ModelNode*, *ModelChildren*, *Graph*), harness/annotations (*Name*); the Claude Design story canvas also uses practices/stories/model (*DiagramStoryMap*, *StoryMap*) and harness/design_canvas (*DesignCanvas*)
 
-These dependencies are owned by the modules named; this model only uses them. A screen names the stories, scenarios, and steps it shows as text keyed the way Stories keys them; the graph turns each name into a `shownOn` edge from the Stories node to the screen (`harness/graph/schema_edges.py`). An interaction names the scenario's When→Then pair it carries out, its When and the Thens that answer it together, as links to the steps' paths; the UX reading turns the pair into `whenStep` and `thenSteps` edges from the interaction and a `pairedOn` edge from each step back to it. A link from one screen to another — a transition, a tab's chrome, an interaction's destination, a nav destination — holds the *Screen* itself, so renaming a screen keeps it.
+These dependencies are owned by the modules named; this model only uses them. A screen names the stories, scenarios, and steps it shows as text keyed the way Stories keys them; the graph turns each name into a `shownOn` edge from the Stories node to the screen (`harness/graph/schema_edges.py`). An interaction names the scenario's When→Then pair it carries out, its When and the Thens that answer it together, as links to the steps' paths; the UX reading turns the pair into `when` and `thens` edges from the interaction and a `pairedOn` edge from each step back to it. A link from one screen to another — a transition, a tab's chrome, an interaction's destination, a nav destination — holds the *Screen* itself, so renaming a screen keeps it.
 
 ## UxNode : ModelNode
 
@@ -217,9 +217,9 @@ A story step a control runs: its kind (given, when, then) and the step text Stor
 	// association to a screen on the same map
 + destination_name: str
 	// that screen's name; blank while it goes to none
-+ pair: StepPair | None
++ step_pair: StepPair | None
 	// the scenario's When→Then pair it carries out: the When is what sets it off, the Thens are what it shows; none while it carries out none
-+ step_pair: dict
++ pair: dict
 	// the pair as every format writes it, {when, thens}, each a link to the step's path; empty while it carries out none. Set, it reads the pair back
 + state: dict | None
 	// where the screen is while the pair runs; none keeps the state it was in
@@ -401,7 +401,7 @@ in story-map order. A screen whose stories sit on the epic itself hangs on the e
 epics. With no story map on the map's graph, the screens are listed flat. Each screen holds its stories, their
 scenarios, and their steps, read from the story map through Stories' *StoryTree* (`Stories.story_tree`), which reads the
 graph's edges and saved facts, so a graph opened from its save gives the tree a fresh build gives. Each step carries its
-screen's `domain_terms` (`domainTerms`), the only words the page underlines.
+screen's `domain_terms` (`domainTerms` on the step), the only words the page underlines.
 
 + ExplorerTree(screens: list[Screen])
 ------

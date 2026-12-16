@@ -542,11 +542,16 @@ class _ThinSliceBoard(ThinSliceSurface):
         return self._stories_by_name.get(story.name, story)
 
 
+# The roles of the elements a board of a story map is read back by, each by where it stands; a screen card under a story
+# is passed over.
+BOARD_CELL_ROLES = ("epic", "subepic", "story", "actor", "estimate")
+
+
 class _BoardCell(DiagramStoryCell):
     """A board shape as a story-map cell: its role, bar depth and story kind from its id, its text, and its box. A
     shape no story map draws has no role."""
 
-    ROLES = ("epic", "subepic", "story", "actor", "estimate")
+    ROLES = BOARD_CELL_ROLES
 
     def __init__(self, element: BoardElement) -> None:
         super().__init__()

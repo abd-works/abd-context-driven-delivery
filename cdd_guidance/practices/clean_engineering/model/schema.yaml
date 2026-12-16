@@ -5,7 +5,7 @@ module:
   id: dotPath
   name: string
   stereotypes?: [string]
-  participants: [module | package | class | operation]
+  participants: [module | package | class]
   dependsOn?: [module]
   usedBy?: [epic]
   where:
@@ -52,7 +52,7 @@ package:
   fidelity: modules
   id: dotPath
   name: string
-  belongsTo: module
+  belongsTo: module | package
   participants: [class | package | module]
   where:
     - id is the module id, then this package name, joined by dots
@@ -77,13 +77,14 @@ class:
   fidelity: model
   id: dotPath
   name: string
-  belongsTo: module
+  belongsTo: module | package
   stereotypes?: [string]
   description?: string
   baseClass?: class
   dependsOn?: [class]
   relationships?: [relationship]
   demonstratedThrough?: [example | observation]
+  namedBy?: [step]
   participants?: [operation | property]
   concepts?: [concept]
   where:
@@ -93,6 +94,8 @@ class:
     - collaborators arrive through the constructor
     - behavior sits on the object that owns the invariant
     - one reason to change
+  written:
+    - dependsOn: DependencyLinks(dependencies)
   rules:
     - model-modules-follow-the-partition
     - class-not-property-instance-or-subtype

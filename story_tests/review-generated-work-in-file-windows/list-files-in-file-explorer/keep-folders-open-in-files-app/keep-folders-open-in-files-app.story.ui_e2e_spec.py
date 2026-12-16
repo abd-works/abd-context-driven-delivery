@@ -14,8 +14,7 @@ from mamba import after, before, context, description, it
 
 from files_app_browser import DESIGN_REVIEW, SHOWN_MILLISECONDS, FilesStack
 
-FIDELITIES = "stories-story-map,stories-scenarios,stories-acceptance-tests,ux-mockup,clean-engineering-code"
-# Seed: checkout-flow's branch changed space/kanban/ticket.py, so space/kanban, a top folder of its All files, holds a
+# Seed: checkout-flow's branch changed space/kanban/ticket.py, so space/kanban, a top folder of its Session files, holds a
 # changed file.
 CHANGED_FOLDER = "space/kanban"
 # design-review's All files tree, as the seeded project lays it out for its selection, every practice on: design is its
@@ -43,9 +42,11 @@ def press_folder(page, path: str) -> None:
 
 
 def list_scope(page, scope: str) -> None:
-    """The file bar listing scope, once the scope button shows pressed: This session may list no file of design-review,
-    whose branch changed none."""
-    page.get_by_role("button", name=scope, exact=True).click()
+    """The file bar listing scope, once the scope button shows pressed. The choice is the session's, so a page opened
+    after another chose it shows it already, and a press on the choice shown would go back to Session files."""
+    choice = page.get_by_role("button", name=scope, exact=True)
+    if choice.get_attribute("aria-pressed") != "true":
+        choice.click()
     page.get_by_role("button", name=scope, exact=True, pressed=True).wait_for(timeout=SHOWN_MILLISECONDS)
 
 
@@ -63,23 +64,23 @@ with description("Story: Keep Folders Open In Files App") as self:
     with after.all:
         self.stack.close()
 
-    with context("Scenario: Open on All files, changed work in orange"):
+    with context("Scenario: Open on Session files, changed work in orange"):
         with before.all:
-            self.page = self.stack.open("checkout-flow", FIDELITIES)
+            self.page = self.stack.open("checkout-flow")
             folder(self.page, CHANGED_FOLDER).wait_for(timeout=SHOWN_MILLISECONDS)
 
         with after.all:
             self.page.close()
 
-        with it("Then All files is the scope shown"):
-            expect(self.page.get_by_role("button", name="All files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
+        with it("Then Session files are shown, those of the chosen practices, stages, fidelities and formats"):
+            expect(self.page.get_by_role("button", name="Session files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
 
         with it("And a top folder holding a changed file shows in orange"):
             expect(shown_colour(self.page, f'ul.file-tree button.file-folder.is-changed[title="{CHANGED_FOLDER}"]')).to(equal(ORANGE))
 
     with context("Scenario: Show only the top folders, each closed, as the tree shows"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             list_scope(self.page, "All files")
             folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
 
@@ -94,7 +95,7 @@ with description("Story: Keep Folders Open In Files App") as self:
 
     with context("Scenario: Open a folder one level"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             list_scope(self.page, "All files")
             folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
             press_folder(self.page, DESIGN)
@@ -111,14 +112,14 @@ with description("Story: Keep Folders Open In Files App") as self:
 
     with context("Scenario: Keep each folder open or closed when the filter changes"):
         with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
+            self.page = self.stack.open(DESIGN_REVIEW)
             list_scope(self.page, "All files")
             folder(self.page, DESIGN).wait_for(timeout=SHOWN_MILLISECONDS)
             press_folder(self.page, DESIGN)
             folder(self.page, DESIGN_CONTEXT).wait_for(timeout=SHOWN_MILLISECONDS)
             press_folder(self.page, DESIGN_CONTEXT)
             press_folder(self.page, DESIGN_CONTEXT)
-            list_scope(self.page, "This session")
+            list_scope(self.page, "Session files")
             list_scope(self.page, "All files")
             folder(self.page, DESIGN_CONTEXT).wait_for(timeout=SHOWN_MILLISECONDS)
 

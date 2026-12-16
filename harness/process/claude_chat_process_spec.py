@@ -2,6 +2,7 @@
 import os
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
@@ -10,7 +11,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.process.claude_chat_process import ClaudeChatProcess, ClaudeSessionFileUnreadable
+from harness.process.claude_chat_process import ClaudeChatProcess, ClaudeSessionFileUnreadable, is_desktop_spare
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 SHELL = 41
@@ -96,3 +97,35 @@ with description("the session file Claude Code keeps for a chat process"):
     with context("that is not there"):
         with it("should say the process runs no session"):
             expect(ClaudeChatProcess(CHAT).session_id).to(equal(""))
+
+
+# Card 94ec19ac1b39: the cdd server asks whether a folder is a desktop spare folder several times for every call, on the
+# loop every chat's answer waits for, and following a path's links the plain way hands the interpreter on at each step:
+# beside six refreshes a ping waited 2.3 to 3.8 s, the loop mostly following paths.
+with description("a folder asked whether it is a desktop spare folder"):
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+        self.config = Path(SPEC_FOLDERS.made())
+        self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
+        os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
+        (self.config / "spares" / "chat-1").mkdir(parents=True)
+        self.project = Path(SPEC_FOLDERS.made())
+
+    with after.each:
+        if self.prior_config is None:
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
+        else:
+            os.environ["CLAUDE_CONFIG_DIR"] = self.prior_config
+        self.made.remove()
+
+    with it("should be one when it is under the desktop app's spares"):
+        expect(is_desktop_spare(self.config / "spares" / "chat-1")).to(equal(True))
+
+    with it("should be none when it is a project"):
+        expect(is_desktop_spare(self.project)).to(equal(False))
+
+    if sys.platform == "win32":
+        with it("should be answered without following its links the plain way, which hands the interpreter on at each step"):
+            with patch.object(Path, "resolve", side_effect=AssertionError("followed the links the plain way")):
+                answers = [is_desktop_spare(self.project), is_desktop_spare(self.config / "spares" / "chat-1")]
+            expect(answers).to(equal([False, True]))

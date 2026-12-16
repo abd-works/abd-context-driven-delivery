@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Read Files In Source View
 
-Map: [story-map.md](../../../.context/story-map.md#e-read-files-in-source-view). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
+Map: [story-map.md](../../../.context/story-map.md#e-read-files-in-source-view). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `space/guidance_panel/app/shared/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
 
 Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (this file, moved from `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-files-in-viewer/`), the chat bar's View Fidelity Files scenarios (`story_tests/move-work-forward-from-chat-bar/guide-work-through-practices/guide_work_through_practices_story.test.md`), the Story UI's acceptance-test link (`.../integrate_practice_content_editor_apps_in_chat_bar_story.test.md`), and the graph's source view stories (`harness/graph/.context/story-map.md`, Open Node Source, Unfold Calls And Classes In Source, Open Violation In Source). Scenario names kept from those sources are unchanged, so the shared steps still find them.
 
@@ -16,10 +16,10 @@ Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (th
 - [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card): one session on the board.
 - [session](../../../space/kanban/.context/kanban-model.md#session): the work behind a ticket. It works in its workpath, and its files are named from there. The Files app reaches no file outside the session's roots.
 - [chat](../../../space/kanban/.context/kanban-model.md#chat): a Claude Code chat whose cdd-board mod checks in. Its queue holds the messages sent to it. A message is done once the chat's turn that worked on it has ended.
-- [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets): the file viewer as an app of its own, on its own server and port, opened beside the chat by a link that names the files to show and the chat that opened it (`harness/files_app/files_app.py`). It never reads the board.
-- [practice](../../../harness/files_app/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
+- [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets): the guidance page's File Explorer and Content Viewer panes, opened beside the chat by a link that names the session, the panes to turn on, the file to open first and the chat that opened it (`space/guidance_panel/app/page-link.ts`); the guidance panel, not the link, chooses which files are listed. It never reads the board.
+- [practice](../../../space/guidance_panel/.context/files-app-model.md#session-practicesessionoutput-python-spacesession): a lens the session works through (Stories, DDD, UX, Clean Engineering, BDD), on or off for the session, with its own colour (`practice_session_output.py`).
 - file manager: the session's reader and writer of the files under its roots (`space/session/files/file_manager.py`).
-- [file comment](../../../harness/files_app/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
+- [file comment](../../../space/guidance_panel/.context/files-app-model.md#filecommentsactions-filesfile-comments-actionsts): a comment a person writes on lines of a file, kept in the session's folder. It is not sent, then sent, then processed.
 
 ### Evidence
 
@@ -61,7 +61,7 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 *Given* checkout-flow's session holds *order.py*
 *When* the Person views *order.py*
-*Then* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* in the source view as Python, with line 12 reading *def place(self, cart: Cart) -> Order:*
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* in the source view as Python, with line 12 reading *def place(self, cart: Cart) -> Order:*
 *And* the source view is read-only
 *And* the Person can Add Comment To File Selection from there
 
@@ -82,13 +82,13 @@ Found by Ryder (ryder-06): the folds come from the session's graph, which a sess
 *When* the Person presses Rendered
 *Then* the Files app shows *Checkout* as a heading again
 
-#### Scenario: Open a rendered file as source at the lines asked for
+#### Scenario: Open a rendered file as source at a violation's lines
 
-The lines of a node selected in the Knowledge Graph app, its comments and its broken rules are marked on the source view's lines, which a rendered page has none of.
+Only the source view marks the lines a rule found broken. The whole file of a chosen node opens rendered, as every file does (the person, 2026-12-15).
 
-*Given* the Person selects, in the Knowledge Graph app, a story of *.context/story-map.md*
-*When* the Files app opens *story-map.md* at that story's lines
-*Then* it opens in the source view with those lines shown, and Rendered a press away
+*Given* the violations panel lists a broken rule on line 31 of *.context/story-map.md*
+*When* the Person opens that violation
+*Then* *story-map.md* opens in the source view with line 31 marked, and Rendered a press away
 
 #### Scenario: Show only the source view for a file with no rendered form
 
@@ -102,7 +102,7 @@ Found on 2026-11-16 (debug report `debug-20261116T225500.md`): a page reaching a
 
 *Given* checkout-flow's session holds *order.py*, and the cdd server the page reaches answers *order.py* with its text but without callouts, steps or violations
 *When* the Person views *order.py*
-*Then* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* in the source view, with no callout and no broken rule
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* in the source view, with no callout and no broken rule
 *And* a server answer that is no file at all, such as the text of a call it cannot run, is shown and told as *order.py* not opening, and the page keeps working
 
 #### Scenario: Say so when a listed file is gone
@@ -111,7 +111,7 @@ Found on 2026-11-19 (exploratory testing, pixel-01): a file deleted or moved on 
 
 *Given* the file bar lists *src/order.py*, and *order.py* was deleted on disk since the page listed it
 *When* the Person views *order.py*
-*Then* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) says *src/order.py* did not open because nothing is at that path, naming the path and the project it was read from
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) says *src/order.py* did not open because nothing is at that path, naming the path and the project it was read from
 *And* shows no editor for it, so nothing can be saved over it
 
 #### Scenario: Refuse a file longer than the viewer shows
@@ -120,12 +120,12 @@ Found on 2026-11-19 (exploratory testing, pixel-03): the source view is as tall 
 
 *Given* the file bar lists *src/big.py*, which has 90,000 lines
 *When* the Person views *big.py*
-*Then* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) says *src/big.py* did not open, naming its lines and the most the viewer shows
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) says *src/big.py* did not open, naming its lines and the most the viewer shows
 *And* the next file the Person views opens as before
 
 #### Scenario: Show another project's code file, not the checkout's
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, whose checkout-flow session holds *space/kanban/ticket.py*, as the CDD checkout also does
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, whose checkout-flow session holds *space/kanban/ticket.py*, as the CDD checkout also does
 *When* the Person views *ticket.py*
 *Then* the source view shows that project's *ticket.py*, its first line reading *class Ticket:*, not the CDD checkout's
 
@@ -133,11 +133,11 @@ Found on 2026-11-19 (exploratory testing, pixel-03): the source view is as tall 
 
 #### Scenario: Render a markdown file as the page it describes
 
-Requested 2026-11-19: scenarios, story maps and domain models are read as pages, and their text is a press away. Markdown is rendered with the `marked` and `DOMPurify` the page already loads with Monaco, so nothing the file holds runs a script. Only the page draws it: `harness/files_app/app/files/file-rendering.spec.ts`.
+Requested 2026-11-19: scenarios, story maps and domain models are read as pages, and their text is a press away. Markdown is rendered with the `marked` and `DOMPurify` the page already loads with Monaco, so nothing the file holds runs a script. Only the page draws it: `space/guidance_panel/app/content-viewer/file-rendering.spec.ts`.
 
 *Given* checkout-flow's session holds *README.md*, which starts *# Checkout*
 *When* the Person views *README.md*
-*Then* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows *Checkout* rendered as a heading, not as *# Checkout*
+*Then* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *Checkout* rendered as a heading, not as *# Checkout*
 *And* its Rendered toggle is pressed and its Source toggle is not
 *And* a link to a file that is not there keeps the Files app where it is, *README.md* the one open file
 
@@ -156,7 +156,7 @@ Requested 2026-11-19: scenarios, story maps and domain models are read as pages,
 
 #### Scenario: Walk a generated UX mockup in its frame
 
-Answered by the person on 2026-11-23 (round 3 of exploratory testing, r3-pixel-08): a UX mockup is runnable greybox, so the Files app shows it as a person can walk it. Every HTML page runs its own scripts in a frame of its own, which gives it no origin, so nothing it runs reaches the Files app; the Files server serves the scripts it names from its own folder of the project, under a key the server made for the project, and the Story Demo scripts of the CDD install it names from */practices/ux/story-demo* (`harness/files_app/app/page-files.ts`, `files/page-frames.ts`).
+Answered by the person on 2026-11-23 (round 3 of exploratory testing, r3-pixel-08): a UX mockup is runnable greybox, so the Files app shows it as a person can walk it. Every HTML page runs its own scripts in a frame of its own, which gives it no origin, so nothing it runs reaches the Files app; the Files server serves the scripts it names from its own folder of the project, under a key the server made for the project, and the Story Demo scripts of the CDD install it names from */practices/ux/story-demo* (`space/guidance_panel/app/server/page-files.ts`, `files/page-frames.ts`).
 
 *Given* checkout-flow's session holds *ordering.html*, a mockup the UX mockup fidelity wrote, with its Catalog, Cart and Cart - Saved screens, its Browse button going to the Cart, and its story module *stories/place_order.js* beside it, whose story lists the Product *Tiny Tales*
 *When* the Person views *ordering.html*
@@ -171,7 +171,7 @@ Answered by the person on 2026-11-23 (round 3 of exploratory testing, r3-pixel-0
 
 #### Scenario: Show text in angle brackets that is no HTML tag
 
-Round 3 of exploratory testing (r3-pixel-01): a class model writes a class's stereotypes and what a collection holds in angle brackets, and the page dropped them as HTML tags it did not know. Only the page draws it: `harness/files_app/app/files/file-rendering.spec.ts`.
+Round 3 of exploratory testing (r3-pixel-01): a class model writes a class's stereotypes and what a collection holds in angle brackets, and the page dropped them as HTML tags it did not know. Only the page draws it: `space/guidance_panel/app/content-viewer/file-rendering.spec.ts`.
 
 *Given* checkout-flow's session holds *domain-model.md*, with the heading *#### Cart <<Aggregate Root>> <<Entity>>* and the line *+ carts: Collection<Cart>*
 *When* the Person views *domain-model.md*
@@ -212,7 +212,7 @@ Requested by the person on 2026-11-16: the source view is as tall as its file, s
 
 *Given* checkout-flow's session holds *order.py*, whose line 14 is wider than the source view
 *When* the Person scrolls sideways over the source view, or scrolls with shift held
-*Then* the [source view](../../../harness/graph/app/source/SourceView.tsx) scrolls *order.py*'s lines sideways, and the page stays as wide as the window
+*Then* the [source view](../../../space/guidance_panel/app/shared/source/SourceView.tsx) scrolls *order.py*'s lines sideways, and the page stays as wide as the window
 *And* the wheel without shift still scrolls the page up and down
 
 #### Scenario: Wrap long lines in the source view
@@ -221,12 +221,12 @@ Requested by the person on 2026-11-16.
 
 *Given* the Files app shows *order.py* with its long lines unwrapped
 *When* the Person turns on Wrap lines
-*Then* the [source view](../../../harness/graph/app/source/SourceView.tsx) wraps line 14 onto the lines below it, and grows as tall as the wrapped file
+*Then* the [source view](../../../space/guidance_panel/app/shared/source/SourceView.tsx) wraps line 14 onto the lines below it, and grows as tall as the wrapped file
 *And* the Files app keeps Wrap lines on for the next file the Person opens
 
 #### Scenario: Show the source view in Cursor's default colours with an orange cursor
 
-Requested 2026-11-16 by the person: "Format the viewer using ABD branding", then, on seeing it, "ugly", "use default Cursor coloring", and orange only for the selected node's line, the line number and the cursor. The code takes Cursor's default looks, Cursor Dark and Cursor Light (Cursor's theme-cursor extension); abd.works orange (`harness/catalog_generator/templates/commons/site.css`) marks only the cursor, the current line number and the selected node's line. Only the page draws it: `harness/files_app/app/files/files-theme.spec.ts`.
+Requested 2026-11-16 by the person: "Format the viewer using ABD branding", then, on seeing it, "ugly", "use default Cursor coloring", and orange only for the selected node's line, the line number and the cursor. The code takes Cursor's default looks, Cursor Dark and Cursor Light (Cursor's theme-cursor extension); abd.works orange (`harness/catalog_generator/templates/commons/site.css`) marks only the cursor, the current line number and the selected node's line. Only the page draws it: `space/guidance_panel/app/shared/files/files-theme.spec.ts`.
 
 *Given* the Files app shows *order.py* in its dark look
 *When* the Person views *order.py*
@@ -242,7 +242,7 @@ Requested 2026-11-16 by the person: "Format the viewer using ABD branding", then
 
 Intended in the Files app: the board's files panel did it until 2026-11-21, when that panel was removed (design proposal 24); the Files app is read-only today, so no page saves an edited file.
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* of checkout-flow, read with its version
+*Given* the [Files app](../../../space/guidance_panel/.context/files-app-model.md#filespage-filesfiles-pagets) shows *order.py* of checkout-flow, read with its version
 *And* the Person has edited line 14 to read *raise EmptyCartError(cart.id, "a cart needs one item to be placed")*
 *When* the Person saves the file with the version it was read with
 *Then* *order.py* on disk reads that line 14

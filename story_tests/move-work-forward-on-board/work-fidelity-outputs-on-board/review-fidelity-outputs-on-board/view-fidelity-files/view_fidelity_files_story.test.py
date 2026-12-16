@@ -30,7 +30,7 @@ with story("View Fidelity Files"):
         with given("the tabs .context/story-map.md and .context/story-map.drawio are open"):
             pass
         with when("the Person closes both tabs"):
-            # Person -> the Files app's tabs (harness/files_app), which the board opens with EditorAppClient.openFilesOn
+            # Person -> the guidance page's Content Viewer, which the board opens with EditorAppClient.openFilesOn
             pass
         with then("the Files app shows the list"):
             pass

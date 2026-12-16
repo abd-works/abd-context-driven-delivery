@@ -171,14 +171,15 @@ class _ReadsSeen:
         self.read_again: list[list[str]] = []
         self.free_while_read: list[bool] = []
 
-    def made_current_waiting(self, apart: bool, practices: list[str], files: list[Path]) -> None:
+    def made_current_waiting(self, practices: list[str], files: list[Path]) -> None:
         self.free_while_read.append(_is_free(self._changes.taking_turns))
         self.made_current.append((practices, [file.as_posix() for file in files]))
 
-    def holds_checked(self, practices: list[str]) -> bool:
+    @property
+    def holds_whole_read(self) -> bool:
         return bool(self.made_current)
 
-    def refresh(self, files: list[str], apart: bool, checks: bool) -> None:
+    def refresh(self, files: list[str], checks: bool) -> None:
         self.free_while_read.append(_is_free(self._changes.taking_turns))
         self.read_again.append(files)
 
