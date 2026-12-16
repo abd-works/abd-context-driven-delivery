@@ -45,15 +45,15 @@ new ticket worktree started from the one the main clone's main session saved, re
 
 **Changed the same day: the checks read by names, and start from what the main clone's checks found (card
 23b4b00b0916).** The person, 2026-12-15: "why the f would i read every file", "kill all these multiple routes". The whole
-check's graph now opens by names too, and a check reads only the files whose kept findings no longer stand, with what they
-use and what uses them; every other file is reported from the findings the checks keep (*KeptFindings*,
-`whole-check/found.jsonl`). So there is no whole graph to start from, and *SeedGraph*, *CheckoutMove*, *MovedRecords*,
-`FileKey.moved_to` and the seed in `GraphReads.open_saved` are deleted. A new ticket worktree or session whose checks have
-kept nothing copies the main clone's main session's `found.jsonl` (`SessionGraph._start_whole_check_of`,
-`WholeCheck.starts_from_findings_of`): a file whose findings there stand in this checkout, by its content, is reported from
-them unread, so its first check of the repository reads only the files that differ. A file that differs from the main
-clone's in its line endings alone is read again: `FileKey.moved_to` counted those as the same, for the 1,600 files of this
-repository git wrote with other endings in a new worktree, and nothing does now.
+check's graph then opened by names too, and a check read only the files whose kept findings no longer stood, with what they
+used and what used them; every other file was reported from findings the checks kept in a file of their own beside the
+session. So there was no whole graph to start from, and *SeedGraph*, *CheckoutMove*, *MovedRecords*, `FileKey.moved_to`
+and the seed in `GraphReads.open_saved` were deleted, and stay deleted. A new ticket worktree or session whose checks had
+kept nothing copied the main clone's main session's findings, so its first check of the repository read only the files
+that differed. A file that differs from the main clone's in its line endings alone is read again: `FileKey.moved_to`
+counted those as the same, for the 1,600 files of this repository git wrote with other endings in a new worktree, and
+nothing does now. The kept findings and the copy from the main clone were themselves deleted the next day, below: the
+checks now keep what they found on the nodes of the one graph.
 
 **One graph, opened from its json, 2026-12-16 (card 11adf1e4b698).** The person, 2026-12-16: "the algorithm is ALWAYS
 the same: you load a json if it exists; you compare the tree to the files required for the hierarchy; if files are
