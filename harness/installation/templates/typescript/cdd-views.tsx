@@ -1,7 +1,7 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { useEffect, useState, type ReactNode } from 'react'
 
-import type { CddApi, CddProgress } from './cdd-shared'
+import { CddCallRefused, type CddApi, type CddProgress } from './cdd-shared'
 
 // The input a published argument type draws: text, a number, a checkbox, one string per line, or JSON for anything else.
 export type InputKind = 'text' | 'number' | 'check' | 'list' | 'json'
@@ -57,7 +57,9 @@ export function EditableField({ label, kind, value, onSave }: { label: string; k
 }
 
 // One operation: a button when it takes no arguments of its own, a form when it does. An operation that answers with
-// something other than the object's own state shows that answer.
+// something other than the object's own state shows that answer. A call the server refuses (*CddCallRefused*) is the
+// operation's answer too, shown in the form until the next call is answered; any other failure goes on to the page, which
+// shows it in its failure pane.
 export function OperationForm({
   label,
   inputs,
@@ -71,10 +73,18 @@ export function OperationForm({
 }): ReactNode {
   const [typed, setTyped] = useState<Record<string, string | boolean>>({})
   const [result, setResult] = useState<unknown>(undefined)
+  const [refusal, setRefusal] = useState('')
   const run = async (): Promise<void> => {
     const values = Object.fromEntries(inputs.map(input => [input.name, sentValue(input.kind, typed[input.name] ?? typedValue(input.kind, undefined))]))
-    const answer = await onRun(values)
-    if (showsResult) setResult(answer)
+    try {
+      const answer = await onRun(values)
+      setRefusal('')
+      if (showsResult) setResult(answer)
+    } catch (failure) {
+      if (!(failure instanceof CddCallRefused)) throw failure
+      setResult(undefined)
+      setRefusal(failure.message)
+    }
   }
   return (
     <form
@@ -95,6 +105,11 @@ export function OperationForm({
       ))}
       <button type="submit">{label}</button>
       {result === undefined ? null : <pre className="cdd-result">{shown(result)}</pre>}
+      {refusal ? (
+        <p className="cdd-refusal" role="status">
+          {refusal}
+        </p>
+      ) : null}
     </form>
   )
 }

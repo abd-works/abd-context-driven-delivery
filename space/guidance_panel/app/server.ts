@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection';
-import { CddRequestError, cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared';
+import { CddCallRefused, CddRequestError, cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared';
 import { chatRoutes } from '@cdd/harness/chat/chat';
 import { graphRoutes } from '@cdd/harness/graph/graph';
 import { paneRoutes } from '@cdd/harness/panes/pane';
@@ -53,7 +53,8 @@ const repository = path.resolve(here, '..', '..', '..');
 // a page naming none works on the project the explorer was started on (GRAPH_PROJECT, set by scripts/start.py).
 const projects = new ProjectConnections(new CddConnection(process.env.GRAPH_PROJECT));
 
-const REFUSALS = [CddRequestError, ProjectFolderMissingError];
+// A tool's refusal (CddCallRefused) is answered as the others are, so the page shows it where the call was made.
+const REFUSALS = [CddRequestError, ProjectFolderMissingError, CddCallRefused];
 
 // What a person pastes to an agent of a graph operation that failed: the operation, the folder it ran on, and what cdd
 // answered. Any other failure is said in cdd's own words, since the page that shows it says what it was doing.

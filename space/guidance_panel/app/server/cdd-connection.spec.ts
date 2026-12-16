@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { CddConnection } from '@cdd/cdd-connection'
+import { CddCallRefused } from '@cdd/cdd-shared'
 
 // The cdd server as fetch reaches it: it knows only the session it opened last, and answers 404 for any other.
 function serverKnowing(session: string): string[] {
@@ -55,6 +56,34 @@ describe('cdd connection', () => {
       const sessionsCalled = serverKnowing('after-restart')
       await connectionFromBeforeRestart().call('session.show', {})
       expect(sessionsCalled).toEqual(['before-restart', 'after-restart'])
+    })
+  })
+
+  // A tool that refuses a call, as story.write_missing_scenarios refuses a story with no scenarios yet, answers an error
+  // whose kind ends in Refused: the page shows the refusal where the call was made, never as a failure (issue 266).
+  describe('that makes a call the tool refuses', () => {
+    function serverAnsweringError(text: string): void {
+      vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+        const { id } = JSON.parse(init.body) as { id: number }
+        return Response.json({ jsonrpc: '2.0', id, result: { content: [{ text }], isError: true } })
+      })
+    }
+    const REFUSAL = 'StoryMapEditRefused: write_missing_scenarios on Open Any Board refused: Open Any Board has no scenarios yet: add one first (story.new_scenario)'
+
+    it('should reject it as a refusal', async () => {
+      serverAnsweringError(REFUSAL)
+      await expect(connectionFromBeforeRestart().call('story.write_missing_scenarios', {})).rejects.toBeInstanceOf(CddCallRefused)
+    })
+
+    it("should say the refusal in the tool's own words, without its kind", async () => {
+      serverAnsweringError(REFUSAL)
+      await expect(connectionFromBeforeRestart().call('story.write_missing_scenarios', {})).rejects.toThrow(/^write_missing_scenarios on Open Any Board refused: Open Any Board has no scenarios yet/)
+    })
+
+    it('should reject any other error as a failure, not a refusal', async () => {
+      serverAnsweringError("KeyError: 'read_path'")
+      const failure = await connectionFromBeforeRestart().call('story.write_missing_scenarios', {}).catch(caught => caught)
+      expect(failure).not.toBeInstanceOf(CddCallRefused)
     })
   })
 

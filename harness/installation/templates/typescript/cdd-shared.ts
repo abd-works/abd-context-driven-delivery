@@ -39,6 +39,16 @@ export class CddRequestError extends Error {
   }
 }
 
+// A call the server refused, as a tool refuses an edit its node cannot take (a failure whose kind ends in Refused, such as
+// StoryMapEditRefused), in the server's own words. It is the call's answer, not a fault: a page shows it where the call
+// was made, as a node view's form does, while any other failure goes on to the page's failure pane.
+export class CddCallRefused extends Error {
+  constructor(said: string) {
+    super(said)
+    this.name = 'CddCallRefused'
+  }
+}
+
 export class CddNotReadError extends Error {
   constructor(object: string) {
     super(`This ${object} has no state yet: call one of its operations before reading it.`)

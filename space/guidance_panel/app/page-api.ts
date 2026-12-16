@@ -1,8 +1,10 @@
-import { PROJECT_HEADER, projectOfPage, type CddApi } from '@cdd/cdd-shared';
+import { CddCallRefused, PROJECT_HEADER, projectOfPage, type CddApi } from '@cdd/cdd-shared';
 
 import { BUILD_HEADER, CUT_OFF_HEADER, PAGE_BUILD } from './answer-headers';
 
 const API_ROOT = '/api';
+// What the page's server answers a call it refused with (server.ts): the request, or the tool, would not take it.
+const REFUSED = 400;
 
 type Failure = { error?: string; diagnosis?: string };
 
@@ -175,6 +177,9 @@ export class PageApi implements CddApi {
     const answer = this.parsed(path, response.status, raw);
     if (!response.ok) {
       const failure = (answer ?? {}) as Failure;
+      // The server answers a call it refused with 400 and the refusal's words, which are the call's answer: a node view's
+      // form shows them, where a failure goes on to the failure pane (issue 266).
+      if (response.status === REFUSED && failure.error) throw new CddCallRefused(failure.error);
       throw new PageCallFailure(failure.diagnosis || failure.error || `${path} failed (HTTP ${response.status})`);
     }
     return answer as Result | null;

@@ -3,7 +3,7 @@ import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { PROJECT_HEADER, type CddProgress } from './cdd-shared'
+import { CddCallRefused, PROJECT_HEADER, type CddProgress } from './cdd-shared'
 
 // Written by the installer from the checkout and the Python it ran with.
 const SOURCE_ROOT = __SOURCE_ROOT__
@@ -17,6 +17,16 @@ export class CddToolError extends Error {
     super(`cdd ${tool} failed: ${detail}`)
     this.name = 'CddToolError'
   }
+}
+
+// A tool's error whose kind ends in Refused (``StoryMapEditRefused: ...``), as the server names each failure's kind: the
+// tool refused the call, and what follows the kind says why and what to do.
+const TOOL_REFUSAL = /^\w+Refused: ([\s\S]*)$/
+
+// What a tool answered as an error: a refusal (*CddCallRefused*), in the tool's words, or a failure (*CddToolError*).
+const toolFailure = (tool: string, text: string): Error => {
+  const refused = TOOL_REFUSAL.exec(text)
+  return refused ? new CddCallRefused(refused[1] ?? text) : new CddToolError(tool, text)
 }
 
 export class CddNotConnectedError extends Error {
@@ -147,7 +157,7 @@ export class CddConnection {
       throw failure
     })) as ToolResult
     const text = result.content?.[0]?.text
-    if (result.isError || text === undefined) throw new CddToolError(tool, text ?? 'no result')
+    if (result.isError || text === undefined) throw toolFailure(tool, text ?? 'no result')
     return result
   }
 

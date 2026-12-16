@@ -316,8 +316,8 @@ with description("a language adapter"):
             with it("should start cdd from the checkout it was installed from"):
                 expect(self.connection).to(contain(f"const SOURCE_ROOT = {HomePath(_REPO).typescript}"))
 
-            with it("should raise the text of an answer the server marks as an error"):
-                expect(self.connection).to(contain("if (result.isError || text === undefined) throw new CddToolError(tool, text ?? 'no result')"))
+            with it("should raise the text of an answer the server marks as an error, a refusal as the call's answer"):
+                expect(self.connection).to(contain("if (result.isError || text === undefined) throw toolFailure(tool, text ?? 'no result')"))
 
             with it("should answer the text itself for an operation that answers a string"):
                 expect(self.connection).to(contain("return text as Result"))
