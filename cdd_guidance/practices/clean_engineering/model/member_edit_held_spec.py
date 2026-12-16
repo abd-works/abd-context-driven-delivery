@@ -85,7 +85,7 @@ class _Shop:
     def edited(self, operation: str, member: str, file: str = _MODEL, **arguments: str) -> None:
         """Make operation's edit of member through the class's tool, named by file, its card or its code, as a chat
         calls it, and its writes after its answer."""
-        named = {"member": f"{_LEDGER}/{member}"} if member and operation.endswith("member") else {}
+        named = {"member": f"{_LEDGER}/{member}"} if member and "member" in operation else {}
         call = ToolCall({"file": file, "read_path": _LEDGER, **named, **arguments}, self.root, ToolRequest(tool=f"ooad-class.{operation}", answers_a_chat=True))
         with CALLS_BEING_ANSWERED.answering(call):
             self.server.answer(f"ooad-class.{operation}", call)
@@ -261,6 +261,49 @@ with description("a member edit on a class's card, its code already as the edit 
         with it("should make the edit on the member at that path"):
             expect((self.refusal, self.shop.text(_MODEL))).to(equal((None, _CARD.replace("+ close(): None\n", ""))))
 
+        with it("should keep the change at the path the graph holds the member by"):
+            expect([change.arguments.get("member") for change in self.shop.graph.changes.after(0)]).to(equal([f"{_LEDGER}/last-entry"]))
+
+    # Card 60652a0c2601: the other member a move names is found in either spelling, as the member it moves is.
+    with context("that moves a member before another named by its path spelled as the code writes its name"):
+        with before.all:
+            card = "# shop\n\n## Ledger\n\n------\n----\n+ last_entry(): None\n+ record(entry: str): str\n"
+            code = "class Ledger:\n    def last_entry(self) -> None:\n        pass\n\n    def record(self, entry: str) -> str:\n        return entry\n"
+            self.shop = _Shop(card=card, code=code)
+            self.refusal = _refusal(lambda: self.shop.edited("move_member_before", "record", other=f"{_LEDGER}/last_entry"))
+            self.moved = card.replace("+ last_entry(): None\n+ record(entry: str): str\n", "+ record(entry: str): str\n+ last_entry(): None\n")
+
+        with it("should move it before the other on the card"):
+            expect((self.refusal, self.shop.text(_MODEL))).to(equal((None, self.moved)))
+
+        with it("should keep the change naming the other at the path the graph holds it by"):
+            expect([change.arguments.get("other") for change in self.shop.graph.changes.after(0)]).to(equal([f"{_LEDGER}/last-entry"]))
+
+    # Card 60652a0c2601: a path's last part spelled with an underscore is the member's code name, never another member
+    # whose name only differs by a leading underscore.
+    with context("whose class holds a member and a private member of the same words"):
+        with before.all:
+            card = "# shop\n\n## Ledger\n\n------\n----\n+ close(): None\n- _close(): None\n"
+            code = "class Ledger:\n    def close(self) -> None:\n        pass\n\n    def _close(self) -> None:\n        pass\n"
+            self.shop = _Shop(card=card, code=code)
+            self.refusal = _refusal(lambda: self.shop.edited("remove_member", "_close"))
+
+        with it("should take off the private member"):
+            expect((self.refusal, self.shop.members())).to(equal((None, ["close"])))
+
+        with it("should keep the change naming the private member as the call wrote it, since both are at one path"):
+            expect([change.arguments.get("member") for change in self.shop.graph.changes.after(0)]).to(equal([f"{_LEDGER}/_close"]))
+
+    with context("whose class holds a member and a private member of the same words, the public one named"):
+        with before.all:
+            card = "# shop\n\n## Ledger\n\n------\n----\n- _close(): None\n+ close(): None\n"
+            code = "class Ledger:\n    def _close(self) -> None:\n        pass\n\n    def close(self) -> None:\n        pass\n"
+            self.shop = _Shop(card=card, code=code)
+            self.refusal = _refusal(lambda: self.shop.edited("remove_member", "close"))
+
+        with it("should take off the public member, whichever the class writes first"):
+            expect((self.refusal, self.shop.members())).to(equal((None, ["_close"])))
+
     # Card 9e5b5dbe06a5: member="formats_chosen", the member's name where its path was asked for, was refused naming only
     # what was given, so the robot could not tell what to pass and wrote the card by hand.
     with context("that names a member by its name, not its path"):
@@ -272,6 +315,16 @@ with description("a member edit on a class's card, its code already as the edit 
 
         with it("should refuse the call, naming the path of each member the class holds"):
             expect(str(self.refusal)).to(contain(f"{_LEDGER}/close", f"{_LEDGER}/record"))
+
+    with context("that names a member by its name as the code writes it, not its path"):
+        with before.all:
+            self.shop = _Shop(card=_CARD.replace("close", "last_entry"))
+            call = ToolCall({"file": _MODEL, "read_path": _LEDGER, "member": "last_entry"}, self.shop.root, ToolRequest(tool="ooad-class.remove_member", answers_a_chat=True))
+            with CALLS_BEING_ANSWERED.answering(call):
+                self.refusal = _refusal(lambda: self.shop.server.answer("ooad-class.remove_member", call))
+
+        with it("should refuse the call"):
+            expect(type(self.refusal)).to(equal(MemberNotOnClass))
 
 
 with description("a member edit replayed from the Change Log") as self:

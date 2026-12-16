@@ -879,7 +879,7 @@ class OoadClass(OoadNode):
     def _member_rendered(self, operation: str, **arguments: str) -> OoadClass:
         """Make operation, an edit of a member this class holds, in each format (``PersistentNode.rendered``), each
         member it names kept by the name it has before the edit."""
-        arguments = self._paths_held(arguments)
+        arguments = self._paths_held(operation, arguments)
         self._refused_if_card_lists_none(self._member_at(arguments["member"]).name)
         return self.rendered(operation, named_before=self.names_before_edit(operation, arguments), **arguments)
 
@@ -949,23 +949,38 @@ class OoadClass(OoadNode):
 
     def _member_held(self, path: str) -> Any:
         """The graph's node of the property or operation of this class at path, its last part spelled as the code writes
-        the member's name or as the graph writes a path (`story_keys` or `story-keys`); none when it holds none there."""
-        held = self._members_held()
+        the member's name or as the graph writes a path (`story_keys` or `story-keys`); none when it holds none there.
+        Under this class's path, the member the code names by that last part comes first: `close` and `_close` are both
+        at the path `.../close`, which tells them apart only by the name the code writes. Otherwise the path is matched
+        as given, then with each `_` of its last part written `-`, never by a case conversion that drops a leading `_`
+        or splits a camel case name, which would reach another member (card 60652a0c2601)."""
         under, _, last = path.rpartition("/")
-        spelled = f"{under}/{Name(last).kebab}" if under else Name(last).kebab
-        return next((each for each in held if each.path == path), None) or next((each for each in held if each.path == spelled), None)
+        if not under:
+            return None
+        held = [each for each in self._members_held() if each.path.rpartition("/")[0] == under]
+        spelled = f"{under}/{last.replace('_', '-')}"
+        return next((each for each in held if each.name == last), None) or next((each for each in held if each.path in (path, spelled)), None)
 
     def change(self, operation: str, arguments: dict[str, Any]) -> NodeChange:
-        """The change operation makes on this class, each member it names by a path (``MEMBER_PATHS``) kept at the path
-        the graph holds it by (``_paths_held``), so the change log and every replay of it name the member as the graph
-        does, whichever way the call spelled its path."""
-        return super().change(operation, self._paths_held(arguments))
+        """The change operation makes on this class, each member a member edit names by a path (``MEMBER_PATHS``) kept
+        at the path the graph holds it by (``_paths_held``), so the change log and every replay of it name the member as
+        the graph does, whichever way the call spelled its path."""
+        return super().change(operation, self._paths_held(operation, arguments))
 
-    def _paths_held(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """arguments with each member path it names (``MEMBER_PATHS``) the path the graph holds that member by; a path
-        naming no member this class holds is left as given, for the edit to refuse naming it."""
+    def _paths_held(self, operation: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """arguments of a member edit (``_MEMBER_EDITS``, ``PART_EDITS``) with each member path it names
+        (``MEMBER_PATHS``) the path the graph holds that member by; arguments of any other edit as given, since the
+        `other` of a class's own move names another class. A path naming no member this class holds is left as given,
+        for the edit to refuse naming it, and so is one naming a member that shares its path with another (`close` and
+        `_close`), which only the name the call wrote tells apart."""
+        if operation not in _MEMBER_EDITS and operation not in PART_EDITS:
+            return arguments
         held = {name: self._member_held(arguments[name]) for name in MEMBER_PATHS if isinstance(arguments.get(name), str) and arguments[name]}
-        return {**arguments, **{name: node.path for name, node in held.items() if node is not None}}
+        return {**arguments, **{name: node.path for name, node in held.items() if node is not None and self._alone_at_its_path(node)}}
+
+    def _alone_at_its_path(self, member: Any) -> bool:
+        """Whether member is the only property or operation of this class at its path."""
+        return sum(1 for each in self._members_held() if each.path == member.path) == 1
 
     def _members_held(self) -> list[Any]:
         """The graph's node of each property and operation of this class."""
