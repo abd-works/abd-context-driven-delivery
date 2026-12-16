@@ -784,9 +784,23 @@ class OpenedStoryMap(OpenedSections):
         tested_in = self._story_test_formats(story)
         if not tested_in:
             raise StoryMapEditRefused(story, "write_missing_scenarios", f"no story test writes {story.name}, or a story beside it in {self.file}, so its scenarios have nowhere to go")
+        not_chosen = self._tests_not_chosen_said(story, [format for format in tested_in if format not in story.formats_active])
+        if not any(format in story.formats_active for format in tested_in):
+            raise StoryMapEditRefused(story, "write_missing_scenarios", f"{'; '.join(not_chosen)}, so its missing scenarios would be written nowhere: choose that language for acceptance_tests (fidelity-session-output.choose_format) and ask again")
         apart = [scenario for scenario in story.scenarios if any(scenario.tested_apart_from(format) for format in tested_in)]
-        self.code_left = "\n".join(story.browser_tests_lacking([scenario for scenario in story.scenarios if scenario not in apart]))
+        lacking = story.browser_tests_lacking([scenario for scenario in story.scenarios if scenario not in apart])
+        self.code_left = "\n".join([*lacking, *(f"{said}, so its missing scenarios were not written there" for said in not_chosen)])
         return self._scenarios_left_told(apart)
+
+    def _tests_not_chosen_said(self, story: StoryNode, formats: list[str]) -> list[str]:
+        """Each story test of formats, languages the session has not chosen, that writes story or names a story beside it,
+        said with its language: what an edit of story leaves as it is, since an edit writes the languages chosen."""
+        said = []
+        for format in formats:
+            files = list(dict.fromkeys(place.file for _, place in self.code_places_of(story.read_path, format)))
+            said += [f"{file} writes {story.name} in {format}, which this session has not chosen for its story tests" for file in files]
+            said += [] if files else [f"a story test in {format} names a story beside {story.name}, and this session has not chosen {format} for its story tests"]
+        return said
 
     def _scenarios_left_told(self, left: list[StoryNode]) -> StoryMap:
         """The map as the graph holds it, ``scenarios_left`` naming each scenario of left and the test that covers it."""

@@ -678,7 +678,8 @@ class StoryNode(PersistentNode, ABC):
     def story_tests_not_chosen(self) -> List[Tuple[str, str]]:
         """Each story test, by its file and its language, in a language the session has not chosen that holds this node,
         which its rename or removal leaves as it is, as the person decided on 2026-12-16 (an edit writes the languages
-        chosen; generate writes the others once chosen): a scenario's (*Scenario*); none of any other node yet."""
+        chosen; generate writes the others once chosen): a scenario's (*Scenario*) and a step's (*Step*); none of any
+        other node yet."""
         return []
 
     def moved_to_end_of(self, parent: "Epic") -> "StoryMap":
@@ -1839,13 +1840,21 @@ class Step(CodeHeld):
     @persisted
     def rename(self, name: str) -> "StoryMap":
         """Change what this step says, save its story map, and return it: a step's name is its words, so its line is
-        written again through its scenario's render (``OpenedStoryMap.save_step_said``), its keyword and indent kept."""
-        alone = self._lines_left_alone([self])
+        written again through its scenario's render (``OpenedStoryMap.save_step_said``), its keyword and indent kept, in
+        the scenarios file and in each story test of a language the session has chosen; ``code_left`` names each story
+        test in a language it has not chosen that still says the old words (``story_tests_not_chosen``)."""
+        alone, left = self._lines_left_alone([self]), self.story_tests_not_chosen()
         self.text = name
         self.name = name.strip()[:STEP_NAME_LENGTH] or self.name
+        opened = self.story_map.opened
         if isinstance(self._held_in, Background):
-            return self._held_in.save_given_said(self)
-        return _told_left_alone(self.story_map.opened.saved_and_told(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited()), alone)
+            return opened.tests_not_chosen_told(self._held_in.save_given_said(self), self, left, "rename")
+        return opened.tests_not_chosen_told(_told_left_alone(opened.saved_and_told(lambda: opened.save_step_said(self), self.scenarios_edited()), alone), self, left, "rename")
+
+    def story_tests_not_chosen(self) -> List[Tuple[str, str]]:
+        """Each story test in a language the session has not chosen that runs this step, which its rename or removal
+        leaves as it is (``OpenedStoryMap.story_tests_not_chosen``)."""
+        return self.story_map.opened.story_tests_not_chosen(self)
 
     def _lines_left_alone(self, edited: List["Step"]) -> List[str]:
         """Each line of a story test an edit of edited, itself and the steps chained onto it that go with it, leaves as
