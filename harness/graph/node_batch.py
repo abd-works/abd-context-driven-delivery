@@ -12,6 +12,7 @@ from harness.graph.change_log import FidelityFormat, HeldPasses
 from harness.graph.file_lines import SearchedTexts
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import edit_whole
+from harness.graph.refused_for_the_person import RefusedForThePerson
 from harness.graph.write_failures import FailedWrite, HandEdit
 
 if TYPE_CHECKING:
@@ -27,10 +28,10 @@ class NoServerToAnswer(LookupError):
 
 
 def _meant_for_the_person(failure: Exception) -> str:
-    """What failure says when it is a refusal meant for the person, one whose kind ends in Refused, as CddConnection
-    reads a tool's refusal in its text (``NodeAddRefused``, ``NodeNameRefused``); empty for any other failure, which
-    goes to the failure pane by its kind."""
-    return str(failure) if type(failure).__name__.endswith("Refused") else ""
+    """The words failure sets for the person when it is a refusal written for them (*RefusedForThePerson*, such as
+    ``NodeAddRefused`` and ``NodeNameRefused``); empty for any other failure, a refusal that names its tool included,
+    which goes to the failure pane by its kind."""
+    return failure.for_the_person if isinstance(failure, RefusedForThePerson) else ""
 
 
 class EditAnswered:

@@ -7,21 +7,23 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from harness.annotations.name import Name
+from harness.graph.refused_for_the_person import RefusedForThePerson
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.persistent_node import PersistentNode
 
 
-class NodeAddRefused(ValueError):
+class NodeAddRefused(ValueError, RefusedForThePerson):
     """A node is added where its graph cannot hold it: under a parent its practice's schema puts no node of its kind
     under, or whose kind adds none, with no name or one the parent already holds, before a node the parent does not
     hold, or with a field an add of its kind does not take; the refusal says which, and what can be added, in plain words
-    meant for the person, as every failure whose kind ends in Refused is (``EditAnswered.refusal``)."""
+    written for the person (*RefusedForThePerson*), so a page shows them beside the + that asked for the node."""
 
     def __init__(self, parent: PersistentNode, kind: str, name: str, why: str, place: str = "") -> None:
         called = f" called {' '.join(name.split())}" if Name(name).kebab else ""
         super().__init__(f"cannot add {Name(kind).one_of_kind}{called} {place or f'under {parent._graph_node.name}'}: {why}")
+        self.for_the_person = str(self)
         self.parent = parent
         self.kind = kind
 

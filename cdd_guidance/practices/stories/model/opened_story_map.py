@@ -15,6 +15,7 @@ from harness.graph.held_still import HeldStill
 from harness.graph.node_lines import NodeLines
 from harness.graph.opened_model import EditKind, LinesEdit
 from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten
+from harness.graph.refused_for_the_person import RefusedForThePerson
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.graph.skipped_folders import scanned_files
 from harness.guidance.practice_formats import Rendered
@@ -88,16 +89,18 @@ class StoryMapEditRefused(Exception):
         self.reason = reason
 
 
-class NodeNameRefused(StoryMapEditRefused):
+class NodeNameRefused(StoryMapEditRefused, RefusedForThePerson):
     """A new epic or increment refused for its name, one its holder already has or none, said in the plain words the
     person reads beside the + that asked for it, with no tool named, such as "the story map already holds an epic
-    called Sell Books" or "an increment needs a name"."""
+    called Sell Books" or "an increment needs a name" (*RefusedForThePerson*), where every other StoryMapEditRefused
+    names the tool refused and goes to the failure pane."""
 
     def __init__(self, node: StoryNode, operation: str, reason: str) -> None:
         Exception.__init__(self, reason)
         self.node = node
         self.operation = operation
         self.reason = reason
+        self.for_the_person = reason
 
 
 class OpenedStoryMap(OpenedSections):

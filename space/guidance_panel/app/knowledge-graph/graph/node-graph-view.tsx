@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import type { CddApi } from '@cdd/cdd-shared';
 import { GraphClientGenerated, type NodeCreationData, type NodeData } from '@cdd/harness/graph/graph';
 import { failures } from './graph-page';
@@ -50,11 +50,19 @@ export function NodeGraphView({ node, editing, creations = [] }: { node: NodeDat
 // the nodes the graph answers can be created there (the entry's creations, such as a new Epic), asks for the name, and
 // sends the node tool the graph names for it, with its arguments and the name, through graph.batch (the person,
 // 2026-12-16: "we need to be able to create top level nodes e.g. Story Map needs a create Epic, DDD a bounded context").
-// A refusal meant for the person, such as a name the map already holds, is shown beside the + until the next try; any
-// other failure goes to the failure pane, named by its kind.
+// A refusal written for the person, such as a name the map already holds, is shown beside the + until they try again,
+// close it, or press anywhere else on the page, as they do to edit elsewhere; any other failure goes to the failure
+// pane, named by its kind.
 function NodeCreationsView({ node, editing, creations }: { node: NodeData; editing: NodeEditing; creations: NodeCreationData[] }) {
   const [adding, setAdding] = useState('');
   const [refusal, setRefusal] = useState('');
+  const shown = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!refusal) return undefined;
+    const elsewhere = (event: PointerEvent) => { if (!shown.current?.contains(event.target as Node | null)) setRefusal(''); };
+    document.addEventListener('pointerdown', elsewhere);
+    return () => document.removeEventListener('pointerdown', elsewhere);
+  }, [refusal]);
   const create = async (creation: NodeCreationData, name: string) => {
     try {
       const answer = await new GraphClientGenerated(editing.api).batch([{ tool: creation.tool, arguments: { ...creation.arguments, name } }]);
@@ -74,7 +82,12 @@ function NodeCreationsView({ node, editing, creations }: { node: NodeData; editi
       ) : (
         <NodeAddView name={node.name} labels={creations.map((each) => each.label)} onChoose={choose} />
       )}
-      {refusal ? <span className="node-refusal" role="status">{refusal}</span> : null}
+      {refusal ? (
+        <span className="node-refusal" role="status" ref={shown}>
+          {refusal}
+          <button type="button" className="node-refusal-close" aria-label="Close the refusal" onClick={() => setRefusal('')}>✕</button>
+        </span>
+      ) : null}
     </span>
   );
 }

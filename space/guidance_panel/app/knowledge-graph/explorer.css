@@ -299,7 +299,8 @@ body {
 
 /* The + on an entry and what it opens: the line lies over the tree, so no entry moves as it opens and closes. */
 .node-edits { display: inline-flex; align-items: center; gap: var(--space-2xs); }
-.node-refusal { color: var(--error); font-size: var(--text-xs); }
+.node-refusal { display: inline-flex; align-items: center; gap: var(--space-2xs); color: var(--error); font-size: var(--text-xs); }
+.node-refusal-close { border: none; background: none; color: inherit; cursor: pointer; padding: 0; }
 .node-add { position: relative; display: inline-flex; align-items: center; }
 .node-add-choices {
   position: absolute;

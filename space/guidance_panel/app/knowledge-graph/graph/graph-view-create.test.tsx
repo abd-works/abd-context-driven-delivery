@@ -80,7 +80,31 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
       created('Sell Books', 'Enter', refusedWith('the story map already holds an epic called Sell Books'));
       await settled();
-      expect(screen.getByRole('status').textContent).toBe('the story map already holds an epic called Sell Books');
+      expect(screen.getByText('the story map already holds an epic called Sell Books')).toBeTruthy();
+    });
+
+    it('should clear the refusal once the person presses elsewhere on the page', async () => {
+      vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      created('Sell Books', 'Enter', refusedWith('the story map already holds an epic called Sell Books'));
+      await settled();
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('should clear the refusal once the person closes it', async () => {
+      vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      created('Sell Books', 'Enter', refusedWith('the story map already holds an epic called Sell Books'));
+      await settled();
+      fireEvent.click(screen.getByRole('button', { name: 'Close the refusal' }));
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('should keep the refusal while the person presses on it', async () => {
+      vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      created('Sell Books', 'Enter', refusedWith('the story map already holds an epic called Sell Books'));
+      await settled();
+      fireEvent.pointerDown(screen.getByRole('status'));
+      expect(screen.getByRole('status').textContent).toContain('the story map already holds an epic called Sell Books');
     });
 
     it('should send nothing to the failure pane, since a refusal is no failure', async () => {
@@ -116,7 +140,7 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
       created('  ', 'Enter', refusedWith('an epic needs a name'));
       await settled();
-      expect(screen.getByRole('status').textContent).toBe('an epic needs a name');
+      expect(screen.getByText('an epic needs a name')).toBeTruthy();
     });
   });
 

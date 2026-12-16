@@ -13,7 +13,7 @@ from mamba import after, before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, CONTEXT_FILES, DOCUMENT
 from cdd_guidance.practices.stories.model.fixtures.boards_project import BoardsProject
-from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import FILES as SHOP_FILES, MAP, SLICE
+from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import FILES as SHOP_FILES, MAP, SCENARIOS, SLICE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PRACTICES = "cdd_guidance.practices."
@@ -235,3 +235,24 @@ with description("a top-level node sent for a node the graph no longer holds") a
 
     with it("should answer no refusal, since the failure is not one meant for the person"):
         expect(self.answer["edits"][0]["refusal"]).to(equal(""))
+
+
+with description("a top-level node refused by a refusal not written for the person") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.project = BoardsProject({**TWO_DOCUMENTS, SCENARIOS: SHOP_FILES[SCENARIOS]}, shown_first=MAP, toolsets=_TOOLSETS)
+        # A scenarios file keeps no increments, so the story map's own refusal, which names its tool, answers it.
+        self.answer = _sent(self.project, {"tool": "story-map.new_increment", "arguments": {"file": SCENARIOS}}, "Gift Wrap")
+        self.named = _sent(self.project, _offered(_child(_tree(self.project, "stories"), "Increments"), "Increment"), "walking skeleton")
+
+    with after.all:
+        self.made.remove()
+
+    with it("should answer the refusal by its kind, for the failure pane"):
+        expect(self.answer["edits"][0]["failure"].split(":")[0]).to(equal("StoryMapEditRefused"))
+
+    with it("should answer no refusal for the person"):
+        expect(self.answer["edits"][0]["refusal"]).to(equal(""))
+
+    with it("should still answer a name refused in words written for the person"):
+        expect(_refusal(self.named)).to(equal("the story map already holds an increment called Walking Skeleton"))
