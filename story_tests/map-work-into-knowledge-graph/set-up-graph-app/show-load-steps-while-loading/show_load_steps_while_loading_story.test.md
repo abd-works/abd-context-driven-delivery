@@ -60,3 +60,9 @@ section: body
 *When* the Person opens the Knowledge Graph app  
 *Then* the Knowledge Graph app shows the load step the cdd server reports and how long it has run  
   *And* shows the practice trees once the load ends
+
+#### Scenario: The load steps show under the tree while the graph is read again
+
+*Given* the Knowledge Graph app shows checkout-flow's practice trees  
+*When* the Person presses Force reload, and the cdd server reports the step Refreshing 1 files  
+*Then* the Knowledge Graph app shows the practice trees at the top of the pane, where they were, and the log of load steps under them

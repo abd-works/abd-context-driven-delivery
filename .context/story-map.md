@@ -2119,6 +2119,8 @@ Observed: calls, classes and blocks in the source fold and unfold in place, open
 
 Observed: while a load runs the app polls `/cdd/progress` and shows the current step, elapsed time, a meter and a log of steps (`App.tsx`, `GraphView.tsx`, `graph/query-progress.ts`, `app.test.tsx` "should show each load step while the graph is loading").
 
+Requested (2026-12-16, the person, on the log filling the top of the Knowledge Graph pane above the stories tree: "can we put the display log below the graph?"); Built (2026-12-16, card af7fd65b44b9): the steps show under the tree, so the tree stays at the top while the log grows (`GraphView.tsx`, `knowledge-graph-pane.test.tsx` "should show the load steps under the tree while the graph is read again").
+
 ### (S) Person --> Switch Display Theme
 
 Inferred: the Executive and Engineering buttons switch the page and editor between light and dark themes and remember the choice (`App.tsx` `applyTheme`, `main.tsx`).
