@@ -1838,11 +1838,15 @@ Observed: hovering a violating rule shows its violation messages (`GraphView.tsx
 
 ### (S) Person --> Add An Allowed Child To A Node 
 
-Requested (2026-12-09, Increment 3 sketch, "KG needs to be extended to include adding/editing etc with allowed sub nodes with allowed properties, a generic node editor if you will"; "Add menu belongs on the node hierarchy, eg Add Child To, not the detail view"): Add Child To on a node's entry in the hierarchy offers only the child types the practice's schema allows (*NodeSchema*, `model/schema.yaml`), and adds through the practice's own operation (`ModelNode.add_child`); a type the schema does not allow is refused. 
+Requested (2026-12-09, Increment 3 sketch, "KG needs to be extended to include adding/editing etc with allowed sub nodes with allowed properties, a generic node editor if you will"; "Add menu belongs on the node hierarchy, eg Add Child To, not the detail view"): Add Child To on a node's entry in the hierarchy offers only the child types the practice's schema allows (*NodeSchema*, `model/schema.yaml`), and adds through the practice's own operation (`ModelNode.add_child`); a type the schema does not allow is refused. Since 2026-12-15 the Node Editor pane offers Add Child To too (the person: the node editor keeps "Add Child To, with no Remove button"; Show Node Editor As Pane).
 
 ### (S) Person --> Edit A Node's Allowed Properties 
 
-Requested (2026-12-09): the node's detail view gives a field for each property its schema allows, and saves it through the practice's own operation (`ModelNode.set_property`, *NodeEditorView*); rename and remove sit on the hierarchy entry beside Add Child To. 
+Requested (2026-12-09): the node's detail view gives a field for each property its schema allows, and saves it through the practice's own operation (`ModelNode.set_property`, *NodeEditorView*); rename and remove sit on the hierarchy entry beside Add Child To. Since 2026-12-15 the detail view is the Node Editor pane (Show Node Editor As Pane), reached by Edit from every pane, with a box only for a value the node holds or one that can be added.
+
+### (S) Person --> Show Node Editor As Pane
+
+Requested (2026-12-15, the person: "I would make the node editor a separate panel; it's a great idea but we should be able to get at it from any UI, not just the KG"): the Node Editor is a pane of its own under the guidance panel, in its own folder of the master app (`app/node-editor`) with its own button among the panes. It edits the node chosen last in any pane; Edit on a node in the Knowledge Graph's tree, the File Explorer's graph list or the Content Viewer chooses it there and turns the pane on, and with no node chosen the pane says to choose one. It shows a box only for a value the node holds or one that can be added, and Add Child To, with no Remove: removing stays on the tree, whose entries keep their + and ✕.
 
 ## (E) Decouple UIs
 

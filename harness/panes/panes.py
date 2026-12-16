@@ -23,6 +23,7 @@ _PANES = (
     ("knowledge-graph", "Knowledge Graph", True),
     ("file-explorer", "File Explorer", True),
     ("content-viewer", "Content Viewer", True),
+    ("node-editor", "Node Editor", True),
     ("story-explorer", "Story Explorer", False),
 )
 

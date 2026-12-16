@@ -231,6 +231,10 @@ The *StoryPlace* is where the explorer stands: the story and scenario by identit
 
 ---
 
+## NodeEditorPane
+
+The *NodeEditorPane* is the Node Editor, a pane of the GuidancePage in its own folder (`app/node-editor`), reached from every pane: it edits the node chosen last in any pane (`ChosenNodes.edited`), drawn by its practice's generated whole view (*NodeEditorView*), with a box only for a value the page can read or one that can be added, and Add Child To, and no Remove, which stays on the tree. Edit on a node in the Knowledge Graph's tree, the File Explorer's graph list or the Content Viewer chooses it and turns the pane on (`ChosenNodes.edit`); with no node chosen it says to choose one. An edit it makes has every tree read its nodes again (`ChosenNodes.changedByEdit`). It is an application class: no Python object stands behind it (the person, 2026-12-15: "I would make the node editor a separate panel; ... we should be able to get at it from any UI, not just the KG").
+
 # space/session
 
 The views of the sessions and of the open session (`space/session/app/`). *Sessions* and *Session* are the Python objects; their clients, routes and adapters are generated from them.

@@ -1,0 +1,8 @@
+/* The Node Editor pane: the node chosen last in any pane, with its practice's fields and Add Child To. */
+.node-editor-pane { height: 100%; overflow: auto; padding: var(--space-xs) var(--space-sm); box-sizing: border-box; background: var(--surface); font-size: var(--text-sm); }
+.node-editor-name { margin: 0 0 var(--space-xs); font-size: var(--text-md, 1rem); font-weight: 600; }
+.node-editor-pane .cdd-field { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-xs); overflow-wrap: anywhere; }
+.node-editor-pane .cdd-field-label { color: var(--muted); }
+.node-editor-pane .cdd-operations { display: grid; gap: var(--space-2xs); margin-top: var(--space-xs); }
+.node-editor-note { margin: var(--space-xs) 0 0; color: var(--muted); }
+.node-editor-children { display: flex; align-items: center; gap: var(--space-xs); margin: var(--space-sm) 0 0; }

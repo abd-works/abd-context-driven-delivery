@@ -5,6 +5,7 @@ import type { NodeSourceData } from '@cdd/harness/graph/graph'
 import type { SessionFileData } from '@cdd/space/session/session'
 
 import { FileCommentsActions, type CommentLines } from '../shared/files/file-comments-actions'
+import type { PressedNode } from '../shared/files/chosen-nodes'
 import type { FilesPage } from '../shared/files/files-page'
 import type { ChosenNode } from '../shared/files/files-state'
 import { partKeyOf } from '../shared/files/open-files'
@@ -100,7 +101,14 @@ function NodePageView({ page, node, source, file, form, toggle, onSelectRule }: 
   )
 }
 
-// Where the node sits, with its whole file and each other file it is written in a press away. One of several nodes also
+// A chosen node as Edit hands it to the Node Editor: the node the graph answered with its lines, when that answer names
+// its place; a folder's part, made from its range, names none, so the Node Editor reads it.
+function pressedOf({ nodeId, name, rules, source }: ChosenNode): PressedNode {
+  return { nodeId, name, rules, node: source?.node.path ? source.node : undefined }
+}
+
+// Where the node sits, with Edit, which shows it in the Node Editor, and its whole file and each other file it is
+// written in a press away. One of several nodes also
 // names itself, and collapses to this line.
 function NodeHeadView({ page, node, isOneOfSeveral, isCollapsed }: { page: FilesPage; node: ChosenNode; isOneOfSeveral: boolean; isCollapsed: boolean }) {
   return (
@@ -111,6 +119,9 @@ function NodeHeadView({ page, node, isOneOfSeveral, isCollapsed }: { page: Files
         </button>
       ) : null}
       <span className="chosen-node-path">{node.path}</span>
+      <button type="button" title={`Edit ${node.name} in the Node Editor`} aria-label={`Edit ${node.name}`} onClick={() => void page.nodes.edit(pressedOf(node))}>
+        Edit
+      </button>
       {node.source ? (
         <button type="button" title={`Open the whole of ${node.path}, with these lines in view`} onClick={() => void page.nodes.openWholeFile(node)}>
           Whole file

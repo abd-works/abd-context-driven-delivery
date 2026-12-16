@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useGraphLoad } from './explorer/graph-load';
@@ -6,18 +6,14 @@ import { useLoadStatus, useServerProgress, type LoadStatus } from './explorer/lo
 import { useWindowFollowing, type WindowFollowing } from './explorer/window-following';
 import { GraphView } from './graph/GraphView';
 import type { NodeEditing } from './graph/node-graph-view';
-import { NodeGraphViews } from './graph/node-graph-views';
-import { NodeEditorView } from './graph/node-editor-view';
-import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
+import { NODE_VIEWS } from './graph/practice-node-views';
 import { SiteNav } from './SiteNav';
 import { useChosenNodes, type ChosenNodes } from '../shared/files/chosen-nodes';
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar';
 import { api, sync } from './graph/graph-page';
 
-// The node views each practice registers, so the explorer draws and edits a node with its practice's generated parts.
-const NODE_VIEWS = registerStoriesNodeViews(new NodeGraphViews());
-
-// The Knowledge Graph pane: the graph of the session open in the page as a tree, and the chosen node's fields. Every
+// The Knowledge Graph pane: the graph of the session open in the page as a tree, whose entries offer Edit, which shows
+// the node in the Node Editor pane (app/node-editor), and the tree's own edits. Every
 // read names that session (session) and the files the page lists (paths), as the File Explorer's graph view does, so
 // the tree shows the nodes of those files and never the session another page or chat opened on the same checkout.
 // The tree follows the guidance panel: it holds the practices and patterns the panel has on (practicesOn, patternsOn), loaded
@@ -30,6 +26,11 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, showsR
   const filter = useExplorerFilter(status, nodeFilter, { session, paths });
   const graph = useGraphLoad(filter, status, practicesOn === null || patternsOn === null ? null : `${practicesOn};${patternsOn}`);
   const following = useWindowFollowing(filter, nodes);
+  // An edit in the Node Editor changes the graph, so the tree is read again.
+  const { edits } = useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state);
+  useEffect(() => {
+    if (edits) void filter.showAgain();
+  }, [edits]);
   return (
     <div className="explore-knowledge-graph">
       <div className="knowledge-graph-explorer">
@@ -37,7 +38,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, showsR
         <WindowSyncBar sync={sync} />
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} showsRules={showsRules} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes) }} />
+        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} showsRules={showsRules} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes), edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync) }} />
       </div>
     </div>
   );
@@ -48,7 +49,7 @@ async function readEdited(filter: ExplorerFilter, nodes: ChosenNodes): Promise<v
   await Promise.all([filter.showAgain(), nodes.readAgain()]);
 }
 
-// The tree of the graph, under the fields of the node chosen last.
+// The tree of the graph.
 function ExplorerSplit({ status, filter, nodes, following, showsRules, editing }: { status: LoadStatus; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; showsRules: boolean; editing: NodeEditing }) {
   const { ids, rule } = useChosenNodes(nodes, sync);
   const { trees } = filter;
@@ -56,7 +57,6 @@ function ExplorerSplit({ status, filter, nodes, following, showsRules, editing }
   useEffect(() => nodes.acceptRules((nodeId) => trees.rulesHeldBy(nodeId)), [nodes, trees, ids.join('\n')]);
   return (
     <div className="split">
-      <NodeEditorView node={trees.nodeOf(ids.at(-1) ?? '')} editing={editing} />
       <GraphView
         trees={trees}
         loading={status.loading}

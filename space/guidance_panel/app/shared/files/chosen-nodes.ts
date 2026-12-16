@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react'
 
 import { ChatClientGenerated } from '@cdd/harness/chat/chat'
-import { GraphClientGenerated, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
+import { GraphClientGenerated, type NodeData, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
 import type { RangeData, SessionFileData } from '@cdd/space/session/session'
 
 import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
 import type { SyncedSelection, WindowSync } from '../sync/window-sync'
 import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
-import type { ChosenNode, FilesStore } from './files-state'
+import type { ChosenNode, EditedNode, FilesStore } from './files-state'
 import { partKeyOf } from './open-files'
 import { sendingKindOf } from './fix-sending'
 import { listAnswered, reasonOf } from './reason'
@@ -17,9 +17,9 @@ const NO_SOURCE = 'The graph holds no source for this node. Load the graph again
 const OPEN_PARTS = 10
 const NO_CHAT = 'No chat opened this page, so the fix was not sent: open the page from the chat bar.'
 
-// A node as a tree hands it over when it is pressed: its id and name, the rules it runs, and the one pressed under it,
-// if any.
-export type PressedNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule?: string }
+// A node as a tree hands it over when it is pressed: its id and name, the rules it runs, the one pressed under it, if
+// any, and the node as the tree holds it, which the Node Editor edits; a pane that holds no more than its id leaves it out.
+export type PressedNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule?: string; node?: NodeData }
 
 const started = ({ nodeId, name, rules, rule = '' }: PressedNode): ChosenNode => ({ nodeId, name, rules, rule, path: '', source: null, file: null, isReadingFile: true, note: '' })
 
@@ -43,10 +43,12 @@ export class ChosenNodes {
   private readonly graph: GraphClientGenerated
   private timer: ReturnType<typeof setTimeout> | null = null
 
-  // showViewer turns the Content Viewer on when it is off, so a node pressed always shows.
+  // showViewer turns the Content Viewer on when it is off, so a node pressed always shows; showEditor turns the Node
+  // Editor on, as Edit on a node does.
   constructor(
     private readonly page: FilesPage,
     private readonly showViewer: () => void,
+    private readonly showEditor: () => void = () => undefined,
   ) {
     this.graph = new GraphClientGenerated(page.api)
   }
@@ -71,6 +73,25 @@ export class ChosenNodes {
     return { nodeIds: this.ids, files }
   }
 
+  // The node chosen last in any pane of the page, which the Node Editor edits; none until one is chosen.
+  get edited(): EditedNode | null {
+    return this.page.state.edited
+  }
+
+  // Edit on a node in any pane: the Node Editor is turned on and edits it. In window, the pane the node was pressed in,
+  // it is chosen too, as a press there chooses it; the Content Viewer's nodes are chosen already.
+  async edit(pressed: PressedNode, window?: WindowSync): Promise<void> {
+    if (window) await this.chooseIn(window, pressed)
+    else this.chooseToEdit(pressed)
+    this.showEditor()
+  }
+
+  // An edit the Node Editor made: every tree reads its nodes again (edits), and the chosen nodes their lines.
+  async changedByEdit(): Promise<void> {
+    this.store.change(({ edits }) => ({ edits: edits + 1 }))
+    await this.readAgain()
+  }
+
   // Chooses the node pressed, alone or, with also, after those already chosen, and shows it.
   async choose(pressed: PressedNode, also = false): Promise<void> {
     const kept = also ? this.all.filter(node => node.nodeId !== pressed.nodeId) : []
@@ -80,6 +101,11 @@ export class ChosenNodes {
     this.page.showNodesOnly([...kept, ...parts])
     this.showViewer()
     await this.read(pressed.nodeId)
+  }
+
+  // Edit on a node of the File Explorer's graph list.
+  async editHere(pressed: PressedNode): Promise<void> {
+    await this.edit(pressed, this.page.sync)
   }
 
   // A node pressed in the File Explorer's graph list.
@@ -95,6 +121,7 @@ export class ChosenNodes {
     const before = also ? (this.page.state.pressed[window.id] ?? []).filter(nodeId => nodeId !== pressed.nodeId) : []
     const nodeIds = [...before, pressed.nodeId]
     this.store.change(({ pressed: inPanes }) => ({ pressed: { ...inPanes, [window.id]: nodeIds } }))
+    this.chooseToEdit(pressed)
     if (!window.drives(window.id)) return window.selected({ nodeIds, files: [] })
     await this.choose(pressed, also)
     window.selected(this.selection)
@@ -201,6 +228,23 @@ export class ChosenNodes {
     } catch (failure) {
       notices.fail(`The fix for ${rule} was not sent: ${reasonOf(failure)}`, context)
       return NOT_SENT
+    }
+  }
+
+  // The node pressed becomes the one the Node Editor edits. A pane that handed over no more than its id leaves the node
+  // to be read from the graph.
+  private chooseToEdit({ nodeId, name, node }: PressedNode): void {
+    this.store.change(() => ({ edited: { nodeId, name, node: node ?? null } }))
+    if (!node) void this.readToEdit(nodeId)
+  }
+
+  private async readToEdit(nodeId: string): Promise<void> {
+    try {
+      const source = await this.graph.source(nodeId)
+      const node = source?.node
+      if (node && this.edited?.nodeId === nodeId) this.store.change(() => ({ edited: { nodeId, name: node.name, node } }))
+    } catch (failure) {
+      this.page.notices.fail(`The node to edit did not read: ${reasonOf(failure)}`, `Reading ${nodeId} for the Node Editor, calling graph.source`, { kind: 'file_display' })
     }
   }
 

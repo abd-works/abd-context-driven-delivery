@@ -73,11 +73,12 @@ export class FilesPage {
   // Whether the open files are drawn anywhere: with none drawing them, a file pressed is marked open and not read.
   private drawsFiles = true
 
-  // showViewer turns the Content Viewer on, when it is off.
+  // showViewer turns the Content Viewer on, when it is off; showEditor turns the Node Editor on.
   constructor(
     readonly api: CddApi,
     readonly link: FilesLink,
     showViewer: () => void = () => undefined,
+    showEditor: () => void = () => undefined,
   ) {
     this.session = SessionClientGenerated.named(api, link.sessionFile)
     this.ticket = TicketClientGenerated.named(api, link.ticket)
@@ -92,7 +93,7 @@ export class FilesPage {
     this.linkedComments = new FileCommentsActions(this, () => this.state.linked?.file?.path ?? '')
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
     this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, () => this.nodes, selected => this.showLines(selected), link.chat)
-    this.nodes = new ChosenNodes(this, showViewer)
+    this.nodes = new ChosenNodes(this, showViewer, showEditor)
     this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)
     this.fixSending = new FixSending(this.store, api, this.notices)

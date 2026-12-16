@@ -8,6 +8,7 @@ import { GuidancePanelView } from './guidance-panel-view';
 import { FailureToasts } from './knowledge-graph/graph/FailureToasts';
 import { KnowledgeGraphPane } from './knowledge-graph/KnowledgeGraphPane';
 import { failures, panel } from './page';
+import { NodeEditorPane } from './node-editor/node-editor-pane';
 import { look } from './page-look';
 import { PaneErrorBoundary } from './pane-error-boundary';
 import { useSessionFiles } from './session-files';
@@ -56,6 +57,7 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
     'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} files={files} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} look={look} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} tellsFailures={!isExplorerOn} />),
+    'node-editor': bounded('Node Editor', <NodeEditorPane nodes={files.nodes} />),
   };
 }
 

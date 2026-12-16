@@ -986,3 +986,40 @@ describe('Fix Graph Violations From Files App', () => {
     })
   })
 })
+
+describe('Show Node Editor As Pane', () => {
+  describe("with Ticket open in checkout-flow's graph list", () => {
+    async function editingActivate(showEditor = () => undefined as void) {
+      const server = new FakeFilesServer()
+      const page = new FilesPage(server, linkTo('checkout-flow', LINK), () => undefined, showEditor)
+      const stop = openedInPanel(page)
+      await settled()
+      page.showScope('session')
+      page.fileBar.show('graph')
+      await settled()
+      for (const name of ['Clean Engineering', 'Ticket']) await page.graph.toggle(entryNamed(page, name))
+      await page.graph.edit(entryNamed(page, 'activate'))
+      await settled()
+      return { page, stop }
+    }
+
+    it('should turn the Node Editor on when the Person asks to edit Ticket.activate', async () => {
+      const showEditor = vi.fn()
+      const { stop } = await editingActivate(showEditor)
+      stop()
+      expect(showEditor).toHaveBeenCalledOnce()
+    })
+
+    it('should have the Node Editor edit Ticket.activate, as the graph list holds it', async () => {
+      const { page, stop } = await editingActivate()
+      stop()
+      expect([page.nodes.edited?.name, page.nodes.edited?.node?.name]).toEqual(['activate', 'activate'])
+    })
+
+    it('should choose Ticket.activate too, showing its lines', async () => {
+      const { page, stop } = await editingActivate()
+      stop()
+      expect(partsOf(page)).toEqual([ACTIVATE_PART])
+    })
+  })
+})
