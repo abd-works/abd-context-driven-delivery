@@ -27,7 +27,6 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 ----
 + for_call(call: ToolCall): Graph
 + node(node_id: str): Node | None
-+ load_working_copy(folder: str, practices: dict[str, str], database: str | None = None, overlays: list[str] | None = None, force: bool = False, call: ToolCall | None = None): GraphLoaded
 + load_files(folder: str, practices: list[str], files: list[str], overlays: list[str] | None = None, call: ToolCall | None = None): GraphLoaded
 + refresh(paths: list[str], call: ToolCall | None = None): GraphLoaded
 + save_json(): GraphSaved
