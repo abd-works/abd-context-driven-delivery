@@ -1086,8 +1086,26 @@ describe("each pane's header", () => {
     });
 
     // Card 2fefc9db19a7: the pane's column took the header's widest line, so the close button lay outside the pane.
-    it('should hold the header to the width of its pane', () => {
-      expect([declared('.pane'), declared('.pane-head')].map((rule) => /grid-template-columns:\s*minmax\(0,\s*1fr\)|min-width:\s*0/.test(rule))).toEqual([true, true]);
+    it("should hold the pane's column to the width of the pane", () => {
+      expect(declared('.pane')).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    });
+
+    it('should let the header be narrower than its line', () => {
+      expect(declared('.pane-head')).toMatch(/min-width:\s*0/);
+    });
+
+    // Card f869bdccf9f7: in a 174 px Knowledge Graph pane the title, Force reload, the sync toggle and the close button
+    // need more than the pane, so the close button lay 6 px outside it; the header now wraps instead.
+    it('should wrap the header when its line does not fit', () => {
+      expect(declared('.pane-head')).toMatch(/flex-wrap:\s*wrap/);
+    });
+
+    it('should keep a few letters of the title before the header wraps', () => {
+      expect(declared('.pane-head .pane-title')).toMatch(/flex:\s*1 1 0[^;]*;[\s\S]*min-width:\s*4em|min-width:\s*4em[\s\S]*flex:\s*1 1 0/);
+    });
+
+    it('should keep the close button at the right edge of a line of its own', () => {
+      expect(declared('.pane-off')).toMatch(/margin-left:\s*auto/);
     });
 
     it('should let the actions wrap inside their place', () => {
