@@ -358,17 +358,33 @@ describe('the guidance panel of a session with Stories on', () => {
 
 // Which files every pane shows is chosen in the panel (the person, 2026-12-15: "belongs in the panel anyway").
 describe('the guidance panel choosing which files every pane shows', () => {
+  const chosenFiles = () => within(screen.getByRole('group', { name: 'Files shown' })).getAllByRole('button').filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => button.getAttribute('aria-label'));
+
   it('should show Session files chosen beside the formats, with how many files changed on Changes', async () => {
     await openPage();
     await screen.findByRole('group', { name: 'Files shown' });
-    expect([pressed('Files shown'), within(panel()).getByRole('button', { name: /^Changes/ }).textContent]).toEqual([['Session files'], 'Changes0']);
+    expect([chosenFiles(), within(panel()).getByRole('button', { name: /^Changes/ }).getAttribute('aria-label')]).toEqual([['Session files'], 'Changes, 0 changed']);
+  });
+
+  // The person, 2026-12-16: "actual file filter e.g. all, session etc behaviour is correct but format better on mockup":
+  // one compact set of chips, All files in words, Session files as ▤ and Changes as Δ with its count.
+  it('should draw the choices as the mockup does, All files in words, Session files as ▤ and Changes as Δ with its count', async () => {
+    await openPage();
+    const group = await screen.findByRole('group', { name: 'Files shown' });
+    expect(within(group).getAllByRole('button').map((button) => button.textContent)).toEqual(['All files', '▤', 'Δ0']);
   });
 
   it('should ask the session to show the changes in every pane when Changes is pressed', async () => {
     await openPage();
     await userEvent.click(await within(panel()).findByRole('button', { name: /^Changes/ }));
-    await waitFor(() => expect(pressed('Files shown')).toEqual(['Changes0']));
+    await waitFor(() => expect(chosenFiles()).toEqual(['Changes, 0 changed']));
     expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'files', name: 'changes' }]);
+  });
+
+  it('should ask the session to show the session files in every pane when Session files is pressed', async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByRole('button', { name: 'Session files' }));
+    await waitFor(() => expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'files', name: 'session' }]));
   });
 });
 
