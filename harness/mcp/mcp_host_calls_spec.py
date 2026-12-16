@@ -252,3 +252,10 @@ with description("a cdd server answering a chat's tool calls") as self:
             _list(self.chat)
             _list(self.chat)
             expect(self.host.checkout_toolsets.skipped.as_data).to(equal([]))
+
+    # Card 94ec19ac1b39: every chat that opened had the server look up the MCP package's version among every package
+    # installed, on the loop every chat's answer waits for, which beside six refreshes held a ping seconds.
+    with context("with chats opening one after another"):
+        with it("should open each with the options it worked out for the first"):
+            protocol = self.chat.protocol
+            expect(protocol.create_initialization_options() is protocol.create_initialization_options()).to(equal(True))

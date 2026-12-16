@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.git.checkout import Checkout
+from harness.process.whole_path import whole_path
 
 # How the names of the variables Claude Code gives a chat begin: CLAUDE_CODE_*, CLAUDECODE, CLAUDE_PID, CLAUDE_PLUGIN_ROOT,
 # CLAUDE_PROJECT_DIR, and ANTHROPIC_* for the API it calls.
@@ -54,8 +55,11 @@ def claude_config_folder() -> Path:
 def is_desktop_spare(folder: Path) -> bool:
     """Whether folder is one of the desktop app's spare folders (``<config>/spares/...``), which a chat starts in before
     the app moves it to its project. It is never a project: work done there is lost when the app reuses it."""
-    spares = (claude_config_folder() / "spares").resolve()
-    resolved = folder.resolve()
+    # Each whole path is asked in one call that keeps the interpreter (``whole_path``): the cdd server asks this several
+    # times for every call, on the loop every chat's answer waits for, and following a path's links the plain way hands
+    # the interpreter on at each step, which beside six refreshes held a ping 2.3 to 3.8 s (card 94ec19ac1b39).
+    spares = whole_path(claude_config_folder() / "spares")
+    resolved = whole_path(folder)
     return resolved == spares or spares in resolved.parents
 
 

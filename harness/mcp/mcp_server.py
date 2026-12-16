@@ -29,6 +29,7 @@ from harness.agent_tools.chat_pointer import CHAT_ID_ARGUMENTS, ChatPointer
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.process.claude_chat_process import ClaudeChatProcess, is_desktop_spare
 from harness.process.process_ending import PROCESS_ENDING
+from harness.process.whole_path import whole_path
 from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, SESSION_OPENING, ToolCall, ToolRequest
 from harness.installation.destination import ChannelServer, RegisteredChannel, SkippedTool, SkippedTools, StandUp
 from harness.installation.data_class import SentValue, data_of
@@ -660,7 +661,7 @@ class ChatProjects:
 
     def __init__(self, front_door: LaneFrontDoor | None = None) -> None:
         self._front_door = front_door
-        self._projects: dict[str, Path] = {}
+        self._projects: dict[str, Path | None] = {}
         self._lock = threading.Lock()
 
     def hold(self, chat_id: str, connection: str, project: Path) -> None:
@@ -687,11 +688,13 @@ class ChatProjects:
             if key in self._projects:
                 return self._projects[key]
         named = self._front_door.held(key) if self._front_door is not None else None
-        if named is None:
-            return None
+        # A key the front door holds nothing for is kept as none: only this server's own hold gives it one now, and the
+        # front door is asked over HTTP on the loop every chat's answer waits for, twice for every call of a chat that
+        # never named a folder, which beside six refreshes held a ping 2.4 s (card 94ec19ac1b39).
+        project = Path(named) if named is not None else None
         with self._lock:
-            self._projects[key] = Path(named)
-        return Path(named)
+            self._projects.setdefault(key, project)
+            return self._projects[key]
 
 
 _CHAT_HELD = "chat:"
@@ -750,7 +753,7 @@ class ChatRequest:
         project = self._held_project(sent)
         if project is None:
             raise ProjectNotNamed(tool, self._chat_id_of(sent), str(sent.get(CHAT_FOLDER_ARGUMENT) or "").strip())
-        if project.resolve() == self._claude_settings:
+        if whole_path(project) == self._claude_settings:
             raise ProjectIsClaudeSettings(tool, project)
         return project
 
@@ -1125,14 +1128,21 @@ class ChatProtocol:
         from mcp.server import NotificationOptions, Server
 
         class _CddProtocolServer(Server):
+            # The options every chat opens with, once worked out.
+            _opened_with: InitializationOptions | None = None
+
             def create_initialization_options(
                 self,
                 notification_options: NotificationOptions | None = None,
                 experimental_capabilities: dict[str, dict[str, Any]] | None = None,
             ) -> InitializationOptions:
-                return super().create_initialization_options(
-                    notification_options or NotificationOptions(tools_changed=True), experimental_capabilities
-                )
+                # Worked out once and given to every chat that opens: they look up the MCP package's version among every
+                # package installed, on the loop every chat's answer waits for (card 94ec19ac1b39).
+                if notification_options is not None or experimental_capabilities is not None:
+                    return super().create_initialization_options(notification_options, experimental_capabilities)
+                if self._opened_with is None:
+                    self._opened_with = super().create_initialization_options(NotificationOptions(tools_changed=True), None)
+                return self._opened_with
 
         return _CddProtocolServer(name)
 

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator, Protocol
 
 from harness.agent_tools.chat_pointer import ChatPointer
+from harness.process.whole_path import whole_path
 
 # The arguments of a tool call that name a file or folder it works on, in every IDE's tools and CDD's own; ``paths``
 # names several.
@@ -245,7 +246,8 @@ class ToolCall:
         reporter: Callable[[str], None] | None = None,
     ) -> None:
         self.arguments = dict(arguments or {})
-        self.project = Path(project).resolve() if project is not None else None
+        # Asked in one call that keeps the interpreter: every chat's call is made on the loop all answers wait for (card 94ec19ac1b39).
+        self.project = whole_path(project) if project is not None else None
         self.request = request
         self.reporter = reporter
         """Whoever listens to the call's progress, such as the MCP host sending it to the chat as notifications; none
