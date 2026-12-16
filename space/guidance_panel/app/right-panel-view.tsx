@@ -24,7 +24,11 @@ export function RightPanelView({ panel, files }: { panel: RightPanel | null; fil
       <p className="files-note">
         {report.isReading ? `Reading ${report.filesRead} of ${report.filesListed} files…` : report.filesListed ? `${report.filesListed} files read` : 'The session lists no file of this fidelity.'}
       </p>
-      {report.problem ? <p className="files-note" role="alert">{report.problem}</p> : null}
+      {report.problems.map((problem) => (
+        <p key={problem} className="files-note" role="alert">
+          {problem}
+        </p>
+      ))}
       {[...byRule.entries()].map(([rule, violations]) => (
         <div key={rule} className="violations-rule">
           <h4>{rule}</h4>

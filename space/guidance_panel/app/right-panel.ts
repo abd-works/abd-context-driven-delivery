@@ -7,7 +7,8 @@ import type { FilesPage } from './shared/files/files-page';
 
 // The violations report of one practice and fidelity, as the right panel shows it: the rules of that collection the
 // session's files break, read from each file's own read of the session's live graph, which is what the count that opened
-// it counts, so the two agree; how many of the fidelity's files are read so far, since each is read in turn.
+// it counts, so the two agree; how many of the fidelity's files are read so far, since each is read in turn; and why
+// each file that could not be read was not.
 export type ViolationsReport = {
   practice: string;
   fidelity: string;
@@ -16,7 +17,7 @@ export type ViolationsReport = {
   filesRead: number;
   filesListed: number;
   isReading: boolean;
-  problem: string;
+  problems: string[];
 };
 
 // The one column at the right of the guidance page, the whole height under the panel, where a report opens: here the
@@ -42,13 +43,13 @@ export class RightPanel {
     const collection = this.collectionOf(practice, fidelity);
     const paths = this.pathsOf(practice, fidelity);
     const title = `${practice.replaceAll('_', ' ')} ${fidelity ? fidelity.replaceAll('_', ' ') : 'shared rules'}`;
-    this.show({ practice, fidelity, title, violations: [], filesRead: 0, filesListed: paths.length, isReading: paths.length > 0, problem: '' });
+    this.show({ practice, fidelity, title, violations: [], filesRead: 0, filesListed: paths.length, isReading: paths.length > 0, problems: [] });
     const slugs = new Set(this.slugsOf(collection));
     for (const path of paths) {
       const found = await this.violationsIn(path, slugs);
       if (opening !== this.opened || !this.shownReport) return;
       const shown = this.shownReport;
-      this.show({ ...shown, violations: [...shown.violations, ...found.violations], filesRead: shown.filesRead + 1, problem: found.problem || shown.problem });
+      this.show({ ...shown, violations: [...shown.violations, ...found.violations], filesRead: shown.filesRead + 1, problems: found.problem ? [...shown.problems, found.problem] : shown.problems });
     }
     if (opening === this.opened && this.shownReport) this.show({ ...this.shownReport, isReading: false });
   }
