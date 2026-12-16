@@ -116,6 +116,7 @@ What a graph reads, and when (`graph.reads`): open it on a folder by names, the 
 + refreshed(paths: list[str], checked: Path, joins: bool = False, practices: list[str] | None = None): int
 + apply_overlays(overlays: list[str]): Graph
 + made_current_waiting(practices: list[str], files: list[Path] | None): None
++ open_names(folder: Path): GraphRebuilt | None
 - _manifest_before_read(sources: GraphSources): GraphManifest
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope

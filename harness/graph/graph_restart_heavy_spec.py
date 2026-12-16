@@ -8,7 +8,7 @@ import json
 import threading
 from pathlib import Path
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import WaitedLock
@@ -166,6 +166,9 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
         with before.all:
             _saved_file(self.folder).write_text("{ the graph, cut off", encoding="utf-8")
             self.restarted = _RestartedServer(self.folder)
+
+        with it("should refuse the file, naming it"):
+            expect(self.restarted.rebuilt.reason).to(contain(f"the saved graph {_saved_file(self.folder).resolve()} cannot be read"))
 
         with it("should open the working copy by names instead"):
             expect([step for step, _named in self.restarted.steps]).to(equal([BuildStep.NAMES]))

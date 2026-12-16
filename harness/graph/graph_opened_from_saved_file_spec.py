@@ -7,9 +7,10 @@ import shutil
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_true, equal, expect
+from expects import be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.graph import Graph
 from harness.graph.graph_manifest import GraphManifest
@@ -195,3 +196,27 @@ with description("a graph opened from the graph saved for its folder"):
 
         with it("should hold no node of the file"):
             expect(self.graph.node(_STORY)).to(equal(None))
+
+    # A save the graph cannot use is never dropped without a word (card 7ea70c23e3e6): the reason is the load's answer,
+    # which a session writes in its log, and the progress the call hears.
+    with context("whose saved file will not parse"):
+        with before.all:
+            self.file.write_text("{ the graph, cut off", encoding="utf-8")
+            self.heard = []
+            with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(), reporter=self.heard.append)):
+                self.rebuilt = _graph_of(self.folder).load_json(self.folder)
+
+        with it("should answer that the saved graph cannot be read, naming the file"):
+            expect(self.rebuilt.reason).to(contain(f"the saved graph {self.file} cannot be read"))
+
+        with it("should tell the call it opens the graph again, and why"):
+            expect(self.heard).to(contain(self.rebuilt.progress))
+
+    with context("with no graph saved"):
+        with before.all:
+            self.file.unlink(missing_ok=True)
+            self.rebuilt = _graph_of(self.folder).load_json(self.folder)
+
+        # A first open drops no save, so it has nothing to tell.
+        with it("should answer no reason"):
+            expect(self.rebuilt).to(equal(None))

@@ -18,7 +18,7 @@ from harness.graph.explorer import GraphLoaded
 from harness.graph.files_naming import FilesNaming
 from harness.graph.file_lines import long_path
 from harness.graph.graph_build import BuildStep, BuildTask, CheckedFiles, answers_a_chat
-from harness.graph.graph_manifest import FileKey, GraphManifest, content_hash
+from harness.graph.graph_manifest import FileKey, GraphManifest, ManifestCheck, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
@@ -37,7 +37,6 @@ from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
-    from harness.graph.graph_manifest import ManifestCheck
     from harness.graph.practice_reading import PracticeReading
     from harness.graph.render_stamps import SavedStamps
     from harness.guidance.guidance import PracticeGuidance
@@ -255,24 +254,30 @@ class GraphReads:
             graph.practices.choose({practice: folder for practice in graph.practices.held.values()})
             graph.practices.open_chosen()
 
-    def open_names(self, folder: Path) -> None:
+    def open_names(self, folder: Path) -> GraphRebuilt | None:
         """Open the graph on folder by names, the same way every time (the person, 2026-12-16): from its saved graph
         when there is one it can use (``_restored_by_names``), else holding names only, what each practice's first read
         takes from the few files that hold the hierarchy (``PracticeReading.files_of_names``), in this process, with no
         rule run. The manifest keeps only the files read, so every other file is one the graph has not read yet
-        (``has_read``) until a node it holds is opened."""
+        (``has_read``) until a node it holds is opened. Why a graph saved there was not held, told in the progress too,
+        so a save is never dropped without a word (card 7ea70c23e3e6); none when it was held, or none is saved."""
         graph = self._graph
         self.open(folder)
         with self.taken():
             with WALKS.walked_once():
                 files = sorted({whole_path(path) for practice in graph.practices.chosen for path in practice.reading.files_of_names()})
                 self._named_on(folder, files)
-                if not self._restored_by_names(folder, files):
+                dropped = self._restored_by_names(folder, files)
+                if dropped is not None:
                     manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
                     graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
                     graph.manifest = manifest
             self._stale_because = None
             self._folders_named = self._folders_held()
+        if dropped is None or not graph.saved_file.is_saved:
+            return None
+        report_progress(dropped.progress)
+        return dropped
 
     def _named_on(self, folder: Path, names: list[Path]) -> None:
         """Have the graph, open on folder, stand on the whole working copy opened by names, naming names, the files
@@ -281,12 +286,12 @@ class GraphReads:
         self._graph.scope = LoadScope(folder, names, over_whole=True)
         self.opened_by_names = True
 
-    def _restored_by_names(self, folder: Path, names: list[Path]) -> bool:
+    def _restored_by_names(self, folder: Path, names: list[Path]) -> GraphRebuilt | None:
         """Hold the graph saved for folder when it holds the practices chosen, on the same roots, with the same overlays,
         and keeps the manifest of what it read under the graph key a read makes now; then read again the files of names,
         those holding the hierarchy, that changed, were added or are gone since, and forget the nodes of every other file
-        changed since, which is read again when a node of it is opened. Whether the saved graph was held: when it was
-        not, the graph is open on folder again by names (``_named_on``), holding no node."""
+        changed since, which is read again when a node of it is opened. Why the saved graph was not held, none when it
+        was: when it was not, the graph is open on folder again by names (``_named_on``), holding no node."""
         graph = self._graph
         chosen, overlays = graph.practices.roots_by_key, list(graph.overlays)
         held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
@@ -295,21 +300,32 @@ class GraphReads:
                 saved = graph.practices.reopen_from(graph.saved_file)
             except SavedGraphUnusable as unusable:
                 self._keep_stamps_of(unusable.rendered)
-                return False
+                return unusable.rebuilt
             graph.build.heap_settled_unwalked(held_before)
-        check = saved.manifest.check(GraphSources(graph).key, self._candidates_of(saved.manifest, names)) if saved.manifest is not None and saved.holds(chosen, overlays) and saved.overlays == overlays else None
-        if check is None or check.manifest is None:
+        check = self._saved_checked(saved, chosen, overlays, names)
+        if check.manifest is None:
             graph.overlays = overlays
             # The saved graph's nodes let go: open on folder again holding no node, still opened by names on names.
             self.open(folder)
             self._named_on(folder, names)
             self._keep_stamps_of(saved.rendered)
-            return False
+            return check.rebuilt
         self._take_manifest_of(saved)
         self._names_changed_read(check, {check.manifest.file_key.name_of(path) for path in names})
         self._rules_ran_as_saved()
         self.whole_check.checked_as_saved(saved.manifest.file_key)
-        return True
+        return None
+
+    def _saved_checked(self, saved: SavedGraph, chosen: dict[str, Path], overlays: list[str], names: list[Path]) -> ManifestCheck:
+        """The manifest saved keeps checked against the files of names as they are now and those it read; with no
+        manifest, and why the saved graph cannot be held, when it keeps none, or holds other practices, roots or
+        overlays than chosen and overlays."""
+        if saved.manifest is None:
+            return ManifestCheck(GraphRebuilt("the saved graph keeps no manifest of the files it was read from"), None, None)
+        differences = saved.differences_from(chosen, overlays)
+        if differences:
+            return ManifestCheck(GraphRebuilt.from_reasons(differences), None, None)
+        return saved.manifest.check(GraphSources(self._graph).key, self._candidates_of(saved.manifest, names))
 
     def _rules_ran_as_saved(self) -> None:
         """Have each node held as it was saved whose rules ran, by the rules made as they are now, say so: what they found
@@ -492,11 +508,13 @@ class GraphReads:
 
     def load_saved(self, folder: Path, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Open the graph on folder by names, unless it is open on folder already, then make it current (``current``),
-        of practices alone when named, reading files, the files of the nodes a view shows."""
+        of practices alone when named, reading files, the files of the nodes a view shows. Why the graph was opened again
+        rather than held as saved, or made current: none when nothing was dropped."""
         opened = self._graph.scope.folder
+        dropped = None
         if opened is None or whole_path(opened) != whole_path(folder):
-            self.open_names(folder)
-        return self.current(practices, files)
+            dropped = self.open_names(folder)
+        return self.current(practices, files) or dropped
 
     def edited_files(self) -> GraphLoaded:
         """Build each chosen practice from only the files the graph's scope names, as they are now, and run its rules
@@ -640,8 +658,7 @@ class GraphReads:
         graph = self._graph
         sources = GraphSources(graph)
         if graph.manifest is None:
-            self.open_names(folder)
-            return None
+            return self.open_names(folder)
         gone = [str(folder) for folder in self._folders_named if not folder.is_dir()]
         if gone:
             self._folders_named = [folder for folder in self._folders_named if folder.is_dir()]

@@ -154,12 +154,7 @@ class SavedGraphOutdated(Exception):
 
 
 class SavedGraphUnusable(Exception):
-    """A saved graph a load cannot use, with the reason (``rebuilt``) the whole graph is read from the working copy
-    instead: no graph is saved, the file cannot be read, it is in another shape, its manifest cannot be read or is
-    missing, or it was made from other practices, roots or overlays. The reason goes into the progress, the answer
-    and the session's log, so a rebuild is never silent. With the render stamps the file keeps (``rendered``), when it
-    was read far enough to say them, so the graph read whole again still knows the drawings it wrote, since the stamps
-    say what is on disk, not what the graph was made under (card 9fc3aeeed014); none when it was not, or keeps none."""
+    """A saved graph a load cannot use, with the reason (``rebuilt``) the graph is opened by names instead: no graph is saved, the file cannot be read, it is in another shape, its manifest cannot be read or is missing, or it was made from other practices, roots or overlays. The reason goes into the progress, the answer and the session's log (``GraphReads.open_names``), so a save is never dropped without a word; a folder with no graph saved yet drops none, and has nothing to tell. With the render stamps the file keeps (``rendered``), when it was read far enough to say them, so the graph read whole again still knows the drawings it wrote, since the stamps say what is on disk, not what the graph was made under (card 9fc3aeeed014); none when it was not, or keeps none."""
 
     def __init__(self, path: Path, rebuilt: GraphRebuilt, rendered: SavedStamps | None = None) -> None:
         super().__init__(f"The saved graph at {path} cannot be used: {rebuilt.reason}.")
@@ -835,6 +830,12 @@ class SavedGraphFile:
         # The render stamps the file held then, none when it held none: what a save puts its own stamps over while the
         # file is as this object left it (``save``). A save that stamped none keeps them too.
         self._rendered: SavedStamps | None = None
+
+    @property
+    def is_saved(self) -> bool:
+        """Whether a graph is saved in the file: none is before the folder's first save, of which a first open drops
+        nothing, so it has no reason to tell."""
+        return self._file.exists()
 
     def read(self) -> SavedGraph:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
