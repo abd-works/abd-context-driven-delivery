@@ -123,6 +123,38 @@ with describe(Windows):
             self.windows.choose_sync("explorer-1", CHILD)
             expect([sync for _, sync in syncs(self.windows)]).to(equal([CHILD, PARENT, CHILD]))
 
+    with describe("the only window made a child"):
+        with before.each:
+            self.lone = Windows(self.clock)
+            self.lone.join("graph-1", "knowledge-graph", "Knowledge Graph")
+            self.lone.choose_sync("graph-1", CHILD)
+
+        with it("should stay a child when the windows are read again"):
+            expect(syncs(self.lone)).to(equal([("graph-1", CHILD)]))
+
+        with it("should stay a child once another window joins, which drives it"):
+            self.lone.join("explorer-1", "file-explorer", "File Explorer")
+            expect(syncs(self.lone)).to(equal([("graph-1", CHILD), ("explorer-1", PARENT)]))
+
+    with describe("the parent made a child while every other window is off"):
+        with it("should leave no window the parent rather than make it the parent again"):
+            self.windows.choose_sync("viewer-1", OFF)
+            self.windows.choose_sync("graph-1", OFF)
+            self.windows.choose_sync("explorer-1", CHILD)
+            expect(syncs(self.windows)).to(equal([("explorer-1", CHILD), ("viewer-1", OFF), ("graph-1", OFF)]))
+
+    with describe("a window a person made a child"):
+        with it("should not take the parent when the parent leaves"):
+            self.windows.choose_sync("viewer-1", OFF)
+            self.windows.choose_sync("viewer-1", CHILD)
+            self.windows.leave("explorer-1")
+            expect(syncs(self.windows)).to(equal([("viewer-1", CHILD), ("graph-1", PARENT)]))
+
+    with describe("a window that joins again under another title"):
+        with it("should show the title and kind it joined with last"):
+            self.windows.join("graph-1", "practice-explorer", "Story Explorer")
+            expect([(window.kind, window.title) for window in self.windows.windows][2]).to(equal(("practice-explorer", "Story Explorer")))
+
     with describe("a selection a window made before it was the parent"):
         with it("should not be followed once it is the parent"):
             self.windows.publish("graph-1", "selection", "{}")

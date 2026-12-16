@@ -74,6 +74,9 @@ class OpenWindow:
         self._title = title
         self.sync = sync
         self.seen = seen
+        # Whether a person chose this window's sync since it joined: a window a person made a child or turned off
+        # never takes the parent by a hand-over, only by a person's choice.
+        self._is_chosen = False
 
     @property
     @data_field
@@ -100,6 +103,22 @@ class OpenWindow:
     @sync.setter
     def sync(self, sync: str) -> None:
         self._sync = sync
+
+    def joined_again(self, kind: str, title: str, seen: float) -> None:
+        """Say the window is still open, as the kind and title it joined with now, keeping its sync."""
+        self._kind = kind
+        self._title = title
+        self.seen = seen
+
+    def chosen_as(self, sync: str) -> None:
+        """Synchronize the window as a person chose."""
+        self.sync = sync
+        self._is_chosen = True
+
+    def can_inherit(self) -> bool:
+        """Whether a hand-over may make this window the parent: a child that joined as one, never a window a person
+        made a child or turned off."""
+        return self.sync == CHILD and not self._is_chosen
 
 
 class WindowMessage:
@@ -172,7 +191,8 @@ class Windows:
     @data_field
     def windows(self) -> list[OpenWindow]:
         """The windows open, in the order they joined."""
-        return list(self._open().values())
+        with self._lock:
+            return list(self._open().values())
 
     @mcp
     @agent_tool
@@ -187,7 +207,7 @@ class Windows:
             opened = self._open()
             kept = opened.get(window)
             if kept is not None:
-                kept.seen = self._clock()
+                kept.joined_again(kind, title, self._clock())
                 return self
             opened[window] = OpenWindow(window, kind, title, self._sync_on_joining(window), self._clock())
             return self
@@ -251,9 +271,9 @@ class Windows:
                 self._left_parent = self._handed_to = ""
                 if former is not None:
                     former.sync = CHILD
-            chosen.sync = sync
+            chosen.chosen_as(sync)
             if former is chosen and sync != PARENT:
-                self._hand_parent_on(passing_over=chosen)
+                self._hand_parent_on()
             return self
 
     def _follows(self, asking: OpenWindow, message: WindowMessage) -> bool:
@@ -276,15 +296,20 @@ class Windows:
         return PARENT
 
     def _forget(self, window: str) -> None:
+        """Drop window from the windows open; a parent among them hands the parent on."""
         closed = self._windows.pop(window, None)
-        if closed is not None and closed.sync == PARENT:
-            self._left_parent = window
+        if closed is None or closed.sync != PARENT:
+            return
+        self._left_parent = window
+        self._hand_parent_on()
 
-    def _hand_parent_on(self, passing_over: OpenWindow | None = None) -> None:
-        """Make the child open longest the parent, when no window is: the windows keep the order they joined in."""
+    def _hand_parent_on(self) -> None:
+        """Make the child open longest that may inherit the parent, when no window is: the windows keep the order they
+        joined in. Called only when the parent leaves, goes quiet or is made a child or off, never on a read, so a
+        window a person made a child stays one while no window may take the parent."""
         if any(each.sync == PARENT for each in self._windows.values()):
             return
-        heir = next((each for each in self._windows.values() if each.sync == CHILD and each is not passing_over), None)
+        heir = next((each for each in self._windows.values() if each.can_inherit()), None)
         if heir is not None:
             heir.sync = PARENT
             self._handed_to = heir.window
@@ -298,8 +323,6 @@ class Windows:
         now = self._clock()
         for closed in [name for name, each in self._windows.items() if now - each.seen > WINDOW_CLOSED_AFTER_SECONDS]:
             self._forget(closed)
-        if not any(each.sync == PARENT for each in self._windows.values()):
-            self._hand_parent_on()
         return self._windows
 
 
