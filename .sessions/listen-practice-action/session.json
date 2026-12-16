@@ -22,10 +22,11 @@
     }
   },
   "guidance": {
-    "version": 6,
+    "version": 7,
     "stages": [
       "discovery",
-      "specification"
+      "specification",
+      "implementation"
     ]
   },
   "overlays": [
