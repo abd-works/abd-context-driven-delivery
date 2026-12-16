@@ -37,14 +37,23 @@ export class ExplorerTrees {
   static readonly NONE = new ExplorerTrees([]);
 
   // firstRead is the same for trees a branch was put in as for those they came from, and another for trees read again.
+  // firstIds holds, for each node an edit gave another id since these trees were read, the id it was read with.
   constructor(
     readonly entries: ExplorerEntryData[],
     readonly firstRead: object = {},
+    private readonly firstIds: ReadonlyMap<string, string> = new Map(),
   ) {}
+
+  // The id the node of nodeId had when these trees were read: a renamed node gets another id, and the tree opens it
+  // under that id when it was open under the first, so a branch the person had open is read again at once under the
+  // new path, such as a story test that moved with its story.
+  firstIdOf(nodeId: string): string {
+    return this.firstIds.get(nodeId) ?? nodeId;
+  }
 
   // These trees with branch in place of the closed entry it opens: the one that left its children out, its home place.
   withBranch(branch: ExplorerEntryData): ExplorerTrees {
-    return new ExplorerTrees(this.entries.map((entry) => opening(entry, branch)), this.firstRead);
+    return new ExplorerTrees(this.entries.map((entry) => opening(entry, branch)), this.firstRead, this.firstIds);
   }
 
   // These trees with entry drawn under the entry under, after the entry after there: first when after is empty, last
@@ -57,7 +66,7 @@ export class ExplorerTrees {
 
   // These trees without the entry of nodeId, wherever it sits, and every entry below it.
   withRemoved(nodeId: string): ExplorerTrees {
-    return new ExplorerTrees(without(this.entries, nodeId), this.firstRead);
+    return new ExplorerTrees(without(this.entries, nodeId), this.firstRead, this.firstIds);
   }
 
   // These trees with the entry of nodeId moved before or after the entry of another node, beside it, or last under
@@ -72,7 +81,7 @@ export class ExplorerTrees {
       const parent = found(rest, to.under);
       if (!parent) return this;
       const into = (held: ExplorerEntryData) => (held.children_left_out > 0 && held.children.length === 0 ? { ...held, children_left_out: held.children_left_out + 1 } : { ...held, children: [...held.children, repathed(moved, held.node.path)] });
-      return new ExplorerTrees(changed(rest, to.under, into), this.firstRead);
+      return new ExplorerTrees(changed(rest, to.under, into), this.firstRead, this.firstIds);
     }
     const holder = holderOf(rest, target);
     const at = holder ? holder.node.path : '';
@@ -82,22 +91,29 @@ export class ExplorerTrees {
       const place = 'before' in to ? index : index + 1;
       return [...entries.slice(0, place), repathed(moved, at), ...entries.slice(place)];
     };
-    return new ExplorerTrees(beside(rest), this.firstRead);
+    return new ExplorerTrees(beside(rest), this.firstRead, this.firstIds);
   }
 
   // These trees with the entry of nodeId named name.
   withRenamed(nodeId: string, name: string): ExplorerTrees {
-    return new ExplorerTrees(changed(this.entries, nodeId, (held) => ({ ...held, label: name, node: { ...held.node, name } })), this.firstRead);
+    return new ExplorerTrees(changed(this.entries, nodeId, (held) => ({ ...held, label: name, node: { ...held.node, name } })), this.firstRead, this.firstIds);
   }
 
   // These trees with entry in place of the entry of nodeId, wherever it sits, as the graph answered a node an edit
   // changed (EditAnswered.changed): a rename gives the node another id and path, which its next edit names.
   withReplaced(nodeId: string, entry: ExplorerEntryData): ExplorerTrees {
-    return new ExplorerTrees(changed(this.entries, nodeId, () => entry), this.firstRead);
+    const firstIds = new Map(this.firstIds).set(entry.node.node_id, this.firstIdOf(nodeId));
+    return new ExplorerTrees(changed(this.entries, nodeId, () => entry), this.firstRead, firstIds);
+  }
+
+  // These trees, read again, keeping the first id of each node an edit gave another id in shown, the trees shown
+  // until now, so a renamed node the person had open stays open after the whole read.
+  withFirstIdsOf(shown: ExplorerTrees): ExplorerTrees {
+    return new ExplorerTrees(this.entries, this.firstRead, new Map([...shown.firstIds, ...this.firstIds]));
   }
 
   #changedUnder(under: string, change: (held: ExplorerEntryData) => ExplorerEntryData): ExplorerTrees {
-    return new ExplorerTrees(changed(this.entries, under, change), this.firstRead);
+    return new ExplorerTrees(changed(this.entries, under, change), this.firstRead, this.firstIds);
   }
 
   // The rules the node nodeId runs, as its entry sends them; none for a node the trees do not hold.

@@ -54,7 +54,7 @@ export class DrawnEdits {
   read(trees: ExplorerTrees, started: ReadStarted): void {
     if (started.number < this.#readShown) return;
     this.#readShown = started.number;
-    this.#read = trees;
+    this.#read = trees.withFirstIdsOf(this.#drawnOnRead());
     this.#drawn = this.#drawn.filter((each) => each.answeredAt === null || each.answeredAt > started.answersBefore);
     this.#show();
   }
@@ -95,6 +95,10 @@ export class DrawnEdits {
   }
 
   #show(): void {
-    this.shown(this.#drawn.reduce((trees, each) => each.draw(trees), this.#read), this.#saving);
+    this.shown(this.#drawnOnRead(), this.#saving);
+  }
+
+  #drawnOnRead(): ExplorerTrees {
+    return this.#drawn.reduce((trees, each) => each.draw(trees), this.#read);
   }
 }

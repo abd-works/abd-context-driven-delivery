@@ -106,6 +106,12 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
   const { trees, opened, selectedIds, rulesShownOf, onSelect, onOpenBranch, editing } = row;
   const key = entry.node.node_id || entry.node.name;
   const open = opened.isOpen(key);
+  // A node an edit gave another id, such as a renamed story, stays open as the person left it, so the branch it had
+  // open is read again under its new path, its story test with it; a whole read of the trees later keeps it open too.
+  const firstId = trees.firstIdOf(entry.node.node_id);
+  useEffect(() => {
+    if (firstId !== key && opened.isOpen(firstId)) opened.opened([key]);
+  }, [firstId, key]);
   // The trees the entry's children were last asked for and answered, or failed to be.
   const [answeredFor, setAnsweredFor] = useState<object | null>(null);
   const shown = entry.node;

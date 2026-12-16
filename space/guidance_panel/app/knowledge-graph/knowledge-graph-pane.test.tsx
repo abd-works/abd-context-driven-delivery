@@ -12,7 +12,7 @@ import { FilesPage } from '../shared/files/files-page';
 import { linkTo } from '../shared/files/panel-of-files';
 import { ExplorerTrees } from '../shared/graph/explorer-trees';
 import { GraphView } from './graph/GraphView';
-import type { ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
+import type { BatchAnsweredData, ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
 import type { GuidanceSelectionData } from '@cdd/space/session/session';
 import { useFilesState } from '../shared/files/use-files-state';
 import { SourceView } from '../shared/source/SourceView';
@@ -1757,13 +1757,13 @@ async function renameInEditor(user: UserEvent, name: string) {
 }
 
 // graph.batch answering each rename as the graph does: the node it changed where the tree shows it now, under its new
-// name, id and path (EditAnswered.changed).
-function answerRenamesAsChanged() {
+// name, id and path (EditAnswered.changed), closed, with leftOut children left out.
+function answerRenamesAsChanged(leftOut = 0) {
   answeredInstead.set('batch', (body) => {
     const edits = (body.edits as { tool: string; arguments: Record<string, string> }[]).map(({ tool, arguments: { file, read_path, name } }) => {
       const path = [...read_path.split('/').slice(0, -1), name.toLowerCase().replace(/ /g, '-')].join('/');
       const node = { node_id: `epic:${path}`, name, type: 'Epic', type_label: 'Epic', practice: 'stories', source: { file, start_line: 1, end_line: 1 }, path, file_named_by_tools: file };
-      const entry = { node, label: name, children: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: 0, creations: [] };
+      const entry = { node, label: name, children: [], rules: [], outdated_rules: [], rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: leftOut, creations: [] };
       return { tool, position: 1, failure: '', refusal: '', told: {}, made: [], changed: [{ entry, under: 'stories', after: '' }] };
     });
     return { edits, answer: null, failed: false, files_written: [], files_waiting: [], formats_written: [], first_position: 1, last_position: 1 };
@@ -1827,6 +1827,28 @@ describe('a Stories node in the Knowledge Graph', () => {
     await waitFor(() => expect(within(screen.getByTestId('node-editor')).getByRole('heading').textContent).toBe('Edit Join'));
     await renameInEditor(user, 'Enroll');
     await waitFor(() => expect(renamesSent().map((edit) => edit.arguments.read_path)).toEqual(['onboard', 'join']));
+  });
+
+  // From Answers on 7cb1cce2f532: a renamed story's own story test moves to the new name's folder under a new id, which
+  // the answer does not name, so the branch the person had open is read again under the new path.
+  it('should read the branch of a renamed node again under its new id when it was open', async () => {
+    const user = userEvent.setup();
+    answerStoriesToEdit();
+    answerRenamesAsChanged(1);
+    const batch = answeredInstead.get('batch')!;
+    const readBefore = answeredInstead.get('graph_trees')!;
+    let renamed: ExplorerEntryData | null = null;
+    answeredInstead.set('batch', async (body) => {
+      const answered = await batch(body);
+      renamed = (answered as BatchAnsweredData).edits[0].changed[0].entry;
+      return answered;
+    });
+    answeredInstead.set('graph_trees', (body) => (renamed ? treesSent([{ ...(sent(storiesTree as Entry) as ExplorerEntryData), children: [renamed] }]) : readBefore(body)));
+    await openStories(user);
+    await expand(user, 'Onboard');
+    await user.click(screen.getByText('Onboard'));
+    await renameInEditor(user, 'Join');
+    await waitFor(() => expect(calls.filter((call) => call.operation === 'graph_branch').map((call) => call.body.node_id)).toContain('epic:join'));
   });
 
   it('should draw the new name on the tree at once, before the graph answers', async () => {
