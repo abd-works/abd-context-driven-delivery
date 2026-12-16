@@ -112,10 +112,12 @@ class EditAnswered:
     @property
     @data_field
     def changed(self) -> list[MadeInTree]:
-        """The node an edit that made none changed, such as a rename or a move, where the explorer tree shows it now: its
-        own entry, the entries below it left out, with the path and id its tools name it by now, which a rename changes,
-        so a view names it by them in its next edit (GitHub #271); none for an edit that made a node, that noted none,
-        or that failed, and none for a node the graph holds no more, as after a removal."""
+        """The node an edit changed, such as a rename or a move, where the explorer tree shows it now: its own entry, the
+        entries below it left out, with the path and id its tools name it by now, which a rename changes, so a view
+        names it by them in its next edit (GitHub #271). Answered beside the nodes the edit made when the edit held it
+        again under another id, as a rename or a move does; none when the edit made nodes and the node kept its id, as
+        the parent of a node made keeps it, so a view keeps the entries it draws under it; none for an edit that noted
+        no node, or that failed, and none for a node the graph holds no more, as after a removal."""
         return list(self._changed)
 
 
@@ -315,7 +317,8 @@ class NodeBatch:
         # Taken as the edit is made, since a later edit of the same node leaves it telling its own.
         told = edited.told_with_answer if isinstance(edited, PersistentNode) else None
         made = self._graph.made_in_tree(held.made())
-        changed = [] if made or not isinstance(edited, PersistentNode) else self._graph.changed_in_tree(_node_id_of(edited.as_answered()))
+        edited_id = _node_id_of(edited.as_answered()) if isinstance(edited, PersistentNode) else ""
+        changed = self._graph.changed_in_tree(edited_id) if edited_id and (not made or held.held_again(edited_id)) else []
         return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told, made=made, changed=changed)
 
 
@@ -323,7 +326,8 @@ class _HeldBefore:
     """The id of each node each practice open held as an edit kept its first change in the change log (``marked``),
     which finds the nodes the edit made: those held since under an id none held then
     (``PracticeNodes.held_since_ids``), in a file the edit wrote (written). A node read again keeps its id, and a rename
-    or a move lets go of the id it held, so it makes none. Nodes the edit only read are not made: the file of the node
+    or a move holds its node again under another id (``held_again``), so neither makes one; an id let go of takes
+    nothing out of the nodes made, as a move of a story's scenarios into another file makes them there. Nodes the edit only read are not made: the file of the node
     its tool loads, read before its first change, when the graph held it by name only or not at all, and a file read
     while it is made, such as that of a class it extends, read to know what the class inherits. Each was answered as
     made, every node of the file with it, 1.4 MB for three members added (card 5fa4d5351c19)."""
@@ -331,12 +335,21 @@ class _HeldBefore:
     def __init__(self, graph: Graph, written: FilesNoted) -> None:
         self._graph = graph
         self._written = written
-        self._marks: list[tuple[PracticeNodes, set[str]]] | None = None
+        self._marks: list[tuple[PracticeNodes, dict[str, Node]]] | None = None
 
     def marked(self, change: NodeChange) -> None:
         """Mark the ids each practice open holds, at the edit's first change."""
         if self._marks is None:
             self._marks = [(practice.reading.in_graph, practice.reading.in_graph.held_ids()) for practice in self._graph.practices.opened.values()]
+
+    def held_again(self, node_id: str) -> bool:
+        """Whether the node held now as node_id was held at the edit's first change under another id, as a rename or a
+        move holds its node again (``NodeNames.call``), which the edit answers as changed beside the nodes it made."""
+        for nodes, before in self._marks or []:
+            node = nodes.node(node_id)
+            if node is not None:
+                return node_id not in before and any(held is node for held in before.values())
+        return False
 
     def made(self) -> list[Node]:
         written = {whole_path(path) for path in self._written.before}

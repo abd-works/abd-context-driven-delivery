@@ -28,6 +28,7 @@ A node's id is `{practice}:{type}:{file or folder}:{name}`, with the owning clas
 	// @mcp. explorer_trees sends each root with the entries below it closed; explorer_branch sends one
 	// entry's next level, so the page reads only the levels a person opens; each is an ExplorerLevel, built only
 	// for the level sent, the same answer as serialize(...).kept_by(filter).opened()
++ changed_in_tree(node_id: str): list[MadeInTree]
 
 ## GraphReads (graph_reads.py)
 
@@ -77,6 +78,11 @@ The practices refreshes made for a chat's edits on a graph opened by names left 
 	// open(root), close(), forget_files(files): what a load, a refresh, or a restore does to the nodes the practice holds
 + restore: PracticeRestore
 	// nodes(saved), changes(changes), links(saved): one way to take saved state, for a restore
+----
++ file_named_by_tools(node: Node): str
++ file_read_from(node: Node): str
++ held_ids(): dict[str, Node]
++ held_since_ids(before: dict[str, Node]): list[Node]
 
 ## Inventory
 ------
@@ -139,6 +145,7 @@ A parsed object a practice reader added, or a plain node read back from `graph.j
 + fidelity: FidelityGuidance | None
 + fidelities: list[FidelityGuidance]
 	// the practice's fidelities its schema.yaml says create this node type, and every higher one
++ file_named_by_tools: str
 ----
 + get_fact(key, default=None): FactValue
 	// this node's fact, else the nearest ancestor's: a fact a whole file owns is kept once, on the file's top node

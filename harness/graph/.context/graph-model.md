@@ -163,8 +163,8 @@ One practice's part of the graph that holds it: the root node its explorer tree 
 + unused_node_id(type: str, name: str): str
 + file_named_by_tools(node: Node): str
 + file_read_from(node: Node): str
-+ held_ids(): set[str]
-+ held_since_ids(before: set[str]): list[Node]
++ held_ids(): dict[str, Node]
++ held_since_ids(before: dict[str, Node]): list[Node]
 ---<<keeps>>--> Node
 ---<<creates>>--> Source
 ---<<creates>>--> EdgeIndex

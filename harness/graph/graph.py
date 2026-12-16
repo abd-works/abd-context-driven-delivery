@@ -2154,21 +2154,24 @@ class PracticeNodes:
         under = self._folder_under_project()
         return node.source.file if under == "." else f"{under}/{node.source.file}"
 
-    def held_ids(self) -> set[str]:
-        """The id of each node the practice holds now, by its name only too, which ``held_since_ids`` finds the nodes
-        held after by: a copy of the keys it finds nodes by, never a walk of the nodes."""
-        return set(self._by_id)
+    def held_ids(self) -> dict[str, Node]:
+        """Each node the practice holds now by its id, by its name only too, which ``held_since_ids`` finds the nodes
+        held after by: a copy of what it finds nodes by, never a walk of the nodes. It holds each node, so none held now
+        is freed and its Python ``id`` taken by a node made after."""
+        return dict(self._by_id)
 
-    def held_since_ids(self, before: set[str]) -> list[Node]:
+    def held_since_ids(self, before: dict[str, Node]) -> list[Node]:
         """The nodes held now, but for those held by their names only, under an id none held when before was taken
-        (``held_ids``), in the order the practice holds them; none when an id held then is held no more, as after a rename
-        or a move, which holds its node again under another id. A node read again from its file, or read in place of one
-        held by its name only, keeps its id, so it is not among them, where a count of the nodes of each type
-        (``held_since``) took a read of a file as nodes made (card 5fa4d5351c19)."""
-        held = self._by_id.keys()
-        if before - held:
+        (``held_ids``), in the order the practice holds them, leaving out a node held then under another id, as a
+        rename or a move holds its node again (``NodeNames.call``). A node read again from its file, or read in place of
+        one held by its name only, keeps its id, so it is not among them. An id held then and held no more takes nothing
+        out of them: a story's rename moves its own story test to the folder of its new name, a node held under a new
+        id, which an edit that let go of any id answered as no node made (from the review of 5fa4d5351c19)."""
+        new_ids = self._by_id.keys() - before.keys()
+        if not new_ids:
             return []
-        since = [node for key in held - before if not (node := self._by_id[key]).is_named_only]
+        held_then = {id(node) for node in before.values()}
+        since = [node for key in new_ids if not (node := self._by_id[key]).is_named_only and id(node) not in held_then]
         self.in_held_order([since])
         return since
 

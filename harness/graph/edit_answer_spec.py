@@ -22,6 +22,14 @@ from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES, 
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 
 _CARDS, _LEDGER_PY = "shop/.context/shop-model.md", "shop/ledger.py"
+# A story with a scenarios file of its own in its story's folder, which story.make_story_test makes its story test beside.
+_CLOSE_FOLDER = "story_tests/show-boards/open-boards/close-any-board"
+_CLOSE_SCENARIOS = f"{_CLOSE_FOLDER}/close_any_board_story.test.md"
+_CLOSE_STORY = "show-boards/open-boards/close-any-board"
+_CLOSE_FILES = {
+    MAP_FILE: f"{FILES[MAP_FILE]}### (S) Person --> Close Any Board\n",
+    _CLOSE_SCENARIOS: "# Sub-epic: Open Boards\n\n## Story: Close Any Board\n\n#### Scenario: Close a board\n\n*When* the Person closes the board  \n*Then* the list of boards shows\n",
+}
 _SHOP = {
     "shop/.context/module-context.md": "# shop\n",
     _CARDS: "# shop\n\n## Ledger\n\n------\n+ balance: int\n----\n+ record(entry: str): str\n",
@@ -41,6 +49,11 @@ def _sent(project: BoardsProject, tool: str, read_meanwhile: str = "", **argumen
         sent = json.loads(json.dumps(answered.for_chat(call) if hasattr(answered, "for_chat") else answered, default=data_of))
     WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
     return sent
+
+
+def _placed(answered: list[dict]) -> list[tuple[str, str]]:
+    """Each node an edit answered where the explorer tree shows it, by its path and the end of its id."""
+    return [(each["entry"]["node"]["path"], each["entry"]["node"]["node_id"].rsplit(":", 1)[-1]) for each in answered]
 
 
 def _viewed(project: BoardsProject, edits: list[dict]) -> dict:
@@ -117,3 +130,50 @@ with description("a node a view's batch renamed, answered to the view, as the Kn
 
         with it("should answer the class where the tree shows it now, by its new path and id"):
             expect([(each["entry"]["node"]["path"], each["entry"]["node"]["node_id"].rsplit(":", 1)[-1]) for each in self.viewed["edits"][0]["changed"]]).to(equal([("shop/book", "Book")]))
+
+    with context("a story's story test made"):
+        with before.all:
+            project = BoardsProject(_CLOSE_FILES)
+            made = {"file": _CLOSE_SCENARIOS, "read_path": _CLOSE_STORY, "language": "python"}
+            self.edit = _viewed(project, [{"tool": "story.make_story_test", "arguments": made}])["edits"][0]
+
+        with it("should answer the story test file it made"):
+            expect([node_id for _, node_id in _placed(self.edit["made"])]).to(equal([f"{_CLOSE_FOLDER}/close_any_board_story.test.py"]))
+
+        with it("should answer no node changed, the story keeping its path and id"):
+            expect(self.edit["changed"]).to(equal([]))
+
+    # Moving a story's scenarios into another scenarios file lets go of the ids they were held by there and holds them
+    # in the other file under new ones; an id let go of made the edit answer no node made (from the review of
+    # 5fa4d5351c19).
+    with context("a story's scenarios moved into another scenarios file"):
+        with before.all:
+            project = BoardsProject({**_CLOSE_FILES, SCENARIOS_FILE: FILES[SCENARIOS_FILE]})
+            moved = {"file": _CLOSE_SCENARIOS, "read_path": _CLOSE_STORY, "into": SCENARIOS_FILE}
+            self.edit = _viewed(project, [{"tool": "story.move_scenarios_to", "arguments": moved}])["edits"][0]
+
+        with it("should answer the scenario it holds in the file it went into, under the story"):
+            expect([(each["under"], each["entry"]["node"]["node_id"].rsplit(":", 1)[-1]) for each in self.edit["made"]]).to(equal([("stories:Story:.context/story-map.md:Close Any Board", "Close a board")]))
+
+    with context("a story renamed that moves its story test with it"):
+        with before.all:
+            project = BoardsProject(_CLOSE_FILES)
+            _viewed(project, [{"tool": "story.make_story_test", "arguments": {"file": _CLOSE_SCENARIOS, "read_path": _CLOSE_STORY, "language": "python"}}])
+            renamed = {"file": MAP_FILE, "read_path": _CLOSE_STORY, "name": "Close Every Board"}
+            self.edit = _viewed(project, [{"tool": "story.rename", "arguments": renamed}])["edits"][0]
+
+        with it("should answer the story it renamed, by its new path and id"):
+            expect(_placed(self.edit["changed"])).to(equal([("show-boards/open-boards/close-every-board", "Close Every Board")]))
+
+    # The node a view draws a changed entry for in place of its own, its entries below left to be read when it is
+    # opened, is never the parent of a node an edit made, which the made entry is drawn under.
+    with context("a story made under its sub-epic"):
+        with before.all:
+            project = BoardsProject(_CLOSE_FILES)
+            self.edit = _viewed(project, [{"tool": "epic.new_story", "arguments": {"file": MAP_FILE, "read_path": "show-boards/open-boards", "name": "Shut Any Board"}}])["edits"][0]
+
+        with it("should answer the story it made"):
+            expect([node_id for _, node_id in _placed(self.edit["made"])]).to(equal(["Shut Any Board"]))
+
+        with it("should answer no node changed"):
+            expect(self.edit["changed"]).to(equal([]))
