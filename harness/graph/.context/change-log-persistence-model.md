@@ -194,6 +194,52 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + is_written_in(read: PersistentNode): bool
 + taken(moved: MovedInGraph)
 
+## LinksReaching
+
+*LinksReaching* are the links that reach a node a node tool is about to remove, rename or move, or a node under it, from nodes outside them, in any practice: each edge on an open practice's edges whose holder's formats write it as a link (`PersistentNode.link_fields`, from the `written:` block of its type in its practice's schema), read before the edit as the holder writes it (*ReachingLink*), with the file and path its tools load the holder by. A removal takes each out (*LinksToRemoved*) and a rename or a move leads each to its node's new path (*LinksToMoved*), always by the holder's own link edit, so there is one way a link follows its node, in every practice.
+
+------
++ graph: Graph
++ reaching: list[ReachingLink]
+----
++ taken_in(): list[Node]
+
+## LinksToRemoved : LinksReaching
+
+*LinksToRemoved* are the *LinksReaching* of a node a node tool is about to remove: before any kind's `remove` (`persisted`), each is taken out by its holder's own `unlink` edit, an edit of its own in the change log written in every format, never refused as the last link of a relation the schema requires (`TAKING_OUT_LINKS_TO_REMOVED`), since nothing is left to lead it to. The links and the removal are one edit (*FilesOfEdit*): a removal refused or failed puts every link back.
+
+------
++ held: list[HeldLink]
+----
++ taken_out(held: list[HeldLink]): list[tuple[HeldLink, Exception]]
++ left_checked(left: list[tuple[HeldLink, Exception]])
+
+## LinksToMoved : LinksReaching
+
+*LinksToMoved* are the *LinksReaching* of a node a node tool is about to rename or move (`rename`, `move_under`, `move_to`, wrapped by `persisted`), held as each holder writes it before the edit (*MovedLink*). Once the edit is made, each node is at the path the edit's change gives it (`NodeChange.path_after`, or the kind's `moved_to_file` for a move to another file), and each link still held as it was written is led there by the holder's own `relink` edit, its words naming each renamed level by its new name (`LinkText.led_to`). A link the edit wrote itself, as a class's name in another's declaration, and one the graph joins from the holder's own words (*JoinedLinks*), are left as the edit left them. A relink may lead a link another tool of its holder puts in, as an interaction's screen sets its When→Then pair (`LEADING_LINKS_TO_MOVED`), and a relink replayed from the change log is made the same way (`PersistentNode.replay`). The links and the edit are one edit (*FilesOfEdit*): a refused or failed relink puts every file back, and the formats besides each holder's own are written once the last relink is made (*WritesPutOff*). Whoever keeps links outside the practices' files, as the session's idea file keeps its Story links, is told the new paths (*MovesTold*).
+
+------
++ held: list[MovedLink]
+----
++ led_on(held: list[MovedLink], change: NodeChange)
++ told(change: NodeChange)
+
+## LinksToRenumbered : LinksToMoved
+
+*LinksToRenumbered* are the links that reach the siblings whose paths change when a node whose path is its place among them, as a step's `step-2` (`path_names_it` false), is moved before another sibling or taken out: each sibling after the place it left or took is at the path its new place gives, and the links to it, and to the nodes under it, are led there as *LinksToMoved* leads a rename's.
+
+------
+----
++ starts(): list[Node]
+
+## MovesTold
+
+*MovesTold* is who is told each rename or move of a node, by the practice's key and the path each node is at now: nobody on a graph alone; a session's graph tells its idea file, whose Story links the knowledge graph does not hold (`SessionGraph.moved`). It is told on every rename or move, whether or not a link the graph holds reaches the node.
+
+------
+----
++ moved(practice: str, moved_to: Callable[[str], str])
+
 ## NodeMove
 
 *NodeMove* is one node moved under a parent, just before a child the parent holds or last. It refuses a move the graph cannot hold (*NodeNotMovable*), saying why, before any line is written: under the node itself or a node under it, under a parent the practice's schema puts no node of its kind under (`PracticeSchema.holds_under`), under a parent written in another file, before a node the parent does not hold, or beside a node of its name.
