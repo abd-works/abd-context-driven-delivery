@@ -699,7 +699,7 @@
             "when": "[Show Guidance Panel Across The Top \u203a Keep the panel when every pane is off \u203a the Person opens the guidance page](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off/step-2)",
             "thens": [
               "[Show Guidance Panel Across The Top \u203a Keep the panel when every pane is off \u203a the guidance panel spans the top of the page with the selected repo abd-cdd, its open session graph-fixes, its stage Specification, Stories and Clean Engineering enabled, and UX, DDD and BDD disabled](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off/step-3)",
-              "[Show Guidance Panel Across The Top \u203a Keep the panel when every pane is off \u203a it shows the switches of all six panes off](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off/step-3/step-1)",
+              "[Show Guidance Panel Across The Top \u203a Keep the panel when every pane is off \u203a it shows the switches of all seven panes off](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off/step-3/step-1)",
               "[Show Guidance Panel Across The Top \u203a Keep the panel when every pane is off \u203a the space below the panel says no pane is on](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/keep-the-panel-when-every-pane-is-off/step-3/step-2)"
             ]
           },
@@ -2387,7 +2387,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Count Violations \u203a A file read again updates the dots without a validate \u203a the Files app reads story-map.md again, after Process Ticket Archive name was fixed](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/a-file-read-again-updates-the-dots-without-a-validate/step-2)",
+            "when": "[Count Violations \u203a A file read again updates the dots without a validate \u203a the Files app reads story-map.md again, after Remove Tickets gained a second story, so it no longer holds a single child](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/a-file-read-again-updates-the-dots-without-a-validate/step-2)",
             "thens": [
               "[Count Violations \u203a A file read again updates the dots without a validate \u203a the Stories story map dot shows 1](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/a-file-read-again-updates-the-dots-without-a-validate/step-3)"
             ]
@@ -4463,8 +4463,7 @@
           "pair": {
             "when": "[Show Only Chosen Stages And Fidelities In Every Open UI \u203a Choosing a node type keeps only those nodes \u203a the Person filters the graph to operations](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/choosing-a-node-type-keeps-only-those-nodes/step-2)",
             "thens": [
-              "[Show Only Chosen Stages And Fidelities In Every Open UI \u203a Choosing a node type keeps only those nodes \u203a the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/choosing-a-node-type-keeps-only-those-nodes/step-3)",
-              "[Show Only Chosen Stages And Fidelities In Every Open UI \u203a Choosing a node type keeps only those nodes \u203a the connectors and rules offered narrow to the ones operations carry](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/choosing-a-node-type-keeps-only-those-nodes/step-3/step-1)"
+              "[Show Only Chosen Stages And Fidelities In Every Open UI \u203a Choosing a node type keeps only those nodes \u203a the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/choosing-a-node-type-keeps-only-those-nodes/step-3)"
             ]
           },
           "state": {
@@ -6700,11 +6699,11 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Edit Node In Practice Explorer \u203a A node renamed in place is renamed in every pane and format \u203a the Person renames *Sell Books* to *Sell Books Online* on its entry in the Knowledge Graph Explorer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-place-is-renamed-in-every-pane-and-format/step-2)",
+            "when": "[Edit Node In Practice Explorer \u203a A node renamed in the Node Editor is renamed in every pane and format \u203a the Person opens *Sell Books* in the Node Editor with the \u270e on its entry in the Knowledge Graph Explorer, and renames it to *Sell Books Online* there](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-2)",
             "thens": [
-              "[Edit Node In Practice Explorer \u203a A node renamed in place is renamed in every pane and format \u203a the Knowledge Graph Explorer shows the epic *Sell Books Online* within one second of the rename](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-place-is-renamed-in-every-pane-and-format/step-3)",
-              "[Edit Node In Practice Explorer \u203a A node renamed in place is renamed in every pane and format \u203a the Story Editor shows *Sell Books Online*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-place-is-renamed-in-every-pane-and-format/step-3/step-1)",
-              "[Edit Node In Practice Explorer \u203a A node renamed in place is renamed in every pane and format \u203a the story map and its drawing hold *Sell Books Online* in place of *Sell Books* once they are written after the answer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-place-is-renamed-in-every-pane-and-format/step-3/step-2)"
+              "[Edit Node In Practice Explorer \u203a A node renamed in the Node Editor is renamed in every pane and format \u203a the Knowledge Graph Explorer shows the epic *Sell Books Online* within one second of the rename](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-3)",
+              "[Edit Node In Practice Explorer \u203a A node renamed in place is renamed in every pane and format \u203a the Story Editor shows *Sell Books Online*](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-3/step-1)",
+              "[Edit Node In Practice Explorer \u203a A node renamed in place is renamed in every pane and format \u203a the story map and its drawing hold *Sell Books Online* in place of *Sell Books* once they are written after the answer](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-node-in-practice-explorer/a-node-renamed-in-the-node-editor-is-renamed-in-every-pane-and-format/step-3/step-2)"
             ]
           },
           "state": {

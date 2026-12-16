@@ -28,7 +28,7 @@ The generic node editor: any pane adds, renames, removes and edits a node only a
 
 ## Story: Edit Node In Practice Explorer
 
-The base edits every node of every practice shares, made on the node's entry in a pane's hierarchy: rename in place, move before a sibling, move under another parent, and remove.
+The base edits every node of every practice shares, made from the node's entry in a pane's hierarchy: rename in the Node Editor, which the ✎ on the entry opens (the person, 2026-12-16: "why is the word edit at the end of every title? we have an edit image"), move before a sibling, move under another parent, and remove.
 
 ### Domain terms
 
@@ -48,10 +48,10 @@ The base edits every node of every practice shares, made on the node's entry in 
 | `harness/graph/.context/change-log-persistence-model.md`, HandEdit, FailedWrite | a write refused because the file changed by hand is sent to the chat as a hand edit; a write that fails in one format is told to the chat with the change, format, file and error |
 | `.context/thin-slice.md`, Increment 1 | the story is in Decoupled And Synchronized UIs |
 
-#### Scenario: A node renamed in place is renamed in every pane and format
+#### Scenario: A node renamed in the Node Editor is renamed in every pane and format
 
 *Given* the Knowledge Graph Explorer and the Story Editor show the epic *Sell Books* of a story map the size of this repository's
-*When* the Person renames *Sell Books* to *Sell Books Online* on its entry in the Knowledge Graph Explorer
+*When* the Person opens *Sell Books* in the Node Editor with the ✎ on its entry in the Knowledge Graph Explorer, and renames it to *Sell Books Online* there
 
 ```realization
 epic = graph.node(SelectionPath(stories, Sell Books))

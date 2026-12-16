@@ -71,13 +71,14 @@ with description("Story: Edit Node In Practice Explorer") as self:
         if getattr(self, "stack", None) is not None:
             self.stack.close()
 
-    with context("Scenario: A node renamed in place is renamed in every pane and format"):
+    with context("Scenario: A node renamed in the Node Editor is renamed in every pane and format"):
         with before.all:
             # Given the Knowledge Graph Explorer shows the epic Sell Books
             self.page = _opened(self.stack)
-            # When the Person renames Sell Books to Sell Books Online on its entry in the Knowledge Graph Explorer
-            _row(self.page, "Sell Books").locator('[data-testid="node-rename"]').click()
-            name = self.page.get_by_label("Rename", exact=True)
+            # When the Person opens Sell Books in the Node Editor with the pencil on its entry in the Knowledge Graph
+            # Explorer, and renames it to Sell Books Online there
+            _row(self.page, "Sell Books").locator('[data-testid="node-edit"]').click()
+            name = self.page.get_by_role("textbox", name="Rename", exact=True)
             name.fill("Sell Books Online")
             started = self.page.evaluate("performance.now()")
             name.press("Enter")

@@ -184,7 +184,7 @@ with story("Edit Node In Practice Explorer"):
             self.page = KnowledgeGraphPage()
             self.page.shown = self.page.tree()
             expect(("Sell Books" in self.page.names(), "Sell Books" in self.page.story_editor())).to(equal((True, True)))
-        with when("the Person renames *Sell Books* to *Sell Books Online* on its entry in the Knowledge Graph Explorer"):
+        with when("the Person opens *Sell Books* in the Node Editor with the ✎ on its entry in the Knowledge Graph Explorer, and renames it to *Sell Books Online* there"):
             # epic = graph.node(SelectionPath(stories, Sell Books))
             # epic.rename("Sell Books Online")
             #   -> changeLog.append(rename)
