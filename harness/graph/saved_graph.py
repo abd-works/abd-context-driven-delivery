@@ -884,7 +884,9 @@ class SavedGraphFile:
 
     def _restored(self, reading: Path, taker: SavedRecordsTaker) -> SavedGraph:
         """The saved graph the copy at reading holds, its records handed to taker; ``SavedGraphUnusable`` naming why
-        when it cannot be used."""
+        when it cannot be used, with the render stamps a graph saved in another shape keeps, as ``kept_for`` gives them,
+        so a graph opened by names after an upgrade still lists the drawings a render wrote (card 9fc3aeeed014). The file
+        is read whole for them only then, once an upgrade."""
         try:
             return self._rooted(SavedGraphRecords(reading).restored_into(taker))
         except GraphManifestUnreadable as unreadable:
@@ -892,9 +894,18 @@ class SavedGraphFile:
         except RenderStampsUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's render stamps cannot be read: {unreadable}")) from unreadable
         except SavedGraphOutdated as outdated:
-            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}"), self._rendered_of_outdated_at(reading)) from outdated
         except ValueError as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
+
+    def _rendered_of_outdated_at(self, reading: Path) -> SavedStamps | None:
+        """The render stamps the saved graph of another shape copied at reading keeps (``_rendered_of_outdated``); none
+        when the copy cannot be read as one document."""
+        try:
+            document = json.loads(reading.read_bytes())
+        except (OSError, ValueError):
+            return None
+        return self._rendered_of_outdated(document) if isinstance(document, dict) else None
 
     def _copied(self) -> tuple[bytes, tuple[int, int] | None]:
         """The file's bytes and its time and size, read while this holder has the file; ``SavedGraphUnusable`` when no
