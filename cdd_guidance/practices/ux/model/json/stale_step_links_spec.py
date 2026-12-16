@@ -75,7 +75,7 @@ class _OldSlice:
         written = UxGraphSlice(graph).of_file("ux/ux.json")
         edges = written["practices"]["ux"]["edges"]
         for edge in edges:
-            if edge["kind"] == "whenStep":
+            if edge["kind"] == "when":
                 edge.pop("facts", None)
         edges.append({"parent": _SCREEN_ID, "child": self.old_then, "kind": "showsSteps", "order": 7, "display": "relationship"})
         _write(self.root, "ux/ux.json", json.dumps(written, indent=2) + "\n")
@@ -120,7 +120,7 @@ class _OldSlice:
 
     def paired(self) -> list[str]:
         interaction = next(iter(self.graph.practices.named("ux").reading.in_graph.nodes("Interaction")))
-        return [edge.child.node_id for kind in ("whenStep", "thenSteps") for edge in self.graph.edges.from_parent(kind, interaction)]
+        return [edge.child.node_id for kind in ("when", "thens") for edge in self.graph.edges.from_parent(kind, interaction)]
 
 
 with description("a UX map kept as the graph's slice whose step links name steps reworded since, with no place kept"):
@@ -142,7 +142,7 @@ with description("a UX map kept as the graph's slice whose step links name steps
 
         with it("should write back the interaction's Then, matched by its place though the read linked none of its pair, beside its stale When"):
             written = UxGraphSlice(self.old.graph).of_file("ux/ux.json")["practices"]["ux"]["edges"]
-            expect([edge["child"] for edge in written if edge["kind"] == "thenSteps"]).to(equal([self.old.new_then]))
+            expect([edge["child"] for edge in written if edge["kind"] == "thens"]).to(equal([self.old.new_then]))
 
     with context("whose stale When is relinked to step-2 of its scenario"):
         with before.all:
@@ -153,14 +153,14 @@ with description("a UX map kept as the graph's slice whose step links name steps
         with after.all:
             self.old.close()
 
-        with it("should write the interaction's whenStep edge to the reworded When"):
-            expect([edge["child"] for edge in self.old.edges("whenStep")]).to(equal([self.new_when]))
+        with it("should write the interaction's when edge to the reworded When"):
+            expect([edge["child"] for edge in self.old.edges("when")]).to(equal([self.new_when]))
 
         with it("should write the When's place on the edge, so the next rewording is matched by its path"):
-            expect([edge["facts"]["step_path"] for edge in self.old.edges("whenStep")]).to(equal([[f"{_PATH}/list-every-book/step-2"]]))
+            expect([edge["facts"]["step_path"] for edge in self.old.edges("when")]).to(equal([[f"{_PATH}/list-every-book/step-2"]]))
 
         with it("should keep the interaction's Then in the slice"):
-            expect([edge["child"] for edge in self.old.edges("thenSteps")]).to(equal([self.old.new_then]))
+            expect([edge["child"] for edge in self.old.edges("thens")]).to(equal([self.old.new_then]))
 
         with it("should name only the screen's stale link once the slice is read again"):
             findings = self.old.read_again().findings()
@@ -182,7 +182,7 @@ with description("a UX map kept as the graph's slice whose step links name steps
             expect([edge["child"] for edge in self.old.edges("showsSteps")]).to(equal([self.old.new_then]))
 
         with it("should keep the interaction's Then link"):
-            expect([edge["child"] for edge in self.old.edges("thenSteps")]).to(equal([self.old.new_then]))
+            expect([edge["child"] for edge in self.old.edges("thens")]).to(equal([self.old.new_then]))
 
     with context("whose stale When and Then are both relinked"):
         with before.all:
@@ -209,10 +209,10 @@ with description("a UX map kept as the graph's slice whose step links name steps
             self.old.close()
 
         with it("should write the interaction's new When alone"):
-            expect([edge["child"] for edge in self.old.edges("whenStep")]).to(equal([_step(self.old.graph, "when the Customer opens the shelf").node_id]))
+            expect([edge["child"] for edge in self.old.edges("when")]).to(equal([_step(self.old.graph, "when the Customer opens the shelf").node_id]))
 
         with it("should write its Then once"):
-            expect([edge["child"] for edge in self.old.edges("thenSteps")]).to(equal([self.old.new_then]))
+            expect([edge["child"] for edge in self.old.edges("thens")]).to(equal([self.old.new_then]))
 
     with context("relinked with no place, which the link does not keep"):
         with before.all:

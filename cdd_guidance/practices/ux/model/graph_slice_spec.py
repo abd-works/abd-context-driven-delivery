@@ -1,5 +1,5 @@
 """A UX map kept as the knowledge graph's slice, read again after the scenarios it links were changed. Each interaction
-keeps its When→Then pair as whenStep and thenSteps edges, each matched by its path, its scenario's and its place there,
+keeps its When→Then pair as when and thens edges, each matched by its path, its scenario's and its place there,
 never by its words, so a reworded step keeps its link under its new id and the re-link is named. A change that leaves the
 pair no When→Then pair, such as a When written between the When and its Then, a Then written above the one it holds,
 or the story file moved so its links reach no step, links none of the pair's steps and keeps on the interaction why,
@@ -111,13 +111,13 @@ with description("a UX map kept as the graph's slice, read again after the steps
         self._folder.cleanup()
 
     with it("should keep the interaction's When at the step now at its place, matched by its path"):
-        expect(_paired(self.graph, "whenStep")).to(equal([self.when]))
+        expect(_paired(self.graph, "when")).to(equal([self.when]))
 
     with it("should keep the interaction's Then at the step now at its place"):
-        expect(_paired(self.graph, "thenSteps")).to(equal([self.then]))
+        expect(_paired(self.graph, "thens")).to(equal([self.then]))
 
     with it("should write each re-linked step under its new id, not its old id"):
-        children = [edge["child"] for edge in self.again["practices"]["ux"]["edges"] if edge["kind"] in ("whenStep", "thenSteps")]
+        children = [edge["child"] for edge in self.again["practices"]["ux"]["edges"] if edge["kind"] in ("when", "thens")]
         expect(sorted(children)).to(equal(sorted([self.when.node_id, self.then.node_id])))
 
     with it("should report each re-linked step from its old id to its new one"):

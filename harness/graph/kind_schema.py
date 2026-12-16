@@ -32,7 +32,7 @@ class KindSchema:
 
     def written_only_on(self) -> dict[str, tuple[str, ...]]:
         """Each relationship of ``written`` that not every type the kind edits writes, with the types that write it: a
-        control's tools edit a plain control and a Story Demo control, and only a Story Demo control writes boundField,
+        control's tools edit a plain control and a Story Demo control, and only a Story Demo control writes bound_property,
         so its link tools say so and a plain control refuses it. Only the types of the nodes its tools load count, not
         a type every node of the practice is, such as ``storyNode``."""
         if self._blocks is None:

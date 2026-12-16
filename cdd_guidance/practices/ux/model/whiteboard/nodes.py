@@ -223,7 +223,7 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     # was placed, and what a screen or a control serves, its stories and scenarios and any field of steps it still
     # serves alone: the board writes them on its cards when it is drawn again, at the next render.
     facts_left_out = ("interactions", "showsSteps", "description", "image", "prototype", "view", "theme", "theme_tokens", "prototype_screen", "production_views", "steps_served_alone", "layout", "label", "order", "shows", "shows_scenarios",
-                      "chromeOf", "bound_field", "bound_property", "states", *Control.STORY_DEMO_FIELDS, "inactive_tabs", "position_settings", "story_references", "object_references")
+                      "chrome_of", "bound_field", "bound_property", "states", *Control.STORY_DEMO_FIELDS, "inactive_tabs", "position_settings", "story_references", "object_references")
     first_left = 80
     first_top = 120
     # The label above the screens that names the map, so a board read back is the same map, at the same paths, as the

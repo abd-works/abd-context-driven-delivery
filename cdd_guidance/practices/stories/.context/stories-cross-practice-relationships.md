@@ -15,6 +15,6 @@ Stories records its links to Clean Engineering once both practices are read onto
 | retrievedUsing | Example | Property | That same file reads `.property`; recorded on both practices |
 | shownOn | Story, Scenario | Screen, Control | The screen's or control's `shows` or `shows_scenarios` (`Story › Scenario`) link the node's path |
 | shows | Screen | Story | Recorded on UX with shownOn |
-| pairedOn | Step | Interaction | The interaction's `pair` links the When and the Thens that answer it by path; recorded on UX with whenStep and thenSteps |
+| pairedOn | Step | Interaction | The interaction's `pair` links the When and the Thens that answer it by path; recorded on UX with when and thens |
 
 A story model loaded on the graph (`StoryMap.record`, described in `practices/stories/model/.context/story-model.md`) carries the steps and examples these links start from.

@@ -168,7 +168,7 @@ class _Shop:
     def joined(self, name: str) -> list[tuple[str, str]]:
         """The paths of the screens the transition called name leaves from and goes to, by its from and to edges."""
         transition = self.node("Transition", name)
-        return [(kind, edge.child.path) for kind in ("from", "to") for edge in self.ux.edge_index.from_parent(kind, transition)]
+        return [(kind, edge.child.path) for kind in ("from_screen", "to_screen") for edge in self.ux.edge_index.from_parent(kind, transition)]
 
     def record(self, *names: str) -> dict:
         """The record at names, from a screen down through its regions and controls."""
@@ -194,7 +194,7 @@ class _Shop:
     def said(self) -> list:
         """Every node of the map, by its id, at its path and line, and the children of each in their order."""
         nodes = sorted((node.node_id, node.path, node.source.start_line) for node in self.ux.nodes() if node.source is not None)
-        kinds = ("regions", "controls", "interactions", "shows", "whenStep", "thenSteps", "belongsTo", "transitions", "from", "to", "contentTypes", "navComponents", "destinations")
+        kinds = ("regions", "controls", "interactions", "shows", "when", "thens", "belongsTo", "transitions", "from_screen", "to_screen", "content_types", "nav_components", "destinations")
         edges = [(node.node_id, kind, [edge.child.path for edge in self.ux.edge_index.from_parent(kind, node)]) for node in self.ux.nodes() for kind in kinds]
         return [*nodes, *sorted(edge for edge in edges if edge[2])]
 
@@ -206,7 +206,7 @@ class _Shop:
     def paired(self, name: str) -> list[str]:
         """The places of the steps the interaction called name is paired with on the graph."""
         interaction = self.node("Interaction", name)
-        return [edge.child.path.rsplit("/", 1)[-1] for kind in ("whenStep", "thenSteps") for edge in self.graph.edges.from_parent(kind, interaction)]
+        return [edge.child.path.rsplit("/", 1)[-1] for kind in ("when", "thens") for edge in self.graph.edges.from_parent(kind, interaction)]
 
 
 def _call(node, operation: str, *arguments, **named):
@@ -464,8 +464,8 @@ with description("a UX map kept in its JSON document, edited through the tools o
             self.shop = _Shop()
             _call(self.shop.tool(JsonUxMap, "UxMap", "Shop"), "new_transition", "Reopen List", "reopen")
             transition = self.shop.tool(JsonTransition, "Transition", "Reopen List")
-            _call(transition, "link", "from", "shop/book-details")
-            _call(self.shop.tool(JsonTransition, "Transition", "Reopen List"), "link", "to", "[Book List](#shop/book-list)")
+            _call(transition, "link", "from_screen", "shop/book-details")
+            _call(self.shop.tool(JsonTransition, "Transition", "Reopen List"), "link", "to_screen", "[Book List](#shop/book-list)")
 
         with it("should write the screens it joins by their paths in its record"):
             written = self.shop.transitions[-1]
@@ -485,7 +485,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
             expect((written["from_screen"], written["to_screen"])).to(equal(({"path": "book-details"}, {"path": "book-list"})))
 
         with it("should join it to both screens on the graph, as a read of the map again does"):
-            joined = [("from", "shop/book-details"), ("to", "shop/book-list")]
+            joined = [("from_screen", "shop/book-details"), ("to_screen", "shop/book-list")]
             expect((self.shop.joined("Reopen List"), self.shop.read_again().joined("Reopen List"))).to(equal((joined, joined)))
 
         with it("should give each drawing an arrow between them to draw"):
@@ -506,14 +506,14 @@ with description("a UX map kept in its JSON document, edited through the tools o
     with context("a transition relinked to leave from another screen"):
         with before.all:
             self.shop = _Shop()
-            _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "relink", "from", "shop/book-list", "[Book Details](#shop/book-details)")
+            _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "relink", "from_screen", "shop/book-list", "[Book Details](#shop/book-details)")
 
         with it("should write the other screen in its record in the place of the one it left"):
             written = self.shop.transitions[0]
             expect((written["from_screen"], written["to_screen"])).to(equal(({"path": "book-details"}, {"path": "book-details"})))
 
         with it("should join it on the graph from the other screen alone, as a read of the map again does"):
-            joined = [("from", "shop/book-details"), ("to", "shop/book-details")]
+            joined = [("from_screen", "shop/book-details"), ("to_screen", "shop/book-details")]
             expect((self.shop.joined("Open Details"), self.shop.read_again().joined("Open Details"))).to(equal((joined, joined)))
 
     with context("a transition renamed"):
@@ -547,11 +547,11 @@ with description("a UX map kept in its JSON document, edited through the tools o
             self.transition = self.shop.tool(JsonTransition, "Transition", "Open Details")
 
         with it("should refuse the screen it leaves, saying it is a link its link and relink tools change"):
-            expect(lambda: _call(self.transition, "edit_field", "from", "shop/book-details")).to(
+            expect(lambda: _call(self.transition, "edit_field", "from_screen", "shop/book-details")).to(
                 raise_error(FieldNotEditable, contain("is a link", "link, unlink and relink tools")))
 
         with it("should refuse the screen it goes to, saying it is a link its link and relink tools change"):
-            expect(lambda: _call(self.transition, "edit_field", "to", "shop/book-list")).to(
+            expect(lambda: _call(self.transition, "edit_field", "to_screen", "shop/book-list")).to(
                 raise_error(FieldNotEditable, contain("is a link", "link, unlink and relink tools")))
 
         with it("should say in its field tool's description that its link and relink tools set them"):
@@ -869,15 +869,15 @@ with description("a UX map kept in its JSON document, edited through the tools o
             self.shop = _Shop()
             self.before, self.refusal = self.shop.text, ""
             try:
-                _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "link", "from", "shop/book-details")
+                _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "link", "from_screen", "shop/book-details")
             except LinkNotWritable as refused:
                 self.refusal = str(refused)
 
         with it("should refuse it, naming the screen it leaves from, with the map as it was"):
             expect((self.refusal, self.shop.text == self.before)).to(equal((
-                "cannot link JsonTransition 'Open Details' to 'shop/book-details' by from: its from leads to [Book List](#shop/book-list) already, "
+                "cannot link JsonTransition 'Open Details' to 'shop/book-details' by from_screen: its from_screen leads to [Book List](#shop/book-list) already, "
                 "and the ux schema lets it lead to one node; to put this one in its place, relink it: transition.relink "
-                '{"file": "shop/ux.json", "read_path": "shop/open-details", "relation": "from", "old": "shop/book-list", "new": "shop/book-details"}',
+                '{"file": "shop/ux.json", "read_path": "shop/open-details", "relation": "from_screen", "old": "shop/book-list", "new": "shop/book-details"}',
                 True,
             )))
 
@@ -885,7 +885,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
         with before.all:
             self.shop = _Shop()
             self.before, self.refused = self.shop.text, {}
-            for relation, screen in (("from", "shop/book-list"), ("to", "shop/book-details")):
+            for relation, screen in (("from_screen", "shop/book-list"), ("to_screen", "shop/book-details")):
                 try:
                     _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "unlink", relation, screen)
                 except LinkRequired as refused:
@@ -896,4 +896,4 @@ with description("a UX map kept in its JSON document, edited through the tools o
                     'Screen, relink it: transition.relink {{"file": "shop/ux.json", "read_path": "shop/open-details", "relation": "{relation}", "old": "{screen}", '
                     '"new": "<the path of another Screen>"}}')
             expect((self.refused, self.shop.text == self.before)).to(equal((
-                {"from": said.format(relation="from", screen="shop/book-list"), "to": said.format(relation="to", screen="shop/book-details")}, True)))
+                {"from_screen": said.format(relation="from_screen", screen="shop/book-list"), "to_screen": said.format(relation="to_screen", screen="shop/book-details")}, True)))

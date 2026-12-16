@@ -12,8 +12,8 @@ map:
   theme_tokens?: string
   prototype_screen?: string
   production_views?: string
-  contentTypes?: [contentType]
-  navComponents?: [navComponent]
+  content_types?: [contentType]
+  nav_components?: [navComponent]
   screens: [screen]
   transitions?: [transition]
   context?: uxContext
@@ -47,17 +47,19 @@ screen:
   state?: string
   inactive_tabs?: [string]
   domain_concepts?: [string]
-  chromeOf?: screen
+  step_keys?: [string]
+  step_states?: [string]
+  chrome_of?: screen
   shows?: [story]
   shows_scenarios?: [scenario | background]
   showsSteps?: [when | then]
-  domainTerms?: [class]
+  domain_terms?: [class]
   regions?: [region]
   interactions?: [interaction]
   where:
     - about 4 stories
     - a screen is one unique combination of views; the same views at another step are a state of it, kept on the interaction that carries that step's pair, never another screen
-    - chromeOf shares chrome with the named screen
+    - chrome_of shares chrome with the named screen
     - name uses a domain term
     - at ia, regions are named areas
     - shows are the user stories this screen shows, each a markdown link to the story's path; each one records shownOn this screen
@@ -65,14 +67,15 @@ screen:
     - a scenario's steps reach the screen only through the When→Then pairs its interactions carry out, never one step alone
     - showsSteps are the steps of those pairs the screen shows itself, kept only by a map that is the knowledge graph's slice; a step no interaction of it carries out is refused
     - interactions are the pairs carried out on the screen that no control sets off
-    - domainTerms are the classes named on the screen
+    - domain_terms are the classes named on the screen
+    - step_keys and step_states are steps an older map lists the screen serving on their own, each a markdown link to the step's path, step_states with the state of each; a read keeps them as steps served alone, which steps-reach-a-screen-through-pairs reports, and screen.remove_steps_served_alone takes them out
     - state is where the screen opens for its story; each interaction keeps where the screen is while its pair runs
   written:
-    - domainTerms: DomainTermLinks(domain_terms)
+    - domain_terms: DomainTermLinks(domain_terms)
     - shows: ServedLinks(shows)
     - shows_scenarios: ServedLinks(shows_scenarios)
     - showsSteps: ShownStepLinks()
-    - chromeOf: ScreenLinks(chrome_of)
+    - chrome_of: ScreenLinks(chrome_of)
   rules:
     - screen-is-a-combination-of-views
     - story-is-a-user-goal
@@ -147,16 +150,16 @@ control:
 storyDemoControl:
   fidelity: mockup
   is: control
-  boundField: property
+  bound_property: property
   set_input?: string
   item_value?: string
   item_label?: string
   where:
     - the steps it runs are the When and Thens of the pairs its interactions carry out; an interaction whose trigger is "each item" runs for each item of a bound list
-    - boundField is the property its bound_property links: the property of that name on the class read from the heading the link names
+    - bound_property is a link to the heading of the class whose property the control shows, the link's term the property's name; it leads to the property of that name on that class
     - the When of its interaction's pair is the step Interactive runs
   written:
-    - boundField: BoundPropertyLinks(bound_property)
+    - bound_property: BoundPropertyLinks(bound_property)
   rules:
     - story-demo-control-for-gwt
     - key-interactions-wired
@@ -172,22 +175,22 @@ interaction:
   trigger?: string
   effect?: string
   destination?: screen
-  step_pair?: string
+  pair?: string
   state?: string
   example_states?: string
   step_pair_broken?: string
-  whenStep?: when
-  thenSteps?: [then]
+  when?: when
+  thens?: [then]
   where:
-    - step_pair is the scenario's When→Then pair the interaction carries out, as every format writes it, {when, thens}, each a markdown link to the step's path
-    - whenStep is the When that sets the interaction off, its trigger; thenSteps are the Thens that answer that When, an And or But continuing a Then among them, its effect; each records pairedOn this interaction
+    - pair is the scenario's When→Then pair the interaction carries out, as every format writes it, {when, thens}, each a markdown link to the step's path
+    - when is the When that sets the interaction off, its trigger; thens are the Thens that answer that When, an And or But continuing a Then among them, its effect; each records pairedOn this interaction
     - a When alone or a Then alone is never linked to an interaction; a pair whose steps are no When→Then pair links no step, and step_pair_broken says why
     - it belongs to the control that sets it off, or to its screen when no control does
     - state is where the screen is while its pair runs; example_states is each outline row's own, by the row's node id
   written:
     - destination: ScreenLinks(destination)
-    - whenStep: PairLinks(step_pair)
-    - thenSteps: PairLinks(step_pair)
+    - when: PairLinks(pair)
+    - thens: PairLinks(pair)
   rules:
     - key-interactions-wired
     - controls-match-interaction-decisions
@@ -199,16 +202,16 @@ transition:
   identity: string
   name: string
   belongsTo: map
-  from: screen
-  to: screen
+  from_screen: screen
+  to_screen: screen
   trigger?: string
   nav_type?: string
   where:
-    - from and to are screens on this map
+    - from_screen and to_screen are screens on this map
     - nav_type is "Quick Action" | "top nav" | "drawer nav" | "secondary nav" | "action" | "system"
   written:
-    - from: ScreenLinks(from_screen)
-    - to: ScreenLinks(to_screen)
+    - from_screen: ScreenLinks(from_screen)
+    - to_screen: ScreenLinks(to_screen)
   rules:
 
 contentType:

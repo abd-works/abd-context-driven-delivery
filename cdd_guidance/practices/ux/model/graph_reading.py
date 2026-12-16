@@ -251,7 +251,7 @@ class UxReading(PracticeReading):
 
     def pair_linked(self, interaction: Node) -> None:
         """Link interaction to the When→Then pair it now writes, in place of the steps it linked before: its
-        ``whenStep`` and ``thenSteps`` edges and each step's ``pairedOn`` back, as a read of its file links them."""
+        ``when`` and ``thens`` edges and each step's ``pairedOn`` back, as a read of its file links them."""
         _InteractionPairLinks(self).relinked(interaction)
 
     def links_without_path_kept(self, node: Node) -> None:
@@ -527,13 +527,13 @@ class _RecordedMap:
     def _links_of(self, node: UxNode) -> list[tuple[str, UxNode]]:
         """The screens node refers to without holding them, each under the relationship the schema names for it."""
         if isinstance(node, Transition):
-            return [(kind, screen) for kind, screen in (("from", node.from_screen), ("to", node.to_screen)) if screen is not None]
+            return [(kind, screen) for kind, screen in (("from_screen", node.from_screen), ("to_screen", node.to_screen)) if screen is not None]
         if isinstance(node, Interaction):
             return [("destination", node.destination)] if node.destination is not None else []
         if isinstance(node, NavComponent):
             return [("destinations", screen) for screen in node.destinations]
         if isinstance(node, Screen):
-            return [("chromeOf", node.chrome_of)] if node.chrome_of is not None else []
+            return [("chrome_of", node.chrome_of)] if node.chrome_of is not None else []
         return []
 
 
@@ -668,7 +668,7 @@ class UxMapsRead:
 
 def _pair_links(interaction: Node) -> list[str]:
     """Each link of the When→Then pair interaction writes, its When first; none for any other node, or one that writes none."""
-    written = interaction.get_fact("step_pair") or {}
+    written = interaction.get_fact("pair") or {}
     return [written.get("when", ""), *written.get("thens", [])] if written else []
 
 
@@ -806,17 +806,17 @@ class _DomainTermLinks(_LinksToModelHeadings):
     def _link_terms(self, screen: Node) -> None:
         for term in screen.get_fact("domain_terms") or []:
             for _, linked in self._classes_linked(screen, term):
-                self._graph.edges.relate("domainTerms", screen, linked)
-                self._graph.edges.relate("domainTerms", linked, screen)
+                self._graph.edges.relate("domain_terms", screen, linked)
+                self._graph.edges.relate("domain_terms", linked, screen)
 
     def followed_again(self, screen: Node) -> None:
         """screen's edges to its domain classes, and each class's edge back, dropped, then linked again as its domain
         terms now read."""
         edges = self._reading.in_graph.edge_index
-        held = edges.from_parent("domainTerms", screen)
+        held = edges.from_parent("domain_terms", screen)
         for owner in {id(edge.child.practice): edge.child.practice for edge in held}.values():
             theirs = self._graph.practices.part_of(owner).edge_index
-            theirs.drop_edges([back for edge in held if edge.child.practice is owner for back in theirs.from_parent("domainTerms", edge.child) if back.child is screen])
+            theirs.drop_edges([back for edge in held if edge.child.practice is owner for back in theirs.from_parent("domain_terms", edge.child) if back.child is screen])
         edges.drop_edges(held)
         self._link_terms(screen)
 
@@ -834,13 +834,13 @@ class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
 
     def _link_bound(self, control: Node) -> None:
         for bound in self.properties_linked(control, control.get_fact("bound_property") or ""):
-            self._graph.edges.relate("boundField", control, bound)
+            self._graph.edges.relate("bound_property", control, bound)
 
     def followed_again(self, control: Node) -> None:
         """control's edge to the property it shows dropped, then linked again as its bound property now reads; a plain
         control, which shows no property, is linked to none."""
         edges = self._reading.in_graph.edge_index
-        edges.drop_edges(edges.from_parent("boundField", control))
+        edges.drop_edges(edges.from_parent("bound_property", control))
         if control.type == "StoryDemoControl":
             self._link_bound(control)
 
@@ -867,7 +867,7 @@ _SERVING_KINDS = {"Screen": Screen, "Control": Control, "StoryDemoControl": Stor
 
 class _InteractionPairLinks(_ServedStoryLinks):
     """The edges from each UX interaction to the scenario's When→Then pair it carries out: to the When that sets it off
-    (``whenStep``) and to each Then that answers that When, an And or But continuing a Then among them (``thenSteps``),
+    (``when``) and to each Then that answers that When, an And or But continuing a Then among them (``thens``),
     each step recording ``pairedOn`` the interaction back. The pair is read from the links the interaction's file writes
     (``StepPair``), each followed to the step at its path, never found by its words. A link whose path no step is at is
     refused, and so is a pair whose steps are there but are no pair: a Then linked as the When, a When no Then answers,
@@ -884,7 +884,7 @@ class _InteractionPairLinks(_ServedStoryLinks):
         root = whole_path(self._story_tree.stories.in_graph.source_root)
         read_again = {file.relative_to(root).as_posix() for file in self._graph.scope.named or [] if file.is_relative_to(root)}
         for interaction in self._reading.in_graph.nodes("Interaction"):
-            written = interaction.get_fact("step_pair") or {}
+            written = interaction.get_fact("pair") or {}
             if written and not self._is_linked(interaction, read_again):
                 self._link_pair(interaction, StepPair.from_record(written))
 
@@ -904,7 +904,7 @@ class _InteractionPairLinks(_ServedStoryLinks):
     def relinked(self, interaction: Node) -> None:
         """interaction's step edges, and each step's ``pairedOn`` it, dropped, then linked again to the pair it writes."""
         self.unlinked(interaction)
-        written = interaction.get_fact("step_pair") or {}
+        written = interaction.get_fact("pair") or {}
         if written and self._story_tree is not None:
             self._link_pair(interaction, StepPair.from_record(written))
 
@@ -922,7 +922,7 @@ class _InteractionPairLinks(_ServedStoryLinks):
         if self._story_tree is None:
             return
         for interaction in list(self._reading.in_graph.nodes("Interaction")):
-            written = interaction.get_fact("step_pair") or {}
+            written = interaction.get_fact("pair") or {}
             try:
                 pair = StepPair.from_record(written)
             except (HalfStepPair, StoryLinkWithoutTarget):

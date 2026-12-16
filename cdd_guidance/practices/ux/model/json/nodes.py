@@ -250,7 +250,7 @@ class JsonRecordNode:
         """Write the pair and the state arguments name on the interaction of read, the screen or control's record,
         found by the path of the When that sets it off (``_interaction_in``)."""
         found = self._interaction_in(read, arguments["interaction"], "set_interaction_pair")
-        found.step_pair = arguments["step_pair"]
+        found.pair = arguments["pair"]
         found.state = arguments["state"]
 
     def _shown_written(self, read: Any, arguments: dict[str, Any]) -> None:
@@ -263,8 +263,8 @@ class JsonRecordNode:
         """The interaction of read, the screen or control's record, that key names (``ServesStories._interaction_key``):
         the one set off by the When at the path key, else, for one that names no When, the one whose path ends in key;
         a record holding none is not written (*OwnLinesNotWritten*)."""
-        found = next((each for each in read.interactions if when_path_of(each.step_pair) == key), None)
-        found = found or next((each for each in read.interactions if not when_path_of(each.step_pair) and each.local_name == key), None)
+        found = next((each for each in read.interactions if when_path_of(each.pair) == key), None)
+        found = found or next((each for each in read.interactions if not when_path_of(each.pair) and each.local_name == key), None)
         if found is None:
             raise OwnLinesNotWritten(self, operation)
         return found
@@ -305,7 +305,7 @@ class JsonRecordNode:
         links a read of the record gives it; any other edit as every node takes it."""
         if operation == "set_interaction_pair":
             interaction = self.interaction_named(arguments["interaction"])
-            moved.fact_given(interaction, "step_pair", arguments["step_pair"])
+            moved.fact_given(interaction, "pair", arguments["pair"])
             moved.fact_given(interaction, "state", arguments["state"])
             interaction.practice.reading.pair_linked(interaction)
             if self._in_slice(interaction.source.file):
@@ -581,7 +581,7 @@ class JsonInteraction(JsonRecordNode, Interaction):
         interaction = cls(record.get("name", f"Interaction {index}"), index)
         interaction.trigger, interaction.effect = record.get("trigger", ""), record.get("effect", "")
         interaction.destination = ux_map.screen_referenced(record.get("destination"))
-        interaction.step_pair = record.get("pair") or {}
+        interaction.pair = record.get("pair") or {}
         interaction.state = dict(record["state"]) if record.get("state") is not None else None
         interaction.example_states = {example: dict(kept) for example, kept in (record.get("examples") or {}).items()}
         return interaction
@@ -591,7 +591,7 @@ class JsonInteraction(JsonRecordNode, Interaction):
             "trigger": self.trigger,
             "effect": self.effect,
             "destination": screen_reference(self.destination),
-            **({"pair": self.step_pair} if self.pair is not None else {}),
+            **({"pair": self.pair} if self.step_pair is not None else {}),
             **({"state": dict(self.state)} if self.state is not None else {}),
             **({"examples": {example: dict(kept) for example, kept in self.example_states.items()}} if self.example_states else {}),
         }, self)

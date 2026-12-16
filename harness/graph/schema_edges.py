@@ -205,7 +205,7 @@ class SchemaEdges:
                     self._record(inverse, target, owner)
 
     def _linked_targets(self, field: SchemaField, owner: ModelNode) -> list[ModelNode]:
-        """The nodes owner holds in the list attribute named for field (``chromeOf`` is ``chrome_of``); none for a
+        """The nodes owner holds in the list attribute named for field (``chrome_of`` is ``chrome_of``); none for a
         field owner's practice reads itself (``PracticeNodeTypes.read_kinds``)."""
         if field.kind in owner.practice.reading.types.read_kinds:
             return []

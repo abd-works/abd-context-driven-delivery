@@ -1,8 +1,8 @@
 """A link the schema gives only some of the node types one kind edits, and links a person changes only through their
 link tools. UX's control kind edits plain controls and Story Demo controls, and only a Story Demo control writes
-boundField: a plain control's link of it is refused where every link edit is checked (*LinkEdit* ``checked``, since a
-plain control's link_fields leave boundField out), alone and in a batch. A screen's domainTerms and a Story Demo
-control's boundField are changed by their link tools, which check them, and by no field edit; each writes the link as
+bound_property: a plain control's link of it is refused where every link edit is checked (*LinkEdit* ``checked``, since a
+plain control's link_fields leave bound_property out), alone and in a batch. A screen's domain_terms and a Story Demo
+control's bound_property are changed by their link tools, which check them, and by no field edit; each writes the link as
 the UX map writes it, to the model's heading, which a read follows: it wrote a path link no read follows, so the screen
 and the control were joined to nothing (card 741197a3e3a9, from the review of card 4c3d4c306457)."""
 
@@ -28,7 +28,7 @@ _DDD = "cdd_guidance.practices.ddd.model"
 _UX_FILE = "ux/ux.json"
 _MODEL = ".context/domain-model.md"
 _SCREEN, _CONTROL = "shop/cart", "shop/cart/lines/quantity"
-_REFUSED = "RelationNotEditable: JsonControl 'Open' has no relation 'boundField' to edit; its relations are shows, shows_scenarios, showsSteps"
+_REFUSED = "RelationNotEditable: JsonControl 'Open' has no relation 'bound_property' to edit; its relations are shows, shows_scenarios, showsSteps"
 _CART = "[Cart](../.context/domain-model.md#cart-aggregate-root-entity)"
 _LINE = "[CartLine](../.context/domain-model.md#cartline-value-object)"
 _QUANTITY = "[quantity](../.context/domain-model.md#cartline-value-object)"
@@ -74,12 +74,12 @@ with description("a link the schema gives only some of the node types a kind edi
         OPEN_PROJECTS.close_all()
         self.made.remove()
 
-    with description("a plain control linked by boundField, which only a Story Demo control writes"):
+    with description("a plain control linked by bound_property, which only a Story Demo control writes"):
         with before.all:
             self.shop = ShopProject()
             self.before = self.shop.map_text
-            self.alone = self.shop.call_from_chat("control.link", {**at(OPEN), "relation": "boundField", "target": _QUANTITY})
-            self.batched = self.shop.batch_from_chat([{"tool": "control.link", "arguments": {**at(OPEN), "relation": "boundField", "target": _QUANTITY}}])
+            self.alone = self.shop.call_from_chat("control.link", {**at(OPEN), "relation": "bound_property", "target": _QUANTITY})
+            self.batched = self.shop.batch_from_chat([{"tool": "control.link", "arguments": {**at(OPEN), "relation": "bound_property", "target": _QUANTITY}}])
 
         with it("should be refused, naming the links a control does write"):
             expect(self.alone).to(equal(_REFUSED))
@@ -93,8 +93,8 @@ with description("a link the schema gives only some of the node types a kind edi
     with description("a screen and a Story Demo control whose links name the domain model"):
         with before.all:
             self.project = BoardsProject(_FILES, shown_first=_UX_FILE, toolsets=_TOOLSETS)
-            self.project.call_from_chat("screen.link", file=_UX_FILE, read_path=_SCREEN, relation="domainTerms", target="ordering/cart/cart-line")
-            self.project.call_from_chat("control.relink", file=_UX_FILE, read_path=_CONTROL, relation="boundField", old="ordering/cart/cart-line/quantity", new="ordering/cart/cart-line/price")
+            self.project.call_from_chat("screen.link", file=_UX_FILE, read_path=_SCREEN, relation="domain_terms", target="ordering/cart/cart-line")
+            self.project.call_from_chat("control.relink", file=_UX_FILE, read_path=_CONTROL, relation="bound_property", old="ordering/cart/cart-line/quantity", new="ordering/cart/cart-line/price")
             self.screen = json.loads(self.project.text_of(_UX_FILE))["screens"][0]
             self.terms_edited = _failure(lambda: self.project.call_from_chat("screen.edit_field", file=_UX_FILE, read_path=_SCREEN, field="domain_terms", text=json.dumps([_CART])))
             self.bound_edited = _failure(lambda: self.project.call_from_chat("control.edit_field", file=_UX_FILE, read_path=_CONTROL, field="bound_property", text=_QUANTITY))
@@ -103,13 +103,13 @@ with description("a link the schema gives only some of the node types a kind edi
             expect(self.screen["domain_terms"]).to(equal([_CART, _LINE]))
 
         with it("should join the screen to the class on the knowledge graph"):
-            expect(_joined(self.project, "domainTerms", _SCREEN)).to(equal(["ordering/cart/cart", "ordering/cart/cart-line"]))
+            expect(_joined(self.project, "domain_terms", _SCREEN)).to(equal(["ordering/cart/cart", "ordering/cart/cart-line"]))
 
         with it("should bind the Story Demo control to another property through its link tool"):
             expect(self.screen["regions"][0]["controls"][0]["bound_property"]).to(equal(_PRICE))
 
         with it("should join the control to that property on the knowledge graph"):
-            expect(_joined(self.project, "boundField", _CONTROL)).to(equal(["ordering/cart/cart-line/price"]))
+            expect(_joined(self.project, "bound_property", _CONTROL)).to(equal(["ordering/cart/cart-line/price"]))
 
         with it("should refuse the screen's domain terms as a field"):
             expect(self.terms_edited).to(contain("domain_terms"))
@@ -124,10 +124,10 @@ with description("a link the schema gives only some of the node types a kind edi
     with description("a screen given a domain term as the UX map writes one, a link to the class's heading"):
         with before.all:
             self.project = BoardsProject(_FILES, shown_first=_UX_FILE, toolsets=_TOOLSETS)
-            self.project.call_from_chat("screen.link", file=_UX_FILE, read_path=_SCREEN, relation="domainTerms", target=_LINE)
+            self.project.call_from_chat("screen.link", file=_UX_FILE, read_path=_SCREEN, relation="domain_terms", target=_LINE)
 
         with it("should write it as given"):
             expect(json.loads(self.project.text_of(_UX_FILE))["screens"][0]["domain_terms"]).to(equal([_CART, _LINE]))
 
         with it("should join the screen to the class it names"):
-            expect(_joined(self.project, "domainTerms", _SCREEN)).to(equal(["ordering/cart/cart", "ordering/cart/cart-line"]))
+            expect(_joined(self.project, "domain_terms", _SCREEN)).to(equal(["ordering/cart/cart", "ordering/cart/cart-line"]))

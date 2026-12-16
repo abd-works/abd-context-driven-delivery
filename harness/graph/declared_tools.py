@@ -85,7 +85,7 @@ class DeclaredTools:
     @property
     def _relations_said(self) -> str:
         """The relations its link tools edit, as a sentence lists them: those every type it edits writes, then each that
-        only some write, with them, ``and boundField on a story demo control only``."""
+        only some write, with them, ``and bound_property on a story demo control only``."""
         only_on = KindSchema(self._kind).written_only_on()
         every = [relation for relation in self._links if relation not in only_on]
         some = [f"{relation} on {_with_article(' or '.join(_words(key) for key in keys))} only" for relation, keys in only_on.items()]

@@ -62,7 +62,7 @@ Story map: [Read Practice Trees From Source](../../../../.context/story-map.md#e
 | Source | Note |
 |--------|------|
 | The person's answer of 2026-11-20 (`closing-brief-round-3.md`, answer 2) | "UX joins the graph: its screens, regions, controls, interactions and transitions are nodes, with edges to the stories a screen shows and the domain terms it names" |
-| `cdd_guidance/practices/ux/model/schema.yaml` | a screen `shows` stories, each of which records `shownOn`; `domainTerms` are the classes named on the screen; a transition goes `from` and `to` a screen; a Story Demo control has `storySteps` and a `boundField` |
+| `cdd_guidance/practices/ux/model/schema.yaml` | a screen `shows` stories, each of which records `shownOn`; `domain_terms` are the classes named on the screen; a transition goes `from_screen` and `to_screen` a screen; a Story Demo control has `storySteps` and a `bound_property` |
 | The person's second answers of 2026-11-20 (the third wave) | a mockup's whiteboard and drawing associate each screen and each control with the stories, scenarios and steps it serves, "joined in the graph by edges" |
 | The person's answer 3 | "Nothing is joined on a name alone" where a file names its target another way; a class in several practices is several nodes |
 | Defect r3-gizmo-06 | the graph held no UX node for a project with a UX map in every format, and validate reported that every UX graph rule passed |
@@ -113,8 +113,8 @@ Observed (`graph_reading_spec.py`).
 
 *Given* ++.context/domain-model.md++ holds the aggregate Book with its root Book
 *When* the Knowledge Graph reads the bookshop project for UX, DDD and Clean Engineering
-*Then* Book List has a `domainTerms` edge to the DDD class Book, the aggregate's root
-  *And* Home has no `domainTerms` edge, since no class is named Shelf
+*Then* Book List has a `domain_terms` edge to the DDD class Book, the aggregate's root
+  *And* Home has no `domain_terms` edge, since no class is named Shelf
 
 #### Scenario: Run the screen rules on the screens read
 
@@ -201,6 +201,6 @@ Observed (`graph_reading_spec.py`).
 *Given* the ++Story Demo control++ Titles runs the step its link names as the second step of List every book, `[Browse Book List › List every book › the Customer opens the book list](…#scenario-list-every-book/step-2)`, and is bound to `book.title`
 *When* the Knowledge Graph reads the bookshop project for UX, Stories and Clean Engineering
 *Then* Titles has a `storySteps` edge to the When step `the Customer opens the book list` of Browse Book List, the step at the place its link names
-  *And* Titles has a `boundField` edge to the property `title` of the class Book
+  *And* Titles has a `bound_property` edge to the property `title` of the class Book
   *And* Titles has no edge for a step no story holds
   *And* Titles has no edge to the Then `every book is listed`, which it names by its words alone, with no key (card ff7965954e8a: no link by matching words)

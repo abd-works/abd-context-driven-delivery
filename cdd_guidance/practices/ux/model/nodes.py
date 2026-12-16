@@ -37,7 +37,7 @@ from .ux_node import UxNode
 
 # The edges a record of the map refers to a screen by without holding it, as the UX reading relates them: a
 # transition's from and to, an interaction's destination, a navigation component's destinations, a tab's chrome.
-SCREEN_REFERENCE_KINDS = ("from", "to", "destination", "destinations", "chromeOf")
+SCREEN_REFERENCE_KINDS = ("from_screen", "to_screen", "destination", "destinations", "chrome_of")
 
 
 @dataclass(frozen=True)
@@ -88,7 +88,7 @@ class Interaction(UxNode):
     only through the pairs its interactions carry out: a step is never linked to a screen or a control on its own."""
 
     _semantic_type_name = "Interaction"
-    graph_facts = ("trigger", "effect", "step_pair", "state", "example_states")
+    graph_facts = ("trigger", "effect", "pair", "state", "example_states")
     editable_fields = {"trigger": str, "effect": str, "state": dict, "example_states": dict}
     movable_under = ("Control", "StoryDemoControl", "Screen")
     ordered_under = ("Screen", "Control")
@@ -99,7 +99,7 @@ class Interaction(UxNode):
         "link": "The destination is the one screen of the map it goes to, so relink it to another; linking a second is refused.",
         "remove": "Its links to its When→Then pair go with it.",
     }
-    fact_tools = {"step_pair": "control.set_interaction_pair", "whenStep": "control.set_interaction_pair", "thenSteps": "control.set_interaction_pair"}
+    fact_tools = {"pair": "control.set_interaction_pair", "when": "control.set_interaction_pair", "thens": "control.set_interaction_pair"}
     facts_not_edited = {"step_pair_broken": "a read works it out from the pair and the story's steps"}
     # The trigger of an interaction a bound list's items each set off, the When an item runs with its words filled in.
     EACH_ITEM = "each item"
@@ -110,7 +110,7 @@ class Interaction(UxNode):
         self.effect = ""
         self.destination: Optional["Screen"] = None
         # The When and the Thens that answer it, linked together; none while it carries out no pair.
-        self.pair: Optional[StepPair] = None
+        self.step_pair: Optional[StepPair] = None
         # Where the screen is while the pair runs, the settings that place it, such as its page or an open sheet; none
         # while it keeps none, so the screen shows the state it was in before.
         self.state: Optional[dict] = None
@@ -120,24 +120,24 @@ class Interaction(UxNode):
     @property
     def run_steps(self) -> List["StoryStep"]:
         """The pair as the Story Demo runs it: its When, then each Then, each with its kind, words and link."""
-        if self.pair is None:
+        if self.step_pair is None:
             return []
-        return [StoryStep("when", self.pair.when.step_words, self.pair.when.written),
-                *(StoryStep("then", then.step_words, then.written) for then in self.pair.thens)]
+        return [StoryStep("when", self.step_pair.when.step_words, self.step_pair.when.written),
+                *(StoryStep("then", then.step_words, then.written) for then in self.step_pair.thens)]
 
     def pair_with(self, when: Node | str, thens: Iterable[Node | str]) -> None:
         """Carry out the When step and the Then steps that answer it, each the Stories node or the link a format writes
         to it, ``[Story › Scenario › Step](#epic/story/scenario/step-2)``; half a pair is refused (*HalfStepPair*)."""
-        self.pair = StepPair.of(when, thens)
+        self.step_pair = StepPair.of(when, thens)
 
     @property
-    def step_pair(self) -> dict:
+    def pair(self) -> dict:
         """The pair as the formats write it, ``{"when": link, "thens": [link, ...]}``; empty while it carries out none."""
-        return self.pair.as_record() if self.pair is not None else {}
+        return self.step_pair.as_record() if self.step_pair is not None else {}
 
-    @step_pair.setter
-    def step_pair(self, written: Mapping[str, Any]) -> None:
-        self.pair = StepPair.from_record(written) if written else None
+    @pair.setter
+    def pair(self, written: Mapping[str, Any]) -> None:
+        self.step_pair = StepPair.from_record(written) if written else None
 
     @property
     def trigger(self) -> str:
@@ -224,7 +224,7 @@ class InteractionNameShared(ValueError):
     its own When, so the name says nothing about which: the edit names it by its When's path instead."""
 
     def __init__(self, holder: "ServesStories", interaction: str, shared: List[Node]) -> None:
-        whens = ", ".join(when_path_of(each.get_fact("step_pair")) or "no When" for each in shared)
+        whens = ", ".join(when_path_of(each.get_fact("pair")) or "no When" for each in shared)
         super().__init__(f"{holder.name!r} has {len(shared)} interactions called {interaction!r}, set off by the Whens {whens}; "
                          "name the one to edit by its When's path, or a markdown link to its When")
 
@@ -234,7 +234,7 @@ class InteractionNameTaken(ValueError):
     stand for two interactions on the graph and in every format."""
 
     def __init__(self, holder: "ServesStories", name: str, held: Node) -> None:
-        when = when_path_of(held.get_fact("step_pair")) or "no When"
+        when = when_path_of(held.get_fact("pair")) or "no When"
         super().__init__(f"{holder.name!r} already has an interaction called {name!r}, set off by the When {when}; "
                          "name the new one apart from it, such as after its scenario")
 
@@ -416,7 +416,7 @@ class ServesStories(UxNode):
         taken = next((each for each in self._interactions() if Name(name).kebab in (each.local_name, Name(each.name).kebab)), None)
         if taken is not None:
             raise InteractionNameTaken(self, name, taken)
-        fields = {"step_pair": pair.as_record(), **({"state": dict(state)} if state else {})}
+        fields = {"pair": pair.as_record(), **({"state": dict(state)} if state else {})}
         self.child_written(NodeAdd(self, "Interaction", name, fields=fields).named_apart())
         reading.pair_linked(self.interaction_named(Name(name).kebab))
         return self
@@ -428,7 +428,7 @@ class ServesStories(UxNode):
         found = self.interaction_named(interaction)
         pair = StepPair.of(when, thens)
         self._graph_node.practice.reading.pair_checked(f"{self.change_file}, interaction {found.name}", pair)
-        return self.rendered("set_interaction_pair", interaction=self._interaction_key(found), step_pair=pair.as_record(),
+        return self.rendered("set_interaction_pair", interaction=self._interaction_key(found), pair=pair.as_record(),
                              state=dict(state) if state else None)
 
     def interaction_example_states_set(self, interaction: str, example_states: Mapping[str, Any]) -> "ServesStories":
@@ -535,13 +535,13 @@ class ServesStories(UxNode):
         nothing about which; *InteractionNotFound* for none."""
         held = self._interactions()
         when = LinkText(interaction).path
-        found = next((each for each in held if when and when_path_of(each.get_fact("step_pair")) == when), None)
+        found = next((each for each in held if when and when_path_of(each.get_fact("pair")) == when), None)
         if found is not None:
             return found
         named = [each for each in held if interaction in (each.name, each.local_name)]
         if not named:
             raise InteractionNotFound(self, interaction)
-        if len({when_path_of(each.get_fact("step_pair")) for each in named}) > 1:
+        if len({when_path_of(each.get_fact("pair")) for each in named}) > 1:
             raise InteractionNameShared(self, interaction, named)
         return named[0]
 
@@ -554,7 +554,7 @@ class ServesStories(UxNode):
     def _interaction_key(interaction: Node) -> str:
         """What a format finds interaction by in its holder's record: the path of the When that sets it off, else, for
         an interaction that names no When, the last part of its path."""
-        return when_path_of(interaction.get_fact("step_pair")) or interaction.local_name
+        return when_path_of(interaction.get_fact("pair")) or interaction.local_name
 
     @property
     def story_links(self) -> List[StoryLink]:
@@ -597,7 +597,7 @@ class Control(ServesStories):
     ordered_under = ("Region",)
     tool_details = {
         **SHOWN_LINK_DETAILS,
-        "link": f"{SHOWN_LINK_DETAILS['link']} ``boundField`` leads to the property a Story Demo control shows, given as a link to the heading "
+        "link": f"{SHOWN_LINK_DETAILS['link']} ``bound_property`` leads to the property a Story Demo control shows, given as a link to the heading "
                 "of the property's class whose term is the property's name, ``[quantity](../.context/domain-model.md#cartline-value-object)``, and "
                 "written as its bound_property; relink it to show another.",
         "edit_field": "Only a Story Demo control holds set_input, the scenario input its value fills, item_value, the field of an item that is "
@@ -830,13 +830,15 @@ class Screen(ServesStories):
     ordered_under = ("UxMap",)
     tool_details = {
         **SHOWN_LINK_DETAILS,
-        "link": f"{SHOWN_LINK_DETAILS['link']} ``chromeOf`` leads to the one screen of the map whose chrome it shares, such as the screen a tab "
-                "belongs to, so relink it to another; linking a second is refused. ``domainTerms`` leads to a class of the domain model, given "
+        "link": f"{SHOWN_LINK_DETAILS['link']} ``chrome_of`` leads to the one screen of the map whose chrome it shares, such as the screen a tab "
+                "belongs to, so relink it to another; linking a second is refused. ``domain_terms`` leads to a class of the domain model, given "
                 "as a link to its heading, ``[Book](../.context/domain-model.md#book-entity)``, and written among its domain_terms.",
         "edit_field": "The state is where the screen opens for its story before any interaction's pair runs, such as {\"page\": \"plans\"}.",
         "remove": "Refused while a transition, an interaction, a navigation component or a tab refers to it.",
     }
     facts_not_edited = {"belongsTo": "a screen belongs to the one map its file holds"}
+    # The steps an older map lists the screen serving on their own are only taken out, never written again.
+    fact_tools = {"step_keys": "screen.remove_steps_served_alone", "step_states": "screen.remove_steps_served_alone"}
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a screen: its description too is written by rendering its record through each
@@ -1060,21 +1062,18 @@ class UxComponent(UxNode):
 
 @agent_toolset
 class Transition(UxComponent):
-    """A way from one screen of the map to another: the screen it leaves (``from``), the screen it goes to (``to``),
+    """A way from one screen of the map to another: the screen it leaves (``from_screen``), the screen it goes to (``to_screen``),
     what sets it off (*trigger*) and the kind of navigation it is (*nav_type*)."""
 
     _semantic_type_name = "Transition"
     graph_facts = ("trigger", "nav_type")
     editable_fields = {"trigger": str, "nav_type": str}
-    # The screens it joins are links, not fields: a field edit of one is refused naming the tools that set it.
-    _SCREEN_TOOLS = "transition.link or transition.relink"
     ordered_under = ("UxMap",)
-    fact_tools = {"from_screen": _SCREEN_TOOLS, "to_screen": _SCREEN_TOOLS}
     tool_details = {
         "edit_field": "nav_type is the kind of navigation it is: action, tab, or another kind a sketch names, such as top nav. The "
-                      "screens it leaves from and goes to are no fields: transition.link sets each, with relation from or to, and "
+                      "screens it leaves from and goes to are no fields: transition.link sets each, with relation from_screen or to_screen, and "
                       "transition.relink puts another screen in the place of the one it has.",
-        "link": "``from`` leads to the one screen it leaves and ``to`` to the one screen it goes to, so relink it to "
+        "link": "``from_screen`` leads to the one screen it leaves and ``to_screen`` to the one screen it goes to, so relink it to "
                 "another; linking a second is refused.",
         "remove": "Its links to the screens it joins go with it.",
     }

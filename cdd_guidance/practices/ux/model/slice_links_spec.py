@@ -73,7 +73,7 @@ def _slice(story_id: str, when_ids: list[str], then_ids: list[str]) -> dict:
              {"parent": _SCREEN_ID, "child": story_id, "kind": "shows", "order": 0, "display": "relationship"},
              {"parent": _SCREEN_ID, "child": _INTERACTION_ID, "kind": "interactions", "order": 1, "display": "relationship"}]
     edges += [{"parent": _INTERACTION_ID, "child": step, "kind": kind, "order": 1, "display": "relationship"}
-              for kind, steps in (("whenStep", when_ids), ("thenSteps", then_ids)) for step in steps]
+              for kind, steps in (("when", when_ids), ("thens", then_ids)) for step in steps]
     nodes = [{"node_id": _MAP_ID, "name": "Shelf", "type": "UxMap", "practice": "ux", "stage": "", "facts": {}},
              {"node_id": _SCREEN_ID, "name": "book-shelf", "type": "Screen", "practice": "ux", "stage": "",
               "facts": {"slug": "book-shelf", "state": {"page": "shelf"}}},
@@ -83,7 +83,7 @@ def _slice(story_id: str, when_ids: list[str], then_ids: list[str]) -> dict:
 
 
 def _paired_steps(written: dict) -> list[str]:
-    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] in ("whenStep", "thenSteps")]
+    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] in ("when", "thens")]
 
 
 def _story_links(written: dict) -> list[str]:
@@ -122,7 +122,7 @@ def _bound_slice(property_id: str) -> dict:
     edges = [{"parent": _MAP_ID, "child": _SCREEN_ID, "kind": "screens", "order": 0, "display": "relationship"},
              {"parent": _SCREEN_ID, "child": _REGION_ID, "kind": "regions", "order": 0, "display": "direct"},
              {"parent": _REGION_ID, "child": _CONTROL_ID, "kind": "controls", "order": 0, "display": "direct"},
-             {"parent": _CONTROL_ID, "child": property_id, "kind": "boundField", "order": 7, "display": "relationship"}]
+             {"parent": _CONTROL_ID, "child": property_id, "kind": "bound_property", "order": 7, "display": "relationship"}]
     nodes = [{"node_id": _MAP_ID, "name": "Shelf", "type": "UxMap", "practice": "ux", "stage": "", "facts": {}},
              {"node_id": _SCREEN_ID, "name": "book-shelf", "type": "Screen", "practice": "ux", "stage": "", "facts": {"slug": "book-shelf"}},
              {"node_id": _REGION_ID, "name": "Books", "type": "Region", "practice": "ux", "stage": "", "facts": {"area": "body"}},
@@ -146,7 +146,7 @@ def _title_of(graph) -> str:
 
 
 def _bound_ids(written: dict) -> list[str]:
-    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] == "boundField"]
+    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] == "bound_property"]
 
 
 with description("a UX map kept as the graph's slice") as self:
@@ -187,7 +187,7 @@ with description("a UX map kept as the graph's slice") as self:
             expect(self.links.dropped).to(equal([self.gone]))
 
         with it("should link the interaction to each step of its pair, the node this graph names from the project's root"):
-            expect((_children(self.graph, "whenStep", _INTERACTION_ID), _children(self.graph, "thenSteps", _INTERACTION_ID))).to(
+            expect((_children(self.graph, "when", _INTERACTION_ID), _children(self.graph, "thens", _INTERACTION_ID))).to(
                 equal(([self.when], [self.then])))
 
         with it("should link the screen to the story the map shows, the node this graph names from the project's root"):
@@ -227,7 +227,7 @@ with description("a UX map kept as the graph's slice") as self:
                 expect(self.title).not_to(equal(self.other))
 
             with it("should link the control to the property once, under the id this graph gives it"):
-                expect(_children(self.graph, "boundField", _CONTROL_ID)).to(equal([self.title]))
+                expect(_children(self.graph, "bound_property", _CONTROL_ID)).to(equal([self.title]))
 
             with it("should settle nothing, since the link is in the form the slice keeps"):
                 expect((self.links.relinked, self.links.stale)).to(equal(([], [])))
@@ -266,7 +266,7 @@ with description("a UX map kept as the graph's slice") as self:
                     self.written = UxGraphSlice(self.graph).of_file(_UX_FILE)
 
                 with it("should link the screen and its interaction to the nodes this graph holds"):
-                    expect((_children(self.graph, "shows"), _children(self.graph, "whenStep", _INTERACTION_ID), _children(self.graph, "thenSteps", _INTERACTION_ID))).to(
+                    expect((_children(self.graph, "shows"), _children(self.graph, "when", _INTERACTION_ID), _children(self.graph, "thens", _INTERACTION_ID))).to(
                         equal(([self.story], [self.when], [self.then])))
 
                 with it("should settle nothing, since each link is in the form the slice keeps"):

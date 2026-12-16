@@ -281,7 +281,7 @@ class UxMap(UxNode, FormatAdapter):
         copy = self.interaction_type(interaction.name, interaction.sequential_order)
         copy.trigger, copy.effect = interaction.trigger, interaction.effect
         copy.destination = screens.get(id(interaction.destination)) if interaction.destination is not None else None
-        copy.pair = interaction.pair
+        copy.step_pair = interaction.step_pair
         copy.state = dict(interaction.state) if interaction.state is not None else None
         copy.example_states = {row: dict(kept) for row, kept in interaction.example_states.items()}
         return copy

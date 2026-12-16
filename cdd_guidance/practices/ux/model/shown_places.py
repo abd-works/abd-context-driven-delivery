@@ -1,7 +1,7 @@
 """ShownPlaces. Where on the UX map each story, scenario, step and example is shown, and what each screen shows, read
 through the edges the graph already records between Stories and UX: a screen or a control ``shows`` and
 ``shows_scenarios`` what it serves and each of those records ``shownOn`` it back; an interaction carries out one
-When→Then pair, its ``whenStep`` and ``thenSteps``, and each of those steps records ``pairedOn`` it back.
+When→Then pair, its ``when`` and ``thens``, and each of those steps records ``pairedOn`` it back.
 
 A step shows on the screen of each interaction whose pair holds it (the interaction's control's screen, or the screen
 the interaction belongs to), else where its scenario shows, else where its story shows; an example shows where its
@@ -22,7 +22,7 @@ SHOWN_ON = "shownOn"
 PAIRED_ON = "pairedOn"
 """The edge a step records to each interaction whose When→Then pair holds it."""
 _SHOWN_EDGES = ("shows", "shows_scenarios")
-_PAIR_EDGES = ("whenStep", "thenSteps")
+_PAIR_EDGES = ("when", "thens")
 STATE_FACT = "state"
 """The fact a screen keeps of where it opens, and an interaction of where its screen is while its pair runs."""
 EXAMPLE_STATES_FACT = "example_states"

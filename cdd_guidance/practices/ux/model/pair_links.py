@@ -1,5 +1,5 @@
 """PairLinks. The links of an interaction to the steps of the When→Then pair it carries out, as every format writes them
-in the pair (``{"when": link, "thens": [link, ...]}``): its When (``whenStep``) and its Thens (``thenSteps``), as the UX
+in the pair (``{"when": link, "thens": [link, ...]}``): its When (``when``) and its Thens (``thens``), as the UX
 schema's ``written:`` block of an interaction names them. The interaction's screen or control sets the pair whole
 (``ServesStories.interaction_pair_set``); the base node's link edits take a link out of it, as a removal of a step takes out every edge to the step (*LinksToRemoved*), so the pair
 needs nothing of its own to stay right."""
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from harness.graph.moved_in_graph import MovedInGraph
     from harness.graph.persistent_node import PersistentNode
 
-_PAIR = "step_pair"
+_PAIR = "pair"
 
 
 class PairLinks(WrittenLinks):

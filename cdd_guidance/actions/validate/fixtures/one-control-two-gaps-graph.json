@@ -29,7 +29,7 @@
           "location": "ux/ux.json",
           "line": 92,
           "end_line": 92,
-          "message": "StoryDemoControl 'Products' has no boundField relationship to Property, which the ux practice schema requires.",
+          "message": "StoryDemoControl 'Products' has no bound_property relationship to Property, which the ux practice schema requires.",
           "severity": "error",
           "source": []
         },

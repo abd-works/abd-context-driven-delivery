@@ -3,7 +3,7 @@ the UX practice alone, with the map's nodes and the edges that leave them.
 
 A screen, region, control and interaction is a node with its facts; the edges that hold them (``screens``, ``regions``,
 ``controls``, ``interactions``) and the ones that point out of the map are edges, as the graph keeps them. ``shows``
-and ``shows_scenarios``, and an interaction's ``whenStep`` and ``thenSteps``, its When→Then pair, point at the Stories
+and ``shows_scenarios``, and an interaction's ``when`` and ``thens``, its When→Then pair, point at the Stories
 nodes by node id, never by their text, each id naming its node's file from the folder the project's config names for
 that practice (*LinkForm*), whichever folder this graph reads it from; where the screen is while the pair runs is the
 interaction's own ``state`` fact.
@@ -11,7 +11,7 @@ A node keeps no place: the file it is read from is its place, and each node sits
 id.
 
 Reading a slice restores those nodes and edges onto the graph, after the practices its edges point into, and records
-each edge back the way the UX reading links it (``shownOn``, ``domainTerms``, ``pairedOn``), so the graph
+each edge back the way the UX reading links it (``shownOn``, ``domain_terms``, ``pairedOn``), so the graph
 holds what it holds when the map is read from any other format. Each edge to a step is written with where its step is (its
 path, its scenario's and its place there), so an edge whose step was reworded since is matched again and re-linked
 on the next read; an edge nothing matches is kept under its old id, stale, and one to a step of a deleted story is
@@ -45,11 +45,11 @@ PRACTICES = "practices"
 # The edges that hold a map's parts, whose order is the order a person sees them in.
 _PARTS_IN_ORDER = frozenset({"screens", "regions", "controls", "interactions"})
 # The facts a node keeps of the stories, scenarios and steps it shows by their text, which the slice keeps as edges.
-_NAMED_BY_TEXT = ("shows", "shows_scenarios", "step_pair")
+_NAMED_BY_TEXT = ("shows", "shows_scenarios", "pair")
 # The place a saved node keeps, which a slice leaves out: its file is the slice itself.
 _PLACE = ("file", "line", "end_line")
 # The edge each edge out of the map is recorded back with on the node it points at.
-_BACK = {"shows": "shownOn", "shows_scenarios": "shownOn", "domainTerms": "domainTerms",
+_BACK = {"shows": "shownOn", "shows_scenarios": "shownOn", "domain_terms": "domain_terms",
          WHEN_STEP: PAIRED_ON, THEN_STEPS: PAIRED_ON}
 # The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
 _CANVAS_FACTS = ("theme", "theme_tokens", "prototype_screen", "production_views")
@@ -278,7 +278,7 @@ class UxGraphSlice:
 
     def _written_links_given(self, saved: SavedPractice) -> None:
         """Give each node of the slice the stories and scenarios it shows and the pair it carries out as the formats
-        write them (``shows``, ``shows_scenarios``, ``step_pair``), from the edges just recorded, beside each link it
+        write them (``shows``, ``shows_scenarios``, ``pair``), from the edges just recorded, beside each link it
         keeps that names no path: so an edit that reads them, such as a shown story pointed at another, finds on a node
         of a slice what it finds on a node of the nested map, and a link the read relinks from them is the edge it has."""
         for kept in saved.nodes:
@@ -294,12 +294,12 @@ class UxGraphSlice:
             self._pair_written(node)
 
     def _pair_written(self, node: "Node") -> None:
-        """Give node, an interaction, the pair its step edges lead to as the formats write it (``step_pair``), when it
+        """Give node, an interaction, the pair its step edges lead to as the formats write it (``pair``), when it
         has a When and a Then."""
         when = [edge.child for edge in self.graph.edges.from_parent(WHEN_STEP, node)]
         thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, node)]
         if when and thens:
-            node.set_fact("step_pair", StepPair.of(when[0], in_written_order(self.graph, thens)).as_record())
+            node.set_fact("pair", StepPair.of(when[0], in_written_order(self.graph, thens)).as_record())
 
     def _check_pairs(self, file: str, saved: SavedPractice, links: SliceLinks) -> None:
         """Keep on each interaction of the slice in file whose pair a story change broke why, and link none of its steps:
@@ -406,13 +406,13 @@ class FollowedMap:
         for order, transition_node in enumerate(self._children("transitions", node)):
             transition = self._made(ux_map.transition_type, transition_node, order)
             transition.trigger, transition.nav_type = transition_node.get_fact("trigger") or "", transition_node.get_fact("nav_type") or "action"
-            ux_map.transitions.append(transition.joining(self._screen_at("from", transition_node), self._screen_at("to", transition_node)))
-        for order, content_node in enumerate(self._children("contentTypes", node)):
+            ux_map.transitions.append(transition.joining(self._screen_at("from_screen", transition_node), self._screen_at("to_screen", transition_node)))
+        for order, content_node in enumerate(self._children("content_types", node)):
             content_type = self._made(ux_map.content_type_type, content_node, order)
             content_type.hierarchy = content_node.get_fact("hierarchy") or ""
             content_type.key_actions = list(content_node.get_fact("key_actions") or [])
             ux_map.content_types.append(content_type)
-        for order, nav_node in enumerate(self._children("navComponents", node)):
+        for order, nav_node in enumerate(self._children("nav_components", node)):
             nav = self._made(ux_map.nav_component_type, nav_node, order)
             nav.ux_type = nav_node.get_fact("ux_type") or ""
             nav.destinations = [self.screens[edge.child.node_id] for edge in self.graph.edges.from_parent("destinations", nav_node)
@@ -426,7 +426,7 @@ class FollowedMap:
         screen.state = dict(node.get_fact("state") or {})
         for name in ("domain_terms", "domain_concepts", "inactive_tabs"):
             setattr(screen, name, list(node.get_fact(name) or []))
-        screen.chrome_of = self._screen_at("chromeOf", node)
+        screen.chrome_of = self._screen_at("chrome_of", node)
         self._show(screen, node)
         for order, region_node in enumerate(self._children("regions", node)):
             region = self._made(ux_map.region_type, region_node, order)

@@ -227,7 +227,7 @@ def stale_step_link_slices() -> tuple[str, str]:
     fixture = RuleFixture(Ux, CanvasExample({UX_MAP: paired_ux_map_json({"Add the first line": {"lines": 1}})}).files, beside=(Stories,))
     held = UxGraphSlice(fixture.practice.reading.graph).of_file(UX_MAP)
     stale = json.loads(json.dumps(held))
-    when = next(edge for edge in stale["practices"]["ux"]["edges"] if edge["kind"] == "whenStep")
+    when = next(edge for edge in stale["practices"]["ux"]["edges"] if edge["kind"] == "when")
     when["child"] = f"{when['child'].rsplit(':', 1)[0]}:0"
     when.pop("facts", None)
     return json.dumps(stale, indent=2), json.dumps(held, indent=2)

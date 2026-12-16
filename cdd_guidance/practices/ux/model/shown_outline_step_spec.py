@@ -80,7 +80,7 @@ with description("an outline's step whose whole text is an example column, shown
         # The explorer tree hangs the step under the group of Thens the interaction carries out, as a rebuild of the
         # Stories tree that left the chained step unplaced, then of the UX tree, does on pml-web's graph.
         interaction = next(iter(self.graph.practices.named("ux").reading.in_graph.nodes("Interaction")))
-        shown = next(child for child in interaction.children if child.is_group and child.name == "thenSteps")
+        shown = next(child for child in interaction.children if child.is_group and child.name == "thens")
         self.step.tree.leave()
         self.step.tree.populate(shown)
         self.copy = ClaudeDesignUxMap.create().copy_of(UxGraphSlice(self.graph).ux_map_of("ux/ux.json"))
@@ -95,7 +95,7 @@ with description("an outline's step whose whole text is an example column, shown
         expect(self.step.path).to(end_with("see-the-plan-catalog/step-3/step-2"))
 
     with it("should write the step's link as its scenario's path and its place there, among its pair's Thens"):
-        expect(self.copy.screens[0].interactions[0].step_pair).to(equal({"when": _WHEN, "thens": _THENS}))
+        expect(self.copy.screens[0].interactions[0].pair).to(equal({"when": _WHEN, "thens": _THENS}))
 
     with it("should name no link it could not write"):
         expect(self.copy.unwritten_links).to(be_empty)
@@ -123,6 +123,6 @@ with description("a screen of a map followed from the graph, whose interaction c
         self.copy = ClaudeDesignUxMap.create().copy_of(ux_map)
 
     with it("should copy the screen's interaction with the links to its steps' paths"):
-        expect(self.copy.screens[0].interactions[0].step_pair).to(equal({
+        expect(self.copy.screens[0].interactions[0].pair).to(equal({
             "when": "[Display Plans › See the plan catalog › the User opens My Paradise](#choose-lines/display-plans/see-the-plan-catalog/step-1)",
             "thens": ["[Display Plans › See the plan catalog › the plans are listed](#choose-lines/display-plans/see-the-plan-catalog/step-2)"]}))

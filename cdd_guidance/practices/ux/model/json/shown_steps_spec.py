@@ -71,7 +71,7 @@ class _Shop:
     def _kept_as_slice(self) -> None:
         held = UxGraphSlice(self.graph).of_file("ux/ux.json")
         edges = held["practices"]["ux"]["edges"]
-        pair = {edge["facts"]["step_path"][0]: edge["child"] for edge in edges if edge["kind"] in ("whenStep", "thenSteps")}
+        pair = {edge["facts"]["step_path"][0]: edge["child"] for edge in edges if edge["kind"] in ("when", "thens")}
         edges += [{"parent": "ux:Screen:ux/ux.json:pay-and-subscribe", "child": pair[path], "kind": "showsSteps", "order": 7,
                    "display": "relationship", "facts": {"state": [state]}}
                   for path, state in ((f"{_DONE}/step-2", '{"start": "payment"}'), (f"{_DONE}/step-3/step-1", '{"start": "done"}'))]
@@ -147,7 +147,7 @@ with description("a screen of a UX map kept as the knowledge graph's slice, show
             expect(self.shop.edge_at(f"{_DONE}/step-3")).to(equal({
                 "parent": "ux:Screen:ux/ux.json:pay-and-subscribe",
                 "child": next(edge["child"] for edge in json.loads(self.shop.text)["practices"]["ux"]["edges"]
-                              if edge["kind"] == "thenSteps" and edge["facts"]["step_path"] == [f"{_DONE}/step-3"]),
+                              if edge["kind"] == "thens" and edge["facts"]["step_path"] == [f"{_DONE}/step-3"]),
                 "kind": "showsSteps", "order": 7, "display": "relationship", "facts": {"step_path": [f"{_DONE}/step-3"]}}))
 
         with it("should change no other line of the file"):

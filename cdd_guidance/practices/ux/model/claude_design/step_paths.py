@@ -36,12 +36,12 @@ class StepPaths(ScriptLine):
         """The paths ux_map's screens and controls link, read from each interaction's When and each scenario served."""
         holders: List[ServesStories] = [holder for screen in ux_map.screens
                                         for holder in (screen, *(control for region in screen.regions for control in region.controls))]
-        interactions = [interaction for holder in holders for interaction in holder.interactions if interaction.pair is not None]
+        interactions = [interaction for holder in holders for interaction in holder.interactions if interaction.step_pair is not None]
         steps: Dict[str, str] = {}
         for interaction in interactions:
             for act in _acts_of(interaction):
-                steps.setdefault(act, interaction.pair.when.path)
-        linked = [link.path for interaction in interactions for link in interaction.pair.links]
+                steps.setdefault(act, interaction.step_pair.when.path)
+        linked = [link.path for interaction in interactions for link in interaction.step_pair.links]
         served = [StoryLink.from_shown("Scenario", key).path for holder in holders for key in holder.shows_scenarios]
         return cls(steps, [_STEP_PLACE.sub("", path) for path in [*linked, *served] if path])
 

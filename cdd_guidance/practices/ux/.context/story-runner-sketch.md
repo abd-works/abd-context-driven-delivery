@@ -23,7 +23,7 @@ flow:
 
 // Reading order = user journey: land on surface → Play next through story → Interactive When
 // Lens order under each theme: ce → bdd → ux
-// Locks: Play = dual runner + expose paint; Interactive = whenStep.fn via story_steps (not helper.given*);
+// Locks: Play = dual runner + expose paint; Interactive = when.fn via story_steps (not helper.given*);
 //   story owns domain; Stories mode as is (create{Story}Story(mode))
 // Modules: PlayDualRunner + StoryDemo* ⊂ UX story-demo/ (runner in play-dual-runner/)
 //   (plain Screen / Control stay product UX — a Control may carry bound_field; only StoryDemoControl has story_steps)
@@ -119,12 +119,12 @@ a story demo page
 ---
 ## ux:
 product — create character          (left pane)
-  └─ [action] Create Character ────→ Interactive: whenStep.fn → bind
+  └─ [action] Create Character ────→ Interactive: when.fn → bind
                                      Play: «emph» only (not invoked)
 
 product — update ability rank       (left pane)
   ├─ [action] select Ability row ──→ selection only
-  └─ [action] Update Rank ─────────→ Interactive: whenStep.fn → bind
+  └─ [action] Update Rank ─────────→ Interactive: when.fn → bind
                                      Play: «emph» only (not invoked)
 
 Nav tags: [Quick Action] · [secondary nav] · [action] · [system]
@@ -350,8 +350,8 @@ StoryDemoControl : Control
        Interaction
          trigger                      // click | hover | drag | change | …
          effect
-         -> whenStep = scenario.stepMatching(story_steps, kind="when")
-         -> whenStep.fn()             // same fn Play would run
+         -> when = scenario.stepMatching(story_steps, kind="when")
+         -> when.fn()             // same fn Play would run
          -> PaintReflect.apply(scenario.expose())
          -> StoryDemoFrame.bind(snapshot)
          // helper.given* stays inside When fn (Stories) — control never calls it
@@ -359,8 +359,8 @@ StoryDemoControl : Control
   ----
  StoryDemoPage
   onControlTrigger                    // product StoryDemoControl.Interaction
-    -> whenStep = scenario.stepMatching(control.story_steps, kind="when")
-    -> whenStep.fn()
+    -> when = scenario.stepMatching(control.story_steps, kind="when")
+    -> when.fn()
     -> PaintReflect.apply(scenario.expose())
     -> StoryDemoFrame.bind(snapshot)
     // invariant: run bound When via story_steps — no ThenFeedback; no playNext
@@ -381,7 +381,7 @@ a story demo page in interactive mode
 ## ux:
 story demo shell — Interactive
   ├─ [secondary nav] (same product panes as Play)
-  ├─ [action] Create Character / Update Rank ──→ whenStep.fn via story_steps → bind
+  ├─ [action] Create Character / Update Rank ──→ when.fn via story_steps → bind
   └─ [Quick Action] (optional) back to Play ───→ story demo shell — Play
 
 [ story demo shell — Interactive ]                split-screen
@@ -409,7 +409,7 @@ story demo shell — Interactive
 | | `create{Story}Story(mode)` + collect | StoryDemoControl Interaction (Interactive) |
 |---|---|---|
 | When | Declaring the story (list steps) | User triggers product control |
-| What | Runner fills `steps[]` + expose | `whenStep.fn()` from `story_steps`, then bind |
+| What | Runner fills `steps[]` + expose | `when.fn()` from `story_steps`, then bind |
 | Who | PlayDualRunner (UX story-demo) | StoryDemoControl → scenario When (same fn as Play) |
 
 Play next (explorer) always advances `steps[index]` — not “the bound control.”

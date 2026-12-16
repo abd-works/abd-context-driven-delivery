@@ -169,9 +169,9 @@ CALLS = (
     ("transition.rename", {**at(REFRESH), "name": "Reload List"}),
     ("transition.edit_field", {**at(REFRESH), "field": "trigger", "text": "reload"}),
     ("transition.edit_field", {**at(REFRESH), "field": "nav_type", "text": "tab"}),
-    ("transition.link", {**at(REFRESH), "relation": "to", "target": DETAILS}),
-    ("transition.unlink", {**at(REFRESH), "relation": "to", "target": LIST}),
-    ("transition.relink", {**at(REFRESH), "relation": "from", "old": LIST, "new": DETAILS}),
+    ("transition.link", {**at(REFRESH), "relation": "to_screen", "target": DETAILS}),
+    ("transition.unlink", {**at(REFRESH), "relation": "to_screen", "target": LIST}),
+    ("transition.relink", {**at(REFRESH), "relation": "from_screen", "old": LIST, "new": DETAILS}),
     ("transition.move_before", {**at(SORTING), "other": at(REFRESH)}),
     ("transition.remove", at(SORTING)),
     ("ux-map.new_content_type", {**at("shop"), "name": "Author", "hierarchy": "Book > Author"}),
@@ -222,7 +222,7 @@ class StaleSlice:
         self.old_when = next(node for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == f"when {REWORDED[0]}").node_id
         written = UxGraphSlice(graph).of_file(MAP_FILE)
         for edge in written["practices"]["ux"]["edges"]:
-            if edge["kind"] == "whenStep" and edge["child"] == self.old_when:
+            if edge["kind"] == "when" and edge["child"] == self.old_when:
                 edge.pop("facts", None)
         self.ux_map = json.dumps(written, indent=2) + "\n"
         story_file = "story_tests/sell-books/browse-books/browse_books_story.test.md"

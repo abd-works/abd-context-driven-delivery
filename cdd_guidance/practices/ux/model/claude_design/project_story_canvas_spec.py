@@ -843,7 +843,7 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
 
     with it("should carry each interaction's state on its node, and its pair as edges to the steps' nodes"):
         states = [node for node in self.carried["practices"]["ux"]["nodes"] if node["type"] == "Interaction" and "state" in node.get("facts", {})]
-        whens = [edge for edge in self.carried["practices"]["ux"]["edges"] if edge["kind"] == "whenStep"]
+        whens = [edge for edge in self.carried["practices"]["ux"]["edges"] if edge["kind"] == "when"]
         step_ids = {node["node_id"] for node in self.carried["practices"]["stories"]["nodes"]}
         expect((len(states), len(whens), all(edge["child"] in step_ids for edge in whens))).to(equal((3, 3, True)))
 
@@ -868,7 +868,7 @@ with description("a project's story canvas whose ux.json pairs steps reworded si
         nested = graph_of(self.root)
         sliced = UxGraphSlice(nested).of_file("ux/ux.json")
         edges = sliced["practices"]["ux"]["edges"]
-        self.old = next(edge["child"] for edge in edges if edge["kind"] == "whenStep" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
+        self.old = next(edge["child"] for edge in edges if edge["kind"] == "when" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
         write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
         write(self.root, scenarios, PLACED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
         graph = graph_of(self.root)
@@ -881,7 +881,7 @@ with description("a project's story canvas whose ux.json pairs steps reworded si
         shutil.rmtree(self.root, ignore_errors=True)
 
     with it("should write ux.json back with the reworded step's link under its new id, matched by its path"):
-        children = [edge["child"] for edge in self.written["practices"]["ux"]["edges"] if edge["kind"] == "whenStep"]
+        children = [edge["child"] for edge in self.written["practices"]["ux"]["edges"] if edge["kind"] == "when"]
         expect((self.new in children, self.old in children)).to(equal((True, False)))
 
     with it("should carry in its result the warning that it re-linked the step, from its old id to its new one"):
@@ -917,8 +917,8 @@ with description("a project's story screen whose ux.json links its steps by ids 
         write(self.root, "ux/ux.json", json.dumps(stateless, indent=2))
         sliced = UxGraphSlice(graph_of(self.root)).of_file("ux/ux.json")
         edges = sliced["practices"]["ux"]["edges"]
-        sliced["practices"]["ux"]["edges"] = [_marked_link(edge) if edge["kind"] in ("whenStep", "thenSteps") else edge for edge in edges]
-        self.stale = sum(1 for edge in edges if edge["kind"] in ("whenStep", "thenSteps"))
+        sliced["practices"]["ux"]["edges"] = [_marked_link(edge) if edge["kind"] in ("when", "thens") else edge for edge in edges]
+        self.stale = sum(1 for edge in edges if edge["kind"] in ("when", "thens"))
         write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
         self.screens = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).story_screens(order_screen())
 

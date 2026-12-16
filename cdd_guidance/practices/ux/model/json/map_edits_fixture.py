@@ -22,10 +22,11 @@ MODEL_FILE = ".context/domain-model.md"
 BOOK_TERM = "[Book](../.context/domain-model.md#book-aggregate-root-entity)"
 SHELF_TERM = "[Shelf](../.context/domain-model.md#shelf-entity)"
 BOOK_TITLE = "[title](../.context/domain-model.md#book-aggregate-root-entity)"
+BOOK_PRICE = "[price](../.context/domain-model.md#book-aggregate-root-entity)"
 PAGE_FILE, BOARD_FILE, CONTEXT_FILE = "ux/shop.html", "ux/ux.whiteboard", "ux/.context/ux-context.md"
 DOMAIN_MODEL = (
-    "# Bookshop\n\n## Book Aggregate\n\n### Book <<Aggregate Root, Entity>>\n\n```class Book\n+title: String\n+price: Money\n```\n\n"
-    "### Shelf <<Entity>>\n\n```class Shelf\n+label: String\n```\n"
+    "# Domain Model\n\n## Bookshop | custom\n\n### Book\n\n#### Book <<Aggregate Root>> <<Entity>>\n\n------\n"
+    "+ title: String\n+ price: Money\n\n#### Shelf <<Entity>>\n\n------\n+ label: String\n"
 )
 PICKS_DUNE, OPENS_LIST = "the Customer picks Dune", "the Customer opens the list"
 
@@ -93,12 +94,12 @@ EDITS = (
     _field("ux-map", "shop", "object_references", ["domain/book.js"]),
     _field("screen", LIST, "inactive_tabs", ["Basket", "Orders"], "Book List"),
     _field("screen", LIST, "domain_concepts", ["Catalogue"], "Book List"),
-    _field("screen", LIST, "domain_terms", [SHELF_TERM], "Book List"),
-    MapEdit("screen.unlink", DETAILS, {"relation": "chromeOf", "target": LIST}, ("Book Details",), "chrome_of", None),
-    MapEdit("screen.link", BASKET, {"relation": "chromeOf", "target": LIST}, ("Basket",), "chrome_of", _screen_at("book-list")),
-    MapEdit("screen.relink", BASKET, {"relation": "chromeOf", "old": LIST, "new": DETAILS}, ("Basket",), "chrome_of", _screen_at("book-details")),
+    MapEdit("screen.relink", LIST, {"relation": "domain_terms", "old": BOOK_TERM, "new": SHELF_TERM}, ("Book List",), "domain_terms", [SHELF_TERM]),
+    MapEdit("screen.unlink", DETAILS, {"relation": "chrome_of", "target": LIST}, ("Book Details",), "chrome_of", None),
+    MapEdit("screen.link", BASKET, {"relation": "chrome_of", "target": LIST}, ("Basket",), "chrome_of", _screen_at("book-list")),
+    MapEdit("screen.relink", BASKET, {"relation": "chrome_of", "old": LIST, "new": DETAILS}, ("Basket",), "chrome_of", _screen_at("book-details")),
     _field("control", OPEN, "states", ["primary"], "Book List", "Books", "Open"),
-    _field("control", TITLES, "bound_property", BOOK_TITLE.replace("title", "price"), "Book List", "Books", "Titles"),
+    MapEdit("control.relink", TITLES, {"relation": "bound_property", "old": BOOK_TITLE, "new": BOOK_PRICE}, ("Book List", "Books", "Titles"), "bound_property", BOOK_PRICE),
     _field("control", TITLES, "set_input", "picked", "Book List", "Books", "Titles"),
     _field("control", TITLES, "item_value", "isbn", "Book List", "Books", "Titles"),
     _field("control", TITLES, "item_label", "{title}", "Book List", "Books", "Titles"),
@@ -121,7 +122,7 @@ EDITS = (
 
 REFUSED = (
     MapEdit("control.edit_field", SORT, {"field": "set_input", "text": "book"}, (), "", "FieldNotEditable"),
-    MapEdit("screen.link", BASKET, {"relation": "chromeOf", "target": f"{LIST}/books"}, (), "", "LinkNotWritable"),
+    MapEdit("screen.link", BASKET, {"relation": "chrome_of", "target": f"{LIST}/books"}, (), "", "LinkNotWritable"),
     MapEdit("interaction.link", PICKED, {"relation": "destination", "target": "shop/no-such-screen"}, (), "", "LinkNotWritable"),
     MapEdit("interaction.move_under", PICKED, {"parent": f"{LIST}/filters"}, (), "", "NodeNotMovable"),
 )
@@ -224,7 +225,7 @@ def said_of(graph: Graph, file: str) -> dict[str, Any]:
         said[_named(node)] = {"line": node.source.start_line, "edges": {kind: children if kind in _IN_ORDER else sorted(children) for kind, children in edges.items()}}
     for practice in ("stories", "ddd"):
         for edge in graph.practices.named(practice).reading.in_graph.edge_index.of():
-            if edge.kind in ("shownOn", "pairedOn", "domainTerms") and edge.child.practice is not edge.parent.practice:
+            if edge.kind in ("shownOn", "pairedOn", "domain_terms") and edge.child.practice is not edge.parent.practice:
                 said.setdefault(_named(edge.parent), set()).add((edge.kind, _named(edge.child)))
     return said
 
@@ -233,4 +234,4 @@ def _named(node: Any) -> str:
     return f"{node.type} {node.path}"
 
 
-_IN_ORDER = ("screens", "regions", "controls", "interactions", "transitions", "contentTypes", "navComponents", "destinations")
+_IN_ORDER = ("screens", "regions", "controls", "interactions", "transitions", "content_types", "nav_components", "destinations")

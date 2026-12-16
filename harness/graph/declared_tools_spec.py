@@ -146,10 +146,10 @@ with description("the kinds of UX, whose links the UX schema declares"):
 
     with it("should read each relation its link tools edit from the written block of its type"):
         expect({kind.__name__: list(KindSchema(kind).written()) for kind in _UX_KINDS}).to(equal({
-            "Screen": ["domainTerms", "shows", "shows_scenarios", "showsSteps", "chromeOf"],
-            "Control": ["shows", "shows_scenarios", "showsSteps", "boundField"],
+            "Screen": ["domain_terms", "shows", "shows_scenarios", "showsSteps", "chrome_of"],
+            "Control": ["shows", "shows_scenarios", "showsSteps", "bound_property"],
             "Interaction": ["destination"],
-            "Transition": ["from", "to"],
+            "Transition": ["from_screen", "to_screen"],
             "NavComponent": ["destinations"]}))
 
     with it("should write each link its files hold by the writer the schema names, with the field that holds it"):
@@ -157,7 +157,7 @@ with description("the kinds of UX, whose links the UX schema declares"):
         written = [(type(links).__name__, links.relation, links.fact or getattr(links, "attribute", ""))
                    for relation, how in WrittenBlocks.beside(Path(inspect.getfile(Interaction)).parent).of("interaction").items()
                    for links in (links_written_as(relation, how, {writer.__name__: writer for writer in writers}),)]
-        expect(written).to(equal([("ScreenLinks", "destination", "destination"), ("PairLinks", "whenStep", "step_pair"), ("PairLinks", "thenSteps", "step_pair")]))
+        expect(written).to(equal([("ScreenLinks", "destination", "destination"), ("PairLinks", "when", "pair"), ("PairLinks", "thens", "pair")]))
 
     with it("should leave the interaction's pair to the tool that sets it whole"):
         expect(Interaction.link.__doc__).to(contain("one of destination, after"))
@@ -165,7 +165,7 @@ with description("the kinds of UX, whose links the UX schema declares"):
 
 with description("a kind of persistent node that edits two types, one of which writes a link the other does not"):
     with it("should name that link in its link tools as the one type's only"):
-        expect(Control.link.__doc__).to(contain("shows_scenarios or showsSteps, and boundField on a story demo control only"))
+        expect(Control.link.__doc__).to(contain("shows_scenarios or showsSteps, and bound_property on a story demo control only"))
 
 
 with description("a kind of persistent node that declares nothing edited"):

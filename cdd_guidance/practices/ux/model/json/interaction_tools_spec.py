@@ -105,7 +105,7 @@ class _Shop:
     def paired(self, name: str) -> list[tuple[str, str]]:
         """Each step edge of the interaction called name, its kind and the step's place, and each step's pairedOn it."""
         interaction = self.node("Interaction", name)
-        edges = [(kind, edge.child) for kind in ("whenStep", "thenSteps") for edge in self.graph.edges.from_parent(kind, interaction)]
+        edges = [(kind, edge.child) for kind in ("when", "thens") for edge in self.graph.edges.from_parent(kind, interaction)]
         back = [step for _, step in edges if [each.child for each in self.graph.edges.from_parent("pairedOn", step)] == [interaction]]
         steps = [(kind, step.path.rsplit("/", 1)[-1]) for kind, step in edges]
         return steps if len(back) == len(steps) else [("pairedOn back", str(len(back)))]
@@ -135,7 +135,7 @@ with description("an interaction given its When→Then pair through a node tool"
                 {"name": "open the list", "pair": {"when": _OPENS, "thens": [_LISTED, _SORTED]}, "state": {"page": "list"}}]))
 
         with it("should link the interaction to its When and its Thens, each step pairedOn it back"):
-            expect(self.shop.paired("open the list")).to(equal([("whenStep", "step-2"), ("thenSteps", "step-3"), ("thenSteps", "step-1")]))
+            expect(self.shop.paired("open the list")).to(equal([("when", "step-2"), ("thens", "step-3"), ("thens", "step-1")]))
 
     with context("added to a screen no control of which sets it off"):
         with before.all:
@@ -146,7 +146,7 @@ with description("an interaction given its When→Then pair through a node tool"
             expect(self.shop.written()).to(equal([{"name": "pick a book", "pair": {"when": _PICKS, "thens": [_SHOWN]}}]))
 
         with it("should link it to its pair"):
-            expect(self.shop.paired("pick a book")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+            expect(self.shop.paired("pick a book")).to(equal([("when", "step-4"), ("thens", "step-5")]))
 
     with context("added to a screen of a graph opened again from its save"):
         with before.all:
@@ -162,7 +162,7 @@ with description("an interaction given its When→Then pair through a node tool"
             expect(held).to(equal(["pick a book"]))
 
         with it("should link it to its pair"):
-            expect(self.shop.paired("pick a book")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+            expect(self.shop.paired("pick a book")).to(equal([("when", "step-4"), ("thens", "step-5")]))
 
     with context("whose pair is no When→Then pair"):
         with before.all:
@@ -193,14 +193,14 @@ with description("an interaction given its When→Then pair through a node tool"
                 {"name": "open the list", "pair": {"when": _PICKS, "thens": [_SHOWN]}, "state": {"page": "book"}}]))
 
         with it("should link the interaction to the new pair alone"):
-            expect(self.shop.paired("open the list")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+            expect(self.shop.paired("open the list")).to(equal([("when", "step-4"), ("thens", "step-5")]))
 
         with it("should give the graph's interaction the new state"):
             expect(self.shop.node("Interaction", "open the list").state).to(equal({"page": "book"}))
 
         with it("should refuse a pair that is no When→Then pair, keeping the one it has"):
             expect(lambda: _set_pair(self.control, "open the list", _PICKS, [_LISTED])).to(raise_error(NoStepPair))
-            expect(self.shop.paired("open the list")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+            expect(self.shop.paired("open the list")).to(equal([("when", "step-4"), ("thens", "step-5")]))
 
         with it("should refuse an interaction the control does not carry out"):
             expect(lambda: _set_pair(self.control, "nothing here", _PICKS, [_SHOWN])).to(raise_error(InteractionNotFound))
@@ -229,7 +229,7 @@ with description("an interaction given its When→Then pair through a node tool"
             self.shop = _Shop()
             self.control = self.shop.node("Control", "Open")
             _new_interaction(self.control, "open the list", _OPENS, [_LISTED, _SORTED], {"page": "list"})
-            self.steps = [edge.child for kind in ("whenStep", "thenSteps") for edge in self.shop.graph.edges.from_parent(kind, self.shop.node("Interaction", "open the list"))]
+            self.steps = [edge.child for kind in ("when", "thens") for edge in self.shop.graph.edges.from_parent(kind, self.shop.node("Interaction", "open the list"))]
             _remove(self.control, "open the list")
 
         with it("should take it out of the control's record"):
