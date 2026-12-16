@@ -145,6 +145,37 @@ class RefreshedFiles:
 FILES_OPENED_AT_ONCE = 10
 
 
+class PathsOpened:
+    """The paths whose files ``GraphReads.open_path`` read, kept while the graph holds the same files and nothing it
+    holds changed since (``GraphBuild.revision``): asked again, a path's files are all read, and working them out again
+    walked the story folders of every story a screen links for each look-up of it, as an edit's load, its writes before
+    the answer and the drawing after it each make (card 4a59321f0013)."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._graph = graph
+        # What the graph held as the paths were opened, and the paths, each with the practice keying it.
+        self._held: tuple[int, frozenset[str] | None] | None = None
+        self._paths: set[tuple[str, str]] = set()
+
+    def holds(self, practice_key: str, read_path: str) -> bool:
+        """Whether the files of read_path, in the practice keyed practice_key, were read while the graph held what it
+        holds now."""
+        return (practice_key, read_path) in self._paths and self._held == self._held_now
+
+    def add(self, practice_key: str, read_path: str) -> None:
+        """Keep read_path as opened, the graph holding what it holds now; the paths kept before anything changed are
+        let go of."""
+        held = self._held_now
+        if held != self._held:
+            self._held, self._paths = held, set()
+        self._paths.add((practice_key, read_path))
+
+    @property
+    def _held_now(self) -> tuple[int, frozenset[str] | None]:
+        manifest = self._graph.manifest
+        return self._graph.build.revision, manifest.file_key.names if manifest is not None else None
+
+
 class GraphReads:
     """The reads a call asks of one graph, which the graph makes once and keeps (``graph.reads``). A graph is read one
     way (the person, 2026-12-16): opened by names on its folder (``open_names``), from its saved graph when there is one
@@ -207,6 +238,7 @@ class GraphReads:
         # The files an edit wrote since the graph opened by names last read them, each whole: what the edit's nodes hold is
         # written, but what a read works out of a whole file, as a class's measures, is as before (``written_by_edit``).
         self._written_unread: set[Path] = set()
+        self._paths_opened = PathsOpened(graph)
 
     def let_go(self) -> None:
         """Let go of the graph, as a session does of a graph it no longer holds: once no call reads or changes it, its
@@ -461,10 +493,12 @@ class GraphReads:
         """Read what the node at read_path holds, and of each node above it what holds the path below it
         (``PracticeReading.files_toward``), as an edit of that node asks before it writes: an edit of a story's notes on
         the story map writes its scenarios file too, a step under a story is held only once the story's scenarios file
-        is read, and a class card is joined to its class only once the code declaring it is read."""
-        if not self.opened_by_names:
+        is read, and a class card is joined to its class only once the code declaring it is read. A path opened while
+        the graph held what it holds now reads nothing again (*PathsOpened*)."""
+        if not self.opened_by_names or self._paths_opened.holds(practice_key, read_path):
             return
         self.open_files(self.files_toward(practice_key, read_path))
+        self._paths_opened.add(practice_key, read_path)
 
     def files_toward(self, practice_key: str, read_path: str) -> list[Path]:
         """What ``open_path`` reads for read_path, and what a practice whose nodes link to it names with its own files: of each node above it and at it, what holds the path below it."""

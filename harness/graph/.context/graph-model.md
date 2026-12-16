@@ -120,6 +120,10 @@ What a graph reads, and when (`graph.reads`): open it on a folder by names, the 
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope
 
+## PathsOpened
+
+The paths whose files GraphReads.open_path read, kept while the graph holds the same files and nothing it holds changed since (GraphBuild.revision): a path asked again reads nothing, where working its files out again walked the story folders of every story a screen links for each look-up of it, as an edit's load, its writes before the answer and the drawing after it each make (card 4a59321f0013).
+
 ## GraphSynch
 
 One `graph.synch`: it writes every change the change log keeps that an active format has not written, in turns of half a second. Before each turn it has the graph's reads make current, in one read of each practice, the files the waiting changes were made in, and it holds the turn edits take only while it writes, so an edit that waits is made between two of its turns. It keeps what it has written and the formats whose write failed, and answers what still waits.

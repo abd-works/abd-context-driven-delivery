@@ -284,10 +284,15 @@ running Python (#213). Runs that restore a saved graph take turns
         worker takes the interpreter back as its answer comes (#219). A call's thread never makes one, as it holds every
         other chat's call too, not only its own: the after-edit check walked the cdd server's heap for 10 s on its own
         thread (#221). A process that answers no call makes one at once."""
+        return self.is_quiet(QUIET_SECONDS_BEFORE_HEAP_WALK if quiet_seconds is None else quiet_seconds)
+
+    def is_quiet(self, quiet_seconds: float) -> bool:
+        """Whether no call is answered now on any thread but those of runs in the background, running Python or waiting,
+        and none ended in the last quiet_seconds: a moment for work no call waits for, such as a drawing written after an
+        edit's answer, which the next edit would otherwise wait behind (*WritesAfterAnswer*)."""
         if self._calls_answered():
             return False
-        quiet =QUIET_SECONDS_BEFORE_HEAP_WALK if quiet_seconds is None else quiet_seconds
-        return time.monotonic() - CALLS_BEING_ANSWERED.last_ended >= quiet
+        return time.monotonic() - CALLS_BEING_ANSWERED.last_ended >= quiet_seconds
 
     def _calls_answered(self) -> bool:
         """Whether a call is answered now on a thread that is no run in the background, running Python or waiting."""

@@ -5,6 +5,7 @@ missing arrow, 65 s, and the next edit waited for it."""
 
 import logging
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -84,8 +85,10 @@ class _EditsOfAGraph:
                 self.rendered.wait(_WAIT_SECONDS)
         self.done.append(f"{edit} drawn")
 
-    def edited_meanwhile(self, edit: str) -> None:
-        """Make edit as an edit is made: holding the graph's turn and reads."""
+    def edited_meanwhile(self, edit: str, looked_up_for: float = 0.0) -> None:
+        """Make edit as an edit is made: holding the graph's turn and reads, once it looked up its node for
+        looked_up_for seconds."""
+        time.sleep(looked_up_for)
         with _holding(self.graph):
             self.done.append(f"{edit} made")
 
@@ -142,6 +145,19 @@ with description("the drawings of node edits drawn after each edit's answer") as
         with it("should wait for the call to be answered, then make the write"):
             expect([self.written_meanwhile, self.written.wait(_WAIT_SECONDS)]).to(equal([False, True]))
 
+    # Card 4a59321f0013: the drawing after a story's rename held the Change Log's turn 6 s on the dev lane, and the rename
+    # that named it back, asked for at once, waited behind it.
+    with context("with the next edit asked for just after an edit's answer"):
+        with before.each:
+            with CALLS_BEING_ANSWERED.answering(ToolCall()):
+                self.edits.answered("first")
+            with CALLS_BEING_ANSWERED.answering(ToolCall()):
+                self.edits.edited_meanwhile("second", looked_up_for=_STARTED_AT_ONCE_SECONDS)
+            self.edits.writes.write_waiting()
+
+        with it("should make the next edit before the drawing is written"):
+            expect(self.edits.done).to(equal(["second made", "first drawn"]))
+
     # Card 9b99bbcde8f2: what a drawing written after an edit's answer said went to the chat the checkout was assigned to.
     with context("asked for by a chat's edit"):
         with before.each:
@@ -163,6 +179,18 @@ with description("the drawings of node edits drawn after each edit's answer") as
             with self.call_of("chat-rendering"):
                 self.edits.writes.write_waiting()
             expect([self.drawn_for, WritesAfterAnswer.drawn_for()]).to(equal([["chat-editing", "", "chat-editing"], None]))
+
+    # Card 4a59321f0013: the session a drawing is drawn for was worked out again for every format each node asked of it.
+    with context("asking for what it works out once for itself"):
+        with before.each:
+            self.made = []
+            asked = lambda: [WritesAfterAnswer.kept_while_drawn("session", lambda: self.made.append("session") or "main") for _ in range(3)]  # noqa: E731
+            self.edits.writes.add(asked)
+            self.edits.writes.add(asked)
+            self.edits.writes.write_waiting()
+
+        with it("should work it out once for each drawing"):
+            expect(self.made).to(equal(["session", "session"]))
 
     with context("with no drawing rendering"):
         with it("should draw every drawing still waiting when asked for them"):

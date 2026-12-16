@@ -186,13 +186,14 @@ class CheckoutGraph(WriteFailuresTold):
 
     @property
     def _calling(self) -> Session:
-        """The session the call being answered is for: the one whose chat's edit this thread draws after its answer, else
+        """The session the call being answered is for: the one whose chat's edit this thread draws after its answer, worked
+        out once for each drawing (*WritesAfterAnswer* ``kept_while_drawn``), else
         the call's own; outside any call, the session that last asked for the graph, else main; the main session when
         that session holds another graph."""
         drawn_for = WritesAfterAnswer.drawn_for()
         call = CALLS_BEING_ANSWERED.current
         if drawn_for is not None:
-            session = self._sessions.opened.current(drawn_for)
+            session = WritesAfterAnswer.kept_while_drawn((id(self), drawn_for), lambda: self._sessions.opened.current(drawn_for))
         elif call is not None and call.project is not None:
             session = call.session
         else:

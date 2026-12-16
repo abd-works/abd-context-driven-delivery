@@ -146,6 +146,24 @@ with description("a node opened on a graph opened by names") as self:
         with it("should hold the story's scenarios"):
             expect(self.edited.names("stories", "Scenario")).to(equal(["Add one book"]))
 
+    # Card 4a59321f0013: an edit's load, its writes before the answer and its drawing after it each opened the path of a
+    # screen again, and each walked the story folders of every story it links, seconds a time on this repository.
+    with context("that an edit names by a path whose files were read, the graph holding the same files since") as self:
+        with before.all:
+            self.edited = OpenedBookshop()
+            path = "sell-books/fill-cart/add-book-to-cart/add-one-book/step-1"
+            self.edited.graph.reads.open_path("stories", path)
+            self.worked_out = []
+            toward = GraphReads.files_toward
+            with patch.object(GraphReads, "files_toward", lambda reads, *named: self.worked_out.append(named) or toward(reads, *named)):
+                self.edited.graph.reads.open_path("stories", path)
+
+        with after.all:
+            self.edited.removed()
+
+        with it("should not work out the files toward the path again"):
+            expect(self.worked_out).to(be_empty)
+
     with context("that is a module") as self:
         with before.all:
             self.shop.opened("clean_engineering", "Module", "shop")

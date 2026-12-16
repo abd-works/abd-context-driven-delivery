@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 import weakref
 from collections import deque
 from collections.abc import Callable, Iterator
@@ -12,7 +13,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, CALL_LOOK_SECONDS, THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.graph.graph_reads import GraphLetGo
 
@@ -24,10 +25,20 @@ _LOG = logging.getLogger(__name__)
 # The run in the background a thread drawing after edits' answers is while it has let go of the graph (``graph_let_go``).
 _DRAWING_RUN = "drawing a drawing after an edit's answer, the graph let go"
 
+# How long no call may have been answered before the thread drawing after edits' answers takes the Change Log's turn
+# for the next drawing: a chat's next edit, or a batch's, made just after an answer goes first, rather than wait behind a
+# drawing nobody waits for (card 4a59321f0013: a story renamed and named back at once waited 0.3 s on the story map's
+# drawings here, and 3.7 s on the dev lane).
+QUIET_SECONDS_BEFORE_DRAWING = 0.05
+# The longest a drawing waits for such a quiet moment, so pages asking the server all the time do not hold it back.
+QUIET_AWAITED_AT_MOST_SECONDS = 1.0
+
 # Whether this thread is drawing the drawings waiting after edits' answers, so it may let go of the graph while it renders.
 _DRAWING_AFTER_ANSWERS: ContextVar[bool] = ContextVar("drawing_after_answers", default=False)
 # The chat whose call asked for what this thread draws, empty when a page or nothing did; none while it draws nothing.
 _DRAWN_FOR: ContextVar[str | None] = ContextVar("drawn_for", default=None)
+# What the drawing this thread draws now worked out once for itself (``kept_while_drawn``); none while it draws none.
+_KEPT_WHILE_DRAWN: ContextVar[dict[object, Any] | None] = ContextVar("kept_while_drawn", default=None)
 
 
 class DrawingsAwaitedInsideATurn(RuntimeError):
@@ -49,7 +60,9 @@ class WritesAfterAnswer:
 
     One thread at a time draws them, in the order the edits were, each while the change log's turn is held, as every edit
     is made, and lets go of the graph while it renders a model drawn apart from it (``graph_let_go``), so the next edit is
-    made meanwhile. No edit writes a drawing in its answer, so each drawing is still written in the order the edits were.
+    made meanwhile. It takes the turn for each drawing at a quiet moment, no call answered and none just ended, so an edit
+    asked for just after another's answer is made first (card 4a59321f0013). No edit writes a drawing in its answer, so
+    each drawing is still written in the order the edits were.
     A class diagram 44 arrows behind its model routed every one of them, 65 s, and the next edit waited for it (card
     31d9b81ec20e). A drawing the process ends before is a change its format has not written, which the change log keeps
     and the next load of the graph, or ``graph.synch``, draws.
@@ -110,6 +123,18 @@ class WritesAfterAnswer:
         return _DRAWN_FOR.get()
 
     @staticmethod
+    def kept_while_drawn(key: object, made: Callable[[], Any]) -> Any:
+        """What made answers, made once for each drawing this thread draws and kept by key until it is drawn, such as the
+        session it is drawn for: worked out again for every format each node asked of it, that took 2 s of a story's
+        rename on the dev lane (card 4a59321f0013). Made each time it is asked outside a drawing."""
+        kept = _KEPT_WHILE_DRAWN.get()
+        if kept is None:
+            return made()
+        if key not in kept:
+            kept[key] = made()
+        return kept[key]
+
+    @staticmethod
     def draws_after_answers() -> bool:
         """Whether this thread draws the drawings waiting after edits' answers, so it may let go of the graph while it
         renders (``graph_let_go``)."""
@@ -138,24 +163,45 @@ class WritesAfterAnswer:
         graph.reads.refused_once_let_go()
 
     def _drawn_after_answers(self) -> None:
+        """Draw every drawing waiting, each at a quiet moment (``_quiet_awaited``)."""
         token = _DRAWING_AFTER_ANSWERS.set(True)
         try:
-            self._draw_waiting()
+            while self._is_waiting:
+                self._quiet_awaited()
+                if not self._drew_next():
+                    return
         finally:
             _DRAWING_AFTER_ANSWERS.reset(token)
 
     def _draw_waiting(self) -> None:
-        """Make every drawing's write still waiting, in the order they were added, then the drawings behind, each while
-        holding the change log's turn, once no other thread draws them."""
-        with self._drawing:
-            while True:
-                with self._log.taking_turns:
-                    if self._drawings:
-                        self._made(*self._drawings.popleft())
-                    elif self._drawings_behind:
-                        self._made(self._drawings_behind[0][0], self._next_drawn_behind)
-                    else:
-                        return
+        """Make every drawing's write still waiting, in the order they were added, then the drawings behind."""
+        while self._drew_next():
+            pass
+
+    @property
+    def _is_waiting(self) -> bool:
+        return bool(self._drawings or self._drawings_behind)
+
+    def _drew_next(self) -> bool:
+        """Make the next drawing's write, the drawings of edits before those behind, while holding the change log's turn,
+        once no other thread draws one; whether one waited. A drawing another thread is drawing is waited for."""
+        with self._drawing, self._log.taking_turns:
+            if self._drawings:
+                self._made(*self._drawings.popleft())
+            elif self._drawings_behind:
+                self._made(self._drawings_behind[0][0], self._next_drawn_behind)
+            else:
+                return False
+            return True
+
+    def _quiet_awaited(self) -> None:
+        """Wait, for at most ``QUIET_AWAITED_AT_MOST_SECONDS``, until no call is answered and none was for
+        ``QUIET_SECONDS_BEFORE_DRAWING`` (*BackgroundRuns* ``is_quiet``): an edit asked for just after an answer takes
+        the turn first, and its drawing is written with the others after it."""
+        given_up = time.monotonic() + QUIET_AWAITED_AT_MOST_SECONDS
+        with THREAD_WAITS.waiting():
+            while not BACKGROUND_RUNS.is_quiet(QUIET_SECONDS_BEFORE_DRAWING) and time.monotonic() < given_up:
+                time.sleep(CALL_LOOK_SECONDS)
 
     def _next_drawn_behind(self) -> None:
         """Draw the next drawing behind; what draws it is kept for as long as it says another one waits, and let go of
@@ -170,7 +216,7 @@ class WritesAfterAnswer:
         The node's write has told the chat of it already (*WriteFailuresTold*,
         ``PersistentNode._drawn_unchanging``). A write of a graph its holder let go of meanwhile stops with
         *GraphLetGo*, logged naming the graph: its change waits in the log for the graph the holder makes next."""
-        drawn_for = _DRAWN_FOR.set(asking)
+        drawn_for, kept = _DRAWN_FOR.set(asking), _KEPT_WHILE_DRAWN.set({})
         try:
             write()
         except GraphLetGo as let_go:
@@ -178,6 +224,7 @@ class WritesAfterAnswer:
         except Exception:  # noqa: BLE001 - the thread writing after edits' answers logs what no caller is left to catch.
             _LOG.exception("A write after an edit's answer failed; the writes after it are still made")
         finally:
+            _KEPT_WHILE_DRAWN.reset(kept)
             _DRAWN_FOR.reset(drawn_for)
 
 

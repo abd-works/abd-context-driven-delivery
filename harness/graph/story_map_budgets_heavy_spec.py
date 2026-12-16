@@ -91,6 +91,11 @@ _CHANGE_LINE_BUDGET_BYTES = 150_000
 _DRAWINGS_REFRESH_BUDGET_SECONDS = 1.0
 
 
+def _read_path_of(answered: object) -> str:
+    """The path of the node an edit answered a chat with: its data, or the node itself."""
+    return answered["read_path"] if isinstance(answered, dict) else answered.read_path
+
+
 class _Told(WriteFailuresTold):
     """What the graph tells a chat of a format that could not write an edit, or a file edited by hand."""
 
@@ -140,6 +145,19 @@ class _StoryMapProject:
         WRITES_AFTER_ANSWER.of(log).write_waiting()
         return took, str(answered)
 
+    def answered_before_drawn(self, tool: str, **arguments: object) -> tuple[float, dict]:
+        """The seconds tool took to answer, called with arguments as a chat calls it through the cdd server, and the node
+        it answered, leaving the drawings it draws after its answer to be drawn while the next call is made
+        (*WritesAfterAnswer*), as a chat's next edit is."""
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True))
+        started = time.perf_counter()
+        answered = self._host.answer_for_chat(call, None)
+        return time.perf_counter() - started, answered
+
+    def drawings_drawn(self) -> None:
+        """Draw every drawing still waiting after the edits' answers."""
+        WRITES_AFTER_ANSWER.of(ToolCall({}, self.root).session.graph.changes).write_waiting()
+
     def refreshed_after_drawings_change(self, old: str, new: str) -> tuple[float, int]:
         """The seconds a refresh took in this process after new was written in place of old in each drawing beside the
         maps, as a hand edit leaves them, and how many files it read."""
@@ -187,6 +205,12 @@ with description("this repository's story map, with every format of it chosen") 
         moved = self.project.first("Story", _STORY_MAP)
         self.story_took, _ = self.project.timed("story.rename", file=moved["file"], read_path=moved["read_path"], name=story["name"])
         self.story_name = story["name"]
+        # Card 4a59321f0013: a story renamed and named back at once, as a chat's round trip makes them, each answered while
+        # the drawings of the one before are drawn: the drawing after the first answer held the edit turn about 6 s on
+        # the dev lane, and the second rename waited behind it, 7.4 to 8.0 s in all.
+        self.first_in_a_row_took, answered = self.project.answered_before_drawn("story.rename", file=_STORY_MAP, read_path=story["read_path"], name=renamed)
+        self.second_in_a_row_took, _ = self.project.answered_before_drawn("story.rename", file=_STORY_MAP, read_path=_read_path_of(answered), name=story["name"])
+        self.project.drawings_drawn()
         epic = {"file": _STORY_MAP, "read_path": story["read_path"].rsplit("/", 1)[0]}
         # A story added and taken off again, then each once more: the first of each is the warm-up.
         new = {"file": _STORY_MAP, "read_path": f"{epic['read_path']}/try-a-new-story"}
@@ -246,6 +270,9 @@ with description("this repository's story map, with every format of it chosen") 
 
     with it("should rename a story, answered within its budget"):
         expect(self.story_took).to(be_below(_STORY_RENAME_BUDGET_SECONDS))
+
+    with it("should rename a story twice in a row, each answered within its budget while the drawings of the one before are drawn"):
+        expect(max(self.first_in_a_row_took, self.second_in_a_row_took)).to(be_below(_STORY_RENAME_BUDGET_SECONDS))
 
     with it("should add a story, answered within its budget"):
         expect(self.story_added_took).to(be_below(_STORY_ADDED_BUDGET_SECONDS))
