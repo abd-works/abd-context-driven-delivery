@@ -2506,6 +2506,23 @@ with description("a story map edited through its tools") as self:
             with it("should answer the map with the markdown written up to the edit"):
                 expect([(state["format"], state["behind"]) for state in self.shown["format_states"] if state["format"] == "markdown"]).to(equal([("markdown", 0)]))
 
+        # Switch Format On And Synch It, "An edit that conflicts with a hand edit waits and turns the badge red": the
+        # person renamed a story by hand, then renamed it again in the Story UI; the edit waits in the change log.
+        with context("with a story renamed in the Story UI after the person renamed it by hand"):
+            with before.all:
+                self.project = _snapshot_project()
+                story = self.project.named("Register Agent Operations")
+                self.project.map.write_text(self.project.written.replace("--> Register Agent Operations\n", "--> Register Agent Operations By Hand\n", 1), encoding="utf-8")
+                self.renaming = _failure(lambda: self.project.call_from_story_ui("story.rename", **story, name="Register Operations Of An Agent"))
+                self.shown = self.project.call_from_story_ui("story-map.show", file=MAP_FILE)
+
+            with it("should show the markdown one change behind, the rename waiting in the change log"):
+                expect([(state["format"], state["behind"]) for state in self.shown["format_states"] if state["format"] == "markdown"]).to(equal([("markdown", 1)]))
+
+            with it("should say the file no longer holds the story as the rename found it, and to put its name back"):
+                failure = next(state["failure"] for state in self.shown["format_states"] if state["format"] == "markdown")
+                expect(failure).to(contain("was changed by hand", "no longer holds Register Agent Operations", "put Register Agent Operations back"))
+
         # An agent reads the answer of its call: an add on a file changed by hand is made on top of the hand edit, so the
         # agent goes on from a node the graph holds.
         with context("with a sub-epic added from a chat while the file holds a change the knowledge graph has not read"):

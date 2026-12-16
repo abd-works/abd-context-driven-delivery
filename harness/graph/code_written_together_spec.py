@@ -47,7 +47,7 @@ with description("a class renamed while somebody changed the line it changes in 
 
     with it("should tell the chat once, naming that file and those that wait with it"):
         expect(len(self.told)).to(equal(1))
-        expect(self.told[0]).to(contain(f"{JOB.rpartition('/')[2]} waits", "changed outside this session", f"{FIRST}, {CALLER}"))
+        expect(self.told[0]).to(contain(f"{JOB.rpartition('/')[2]} was changed by hand since the graph read it, so it waits", "changed outside this session", f"{FIRST}, {CALLER}"))
 
     with context("then edited again") as self:
         with before.all:
@@ -90,7 +90,7 @@ with description("a class renamed while somebody changed the line it changes in 
 
     with it("should tell the chat once, naming that file and those that wait with it"):
         expect(len(self.told)).to(equal(1))
-        expect(self.told[0]).to(contain("second.py waits", f"{FIRST}, {JOB}"))
+        expect(self.told[0]).to(contain("second.py was changed by hand since the graph read it, so it waits", f"{FIRST}, {JOB}"))
 
     with context("then discarded") as self:
         with before.all:

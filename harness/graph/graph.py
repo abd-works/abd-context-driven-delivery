@@ -2780,10 +2780,13 @@ class Graph(GraphExplorer):
 
     def format_state(self, written: FidelityFormat, active: bool) -> FormatState:
         """Where a fidelity's format (written) stands against the change log (``ChangeLog.state_of``), and what failed on
-        its last write, or why a file of it an edit wrote waits to be written (*FilesWaiting*)."""
+        its last write, or why a file of it an edit wrote waits to be written (*FilesWaiting*). A change the log passed
+        while its file waits is behind still, since the file holds none of it, so a badge red for a hand edit says how
+        many changes wait there."""
         state = self.changes.state_of(written, active)
         waits = [each.said for each in self.files_waiting.failures if each.format == written.format and (each.change is None or written.writes(each.change))]
-        return FormatState(state.format, active, state.behind, state.failure or next(iter(waits), ""))
+        in_files = [change for change in self.files_waiting.changes_in(written.format) if written.writes(change) and self.changes.holds(written, change.position)]
+        return FormatState(state.format, active, state.behind + len(in_files), state.failure or next(iter(waits), ""))
 
     def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
         """format as each fidelity of a practice the graph holds writes it, of those whose declared outputs name path in

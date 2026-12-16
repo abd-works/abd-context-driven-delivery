@@ -25,6 +25,7 @@ from harness.process.texts_waiting import TextsWaiting
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
+    from harness.graph.change_log import NodeChange
     from harness.graph.graph import Graph
 
 # Why a file waits, as the log keeps it and the chat is told it, where it is not what the system said as it refused.
@@ -219,6 +220,12 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         """What is told of each file that waits: the change it waits with, and why."""
         return [self._failure(file, edits[-1]) for file, edits in self._files.items()]
 
+    def changes_in(self, format: str) -> list[NodeChange]:
+        """Each change a file of format waits to be written with, once, in the order made: the log passed them, but the
+        file on disk holds none of them yet."""
+        waiting = {change.position: change for file, edits in self._files.items() if Format.from_extension(Path(file).suffix).name == format for edit in edits for change in edit.changes}
+        return [waiting[position] for position in sorted(waiting)]
+
     def joined_since(self, edit: EditInLog) -> list[Path]:
         """Write each file edit changed that was changed outside too, where the two texts join; answer those files. One
         that waits on for edit alone is told with the edit's others (``tell_those_of``), so not here too."""
@@ -374,10 +381,24 @@ class FilesWaiting(TextsWaiting, WritesWaiting):
         way_out = _WAYS_OUT.get(next((each for each in (_OUTSIDE, _TOGETHER) if why.startswith(each)), why), "Close the program that has it open; nothing needs calling again.")
         by_hand = self._changed_by_hand(file, edit) if why.startswith(_OUTSIDE) else ""
         way_out = f"{_undoing(way_out, edit)} The hand edit:\n{by_hand}" if by_hand else _undoing(way_out, edit)
+        gone = self._node_gone(file, edit) if by_hand else ""
         with_it = sorted({each for each, edits in self._files.items() for one in edits if one.waits.get(each) == f"{_TOGETHER} {file}"})
         if with_it:
-            return FileWaits(*told, way_out, f"{FileWaits.read_as}. These code files are written together with it, and say what they said before the edit until then: {', '.join(with_it)}", by_hand)
-        return FileWaits(*told, way_out, hand_edit=by_hand)
+            return FileWaits(*told, way_out, f"{FileWaits.read_as}. These code files are written together with it, and say what they said before the edit until then: {', '.join(with_it)}", by_hand, gone)
+        return FileWaits(*told, way_out, hand_edit=by_hand, node_gone=gone)
+
+    def _node_gone(self, file: str, edit: EditInLog) -> str:
+        """The name of the node of edit's last change when file is that node's own file and the hand edit changed the
+        lines the edit took out of it, as a story renamed there by hand: the lines are found by the file's text, not the
+        node's name, which a longer name given by hand may still hold. Empty for any other file or hand edit."""
+        change = edit.changes[-1] if edit.changes else None
+        if change is None or self._on_disk(file) != whole_path(os.path.normpath(self.graph.file_on_disk(change))):
+            return ""
+        now = text_on_disk(self._on_disk(file))
+        taken = {line for write in edit.writes if write.file == file and write.before is not None for line in set(write.before.splitlines()) - set((write.after or "").splitlines())}
+        if now is None or not taken or not taken - set(now.splitlines()):
+            return ""
+        return change.node_name or change.node_path
 
     def _changed_by_hand(self, file: str, edit: EditInLog) -> str:
         """What was changed by hand in file since the graph read it, as a unified difference from the text the first edit
