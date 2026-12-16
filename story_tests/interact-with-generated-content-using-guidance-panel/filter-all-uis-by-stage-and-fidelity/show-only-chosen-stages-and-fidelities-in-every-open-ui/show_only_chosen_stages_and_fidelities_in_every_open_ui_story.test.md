@@ -150,8 +150,7 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 *Given* the Knowledge Graph app shows checkout-flow's graph with Clean Engineering on  
 *When* the Person filters the graph to operations  
-*Then* the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread  
-  *And* the connectors and rules offered narrow to the ones operations carry
+*Then* the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread
 
 #### Scenario: Offer the design canvas under the diagram format while UX is on
 

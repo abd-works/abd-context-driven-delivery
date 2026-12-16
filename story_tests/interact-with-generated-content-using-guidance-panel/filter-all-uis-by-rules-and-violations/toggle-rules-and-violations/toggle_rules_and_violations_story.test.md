@@ -101,3 +101,27 @@ An agent, or a page that lists no session's files, reads a file without the file
 *Given* the story map links Delete Ticket to its scenarios file, and checkout-flow's areas hold only the kanban package  
 *When* the Person views the story map with Stories on  
 *Then* line 5 carries its callout into Delete Ticket's scenarios file, though the session's areas do not hold that file
+
+#### Scenario: Turning a fidelity's rules off and on again takes its violations out of every pane and back
+
+*Given* the guidance panel shows the rules of the Stories story map and of the Clean Engineering code on, and the Knowledge Graph app marks ++Delete Ticket++ with the rules it breaks  
+*When* the Person turns the Stories story map's rules off in the guidance panel  
+*Then* neither the Knowledge Graph app's tree nor the File Explorer's graph list shows a rule of the story map on ++Delete Ticket++, and the Content Viewer shows none on ++story map++  
+*When* the Person turns the Stories story map's rules on again  
+*Then* every pane shows the story map's rules on ++Delete Ticket++ again, and the rules of ++ticket code++ stayed shown throughout
+
+#### Scenario: Turning one rule off leaves the other rules of its fidelity shown
+
+*Given* the guidance panel shows the Stories story map's rules on, listing each of them with a switch of its own  
+*When* the Person turns the rule story-name-captures-system-mechanic off  
+*Then* no pane shows story-name-captures-system-mechanic on ++Delete Ticket++, while the story map's other rules still show  
+*When* the Person turns story-name-captures-system-mechanic on again  
+*Then* every pane shows it on ++Delete Ticket++ again
+
+#### Scenario: Cross-file adds the rules only the whole working copy finds, and a file opens without waiting for them
+
+*Given* the guidance panel shows the Clean Engineering code's rules on and Cross-file off, so ++ticket code++ shows only the rules its own read finds  
+*When* the Person turns Cross-file on in the guidance panel  
+*Then* ++ticket code++ shows, beside its own broken rules, those only the whole working copy finds, such as delete-unused-operations on ++Ticket.activate++  
+*When* the Person opens ++board code++ while the working copy is still being read  
+*Then* ++board code++ shows its text and its own broken rules at once, and the cross-file rules join them once the read ends
