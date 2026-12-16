@@ -1621,8 +1621,9 @@ class OpenedStoryMap(OpenedSections):
         """The path the knowledge graph will hold added at once its lines are put in under the node at path parent: the
         kebab case of its name, in the folder the Stories schema names for its type (``path: increments``)."""
         schema = self._practice.reading.in_graph.root.schema
-        folder = schema.declaring(added.recorded_type, "path") if schema is not None else None
-        local = f"{folder.field('path')}/{Name(added.name).kebab}" if folder is not None else Name(added.name).kebab
+        declaring = schema.declaring(added.recorded_type, "path") if schema is not None else None
+        folder = declaring.folder if declaring is not None else ""
+        local = f"{folder}/{Name(added.name).kebab}" if folder else Name(added.name).kebab
         return "/".join(level for level in (parent, local) if level)
 
     def save_example_written(self, example: StoryNode, column: str) -> StoryMap:

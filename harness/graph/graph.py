@@ -580,9 +580,10 @@ class Node:
                 levels.append(above)
                 break
             seen.add(id(node))
-            folder = schema.declaring(node.type, "path") if schema is not None else None
+            declaring = schema.declaring(node.type, "path") if schema is not None else None
+            folder = declaring.folder if declaring is not None else ""
             name = node.local_name_by(schema)
-            levels.append(f"{folder.field('path')}/{name}" if folder is not None else name)
+            levels.append(f"{folder}/{name}" if folder else name)
             node = node._place_in_tree()[0]
         path = "/".join(reversed(levels))
         if known is not None:

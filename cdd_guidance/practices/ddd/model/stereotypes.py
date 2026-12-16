@@ -65,8 +65,19 @@ _SPECIFICATION = "Specification"
 
 def plain_class_name(name: str) -> str:
     """The class name alone: no bold or code marks, stereotypes, or base classes."""
+    return _name_and_bases(name)[0].strip()
+
+
+def base_names(name: str) -> List[str]:
+    """The classes a card's heading names as its bases, after its stereotypes: `MultiLineDiscount <<Value Object>> :
+    Discount` names Discount, as `extends Discount` does; none when it names none."""
+    return [base.strip() for base in _name_and_bases(name)[1].split(",") if base.strip()]
+
+
+def _name_and_bases(name: str) -> tuple[str, str]:
     plain = without_marks(name.replace("*", "").replace("`", ""))
-    return plain.split(" extends ", 1)[0].split(" : ", 1)[0].strip()
+    head, _, bases = plain.partition(" : ") if " : " in plain else plain.partition(" extends ")
+    return head, bases
 
 
 # A call as a realization or an operation's body writes it, an assignment before it left out: what it is called on

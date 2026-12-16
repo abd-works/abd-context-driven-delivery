@@ -48,7 +48,7 @@ from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.event_mentions import EventMentions
 from cdd_guidance.practices.ddd.model.one_name import is_one_name
 from cdd_guidance.practices.ddd.model.persons_words import PersonsWords, retyped
-from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
+from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, base_names, kind_named_by, plain_class_name
 from cdd_guidance.practices.ddd.model.types_to_import import TypesToImport
 from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
 from cdd_guidance.practices.ddd.model.whole_card import WholeCard
@@ -1137,8 +1137,10 @@ class DomainClass(DomainNode, OoadClass):
 
     @staticmethod
     def from_heading(heading: str) -> "DomainClass":
-        """An empty card for `Name <<Stereotype>> …`."""
-        return DomainClass.from_stereotypes(plain_class_name(heading), marks_in(heading))
+        """An empty card for `Name <<Stereotype>> … : Base`, holding the bases its heading names."""
+        card = DomainClass.from_stereotypes(plain_class_name(heading), marks_in(heading))
+        card.bases = base_names(heading)
+        return card
 
     @staticmethod
     def from_code(oclass: OoadClass) -> "DomainClass":
@@ -1169,8 +1171,9 @@ class DomainClass(DomainNode, OoadClass):
 
     @property
     def heading(self) -> str:
-        """The card's name and its stereotypes: `Cart <<Aggregate Root>> <<Entity>>`."""
-        return f"{self.name} {' '.join(f'<<{item}>>' for item in self.stereotypes)}".rstrip()
+        """The card's name, its stereotypes and the bases it extends: `MultiLineDiscount <<Value Object>> : Discount`."""
+        marked = f"{self.name} {' '.join(f'<<{item}>>' for item in self.stereotypes)}".rstrip()
+        return f"{marked} : {', '.join(self.bases)}" if self.bases else marked
 
     @property
     def plain_properties(self) -> list[Property]:

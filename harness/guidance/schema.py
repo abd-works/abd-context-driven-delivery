@@ -128,6 +128,14 @@ class SchemaType:
         return found
 
     @property
+    def folder(self) -> str:
+        """The folder of its parent a node of this type sits in, as a level of its path (``path: increments``); none
+        when the type writes no path, or writes a template of where a pattern's code for it goes
+        (``path: "{boundedContext}/{aggregate}/"``), which names a place in the code, not a part of the node's identity."""
+        written = self.field("path")
+        return "" if "{" in written or written.startswith('"') else written
+
+    @property
     def fidelity(self) -> str:
         """The fidelity that creates this type."""
         return self.field("fidelity")

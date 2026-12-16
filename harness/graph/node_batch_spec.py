@@ -124,6 +124,8 @@ class _Toolsets:
         self.answered.append(tool)
         if tool == "missing":
             raise LookupError("no node at that path")
+        if tool == "taken back":
+            self._written_and_taken_back(self._root / "map.md", call.arguments["name"])
         if tool.startswith("screen."):
             raise UnknownPractice("Ux", tuple(self._graph.practices.held))
         if tool in ("by hand", "drawn only"):
@@ -138,6 +140,16 @@ class _Toolsets:
         if CALLS_BEING_ANSWERED.current is not None:
             CALLS_BEING_ANSWERED.current.edited = _NodeLeavingLines([call.arguments["name"]]) if tool == "leaves lines" else {"story": call.arguments["name"]}
         return {"named": call.arguments["name"], "put_off": self._graph.answers_put_off}
+
+
+    def _written_and_taken_back(self, path: Path, name: str) -> None:
+        """Write name as a line of the file at path, then fail, putting the file back as it was, as a node tool's edit
+        that fails after writing its lines is taken back (``FileTexts.put_back``)."""
+        before = self._graph.file_texts.of(path)
+        self._graph.file_texts.write(path, [*before, name + "\n"])
+        self._graph.file_texts.write_held()
+        self._graph.file_texts.write(path, before)
+        raise KeyError(("path", "customer", "credentials"))
 
 
 class _Host:
@@ -269,6 +281,28 @@ with description("a batch of node edits made in one call"):
 
         with it("should keep the edits before it in their files"):
             expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal("One\n"))
+
+    # Card bcdb56d26ba1: a batch whose one edit failed after writing its lines, which were taken back, said it wrote
+    # the file, so the chat read the failed edit as written.
+    with context("that its first edit fails after writing its lines and taking them back"):
+        with before.each:
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("Lost", "taken back")])
+
+        with it("should leave the file as it was"):
+            expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal(""))
+
+        with it("should name no file written"):
+            expect(self.answer.files_written).to(equal([]))
+
+    with context("that an edit fails after writing its lines and taking them back, behind one it kept"):
+        with before.each:
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Lost", "taken back")])
+
+        with it("should keep the edit before it in its file"):
+            expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal("One\n"))
+
+        with it("should name the files the kept edit wrote"):
+            expect(self.answer.files_written).to(equal(["map.md", "map.drawio"]))
 
     with context("that its edits change the nodes of two practices"):
         with before.each:
