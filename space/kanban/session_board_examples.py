@@ -276,14 +276,21 @@ EDITED_LINE_14 ='            raise EmptyCartError(cart.id, "a cart needs one ite
 README_FILE = "src/checkout/README.md"
 README_TEXT = "# Checkout\n"
 CHECKOUT_CHAT = "checkout-chat"
-# Seed: the graph checkout-flow saved in its folder, naming files from its root src/checkout: class Order on lines 5 to
-# 41 of order.py, its operation place on 12 to 14, and one rule broken on place.
+# Seed: the clean-engineering-code report a validate of checkout-flow saved, with the graph it checked beside it, naming
+# files from the session's root src/checkout: class Order on lines 5 to 41 of order.py and its operation place on 12 to
+# 14; and the judgment its judge appended, failing vocabulary-traces-to-source at line 12 of order.py, which no graph
+# rule checks.
 ORDER_CLASS_LINES = (5, 41)
 ORDER_RULE = ("vocabulary-traces-to-source", "EmptyCartError should say which cart and why")
-ORDER_GRAPH = SavedGraph([], {"clean_engineering": SavedPractice.from_fields("clean_engineering", "", {}, [
+ORDER_CHECKED_GRAPH = SavedGraph([], {"clean_engineering": SavedPractice.from_fields("clean_engineering", "", {}, [
     SavedNode({"node_id": "order", "name": "Order", "type": "OoadClass", "practice": "clean_engineering", "file": "order.py", "line": ORDER_CLASS_LINES[0], "end_line": ORDER_CLASS_LINES[1], "stage": "", "facts": {}}),
     SavedNode({"node_id": "order-place", "name": "place", "type": "Operation", "practice": "clean_engineering", "file": "order.py", "line": 12, "end_line": 14, "stage": "", "facts": {"owner": "Order"}}),
-], [], [Violation(FoundBy(ORDER_RULE[0], "clean_engineering", FoundOn("order-place")), ORDER_RULE[1], Location("order.py", 12, 14))])}).document
+], [], [])}).document
+ORDER_JUDGED_REPORT = ReportSeed(
+    "clean-engineering-code-20261101T000000",
+    f"# Graph rule validation\n\n## Judgment — `{ORDER_FILE}`\n\n### `{ORDER_RULE[0]}` — Fail\n- order.py:12 {ORDER_RULE[1]}\n",
+    ORDER_CHECKED_GRAPH,
+)
 
 
 @dataclass(frozen=True)

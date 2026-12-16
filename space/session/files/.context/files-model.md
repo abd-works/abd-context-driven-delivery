@@ -159,7 +159,7 @@ The FileGeneratedFromGraph draws one *NodeCallout* for each edge from a node wri
 
 - **Text and Folds.** The FileGeneratedFromGraph holds the file's text, its folds and the lines changed since the last commit.
 - **Callouts.** The FileGeneratedFromGraph draws a NodeCallout for every edge of the nodes on its lines, filtered by the Graph's filter.
-- **Violations.** The FileGeneratedFromGraph places the violations of its nodes on their lines, while the Graph shows rules.
+- **Violations.** The FileGeneratedFromGraph places the violations of its nodes on their lines, while the Graph shows rules. It adds what a judge found in the file, which no graph rule finds: the findings of the judgment of each fidelity's latest judged validation report, kept beside that report (*JudgedFindings*), each over the innermost class or member holding the line the judge named.
 
 + FileGeneratedFromGraph(session: Session, path: str)
 ------

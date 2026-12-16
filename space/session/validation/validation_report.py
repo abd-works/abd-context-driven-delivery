@@ -147,7 +147,12 @@ class ValidationReport:
     def has_result(self) -> bool:
         """Validate saves a report before the agent judges it, so one with no judgment and no saved graph has no result
         yet; nor has one Validate never finished."""
-        return self.is_finished and (self.saved_graph.is_file() or REPORT_READINGS.answer(self._file, "is_judged", self._read_is_judged))
+        return self.is_finished and (self.saved_graph.is_file() or self.is_judged)
+
+    @property
+    def is_judged(self) -> bool:
+        """Whether the validating agent appended its judgment to the report; read once for each version of the file."""
+        return self.is_finished and REPORT_READINGS.answer(self._file, "is_judged", self._read_is_judged)
 
     def _read_is_judged(self) -> bool:
         return JUDGMENT_SECTION.search(self.text) is not None
