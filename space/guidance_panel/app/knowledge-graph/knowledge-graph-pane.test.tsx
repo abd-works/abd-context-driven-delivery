@@ -1049,6 +1049,35 @@ it('should show each load step while the graph is loading', async () => {
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
 });
 
+// The person, 2026-12-16, on the log filling the top of the pane above the stories tree: "can we put the display log
+// below the graph?"
+it('should show the load steps under the tree while the graph is read again, the tree staying at the top', async () => {
+  let treesAsked = 0;
+  let release: (value: unknown) => void = () => undefined;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const operation = operationOf(url, init);
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      calls.push({ operation, body });
+      if (operation === 'graph_trees' && treesAsked++ > 0) await gate;
+      const payload = operation === 'progress' ? [{ tool: 'session.graph_trees', message: 'Refreshing 1 files' }] : answer(operation, body);
+      const serialized = JSON.stringify(payload);
+      return { ok: true, text: async () => serialized, json: async () => payload };
+    }),
+  );
+  const user = userEvent.setup();
+  await openPane(user);
+  await user.click(screen.getByRole('button', { name: 'Force reload' }));
+  const progress = await screen.findByTestId('extraction-progress');
+  const tree = screen.getByRole('button', { name: 'Expand clean_engineering' });
+  expect(tree.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  release(undefined);
+});
+
 async function openPane(user: UserEvent) {
   render(<PanesOfPage />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });

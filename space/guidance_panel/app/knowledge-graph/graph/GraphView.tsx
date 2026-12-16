@@ -48,7 +48,6 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
   const opened = new OpenEntries(useState<ReadonlySet<string>>(() => new Set()));
   return (
     <div className="panel" data-testid="practice-graph-tree">
-      {loading ? <LoadProgressView loadingLabel={loadingLabel} loadingLog={loadingLog} /> : null}
       {error && !loading ? (
         <div className="scan-error empty-state" data-testid="scan-error">
           <button type="button" className="copy-diagnosis" onClick={() => void copyDiagnosis(error)}>
@@ -62,6 +61,9 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
           <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} opened={opened} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
         ))}
       </ul>
+      {/* The load steps under the tree, so the tree stays at the top while the log grows (the person, 2026-12-16:
+          "can we put the display log below the graph?"). */}
+      {loading ? <LoadProgressView loadingLabel={loadingLabel} loadingLog={loadingLog} /> : null}
     </div>
   );
 }
