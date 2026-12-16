@@ -107,6 +107,7 @@ A process by its id, to ask whether it is still running and which ports it liste
 	// when the process started, as the operating system keeps it; the system gives an ended process's id to a later one, so the id together with this time names one process
 + listening_ports: list[int]
 + command_line: str
++ working_folder: str
 ----
 + stop(wait_seconds: float): None
 	// never signals an id of 0 or this process's own id, so a blank or stale address file cannot end the process that reads it

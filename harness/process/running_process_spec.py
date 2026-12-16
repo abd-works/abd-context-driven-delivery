@@ -41,6 +41,21 @@ with description("a running process"):
         with it("should name no command line"):
             expect(RunningProcess(0).command_line).to(equal(""))
 
+    # An app server is told apart from another project's server of a script of the same name by the folder it runs in.
+    with context("that was started in a folder"):
+        with it("should name that folder as the one it works in"):
+            folder = Path(sys.executable).parent
+            child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"], cwd=folder)
+            try:
+                expect(os.path.normcase(RunningProcess(child.pid).working_folder)).to(equal(os.path.normcase(str(folder))))
+            finally:
+                child.kill()
+                child.wait()
+
+    with context("that a lock file names with no id"):
+        with it("should name no working folder"):
+            expect(RunningProcess(0).working_folder).to(equal(""))
+
     with context("that was asked about"):
         with it("should keep running"):
             child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])

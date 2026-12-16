@@ -12,16 +12,19 @@ import subprocess
 import tempfile
 import threading
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import urlencode
 
 from expects import be_a, be_none, contain, contain_exactly, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.apps.app import APPS, CHECKOUT, App, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, AppServerStartsUnreadable, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe, SharedPackages
+import harness.apps.app as app_module
+from harness.apps.app import APPS, CHECKOUT, App, AppServerBusy, AppNotRegistered, AppNotStarted, AppPackage, AppPage, AppServer, AppServerNotRestarted, AppServerStartsUnreadable, Apps, AppStatus, NodeScript, Npm, NpmRun, PortProbe, SharedPackages
 from harness.git.folder_deletion import FolderDeletion
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.installation.data_class import data_of
+from harness.process.lock_file import LockFile
 from harness.process.orphan_start import OrphanStart
 from harness.process.process import RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -44,7 +47,7 @@ class MachinePorts(PortProbe):
     list them does."""
 
     def __init__(self, lists_listeners: bool = True) -> None:
-        self._listening: dict[int, tuple[int, str]] = {}
+        self._listening: dict[int, tuple[int, str, str]] = {}
         self._lists_listeners = lists_listeners
         self.probes = 0
 
@@ -55,29 +58,34 @@ class MachinePorts(PortProbe):
     def holder(self, port: int) -> RunningProcess | None:
         if not self._lists_listeners or port not in self._listening:
             return None
-        process, command_line = self._listening[port]
-        return ListeningProcess(self, port, process, command_line)
+        process, command_line, working_folder = self._listening[port]
+        return ListeningProcess(self, port, process, command_line, working_folder)
 
-    def listen(self, port: int, process: int = 4242, command_line: str = "") -> None:
-        self._listening[port] = (process, command_line)
+    def listen(self, port: int, process: int = 4242, command_line: str = "", working_folder: str = "") -> None:
+        self._listening[port] = (process, command_line, working_folder)
 
     def close(self, port: int) -> None:
         self._listening.pop(port, None)
 
 
 class ListeningProcess(RunningProcess):
-    """The process the stubbed ports name as listening on a port, with the command line it was started by: stopping it
-    leaves the port closed."""
+    """The process the stubbed ports name as listening on a port, with the command line it was started by and the folder
+    it works in, empty when the system does not say: stopping it leaves the port closed."""
 
-    def __init__(self, machine: MachinePorts, port: int, process: int, command_line: str) -> None:
+    def __init__(self, machine: MachinePorts, port: int, process: int, command_line: str, working_folder: str = "") -> None:
         super().__init__(process)
         self._machine = machine
         self._port = port
         self._command_line = command_line
+        self._working_folder = working_folder
 
     @property
     def command_line(self) -> str:
         return self._command_line
+
+    @property
+    def working_folder(self) -> str:
+        return self._working_folder
 
     def stop(self, wait_seconds: float) -> None:
         self._machine.close(self._port)
@@ -459,11 +467,65 @@ with description("an app's server"):
                 self.server.start()
                 expect(self.ports.holder(8778).pid).to(equal(5002))
 
-        with context("and that its own script answers on its port, where nobody wrote down starting it"):
+        with context("and that its own script answers on its port from its own folder, where nobody wrote down starting it"):
+            with before.each:
+                self.ports.listen(8778, 7777, "node serve.js --port 8778", str(Path("app").absolute()))
+
+            with it("should start it again in the folder it runs in, since which build that one serves is not known"):
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
+
+        with context("and that its own script answers on its port by its whole path in its own folder"):
+            with before.each:
+                self.ports.listen(8778, 7777, f"node {(Path('app') / 'serve.js').absolute()} --port 8778")
+
+            with it("should start it again in the folder it runs in"):
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
+
+        # A server another project of the same layout started holds a script of the same name, such as the Graph app's
+        # start.ts, and stopping it would end that project's page (review of card 978e80c04a20).
+        with context("and that a script of its name answers on its port from another project's folder"):
+            with before.each:
+                self.other_project = Path(SPEC_FOLDERS.made(prefix="other-project-"))
+                self.logged = LoggedLines()
+                logging.getLogger("harness.apps.app").addHandler(self.logged)
+
+            with after.each:
+                logging.getLogger("harness.apps.app").removeHandler(self.logged)
+
+            with it("should leave it running when the folder it works in is the other project's"):
+                self.ports.listen(8778, 7777, "node serve.js --port 8778", str(self.other_project))
+                self.server.start()
+                expect(self.server.starts).to(equal(0))
+
+            with it("should leave it running when its command names the script by its whole path in the other project"):
+                self.ports.listen(8778, 7777, f"node {self.other_project / 'serve.js'} --port 8778")
+                self.server.start()
+                expect(self.server.starts).to(equal(0))
+
+            with it("should say in the log which program it left on its port"):
+                self.ports.listen(8778, 7777, "node serve.js --port 8778", str(self.other_project))
+                self.server.start()
+                expect(self.logged.lines).to(contain_exactly(contain("node serve.js --port 8778", "8778")))
+
+        # A server nobody wrote down may run from a build its lane has left, started before builds were written down.
+        with context("and that its own script answers on its port from a build its lane has left, where nobody wrote down starting it"):
+            with before.each:
+                self.lane = ServingLane(served_copy("served-now-"))
+                self.server = StartedHere(self.ports, self.clock, NodeScript(CHECKOUT / "space" / "kanban" / "app", "serve.js"), self.lane)
+                left = self.lane.home.folder / "runtime-0123456789ab" / "space" / "kanban" / "app"
+                self.ports.listen(8778, 7777, "node serve.js --port 8778", str(left))
+
+            with it("should start it again in the folder it runs in now"):
+                self.server.start()
+                expect(self.server.starts).to(equal(1))
+
+        with context("and that its own script answers on its port, where nobody wrote down starting it and its folder cannot be read"):
             with before.each:
                 self.ports.listen(8778, 7777, "node serve.js --port 8778")
 
-            with it("should start it again in the folder it runs in, since which folder that one serves is not known"):
+            with it("should start it again in the folder it runs in, by its script's name alone"):
                 self.server.start()
                 expect(self.server.starts).to(equal(1))
 
@@ -497,6 +559,23 @@ with description("an app's server"):
 
             with it("should start one server between them"):
                 expect(self.first.starts + self.other.starts).to(equal(1))
+
+        # Another opener of the app that never finishes holds its port's lock; the refusal named only a process id.
+        with context("and that another opener holds its port past the wait"):
+            with before.each:
+                self.lane = ServingLane(Path("served"))
+                self.server = StartedHere(self.ports, self.clock, lane=self.lane)
+                self.other_opener = LockFile(self.lane.home.folder / "app-server-8778.lock", 0)
+                self.other_opener.claim()
+                self.short_wait = patch.object(app_module, "HOLD_SECONDS", 0.05)
+                self.short_wait.start()
+
+            with after.each:
+                self.short_wait.stop()
+                self.other_opener.release()
+
+            with it("should refuse, naming the app server's script and folder and its port"):
+                expect(self.server.start).to(raise_error(AppServerBusy, contain("node serve.js", "app", "8778")))
 
         with context("whose lane's record of the servers it started cannot be read"):
             with before.each:

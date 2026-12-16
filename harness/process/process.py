@@ -27,6 +27,50 @@ _PARENT_WORD = 5
 _COMMAND_LINE_INFORMATION = 60
 
 
+# What reading another process's memory needs it opened with (PROCESS_QUERY_INFORMATION, PROCESS_VM_READ).
+_PROCESS_QUERY_INFORMATION = 0x0400
+_PROCESS_VM_READ = 0x0010
+# The pointer-sized word of PROCESS_BASIC_INFORMATION that says where the process's environment block (PEB) is.
+_PEB_WORD = 1
+
+
+class _WorkingFolderPlaces:
+    """Where a process's current directory is in its memory, for a process of this one's width (64 or 32 bit): the
+    parameters' pointer in its environment block, and the current directory's UNICODE_STRING in the parameters."""
+
+    def __init__(self) -> None:
+        wide = ctypes.sizeof(ctypes.c_void_p) == 8
+        self.parameters = 0x20 if wide else 0x10
+        self.current_directory = 0x38 if wide else 0x24
+
+    def read(self, handle: ctypes.c_void_p) -> str:
+        """The current directory of the process handle opens, without the separator Windows ends it with; empty when
+        any read is refused."""
+        basic = (ctypes.c_void_p * _BASIC_INFORMATION_WORDS)()
+        if ctypes.windll.ntdll.NtQueryInformationProcess(handle, 0, ctypes.byref(basic), ctypes.sizeof(basic), None) != 0 or not basic[_PEB_WORD]:
+            return ""
+        parameters = ctypes.c_void_p()
+        if not _read_memory(handle, basic[_PEB_WORD] + self.parameters, parameters) or not parameters.value:
+            return ""
+        folder = _UnicodeString()
+        if not _read_memory(handle, parameters.value + self.current_directory, folder) or not folder.buffer or not folder.length:
+            return ""
+        text = ctypes.create_unicode_buffer(folder.length // ctypes.sizeof(ctypes.c_wchar) + 1)
+        if not _read_memory(handle, folder.buffer, text, folder.length):
+            return ""
+        named = text.value
+        return named[:-1] if named.endswith("\\") and not named.endswith(":\\") else named
+
+
+def _read_memory(handle: ctypes.c_void_p, address: int, into: ctypes.Array | ctypes.Structure | ctypes.c_void_p, size: int | None = None) -> bool:
+    """Copy size bytes, all of into by default, from address in the memory of the process handle opens; False when
+    the system refuses."""
+    wanted = ctypes.sizeof(into) if size is None else size
+    copied = ctypes.c_size_t(0)
+    done = ctypes.windll.kernel32.ReadProcessMemory(handle, ctypes.c_void_p(address), ctypes.byref(into), wanted, ctypes.byref(copied))
+    return bool(done) and copied.value == wanted
+
+
 class _UnicodeString(ctypes.Structure):
     """A UNICODE_STRING as Windows answers one: its length in bytes, its room in bytes, and where its text is."""
 
@@ -392,6 +436,33 @@ class RunningProcess:
             return ""
         text = _UnicodeString.from_buffer(answer)
         return ctypes.wstring_at(text.buffer, text.length // ctypes.sizeof(ctypes.c_wchar)) if text.buffer else ""
+
+    @property
+    def working_folder(self) -> str:
+        """The folder the process works in now, such as the folder a server's script was started in; empty when no
+        process has the id or the system does not say. A server of one project is told apart from another project's
+        server of a script of the same name by it."""
+        if self.pid <= 0:
+            return ""
+        if sys.platform == "win32":
+            return self._working_folder_on_windows()
+        try:
+            return os.readlink(f"/proc/{self.pid}/cwd")
+        except OSError:
+            return ""
+
+    def _working_folder_on_windows(self) -> str:
+        """Read from the process's own memory, which only it and processes allowed to read it see: its environment block
+        (PEB) names its parameters, whose current directory is a UNICODE_STRING (*_WorkingFolderPlaces*)."""
+        kernel = ctypes.windll.kernel32
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(_PROCESS_QUERY_INFORMATION | _PROCESS_VM_READ, False, self.pid)
+        if not handle:
+            return ""
+        try:
+            return _WorkingFolderPlaces().read(ctypes.c_void_p(handle))
+        finally:
+            kernel.CloseHandle(ctypes.c_void_p(handle))
 
 
 class ProcessNotStopped(Exception):

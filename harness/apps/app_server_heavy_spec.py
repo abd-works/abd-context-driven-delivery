@@ -12,7 +12,8 @@ from pathlib import Path
 from expects import be_false, be_none, be_true, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.apps.app import AppServer, NodeScript, PortProbe
+from harness.apps.app import AppServer, AppServerStarts, NodeScript, PortProbe
+from harness.mcp.server_lanes import ServerLane
 from harness.process.orphan_start import OrphanStart
 from harness.process.process import ExclusivePort, RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -55,6 +56,12 @@ def free_port() -> int:
 def page_on(port: int) -> str:
     with urlopen(f"http://127.0.0.1:{port}/", timeout=5) as answer:
         return answer.read().decode()
+
+
+def written_down(port: int, process: subprocess.Popen, folder: Path) -> None:
+    """Write down in this lane's record that process was started in folder, as a cdd server of this lane did before a
+    pin moved the lane to another build."""
+    AppServerStarts(Path(ServerLane.from_home().home.folder)).started(port, RunningProcess(process.pid), folder.as_posix())
 
 
 def answering(port: int) -> None:
@@ -117,15 +124,16 @@ with description("an app's server") as self:
             expect(self.first.wait(timeout=5) is not None).to(be_true)
 
     # After a repin the board's server went on serving the build the lane had left, half deleted, while app.open
-    # answered "running" (card 11caa2a0a4c0, 2026-12-16): a server answering on its port is kept only when it was
-    # written down as started in the folder this one runs in.
-    with context("that runs from another folder, where nobody wrote down starting it"):
+    # answered "running" (card 11caa2a0a4c0, 2026-12-16): a server its lane wrote down as started in another folder
+    # is started again in the folder this one runs in.
+    with context("that runs from another folder, where its lane wrote down starting it"):
         with before.each:
             self.other = Path(SPEC_FOLDERS.made())
             shutil.copyfile(self.folder / "serve.js", self.other / "serve.js")
             (self.other / "version.txt").write_text("left", encoding="utf-8")
             self.first = subprocess.Popen(["node", "serve.js"], cwd=self.other, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             answering(self.port)
+            written_down(self.port, self.first, self.other)
 
         with after.each:
             self.first.kill()
@@ -182,14 +190,37 @@ with description("an app's server") as self:
                 self.server.start()
                 expect(self.first.wait(timeout=5) is not None).to(be_true)
 
+    # Another project's server of a script of the same name, such as the Graph app's start.ts, is somebody else's, and
+    # stopping it would end their page (review of card 978e80c04a20).
+    with context("that a server of a script of its name answers on its port from another project's folder, where nobody wrote it down"):
+        with before.each:
+            self.other = Path(SPEC_FOLDERS.made())
+            shutil.copyfile(self.folder / "serve.js", self.other / "serve.js")
+            (self.other / "version.txt").write_text("other project", encoding="utf-8")
+            self.first = subprocess.Popen(["node", "serve.js"], cwd=self.other, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            answering(self.port)
+
+        with after.each:
+            self.first.kill()
+            shutil.rmtree(self.other, ignore_errors=True)
+
+        with it("should leave it running"):
+            self.server.start()
+            expect(self.first.poll()).to(be_none)
+
+        with it("should leave its page answering on the port"):
+            self.server.start()
+            expect(page_on(self.port)).to(equal("other project"))
+
     # Two chats opening one app at once each saw nothing written down, started a server, and stopped the other's.
-    with context("that two openers open at once, while a server from another folder answers on its port"):
+    with context("that two openers open at once, while a server its lane wrote down in another folder answers on its port"):
         with before.each:
             self.other = Path(SPEC_FOLDERS.made())
             shutil.copyfile(self.folder / "serve.js", self.other / "serve.js")
             (self.other / "version.txt").write_text("left", encoding="utf-8")
             self.first = subprocess.Popen(["node", "serve.js"], cwd=self.other, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             answering(self.port)
+            written_down(self.port, self.first, self.other)
             self.starts = CountedStarts()
             openers = [AppServer(NodeScript(self.folder, "serve.js"), (self.port,), starter=self.starts) for _ in range(2)]
             self.answered: list[int] = []
