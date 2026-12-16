@@ -1718,7 +1718,21 @@ class PersistentNode(ModelNode):
         if node.practice is not None and self.persisted_on.node(node.node_id) is not node:
             held = next((each for each in node.practice.reading.in_graph.nodes_at_path(path) if each.type == node.type and _written_in(each, self.change_file)), None)
             return self if held is None else self.standing_on(held)
-        return self if self.read_path == path else {**data_of(self), "read_path": path}
+        if self.read_path == path:
+            return self
+        return {**data_of(self), "read_path": path, **self._named_now_at(path)}
+
+    def _named_now_at(self, path: str) -> dict[str, str]:
+        """The id and the file its tools name it by of the node of this kind the graph holds at path now, for a node of a
+        model shown that stands on none, such as a Stories increment, which its edit leaves at its old id while the graph
+        calls its node by the new name: answered so a view names it by its new id and file (card 2b405f75ff60, GitHub
+        #272); none when the graph holds none there, or more than one."""
+        practice_class = getattr(type(self), "practice_class", None)
+        if self._graph_node.practice is not None or practice_class is None:
+            return {}
+        nodes = self.persisted_on.practices.of(practice_class).reading.in_graph.nodes_at_path(path)
+        held = [each for each in nodes if isinstance(each, PersistentNode) and each.type == self.type]
+        return {"node_id": held[0].node_id, "file_named_by_tools": held[0].file_named_by_tools} if len(held) == 1 else {}
 
     def _written_before_the_answer(self, change: NodeChange, call: ToolCall) -> None:
         """Write change in each other format but the drawings (``_written_where_held``). A write that raises an error no

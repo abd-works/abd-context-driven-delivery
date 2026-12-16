@@ -165,6 +165,32 @@ with description("a node a view's batch renamed, answered to the view, as the Kn
         with it("should answer the story it renamed, by its new path and id"):
             expect(_placed(self.edit["changed"])).to(equal([("show-boards/open-boards/close-every-board", "Close Every Board")]))
 
+    # An increment renamed kept the node the graph held and its id of the old name, so the edit answered no node
+    # changed and the Node Editor's second rename named the old path (card 2b405f75ff60, GitHub #272).
+    with context("an increment renamed twice"):
+        with before.all:
+            sliced = {**FILES, ".context/thin-slice.md": "# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Stories in this increment:**\n\n- *Open Any Board*\n"}
+            project = BoardsProject(sliced, toolsets=("cdd_guidance.practices.stories.model.story_map:Increment",))
+            self.first = _viewed(project, [{"tool": "increment.rename", "arguments": {"file": MAP_FILE, "read_path": "increments/walking-skeleton", "name": "First Release"}}])
+            self.second = _viewed(project, [{"tool": "increment.rename", "arguments": {"file": MAP_FILE, "read_path": "increments/first-release", "name": "Second Release"}}])
+
+        with it("should answer the increment where the tree shows it now, by its new path and id"):
+            expect(_placed(self.first["edits"][0]["changed"])).to(equal([("increments/first-release", "First Release")]))
+
+        with it("should answer the increment by its new id"):
+            expect(self.first["answer"]["node_id"].rsplit(":", 1)[-1]).to(equal("First Release"))
+
+        with it("should take the second rename by the path the first answered"):
+            expect([self.second["failed"], _placed(self.second["edits"][0]["changed"])]).to(equal([False, [("increments/second-release", "Second Release")]]))
+
+    with context("a sub-epic renamed"):
+        with before.all:
+            project = BoardsProject(TWO_STORIES)
+            self.edit = _viewed(project, [{"tool": "epic.rename", "arguments": {"file": MAP_FILE, "read_path": "show-boards/open-boards", "name": "Open All Boards"}}])["edits"][0]
+
+        with it("should answer the sub-epic where the tree shows it now, by its new path and id"):
+            expect(_placed(self.edit["changed"])).to(equal([("show-boards/open-all-boards", "Open All Boards")]))
+
     # The node a view draws a changed entry for in place of its own, its entries below left to be read when it is
     # opened, is never the parent of a node an edit made, which the made entry is drawn under.
     with context("a story made under its sub-epic"):
