@@ -89,13 +89,43 @@ export function useLoadStatus(): LoadStatus {
   return new LoadStatus({ loading, label: useState(LOADING_GRAPH), log: useState<string[]>([]), error: useState(''), said: useState(''), loadingNow });
 }
 
+// How long reads of the cdd server's progress must keep failing before the page reports it: one read that the server
+// did not answer in time says nothing, and the next read works.
+export const PROGRESS_FAILING_REPORT_MS = 10_000;
+
+// The page's reads of the cdd server's progress. A read that fails goes to the log; failing reads that go on for
+// PROGRESS_FAILING_REPORT_MS are reported as one failure of the page, and a read that answers starts the count again.
+export class ProgressReads {
+  private failingSince: number | null = null;
+
+  constructor(
+    private readonly status: LoadStatus,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  async read(): Promise<void> {
+    try {
+      const steps = (await api.post<CddProgress[]>('/cdd/progress', {})) ?? [];
+      this.failingSince = null;
+      const newest = steps[steps.length - 1]?.message;
+      if (newest) this.status.logLine(newest, true);
+    } catch (cause) {
+      this.status.logLine(`error: Progress check failed: ${reasonOf(cause)}`, false);
+      this.failingSince ??= this.now();
+      if (this.now() - this.failingSince < PROGRESS_FAILING_REPORT_MS) return;
+      failures.fail(`The Graph app did not read the cdd server's progress: ${reasonOf(cause)}`, 'Reading the progress of the cdd server while the page shows');
+    }
+  }
+}
+
 // Read the cdd server's progress every PROGRESS_READ_MS while the page shows, into status's log.
 export function useServerProgress(status: LoadStatus): void {
   useEffect(() => {
     let stop = false;
+    const reads = new ProgressReads(status);
     void (async () => {
       while (!stop) {
-        await readProgress(status);
+        await reads.read();
         await new Promise((resolve) => setTimeout(resolve, PROGRESS_READ_MS));
       }
     })();
@@ -103,15 +133,4 @@ export function useServerProgress(status: LoadStatus): void {
       stop = true;
     };
   }, []);
-}
-
-async function readProgress(status: LoadStatus): Promise<void> {
-  try {
-    const steps = (await api.post<CddProgress[]>('/cdd/progress', {})) ?? [];
-    const newest = steps[steps.length - 1]?.message;
-    if (newest) status.logLine(newest, true);
-  } catch (cause) {
-    status.logLine(`error: Progress check failed: ${reasonOf(cause)}`, false);
-    failures.fail(`The Graph app did not read the cdd server's progress: ${reasonOf(cause)}`, 'Reading the progress of the cdd server while the page shows');
-  }
 }

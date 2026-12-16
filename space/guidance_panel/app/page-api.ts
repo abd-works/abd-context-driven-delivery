@@ -35,11 +35,7 @@ export class PageApi implements CddApi {
   }
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
-    const response = await fetch(`${API_ROOT}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(this.project ? { [PROJECT_HEADER]: this.project } : {}) },
-      body: JSON.stringify(body),
-    });
+    const response = await this.sent(path, body);
     const raw = await response.text();
     if (!raw.trim()) {
       throw new PageCallFailure(
@@ -52,6 +48,23 @@ export class PageApi implements CddApi {
       throw new PageCallFailure(failure.diagnosis || failure.error || `${path} failed (HTTP ${response.status})`);
     }
     return answer as Result | null;
+  }
+
+  // A request that got no answer, because the server closed the idle connection as it was sent, is sent once more, as a
+  // browser does for a GET; a second silence is the failure.
+  private async sent(path: string, body: Record<string, unknown>): Promise<Response> {
+    const send = (): Promise<Response> =>
+      fetch(`${API_ROOT}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(this.project ? { [PROJECT_HEADER]: this.project } : {}) },
+        body: JSON.stringify(body),
+      });
+    try {
+      return await send();
+    } catch (unanswered) {
+      if (!(unanswered instanceof TypeError)) throw unanswered;
+      return send();
+    }
   }
 
   private parsed(path: string, status: number, raw: string): unknown {

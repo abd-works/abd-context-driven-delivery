@@ -22,6 +22,7 @@ import ports from './ports.json';
 import { DrawioViewer } from './server/drawio-viewer';
 import { ProjectFolderMissingError, connectionOf, filesRoutes, serveFiles, textOf } from './server/files-routes';
 import { PageFiles } from './server/page-files';
+import { keepConnectionsOpen } from './server/keep-alive';
 import { isFromThisMachine } from './server/this-machine';
 import { DRAWIO_PORT } from './shared/files/files-paths';
 
@@ -130,7 +131,9 @@ app.get('/ping', (_request, response) => {
 
 // A port another process holds is the usual reason the Graph does not start, often a Graph server another checkout
 // started on its own (`npm run server`): say so in one line the chat bar shows, instead of a stack.
-app.listen(port).on('error', (failure: NodeJS.ErrnoException) => {
+const listening = app.listen(port);
+keepConnectionsOpen(listening);
+listening.on('error', (failure: NodeJS.ErrnoException) => {
   const held = failure.code === 'EADDRINUSE' ? `port ${port} is held by another process, often another Graph server; stop it, or set PORT` : failure.message;
   console.error(`Error: the Graph web server did not start: ${held}`);
   process.exit(1);

@@ -28,3 +28,20 @@ describe('Open The Graph On The Session Open In A Project', () => {
     });
   });
 });
+
+// A request that got no answer because the connection closed under it is sent once more, as a browser does for a GET.
+describe('A call the server did not answer', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('should be sent once more and answer what the second send answers', async () => {
+    let sends = 0;
+    vi.stubGlobal('fetch', () => (++sends === 1 ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(Response.json({ ok: 1 }))));
+    expect(await new PageApi('').post('/cdd/progress')).toEqual({ ok: 1 });
+    expect(sends).toBe(2);
+  });
+
+  it('should throw the failure when the second send is not answered either', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    await expect(new PageApi('').post('/cdd/progress')).rejects.toThrow('Failed to fetch');
+  });
+});

@@ -18,6 +18,9 @@ import type { FilesPage } from './shared/files/files-page';
 import { useFilesState } from './shared/files/use-files-state';
 import './guidance-page.css';
 
+// The first lines of where a failure was thrown, so the chat that fixes it finds the call that did not catch it.
+const stackOf = (reason: unknown): string => (reason instanceof Error ? (reason.stack ?? '').split('\n').slice(0, 4).join(' | ') : 'an unknown place');
+
 const UNCAUGHT = 'An uncaught failure in the guidance page';
 
 // The page of the master app: the guidance panel across the top, the panes that are on below it, each UI drawn from
@@ -83,7 +86,7 @@ function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, files }: {
 function useUncaughtFailures(): void {
   useEffect(() => {
     const onError = (event: ErrorEvent) => failures.fail(`The guidance page failed: ${reasonOf(event.error ?? event.message)}`, UNCAUGHT);
-    const onRejection = (event: PromiseRejectionEvent) => failures.fail(`The guidance page failed: ${reasonOf(event.reason)}`, UNCAUGHT);
+    const onRejection = (event: PromiseRejectionEvent) => failures.fail(`The guidance page failed: ${reasonOf(event.reason)}`, `${UNCAUGHT}; it was thrown at ${stackOf(event.reason)}`);
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
     return () => {

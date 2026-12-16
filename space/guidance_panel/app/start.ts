@@ -4,6 +4,7 @@ import { createServer } from 'vite';
 
 import ports from './ports.json';
 import { serveLaneHome, servePort } from './serve-port';
+import { keepConnectionsOpen } from './server/keep-alive';
 import { servedByWeb } from './server/served-by-web';
 
 // `npm start`, and what the chat that opens the Graph app runs: the explorer's two servers in this one process. Vite
@@ -30,3 +31,4 @@ const vite = await createServer({
   server: { port: page, proxy: servedByWeb(web) },
 });
 await vite.listen();
+if (vite.httpServer) keepConnectionsOpen(vite.httpServer as import('node:http').Server);
