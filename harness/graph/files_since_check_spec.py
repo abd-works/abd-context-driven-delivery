@@ -165,9 +165,9 @@ class SessionRoot:
 
 
 # The judge of b87917ef2e1a: on this repository, with nothing changed, the tree counted 44 files changed since the whole
-# check, so the 15 rules that read the whole copy never said "passing". The session names a folder for each practice; the
-# whole check makes its practices anew, without the session, and reads the module drawings the graph opened by names does
-# not list, which were taken as deleted.
+# check, so the 15 rules that read the whole copy never said "passing". The session names a folder for each practice, and
+# the module drawings it leaves out were taken as deleted. The whole check now runs on the graph opened by names
+# (68c063cf7), so it reads only what that graph lists, and a code file it read is the one that can go.
 with description("a whole check of practices their session gives a folder each") as self:
     with before.all:
         self._folder = SPEC_FOLDERS.temporary()
@@ -175,6 +175,7 @@ with description("a whole check of practices their session gives a folder each")
         (root / "shop/.context").mkdir(parents=True)
         (root / ".context").mkdir()
         (root / "shop/cart.py").write_text(CART_OF_TWO, encoding="utf-8")
+        (root / "shop/till.py").write_text("class Till:\n    def ring(self) -> None:\n        return None\n", encoding="utf-8")
         (root / "shop/.context/shop-model.drawio").write_text(SHOP_DRAWING, encoding="utf-8")
         (root / ".context/story-map.md").write_text("# Story map\n\n## Sell\n\n### Fill cart\n", encoding="utf-8")
         practices = [practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in ("stories", "clean_engineering")]
@@ -189,7 +190,7 @@ with description("a whole check of practices their session gives a folder each")
         check.checked_at(["."], None, root / "whole.json")
         check.look_again()
         self.changed = check.files_changed_since(self.engineering)
-        (root / "shop/.context/shop-model.drawio").unlink()
+        (root / "shop/till.py").unlink()
         check.look_again()
         self.gone = check.files_changed_since(self.engineering)
         names.reads.let_go()
@@ -201,7 +202,7 @@ with description("a whole check of practices their session gives a folder each")
         expect(self.changed).to(be_empty)
 
     with it("should count a file the check read as gone once it is gone from disk"):
-        expect(self.gone).to(equal(["shop/.context/shop-model.drawio"]))
+        expect(self.gone).to(equal(["shop/till.py"]))
 
 
 def measures_of_cart(names: Graph) -> dict[str, object]:

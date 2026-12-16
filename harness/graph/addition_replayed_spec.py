@@ -31,9 +31,14 @@ class _NameTaken(Exception):
     """The edit's own refusal of a second node of one name, as a story map refuses a second story called alike."""
 
 
+def _read_from_map(path: str, **facts: object) -> SimpleNamespace:
+    """A node the graph read from the story map at path, which places it there and in no other file."""
+    return SimpleNamespace(path=path, source=SimpleNamespace(file=_MAP_FILE), place_in=lambda file: _MAP_FILE if file == _MAP_FILE else None, **facts)
+
+
 def _story_at(path: str) -> SimpleNamespace:
     """A story the graph read from the story map at path, its last level naming it."""
-    return SimpleNamespace(path=path, local_name=path.rpartition("/")[2], source=SimpleNamespace(file=_MAP_FILE), places={})
+    return _read_from_map(path, local_name=path.rpartition("/")[2])
 
 
 class _StoryMapRead:
@@ -42,7 +47,7 @@ class _StoryMapRead:
     def __init__(self, stories_under: dict[str, list[SimpleNamespace]]) -> None:
         stories = {path: held for path, held in stories_under.items()}
         edges = SimpleNamespace(direct_children=lambda parent: stories.get(parent.path, []), direct_edge=lambda child: None)
-        self._epics = {path: SimpleNamespace(path=path, source=SimpleNamespace(file=_MAP_FILE), places={}, graph=SimpleNamespace(edges=edges)) for path in stories_under}
+        self._epics = {path: _read_from_map(path, graph=SimpleNamespace(edges=edges)) for path in stories_under}
 
     def nodes_at_path(self, path: str) -> list[SimpleNamespace]:
         return [self._epics[path]] if path in self._epics else []
@@ -93,7 +98,7 @@ def _epic_of(read: _StoryMapRead) -> _Epic:
     """The epic Build Queue In One Call, read from the story map into the graph read."""
     practice = SimpleNamespace(key="stories", reading=SimpleNamespace(in_graph=read))
     practice.reading.graph = SimpleNamespace(practices=SimpleNamespace(of=lambda kind: practice if kind is _Stories else None))
-    epic = _Epic.named("Build Queue In One Call").standing_on(SimpleNamespace(practice=practice, path=_EPIC, source=SimpleNamespace(file=_MAP_FILE), places={}))
+    epic = _Epic.named("Build Queue In One Call").standing_on(_read_from_map(_EPIC, practice=practice))
     epic._loaded_from = _MAP_FILE
     return epic
 

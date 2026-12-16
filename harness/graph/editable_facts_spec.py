@@ -126,16 +126,16 @@ with description("the values of a node a person can change") as self:
             expect((named["value"], named["arguments"])).to(equal(("A shopper pays.", {"file": MAP, "read_path": "increments/first-sale"})))
 
     with context("of the other practices' kinds"):
-        with it("should say what a module's card says"):
+        with it("should say what a module's card says, its stereotypes among them, which module.set_stereotypes writes"):
             expect(self.shop.values("clean_engineering", "Module", "shop")).to(equal({
-                "name": "shop", "description": "Sells books.", "language": "All in Python.", "seam": "`Cart`, `Ledger`", "seam_terms": ["Cart", "Ledger"], "constraint": "",
+                "name": "shop", "description": "Sells books.", "stereotypes": [], "language": "All in Python.", "seam": "`Cart`, `Ledger`", "seam_terms": ["Cart", "Ledger"], "constraint": "",
             }))
 
         with it("should offer a package its own tools, though the graph holds it as a module"):
             expect([fact["tool"] for fact in self.shop.facts("clean_engineering", "Package", "till").values()]).to(equal(["package.rename"]))
 
-        with it("should say an aggregate's description, and nothing of a module card it has none of"):
-            expect(self.shop.values("ddd", "Aggregate")).to(equal({"name": "Cart", "description": "Keeps what a shopper buys."}))
+        with it("should say an aggregate's description and the stereotypes it shares with a module, and nothing of a module card it has none of"):
+            expect(self.shop.values("ddd", "Aggregate")).to(equal({"name": "Cart", "description": "Keeps what a shopper buys.", "stereotypes": []}))
 
         with it("should offer a class of the domain model the tools of a domain class"):
             root = self.shop.facts("ddd", "EntityRoot")

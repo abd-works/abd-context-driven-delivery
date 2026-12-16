@@ -53,9 +53,9 @@ class FilesSinceCheck:
 
     def _changed(self, key: FileKey) -> list[FileNow]:
         """Each file the graph lists, and each the check read, that holds another content than the check read, or none.
-        A file the check read that the graph does not list is gone only when it is gone from disk: the check makes its
-        practices anew, without the session, so it reads folders the session leaves out, such as each module's drawings
-        beside the story map's folder (card b87917ef2e1a)."""
+        A file the check read that the graph does not list is gone only when it is gone from disk, so a file the listing
+        leaves out, such as a module's drawing beside the story map's folder, is never taken as deleted (card
+        b87917ef2e1a)."""
         folder = Path(self._names.folder)
         prefix = f"{folder.as_posix()}/"
         listed = {file.as_posix().removeprefix(prefix): file for file in GraphSources(self._names).files}
