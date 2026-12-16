@@ -50,12 +50,25 @@ class SectionLinesRefused(ValueError):
 
 
 class TablePlace(NamedTuple):
-    """Where one examples table is written: the heading of the group above it, empty for none, and the lines of its
-    header and of its last row."""
+    """Where one examples table is written: the heading of the group above it, empty for none, the lines of its
+    header and of its last row, and the target of each link to the class it holds the examples of, which its group's
+    heading writes, else its first column's header (*ExamplesTable* ``heading_links``)."""
 
     group: str
     header: int
     last: int
+    targets: Tuple[str, ...] = ()
+
+    def is_of(self, group: str) -> bool:
+        """Whether this is the table group names: by the target of a link group writes, so a table headed by a link
+        to a class is found whatever words either link says (``graph-identity``), else by its group heading's words."""
+        named = link_targets(group)
+        return bool(named & set(self.targets)) if named else self.group == group
+
+
+def link_targets(written: str) -> set:
+    """The target of each markdown link written holds, as written."""
+    return {found.group(2).strip() for found in LINK.finditer(written)}
 
 
 class GivenLines(NamedTuple):
@@ -411,7 +424,7 @@ class SectionLines:
         column the table does not have, a row that names no example, a name its naming cell says otherwise, and the
         name of another of the story's examples."""
         tables = [] if self.is_scenario else self.tables()
-        found = [each for each in tables if each.group == group] if group else tables
+        found = [each for each in tables if each.is_of(group)] if group else tables
         if len(found) > 1:
             raise SectionLinesRefused(f"it writes several examples tables: name one of {', '.join(each.group or 'one under no group' for each in found)}")
         headers = self.headers(found[0]) if found else [*(["example"] if name and name not in cells.values() else []), *cells]
@@ -459,7 +472,8 @@ class SectionLines:
                 reading.heading(kind, _level(line), HEADING_PATTERN.match(line).group(2))
             elif reading.open and TABLE_LINE.match(line):
                 last = next((each for each in range(at, self.end) if not TABLE_LINE.match(self.lines[each])), self.end) - 1
-                found.append(TablePlace(reading.group, at, last))
+                class_named = " ".join(reading.group_links) or (table_cells(line) or [""])[0]
+                found.append(TablePlace(reading.group, at, last, tuple(sorted(link_targets(class_named)))))
                 at = last
             at += 1
         return found
@@ -469,7 +483,7 @@ class SectionLines:
         several and group names none of them."""
         self.refuse_table_under_no_heading()
         held = self.tables()
-        found = [each for each in held if each.group == group] if group else held
+        found = [each for each in held if each.is_of(group)] if group else held
         if len(found) != 1:
             named = ", ".join(each.group or "one under no group" for each in held) or "none"
             raise SectionLinesRefused(f"it writes no one examples table {group!r}: its tables are {named}" if group or not held else f"it writes several examples tables: name one of {named}")

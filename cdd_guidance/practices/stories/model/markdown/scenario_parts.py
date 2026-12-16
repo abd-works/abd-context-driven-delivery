@@ -157,6 +157,11 @@ class ExamplesTable:
         return False
 
     @property
+    def group_links(self) -> List[str]:
+        """Each link the heading of the group being read writes, whole, as written; none under no group."""
+        return list(self._group_links)
+
+    @property
     def heading_links(self) -> Dict[str, List[str]]:
         """The links of the heading that names the class the table being read is the examples of, by the heading's
         words, as written (``[cart](../../.context/domain-model.md#cart-entity)``): its group heading's, else its first

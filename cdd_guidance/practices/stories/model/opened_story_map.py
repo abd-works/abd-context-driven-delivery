@@ -1305,7 +1305,9 @@ class OpenedStoryMap(OpenedSections):
         texts, file = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root, node.source.file).resolve()
         numbered, holder = example.named_by_its_place, example.scope.read_path
         take = lambda in_graph: in_graph.removed(example.read_path) and (not numbered or in_graph.section_read_again(holder, self._practice))  # noqa: E731 - the one removal
-        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, held: True, take, (file, lambda: ExampleNodeLines(node, texts).take_out() is None)))
+        own_row = example.outline_row and example.scope.is_outline
+        row = ExampleNodeLines(node, texts)
+        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, held: True, take, (file, lambda: (row.take_out() if own_row else row.taken_out_with_emptied_table()) is None)))
 
     def _save_removed_from_map(self, removed: StoryNode, nodes: list[Node]) -> StoryMap:
         """Take out the lines removed and every node under it are written on in the story map, and each removed story's
