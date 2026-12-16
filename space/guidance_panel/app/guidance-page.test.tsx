@@ -206,6 +206,15 @@ describe('the guidance page opened on the session graph-fixes', () => {
     expect(document.documentElement.dataset.theme).toBe(before);
   });
 
+  // The person, 2026-12-16, on the wordmark at the top of the Knowledge Graph pane: "belongs on the panel top right;
+  // title is CDD Interface".
+  it('should draw the abd.works wordmark titled CDD Interface at the end of the panel\'s first line', async () => {
+    await openPage();
+    await screen.findByTestId('graph');
+    const wordmark = within(panel()).getByRole('link', { name: 'abd.works CDD Interface' });
+    expect([wordmark.textContent, wordmark.parentElement?.lastElementChild === wordmark, wordmark.parentElement === panel().firstElementChild]).toEqual(['CDD Interface', true, true]);
+  });
+
   it('should draw the guidance panel above the panes', async () => {
     await openPage();
     await screen.findByTestId('graph');

@@ -827,6 +827,13 @@ it('should draw no theme toggle, the guidance panel having the one', async () =>
   expect(screen.queryByRole('button', { name: /look$/ })).toBeNull();
 });
 
+// The person, 2026-12-16: the wordmark "belongs on the panel top right", so the pane draws none.
+it('should draw no abd.works wordmark of its own', async () => {
+  render(<PanesOfPage />);
+  await screen.findByRole('button', { name: 'Expand clean_engineering' });
+  expect([screen.queryAllByRole('link', { name: /abd\.works/ }).length, screen.queryAllByText(/knowledge graph/i, { selector: '.page-hero-label' }).length]).toEqual([0, 0]);
+});
+
 it('should force a reload from the top right of the page', async () => {
   const user = userEvent.setup();
   render(<PanesOfPage />);
