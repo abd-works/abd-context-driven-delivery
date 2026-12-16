@@ -45,6 +45,10 @@ class _Bookshop:
         for fidelity, format in {"model": "markdown", "tactics": "python"}.items():
             self.server.invoke("fidelity-session-output.choose_format", {
                 "session": ".sessions/bookshop/session.json", "practice": "ddd", "fidelity": fidelity, "format": format, "is_chosen": True})
+        # The session's graph opens by names and reads a file only once a node of it is opened, so it is made to read
+        # every file of the bookshop first: what the graph holds after an edit then differs from a read of the files
+        # only by what the edit did, not by a file nothing had opened yet, such as the baskets' code.
+        self._graph.reads.refresh([str(self.root / file) for file in (DOCUMENT, CODE, BASKET_CODE)], checks=False)
 
     def edited(self, tool: str, file: str, path: str, **arguments: object) -> "_Bookshop":
         called = ToolCall({"file": file, "read_path": path, **arguments}, self.root, ToolRequest(tool=tool, answers_a_chat=True))
@@ -80,10 +84,12 @@ class _Bookshop:
         return [failure for format in self._graph.active_formats if (failure := self._graph.changes.failure_of(format))]
 
     def _nodes(self) -> list:
+        """Each node with its places and its edges, the edges sorted: the order they were added in is the order the
+        files were read in, which an edit changes and the files do not say."""
         nodes = ToolCall({}, self.root).session.graph.practices.opened["ddd"].reading.in_graph
         return [
             (node.path, node.type, sorted((each.file, each.line, each.end_line) for each in node.places.values()),
-             [(kind, edge.child.path) for kind in nodes.edge_index.kinds for edge in nodes.edge_index.from_parent(kind, node)])
+             sorted((kind, edge.child.path) for kind in nodes.edge_index.kinds for edge in nodes.edge_index.from_parent(kind, node)))
             for node in nodes.nodes() if node.source is not None and node.type != "File"
         ]
 
