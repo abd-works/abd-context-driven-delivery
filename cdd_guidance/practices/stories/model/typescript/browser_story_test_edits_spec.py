@@ -168,6 +168,21 @@ with description("a browser story test of a story") as self:
         with it("should call its test by the new name"):
             expect(self.edit.lines).to(equal(three_times('test("Open it", async ({ page }) => {')))
 
+    # Issue #260: a step of this repository's organize-ticket-hierarchy.story.ui.spec.ts, which says no step's words, was
+    # said anew, and the change waited with "typescript cannot write one Step's own lines yet", holding back every later one.
+    with context("whose step is said anew where the test says no step's words"):
+        with before.all:
+            self.edit = BrowserTestEdit(DEEPER, "step.rename", "open-a-board/step-1", name="the Person clicks it")
+
+        with it("should leave the test as it is"):
+            expect(self.edit.lines).to(equal(three_times()))
+
+        with it("should hold back no edit"):
+            expect([self.edit.waits, *self.edit.waits_at_synch]).to(equal([""] * 4))
+
+        with it("should name the test's line, with the step whose code the person checks there"):
+            expect(self.edit.left).to(equal(f"{TEST}\n3: says no step's words, so CDD writes none there: check its code does this step: When the Person clicks it"))
+
     with context("whose scenario is renamed"):
         with before.all:
             self.edit = BrowserTestEdit(NAMED, "scenario.rename", "open-a-board", name="Open the Person's board")

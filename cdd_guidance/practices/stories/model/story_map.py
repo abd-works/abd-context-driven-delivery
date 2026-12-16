@@ -771,9 +771,7 @@ class StoryNode(PersistentNode, ABC):
     def put_taken_by(self, holder: Node, at: Location, operation: str, arguments: Dict[str, Any]) -> bool:
         """Whether holder's block written at at, in a story test, takes operation's edit, which puts something in among
         its parts (``put_in_code``); nothing is written."""
-        adapter = holder.practice.formats.adapter_class(Format.from_extension(Path(at.file).suffix).name)
-        written = self._as_written_by(adapter, holder)
-        read = written.span_read(written.span_lines(self.persisted_on.file_texts, at).text, adapter)
+        written, read = self._read_at(holder, at)
         try:
             if read is not None:
                 written.span_edited(read, operation, arguments)
@@ -781,11 +779,24 @@ class StoryNode(PersistentNode, ABC):
             return False
         return read is not None
 
+    def opens_at(self, holder: Node, at: Location) -> bool:
+        """Whether holder's block written at at, in a story test, opens with the call this node's kind is written as
+        there, such as a step's ``step(page, 'When ...'``; the statements of a browser story test's test that names no
+        step open none, since the graph gives each such step the line its first statement starts on."""
+        return self._read_at(holder, at)[1] is not None
+
+    def _read_at(self, holder: Node, at: Location) -> Tuple["StoryNode", Optional["StoryNode"]]:
+        """This node as the format of the story test at at writes it, standing on holder, and what it reads of holder's
+        block there; none read when the block opens with no call of this node's kind."""
+        adapter = holder.practice.formats.adapter_class(Format.from_extension(Path(at.file).suffix).name)
+        written = self._as_written_by(adapter, holder)
+        return written, written.span_read(written.span_lines(self.persisted_on.file_texts, at).text, adapter)
+
     def names_declared(self, place: Optional[Location], operation: str) -> None:
         """Declare each name its lines at place call once operation is written there, for a kind a story test in code
         writes (*StoryTestLines*); a kind another format writes calls none."""
 
-    def rendered_in_code(self, path: str, format: str, operation: str, arguments: Dict[str, Any], skipping: str = "") -> bool:
+    def rendered_in_code(self, path: str, format: str, operation: str, arguments: Dict[str, Any], skipping: Tuple[str, ...] = ()) -> bool:
         """Write operation's edit, with arguments, on the block of each node the knowledge graph holds at path in a story
         test of format, a code format, rendered through the format's adapter at each place the graph holds it written at
         there, a story's call among them when a scenarios file beside the story test names the story
@@ -793,11 +804,11 @@ class StoryNode(PersistentNode, ABC):
         for the edit, such as a scenario's with no examples comment, being one not written. A node no story test writes
         has nothing to write. A story test that could not be written keeps no other from it, and the first is the file
         the failure is told for (``file_in``), with what it says of the line in its way (*StoryTestLeft*). A story test
-        whose file name holds skipping is passed by, its block left as it is, as the edit's answer tells."""
+        whose file name holds one of skipping is passed by, its block left as it is, as the edit's answer tells."""
         left, refused_for = [], {}
         self._not_written.pop(format, None)
         for node, place in self.story_map.opened.code_places_of(path, format):
-            if skipping and skipping in place.file:
+            if any(each in place.file for each in skipping):
                 continue
             try:
                 written = self.rendered_on(node, place, operation, arguments)
@@ -1849,7 +1860,25 @@ class Step(CodeHeld):
         opened = self.story_map.opened
         if isinstance(self._held_in, Background):
             return opened.tests_not_chosen_told(self._held_in.save_given_said(self), self, left, "rename")
+        alone += self.browser_tests_saying_no_words()
         return opened.tests_not_chosen_told(_told_left_alone(opened.saved_and_told(lambda: opened.save_step_said(self), self.scenarios_edited()), alone), self, left, "rename")
+
+    def browser_tests_saying_no_words(self) -> List[str]:
+        """Each place a browser story test gives this step that holds only its code, under the story test, with the step
+        for the person to check that code against: what it says is written in no line there, so an edit of its words
+        writes nothing there (``_places_saying_no_words``)."""
+        opened = self.story_map.opened
+        return [
+            f"{at.file}\n{at.line}: says no step's words, so CDD writes none there: check its code does this step: {self.keyword} {self.words_in_code}"
+            for format in opened.code_formats_written(self)
+            for at in self._places_saying_no_words(format)
+        ]
+
+    def _places_saying_no_words(self, format: str) -> List[Location]:
+        """Each place a browser story test of format gives this step whose block opens with no step call, as in a test
+        whose steps are read from its statements (*ScreenSpecFile*): the line its first statement starts on, which says
+        none of the step's words. Issue #260: a rename waited there, holding back every later change of the test."""
+        return [at for holder, at in self.story_map.opened.code_places_of(self.read_path, format) if SCREEN_SPEC_STEM in at.file and not self.opens_at(holder, at)]
 
     def story_tests_not_chosen(self) -> List[Tuple[str, str]]:
         """Each story test in a language the session has not chosen that runs this step, which its rename or removal
@@ -1981,6 +2010,7 @@ class Step(CodeHeld):
         self.keyword = word
         if word in ("Given", "When", "Then"):
             self.step_type = StepType(word.lower())
+        alone += self.browser_tests_saying_no_words()
         return _told_left_alone(self.story_map.opened.saved_and_told(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited()), alone)
 
     @property
@@ -2083,7 +2113,8 @@ class Step(CodeHeld):
                 said = {"name": background.recorded_name, "given": self._said_before(change), "text": self._said_by(change), "others": givens_said(change, _BESIDE_KEPT) or background.words_beside([self])}
                 return BackgroundInCode(background.parent).written(format, "given_said", said)
             SaidOtherwise(self._graph_node).drop_said_before(change.node_name)
-            return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.words_in_code})
+            unsaid = tuple(at.file for at in self._places_saying_no_words(format))
+            return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.words_in_code}, skipping=unsaid)
         if isinstance(self._held_in, Background) and change.operation == "new_continuation":
             return self._held_in.given_written_in_code(format, change.arguments["keyword"].strip().capitalize(), change.arguments["text"].strip(), [*givens_said(change), *givens_said(change, _BESIDE_KEPT)], self._said_before(change))
         if isinstance(self._held_in, Background) and change.operation == "remove":
@@ -3396,7 +3427,7 @@ class Scenario(Grounded):
         is left as it is and holds back no later edit; a new example's answer says what the person adds there
         (``browser_tests_left_without``)."""
         examples = {example.name: example.cells() or example.name for example in self._own_rows()}
-        return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline}, skipping=SCREEN_SPEC_STEM)
+        return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline}, skipping=(SCREEN_SPEC_STEM,))
 
     def steps_in(self, step_type: StepType) -> List[Step]:
         return [step for step in self.steps if step.step_type == step_type]
