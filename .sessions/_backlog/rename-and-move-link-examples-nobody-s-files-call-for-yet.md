@@ -1,0 +1,3 @@
+# Rename and move link examples nobody's files call for yet
+
+Level 5, left from card 40cea6d3398b. Three per-practice rename/move link examples were not written because no file in either checkout, and no change log entry, holds the case: (1) a BDD node as the target of a link another file holds (no practice links to BDD nodes); (2) a UX screen moved to a new path (no tool gives a screen a new path; screen.move_before only reorders); (3) a DDD move that changes a link's text (a block moved inside its document keeps its anchor; the bounded-context map and context-file links are DDD's own rewrite, waiting on card a8a4d9d9dfb9). Write each when a real file first holds the case.
