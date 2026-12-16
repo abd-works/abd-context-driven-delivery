@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.rules_code import RULES_OF_PRACTICES
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import ProjectToolsets
@@ -97,9 +98,12 @@ class GuidancePageProject:
         if served is None:
             served = self._served[checkout] = ProjectToolsets(project=checkout)
             served.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
+        # The cdd server answers a page's call as the call being answered (``McpHost.answer_for_chat``), so what differs
+        # by session is that of the session the call names; its answer is read into JSON inside it, as the server does.
+        call = ToolCall(arguments or {}, checkout, ToolRequest(tool=tool))
         # A page waits a moment for git's answer to be asked again; each ask here is a moment later.
-        with patch("space.session.files.session_files.UNCOMMITTED_KEPT_SECONDS", 0):
-            return json.loads(json.dumps(served.invoke(tool, arguments or {}), default=data_of))
+        with patch("space.session.files.session_files.UNCOMMITTED_KEPT_SECONDS", 0), CALLS_BEING_ANSWERED.answering(call):
+            return json.loads(json.dumps(served.answer(tool, call), default=data_of))
 
     def epics_shown(self, checkout: Path) -> list[str]:
         """The epics in the Stories tree the Knowledge Graph draws of checkout."""

@@ -564,16 +564,11 @@ class ProjectToolsets:
 
     def answer(self, mcp_name: str, call: ToolCall) -> object:
         """Answer call with the tool published as mcp_name, or with the instructions published so, expanded for it;
-        either may be named the way a client spelled it. The call is the one being answered while its tool runs
-        (``CALLS_BEING_ANSWERED``), as a chat's call is on the host, so what differs by session is that of the session
-        the call works for wherever the tool is reached from, a spec or a script in process too."""
-        from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
-
+        either may be named the way a client spelled it."""
         published = self.enrolled(mcp_name)
         if published is None:
             raise ToolNotEnrolled(self.resolve_call_name(mcp_name))
-        with CALLS_BEING_ANSWERED.answering(call):
-            return published.answer(call)
+        return published.answer(call)
 
     @classmethod
     def of_repo(cls, repo: Path | str) -> ProjectToolsets:

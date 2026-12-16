@@ -139,8 +139,9 @@ change log of its own, while the saved graph it shared recorded a position in wh
   validate's reports alike) are asked of the session the call being answered is for, else of the session that last
   asked for the graph, as a spec or a script asks in process, else of the main session. The session a call is for is
   the one it names, by `session` or by the ticket it acts on (`ToolCall.works_for`, `ToolCall.session_worked_for`),
-  else its chat's open session; a tool reached in process (`ProjectToolsets.answer`) is answered as the call being
-  answered too. What reads one named session's outputs whatever session calls, such as the board's column of a
+  else its chat's open session. Every call the cdd server answers, a chat's or a page's, is the call being answered
+  (`McpHost.answer_for_chat`); a tool reached in process outside one, as a spec reaches it, answers for the session that
+  last asked, and a spec that stands for a page marks its call so. What reads one named session's outputs whatever session calls, such as the board's column of a
   ticket (*RequiredFidelity*) and its reports (`ReportFile.from_output`), holds that session's own output and never
   asks the shared practice. A view a session draws reads its own session's switches and areas
   (`SessionGraph.viewed`), whichever call asks for it. The overlays applied are those the sessions holding the graph
