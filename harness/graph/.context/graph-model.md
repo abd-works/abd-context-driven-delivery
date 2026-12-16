@@ -68,6 +68,7 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 + explorer_branch(node_id: str, filter: FilterRequest | None = None): ExplorerEntry | None
 + made_in_tree(nodes: list[Node]): list[MadeInTree]
 
++ changed_in_tree(node_id: str): list[MadeInTree]
 ---<<creates>>--> Filter
 ---<<creates>>--> FilterChoices
 

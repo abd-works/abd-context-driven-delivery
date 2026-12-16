@@ -292,7 +292,9 @@ class Shop:
         """What tool sends a chat that calls it, the writes it leaves for after its answer made before this returns."""
         call = ToolCall(arguments, self.project, ToolRequest(tool=tool, mcp_host=SimpleNamespace(checkout_toolsets=self._server), answers_a_chat=True))
         with CALLS_BEING_ANSWERED.answering(call):
-            answered = json.loads(json.dumps(self._server.answer(tool, call).for_chat(call), default=data_of))
+            answer = self._server.answer(tool, call)
+            # What the cdd server sends the chat in the answer's place (``McpHost.answer_for_chat``).
+            answered = json.loads(json.dumps(answer.for_chat(call) if hasattr(answer, "for_chat") else answer, default=data_of))
         WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
         return answered
 

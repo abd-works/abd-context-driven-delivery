@@ -94,6 +94,10 @@ class _EditedGraph:
         """No practice is open, so no edit makes a node the tree shows."""
         return []
 
+    def changed_in_tree(self, node_id: str) -> list:
+        """No practice is open, so no edit changes a node the tree shows."""
+        return []
+
 
 class _NodeLeavingLines(PersistentNode):
     """A node whose edit left lines as they were, which it tells with its answer."""
@@ -242,20 +246,18 @@ with description("a batch of node edits made in one call"):
             expect(self.graph.changes.position_of(_DRAWIO)).to(equal(3))
 
     # Card 39a63bad59b9: a chat's graph.batch was sent the last edit's whole model, as a node tool answers it, though a
-    # chat's call of one edit is sent only the node it changed.
-    with context("that a chat's call makes, each edit noting the node it changed"):
+    # chat's call of one edit is sent only the node it changed; card 5fa4d5351c19: a view's was, several MB of a story map
+    # for one story renamed.
+    with context("that a call makes, each edit noting the node it changed"):
         with before.each:
             with CALLS_BEING_ANSWERED.answering(self.call):
                 self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two")])
 
-        with it("should send a chat the node the last edit changed as its answer"):
-            expect(self.answer.for_chat(self.call).answer).to(equal({"story": "Two"}))
+        with it("should answer the node the last edit changed"):
+            expect(self.answer.answer).to(equal({"story": "Two"}))
 
-        with it("should send a chat each edit's changed node in place of its tool's answer"):
-            expect([edit.answered for edit in self.answer.for_chat(self.call).edits]).to(equal([{"story": "One"}, {"story": "Two"}]))
-
-        with it("should keep the last edit's whole answer for a view"):
-            expect(self.answer.answer).to(equal({"named": "Two", "put_off": False}))
+        with it("should answer each edit's changed node in place of its tool's answer"):
+            expect([edit.answered for edit in self.answer.edits]).to(equal([{"story": "One"}, {"story": "Two"}]))
 
     with context("that a chat's call makes, an edit before the last leaving lines its node tells"):
         with before.each:
@@ -264,9 +266,6 @@ with description("a batch of node edits made in one call"):
 
         with it("should tell with each edit what its node tells"):
             expect([edit.told for edit in self.answer.edits]).to(equal([{"lines_left": ["One"]}, {}]))
-
-        with it("should send a chat the same"):
-            expect([edit.told for edit in self.answer.for_chat(self.call).edits]).to(equal([{"lines_left": ["One"]}, {}]))
 
     with context("that an edit fails part way"):
         with before.each:
@@ -461,7 +460,7 @@ with description("a batch of node edits made in one call"):
 
 with description("an edit's answer, as the installer reads it to write the language adapters"):
     with it("should name every type of its arguments, so its hints can be evaluated"):
-        expect(sorted(typing.get_type_hints(EditAnswered.__init__))).to(equal(["answer", "edited", "failure", "made", "position", "refusal", "return", "told", "tool"]))
+        expect(sorted(typing.get_type_hints(EditAnswered.__init__))).to(equal(["answer", "changed", "edited", "failure", "made", "position", "refusal", "return", "told", "tool"]))
 
     with it("should name the type of the nodes it made"):
         expect(str(typing.get_type_hints(EditAnswered.made.fget)["return"])).to(equal("list[harness.graph.explorer.MadeInTree]"))

@@ -1593,6 +1593,14 @@ class GraphExplorer:
         made = {id(node) for node in nodes}
         return [placed for node in nodes if not _below_any(node, made) and (placed := MadeInTree.of(node, level)) is not None]
 
+    def changed_in_tree(self, node_id: str) -> list[MadeInTree]:
+        """Where the explorer tree shows the node node_id now, which an edit renamed, moved or changed, read as
+        made_in_tree reads a node, its entry closed (``MadeInTree.closed``); none for an id the graph no longer holds,
+        or a node the tree keeps nothing of."""
+        node = self.node(node_id) if node_id else None
+        placed = MadeInTree.of(node, ExplorerLevel(Filter(self, self.practices.narrowed(None)))) if node is not None else None
+        return [] if placed is None else [placed.closed()]
+
 
 def _below_any(node: Node, held: set[int]) -> bool:
     """Whether a node above node, its home parent or one above that, is one of held, by ``id``."""

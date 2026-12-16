@@ -563,6 +563,11 @@ class MadeInTree:
         place = ids.index(node.node_id) if node.node_id in ids else 0
         return cls(entry, under.node_id, ids[place - 1] if place > 0 else "")
 
+    def closed(self) -> MadeInTree:
+        """This place with its entry closed (``ExplorerEntry.closed``): the node's own facts, the entries below it left
+        out, as an edit that changed a node answers it, never its whole branch."""
+        return MadeInTree(self._entry.closed(), self._under, self._after)
+
     @property
     @data_field
     def entry(self) -> ExplorerEntry:

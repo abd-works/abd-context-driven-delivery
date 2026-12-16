@@ -40,31 +40,33 @@ def _meant_for_the_person(failure: Exception) -> str:
 
 class EditAnswered:
     """What one edit of a batch did: the tool it called, and the change-log position its change was kept at, or the
-    failure that stopped the batch at it. Its tool's answer is kept, and the batch answers only the last edit's, since
-    a node tool answers its whole model, which fifty edits would send fifty times; what the node it changed tells with
-    its answer (``PersistentNode.told_with_answer``) is answered for every edit."""
+    failure that stopped the batch at it; the nodes it made, or the node it changed, where the explorer tree shows each.
+    Its answer is the node it changed, never its tool's answer, which for a node tool is its whole model: a story's
+    rename answered a view the whole story map, several MB on a real map (card 5fa4d5351c19). The batch answers only the
+    last edit's; what the node it changed tells with its answer (``PersistentNode.told_with_answer``) is answered for
+    every edit."""
 
-    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None, told: dict[str, list[str]] | None = None, refusal: str = "", made: list[MadeInTree] | None = None) -> None:
+    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None, told: dict[str, list[str]] | None = None, refusal: str = "", made: list[MadeInTree] | None = None, changed: list[MadeInTree] | None = None) -> None:
         self._tool = tool
         self._made = list(made or [])
+        self._changed = list(changed or [])
         self._position = position
         self._failure = failure
         self._refusal = refusal
         self._told = told or {}
-        self.answered = answer
-        """What the edit's tool answered; none for an edit that failed."""
-        self.edited = edited
-        """The node the edit changed, as its tool noted it on the call being answered (``ToolCall.edited``); none for an
-        edit that noted none."""
+        self._answer = answer
+        self._edited = edited
 
-    def for_chat(self) -> EditAnswered:
-        """This edit as a chat is sent it: the node it changed in place of its tool's answer, which for a node tool is
-        its whole model, as a chat is sent one edit's answer (``PersistentNode.for_chat``); its answer when it noted no
-        node."""
+    @property
+    def answered(self) -> Any:
+        """The node the edit changed, as its tool noted it on the call being answered (``ToolCall.edited``), as it
+        stands when the answer is sent (``PersistentNode.as_answered``), since a read of its file may replace the graph's
+        node of it before then; what its tool answered when it noted none; none for an edit that failed."""
         from harness.graph.persistent_node import PersistentNode
 
-        edited = self.edited.as_answered() if isinstance(self.edited, PersistentNode) else self.edited
-        return EditAnswered(self._tool, self._position, self.answered if edited is None else edited, self._failure, self.edited, self._told, self._refusal, self._made)
+        if isinstance(self._edited, PersistentNode):
+            return self._edited.as_answered()
+        return self._answer if self._edited is None else self._edited
 
     @property
     @data_field
@@ -107,6 +109,15 @@ class EditAnswered:
         that made no node, such as a rename, a move or a removal, or that failed."""
         return list(self._made)
 
+    @property
+    @data_field
+    def changed(self) -> list[MadeInTree]:
+        """The node an edit that made none changed, such as a rename or a move, where the explorer tree shows it now: its
+        own entry, the entries below it left out, with the path and id its tools name it by now, which a rename changes,
+        so a view names it by them in its next edit (GitHub #271); none for an edit that made a node, that noted none,
+        or that failed, and none for a node the graph holds no more, as after a removal."""
+        return list(self._changed)
+
 
 class BatchAnswered:
     """What a batch did: each edit it made, in order, up to and with the one that failed, if one did; the formats of
@@ -124,21 +135,16 @@ class BatchAnswered:
     def edits(self) -> list[EditAnswered]:
         return list(self._edits)
 
-    def for_chat(self, call: ToolCall) -> BatchAnswered:
-        """What a chat's call of the batch is sent in its place (``McpHost.answer_for_chat``): the batch with each edit's
-        answer swapped for the node it changed (``EditAnswered.for_chat``), so its answer is the last edited node, not
-        the whole model a node tool answers. A view's call is sent the batch whole, which it reads back."""
-        return BatchAnswered([edit.for_chat() for edit in self._edits], self._files, self._waiting, self._first_position, self._last_position)
-
     @property
     @data_field
     def answer(self) -> Any:
-        """What the last edit made answered, as its tool answers it, such as the model as it stands after the batch;
-        none when no edit was made."""
+        """What the last edit made answered (``EditAnswered.answered``): the node it changed, or its tool's answer when it
+        noted none; none when no edit was made. A chat and a view are sent the same."""
         made = [edit for edit in self._edits if not edit.failure]
         if not made:
             return None
-        return made[-1].answered if isinstance(made[-1].answered, str) else data_of(made[-1].answered)
+        answered = made[-1].answered
+        return answered if isinstance(answered, str) else data_of(answered)
 
     @property
     @data_field
@@ -308,7 +314,9 @@ class NodeBatch:
         edited = self._call.edited
         # Taken as the edit is made, since a later edit of the same node leaves it telling its own.
         told = edited.told_with_answer if isinstance(edited, PersistentNode) else None
-        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told, made=self._graph.made_in_tree(held.made()))
+        made = self._graph.made_in_tree(held.made())
+        changed = [] if made or not isinstance(edited, PersistentNode) else self._graph.changed_in_tree(_node_id_of(edited.as_answered()))
+        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told, made=made, changed=changed)
 
 
 class _HeldBefore:
@@ -333,6 +341,11 @@ class _HeldBefore:
     def made(self) -> list[Node]:
         written = {whole_path(path) for path in self._written.before}
         return [node for nodes, before in self._marks or [] for node in nodes.held_since_ids(before) if _written_in(node, written)]
+
+
+def _node_id_of(answered: object) -> str:
+    """The id of the node answered names, as ``PersistentNode.as_answered`` answers it: the node, or its data."""
+    return str(answered.get("node_id", "")) if isinstance(answered, dict) else str(getattr(answered, "node_id", ""))
 
 
 def _written_in(node: Node, written: set[Path]) -> bool:
