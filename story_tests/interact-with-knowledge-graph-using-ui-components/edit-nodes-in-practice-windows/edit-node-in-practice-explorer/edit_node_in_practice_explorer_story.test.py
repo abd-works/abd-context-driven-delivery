@@ -282,3 +282,23 @@ with story("Edit Node In Practice Explorer"):
         with and_("the panes and the story map's markdown show *Sell Books Online*"):
             expect(("Sell Books Online" in self.page.names(), "# (E) Sell Books Online" in self.page.text(MAP))).to(equal((True, True)))
             self.page.leave()
+    # The page's side, the entry above read again and put in place with the open rows kept open, is proven in
+    # knowledge-graph-pane.test.tsx ("should take away a scenario a chat removed"); here the call the pane holds open.
+    with scenario("A node a chat removes leaves an open Knowledge Graph at once"):
+        with given("the Knowledge Graph Explorer shows the story *Add Book To Cart* open, with its scenario *Add one book*"):
+            self.page = KnowledgeGraphPage()
+            # Kept in every language, as the removal above keeps them: with none chosen, the trees still showed the
+            # scenario after the removal though its file no longer held it (told to the lead on card ba34e08d0c61).
+            self.page.keep_story_tests_in(*STORY_TEST_LANGUAGES)
+            self.page.shown = self.page.tree()
+            self.position = self.page.answered("session.graph_changes_after", session=SESSION_NAME, position=-1)["position"]
+            expect(self.page.under("Add Book To Cart")).to(contain("Add one book"))
+        with when("a chat removes *Add one book* with its node tool"):
+            started = time.perf_counter()
+            self.page.answered("scenario.remove", file=SCENARIOS, read_path=ONE_BOOK)
+            self.changes = self.page.answered("session.graph_changes_after", session=SESSION_NAME, position=self.position)
+            self.page.shown = self.page.tree()
+            self.seconds = time.perf_counter() - started
+        with then("the Knowledge Graph Explorer no longer shows *Add one book* within one second, and *Add Book To Cart* stays open"):
+            expect((self.changes["changed"], "Add one book" in self.page.under("Add Book To Cart"), self.seconds < SHOWN_WITHIN_SECONDS)).to(equal(([{"practice": "stories", "path": ONE_BOOK, "path_after": None}], False, True)))
+            self.page.leave()

@@ -133,6 +133,12 @@ epic.rename("Sell Books Online")
 *Then* the chat is told the rename, the drawio format, the file and the error
 *And* the panes and the story map's markdown show *Sell Books Online*
 
+#### Scenario: A node a chat removes leaves an open Knowledge Graph at once
+
+*Given* the Knowledge Graph Explorer shows the story *Add Book To Cart* open, with its scenario *Add one book*  
+*When* a chat removes *Add one book* with its node tool  
+*Then* the Knowledge Graph Explorer no longer shows *Add one book* within one second, and *Add Book To Cart* stays open
+
 ## Story: Edit Stories Graph In Practice Explorer
 
 The Story Explorer's edits of a story's scenarios, steps and examples, each through the Stories node tool for that node.
