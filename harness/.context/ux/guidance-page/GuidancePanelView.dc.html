@@ -54,10 +54,11 @@ body{margin:0}
 <button type="button" title="{{shown.tip}}" style="{{shown.style}}">{{shown.label}}<sup>{{shown.count}}</sup></button>
 </sc-for>
 </span>
-<span role="group" aria-label="Read the open file with" style="display: flex; gap: 4px; margin-left: 8px">
-<sc-for list="{{reads}}" as="read" hint-placeholder-count="2">
-<button type="button" title="{{read.tip}}" style="{{read.style}}">{{read.label}}</button>
+<span role="group" aria-label="Rules" style="display: flex; gap: 4px; margin-left: 8px">
+<sc-for list="{{rules}}" as="collection" hint-placeholder-count="2">
+<button type="button" title="{{collection.tip}}" style="{{collection.style}}">{{collection.label}}<sup>{{collection.count}}</sup></button>
 </sc-for>
+<button type="button" title="{{crossFileTip}}" style="{{crossFileStyle}}">Cross-file</button>
 </span>
 </div>
 <sc-if value="{{hasGit}}" hint-placeholder-val="{{false}}">
@@ -210,14 +211,19 @@ class Component extends DCLogic {
       healthLabel: 'CDD', repoLabel: s.repo || 'abd-cdd', sessionLabel: s.session === null ? 'main' : (s.session || 'graph-fixes'),
       healthTip: health.tip || (!health.text || health.text === 'server healthy' ? 'The CDD server is running.' : 'The CDD server: ' + health.text + '.'),
       healthStyle: 'font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; cursor: default; color: ' + tone(health.tone || 'green') + ';',
-      // Which files every pane shows (GuidanceSelection.files_shown), one at a time, Session files as the page opens, and
-      // what they are read with: Rules, and Cross-file beside it, both off as the page opens (FilesPage.toggleRules,
-      // toggleCrossFile); they left the File Explorer's head.
+      // Which files every pane shows (GuidanceSelection.files_shown), one at a time, Session files as the page opens.
       filesShown: [['all', 'All files', "Every file in the session's folders"], ['session', 'Session files', 'The files of the stages, practices and formats chosen'], ['changes', 'Changes', 'The files changed since the last commit']].map(([key, label, tip]) => ({
         label, tip, count: key === 'changes' ? String(ui.changeCount == null ? 0 : ui.changeCount) : '',
         style: pill((ui.filesShown || 'session') === key, BRAND.accent) + ' font-size: 11px;' })),
-      reads: [['rules', 'Rules', "The open file's own rules, and the rules and violations in every pane's graph"], ['crossFile', 'Cross-file', 'Only the rules that link files and practices: the graph reads the whole working copy first']].map(([key, label, tip]) => ({
-        label, tip, style: pill(!!(ui.reads || {})[key], BRAND.accent) + ' font-size: 11px;' })),
+      // The session's one choice of rules, which every pane reads (GuidanceSelection.rules, is_cross_file): a
+      // RulesCollectionView for each practice's shared rules and each fidelity's own, with its count of violations in the
+      // live graph, and Cross-file beside them, all off as the page opens. The File Explorer's head has no rules control.
+      rules: (ui.rules || [{ label: 'Stories', count: 0 }, { label: 'Story map', count: 2 }]).map(c => ({
+        label: c.label, count: String(c.count || 0),
+        tip: c.label + ' rules: ' + (c.on ? 'shown in every pane, press to hide them' : 'hidden, press to show them in every pane'),
+        style: pill(!!c.on, BRAND.accent) + ' font-size: 11px;' })),
+      crossFileTip: "Cross-file: the rules that link files and practices, beside each file's own; the graph reads the whole working copy first, which takes far longer",
+      crossFileStyle: pill(!!ui.crossFile, BRAND.accent) + ' font-size: 11px;',
       hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, BRAND.accent) + ' font-size: 11px;' })),
       hasGit: !!git,
       gitBranch: git ? git.branch || 'graph-fixes' : '',
