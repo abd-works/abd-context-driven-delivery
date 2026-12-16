@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from expects import be_above, be_below, expect
+from expects import be_above, be_below, be_none, expect
 from mamba import after, before, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -79,7 +79,7 @@ class _TreesPlacedAfterRestore:
             shutil.copyfile(_SAVED, self.kept / "graph.json")
             self.graph = Graph()
             self.graph.kept_in = self.kept
-            self.graph.load_json(_REPOSITORY)
+            self.dropped = self.graph.load_json(_REPOSITORY)
             self.held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
             self.rounds = self._rounds_beside(self._placing())
             started = time.perf_counter()
@@ -127,6 +127,9 @@ with description("this repository's explorer trees placed in the background afte
         run = getattr(self, "run", None)
         if run is not None:
             run.leave()
+
+    with it("should hold the saved graph as saved, through the one way a graph is opened, dropping it for no reason"):
+        expect(self.run.dropped).to(be_none)
 
     with it("should hold the repository's whole graph"):
         expect(self.run.held).to(be_above(_NODES_OF_THE_REPOSITORY))

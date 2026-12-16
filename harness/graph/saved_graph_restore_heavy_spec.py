@@ -11,7 +11,11 @@ while this thread answers one call as board.overview does, at once.
 
 A call gave way to the restore only in its first second (#211), so board.overview, running a little longer, held a
 thread over 10 s beside one restore after a restart (#213). The last examples restore one session's saved graph while
-this thread answers board.overview again and again, each answer counted as past its first second."""
+this thread answers board.overview again and again, each answer counted as past its first second.
+
+Each saved graph is written as a server saves it, with the manifest of the files it read, and restored by ``load_json``,
+the one way a restarted server opens a graph: under the graph's reads, its manifest checked, its rules held as run as
+saved, so the restore timed is the one production makes, not a lighter one."""
 
 import json
 import shutil
@@ -20,14 +24,13 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_above, be_below, expect
+from expects import be_above, be_below, be_none, equal, expect
 from mamba import after, before, description, it
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.saved_graph import SavedGraph
-from harness.graph.spec_support import restored_as_saved
+from harness.graph.spec_support import shop_saved_with_copies
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -38,8 +41,6 @@ _CALL_BUDGET_SECONDS = 0.1
 # How many copies of the shop the saved graph holds: enough for tens of megabytes, which json.loads holds the
 # interpreter for well over the budget.
 _COPIES = 6000
-_CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
-_TILL = "import { Cart } from './cart';\n\nexport class Till {\n  charge(cart: Cart): number { return cart.total(); }\n}\n"
 # How many small files the call reads each time it is answered, as board.overview reads each ticket's files.
 _FILES_READ = 30
 # The sessions open when the server starts, each with a saved graph of over 60 MB: enough copies of the shop for that.
@@ -52,22 +53,9 @@ _OVERVIEW_BUDGET_SECONDS = 1.0
 
 
 def _saved_shop_copies(folder: Path, copies: int) -> int:
-    """Save in folder's .context a graph holding copies of a shop of two classes, each copy in a folder of its own;
-    the size of the file written."""
-    shop = folder / "shop"
-    (shop / "src").mkdir(parents=True)
-    (shop / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
-    (shop / "src" / "till.ts").write_text(_TILL, encoding="utf-8")
-    graph = Graph()
-    graph.load_files(str(shop), ["clean_engineering"], ["src"])
-    document = SavedGraph.from_graph(graph).document
-    practice = document["practices"]["clean_engineering"]
-    nodes, edges = json.dumps(practice["nodes"]), json.dumps(practice["edges"])
-    practice["nodes"] = [node for index in range(copies) for node in json.loads(nodes.replace("src/", f"src/copy{index}/"))]
-    practice["edges"] = [edge for index in range(copies) for edge in json.loads(edges.replace("src/", f"src/copy{index}/"))]
-    practice["source_root"] = str(folder)
-    file = SavedGraph.from_document(document).written_at(folder / ".context" / "graph.json")
-    return file.stat().st_size
+    """Save in folder's .context, with its manifest, a graph holding copies of a shop of two classes, each copy in a
+    folder of its own (``shop_saved_with_copies``); the size of the file written."""
+    return shop_saved_with_copies(folder, copies).stat().st_size
 
 
 class _CallsBeside:
@@ -93,11 +81,13 @@ class _CallsBeside:
 class _RestoresAtOnce:
     """The saved graph of each of several sessions, restored at once as the server's warm-up restores the open
     sessions' graphs: each on a thread of its own, a run in the background that waits its turn among the others
-    (``BACKGROUND_RUNS.one_at_a_time``), as ``SessionGraph.warm`` does. Keeps the most restores that ran at one time."""
+    (``BACKGROUND_RUNS.one_at_a_time``), as ``SessionGraph.warm`` does, by ``load_json``, the one way a graph is opened.
+    Keeps the most restores that ran at one time, and why each saved graph was not held, none when it was."""
 
     def __init__(self, folders: list[Path]) -> None:
         self.graphs = [Graph() for _ in folders]
         self.most_at_once = 0
+        self.dropped: list = []
         self._now = 0
         self._guard = threading.Lock()
         self._threads = [threading.Thread(target=self._restored, args=(graph, folder), name=f"warm-graph-{folder.name}") for graph, folder in zip(self.graphs, folders)]
@@ -116,7 +106,7 @@ class _RestoresAtOnce:
                 self._now += 1
                 self.most_at_once = max(self.most_at_once, self._now)
             try:
-                restored_as_saved(graph, folder)
+                self.dropped.append(graph.load_json(folder))
             finally:
                 with self._guard:
                     self._now -= 1
@@ -138,8 +128,17 @@ def _overview_answered(folder: Path) -> float:
     return time.perf_counter() - began
 
 
+def _moved(text: str, first: Path, folder: Path) -> str:
+    """The text of the saved graph of first as the saved graph of folder: each path naming first, as the practices' roots
+    write it and as the manifest's project does, naming folder, so ``load_json`` on folder holds it as its own."""
+    for written in (json.dumps(str(first))[1:-1], first.as_posix()):
+        text = text.replace(written, json.dumps(str(folder))[1:-1] if "\\" in written else folder.as_posix())
+    return text
+
+
 def _sessions_saved(root: Path) -> list[Path]:
-    """The folders of the sessions open at a start, each holding a saved graph of over 60 MB, and the board's files."""
+    """The folders of the sessions open at a start, each holding a saved graph of over 60 MB, with its manifest, and the
+    shop it was read from; and the board's files."""
     first = root / "session0"
     _saved_shop_copies(first, _SESSION_COPIES)
     folders = [first]
@@ -147,7 +146,7 @@ def _sessions_saved(root: Path) -> list[Path]:
         folder = root / f"session{index}"
         (folder / ".context").mkdir(parents=True)
         text = (first / ".context" / "graph.json").read_text(encoding="utf-8")
-        (folder / ".context" / "graph.json").write_text(text.replace(json.dumps(str(first))[1:-1], json.dumps(str(folder))[1:-1]), encoding="utf-8")
+        (folder / ".context" / "graph.json").write_text(_moved(text, first, folder), encoding="utf-8")
         copy_tree(first / "shop", folder / "shop")
         folders.append(folder)
     _board_written(root)
@@ -183,7 +182,7 @@ with description("a saved graph of tens of megabytes restored by a warm read in 
 
         def warm() -> None:
             with BACKGROUND_RUNS.running("warm-graph-restore-heavy-spec, restoring a big saved graph"):
-                restored_as_saved(self.graph, self.folder)
+                self.dropped = self.graph.load_json(self.folder)
 
         reading = threading.Thread(target=warm, name="warm-graph-restore-heavy-spec")
         reading.start()
@@ -196,6 +195,9 @@ with description("a saved graph of tens of megabytes restored by a warm read in 
 
     with it("should be a graph of tens of megabytes"):
         expect(self.size).to(be_above(30_000_000))
+
+    with it("should hold the saved graph as saved, through the one way a graph is opened, dropping it for no reason"):
+        expect(self.dropped).to(be_none)
 
     with it("should hold every node it saved once restored"):
         expect(self.held).to(be_above(_COPIES * 4))
@@ -229,6 +231,9 @@ with description("the saved graphs of three open sessions, each over 60 MB, rest
     with it("should restore one session's graph at a time"):
         expect(self.restores.most_at_once).to(be_below(2))
 
+    with it("should hold each session's saved graph as saved, dropping none for any reason"):
+        expect(self.restores.dropped).to(equal([None] * _SESSIONS))
+
     with it("should hold every node each saved once restored"):
         expect(min(self.restores.held())).to(be_above(_SESSION_COPIES * 4))
 
@@ -253,6 +258,9 @@ with description("a session's saved graph of over 60 MB restored beside board.ov
 
     with it("should answer each board.overview within a second by the clock"):
         expect(max(self.took)).to(be_below(_OVERVIEW_BUDGET_SECONDS))
+
+    with it("should hold the saved graph as saved, dropping it for no reason"):
+        expect(self.restore.dropped).to(equal([None]))
 
     with it("should hold every node it saved once restored"):
         expect(min(self.restore.held())).to(be_above(_SESSION_COPIES * 4))

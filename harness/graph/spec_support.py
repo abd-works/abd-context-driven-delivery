@@ -2,7 +2,8 @@
 and builds none of its own; and the state a build leaves each practice in, so a spec can say two graphs hold the same
 nodes, edges, and violations, and name each one that differs; and a practice's formats that draw a small model in
 draw.io, so a spec can draw a drawing again (*DrawnAgain*) without a practice; and a graph opened again from its save
-the one way a graph is opened (*reopened_from_save*)."""
+the one way a graph is opened (*reopened_from_save*); and a big saved graph, of copies of a shop, that ``load_json``
+holds as saved (*shop_saved_with_copies*)."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from harness.graph.change_log import ChangeLog
 from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
 from harness.graph.graph_reads import GraphReads
+from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.guidance.practice_formats import DrawnPart, Rendered
 from harness.markdown.format import Format
@@ -51,13 +53,28 @@ def opened_whole(graph: Graph, folder: Path | str, rules: bool = False) -> Graph
     return graph
 
 
-def restored_as_saved(graph: Graph, folder: Path | str) -> Graph:
-    """graph opened on folder holding every node the graph saved there keeps, as ``load_json`` restores a saved graph it
-    can use (``GraphReads._restored_by_names``), with no check of its manifest: for a save a spec writes by hand, with
-    no manifest, whose restore alone is what the spec measures."""
-    graph.reads.open(Path(folder))
-    graph.practices.reopen_from(graph.saved_file)
-    return graph
+_SHOP_CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
+_SHOP_TILL = "import { Cart } from './cart';\n\nexport class Till {\n  charge(cart: Cart): number { return cart.total(); }\n}\n"
+
+
+def shop_saved_with_copies(folder: Path | str, copies: int) -> Path:
+    """A shop of two classes written in folder's ``shop/src``, its graph opened by names with every file opened and
+    saved, as a server saves it (``save_json``, with the manifest of the files it read), then made to hold copies of the
+    shop's Clean Engineering nodes and edges, each copy in a folder of its own: a big saved graph that ``load_json``
+    holds as saved, by the one way a restarted server restores it, for a spec that measures that restore or a save after
+    it. The saved file."""
+    folder = Path(folder)
+    shop = folder / "shop" / "src"
+    shop.mkdir(parents=True)
+    (shop / "cart.ts").write_text(_SHOP_CART, encoding="utf-8")
+    (shop / "till.ts").write_text(_SHOP_TILL, encoding="utf-8")
+    saved = Path(opened_whole(Graph(), folder).save_json().path)
+    document = SavedGraph.from_file(saved).document
+    practice = document["practices"]["clean_engineering"]
+    nodes, edges = json.dumps(practice["nodes"]), json.dumps(practice["edges"])
+    practice["nodes"] = [node for index in range(copies) for node in json.loads(nodes.replace("src/", f"src/copy{index}/"))]
+    practice["edges"] = [edge for index in range(copies) for edge in json.loads(edges.replace("src/", f"src/copy{index}/"))]
+    return SavedGraph.from_document(document).written_at(saved)
 
 
 def reopened_from_save(folder: Path | str) -> Graph:
