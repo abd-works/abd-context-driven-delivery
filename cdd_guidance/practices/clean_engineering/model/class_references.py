@@ -402,9 +402,9 @@ class ClassReferences:
         return found
 
     def listed_above_sections(self, member: str = "") -> list[str]:
-        """Each line of the class's own card that writes member, or any member but the constructor when none is asked
-        for, with no `------` above it, as `work/.context/job-model.md line 4: + run(): None`: a card lists its members
-        under that line, so these are read as none, and no edit writes them."""
+        """Each line of the class's own card that writes member, or any member when none is asked for, with no `------`
+        above it, as `work/.context/job-model.md line 4: + run(): None`: a card lists its members under that line, so
+        these are read as none, and no edit writes them. The constructor is never one: a card writes it above that line."""
         place = self.card
         if place is None:
             return []
@@ -413,7 +413,7 @@ class ClassReferences:
             listed = _LISTED.match(line)
             if line.startswith("#") or _SECTIONS.match(line):
                 break
-            if listed is not None and (listed["name"] == member if member else listed["name"] != self._node.name):
+            if listed is not None and listed["name"] != self._node.name and listed["name"] == (member or listed["name"]):
                 found.append(f"{place.file} line {at}: {line.strip()}")
         return found
 

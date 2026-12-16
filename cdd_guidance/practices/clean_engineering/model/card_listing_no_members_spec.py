@@ -14,7 +14,10 @@ _FILES = {
     _CARD: "# work\n\n## Cart\n\nHolds books.\n\n+ items: int\n+ add(book: str): int\n",
     _CODE: "class Cart:\n    items: int\n\n    def add(self, book: str) -> int:\n        return 1\n",
 }
-_ADD, _ITEMS = f"{_CARD} line 8: + add(book: str): int", f"{_CARD} line 7: + items: int"
+# A card that writes its constructor where a card writes it, above the line of dashes, and its members under it.
+_SHELF_CARD = "work/.context/shelf-model.md"
+_SHELF = "# work\n\n## Shelf\n\nHolds books.\n\n+ Shelf(size: int)\n------\n+ << association >> size: int\n----\n+ render(): str\n"
+_ADD, _ITEMS =f"{_CARD} line 8: + add(book: str): int", f"{_CARD} line 7: + items: int"
 _EDITS = {
     "rename_member": ({"member": "work/cart/add", "name": "put"}, _ADD),
     "edit_member": ({"member": "work/cart/add", "declaration": "add(book: str, at: int): int"}, _ADD),
@@ -55,3 +58,16 @@ with description("a class whose card writes its members under no line of dashes"
 
         with it("should leave the card and the code as they were"):
             expect(self.project.texts).to(equal(_FILES))
+
+
+with description("a class whose card writes only its constructor above its line of dashes"):
+    with after.all:
+        projects_closed()
+
+    with context("that has a parameter added to its constructor, named by its card"):
+        with before.all:
+            self.project = EditedProject({_SHELF_CARD: _SHELF})
+            self.project.call("ooad-class.new_parameter", file=_SHELF_CARD, read_path="shelf", member="shelf/shelf", declaration="at: int")
+
+        with it("should write the parameter on the constructor's line, every other line as it was"):
+            expect(self.project.texts[_SHELF_CARD]).to(equal(_SHELF.replace("+ Shelf(size: int)", "+ Shelf(size: int, at: int)")))
