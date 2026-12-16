@@ -896,6 +896,23 @@ class StoryLinks:
         for index, example in enumerate(examples, start=1):
             report_progress(f"stories · examples · {index}/{len(examples)} · {example.name}")
             self._link_example(example)
+        if not self.relinked.is_whole:
+            self._uses_let_go({id(epic): epic for step in steps if (epic := self.tree.epic_of(step)) is not None}.values())
+
+    def _uses_let_go(self, epics: "Iterable[Node]") -> None:
+        """Drop the edges by which each of epics uses a module (``uses``, and ``usedBy`` back) that no step under it calls
+        into now: a step a refresh links again leads where its code reaches now, and the epic keeps a module only while one
+        of its steps still calls an operation there (card a3160cd96bba)."""
+        stories_edges, clean_edges = self.stories.in_graph.edge_index, self.clean.in_graph.edge_index
+        for epic in epics:
+            reached = (edge.child for step in self.tree.steps_under(epic) for edge in self.graph.edges.from_parent("invokes", step))
+            used = {id(module) for module in map(self._module_of, reached) if module is not None}
+            leaving = [edge for edge in stories_edges.from_parent("uses", epic) if id(edge.child) not in used]
+            back = [edge for gone in leaving for edge in clean_edges.from_parent("usedBy", gone.child) if edge.child is epic]
+            if leaving:
+                stories_edges.drop_edges(leaving)
+            if back:
+                clean_edges.drop_edges(back)
 
     def _code_links_let_go(self, nodes: "list[Node]") -> None:
         """Drop the edges the links to the code made from each of nodes, steps and examples a refresh links again, and

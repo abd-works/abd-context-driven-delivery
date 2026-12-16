@@ -755,6 +755,11 @@ class KeptCodeFiles:
             return None
         return self._keep(key, KeptFile(stamp, text))
 
+    def as_kept(self, path: Path) -> KeptFile | None:
+        """The file at path as it was last kept, whether or not it changed since; none for a file not kept. A refresh asks
+        it for the text a file was parsed from, which the file no longer holds (card a3160cd96bba)."""
+        return self._files.get(_key(path))
+
     def forget_gone(self, named: Iterable[Path]) -> None:
         """Drop each file of named that is no longer there, as a refresh names a file deleted or the old path of one
         renamed, and every file kept under a folder of named that is gone."""

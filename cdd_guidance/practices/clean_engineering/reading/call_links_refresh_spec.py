@@ -13,7 +13,9 @@ from cdd_guidance.practices.clean_engineering.reading import call_links
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
 _CART = "class Cart:\n    def total(self) -> int:\n        return 1\n"
 _TILL = "from shop.cart import Cart\n\n\nclass Till:\n    def charge(self, cart: Cart) -> int:\n        return cart.total()\n"
@@ -229,6 +231,7 @@ _SCRIPT_SHOP = {
     "shop/crate.ts": "export class Crate {\n  first(): number {\n    return 2;\n  }\n}\n",
     "shop/use.ts": "import { Store } from './store';\n\nexport function use(): number {\n  return new Store().items().first();\n}\n",
 }
+_MODULE_STORE_OF = "from shop.{0} import {1}\n\nKEPT = {1}()\n\n\nclass Store:\n    def items(self):\n        return KEPT\n"
 _SCRIPT_STORE_OF = "import {{ {1} }} from './{0}';\n\nexport class Store {{\n  items(): {1} {{\n    return new {1}();\n  }}\n}}\n"
 
 
@@ -259,6 +262,39 @@ with description("the calls a refresh links after a member another file calls ch
     with context("in TypeScript"):
         with before.all:
             self.fixture, self.fresh = _refreshed({**_SCRIPT_SHOP, "shop/store.ts": _SCRIPT_STORE_OF.format("basket", "Basket")}, "shop/store.ts", _SCRIPT_STORE_OF.format("crate", "Crate"))
+
+        with it("should leave the calls a fresh build of the files leaves, the chained call on the class it returns now"):
+            expect(_invoked_in(self.fixture.practice)).to(equal(_invoked_in(self.fresh.practice)))
+
+    # Card a3160cd96bba: what a member answered before a refresh was worked out from the file as it is on disk now, and a
+    # member's own lines are read from the file when first asked, so on a graph opened from its save, whose files no
+    # read kept, the store answered a crate before as after, and the call chained after it kept the basket's first.
+    with context("in a graph opened from its save"):
+        with context("written with no return type"):
+            with before.all:
+                self.opened, self.fresh = _refreshed_after_save({**_STORE_SHOP, "shop/store.py": _BARE_STORE_OF.format("basket", "Basket")}, "shop/store.py", _BARE_STORE_OF.format("crate", "Crate"))
+
+            with it("should leave the calls a fresh build of the files leaves, the chained call on the class it returns now"):
+                expect(_invoked_in(self.opened)).to(equal(_invoked_in(self.fresh.practice)))
+
+        with context("returning what a module variable holds"):
+            with before.all:
+                self.opened, self.fresh = _refreshed_after_save({**_STORE_SHOP, "shop/store.py": _MODULE_STORE_OF.format("basket", "Basket")}, "shop/store.py", _MODULE_STORE_OF.format("crate", "Crate"))
+
+            with it("should leave the calls a fresh build of the files leaves, the chained call on the class it returns now"):
+                expect(_invoked_in(self.opened)).to(equal(_invoked_in(self.fresh.practice)))
+
+    # Card a3160cd96bba: the store's module variable is read from the text the store was parsed from, though the file
+    # holds the crate by the time the refresh begins and a refresh of another file since let go of what was worked out.
+    with context("returning what a module variable holds, after a refresh of another file"):
+        with before.all:
+            shop = {**_STORE_SHOP, "shop/store.py": _MODULE_STORE_OF.format("basket", "Basket")}
+            self.fixture = practice_from_files(shop)
+            (self.fixture.root / "shop/basket.py").write_text(_BASKET + "\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
+            (self.fixture.root / "shop/store.py").write_text(_MODULE_STORE_OF.format("crate", "Crate"), encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/store.py")])
+            self.fresh = practice_from_files({**shop, "shop/basket.py": _BASKET + "\n", "shop/store.py": _MODULE_STORE_OF.format("crate", "Crate")})
 
         with it("should leave the calls a fresh build of the files leaves, the chained call on the class it returns now"):
             expect(_invoked_in(self.fixture.practice)).to(equal(_invoked_in(self.fresh.practice)))
@@ -352,6 +388,28 @@ def _refreshed(files: dict, changed: str, text: str):
     (fixture.root / changed).write_text(text, encoding="utf-8")
     fixture.practice.reading.graph.refresh([str(fixture.root / changed)])
     return fixture, practice_from_files({**files, changed: text})
+
+
+def _refreshed_after_save(files: dict, changed: str, text: str):
+    """Clean Engineering of files opened by names, every file opened and saved, as a server saves it before it restarts,
+    then opened again from that save, as the restarted server opens it, and refreshed after changed is written with text;
+    with a practice read anew."""
+    fixture = practice_from_files(files)
+    saved = _clean_engineering()
+    saved.load_json(fixture.root)
+    saved.reads.open_files([fixture.root / path for path in files])
+    saved.save_json()
+    opened = _clean_engineering()
+    opened.load_json(fixture.root)
+    opened.reads.open_files([fixture.root / path for path in files])
+    (fixture.root / changed).write_text(text, encoding="utf-8")
+    opened.refresh([str(fixture.root / changed)])
+    opened.fixture = fixture
+    return opened.practices.named(fixture.practice.key), practice_from_files({**files, changed: text})
+
+
+def _clean_engineering() -> Graph:
+    return Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
 
 
 with description("the files a refresh links after a class is added that declares member names other classes declare"):

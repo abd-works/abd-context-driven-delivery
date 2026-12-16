@@ -56,7 +56,7 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments, is_drawing
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles, answered_class, own_fact
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import ANSWER_NOT_KNOWN, ANSWERING_FACTS, RelinkedFiles, answered_class, own_fact
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers, ModuleDeclarations
@@ -65,7 +65,7 @@ from cdd_guidance.practices.clean_engineering.model.module_context_files import 
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT, is_under
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
 from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOperations, source_order
-from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFile, KeptReads
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByFile, KeptReads, text_digest
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import OutsideImports
 from cdd_guidance.practices.clean_engineering.reading.named_nodes import NamedNodes
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
@@ -184,7 +184,30 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         edges = self.in_graph.edge_index
         members = [node for node in self.in_graph.naming_lines_where(read_from.__contains__) if node.type in ("Operation", "Property") and node.source.file in read_from]
         self._calls_before = (self.graph.scope, {node.node_id: {edge.child.node_id for edge in edges.from_parent("invokes", node)} for node in members})
-        self._types_before = (self.graph.scope, {node.node_id: answered_class(self.code_index, node) for node in members if self._reached(node)})
+        self._types_before = (self.graph.scope, self._answered_before([node for node in members if self._reached(node)]))
+
+    def _answered_before(self, members: list[Node]) -> dict[str, str]:
+        """The class each of members answered or held before the refresh under way, by its identity, worked out from the
+        text each file of theirs was parsed from (``CodeIndex.answer_as_parsed``). When that text is not kept, as on the
+        first refresh of a file after the graph was opened from its save, what they answered is not known
+        (``ANSWER_NOT_KNOWN``), so each counts as answering another class now, and the code that calls it is linked again
+        (card a3160cd96bba)."""
+        if not members:
+            return {}
+        texts = {relative: self._text_parsed(relative) for relative in {member.source.file for member in members}}
+        if any(text is None for text in texts.values()):
+            return {member.node_id: ANSWER_NOT_KNOWN for member in members}
+        self.code_index.answer_as_parsed(texts)
+        return {member.node_id: answered_class(self.code_index, member) for member in members}
+
+    def _text_parsed(self, relative: str) -> str | None:
+        """The text Clean Engineering's last parse of the code file at relative read, as the kept code files still hold it
+        (*KeptCodeFiles* ``as_kept``); none when they hold another text or none."""
+        digest = self.parsed_digest(relative)
+        kept = self.code_index.kept_files.as_kept(Path(self.in_graph.source_root) / relative) if digest is not None else None
+        if kept is None or text_digest(kept.text.removeprefix("\ufeff")).hex() != digest:
+            return None
+        return kept.text
 
     def calls_before_refresh(self) -> dict[str, set[str]]:
         """What each member the refresh under way reads again called before it, by the member's identity; none on any
@@ -684,6 +707,14 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         held = self._types_before
         return held[1] if held is not None and held[0] is self.graph.scope else {}
 
+    def facts_changed_in_meaning(self) -> frozenset[str]:
+        """The facts that write the class a member answers (``ANSWERING_FACTS``) when the read read again a member that
+        answers or holds another class than before though those facts read as they did, as a member that writes no type
+        whose `return` builds another class does: a practice whose code calls a member on what such a member answers is
+        read again for it (card a3160cd96bba)."""
+        relinked = self.relinked_files
+        return ANSWERING_FACTS if relinked is not None and relinked.declarations.retypes_members else frozenset()
+
     def _reached(self, member: Node) -> bool:
         """Whether code of any practice the graph holds calls or reads member: a step, a spec or a test as well as
         Clean Engineering's own code, each edge kept by the practice of the code that makes it."""
@@ -737,6 +768,9 @@ class CodeIndex:
         # file it walked (card e18e6bae477d).
         self.declarations: KeptByFile[ModuleDeclarations] = KeptByFile(lambda text, _relative, is_script: ModuleDeclarations(text, is_script))
         self.outside_imports = OutsideImports(lambda: self.import_roots)
+        # The text each code file a refresh reads again was parsed from, by its path from the source root, while the refresh
+        # works out what the files' members answered before it (``answer_as_parsed``); none at any other time.
+        self._as_parsed: dict[str, str] | None = None
 
     @property
     def kept_files(self) -> KeptCodeFiles:
@@ -756,6 +790,29 @@ class CodeIndex:
         self._extended_by = None
         self._bases = {}
         self.answers = MemberAnswers(self)
+        self._as_parsed = None
+
+    def answer_as_parsed(self, texts: dict[str, str]) -> None:
+        """Answer, until the index is forgotten, from texts, the text each code file a refresh reads again was parsed
+        from, by its path from the source root: a file and a member's own lines are read from disk when first asked, and
+        by the time a refresh begins the file holds the text it reads now, so what a member answered before was worked
+        out from the code after (card a3160cd96bba). What was worked out from the files so far is let go of."""
+        self._as_parsed = texts
+        self._files = {}
+        self.answers = MemberAnswers(self)
+
+    def parsed_text(self, relative: str) -> str | None:
+        """The text the file at relative was parsed from while the index answers as parsed (``answer_as_parsed``); none
+        for any other file, and at any other time."""
+        return self._as_parsed.get(relative) if self._as_parsed is not None else None
+
+    def code_of(self, member: Node) -> str:
+        """member's own lines: as the text its file was parsed from holds them while the index answers as parsed, else
+        as its node reads them."""
+        parsed = self.parsed_text(member.source.file) if member.source.file else None
+        if parsed is None:
+            return member.source.text
+        return "\n".join(parsed.splitlines()[max(0, member.source.start_line - 1) : member.source.end_line])
 
     @property
     def source_root(self) -> str:
@@ -794,7 +851,7 @@ class CodeIndex:
         """The member's own code, as its node read it, or written, the lines its file now holds of it, the class that declares it, the type hint of each of its parameters, and how an object
         it builds is reached: in the constructor for a constructor or a field, whose initializer runs as its object is
         built, else on each call."""
-        text = CodeSpan.code_of("".join(written) if written is not None else member.source.text) if member.source.file else ""
+        text = CodeSpan.code_of("".join(written) if written is not None else self.code_of(member)) if member.source.file else ""
         typed = {edge.child.name: str(edge.child.get_fact("type_hint") or "") for edge in self._reading.graph.edges.from_parent("hasParameter", member)}
         builds = member.name in CONSTRUCTOR_NAMES or (member.type == "Property" and not member.get_fact("is_property"))
         return CodeSpan(text, self.class_declaring(member), typed, creates=CREATED_IN_THE_CONSTRUCTOR if builds else CREATED_ON_EACH_CALL)

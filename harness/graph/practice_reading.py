@@ -165,6 +165,12 @@ class PracticeReading:
         such as whether it ``carries_edges`` this time, which the refresh asks as it drops them. Most practices need
         nothing."""
 
+    def facts_changed_in_meaning(self) -> frozenset[str]:
+        """The facts of the practice's nodes whose meaning the read just made changed though no node holds another value
+        of them, as a member of the code that writes no type comes to answer another class by its body alone: a practice
+        reading one of them after this one is read again for it (``PracticesReadAgain``). None for most practices."""
+        return frozenset()
+
     def nodes_kept(self, files: list[Path]) -> list[Node]:
         """The nodes read from files that a refresh of files, which has begun (``refresh_begins``), keeps with their
         edges, since the practice's read of the files gives each again just as it is but for its lines, which that read

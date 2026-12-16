@@ -144,6 +144,19 @@ class StoryTree:
             epic = above
         return ".".join(str(place) for place in [0, *reversed(places)])
 
+    def steps_under(self, epic: Node) -> list[Node]:
+        """Every step under epic: of each story under it or under a sub-epic at any depth, each step of its Background
+        and of its scenarios, with the steps chained onto them."""
+        steps: list[Node] = []
+        waiting = [epic]
+        while waiting:
+            above = waiting.pop()
+            waiting.extend(self.sub_epics(above))
+            for story in self.stories_under(above):
+                held = [*self._below(story, "background", ("Background",)), *self.scenarios(story)]
+                steps.extend(step for scenario in held for step in self.written_steps(scenario))
+        return steps
+
     def scenarios(self, story: Node) -> list[Node]:
         """The story's scenarios, in the order its story test or map lists them."""
         return self._below(story, "scenarios", ("Scenario",))

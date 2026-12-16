@@ -56,6 +56,10 @@ class EarlierReads:
             return True
         return any(self._reads_lines_of(now.source.file) for before, now in change.pairs if _moved(before, now))
 
+    def reads_any(self, facts: frozenset[str]) -> bool:
+        """Whether this declares reading one of facts."""
+        return _meets(self.facts, set(facts))
+
     def _reads_lines_of(self, file: str | None) -> bool:
         if self.lines_in is None:
             return True

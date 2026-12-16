@@ -203,6 +203,7 @@ class CodeRead:
         if text is None:
             return None
         self._parsed_texts[resolved] = text_digest(text).hex()
+        self._keep_refreshed(file)
         self._note_unclosed(file, text)
         try:
             parsed = self._reading.practice.formats.for_file(file).parse(text)
@@ -216,6 +217,15 @@ class CodeRead:
         module = parsed.file_module()
         module.source_facts.load(file, self._root)
         return module
+
+    def _keep_refreshed(self, file: Path) -> None:
+        """Keep the text of file, a code file a refresh parses, among the code files kept for the graph, so the next
+        refresh of it, once the file holds another text, works out what its members answered from this one
+        (``GraphReading.refresh_begins``, card a3160cd96bba). A whole read keeps none: the texts of every code file of
+        a large repository would all be held."""
+        graph = self._reading.graph
+        if graph is not None and graph.build.refreshing:
+            self._reading.code_index.kept_files.file(file)
 
     def _note_unclosed(self, file: Path, text: str) -> None:
         """Keep text, a script's, as one its language cannot parse when a bracket of it has no other. What its model finds

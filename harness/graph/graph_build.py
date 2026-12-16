@@ -703,6 +703,7 @@ class PracticesReadAgain:
             found = practice.reading.graph.practices.loaded(kind)
             if found not in read:
                 continue
-            if reach.joins_between(practice, found) or (declared.get(kind) or EarlierReads.every()).changed_by(reach.so_far(found), overlay_facts):
+            reads = declared.get(kind) or EarlierReads.every()
+            if reach.joins_between(practice, found) or reads.changed_by(reach.so_far(found), overlay_facts) or reads.reads_any(found.reading.facts_changed_in_meaning()):
                 return False
         return True

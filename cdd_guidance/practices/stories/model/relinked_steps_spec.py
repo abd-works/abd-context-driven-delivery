@@ -4,8 +4,10 @@ document it read again. A refresh of one code file in the Bookshop project links
 leaves the graph a whole read of the same files leaves: the same nodes, edges, and rule results."""
 
 import re
+import shutil
 import sys
-from pathlib import PurePath
+import tempfile
+from pathlib import Path, PurePath
 
 from expects import be_above, be_below, equal, expect
 from mamba import after, before, context, description, it
@@ -472,6 +474,23 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
 
+    # Card a3160cd96bba: a member whose code changes while it answers the class it answered retypes nothing, so the
+    # refresh weighs no step for it and leaves Stories as it was.
+    with context("that changes how the repository loads an order, still loading an order"):
+        with before.all:
+            with _Counted(StoryLinks, "link") as self.stories_linked, _Counted(RelinkedSteps, "reaches_retyped") as self.weighed:
+                _edited(self.project, _ORDER, "        return self._orders[number]\n", "        return self._orders[str(number)]\n")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should weigh no step for a member answering another class"):
+            expect(self.weighed.calls).to(equal(0))
+
+        with it("should link no step or example of Stories again"):
+            expect(self.stories_linked.calls).to(equal(0))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
     # Card 155125af8de0: a step that calls a member on what another member answers, as packing the order the repository
     # loads, kept its call on the class the member answered before the member came to answer another class that
     # declares the same member, since nothing the step writes is declared a different number of times.
@@ -492,3 +511,66 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
+
+    # Card a3160cd96bba: a member that writes no return type comes to answer another class by its body alone, which
+    # changes no fact Stories reads of Clean Engineering, so Stories was not read again and the step kept the order's pack.
+    with context("that loads with no return type, building an order, then comes to build a parcel"):
+        with before.all:
+            _edited(self.project, _ORDER, "    def load(self, number: str) -> Parcel:\n        return self._orders[str(number)]\n", "    def load(self, number: str):\n        return Order(number, 0)\n")
+            _edited(self.project, _ORDER, "        return Order(number, 0)\n", "        return Parcel()\n")
+            self.packing = [node for kind in ("Given", "When", "Then") for node in self.project.stories.nodes(kind) if 'orders.load("1001").pack()' in str(node.get_fact("body_text") or "")]
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should link the step that packs what the repository loads to the parcel's pack"):
+            packed = {edge.child.source.file for step in self.packing for edge in self.project.graph.edges.from_parent("invokes", step) if edge.child.name == "pack"}
+            expect(packed).to(equal({_PARCEL}))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+
+# Seed: the graph's sample working copy, with a desk whose open builds a till of the customer module, and a step of the
+# Onboard A Customer epic that resets what the desk opens (card a3160cd96bba).
+_SAMPLE = Path(__file__).resolve().parents[4] / "harness" / "graph" / "_examples" / "input"
+_DESK = "src/account-credentials/desk.ts"
+_DESK_OPENING = "import { Till } from '../customer/till';\nimport { Drawer } from '../onboarding/drawer';\n\nexport class Desk {\n  open() {\n    return new {opened}();\n  }\n}\n"
+_SHARED_STEPS = "tests/onboard-a-customer/authenticate-user/authenticate_user.story.shared.ts"
+
+
+def _uses(graph: Graph) -> list:
+    """Each module each epic uses, by the epic's name and the module's."""
+    return sorted((edge.parent.name, edge.child.name) for edge in graph.practices.named("stories").reading.in_graph.edge_index.of("uses"))
+
+
+def _used_by(graph: Graph) -> list:
+    """Each epic each module is used by, by the module's name and the epic's."""
+    return sorted((edge.parent.name, edge.child.name) for edge in graph.practices.named("clean_engineering").reading.in_graph.edge_index.of("usedBy") if edge.child.practice.key == "stories")
+
+
+with description("an epic whose step comes to call into another module after a refresh"):
+    with before.all:
+        self.folder = tempfile.TemporaryDirectory()
+        root = Path(self.folder.name) / "sample"
+        shutil.copytree(_SAMPLE, root)
+        (root / "src/customer/till.ts").write_text("export class Till {\n  reset(): void {}\n}\n", encoding="utf-8")
+        (root / "src/onboarding/drawer.ts").write_text("export class Drawer {\n  reset(): void {}\n}\n", encoding="utf-8")
+        (root / _DESK).write_text(_DESK_OPENING.replace("{opened}", "Till"), encoding="utf-8")
+        shared = root / _SHARED_STEPS
+        text = shared.read_text(encoding="utf-8").replace("import { scenario,", "import { Desk } from '@src/account-credentials/desk';\nimport { scenario,", 1)
+        shared.write_text(text.replace("      accountCredentials = accountCredentialsRepository.new();\n", "      accountCredentials = accountCredentialsRepository.new();\n      new Desk().open().reset();\n", 1), encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(root), ["clean_engineering", "stories"], ["."])
+        (root / _DESK).write_text(_DESK_OPENING.replace("{opened}", "Drawer"), encoding="utf-8")
+        self.graph.refresh([str(root / _DESK)])
+        self.whole = Graph()
+        self.whole.load_files(str(root), ["clean_engineering", "stories"], ["."])
+
+    with after.all:
+        self.graph = self.whole = None
+        self.folder.cleanup()
+
+    with it("should use only the modules a step of its tree calls into now"):
+        expect(_uses(self.graph)).to(equal(_uses(self.whole)))
+
+    with it("should leave each module used only by the epics whose steps call into it now"):
+        expect(_used_by(self.graph)).to(equal(_used_by(self.whole)))

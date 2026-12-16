@@ -846,7 +846,7 @@ class MemberAnswers:
         for declared in self._index.members_named(name):
             if declared.type != "Property" or declared.get_fact("is_property") or declared.get_fact("owner") != holder.name or declared.source.file != holder.source.file:
                 continue
-            code = CodeSpan.code_of(declared.source.text)
+            code = CodeSpan.code_of(self._index.code_of(declared))
             initialized = re.search(_INITIALIZED.format(name=re.escape(name)), code)
             if initialized is not None:
                 read = _SpanCalls(file, self._index, CodeSpan(code, holder)).expressions.typed_at(initialized.end())
@@ -928,8 +928,9 @@ class MemberAnswers:
         empty for a file gone since, or no file named. The index keeps each file's text from one read to the next, so a
         file is read from disk again only when it changed since (*KeptCodeFiles*)."""
         if relative not in self._texts:
-            kept = self._index.kept_files.file(Path(self._index.source_root) / relative) if relative else None
-            self._texts[relative] = kept.text if kept is not None else ""
+            parsed = self._index.parsed_text(relative)
+            kept = self._index.kept_files.file(Path(self._index.source_root) / relative) if relative and parsed is None else None
+            self._texts[relative] = parsed if parsed is not None else kept.text if kept is not None else ""
         return self._texts[relative]
 
     def value_of(self, member: "Node") -> "Typed | None":

@@ -65,6 +65,9 @@ _LINEAGE_EDGES = ("baseClass", "realizes")
 ANSWERING_FACTS = frozenset({"return_type", "value_type"})
 RELINKING_FACTS = frozenset({"owner", "bases", LOOKED_UP_UNREACHED_FACT, MODULE_LOOKED_UP_UNREACHED_FACT, *ANSWERING_FACTS})
 RELINKING_EDGE_KINDS = frozenset({_INVOKES, *_LINEAGE_EDGES})
+# What a member answered before a refresh, when the text its file was parsed from is not kept: no class it answers now
+# is the same, so the code calling it is linked again (card a3160cd96bba).
+ANSWER_NOT_KNOWN = "not known"
 
 
 def own_fact(node: "Node", key: str) -> object:

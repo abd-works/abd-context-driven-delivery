@@ -1403,6 +1403,24 @@ with description("the text Clean Engineering parsed each code file from"):
             fixture.practice.reading.graph.refresh([str(fixture.root / "shop/cart_spec.py")])
             expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(None))
 
+    # Card a3160cd96bba, from the review of aa3627b6db2e: a file that lost its digest takes one again once it parses, so
+    # the TDD walk goes back to reading only what changed in it.
+    with context("of a file edited into a syntax error, refreshed, then repaired and refreshed"):
+        with it("should be the digest of the repaired text"):
+            fixture = practice_from_files(_PARSED)
+            spec = fixture.root / "shop/cart_spec.py"
+            spec.write_text(_PARSED_SPEC + "\ndef broken(:\n    pass\n", encoding="utf-8")
+            fixture.practice.reading.graph.refresh([str(spec)])
+            repaired = _PARSED_SPEC + "\ndef mended():\n    pass\n"
+            spec.write_text(repaired, encoding="utf-8")
+            fixture.practice.reading.graph.refresh([str(spec)])
+            expect(fixture.practice.reading.parsed_digest("shop/cart_spec.py")).to(equal(_parsed_from(repaired)))
+
+    with context("of a script with a bracket that has no other"):
+        with it("should be none"):
+            reading = practice_from_files({"shop/till.ts": "export class Till {\n  charge(): number {\n    return (1;\n  }\n}\n"}).practice.reading
+            expect(reading.parsed_digest("shop/till.ts")).to(equal(None))
+
     with context("of a file that never parsed"):
         with it("should be none"):
             reading = practice_from_files({**_PARSED, "shop/broken.py": _BROKEN}).practice.reading
