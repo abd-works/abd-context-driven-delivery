@@ -46,10 +46,24 @@ SCENARIOS_ARTIFACT = "story-scenarios"
 _SCENARIOS_TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "md" / "scenarios.md"
 
 
+class ScenariosTemplateWithoutSettings(Exception):
+    """The scenarios template a story's first scenarios file takes its settings from is not there, or opens with none,
+    so the file would be written under an empty settings block that says nothing of what it is."""
+
+    def __init__(self, template: Path) -> None:
+        self.template = template
+        why = "is not there" if not template.is_file() else "opens with no settings between --- lines"
+        super().__init__(f"the scenarios template {template} {why}; a story's first scenarios file is written under its settings")
+
+
 def scenarios_front_matter() -> str:
     """The front matter the scenarios template opens a scenarios file with, its ``---`` lines included, which a story's
-    first scenarios file is written under."""
-    return f"---\n{FrontMatter.of_file(_SCENARIOS_TEMPLATE).settings}\n---"
+    first scenarios file is written under; refused, naming the template, when it is not there or opens with no settings
+    (*ScenariosTemplateWithoutSettings*)."""
+    settings = FrontMatter.of_file(_SCENARIOS_TEMPLATE).settings
+    if not settings.strip():
+        raise ScenariosTemplateWithoutSettings(_SCENARIOS_TEMPLATE)
+    return f"---\n{settings}\n---"
 
 
 # What the name of a file holding scenarios every tier runs says, in each language: `fill_cart.story.shared.py`.
