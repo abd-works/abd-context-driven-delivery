@@ -188,7 +188,8 @@ async function recordAnswer($: EngineInterface, answer: Answer): Promise<void> {
   const isBusy = answer.connection === 'busy'
   // Only a server that names its commit is compared with the bar's, so the bar reads its own commit only then.
   const chatBarCommit = (answer.report as { served_commit?: string } | null)?.served_commit ? await loadedCommit($) : ''
-  await update($, serverHealth, held => ({ ...answer, report: isBusy ? held.report : answer.report, toolCount, attempt: 0, chatBarCommit }))
+  const readAt = Date.now()
+  await update($, serverHealth, held => ({ ...answer, report: isBusy ? held.report : answer.report, reportReadAt: isBusy ? held.reportReadAt : readAt, toolCount, attempt: 0, chatBarCommit }))
   if (isBusy) refreshHealthSoon($)
   await toastNewFailures($, new ServerHealthClient(answer.report))
   await toastMissedSteps($, new ServerHealthClient(answer.report))

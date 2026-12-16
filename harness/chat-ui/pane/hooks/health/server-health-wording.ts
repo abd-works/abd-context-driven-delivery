@@ -74,11 +74,12 @@ export function partsOf(health: ServerHealthJson, opening: AppOpeningJson): Part
   ]
 }
 
-// The opening as the latest health report has it: once the report lists the app with no old server left on its port, as
-// after the person stops that process, the opening says nothing of one. A report not yet read, or not listing the app,
-// leaves it as app.open answered.
-export function openingAsReported(opening: AppOpeningJson, report: object | null): AppOpeningJson {
-  if (!opening.leftRunning || !report) return opening
+// The opening as the latest health report has it: once a report read after app.open answered lists the app with no old
+// server left on its port, as after the person stops that process, the opening says nothing of one. A report read
+// before that answer knows nothing of the server app.open found, and a report not yet read, or not listing the app,
+// leaves the opening as app.open answered.
+export function openingAsReported(opening: AppOpeningJson, { report, reportReadAt }: ServerHealthJson): AppOpeningJson {
+  if (!opening.leftRunning || !report || (reportReadAt ?? 0) < (opening.answeredAt ?? 0)) return opening
   const app = new ServerHealthClient(report as ServerHealthData).appLabelled(opening.label)
   return app && !app.left_running ? { ...opening, leftRunning: null } : opening
 }

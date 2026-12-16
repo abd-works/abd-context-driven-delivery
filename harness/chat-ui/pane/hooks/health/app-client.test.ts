@@ -46,9 +46,9 @@ type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) 
 type Engine = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[0]
 
 /** A chat whose health panel shows the Story UI, whose cdd server answers its nth app.open with reply(n), and whose
- * browser pane hands the page to Claude to open. With report, the server answers its health report with it; without,
- * the report goes unanswered. Answers how many app.open calls were made and the opening stored. */
-function chatWith(on: TestOn, reply: (n: number) => unknown, report?: object) {
+ * browser pane hands the page to Claude to open. With healthReply, the server answers its health report with it;
+ * without, the report goes unanswered. Answers how many app.open calls were made and the opening stored. */
+function chatWith(on: TestOn, reply: (n: number) => unknown, healthReply?: unknown) {
   let opens = 0
   const stored: Record<string, { value: unknown; version: number }> = { 'cdd-board:serverHealth': { value: HEALTH, version: 1 } }
   const keyOf = (e: unknown) => {
@@ -60,7 +60,7 @@ function chatWith(on: TestOn, reply: (n: number) => unknown, report?: object) {
   on('mcp.call', (_, e) => {
     const { server, tool } = e as { server: string; tool: string }
     if (server === 'Claude_Browser') return { deny: AUTO_MODE_REASON }
-    if (tool === 'server-health.report' && report) return { value: { content: [{ type: 'text', text: JSON.stringify(report) }], isError: false } }
+    if (tool === 'server-health.report' && healthReply) return { value: healthReply }
     if (tool !== 'app.open') return { deny: 'no MCP server cdd' }
     opens += 1
     return { value: reply(opens) }
@@ -129,16 +129,30 @@ test('an app opened with no old server left on its port says nothing of one', as
   expect(await shownOncePressed($, /held by process/)).toBe(false)
 })
 
+/** The cdd server's answer to a health report call, report. */
+function reportReply(report: object) {
+  return { content: [{ type: 'text', text: JSON.stringify(report) }], isError: false }
+}
+
 // The person stopped the old process by hand: the next health report lists the app with no left_running, and the bar
 // stops saying it may be out of date (review of card 144c4a840cd1).
 test('an app whose next health report names no old server left on its port no longer says it may be out of date', async ($, on) => {
-  chatWith(on, () => STORY_UI_LEFT_REPLY, { apps: [STORY_UI] })
+  chatWith(on, () => STORY_UI_LEFT_REPLY, reportReply({ apps: [STORY_UI] }))
 
   expect(await shownOncePressed($, /held by process/)).toBe(false)
 })
 
 test('an app whose next health report still names the old server left on its port still says it may be out of date', async ($, on) => {
-  chatWith(on, () => STORY_UI_LEFT_REPLY, { apps: [{ ...STORY_UI, left_running: LEFT_RUNNING }] })
+  chatWith(on, () => STORY_UI_LEFT_REPLY, reportReply({ apps: [{ ...STORY_UI, left_running: LEFT_RUNNING }] }))
+
+  expect(await shownOncePressed($, /held by process 7777/)).toBe(true)
+})
+
+// The report the bar holds was read before app.open answered, and the server is too busy to send a new one: that report
+// says nothing of the server app.open just found, so the warning stays (review of card c8c22405c510).
+test('an app opened with an old server left on its port says so while the only health report was read before it opened', async ($, on) => {
+  const busy = { ...STILL_RUNNING_REPLY, structuredContent: { still_running: { tool: 'server-health.report', seconds: 10, message: STILL_RUNNING } } }
+  chatWith(on, () => STORY_UI_LEFT_REPLY, busy)
 
   expect(await shownOncePressed($, /held by process 7777/)).toBe(true)
 })

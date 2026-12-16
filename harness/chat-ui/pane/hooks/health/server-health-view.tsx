@@ -122,7 +122,7 @@ function ExpandedView(elements: ElementTable, band: Band) {
   const { Box } = elements
   const { health, view, install } = band
   const look = LOOKS[health.connection]
-  const opening = openingAsReported(band.opening, health.report)
+  const opening = openingAsReported(band.opening, health)
   if (health.connection === 'connected' && !outOfStepOf(health) && !installLineOf(install) && !appLineOf(opening)) return null
   return (
     <Box

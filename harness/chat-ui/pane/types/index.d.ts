@@ -10,6 +10,8 @@ export type ServerHealthJson = {
   attempt: number
   // The commit this chat bar's code was published from, read once as it loaded; empty when it was published with none.
   chatBarCommit?: string
+  // When report was read (milliseconds since 1970); none for a report kept from before this was written down.
+  reportReadAt?: number
 }
 
 export type HealthViewJson = { areDetailsOpen: boolean }
@@ -38,8 +40,9 @@ export type ToMainJson = { isAsking: boolean; state: InstallJson['state']; error
 // fix it, idle once it opened in the side panel.
 // url: where the app answers once it is ready, drawn as a link; null until then.
 // leftRunning is what app.open said it left on the app's port without knowing whether it is the app's server: its port
-// and process, which may serve code from before the last install; none when it left nothing so.
-export type AppOpeningJson = { label: string; state: 'idle' | 'opening' | 'failed'; error: string | null; url?: string | null; leftRunning?: string | null }
+// and process, which may serve code from before the last install; none when it left nothing so. answeredAt is when
+// app.open answered (milliseconds since 1970), so only a health report read after it can say the old server is gone.
+export type AppOpeningJson = { label: string; state: 'idle' | 'opening' | 'failed'; error: string | null; url?: string | null; leftRunning?: string | null; answeredAt?: number }
 
 // What the chat bar keeps between draws: board.overview's answer, and the server's own text when the last call failed.
 // problem is why the last board read failed, cleared by the next read that works. askedToReconnectAt when the bar last sent

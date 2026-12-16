@@ -128,12 +128,13 @@ export async function openAppBesideChat($: EngineInterface, label: string, pageU
   let url: string | null = null
   try {
     const app = await openApp($, label)
+    const answeredAt = Date.now()
     // A server app.open left on the port without knowing whose it is may serve code from before the last install, so
     // the panel says so beside the app while that server is the one answering.
     const leftRunning = app.status === 'running' ? app.left_running ?? null : null
     url = await pageUrlOf(app.url)
     await openInSidePanel($, url)
-    await update($, appOpening, () => ({ label, state: 'idle', error: null, url, leftRunning }))
+    await update($, appOpening, () => ({ label, state: 'idle', error: null, url, leftRunning, answeredAt }))
   } catch (failure) {
     await update($, appOpening, () => ({ label, state: 'failed', error: reasonOf(failure), url }))
     await shownAsFailure($, `The ${label} did not open`, `Pressing the ${label} on the health panel, calling ${OPEN_TOOL}${url ? ` and opening ${url} in Claude's Browser pane` : ''}`)(failure)
