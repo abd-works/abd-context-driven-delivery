@@ -2850,7 +2850,7 @@ describe('a Story UI page following the open session while its map catches up wi
     vi.stubGlobal('fetch', async (path: string) => (path.endsWith('/cdd/progress')
       ? new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })
       : server.catchingUp
-      ? new Response(JSON.stringify({ error: `cdd story-map.open_in_session failed: StoryMapCatchingUp: ${SAID}` }), { status: 502 })
+      ? new Response(JSON.stringify({ error: `cdd story-map.open_in_session failed: StoryMapCatchingUp: ${SAID}`, kind: 'StoryMapCatchingUp' }), { status: 503 })
       : new Response(JSON.stringify(CHECKOUT_FLOW), { status: 200, headers: { 'content-type': 'application/json' } })))
   })
   afterEach(() => vi.useRealTimers())

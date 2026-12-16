@@ -19,8 +19,17 @@ export class HttpException extends Error {
   }
 }
 
+// The kinds of a tool's error that say the cdd server is not ready to answer yet, though nothing failed: the story map
+// catching up with edits while other calls hold its graph (StoryMapCatchingUp, shown_maps.py). Each is answered 503,
+// with its kind, so the page knows it by that kind and says so, rather than showing a failure.
+const NOT_READY_YET = ['StoryMapCatchingUp']
+
+const notReadyKindOf = (failure: unknown): string | undefined =>
+  failure instanceof CddToolError ? NOT_READY_YET.find(kind => failure.message.includes(`${kind}: `)) : undefined
+
 const statusOf = (failure: unknown): number => {
   if (failure instanceof HttpException) return failure.status
+  if (notReadyKindOf(failure)) return SERVICE_UNAVAILABLE
   if (failure instanceof ZodError || failure instanceof CddRequestError || failure instanceof CddCallRefused) return BAD_REQUEST
   if (failure instanceof CddNotConnectedError) return SERVICE_UNAVAILABLE
   if (failure instanceof CddToolError) return BAD_GATEWAY
@@ -30,5 +39,6 @@ const statusOf = (failure: unknown): number => {
 // The one place a failure becomes a reply, so every route fails the same way and the page shows what went wrong.
 // Express knows an error handler by its four parameters, so it takes all four though it reads two.
 export function answerFailure(failure: Error, _request: Request, response: Response, _next: NextFunction): void {
-  response.status(statusOf(failure)).json({ error: failure.message })
+  const kind = notReadyKindOf(failure)
+  response.status(statusOf(failure)).json(kind ? { error: failure.message, kind } : { error: failure.message })
 }

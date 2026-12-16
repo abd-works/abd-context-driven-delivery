@@ -45,15 +45,17 @@ const CALLED_AGAIN_WHILE_UNREACHABLE = new CallingAgain(RESTART_MS, true)
 const READS = ['/story-map/open-in-session', '/story-map/show']
 // What the cdd server answers a read of the session's map with once its graph's nodes changed and other calls held the
 // graph for the whole of the longest wait (StoryMapCatchingUp in shown_maps.py): no map, since the one from before
-// those edits is wrong, and no failure either, since nothing failed. The server's words follow the kind.
-const CATCHING_UP = /StoryMapCatchingUp: ([\s\S]*)$/
+// those edits is wrong, and no failure either, since nothing failed. The board's server answers it 503 with this kind
+// (http-exception.ts), and the server's words follow the kind in its text.
+const CATCHING_UP = 'StoryMapCatchingUp'
+const wordsAfterKind = (said: string): string => said.slice(said.indexOf(`${CATCHING_UP}: `) + CATCHING_UP.length + 2)
 export const CALLED_AGAIN_UNTIL_DELIVERED = new CallingAgain(Number.POSITIVE_INFINITY, true)
 
 const waitToCallAgain = (): Promise<void> => new Promise(resolve => setTimeout(resolve, CALL_AGAIN_MS))
 
-// A call the server answered with a failure, said as the page shows it.
+// A call the server answered with a failure, said as the page shows it, and its kind when the server names one.
 class Refusal {
-  constructor(readonly message: string) {}
+  constructor(readonly message: string, readonly kind: string = '') {}
 }
 
 export type Send = (path: string, init: RequestInit) => Promise<Response>
@@ -91,8 +93,8 @@ export class StoryMapApi implements CddApi {
       if (READS.includes(path)) this.catchingUp = null
       return answer
     }
-    const catchingUp = CATCHING_UP.exec(answer.message)
-    if (READS.includes(path)) this.catchingUp = catchingUp ? catchingUp[1] ?? answer.message : null
+    const catchingUp = answer.kind === CATCHING_UP
+    if (READS.includes(path)) this.catchingUp = catchingUp ? wordsAfterKind(answer.message) : null
     return catchingUp ? null : this.refused(answer.message, path, body)
   }
 
@@ -103,8 +105,9 @@ export class StoryMapApi implements CddApi {
     const response = await this.send(`${STORY_MAP_API}${path}`, init).catch(() => null)
     if (!response) return new Refusal(SERVER_DOWN)
     const text = await response.text()
-    const answer = this.parsed<Result & { error?: string }>(text, path)
+    const answer = this.parsed<Result & { error?: string; kind?: string }>(text, path)
     if (answer instanceof Refusal || response.ok) return answer
+    if (answer?.kind === CATCHING_UP) return new Refusal(answer.error ?? '', CATCHING_UP)
     return new Refusal(response.status === NOT_CONNECTED ? SERVER_DOWN : answer?.error ?? `The server answered ${response.status} to ${path}.`)
   }
 
