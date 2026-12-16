@@ -649,7 +649,7 @@ The *FixSendingClientGenerated* is the browser's FixSending, written by the inst
 
 The *FixSendingView* draws, on the guidance panel's last line, the Send directly switch ("through you" while a message waits in the chat's prompt, "direct to chat" while it is sent) and a picker of the chats checking in, a busy chat marked (busy), Pick a chat while none is chosen, and No chat connected while none checks in. It is written by hand, started from the CDD Kanban's ChatPickerView, and reads FixSending through `useFixSending`; the GuidancePanel chooses and turns through the same client (onChoose, onTurn), so the panes send where it shows. The mockup's "{{chatName}} ▾" button, which stepped to the next chat of the session, is a picker here, as the card asked.
 
-+ FixSendingView(fixSending: FixSendingClientGenerated)
++ FixSendingView(fixSending: FixSendingClientGenerated, onChoose: (chat: string) => void, onTurn: (sendsDirectly: boolean) => void)
 ------
 + << association >> fixSending: FixSendingClientGenerated
 ----
