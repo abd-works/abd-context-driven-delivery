@@ -24,7 +24,27 @@ type GraphViewProps = {
   editing: NodeEditing;
 };
 
+// The entries of the tree a person opened, by their key, kept by the tree rather than by each entry: a read that answers
+// no tree for a moment, such as All files while the session lists its files, takes every entry away, and each that comes
+// back opens again as the person left it.
+class OpenEntries {
+  constructor(private readonly state: [ReadonlySet<string>, (change: (open: ReadonlySet<string>) => ReadonlySet<string>) => void]) {}
+
+  isOpen(key: string): boolean {
+    return this.state[0].has(key);
+  }
+
+  toggle(key: string): void {
+    this.state[1]((open) => {
+      const changed = new Set(open);
+      if (!changed.delete(key)) changed.add(key);
+      return changed;
+    });
+  }
+}
+
 export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedIds, activeRule, rulesShownOf, onSelect, onOpenBranch, editing }: GraphViewProps) {
+  const opened = new OpenEntries(useState<ReadonlySet<string>>(() => new Set()));
   return (
     <div className="panel" data-testid="practice-graph-tree">
       {loading ? <LoadProgressView loadingLabel={loadingLabel} loadingLog={loadingLog} /> : null}
@@ -38,7 +58,7 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
       ) : null}
       <ul className="tree">
         {trees.entries.map((node) => (
-          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
+          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} opened={opened} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
         ))}
       </ul>
     </div>
@@ -47,6 +67,7 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
 
 type TreeRowProps = {
   trees: ExplorerTrees;
+  opened: OpenEntries;
   selectedIds: string[];
   activeRule: string;
   rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[];
@@ -57,8 +78,9 @@ type TreeRowProps = {
 
 // One entry of the tree: its node's row, then, opened, the entries below it and a row for the rules its node runs.
 function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryData }) {
-  const { trees, selectedIds, rulesShownOf, onSelect, onOpenBranch, editing } = row;
-  const [open, setOpen] = useState(false);
+  const { trees, opened, selectedIds, rulesShownOf, onSelect, onOpenBranch, editing } = row;
+  const key = entry.node.node_id || entry.node.name;
+  const open = opened.isOpen(key);
   // The trees the entry's children were last asked for and answered, or failed to be.
   const [answeredFor, setAnsweredFor] = useState<object | null>(null);
   const shown = entry.node;
@@ -77,7 +99,7 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
   return (
     <li data-node-id={shown.node_id} data-kind={shown.type} className={isSelected ? 'is-selected' : undefined}>
       <div className="tree-row" {...nodeDragging(shown, editing)}>
-        <TreeTwist opens={opens} open={open} label={labelOf(entry)} testId="tree-expand" onToggle={() => setOpen((value) => !value)} />
+        <TreeTwist opens={opens} open={open} label={labelOf(entry)} testId="tree-expand" onToggle={() => opened.toggle(key)} />
         <button
           type="button"
           className={[isSelected ? 'selected' : '', violating ? 'tree-violating' : rules.some((rule) => rule.status === 'candidate') ? 'tree-candidate' : ''].filter(Boolean).join(' ')}
@@ -94,7 +116,7 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
           {opening ? <OpeningNode label={labelOf(entry)} /> : null}
           {rowsBelow(entry).map((below) =>
             'relation' in below ? (
-              <RelationNode key={`${shown.node_id}:${below.relation}`} relation={below.relation} entries={below.entries} {...row} />
+              <RelationNode key={`${shown.node_id}:${below.relation}`} ownerKey={key} relation={below.relation} entries={below.entries} {...row} />
             ) : (
               <TreeNode key={below.entry.node.node_id || below.entry.node.name} node={below.entry} {...row} />
             ),
@@ -134,13 +156,14 @@ function NotKnownNode({ of }: { of: 'metrics' | 'warnings' }) {
 }
 
 // The entries one relationship puts below a node, one row named for its kind a person opens to see them.
-function RelationNode({ relation, entries, ...row }: TreeRowProps & { relation: string; entries: ExplorerEntryData[] }) {
-  const [open, setOpen] = useState(false);
+function RelationNode({ ownerKey, relation, entries, ...row }: TreeRowProps & { ownerKey: string; relation: string; entries: ExplorerEntryData[] }) {
+  const key = `${ownerKey}:${relation}`;
+  const open = row.opened.isOpen(key);
   return (
     <li data-kind={relation} data-relation={relation}>
       <div className="tree-row">
-        <TreeTwist opens open={open} label={relation} testId="tree-expand" onToggle={() => setOpen((value) => !value)} />
-        <button type="button" onClick={() => setOpen((value) => !value)}>
+        <TreeTwist opens open={open} label={relation} testId="tree-expand" onToggle={() => row.opened.toggle(key)} />
+        <button type="button" onClick={() => row.opened.toggle(key)}>
           <KindMark label={relation} />
           <span className="node-name">{relation}</span>
         </button>

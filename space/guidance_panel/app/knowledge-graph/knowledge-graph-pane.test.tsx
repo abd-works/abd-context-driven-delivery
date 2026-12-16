@@ -1348,6 +1348,33 @@ describe('the Knowledge Graph of the page\'s own session', () => {
   });
 });
 
+describe('the Knowledge Graph with a branch open', () => {
+  const openAccount = async () => {
+    const user = userEvent.setup();
+    const shown = render(<PanesOfPage practicesOn="clean_engineering" paths={['src']} />);
+    await screen.findByRole('button', { name: 'Expand clean_engineering' });
+    await expand(user, 'clean_engineering');
+    await expand(user, 'account');
+    expect(screen.getByText('AccountCredentials')).toBeTruthy();
+    return shown;
+  };
+
+  it('should keep the branch open once the page lists files again after All files is pressed', async () => {
+    const { rerender } = await openAccount();
+    rerender(<PanesOfPage practicesOn="clean_engineering" paths={[]} />);
+    await waitFor(() => expect(screen.queryByText('AccountCredentials')).toBeNull());
+    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src', 'docs']} />);
+    expect(await screen.findByText('AccountCredentials')).toBeTruthy();
+  });
+
+  it('should keep the branch open when the guidance panel turns its rules on', async () => {
+    const { rerender } = await openAccount();
+    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} rulesShown={false} />);
+    rerender(<PanesOfPage practicesOn="clean_engineering" paths={['src']} rulesShown />);
+    expect(await screen.findByText('AccountCredentials')).toBeTruthy();
+  });
+});
+
 describe('the Knowledge Graph narrowed by the guidance panel', () => {
   const filters = () => calls.filter((call) => call.operation === 'graph_trees').map((call) => call.body.node_filter);
   const MODULES = { types: ['Package', 'Module'] };
