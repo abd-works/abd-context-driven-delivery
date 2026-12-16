@@ -2632,6 +2632,9 @@ class Graph(GraphExplorer):
         # The folder a session's graph is saved in, the session's own folder; none for a graph no session holds, such as
         # the graph tool's, which saves in the folder it loads.
         self.kept_in: Path | None = None
+        # The folder the graph's file is saved in when it is not the one it is kept in: a session's graph is saved in a
+        # folder of its checkout every session there shares, while its change log stays the session's own.
+        self.saved_in: Path | None = None
         # What the nodes the graph holds were read from (CDR 0005 §2), saved with them; none when that is not known,
         # as for a graph read only in part, or read whole by a load that was not made current.
         self.manifest: GraphManifest | None = None
@@ -3396,10 +3399,12 @@ class Graph(GraphExplorer):
 
     @property
     def saved_file(self) -> SavedGraphFile:
-        """The saved graph file of the loaded folder, made once for each folder the graph loads; a validate that checks
-        the session's saved graph reads it here."""
+        """The saved graph file of the loaded folder, made once for each folder the graph loads, in the folder it is
+        saved in (``saved_in``), else the one it is kept in; a validate that checks the session's saved graph reads it
+        here."""
         folder = self.scope.folder or Path()
-        path = self.kept_in / GRAPH_FILE_NAME if self.kept_in is not None else None
+        saved_in = self.saved_in or self.kept_in
+        path = saved_in / GRAPH_FILE_NAME if saved_in is not None else None
         held = self._saved_graph_file
         if held is None or held[0] != folder:
             held = self._saved_graph_file = (folder, SavedGraphFile(folder, report_progress, path))

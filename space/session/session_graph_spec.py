@@ -248,6 +248,30 @@ with description("a session's graph"):
         with it("should keep where it drew the cards for the other session's graph too"):
             expect(self.other.last(self.drawing)).not_to(be_none)
 
+    # The person, 2026-12-16: "we don't create session specific graphs anymore": one graph per checkout, every session
+    # on the whole checkout opening from the json any of them saved.
+    with context("saved, in a checkout of two sessions"):
+        with before.all:
+            _session_of_its_own(self)
+            sessions = Sessions(self.session.checkout.root)
+            sessions.switch("desk", self.session.checkout.root, create=True)
+            self.desk = sessions.current()
+            sessions.switch("bench", self.session.checkout.root, create=True)
+            self.bench = sessions.current()
+
+        with after.all:
+            self.home.close()
+
+        with it("should be saved in the checkout's shared folder, not in the session's own"):
+            expect(self.desk.session_graph.saved_file).to(equal(Path(self.desk.checkout.root) / ".sessions" / "main" / "graph.json"))
+
+        with it("should be the file the other session's graph opens from"):
+            expect(self.bench.graph.saved_file.path).to(equal(self.desk.graph.saved_file.path))
+
+        # A session working in a folder of its own has its graph rooted there, until its folder is a filter.
+        with it("should leave a session working in a folder of its own saving in its own folder"):
+            expect(self.session.session_graph.saved_file).to(equal(Path(self.session.work_folder) / "graph.json"))
+
     # Read once, in a session and a cdd home of the context's own, for the same reason as the folder's lines below. A
     # session's graph opens by names (card baf9af6cecfc): it reads the files that name epics, stories, modules, contexts
     # and screens, and nothing whole, so no graph saved is no reason to read the whole working copy.

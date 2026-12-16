@@ -240,6 +240,7 @@ class SessionGraph(WriteFailuresTold):
         graph.practices.switched_on_by = self._practices
         graph.practices.narrowed_by = session.filter
         graph.kept_in = session.work_folder
+        graph.saved_in = self._saved_in
         graph.failures_told = self
         graph.use_patterns_of(session.context_config.root)
         graph.reads.open_names(session.work_root)
@@ -465,8 +466,24 @@ class SessionGraph(WriteFailuresTold):
 
     @property
     def saved_file(self) -> Path:
-        """The graph file saved in the session's work folder."""
-        return Path(self._session.work_folder) / GRAPH_FILE_NAME
+        """The graph file of the session's checkout (``_saved_in``)."""
+        return self._saved_in / GRAPH_FILE_NAME
+
+    @property
+    def _saved_in(self) -> Path:
+        """The folder the session's graph is saved in: one folder of its checkout that every session working on the
+        whole checkout shares, ``.sessions/main``, as the places drawings were drawn at are (*DrawnPlaces*), so each
+        opens from the graph any of them saved and none keeps a graph of its own (the person, 2026-12-16: "we don't
+        create session specific graphs anymore"). Its change log stays in its work folder. A session working in a
+        folder of its own (``workpath``) has its graph rooted there, so keeps it in its work folder, until that folder
+        is a filter on the checkout's graph."""
+        from space.session.session import MAIN_SESSION_NAME
+
+        session = self._session
+        checkout = Path(session.checkout.root)
+        if session.paths.resolved(checkout) != session.work_root:
+            return Path(session.work_folder)
+        return checkout / SESSIONS_FOLDER / MAIN_SESSION_NAME
 
     @property
     def alone(self) -> DocumentGraph:

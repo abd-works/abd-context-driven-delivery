@@ -255,7 +255,7 @@ with description("a link from a UX map to a story map's node") as self:
             expect(self.project.ux_facts("Screen")[0]["shows"][0]).to(equal(f"[List Books](#{self.renamed})"))
 
         with it("should have the graph's interaction name its steps at their new paths"):
-            expect(self.project.ux_facts("Interaction")[0]["step_pair"]["when"]).to(equal(f"[List Books › List every book › the **Customer** opens the book list](#{self.renamed}/list-every-book/step-2)"))
+            expect(self.project.ux_facts("Interaction")[0]["pair"]["when"]).to(equal(f"[List Books › List every book › the **Customer** opens the book list](#{self.renamed}/list-every-book/step-2)"))
 
     # Issue #256: a story rename saved the story map, then read each file linking a node it moved through the text the
     # graph kept of it, and a file changed outside since the graph read it, whose text the graph had never kept, refused
@@ -266,7 +266,7 @@ with description("a link from a UX map to a story map's node") as self:
             self.project = LinkedProject()
             self.project.call("story-map.show", file=MAP_FILE)
             graph = self.project.session_graph.graph
-            graph.reads.refresh([str(self.project.root / UX_FILE)], apart=False, checks=False)
+            graph.reads.refresh([str(self.project.root / UX_FILE)], checks=False)
             ux = self.project.root / UX_FILE
             ux.write_text(ux.read_text(encoding="utf-8").replace('"name": "Shelf"', '"name": "Shelves"'), encoding="utf-8")
             # The server holds none of the text the graph read the UX map from, as a server holds none of a file whose
@@ -322,7 +322,7 @@ with description("a link from a UX map to a story map's node") as self:
 
         with it("should leave the graph's interaction linked to no step"):
             interaction = self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")[0]
-            expect([edge.kind for edge in interaction.practice.reading.in_graph.edge_index.leaving(interaction) if edge.kind in ("whenStep", "thenSteps")]).to(equal([]))
+            expect([edge.kind for edge in interaction.practice.reading.in_graph.edge_index.leaving(interaction) if edge.kind in ("when", "thens")]).to(equal([]))
 
     with after.all:
         made = getattr(self, "made_describe", None)
