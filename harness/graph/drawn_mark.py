@@ -1,60 +1,144 @@
-"""DrawnMark. The mark a tool's draw of a drawing carries in the file itself: a hash of the rest of its text, written on
-the drawing's top element, so wherever git takes the file, through a commit, a merge or a checkout, the text still says
-whether a tool drew it as it is (card 791212d98a69). Git alone cannot tell: a person's edit made in draw.io and
-committed is held by git as it is, just as a tool's draw a merge brought is."""
+"""DrawnMark. The mark a tool's draw of a drawing, a board or a page carries in the file itself: a hash of the rest of its
+text, so wherever git takes the file, through a commit, a merge or a checkout, the text still says whether a tool drew
+it as it is (card 791212d98a69). Git alone cannot tell: a person's edit made in draw.io and committed is held by git as
+it is, just as a tool's draw a merge brought is. A draw.io drawing carries it on its top element, a whiteboard board as
+a field of its own beside the ones CDD keeps there already, and an HTML page as a comment after its doctype (card
+e2a3eca59432)."""
 
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 
-# The top element of a draw.io drawing, which the mark is written on.
-_TOP = re.compile(r"<(?:mxfile|mxGraphModel)\b[^>]*>")
-# The top element's name, which the mark is written after.
-_TOP_NAMED = re.compile(r"<(?:mxfile|mxGraphModel)\b")
 _MARK_NAME = "cddDrawn"
-_MARK = re.compile(rf' {_MARK_NAME}="[0-9a-f]*"')
 # Bytes of the hash: enough that a person's change never makes the text the mark was taken of by chance.
 _HASH_BYTES = 16
 
 
+def _line_end_of(text: str) -> str:
+    """The line end text is saved with, so the line a mark takes is written as every other line of it is: two letters
+    where its lines end in two, as git takes a file out on Windows."""
+    return "\r\n" if "\r\n" in text else "\n"
+
+
+class _OnTopElement:
+    """The mark as an attribute of a draw.io drawing's top element, written after the element's name."""
+
+    _TOP = re.compile(r"<(?:mxfile|mxGraphModel)\b[^>]*>")
+    _NAMED = re.compile(r"<(?:mxfile|mxGraphModel)\b")
+    _MARK = re.compile(rf' {_MARK_NAME}="([0-9a-f]*)"')
+
+    def holds(self, text: str) -> bool:
+        return self._TOP.search(text) is not None
+
+    def said(self, text: str) -> str | None:
+        top = self._TOP.search(text)
+        found = self._MARK.search(text, *top.span()) if top is not None else None
+        return found.group(1) if found is not None else None
+
+    def unmarked(self, text: str) -> str:
+        start, end = self._TOP.search(text).span()
+        return text[:start] + self._MARK.sub("", text[start:end], count=1) + text[end:]
+
+    def marked(self, unmarked: str, hashed: str) -> str:
+        named = self._NAMED.search(unmarked).end()
+        return f'{unmarked[:named]} {_MARK_NAME}="{hashed}"{unmarked[named:]}'
+
+
+class _BoardField:
+    """The mark as the first field of a whiteboard board, whose file CDD keeps fields of its own in already (``board``,
+    ``published_by``) that no board in Claude holds."""
+
+    _OPEN = re.compile(r"\A\ufeff?\s*\{")
+    _MARK = re.compile(rf'(?:\r?\n)? *"{_MARK_NAME}": "([0-9a-f]*)",?')
+
+    def holds(self, text: str) -> bool:
+        """Whether text is a whole board: a file no board can be read from, such as one cut short, takes no mark, so it
+        is left as the person saved it (story_map_edits_spec)."""
+        if self._OPEN.match(text) is None:
+            return False
+        try:
+            return isinstance(json.loads(text.removeprefix("\ufeff")), dict)
+        except ValueError:
+            return False
+
+    def said(self, text: str) -> str | None:
+        found = self._MARK.search(text, self._OPEN.match(text).end())
+        return found.group(1) if found is not None else None
+
+    def unmarked(self, text: str) -> str:
+        opened = self._OPEN.match(text).end()
+        return text[:opened] + self._MARK.sub("", text[opened:], count=1)
+
+    def marked(self, unmarked: str, hashed: str) -> str:
+        opened = self._OPEN.match(unmarked).end()
+        rest = unmarked[opened:]
+        after = "," if rest.strip() != "}" else ""
+        return f'{unmarked[:opened]}{_line_end_of(unmarked)} "{_MARK_NAME}": "{hashed}"{after}{rest}'
+
+
+class _PageComment:
+    """The mark as a comment of an HTML page, after its doctype so the browser draws the page as written, else first."""
+
+    _PAGE = re.compile(r"<!doctype html|<html\b", re.IGNORECASE)
+    _DOCTYPE = re.compile(r"\A\ufeff?\s*<!doctype[^>]*>(?:\r?\n)?", re.IGNORECASE)
+    _MARK = re.compile(rf'<!-- {_MARK_NAME}="([0-9a-f]*)" -->(?:\r?\n)?')
+
+    def holds(self, text: str) -> bool:
+        return self._PAGE.search(text) is not None
+
+    def said(self, text: str) -> str | None:
+        found = self._MARK.search(text)
+        return found.group(1) if found is not None else None
+
+    def unmarked(self, text: str) -> str:
+        return self._MARK.sub("", text, count=1)
+
+    def marked(self, unmarked: str, hashed: str) -> str:
+        doctype = self._DOCTYPE.match(unmarked)
+        at = doctype.end() if doctype is not None else 0
+        return f'{unmarked[:at]}<!-- {_MARK_NAME}="{hashed}" -->{_line_end_of(unmarked)}{unmarked[at:]}'
+
+
+# Where each kind of text takes its mark, asked in order: a drawing first, since its text holds no board's brace first.
+_PLACES = (_OnTopElement(), _BoardField(), _PageComment())
+
+
 class DrawnMark:
-    """The mark of text, a drawing: what it says once marked as a tool's draw, what it says without the mark, and
-    whether the mark it carries is the one its text was drawn with. Text that is no draw.io drawing, such as a whiteboard
-    board, carries none and takes none."""
+    """The mark of text, a drawing, a board or a page: what it says once marked as a tool's draw, what it says without
+    the mark, and whether the mark it carries is the one its text was drawn with. Text with no place for a mark carries
+    none and takes none."""
 
     def __init__(self, text: str) -> None:
         self._text = text
-        self._top = _TOP.search(text)
+        self._place = next((place for place in _PLACES if place.holds(text)), None)
 
     @property
     def unmarked(self) -> str:
         """The text without its mark."""
-        if self._top is None:
-            return self._text
-        start, end = self._top.span()
-        return self._text[:start] + _MARK.sub("", self._text[start:end], count=1) + self._text[end:]
+        return self._text if self._place is None else self._place.unmarked(self._text)
 
     @property
     def marked(self) -> str:
         """The text marked as a tool's draw of it as it is: the mark it carries replaced by the one of its text."""
-        if self._top is None:
+        if self._place is None:
             return self._text
         unmarked = self.unmarked
-        named = _TOP_NAMED.search(unmarked).end()
-        return f'{unmarked[:named]} {_MARK_NAME}="{self._hash_of(unmarked)}"{unmarked[named:]}'
+        return self._place.marked(unmarked, self._hash_of(unmarked))
 
     @property
     def is_drawn_by_a_tool(self) -> bool:
         """Whether the text carries the mark of a tool's draw of it as it is: one a person changed since, or a text no tool
         marked, does not."""
-        if self._top is None:
+        if self._place is None:
             return False
-        said = _MARK.search(self._text, *self._top.span())
-        return said is not None and said.group(0) == f' {_MARK_NAME}="{self._hash_of(self.unmarked)}"'
+        said = self._place.said(self._text)
+        return said is not None and said == self._hash_of(self.unmarked)
 
     def _hash_of(self, unmarked: str) -> str:
         """The hash of unmarked as git keeps it on every checkout: a line end git turns into two letters on Windows
-        counted as one, so a draw committed on one checkout keeps its mark on another."""
+        counted as one, and a byte-order mark an editor put first left out, so a draw committed on one checkout keeps its
+        mark on another."""
         kept = unmarked.removeprefix("\ufeff").replace("\r\n", "\n")
         return hashlib.blake2b(kept.encode("utf-8"), digest_size=_HASH_BYTES).hexdigest()

@@ -46,8 +46,9 @@ _LOGGER = logging.getLogger(__name__)
 _CLOCK_TICK_NS = 100_000_000
 # Bytes of the hash of what was written: enough that two different texts of one file never share it by chance.
 _HASH_BYTES = 16
-# The drawings a tool marks as its draw (*DrawnMark*); a board or a page carries no mark.
-_DRAWIO = Format("drawio").extension
+# The drawings, boards and pages a tool marks as its draw (*DrawnMark*), by their suffix in small letters: a file a
+# person saved as MAP.DRAWIO is a drawing all the same.
+_MARKED = frozenset({Format("drawio").extension, Format("claude_artifact").extension, Format("html").extension})
 
 
 @dataclass(frozen=True, slots=True)
@@ -504,7 +505,7 @@ class RenderStamps:
     def _marked(self, drawing: Path, drawn: str) -> str:
         """drawn, a tool's draw of the drawing, marked as one (*DrawnMark*), so the file says so wherever git takes it; a
         file that is no draw.io drawing as it is."""
-        return DrawnMark(drawn).marked if drawing.suffix == _DRAWIO else drawn
+        return DrawnMark(drawn).marked if drawing.suffix.lower() in _MARKED else drawn
 
     def _stamped(self, resolved: Path, written: str, by: RenderedBy | None, drawn: str) -> RenderStamp:
         """Keep the stamp of written, just written as the file, and drawn, the text a tool drew before a person's changes
@@ -672,11 +673,11 @@ class RenderStamps:
         self._in_git = None
 
     def _as_a_tool_drew_it(self, drawing: Path, text: bytes) -> bool:
-        """Whether text, a drawing git holds as it is, is as a tool drew it: a draw.io drawing only while its mark holds
+        """Whether text, a drawing, a board or a page git holds as it is, is as a tool drew it: only while its mark holds
         (*DrawnMark*), since draw.io writes its top elements anew as a person saves, dropping the mark, and a person's
-        committed edit stamped as a tool's in a new worktree was drawn over (card c51ea64a8c6e); a board or a page, which
-        no tool marks, as it is."""
-        return drawing.suffix != _DRAWIO or DrawnMark(text.decode("utf-8", errors="replace")).is_drawn_by_a_tool
+        committed edit stamped as a tool's in a new worktree was drawn over (cards c51ea64a8c6e, e2a3eca59432); a file of
+        another kind, which no tool marks, as it is."""
+        return drawing.suffix.lower() not in _MARKED or DrawnMark(text.decode("utf-8", errors="replace")).is_drawn_by_a_tool
 
     def let_go_of_deleted(self) -> list[Path]:
         """Let go of the stamp of each drawing deleted since the graph wrote it, so one a person makes in its place is

@@ -383,5 +383,16 @@ class Render(GuidanceAction):
         file = self.files.paths_to_read(path)[0]
         if file.suffix != Whiteboard.SUFFIX:
             raise ValueError(f"{path} is not a {Whiteboard.SUFFIX} file: only a {Whiteboard.SUFFIX} file is published to a board.")
-        file.write_text(Whiteboard.published_to(file.read_text(encoding="utf-8"), BoardAddressRefused.check(url)), encoding="utf-8")
+        self._board_kept(file, Whiteboard.published_to(file.read_text(encoding="utf-8"), BoardAddressRefused.check(url)))
         return url
+
+    def _board_kept(self, file: Path, published: str) -> None:
+        """Write published, the .whiteboard file with its board's address kept, as the file: through the session's
+        stamps while the file is a tool's draw of it, so it stays marked and stamped as one (*RenderStamps* ``write``)
+        and a worktree git takes it to finds no hand edit in it (card e2a3eca59432); as it is otherwise, a person's edit
+        staying theirs."""
+        stamps = self.graph.render_stamps if self._session is not None else None
+        if stamps is None or stamps.changed_by_hand(file):
+            file.write_text(published, encoding="utf-8")
+            return
+        stamps.write(file, published)

@@ -22,6 +22,8 @@ _LATE = lambda: 2**62  # noqa: E731
 _PARTS = [DrawnPart("shop", "Shop")]
 _BY = RenderedBy("ux", "mockup")
 # A tool's draw of a drawing, marked as one in the file (*DrawnMark*), as a checkout git brings it to holds it.
+_TOOLS_BOARD = DrawnMark('{\n "v": 1,\n "title": "map",\n "order": [\n  "epic.shop"\n ]\n}\n').marked
+_TOOLS_PAGE = DrawnMark('<!doctype html>\n<html lang="en">\n<body><p>Cart</p></body>\n</html>\n').marked
 _TOOLS_DRAW = DrawnMark('<mxfile host="cdd"><diagram id="shop" name="shop"><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>').marked
 
 
@@ -110,12 +112,19 @@ with description("the stamps of a project's drawings, kept on disk"):
         with it("should find no hand edit in one git holds as it is"):
             expect(self.first.changed_by_hand(self.committed)).to(be_false)
 
-        with it("should find the hand edit of it made since, also in the next server"):
+        with it("should find the hand edit of it made since"):
             self.committed.write_text("drawn by hand", encoding="utf-8")
-            expect([self.first.changed_by_hand(self.committed), _server(self.root).changed_by_hand(self.committed)]).to(equal([True, True]))
+            expect(self.first.changed_by_hand(self.committed)).to(be_true)
 
-        with it("should count one with changes git does not hold as changed by hand, also in the next server"):
-            expect([self.first.changed_by_hand(self.uncommitted), _server(self.root).changed_by_hand(self.uncommitted)]).to(equal([True, True]))
+        with it("should find the hand edit of it made since in the next server"):
+            self.committed.write_text("drawn by hand", encoding="utf-8")
+            expect(_server(self.root).changed_by_hand(self.committed)).to(be_true)
+
+        with it("should count one with changes git does not hold as changed by hand"):
+            expect(self.first.changed_by_hand(self.uncommitted)).to(be_true)
+
+        with it("should count one with changes git does not hold as changed by hand in the next server"):
+            expect(_server(self.root).changed_by_hand(self.uncommitted)).to(be_true)
 
         with it("should find no hand edit in that one once it is rendered again"):
             self.first.stamp(self.uncommitted, self.first.as_it_is(self.uncommitted))
@@ -151,8 +160,11 @@ with description("the stamps of a project's drawings, kept on disk"):
                 self.edited.write_text(DrawnMark(_TOOLS_DRAW).unmarked.replace('name="shop"', 'name="my shop"'), encoding="utf-8")
                 self.first.opened_on(_InGit([self.edited], []))
 
-            with it("should count it as changed by hand, also in the next server"):
-                expect([self.first.changed_by_hand(self.edited), _server(self.root).changed_by_hand(self.edited)]).to(equal([True, True]))
+            with it("should count it as changed by hand"):
+                expect(self.first.changed_by_hand(self.edited)).to(be_true)
+
+            with it("should count it as changed by hand in the next server"):
+                expect(_server(self.root).changed_by_hand(self.edited)).to(be_true)
 
             with it("should refuse to draw over it"):
                 expect(lambda: self.first.write(self.edited, _TOOLS_DRAW, _BY, over=_TOOLS_DRAW)).to(raise_error(FileChangedOutside))
@@ -163,6 +175,43 @@ with description("the stamps of a project's drawings, kept on disk"):
                 edited.write_text(_TOOLS_DRAW.replace('name="shop"', 'name="my shop"'), encoding="utf-8")
                 self.first.opened_on(_InGit([edited], []))
                 expect(self.first.changed_by_hand(edited)).to(be_true)
+
+        with context("with a person's edit committed to a drawing whose name ends in capitals"):
+            with it("should count it as changed by hand"):
+                edited = self.root / "EDITED.DRAWIO"
+                edited.write_text(DrawnMark(_TOOLS_DRAW).unmarked.replace('name="shop"', 'name="my shop"'), encoding="utf-8")
+                self.first.opened_on(_InGit([edited], []))
+                expect(self.first.changed_by_hand(edited)).to(be_true)
+
+        # Card e2a3eca59432: a board and a page are drawn by a tool as a drawing is, and a person's edit of each is kept
+        # the same way.
+        with context("with a tool's board committed, its mark holding"):
+            with it("should find no hand edit in it"):
+                board = self.root / "map.whiteboard"
+                board.write_text(_TOOLS_BOARD, encoding="utf-8")
+                self.first.opened_on(_InGit([board], []))
+                expect(self.first.changed_by_hand(board)).to(be_false)
+
+        with context("with a person's edit of a board committed"):
+            with it("should count it as changed by hand"):
+                board = self.root / "map.whiteboard"
+                board.write_text(_TOOLS_BOARD.replace("epic.shop", "epic.till"), encoding="utf-8")
+                self.first.opened_on(_InGit([board], []))
+                expect(self.first.changed_by_hand(board)).to(be_true)
+
+        with context("with a tool's page committed, its mark holding"):
+            with it("should find no hand edit in it"):
+                page = self.root / "cart.html"
+                page.write_text(_TOOLS_PAGE, encoding="utf-8")
+                self.first.opened_on(_InGit([page], []))
+                expect(self.first.changed_by_hand(page)).to(be_false)
+
+        with context("with a person's edit of a page committed"):
+            with it("should count it as changed by hand"):
+                page = self.root / "cart.html"
+                page.write_text(_TOOLS_PAGE.replace("<p>Cart</p>", "<p>My cart</p>"), encoding="utf-8")
+                self.first.opened_on(_InGit([page], []))
+                expect(self.first.changed_by_hand(page)).to(be_true)
 
         with context("the checkout not made yet, as a new ticket's worktree"):
             with it("should stamp its drawings once one is asked for"):

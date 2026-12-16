@@ -11,7 +11,9 @@ from harness.markdown.format import Format
 from harness.process.whole_path import whole_path
 from harness.whiteboard import Whiteboard
 
-_DRAWINGS = (f"*{Format('drawio').extension}", f"*{Whiteboard.SUFFIX}")
+# Each drawing, board and page, its suffix in any letters (git's icase pathspec): a page is drawn by a render as a
+# drawing is, so a person's committed edit of one is kept the same way (card e2a3eca59432).
+_DRAWINGS = tuple(f":(glob,icase)**/*{suffix}" for suffix in (Format("drawio").extension, Whiteboard.SUFFIX, Format("html").extension))
 
 
 class DrawingsInGit:
