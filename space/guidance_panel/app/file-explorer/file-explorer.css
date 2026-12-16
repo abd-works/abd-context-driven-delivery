@@ -56,7 +56,6 @@
 .files-ui .violations-rule ul { list-style: none; margin: 0; padding: 0; }
 .files-ui .violations-rule button { text-align: left; border-color: transparent; background: transparent; }
 .files-ui .file-entry-row { display: flex; align-items: center; gap: var(--space-2xs); }
-.files-ui .theme-toggle { align-self: center; color: var(--muted); }
 .files-ui .file-tree,
 .files-ui .file-tree-level { list-style: none; }
 .files-ui .file-tree-level { margin-left: 7px; padding-left: var(--space-xs); border-left: 1px solid var(--border); }
@@ -83,11 +82,10 @@
 .file-explorer .files-kind { color: var(--text); font-weight: 700; white-space: nowrap; }
 .file-explorer .files-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-explorer .files-head-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); padding-top: var(--space-2xs); font-size: var(--text-xs); }
-.file-explorer :is(.file-bar-view, .theme-toggle, .format-alignment-button, .format-alignment-close) { padding: 1px var(--space-2xs); border-color: transparent; border-radius: 0; background: transparent; color: var(--muted); }
-.file-explorer :is(.file-bar-view, .theme-toggle, .format-alignment-button):hover { color: var(--text); }
+.file-explorer :is(.file-bar-view, .format-alignment-button, .format-alignment-close) { padding: 1px var(--space-2xs); border-color: transparent; border-radius: 0; background: transparent; color: var(--muted); }
+.file-explorer :is(.file-bar-view, .format-alignment-button):hover { color: var(--text); }
 .file-explorer .file-bar-view[aria-pressed='true'] { border-color: transparent transparent var(--accent); border-bottom-width: 2px; background: transparent; color: var(--text); font-weight: 600; }
 .file-explorer .file-entry.is-open { border-color: transparent; background: color-mix(in srgb, var(--select) 12%, transparent); }
-.file-explorer .theme-toggle { margin-left: auto; }
 .file-explorer .window-sync-bar { display: flex; flex-wrap: wrap; gap: 0 var(--space-sm); padding-top: var(--space-2xs); font-size: var(--text-xs); color: var(--muted); }
 .file-explorer .format-alignment { margin: 0 var(--space-md); font-size: var(--text-xs); }
 .file-explorer .format-alignment-button { margin-left: calc(-1 * var(--space-2xs)); color: var(--select); }

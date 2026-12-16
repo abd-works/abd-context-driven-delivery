@@ -48,7 +48,7 @@ export function GuidancePage() {
   const rightPanel = useMemo(() => (shownFiles ? new RightPanel(shownFiles) : null), [shownFiles]);
   return (
     <div className="guidance-page">
-      <GuidancePanelView panel={panel} rightPanel={rightPanel} />
+      <GuidancePanelView panel={panel} rightPanel={rightPanel} look={look} />
       <div className="guidance-page-body">
         <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
         <RightPanelView panel={rightPanel} files={shownFiles} />
@@ -69,7 +69,7 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
   const isExplorerOn = (panel.panes ?? []).some((pane) => pane.kind === 'file-explorer' && pane.is_on);
   return {
     'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} files={files} />),
-    'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} look={look} />),
+    'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} tellsFailures={!isExplorerOn} />),
     'node-editor': bounded('Node Editor', <NodeEditorPane nodes={files.nodes} />),
   };

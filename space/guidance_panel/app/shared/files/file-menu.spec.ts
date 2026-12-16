@@ -13,9 +13,7 @@ import type { CddApi } from '@cdd/cdd-shared'
 import { FilesPage } from './files-page'
 import { openedInPanel, pageOf } from './panel-of-files'
 import { FileExplorerPane } from '../../file-explorer/file-explorer-pane'
-import { PageLook } from '../page-look'
 
-const LOOK = new PageLook('files-theme', 'light', () => undefined)
 
 // Seed: the files under the session's workpath, as ticket.files_under_workpath answers them: two the selection lists, one it does not.
 const fileOf = (path: string, is_listed = true) => ({ path, exists: true, is_changed: false, link: '', format: 'markdown', fidelities: [], is_listed, is_in_changes: false, hidden_by_formats: [] })
@@ -173,7 +171,7 @@ describe('Add File Or Folder To Area', () => {
   describe('with the file menu open on a file', () => {
     const drawnWith = async (server = new FakeFilesServer()) => {
       const { page } = await rightClicked('shop/cart.py', server)
-      return { page, server, view: render(createElement(FileExplorerPane, { page, look: LOOK })) }
+      return { page, server, view: render(createElement(FileExplorerPane, { page })) }
     }
 
     it('should offer Add to area with the three areas, the primary area of change first', async () => {
@@ -181,6 +179,13 @@ describe('Add File Or Folder To Area', () => {
       const offered = [...view.getByRole('menu', { name: 'Add to area', hidden: true }).querySelectorAll('button')].map(choice => choice.textContent)
       view.unmount()
       expect(offered).toEqual(['Primary area of change', 'Areas impacted', 'Areas depended on'])
+    })
+
+    it('should draw no theme toggle, the guidance panel having the one', async () => {
+      const { view } = await drawnWith()
+      const toggles = view.container.querySelectorAll('.theme-toggle')
+      view.unmount()
+      expect(toggles).toHaveLength(0)
     })
 
     it('should add the file to the area pressed and close the menu', async () => {
@@ -392,7 +397,7 @@ describe('List Every File In Session Folders', () => {
     it("should draw every file in the session's folders the session says the selection shows", async () => {
       const page = pageOf(new NothingSelectedServer(), 'release-2', LINK)
       const stop = openedInPanel(page)
-      const view = render(createElement(FileExplorerPane, { page, look: LOOK }))
+      const view = render(createElement(FileExplorerPane, { page }))
       await settled()
       page.showScope('all')
       page.fileBar.show('list')

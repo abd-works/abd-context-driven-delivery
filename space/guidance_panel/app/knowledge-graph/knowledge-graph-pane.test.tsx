@@ -820,6 +820,13 @@ it('should show the backend traceback instead of loading forever', async () => {
   expect(screen.queryByTestId('extraction-progress')).toBeNull();
 });
 
+it('should draw no theme toggle, the guidance panel having the one', async () => {
+  render(<PanesOfPage />);
+  await screen.findByRole('button', { name: 'Expand clean_engineering' });
+  expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /look$/ })).toBeNull();
+});
+
 it('should force a reload from the top right of the page', async () => {
   const user = userEvent.setup();
   render(<PanesOfPage />);

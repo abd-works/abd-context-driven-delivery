@@ -74,3 +74,5 @@
 .pane-off { font: inherit; font-size: var(--text-sm); color: var(--muted); background: transparent; border: 0; cursor: pointer; padding: 0 var(--space-2xs); }
 .pane-off:hover { color: var(--text); }
 .pane-ui { min-height: 0; min-width: 0; overflow: hidden; }
+.guidance-panel-sending .theme-toggle { margin-left: auto; padding: 1px var(--space-2xs); border-color: transparent; border-radius: 0; background: transparent; color: var(--muted); }
+.guidance-panel-sending .theme-toggle:hover { color: var(--text); }

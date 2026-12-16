@@ -194,6 +194,18 @@ afterEach(() => {
 });
 
 describe('the guidance page opened on the session graph-fixes', () => {
+  it('should draw one theme toggle, in the guidance panel, that sets the look of every pane', async () => {
+    await openPage();
+    await screen.findByTestId('graph');
+    expect(screen.getAllByRole('button', { name: /look$/ })).toHaveLength(1);
+    const toggle = within(panel()).getByRole('button', { name: /look$/ });
+    const before = document.documentElement.dataset.theme;
+    await userEvent.click(toggle);
+    expect(document.documentElement.dataset.theme).not.toBe(before);
+    await userEvent.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe(before);
+  });
+
   it('should draw the guidance panel above the panes', async () => {
     await openPage();
     await screen.findByTestId('graph');

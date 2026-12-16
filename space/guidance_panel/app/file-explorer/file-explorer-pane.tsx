@@ -1,23 +1,21 @@
 import type { FilesPage } from '../shared/files/files-page'
 import { FilesNoticesView } from '../shared/files/files-notices-view'
 import { useFilesState } from '../shared/files/use-files-state'
-import type { PageLook } from '../shared/page-look'
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar'
 import '../shared/files/files.css'
 import './file-explorer.css'
 import { FileBarButtonsView, FileListView } from './file-list-view'
 import { FileMenuView } from './file-menu-view'
-import { LookToggleView } from './files-head-view'
 import { FormatAlignmentView } from './format-alignment-view'
 import { ViolationsPanelView } from './violations-view'
 
 // The File Explorer pane: the files of the session open in the page, as a list, in their folders or as the session's
 // graph, for the stages, practices and formats the guidance panel has on. It opens no file itself: one pressed here opens
 // in the Content Viewer, which draws the same page's open files.
-export function FileExplorerPane({ page, look }: { page: FilesPage; look: PageLook }) {
+export function FileExplorerPane({ page }: { page: FilesPage }) {
   return (
     <div className="files-ui file-explorer">
-      <FileExplorerHeadView page={page} look={look} />
+      <FileExplorerHeadView page={page} />
       <FilesNoticesView page={page} />
       <ViolationsPanelView page={page} />
       <FormatAlignmentView page={page} />
@@ -30,9 +28,9 @@ export function FileExplorerPane({ page, look }: { page: FilesPage; look: PageLo
   )
 }
 
-// The pane's head: where the files are and how the page looks; which files it lists, what they are read with and where
+// The pane's head: where the files are; which files it lists, what they are read with and where
 // fixes go are chosen in the guidance panel.
-function FileExplorerHeadView({ page, look }: { page: FilesPage; look: PageLook }) {
+function FileExplorerHeadView({ page }: { page: FilesPage }) {
   useFilesState(page)
   return (
     <header className="files-head">
@@ -41,9 +39,6 @@ function FileExplorerHeadView({ page, look }: { page: FilesPage; look: PageLook 
         <span className="files-subject" title={page.heading}>
           {page.heading}
         </span>
-      </div>
-      <div className="files-head-controls">
-        <LookToggleView look={look} />
       </div>
       <WindowSyncBar sync={page.sync} />
     </header>

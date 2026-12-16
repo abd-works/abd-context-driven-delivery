@@ -15,7 +15,6 @@ import { FilesGraphView } from '../../file-explorer/files-graph-view'
 import { FilesPage } from './files-page'
 import { linkTo, openedInPanel, pageOf } from './panel-of-files'
 import { FileExplorerPane } from '../../file-explorer/file-explorer-pane'
-import { PageLook } from '../page-look'
 
 // Each stage's fidelities by practice, as checkout-flow's practices declare them.
 const FIDELITIES: Record<string, Record<string, string>> = {
@@ -644,7 +643,7 @@ describe('Show Graph Load Steps', () => {
       page.fileBar.show('graph')
       await settled()
       await settled()
-      const view = render(createElement(FileExplorerPane, { page, look: new PageLook('files-theme', 'light', () => undefined) }))
+      const view = render(createElement(FileExplorerPane, { page }))
       const shown = view.container.textContent ?? ''
       view.unmount()
       return { filtering: page.state.filtering, shown, stop }
