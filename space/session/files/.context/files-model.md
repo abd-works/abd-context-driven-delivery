@@ -8,15 +8,18 @@ The files a session works with, as its pages list, read, show, and comment on th
 
 ## SessionExplorer
 
-Mixed into *Session*: the published graph tools a page browsing the session's files calls, each reading the session's graph itself.
+Mixed into *Session*: the published graph tools a page browsing the session's files calls, each reading the session's graph itself. Each tree and branch it answers carries, on every entry, the violations of the node and of every node under it added up (*ViolationTotals*, from the violations each own practice holds), so the Knowledge Graph tree shows a broken story on its closed epic.
+
 ------
 ----
 + graph_trees(paths: list[str], node_filter: FilterRequest | None = None, call: ToolCall | None = None): ExplorerTrees
 	-> SessionPaths.in_project
 	-> Graph.load_files
 	-> Graph.explorer_trees
+	-> ExplorerTrees.totalled
 + graph_branch(node_id: str, paths: list[str]): ExplorerEntry | None
 	-> Graph.explorer_branch
+	-> ExplorerEntry.totalled
 + graph_node_ranges(node_id: str, paths: list[str]): list[Range]
 	-> NodeSpans.collect
 + graph_members(): list[NodeSource]
