@@ -601,7 +601,7 @@ Where the panel's messages go (`space/session/fix_sending.py`, its view in `spac
 
 ## FixSending
 
-The *FixSending* is where the page's messages go: the chat chosen for them and whether a message is sent straight to that chat or put in its prompt for the person to edit first. It is kept beside the board's file, so a choice made in one window holds in every other at once.
+The *FixSending* is where the page's messages go: the chat chosen for them and whether a message is sent straight to that chat or put in its prompt for the person to edit first. It is kept in the board's file, `.sessions/_board.json`, beside the WIP limits it holds, and read from that file each time, so a choice made in one window holds in every other at once; the CDD Kanban reads it alone twice a second, so a choice made in the guidance panel shows there within a second.
 
 - **Choosing the Chat.** The FixSending keeps the chat chosen, the chat that opened the page until a person chooses another.
 - **Sending.** The FixSending asks the Chat to take a message, sent straight or put in its prompt as the switch says.

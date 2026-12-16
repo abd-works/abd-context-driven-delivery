@@ -83,10 +83,10 @@ describe('a failure the Files app shows', () => {
   })
 
   describe('with Fix pressed', () => {
-    async function fixed(chat = CHECKOUT_CHAT, isChatConnected = true, sendsFixesDirectly = true) {
+    async function fixed(chat = CHECKOUT_CHAT, isChatConnected = true, sendsDirectly = true) {
       const opened = page(chat)
       opened.server.isChatConnected = isChatConnected
-      opened.server.sendsDirectly = sendsFixesDirectly
+      opened.server.sendsDirectly = sendsDirectly
       opened.fixes.show(NOT_OPENED, OPENING, 'file_display')
       await opened.fixes.fix(NOT_OPENED)
       return { ...opened, shown: opened.store.state.failures[0]! }
