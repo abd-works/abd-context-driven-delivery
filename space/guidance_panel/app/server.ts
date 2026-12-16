@@ -17,6 +17,7 @@ import { scenarioRoutes } from '@cdd/practices/stories/model/scenario';
 import { stepRoutes } from '@cdd/practices/stories/model/step';
 import { storyMapRoutes } from '@cdd/practices/stories/model/story-map';
 import { storyRoutes } from '@cdd/practices/stories/model/story';
+import { fileManagerRoutes } from '@cdd/space/session/files/file-manager';
 import { sessionsRoutes } from '@cdd/space/session/sessions';
 import ports from './ports.json';
 import { DrawioViewer } from './server/drawio-viewer';
@@ -93,8 +94,9 @@ function unanswered(route: string, failure: unknown): void {
   console.error(`Error: the Graph web server could not answer ${route}:`, failure);
 }
 
-// The Stories nodes' own routes, so the explorer edits a story map node through its generated client.
-const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scenarioRoutes, ...stepRoutes, ...exampleRoutes, ...incrementRoutes];
+// The Stories nodes' own routes, so the explorer edits a story map node through its generated client, and the file
+// manager's, which each node view's source field reads its file through.
+const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scenarioRoutes, ...stepRoutes, ...exampleRoutes, ...incrementRoutes, ...fileManagerRoutes];
 const panelRoutes = [...paneLayoutRoutes, ...paneRoutes, ...sessionsRoutes.filter((route) => SESSIONS_ROUTES.includes(route.path))];
 const routes = [...graphRoutes, ...storiesRoutes, ...windowsRoutes, ...cddProgressRoutes, ...panelRoutes, ...filesRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
 for (const route of routes) {
