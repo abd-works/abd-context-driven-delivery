@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from harness.graph.change_log import NodeChange
+from harness.graph.drawn_mark import DrawnMark
+from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
 from harness.markdown.format import Format
 
@@ -146,24 +148,30 @@ class HandEditConflict(FailedWrite):
 class HandEdit:
     """A file of a format changed by hand since the graph kept its text, refused a write so the hand edit is not lost:
     the file, the format, and the difference between the text the graph kept and the file now, empty for a drawing,
-    whose text the graph keeps none of."""
+    whose text the graph keeps none of; and whether a drawing carries a mark of a tool's draw at all, since one with
+    none may be a tool's draw from before tools marked their draws, which nothing tells from a save in draw.io (card
+    e2a3eca59432)."""
 
     change: NodeChange
     file: str
     format: str
     difference: str
+    carries_a_mark: bool = True
 
     @classmethod
     def of(cls, change: NodeChange, refused: FileChangedOutside, format: str) -> "HandEdit":
         """The hand edit a write refused, the difference read from the text kept and the file now."""
         if Format(format).is_drawing_board_or_page:
-            return cls(change, str(refused.path), format, "")
+            return cls(change, str(refused.path), format, "", _carries_a_mark(refused.path))
         difference = "".join(difflib.unified_diff(refused.kept, refused.now, fromfile=f"{refused.path} (kept)", tofile=f"{refused.path} (now)"))
         return cls(change, str(refused.path), format, difference)
 
     @property
     def said(self) -> str:
         refused = f"{self.format} did not write change {self.change.position} ({self.change.operation} on {self.change.node_path}) over it"
+        if Format(self.format).is_drawing_board_or_page and not self.carries_a_mark:
+            return (f"{self.file} was changed by hand since the graph drew it, or was drawn before tools marked their draws: it "
+                    f"carries no mark of a tool's draw, so {refused}. {self.way_out}")
         if Format(self.format).is_drawing_board_or_page:
             return f"{self.file} was changed by hand since the graph drew it, so {refused}. {self.way_out}"
         return f"{self.file} was changed by hand since the graph kept its text, so {refused}"
@@ -174,9 +182,18 @@ class HandEdit:
         arrow the model has in the model's words, so it would undo the words and colours a person changed and bring back
         what they took off."""
         if Format(self.format).is_drawing_board_or_page:
-            return (f"Make what was changed in the model, through the node tools, then draw {self.file} again with render.render and call graph.synch. "
+            return (f"Make what was changed in the model, through the node tools, then draw {self.file} again with render.render with replace=true and call graph.synch. "
                     "A box or an arrow moved or added by hand stays; words, colours and boxes taken off are drawn as the model has them")
         return "Call graph.synch to keep the hand edit and write the change on top of it, or make the hand edit through the node tools"
+
+
+def _carries_a_mark(path: object) -> bool:
+    """Whether the drawing at path carries a mark of a tool's draw, holding or not (*DrawnMark*); a drawing that is gone
+    is told as one that does, since nothing tells what it held."""
+    file = long_path(path)
+    if not file.is_file():
+        return True
+    return DrawnMark(file.read_bytes().decode("utf-8", errors="replace")).carries_a_mark
 
 
 @dataclass(frozen=True)

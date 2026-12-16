@@ -858,6 +858,7 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 + holds_changes_by_hand(file: Path): bool
 	// changed by hand since the last write, or before and still beside what it wrote
 + first_compared(drawing: Path, text: str): bool
++ changed_past_its_layout(file: Path): bool
 ---<<keeps>>--> RenderStamp
 
 ## DrawingsInGit

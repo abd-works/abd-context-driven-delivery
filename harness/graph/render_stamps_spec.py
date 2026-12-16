@@ -10,6 +10,7 @@ from pathlib import Path
 from expects import be_false, be_none, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from harness.graph.drawings_last_drawn import LAST_DRAWN_FOLDER
 from harness.graph.drawn_mark import DrawnMark
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps import RenderedBy, RenderStamp, RenderStamps, RenderStampsUnreadable, SavedStamps
@@ -207,6 +208,49 @@ with description("a render-format file a practice's render wrote"):
 
             with it("should say it draws none"):
                 expect(self.stamps.draws(self.drawing, _DRAWN, self.parts)).to(be_false)
+
+
+# Card e2a3eca59432: a render keeps where a person moved a box and the boxes they drew themselves, but writes the model's
+# words and colours over theirs, so only a change past the drawing's layout stops it.
+_BOXED = ('<mxfile><diagram id="d"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>'
+          '<mxCell id="cart" value="Cart" vertex="1" parent="1"><mxGeometry x="10" y="10" width="80" height="40" as="geometry"/></mxCell>'
+          '</root></mxGraphModel></diagram></mxfile>\n')
+_NOTE = '<mxCell id="note" value="Ask Dana" vertex="1" parent="1"><mxGeometry x="200" y="10" width="80" height="40" as="geometry"/></mxCell>'
+
+with description("a render-format file the graph wrote, keeping the text it drew"):
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        self.drawing = self.root / "cart.drawio"
+        self.stamps = RenderStamps(clock=_LATE, kept_in=lambda: self.root / ".sessions" / "main")
+        self.stamps.write(self.drawing, _BOXED)
+        self.drawn = self.drawing.read_text(encoding="utf-8")
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should hold no change past its layout as drawn"):
+        expect(self.stamps.changed_past_its_layout(self.drawing)).to(be_false)
+
+    with context("that a person moved a box on"):
+        with it("should hold no change past its layout"):
+            _saved_by_hand(self.drawing, self.drawn.replace('x="10" y="10"', 'x="300" y="90"'))
+            expect(self.stamps.changed_past_its_layout(self.drawing)).to(be_false)
+
+    with context("that a person drew a box of their own on"):
+        with it("should hold no change past its layout"):
+            _saved_by_hand(self.drawing, self.drawn.replace("</root>", _NOTE + "</root>"))
+            expect(self.stamps.changed_past_its_layout(self.drawing)).to(be_false)
+
+    with context("that a person gave a box other words on"):
+        with it("should hold a change past its layout"):
+            _saved_by_hand(self.drawing, self.drawn.replace('value="Cart"', 'value="Basket"'))
+            expect(self.stamps.changed_past_its_layout(self.drawing)).to(be_true)
+
+    with context("that a person changed, the text it was drawn with no longer kept"):
+        with it("should hold a change past its layout, since nothing tells it is not"):
+            shutil.rmtree(self.root / ".sessions" / "main" / LAST_DRAWN_FOLDER)
+            _saved_by_hand(self.drawing, self.drawn.replace('x="10" y="10"', 'x="300" y="90"'))
+            expect(RenderStamps(clock=_LATE, kept_in=lambda: self.root / ".sessions" / "main").changed_past_its_layout(self.drawing)).to(be_true)
 
 
 with description("a render-format file the graph never wrote"):

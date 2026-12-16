@@ -704,6 +704,20 @@ class RenderStamps:
             self._compared[whole_path(drawing)] = hashed
         return True
 
+    def changed_past_its_layout(self, file: Path) -> bool:
+        """Whether the file holds a change a person made past its layout, which a render saved over it would lose: words,
+        colours, a link or ends a person gave an element a tool drew, or an element they took off (*DrawingMerge*
+        ``is_by_hand``). Where a person moved an element and the elements they drew themselves are kept by every render,
+        so they are no such change. One whose text as a tool last drew it is not kept, or that cannot be read, holds
+        such a change, since nothing tells it does not (card e2a3eca59432)."""
+        resolved = whole_path(file)
+        if not self.holds_changes_by_hand(resolved):
+            return False
+        try:
+            return self._by_hand_on(resolved).is_by_hand
+        except FileChangedOutside:
+            return True
+
 
 def _top_hashes(parts: Sequence[Any]) -> tuple[tuple[str, bytes], ...]:
     """parts, each a part of a model at its path, gathered in order by the part at the top of the model each is at or

@@ -3,6 +3,7 @@
 import json
 import sys
 import xml.etree.ElementTree as ET
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,7 +18,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
 from expects import be_a, be_true, contain, end_with, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
 
-from cdd_guidance.actions.render.render import BoardAddressRefused, BoardNotKept, FormatNotDeclared, Render
+from cdd_guidance.actions.render.render import BoardAddressRefused, BoardNotKept, FormatNotDeclared, Render, RenderOverHandEdit
 from cdd_guidance.actions.render.rendered_canvas import CanvasFileNotRendered
 from cdd_guidance.actions.render.rendered_code import RenderHasNoDeclaredPlace
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
@@ -207,6 +208,22 @@ def _whiteboard_refreshing(action: Render, path: str) -> tuple[list, list[str]]:
     with patch.object(Graph, "refresh", lambda graph, paths, call=None: refreshed.append(list(paths)) or original(graph, paths, call)):
         rendered = action.render("stories-story-map", format="claude_artifact", paths=[path], source="markdown")
     return rendered, [Path(file).name for paths in refreshed for file in paths]
+
+
+def _refusal_of(render) -> RenderOverHandEdit | None:
+    """The refusal render answers for a drawing a person changed, none when it drew over it."""
+    try:
+        render()
+    except RenderOverHandEdit as refused:
+        return refused
+    return None
+
+
+def _saved_later(path: Path, text: str) -> None:
+    """Write text to path a second after the time it had, as a person's save in another editor leaves it."""
+    stamp = os.stat(path).st_mtime_ns + 1_000_000_000
+    path.write_bytes(text.encode("utf-8"))
+    os.utime(path, ns=(stamp, stamp))
 
 
 def _render_story_map(project: ThrowawayProject) -> list:
@@ -922,6 +939,59 @@ with description("Render asked for a path, in a session") as self:
         # Card c51ea64a8c6e: a checkout git brings the drawing to with no stamps stamps it as a tool's only by its mark.
         with it("should mark the drawing it saved as a tool's draw of it, in the file"):
             expect(DrawnMark((self.own.folder / "story-map.drawio").read_text(encoding="utf-8")).is_drawn_by_a_tool).to(equal(True))
+
+    # Card e2a3eca59432: a render drew over a drawing a person changed, and the words and colours they changed were lost.
+    with context("that is under the session's root, whose drawing a person changed by hand since it was rendered"):
+        with before.all:
+            self.own = _SessionProject()
+            self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            self.drawing = self.own.folder / "story-map.drawio"
+            self.edited = self.drawing.read_text(encoding="utf-8").replace("Browse Product Catalog", "Browse The Catalog")
+            _saved_later(self.drawing, self.edited)
+            self.refused = _refusal_of(lambda: self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown"))
+
+        with after.all:
+            self.own.close()
+
+        with it("should refuse to draw over it, naming the file"):
+            expect(str(self.refused)).to(contain(str(self.drawing.resolve())))
+
+        with it("should say how to draw over it"):
+            expect(str(self.refused)).to(contain("replace=true"))
+
+        with it("should leave the person's edit in the file"):
+            expect(self.drawing.read_text(encoding="utf-8")).to(equal(self.edited))
+
+    with context("that is under the session's root, whose drawing a person changed by hand, rendered with replace"):
+        with before.all:
+            self.own = _SessionProject()
+            self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            self.drawing = self.own.folder / "story-map.drawio"
+            _saved_later(self.drawing, self.drawing.read_text(encoding="utf-8").replace("Browse Product Catalog", "Browse The Catalog"))
+            self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown", replace=True)
+
+        with after.all:
+            self.own.close()
+
+        with it("should draw the model over it"):
+            expect(self.drawing.read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
+
+        with it("should find no hand edit in it once drawn"):
+            expect(self.own.action.session.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(False))
+
+    with context("that is under the session's root, whose drawing a tool drew before tools marked their draws"):
+        with before.all:
+            self.own = _SessionProject()
+            self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            drawing = self.own.folder / "story-map.drawio"
+            _saved_later(drawing, DrawnMark(drawing.read_text(encoding="utf-8")).unmarked.replace("Browse Product Catalog", "Browse The Catalog"))
+            self.refused = _refusal_of(lambda: self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown"))
+
+        with after.all:
+            self.own.close()
+
+        with it("should say it carries no mark, and that a render that replaces it clears that"):
+            expect(str(self.refused)).to(contain("drawn before tools marked their draws", "replace=true"))
 
     # Card e2a3eca59432: a board is marked as a drawing is, and keeping its address in the file keeps it the tool's.
     with context("that is under the session's root, rendered to a whiteboard and published to its board"):

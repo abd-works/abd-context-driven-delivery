@@ -43,8 +43,9 @@ def _drawn_then(*done: str) -> ShopOfTwoModules:
 
 
 def _rendered(shop: ShopOfTwoModules) -> None:
-    """The drawing rendered again from its model, as render.render saves it."""
-    Render().for_call(ToolCall({}, shop.root)).render("clean-engineering-model", format="drawio", paths=[CART_CARD], source="markdown")
+    """The drawing rendered again from its model, as render.render saves it when told to replace what a person changed
+    there, as the chat is told to once the hand edit is made in the model (*HandEdit* ``way_out``)."""
+    Render().for_call(ToolCall({}, shop.root)).render("clean-engineering-model", format="drawio", paths=[CART_CARD], source="markdown", replace=True)
 
 
 def _changed_in_drawing(shop: ShopOfTwoModules, change) -> None:
