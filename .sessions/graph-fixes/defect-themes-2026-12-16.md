@@ -149,7 +149,7 @@ Server-log failures that no issue names, also fixed already:
 
 **Failures and fixes.** #139 (quoting each violation, 661cfb32d), #189 (opening report files, 661cfb32d), #206, #209, #222 (a disk check per named file, 3fc85734d), and today `SessionGraph.violations_held` resolving every path 27 times a read (ba5c5225e). On the slow-calls card: `board.overview` 11.81 s on 2026-12-15 with 0.1 s of its own Python, so that one waited behind other work.
 
-**Root cause.** `Ticket.column`, `Ticket.progress` and `FidelityProgress` (space/kanban/ticket.py, `_counted` at 1509-1516) work each count out on each read, cached only against a key that itself needs the disk or the graph to compute (`_gone_named_files`, 1518-1523). The bug-fix strategy's rule applies: a fourth fix in one place that did not hold means the design is the cause. Keep the counts as the graph's violations change, so a read only reads them; `.sessions/_backlog/stability-fixes/replace-cdd-polling-with-events.md` asks for the same.
+**Root cause.** `Ticket.column`, `Ticket.progress` and `FidelityProgress` (space/kanban/ticket.py, `_counted` at 1549-1556) work each count out on each read, cached only against a key that itself needs the disk or the graph to compute (`_gone_named_files`, 1558-1563). The bug-fix strategy's rule applies: a fourth fix in one place that did not hold means the design is the cause. Keep the counts as the graph's violations change, so a read only reads them; `.sessions/_backlog/stability-fixes/replace-cdd-polling-with-events.md` asks for the same.
 
 **Not verified as still slow after ba5c5225e**, which the dev lane serves only since 19:46 UTC today. Level 3 if it comes back; the design card is worth cutting only then.
 
@@ -186,7 +186,7 @@ A `graph.batch` of 3 edits took 17.93 s once, cause never profiled; suspected th
 
 ### Kanban — card 65f1510b86a4, already with Keel
 
-`ticket.move_to` refuses a parent with children, and matches a stage's name with its case. Its own theme (Kanban moves); no new card.
+`ticket.move_to` refused a parent with children and matched a stage's name with its case; both are fixed, moving a parent with its open children by 730983673 and matching a stage in any capitals by 730983673 and 9c0264fcb (card 65f1510b86a4). Its own theme (Kanban moves); no new card.
 
 ## Backlog items that name a failure
 
