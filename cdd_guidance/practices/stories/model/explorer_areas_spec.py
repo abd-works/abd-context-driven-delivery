@@ -8,7 +8,7 @@ by side under the root."""
 from pathlib import Path
 from typing import Any
 
-from expects import equal, expect, not_
+from expects import contain, equal, expect, not_
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
@@ -137,7 +137,7 @@ with description("a story map whose epic and sub-epic are named like the areas")
     with it("should give the area an id and a path the epic does not have"):
         expect([self.area["node"]["node_id"], self.area["node"]["path"]]).to(not_(equal([self.epic["node"]["node_id"], self.epic["node"]["path"]])))
 
-    with it("should give the area a path no node of the practice can have"):
+    with it("should give the area the empty path of the practice's root"):
         expect(self.area["node"]["path"]).to(equal(""))
 
     with it("should open the epic by its id to its sub-epic"):
@@ -145,3 +145,44 @@ with description("a story map whose epic and sub-epic are named like the areas")
 
     with it("should open the area by its id to the epic"):
         expect(_labels(_opened(self.shop, self.area))).to(equal(["Story Map"]))
+
+    with it("should find the area by its id, never the practice's root"):
+        held = self.shop.graph.node(self.area["node"]["node_id"])
+        expect([held.is_area, held is self.shop.graph.practices.named("stories").reading.in_graph.root]).to(equal([True, False]))
+
+    with it("should keep only the practice's root at the empty path, so nothing found by that path is an area"):
+        at_empty = self.shop.graph.practices.named("stories").reading.in_graph.nodes_at_path("")
+        expect([node.is_area for node in at_empty]).to(not_(contain(True)))
+
+
+def _refusal(shop: Shop, tool: str, read_path: str, **arguments: Any) -> str:
+    """The kind of refusal tool answers, made on the node at read_path of the story map; empty when it was made."""
+    try:
+        shop.call(tool, file=MAP, read_path=read_path, **arguments)
+    except Exception as refused:  # noqa: BLE001 - the example shows what a move onto an area answers
+        return type(refused).__name__
+    return ""
+
+
+with description("a move whose target is an area, at the place the panel names it by") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.shop = Shop({file: FILES[file] for file in (MAP, SLICE)})
+        self.shop.graph.reads.open_files([self.shop.root / MAP, self.shop.root / SLICE])
+        self.map_before = self.shop.text(MAP)
+        area = _child(self.shop.call("graph.explorer_trees", filter=_STORIES)[0], "Story Map")["node"]
+        place = {"file": area["source"]["file"], "read_path": area["path"]}
+        self.refused = [
+            _refusal(self.shop, "epic.move_before", "sell-books", other=place),
+            _refusal(self.shop, "epic.move_under", "sell-books/fill-cart", parent=place),
+            _refusal(self.shop, "story.move_under", "sell-books/fill-cart/empty-cart", parent=place),
+        ]
+
+    with after.all:
+        self.made.remove()
+
+    with it("should refuse each move, never taking it for a move to the root"):
+        expect([bool(kind) for kind in self.refused]).to(equal([True, True, True]))
+
+    with it("should leave the story map as it was"):
+        expect(self.shop.text(MAP)).to(equal(self.map_before))
