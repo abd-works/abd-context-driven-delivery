@@ -16,10 +16,11 @@ from mamba import before, description, it
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.saved_main_graph import SavedMainGraph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
-_SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
+_SAVED = SavedMainGraph(_REPOSITORY).path()
 _LOAD_BUDGET_SECONDS = 6.0
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000

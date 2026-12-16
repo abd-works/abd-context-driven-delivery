@@ -3,6 +3,7 @@ names. Every screen shows the tool's edit, before and after the cdd server start
 written over; and what joins is joined (card 8821c7a75dd6)."""
 
 import json
+import re
 from unittest.mock import patch
 
 from expects import be_empty, contain, equal, expect
@@ -89,7 +90,9 @@ class HandEditedShop:
         self.graph.reads.open_path("stories", ADD_BOOK + "/add-one-book")
 
     def headings(self, file: str, mark: str) -> list[str]:
-        return [line for line in self.text(file).splitlines() if mark in line]
+        """The file's lines holding mark, a heading's link to its scenarios file shown as its words alone."""
+        words = [re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line) for line in self.text(file).splitlines()]
+        return [line for line in words if mark in line]
 
     def failure_told(self) -> str:
         return " ".join(each.error for each in self.graph.files_waiting.failures)

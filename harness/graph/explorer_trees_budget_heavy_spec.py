@@ -26,10 +26,11 @@ from harness.graph.memory_spec_support import ProcessMemory
 from harness.graph.node_filter import Filter
 from harness.installation.data_class import data_of
 from harness.process.process import RunningProcess
+from space.session.spec_support.saved_main_graph import SavedMainGraph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
-_SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
+_SAVED = SavedMainGraph(_REPOSITORY).path()
 # How long one explorer answer may take: a view a person waits on.
 _ANSWER_BUDGET_SECONDS = 1.0
 # How much memory one answer may leave the process holding once it is let go of, in MB: the rule objects a view made

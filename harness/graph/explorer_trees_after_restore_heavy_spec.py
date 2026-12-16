@@ -26,10 +26,11 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.process.process import RunningProcess
+from space.session.spec_support.saved_main_graph import SavedMainGraph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
-_SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
+_SAVED = SavedMainGraph(_REPOSITORY).path()
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not restored whole.
 _NODES_OF_THE_REPOSITORY = 50_000
 # How long graph.return_nodes may take once the trees are placed: it took 0.26 s, against 9.9 s (profiled) placing them

@@ -146,7 +146,7 @@ _RENAME_PYTHON_FILE = _Edit(_SLICE, "rename a Python file", "harness/graph/locat
 _CHANGE_MODEL_HEADING_CODE_LINKS_TO = _Edit(_SLICE, "change a class heading code links to in a model document", "harness/graph/.context/graph-model.md",
                                             "## ModelChildren : list", "## ModelKids : list")
 _RENAME_PYTHON_OPERATION_STEPS_INVOKE = _Edit(_SLICE, "rename an operation a story's steps invoke", "harness/graph/graph_reads.py",
-                                              "    def load(self, force: bool, apart: bool)", "    def load_all(self, force: bool, apart: bool)")
+                                              "    def open(self, folder: Path)", "    def open_folder(self, folder: Path)")
 _CHANGE_SLICE_SCENARIO_FILE = _Edit(_SLICE, "change a story's scenario file",
                                     "story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md",
                                     "*Then* the file bar lists *order.py* alone", "*Then* the file bar lists *order.py* and nothing else")

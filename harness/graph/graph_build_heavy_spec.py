@@ -531,4 +531,4 @@ with description("the Graph app's whole load of a session whose practices work i
 
     # Ryder-3 (card e9f4527ff5f0): each open of the Graph app read every root again, minutes on a whole repository.
     with it("should read nothing again when the Graph app loads it again with nothing changed under the roots"):
-        expect(self.load.again).to(contain("held as they are now"))
+        expect(self.load.again).to(contain("holds the names of every practice as the files are now"))
