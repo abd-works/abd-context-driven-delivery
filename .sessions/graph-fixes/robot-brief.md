@@ -49,3 +49,11 @@ From the person on 2026-12-15: the cards of this run need no human review. Put n
 - The person, 2026-12-16: "do not block on any decisions you have the architecture guidance robot instructions; USE those! the specs and the models". Never stop to ask and never leave a choice open on a card. Decide from this brief, the cdd-architecture and practice rules, the module's `.context` (module-context, domain-context, cdr), the class models and the specs, and name in your report which source decided it.
 - Stop only before lost work or something that cannot be undone.
 - The person, 2026-12-16, later: "merge when you want, rebuild when you want, DO NOT ASK ME". The lead merges graph-fixes to main, reinstalls and restarts the cdd server when the runs are green, without asking. A robot does none of these itself: they are the lead's alone (Things there is one of).
+
+## Urgent fixes
+
+From the person, 2026-12-16: a card the person marks URGENT FIX is fixed at once, ahead of every other card, without spoiling work in progress.
+
+- The lead starts a robot on it straight away, beside the robots already working, and never stops a robot mid-card for it. The urgent robot touches only the files its fix needs, re-reads a shared file just before editing it, and commits only its own paths, so nobody's unfinished work is lost.
+- It is deployed as soon as it is done: the robot pushes, and the lead at once repins the dev lane (`python scripts/install.py --ide Claude --pin-runtime`), reopens any app the fix changed, and tells the person it is live. This is the one exception to "the lead restarts once for many", because the person is waiting on it.
+- Failing test first still holds, since a fix made in a hurry without one comes back.
