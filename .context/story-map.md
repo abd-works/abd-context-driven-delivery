@@ -1919,6 +1919,8 @@ Observed: saving merges into the existing `graph.json`, so practices already sav
 
 Replaces Create Node Through Graph Tools and Edit Node Live Through Graph Tools (2026-12-06).
 
+Observed (2026-12-16, card cc66f0fcb3bc): a node removed, renamed or moved, in any practice, takes every link that reaches it or a node under it with it: a removal takes each link out, and a rename or a move leads each to the node's new path, its words naming each renamed level by its new name, each by its holder's own link edit, in the same edit, so a UX screen's links to a story, a BDD describe's link to a class and a scenario step's link to a domain class follow the node (`harness/graph/links_to_removed.py`, `links_to_moved.py`, `links_to_moved_spec.py`). A link edit refused partway puts every file back, and a link edit replayed from the change log is made as it was first made.
+
 ### (S) Guidance --> Browse Search And Filter Nodes
 
 ### (S) Guidance --> Get Rule Violations
