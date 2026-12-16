@@ -120,12 +120,13 @@ with description("a document rendered onto one that is already there") as self:
             expect(kept.kept).to(equal([]))
 
         with context("that writes more bare separators than the render"):
-            with it("should set apart each separator past those the render writes alone or inside its table rule"):
-                # The file writes `---` three times; the render writes it once alone and once inside `|---|---|`, so the
-                # third is set apart, where a person sees it and deletes it, rather than dropped without a word.
+            with it("should set apart each separator past those the render writes alone, since the table rule both write is the file's own"):
+                # The file writes `---` alone three times; the render writes it alone once, and its `|---|---|` is the
+                # file's own table rule, written the same, so it stands for none of them: the other two are set apart,
+                # where a person sees them and deletes them, rather than dropped without a word.
                 file = "# Notes\n\n---\n\n| a | b |\n|---|---|\n\n---\n\n---\n"
                 kept = KeptDocument(Format("markdown")).onto(file, "# Notes\n\n---\n\n| a | b |\n|---|---|\n")
-                expect(kept.kept).to(equal(["---"]))
+                expect(kept.kept).to(equal(["---", "---"]))
 
     with context("in markdown, whose file writes a line twice that the render writes once inside a longer line"):
         with it("should keep the second copy, since the longer line holds only one"):
@@ -133,6 +134,22 @@ with description("a document rendered onto one that is already there") as self:
             # one `+ said: str`, and the other is set apart, as render-keeps-every-line asks.
             rendered = "# Stories\n\n## Taken\n\n<< composition >> + said: str\n\n## Given\n"
             kept = KeptDocument(Format("markdown")).onto(TWO_CARDS_SAYING, rendered)
+            expect(kept.kept).to(equal(["+ said: str"]))
+
+    with context("in markdown, whose file writes a lone dash and a lone bar the render does not write"):
+        with it("should set both apart, though the render writes each inside a line the file writes the same"):
+            # The list item and the table row are the file's own lines, written the same by the render, so neither
+            # also stands for the lone `-` or `|` a person left under them.
+            file = "# Notes\n\n- Who owns returns?\n\n-\n\n| a | b |\n\n|\n"
+            kept = KeptDocument(Format("markdown")).onto(file, "# Notes\n\n- Who owns returns?\n\n| a | b |\n")
+            expect(kept.kept).to(equal(["-", "|"]))
+
+    with context("in markdown, whose file writes a line and a shorter line inside it, and the render writes only the longer"):
+        with it("should set the shorter apart, since the longer is the file's own line written the same"):
+            # The shorter line comes first in the file, and is still set apart: the render's one longer line is the
+            # file's own longer line, wherever the two stand.
+            file = "# Stories\n\n## Taken\n\n+ said: str\n\n<< composition >> + said: str\n"
+            kept = KeptDocument(Format("markdown")).onto(file, "# Stories\n\n## Taken\n\n<< composition >> + said: str\n")
             expect(kept.kept).to(equal(["+ said: str"]))
 
     with context("in markdown, whose file holds nothing the render does not write"):

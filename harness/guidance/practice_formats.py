@@ -326,18 +326,30 @@ class ExistingText:
         text writes, the same or inside a longer one of its own, is one copy, so a line this text writes twice, such as
         `+ said: str` on two class cards, that text writes once is lost once, whether text writes it alone or within
         `<< composition >> + said: str`; and a bare `---` this text writes more times than text writes it, alone or in a
-        table rule, is lost for each one more."""
-        held = text.splitlines()
-        copies = Counter(kept.strip() for kept in held)
+        table rule, is lost for each one more. A line of text this text writes the same is this text's own and holds no
+        shorter line besides, so a lone `|` under a table row both write, or `+ said: str` beside the
+        `<< composition >> + said: str` both write, is lost; and text is searched for a line inside a longer one only
+        once every line written the same is counted, so a text the render writes again line for line costs one pass."""
+        left = Counter(kept.strip() for kept in text.splitlines())
+        unmatched = []
+        for line in (each for each in self.lines if each.strip()):
+            if left[line.strip()]:
+                left[line.strip()] -= 1
+            else:
+                unmatched.append(line)
+        return self._not_inside(unmatched, left) if unmatched else []
+
+    def _not_inside(self, unmatched: list[str], left: Counter[str]) -> list[str]:
+        """Each of unmatched, the lines of this text the other writes nowhere the same, that no line of the other left
+        over holds inside it; each line left over, as many times as left counts it, holds one copy of each shorter line
+        inside it."""
         inside: dict[str, int] = {}
         lost = []
-        for line in (each for each in self.lines if each.strip()):
+        for line in unmatched:
             stripped = line.strip()
             if stripped not in inside:
-                inside[stripped] = sum(1 for kept in held if stripped in kept and kept.strip() != stripped)
-            if copies[stripped]:
-                copies[stripped] -= 1
-            elif inside[stripped]:
+                inside[stripped] = sum(count for kept, count in left.items() if count and stripped in kept)
+            if inside[stripped]:
                 inside[stripped] -= 1
             else:
                 lost.append(line)
