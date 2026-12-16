@@ -42,9 +42,11 @@ def press_folder(page, path: str) -> None:
 
 
 def list_scope(page, scope: str) -> None:
-    """The file bar listing scope, once the scope button shows pressed: This session may list no file of design-review,
-    whose branch changed none."""
-    page.get_by_role("button", name=scope, exact=True).click()
+    """The file bar listing scope, once the scope button shows pressed. The choice is the session's, so a page opened
+    after another chose it shows it already, and a press on the choice shown would go back to Session files."""
+    choice = page.get_by_role("button", name=scope, exact=True)
+    if choice.get_attribute("aria-pressed") != "true":
+        choice.click()
     page.get_by_role("button", name=scope, exact=True, pressed=True).wait_for(timeout=SHOWN_MILLISECONDS)
 
 
@@ -117,7 +119,7 @@ with description("Story: Keep Folders Open In Files App") as self:
             folder(self.page, DESIGN_CONTEXT).wait_for(timeout=SHOWN_MILLISECONDS)
             press_folder(self.page, DESIGN_CONTEXT)
             press_folder(self.page, DESIGN_CONTEXT)
-            list_scope(self.page, "This session")
+            list_scope(self.page, "Session files")
             list_scope(self.page, "All files")
             folder(self.page, DESIGN_CONTEXT).wait_for(timeout=SHOWN_MILLISECONDS)
 
