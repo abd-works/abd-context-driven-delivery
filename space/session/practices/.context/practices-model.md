@@ -92,7 +92,7 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 	// the files of the session's folders changed since the last commit, whatever is chosen
 + changes_mark: str
 	// differs whenever those files do, so a waiting page hears of it
-+ node_filter: dict[str, list[str]]
++ graph_filter: dict[str, list[str]]
 	// the node types and format groups shown, and for changes the files changed too, as the graph's filter takes them: what every pane's view of the graph is narrowed to; none when nothing changed, so no node shows
 + fidelities: list[str]
 	// those of the stages chosen and the practices on
