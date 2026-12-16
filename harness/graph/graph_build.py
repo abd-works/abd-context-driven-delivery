@@ -397,6 +397,14 @@ class GraphBuild:
         self._offer_overlay_types()
         self.graph.practices.rebuild_trees(None)
 
+    def forget(self, files: list[Path]) -> None:
+        """Drop the nodes read from files, each absolute, and every edge joining one of them, reading nothing in their
+        place, as a graph opened by names from its saved graph does with a file changed since that holds no part of the
+        hierarchy: the file is read again when a node of it is opened. The trees of the practices that lost a node are
+        placed again."""
+        self.changed()
+        self.graph.practices.rebuild_trees(list(self._forget(files)))
+
     def _forget(self, files: list[Path]) -> set[PracticeGuidance]:
         """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh
         reads those files again from nothing; each node kept at the other end of such an edge is noted on its practice,

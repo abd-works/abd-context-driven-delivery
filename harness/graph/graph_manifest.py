@@ -249,6 +249,14 @@ class FileKey:
                 states[name] = kept
         return FileKey(self._project, states, self._checked_ns)
 
+    def without(self, names: Iterable[str]) -> FileKey:
+        """This key keeping none of names, each a path from the project: files whose nodes the graph forgot, so it reads
+        them again when a node of theirs is opened (``has_read``)."""
+        states = dict(self._states)
+        for name in names:
+            states.pop(name, None)
+        return FileKey(self._project, states, self._checked_ns)
+
     def _hashed_now(self, files: Iterable[Path]) -> FileKey:
         """This key with each of files hashed now, and each that is gone left out."""
         states = dict(self._states)
@@ -452,6 +460,10 @@ class GraphManifest:
     def kept_as_by(self, before: GraphManifest, files: Iterable[Path]) -> GraphManifest:
         """This manifest with each of files kept as before keeps it (``FileKey.kept_as_by``)."""
         return GraphManifest(self.project, self.graph_key, self.file_key.kept_as_by(before.file_key, files), self.git_key, self._hashed_since_open)
+
+    def without(self, names: Iterable[str]) -> GraphManifest:
+        """This manifest keeping none of names (``FileKey.without``)."""
+        return GraphManifest(self.project, self.graph_key, self.file_key.without(names), self.git_key, self._hashed_since_open)
 
     def check(self, graph_key: GraphKey, files: Iterable[Path]) -> ManifestCheck:
         """Compare this manifest with a graph made now under graph_key from files, the candidate files listed now: the

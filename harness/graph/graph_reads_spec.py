@@ -877,6 +877,96 @@ def opened_by_names(folder: Path) -> Graph:
     return graph
 
 
+def modules_held(graph: Graph) -> set[str]:
+    return {node.source.file for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("Module")}
+
+
+# The person, 2026-12-16: one graph, loaded from its json. A graph opened by names on a folder whose graph is saved
+# holds what the json holds, reads again only the files that hold the hierarchy and changed since, and leaves every
+# other changed file to be read when a node of it is opened.
+with description("a graph opened by names on a folder whose graph is saved") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="names-from-saved-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with nothing changed since it was saved"):
+        with before.all:
+            folder = self.folder / "unchanged"
+            folder.mkdir()
+            (folder / SHOP_CARD).parent.mkdir(parents=True, exist_ok=True)
+            (folder / SHOP_CARD).write_text("# Shop\n\n## Purpose\n\nSells things.\n", encoding="utf-8")
+            saved_shop(folder)
+            self.unchanged = folder
+            self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            self.build = counted(self.graph)
+            self.graph.reads.open_names(folder)
+
+        with it("should hold every class the saved graph holds"):
+            expect(classes_held(self.graph)).to(equal({"Cart", "Till", "Basket", "Receipt"}))
+
+        with it("should read no file"):
+            expect(self.build.runs).to(equal(0))
+
+        with it("should be opened by names"):
+            expect(self.graph.reads.opened_by_names).to(be(True))
+
+        with it("should keep each file the saved graph read as read"):
+            expect(self.graph.reads.has_read(self.unchanged / FIRST)).to(be(True))
+
+    with context("with a class file and the hierarchy changed since it was saved"):
+        with before.all:
+            folder = self.folder / "changed"
+            folder.mkdir()
+            (folder / SHOP_CARD).parent.mkdir(parents=True, exist_ok=True)
+            (folder / SHOP_CARD).write_text("# Shop\n\n## Purpose\n\nSells things.\n", encoding="utf-8")
+            saved_shop(folder)
+            (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+            (folder / "desk" / ".context").mkdir(parents=True)
+            (folder / "desk" / ".context" / "module-context.md").write_text("# Desk\n\n## Purpose\n\nServes a shopper.\n", encoding="utf-8")
+            self.folder_changed = folder
+            self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            self.graph.reads.open_names(folder)
+            self.held = classes_held(self.graph)
+            self.modules = modules_held(self.graph)
+
+        with it("should read again the hierarchy file added since"):
+            expect(self.modules).to(contain("desk"))
+
+        with it("should hold the classes of the files unchanged as the saved graph holds them"):
+            expect(self.held).to(equal({"Till", "Basket", "Receipt"}))
+
+        with it("should keep the changed class file as not read"):
+            expect(self.graph.reads.has_read(self.folder_changed / FIRST)).to(be(False))
+
+        with context("that a node of the changed class file is then opened"):
+            with before.all:
+                self.graph.reads.open_files([self.folder_changed / FIRST])
+
+            with it("should read it as it is now"):
+                expect(classes_held(self.graph)).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
+
+    with context("that changed"):
+        with before.all:
+            folder = self.folder / "saves"
+            folder.mkdir()
+            (folder / SHOP_CARD).parent.mkdir(parents=True, exist_ok=True)
+            (folder / SHOP_CARD).write_text("# Shop\n\n## Purpose\n\nSells things.\n", encoding="utf-8")
+            saved_shop(folder)
+            (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+            graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            graph.reads.open_names(folder)
+            graph.reads.open_files([folder / FIRST])
+            graph.reads.saving.wait_until_saved()
+            self.reopened = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            self.build = counted(self.reopened)
+            self.reopened.reads.open_names(folder)
+
+        with it("should save what it read, so the next open by names holds it with no read"):
+            expect((classes_held(self.reopened), self.build.runs)).to(equal(({"Trolley", "Till", "Basket", "Receipt"}, 0)))
+
+
 # Card 68a06042552d (issue #238): on a graph opened by names, a story change replayed from the Change Log loaded the
 # story map, whose view made the session's graph current again from inside the replay and read every file it shows,
 # 27 s of a node edit's 1 s.

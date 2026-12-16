@@ -197,7 +197,7 @@ class GraphReads:
         # Whether the graph's holder let go of it (``let_go``), so every read or change of it from then on is refused.
         self._let_go = False
         # Whether the graph was opened by names (``open_names``): it reads a node's files when the node is opened, in
-        # this process, and saves nothing, since what it holds is not the whole working copy.
+        # this process, and saves what it read with the manifest of those files alone.
         self.opened_by_names = False
         # The graph holding the whole working copy with its rules run, which a whole check of a graph opened by names reads.
         self.whole_check = WholeCheck(graph)
@@ -260,23 +260,72 @@ class GraphReads:
             graph.practices.open_chosen()
 
     def open_names(self, folder: Path) -> None:
-        """Open the graph on folder holding names only: what each practice's first read takes from the few files that
-        hold them (``PracticeReading.files_of_names``), in this process, with no rule run. The manifest keeps those files
-        alone, so every other file is one the graph has not read yet (``has_read``) until a node it holds is opened."""
+        """Open the graph on folder by names, the same way every time (the person, 2026-12-16): from its saved graph
+        when there is one it can use (``_restored_by_names``), else holding names only, what each practice's first read
+        takes from the few files that hold the hierarchy (``PracticeReading.files_of_names``), in this process, with no
+        rule run. The manifest keeps only the files read, so every other file is one the graph has not read yet
+        (``has_read``) until a node it holds is opened."""
         graph = self._graph
         self.open(folder)
         with self.taken():
             with WALKS.walked_once():
                 files = sorted({whole_path(path) for practice in graph.practices.chosen for path in practice.reading.files_of_names()})
                 graph.scope = LoadScope(folder, files, over_whole=True)
-                manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
-                # Opened by names before the names are read, so this read, as every later one, reads only what is named.
+                # Opened by names before anything is read, so this read, as every later one, reads only what is named.
                 self.opened_by_names = True
-                graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
-            graph.manifest = manifest
+                if not self._restored_by_names(folder, files):
+                    manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
+                    graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
+                    graph.manifest = manifest
             self._stale_because = None
             self._folders_named = self._folders_held()
             self.whole_check.tell_names()
+
+    def _restored_by_names(self, folder: Path, names: list[Path]) -> bool:
+        """Hold the graph saved for folder when it holds the practices chosen, on the same roots, with the same overlays,
+        and keeps the manifest of what it read under the graph key a read makes now; then read again the files of names,
+        those holding the hierarchy, that changed, were added or are gone since, and forget the nodes of every other file
+        changed since, which is read again when a node of it is opened. Whether the saved graph was held: when it was
+        not, the graph is open on folder again holding no node."""
+        graph = self._graph
+        chosen, overlays = graph.practices.roots_by_key, list(graph.overlays)
+        held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
+        with SETTLED_HEAP.paused():
+            try:
+                saved = graph.practices.reopen_from(graph.saved_file)
+            except SavedGraphUnusable:
+                return False
+            graph.build.heap_settled_unwalked(held_before)
+        check = saved.manifest.check(GraphSources(graph).key, self._candidates_of(saved.manifest, names)) if saved.manifest is not None and saved.holds(chosen, overlays) and saved.overlays == overlays else None
+        if check is None or check.manifest is None:
+            graph.overlays = overlays
+            self.open(folder)
+            return False
+        self._take_manifest_of(saved)
+        self._names_changed_read(check, {check.manifest.file_key.name_of(path) for path in names})
+        return True
+
+    def _candidates_of(self, manifest: GraphManifest, names: list[Path]) -> list[Path]:
+        """The files a saved graph opened by names is checked against: those holding the hierarchy as they are listed
+        now, and each the saved graph read that is still there, so one gone since is found removed."""
+        kept = [manifest.project / name for name in manifest.file_key.paths]
+        return sorted(set(names) | {path for path in kept if path.exists()})
+
+    def _names_changed_read(self, check: ManifestCheck, names: set[str]) -> None:
+        """Read again what check found changed among names, those holding the hierarchy, and each file gone since; forget
+        the nodes of every other changed file, and keep it out of the manifest, so it is read when a node of it is
+        opened. A file added since outside names is not read, as on a graph opened by names it never was."""
+        found = check.files
+        project = check.manifest.project
+        to_read = [name for name in found.files_to_read if name in names or name in found.removed]
+        to_forget = [name for name in found.changed if name not in names]
+        manifest = check.manifest.without(to_forget + [name for name in found.added if name not in names])
+        if to_forget:
+            self._graph.build.forget([project / name for name in to_forget])
+        if not to_read:
+            self._graph.manifest = manifest
+            return
+        self._refresh([str(project / name) for name in to_read], BuildTask(BuildStep.REFRESH, checks=False), manifest)
 
     def _folders_held(self) -> list[Path]:
         """Each folder a node of the graph was read from, such as a module or a package, which no manifest keeps: one
@@ -974,8 +1023,10 @@ class GraphReads:
 
     def changed_unsaved(self) -> None:
         """The graph changed and its file does not hold the change: write it once the changes stop, or before the file
-        is read (``saving``), when the graph holds the whole working copy as read, as a restarted server trusts."""
-        if self.holds_whole_read and not self.opened_by_names:
+        is read (``saving``), when the graph holds the whole working copy as read, as a restarted server trusts. A graph
+        opened by names saves too: its manifest keeps only the files it read, so the next open by names reads again what
+        changed of those and the rest when a node of theirs is opened."""
+        if self.holds_whole_read:
             self.saving.add()
 
     @property

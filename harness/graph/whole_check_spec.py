@@ -14,6 +14,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.clean_engineering.measures.code_measures import PATHS_THROUGH
 from cdd_guidance.practices.clean_engineering.rules.limit_operation_parameters import LimitOperationParameters
 from harness.graph.graph import Graph, Node
+from harness.graph.graph_build import BuildStep, BuildTask, GraphBuild
 from harness.graph.graph_reads import GraphReads
 from harness.graph.rules_code import RulesCode
 from harness.graph.saved_graph import SavedGraph
@@ -88,9 +89,9 @@ with description("a whole check of a graph opened by names") as self:
     with it("should leave the graph opened by names with none of the violations it found, as it holds none of its nodes"):
         expect(broken_rules(self.shop.names)).to(be_empty)
 
-    with it("should write no change log and no saved graph in the folder the graph opened by names is kept in"):
+    with it("should write no change log in the folder the graph opened by names is kept in"):
         kept = self.shop.names.kept_in
-        expect([each.name for each in kept.iterdir() if each.is_file()]).to(be_empty)
+        expect([each.name for each in kept.iterdir() if each.is_file() and not each.name.startswith("graph.json")]).to(be_empty)
 
     with it("should answer a caller that shows what the whole working copy finds broken"):
         expect(broken_rules(self.shop.whole())).to(contain(TOO_MANY_PARAMETERS))
@@ -146,14 +147,22 @@ with description("a check of the repository after a restart, nothing changed sin
         self.shop = NamedShop({"shop/till.py": TILL, "shop/far.py": FAR})
         checked_by_names(self.shop, ["."], "first.json")
         self.shop.names.reads.whole_check.let_go()
-        self.checked = checked_by_names(self.shop, ["."], "again.json")
-        self.read = self.shop.names.reads.whole_check.graph.reads.has_read
+        self.files_read: list[str] = []
+        runs = GraphBuild.run
+
+        def run(build: GraphBuild, task: BuildTask, state=None) -> None:
+            if task.step in (BuildStep.NAMES, BuildStep.READ, BuildStep.REFRESH):
+                self.files_read.extend(str(path) for path in build.graph.scope.named or [])
+            runs(build, task, state)
+
+        with patch.object(GraphBuild, "run", run):
+            self.checked = checked_by_names(self.shop, ["."], "again.json")
 
     with after.all:
         self.shop.removed()
 
     with it("should read no file again"):
-        expect([name for name in ("shop/cart.py", "shop/till.py", "shop/far.py") if self.read(self.shop.root / name)]).to(be_empty)
+        expect([name for name in ("shop/cart.py", "shop/till.py", "shop/far.py") if any(read.replace("\\", "/").endswith(name) for read in self.files_read)]).to(be_empty)
 
     with it("should report what the last check found broken, from what it kept"):
         expect(broken_in(self.checked)).to(contain(TOO_MANY_PARAMETERS))
