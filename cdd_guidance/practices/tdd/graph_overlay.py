@@ -64,6 +64,8 @@ _CODE_UNDER_TEST_READS = FactReads(
 _BODY_TEXT = "body_text"
 # What each test file's code calls, kept on Clean Engineering's root so the graph's saved file keeps it (*TestFileCalls*).
 _TEST_FILE_CALLS = "test_file_calls"
+# What an editor may put first in a file, which Clean Engineering's parse leaves out of the text it parses.
+_BYTE_ORDER_MARK = "\ufeff"
 
 
 class TddOverlay(GraphOverlay):
@@ -460,50 +462,34 @@ class WalkedTestFile:
 
 
 class OperationLines:
-    """The operations Clean Engineering holds of each file of test or example code, by the file's path, each with the
-    digest of the text they were read from, kept from one walk of the test files to the next. A test file's walk reads
-    only its code outside them: Clean Engineering's read walked each operation's code to link its calls, and the code
-    under test follows each operation of test or example code through those links (``CodeUnderTest._reached``), so
-    walking it again with the whole file took 18% of the walk of harness/graph's 177 test files (card ff16edb05e9a). Any
-    other file a test reads, such as a helper a story test names, is walked whole, since the code under test follows no
-    operation of it (card 5e9b8174d969); and so is a file whose text is no longer the one its operations were read from,
-    as one edited on disk that Clean Engineering has not read again, since the links of its operations are of the old
-    text, and its lines may hold other code now (card 7d99c1565902)."""
+    """The lines of each file of test or example code its operations are written on, while the file holds the text
+    Clean Engineering parsed them from (``parsed_digest``). A test file's walk reads only its code outside them: Clean
+    Engineering's read walked each operation's code to link its calls, and the code under test follows each operation of
+    test or example code through those links (``CodeUnderTest._reached``), so walking it again with the whole file took
+    18% of the walk of harness/graph's 177 test files (card ff16edb05e9a). Any other file a test reads, such as a helper
+    a story test names, is walked whole, since the code under test follows no operation of it (card 5e9b8174d969); and
+    so is a file whose text is no longer the one Clean Engineering parsed, as one edited on disk that it has not read
+    again, since the links of its operations are of the old text and its lines may hold other code now: told by the
+    digest Clean Engineering keeps of each file it parses, through refreshes with no rules and the graph's save, where a
+    digest the walk took when it first ran took a text edited after the parse as the one parsed (card ffdd3688b48f)."""
 
-    def __init__(self) -> None:
-        # Each file's operations as a walk last found them, with the digest of the text they were read from.
-        self._read: dict[str, tuple[tuple[Node, ...], bytes]] = {}
+    def __init__(self, clean_reading) -> None:
+        self._reading = clean_reading
 
     def code_outside(self, file: str, text: str) -> str:
         """The code of file, whose text is text, with each line an operation the graph holds of file is written on left
-        empty, so every other line stays the line it was: while text is the text they were read from; else its code
-        whole."""
+        empty, so every other line stays the line it was: in test or example code whose text is the one Clean
+        Engineering parsed; else its code whole."""
         code = CodeSpan.code_of(text)
-        read = self._read.get(file)
-        if read is None or read[1] != text_digest(text):
+        reading = self._reading
+        if not reading.test_code.is_example_code(file) or reading.parsed_digest(file) != text_digest(text.removeprefix(_BYTE_ORDER_MARK)).hex():
             return code
-        left_out = {number for operation in read[0] for number in range(operation.source.start_line, operation.source.end_line + 1)}
+        left_out = {
+            number for node in reading.in_graph.naming_lines_of(file)
+            if node.type == "Operation" and node.source.file == file and node.source.start_line and node.source.end_line
+            for number in range(node.source.start_line, node.source.end_line + 1)
+        }
         return "".join(("\n" if line.endswith("\n") else "") if number in left_out else line for number, line in enumerate(code.splitlines(keepends=True), start=1))
-
-    def note_read(self, in_graph, test_code: ProjectTestCode, texts: dict[str, str]) -> None:
-        """Note the operations in_graph holds of each file of test or example code in texts, the text of each by its
-        path. A file whose operations are the nodes a walk noted before keeps the digest noted then, since Clean
-        Engineering has not read it again since; one whose operations are new nodes was read since, by the read this walk
-        follows, so its text now is the text they were read from."""
-        held: dict[str, list[Node]] = {}
-        for operation in in_graph.nodes("Operation"):
-            source = operation.source
-            if source is not None and source.file in texts and source.start_line and source.end_line:
-                held.setdefault(source.file, []).append(operation)
-        read: dict[str, tuple[tuple[Node, ...], bytes]] = {}
-        for file, operations in held.items():
-            if not test_code.is_example_code(file):
-                continue
-            kept = self._read.get(file)
-            now = tuple(operations)
-            same = kept is not None and len(kept[0]) == len(now) and all(before is after for before, after in zip(kept[0], now))
-            read[file] = kept if same else (now, text_digest(texts[file]))
-        self._read = read
 
 
 class TestFileCalls:
@@ -520,8 +506,6 @@ class TestFileCalls:
         self._relinked: object | None = None
         # Each test file's walk, by the file's path.
         self._calls: dict[str, WalkedTestFile] = {}
-        # The operations of each test file, and the text they were read from, its walk leaves out while it is that text.
-        self._operation_lines = OperationLines()
 
     def called(self, clean_reading, texts: dict[str, str]) -> list[Node]:
         """The members the code of each test file in texts calls, by its path, walked again only when it may call others
@@ -531,7 +515,7 @@ class TestFileCalls:
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
         named = self._names_held(clean_reading)
-        self._operation_lines.note_read(in_graph, clean_reading.test_code, texts)
+        operations = OperationLines(clean_reading)
         walked: dict[str, WalkedTestFile] = {}
         for file, text in texts.items():
             if not is_code_file(file):
@@ -542,7 +526,7 @@ class TestFileCalls:
             if kept is not None:
                 kept = kept.found_again(in_graph, held)
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
-                reach = clean_reading.code_index.file(file).reach_of(CodeSpan(self._operation_lines.code_outside(file, text)))
+                reach = clean_reading.code_index.file(file).reach_of(CodeSpan(operations.code_outside(file, text)))
                 members = list(dict.fromkeys(reach.members))
                 kept = WalkedTestFile.from_walk(text, members, reach.looked_up_unreached(members))
             walked[file] = kept
@@ -563,7 +547,6 @@ class TestFileCalls:
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
         self._calls = {file: walk.found_again(in_graph, held) for file, walk in self._calls.items()}
-        self._operation_lines.note_read(in_graph, clean_reading.test_code, texts)
         named = self._names_held(clean_reading)
         for file, text in texts.items():
             if not is_code_file(file):

@@ -89,6 +89,7 @@ with description("the calls of a file walked for a test that is not test code") 
 # functions' names stand, so a body edited in place, or a line added above a function whose short name the line writes,
 # is walked whole until Clean Engineering reads the file again.
 _T_SPEC = "from shop.cart import Cart\nfrom shop.shelf import Shelf\n\n\ndef t():\n    Cart().total()\n"
+_CHECK_EDITED = _CHECK_SPEC.replace("Cart().total()", "Shelf().count()")
 
 
 def _called_after_edit(read: str, edited: str) -> list:
@@ -128,6 +129,49 @@ with description("the calls of a test file changed since the graph read it") as 
 
         with it("should not walk the code of its functions again"):
             expect([(member.get_fact("owner"), member.name) for member in self.called]).not_to(contain(("Cart", "total")))
+
+    # Card ffdd3688b48f: the text a test file's functions were read from is the one Clean Engineering parsed, which the
+    # first walk after it need not see: the file may be edited between them, on a graph read whole, one refreshed with no
+    # rules, or one opened from its save.
+    with context("edited in place after the read, before the first walk"):
+        with before.all:
+            fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, "tests/check_spec.py": _CHECK_SPEC})
+            self.called = TestFileCalls().called(fixture.practice.reading, {"tests/check_spec.py": _CHECK_EDITED})
+
+        with it("should find what the body calls now"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+    with context("read again by a refresh with no rules, then edited in place before a refresh with them"):
+        with before.all:
+            fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, "tests/check_spec.py": _CHECK_SPEC})
+            reading = fixture.practice.reading
+            calls = TestFileCalls()
+            calls.called(reading, {"tests/check_spec.py": _CHECK_SPEC})
+            spec = fixture.root / "tests/check_spec.py"
+            reading.graph.reads.refresh([str(spec)], checks=False)
+            spec.write_text(_CHECK_EDITED, encoding="utf-8")
+            self.called = calls.called(reading, {"tests/check_spec.py": _CHECK_EDITED})
+
+        with it("should find what the body calls now"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+    with context("in a graph opened from its save, edited in place since"):
+        with before.all:
+            fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, "tests/check_spec.py": _CHECK_SPEC})
+            files = [fixture.root / path for path in ("shop/cart.py", "shop/shelf.py", "tests/check_spec.py")]
+            named = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            named.load_json(fixture.root)
+            named.reads.open_files(files)
+            TestFileCalls().called(named.practices.named("clean_engineering").reading, {"tests/check_spec.py": _CHECK_SPEC})
+            named.save_json()
+            opened = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+            opened.load_json(fixture.root)
+            opened.reads.open_files(files)
+            (fixture.root / "tests/check_spec.py").write_text(_CHECK_EDITED, encoding="utf-8")
+            self.called = TestFileCalls().called(opened.practices.named("clean_engineering").reading, {"tests/check_spec.py": _CHECK_EDITED})
+
+        with it("should find what the body calls now"):
+            expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
 
 
 # Card 62a0e1cfa506: the first check after a cdd server starts walked the code of every test file again, 1,207 of them
