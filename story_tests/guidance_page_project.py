@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from harness.agent_tools.agent_tools import ToolsetReference
+from harness.graph.rules_code import RULES_OF_PRACTICES
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import ProjectToolsets
 from space.repo.mock_repo import MockGit
@@ -75,6 +76,9 @@ class GuidancePageProject:
     calls, each call answered as the page is sent it."""
 
     def __init__(self) -> None:
+        # The guidance's rule files and git's versions of them are listed once for the process, as the server lists them
+        # before anyone waits on a graph, so the first page's first graph does not wait on git.
+        RULES_OF_PRACTICES.read_ahead()
         self.project = ThrowawayProject(REPO)
         self.repository = self.project.root
         self.worktree = self.project.folder.resolve() / f"abd-c-{GRAPH_FIXES}"
@@ -84,11 +88,15 @@ class GuidancePageProject:
         write_story_map(self.repository, MAIN)
         write_story_map(self.worktree, GRAPH_FIXES)
         write_graph_fixes(self.repository, self.worktree)
+        # The toolsets that answer each checkout's calls, started at its first call and kept, as the server keeps them.
+        self._served: dict[Path, ProjectToolsets] = {}
 
     def ask(self, checkout: Path, tool: str, arguments: dict | None = None):
         """What the page open on checkout is answered when it calls tool."""
-        served = ProjectToolsets(project=checkout)
-        served.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
+        served = self._served.get(checkout)
+        if served is None:
+            served = self._served[checkout] = ProjectToolsets(project=checkout)
+            served.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
         # A page waits a moment for git's answer to be asked again; each ask here is a moment later.
         with patch("space.session.files.session_files.UNCOMMITTED_KEPT_SECONDS", 0):
             return json.loads(json.dumps(served.invoke(tool, arguments or {}), default=data_of))

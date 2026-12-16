@@ -58,10 +58,11 @@ class RulesCode:
     The helpers, measures and schemas a rule reads are in it, since a rule's result changes with each of them; specs are
     not."""
 
-    def __init__(self, folders: tuple[Path, ...], holds: Callable[[Path], bool] = lambda _file: True, committed: CommittedFiles | None = None) -> None:
+    def __init__(self, folders: tuple[Path, ...], holds: Callable[[str], bool] = lambda _name: True, committed: CommittedFiles | None = None, listing: CodeListing | None = None) -> None:
         self._folders = folders
         self._holds = holds
         self._committed = CommittedFiles() if committed is None else committed
+        self._listing = CodeListing() if listing is None else listing
         # The digest of each folder's code, worked out once: a process runs the code it loaded, whatever the disk says later.
         self._digests: dict[Path, str] = {}
 
@@ -72,37 +73,72 @@ class RulesCode:
         own = guidelines.folder
         made_by = hashlib.blake2b(guidelines.config.path.read_bytes() if guidelines.config.exists() else b"", digest_size=16)
         for package in _MEASURING_PACKAGES:
-            made_by.update(f"{package} {self._version_of(package)}\n".encode())
+            made_by.update(f"{package} {_INSTALLED.version_of(package)}\n".encode())
         for folder in self._folders:
             made_by.update(self._digest_once(folder, self._holds).encode())
         if own is not None:
-            made_by.update(self._digest_once(own.folder, lambda _file: True).encode())
+            made_by.update(self._digest_once(own.folder, lambda _name: True).encode())
         return made_by.hexdigest()
 
-    def _digest_once(self, folder: Path, holds: Callable[[Path], bool]) -> str:
+    def _digest_once(self, folder: Path, holds: Callable[[str], bool]) -> str:
         if folder not in self._digests:
             self._digests[folder] = self._digest_of(folder, holds)
         return self._digests[folder]
 
-    def _digest_of(self, folder: Path, holds: Callable[[Path], bool]) -> str:
-        """The digest of the code in folder: each file's path from folder with its version."""
+    def _digest_of(self, folder: Path, holds: Callable[[str], bool]) -> str:
+        """The digest of the code in folder that holds says, by each file's path from folder: each with its version."""
         versions = self._committed.versions_in(folder)
         digest = hashlib.blake2b(digest_size=16)
-        for file in self._files_in(folder, holds):
-            name = file.relative_to(folder).as_posix()
-            digest.update(f"{name} {versions.get(name, NEW)}\n".encode())
+        for name in self._listing.files_in(folder):
+            if holds(name):
+                digest.update(f"{name} {versions.get(name, NEW)}\n".encode())
         return digest.hexdigest()
 
-    def _version_of(self, package: str) -> str:
+
+
+class InstalledPackages:
+    """The version of each package installed, asked once for the process: a process runs the packages it loaded, and
+    asking the metadata of two packages for each practice took about 40 ms of every graph opened."""
+
+    def __init__(self) -> None:
+        self._versions: dict[str, str] = {}
+
+    def version_of(self, package: str) -> str:
+        if package not in self._versions:
+            self._versions[package] = self._asked(package)
+        return self._versions[package]
+
+    def _asked(self, package: str) -> str:
         try:
             return version(package)
         except PackageNotFoundError:
             return "not installed"
 
-    def _files_in(self, top: Path, holds: Callable[[Path], bool]) -> Iterator[Path]:
+
+_INSTALLED = InstalledPackages()
+
+
+
+class CodeListing:
+    """The code files under each folder, each by its path from the folder in posix form, listed once: a process runs
+    the code it loaded. Every practice's rules are found among the same files, so the folder of the guidance is walked
+    once for them all, where a walk for each practice took most of the 1.3 s the first graph of a process spent on its
+    rules' versions."""
+
+    def __init__(self) -> None:
+        self._listed: dict[Path, list[str]] = {}
+
+    def files_in(self, top: Path) -> list[str]:
+        if top not in self._listed:
+            self._listed[top] = list(self._walked(top))
+        return self._listed[top]
+
+    def _walked(self, top: Path) -> Iterator[str]:
         for folder, inner, files in os.walk(top):
             inner[:] = sorted(name for name in inner if name not in _FOLDERS_LEFT_OUT and not name.startswith("."))
-            yield from (Path(folder, name) for name in sorted(files) if name.endswith(_CODE_SUFFIXES) and not name.endswith(_TEST_SUFFIXES) and holds(Path(folder, name)))
+            within = os.path.relpath(folder, top).replace(os.sep, "/")
+            prefix = "" if within == "." else f"{within}/"
+            yield from (f"{prefix}{name}" for name in sorted(files) if name.endswith(_CODE_SUFFIXES) and not name.endswith(_TEST_SUFFIXES))
 
 
 class RulesOfPractices:
@@ -116,23 +152,34 @@ class RulesOfPractices:
     def __init__(self, folder: Path, committed: CommittedFiles | None = None) -> None:
         self._folder = folder
         self._committed = _CommittedOnce(CommittedFiles() if committed is None else committed)
+        self._listing = CodeListing()
         self._codes: dict[tuple[str, frozenset[str]], RulesCode] = {}
+
+    def read_ahead(self) -> None:
+        """List the guidance's code files and ask git their versions, and the measuring packages theirs, now, once for the
+        process, so the first graph a process opens finds them listed: a spec's setup does it before an example waits on
+        a graph."""
+        self._committed.versions_in(self._folder)
+        self._listing.files_in(self._folder)
+        for package in _MEASURING_PACKAGES:
+            _INSTALLED.version_of(package)
 
     def with_choices_of(self, project: Path, practice: str, practices: frozenset[str]) -> str:
         """What the rules of practice, one of practices by its key, run over project are made by (``RulesCode.with_choices_of``)."""
         key = (practice, practices)
         if key not in self._codes:
             others = practices - {practice}
-            self._codes[key] = RulesCode((self._folder,), lambda file: self._is_rule(file) and self._practice_of(file) not in others, self._committed)
+            self._codes[key] = RulesCode((self._folder,), lambda name: self._is_rule(name) and self._practice_of(name) not in others, self._committed, self._listing)
         return self._codes[key].with_choices_of(project)
 
-    def _is_rule(self, file: Path) -> bool:
-        return file.suffix == ".yaml" or not _RULE_FOLDERS.isdisjoint(file.relative_to(self._folder).parts)
+    def _is_rule(self, name: str) -> bool:
+        """Whether the file at name, its path from the guidance's folder, is a rule's code, measure or schema."""
+        return name.endswith(".yaml") or not _RULE_FOLDERS.isdisjoint(name.split("/"))
 
-    def _practice_of(self, file: Path) -> str:
-        """The practice whose folder holds file, the nearest above it: a pattern's rules for Stories are in its own
-        ``practices/stories``."""
-        parts = file.relative_to(self._folder).parts
+    def _practice_of(self, name: str) -> str:
+        """The practice whose folder holds the file at name, the nearest above it: a pattern's rules for Stories are in
+        its own ``practices/stories``."""
+        parts = name.split("/")
         at = max((index for index, part in enumerate(parts) if part == "practices"), default=len(parts))
         return parts[at + 1] if at + 1 < len(parts) else ""
 
