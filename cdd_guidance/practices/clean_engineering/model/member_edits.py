@@ -183,6 +183,42 @@ class MemberEdits:
             lines = [start + members.assigned_at(held)]
         raise MemberAlreadyHeld(self._class, held, f"{file}:{lines[0] if lines else start}")
 
+    def refused_if_inherited(self, member: "Property | Operation") -> None:
+        """Refuse member, about to be added to the class, when a class it extends, at any depth, declares one of its name
+        (*MemberInherited*), naming the nearest such class and the line that declares it: the member would be added with
+        no body, so it would hide the one inherited as the program runs (issue 270). A constructor is each class's own."""
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberInherited
+
+        if self._class.is_constructor(member):
+            return
+        local = Name(member.name).kebab
+        for base in self._extended():
+            held = next((each for each in self._members_of(base) if each.local_name == local), None)
+            if held is not None:
+                raise MemberInherited(self._class, held.name, base.name, f"{held.source.file}:{held.source.start_line}")
+
+    def _extended(self) -> "list[Node]":
+        """Each class the class extends, at any depth, nearest first; a graph opened by names first reads the files that
+        declare them."""
+        references = self._class.references
+        found: list["Node"] = []
+        waiting = [self._node]
+        while waiting:
+            declared = waiting.pop(0)
+            self._bases_read(references, declared)
+            for base in references.extended_by(declared):
+                if base is not self._node and base not in found:
+                    found.append(base)
+                    waiting.append(base)
+        return found
+
+    def _bases_read(self, references: Any, declared: "Node") -> None:
+        """Have a graph opened by names read the files the code of declared imports its bases from."""
+        written = {str(base).split("[")[0].split("<")[0].strip().rsplit(".", 1)[-1] for base in declared.get_fact("bases") or []} if declared.has_fact("bases") else set()
+        code = [place.file for format, place in declared.places.items() if Format(format).is_code]
+        if written and code:
+            references.read(path for file in code for path in references.files_followed(references.root / file, written))
+
     ## written in code
 
     def written_in_code(self, format: str, place: Optional["Location"], operation: str, arguments: dict[str, Any], logged: bool) -> bool:

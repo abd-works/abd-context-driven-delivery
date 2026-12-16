@@ -124,6 +124,20 @@ class MemberAlreadyHeld(ValueError):
         self.member = member
 
 
+class MemberInherited(ValueError):
+    """A member was added to a class that inherits one of its name from a class it extends; nothing is written, since the
+    member added, a declaration with no body, would hide the one it inherits as the program runs (issue 270). It names
+    the class that declares the member and its line, where it is changed, or overridden with a body written by hand."""
+
+    def __init__(self, oclass: "OoadClass", member: str, base: str, at: str) -> None:
+        super().__init__(
+            f"{oclass.name} inherits {member} from {base}, at {at}, so nothing was written: a member added to {oclass.name} would hide it; "
+            f"change it on {base}, or write the override with its body by hand"
+        )
+        self.member = member
+        self.base = base
+
+
 class MemberNotRenamable(ValueError):
     """A member was renamed to the name another member of its class has already; nothing is written. It names the line
     that declares the other, so the caller renames one of them to a name of its own."""
@@ -303,11 +317,12 @@ class OoadClass(OoadNode):
         declares the class declares the member too, its declaration rendered again by its language's adapter
         (``writes_edit_in``); a class its tools named by that code takes the member there, and the graph reads the
         class's members again from it. A class its tools named by a file that takes no member
-        (``takes_new_member``), a declaration that writes no member, and one that file already declares are refused
-        before any line is written (*OwnLinesNotWritten*, *NoMemberWritten*, *MemberAlreadyHeld*)."""
+        (``takes_new_member``), a declaration that writes no member, one that file already declares, and one a class it
+        extends declares, which the member added would hide, are refused before any line is written
+        (*OwnLinesNotWritten*, *NoMemberWritten*, *MemberAlreadyHeld*, *MemberInherited*)."""
         if not self.takes_new_member:
             raise OwnLinesNotWritten(self, "add")
-        self.member_of(declaration)
+        self.member_edits.refused_if_inherited(self.member_of(declaration))
         self._refused_if_card_lists_none()
         return self.rendered("new_member", declaration=declaration)
 

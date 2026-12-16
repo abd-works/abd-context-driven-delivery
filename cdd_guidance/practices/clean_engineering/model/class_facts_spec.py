@@ -165,6 +165,13 @@ _COUNTER = "class Counter:\n    def counted(self) -> int:\n        return 0\n"
 _COUNTER_LOADING_DESK = {**FILES, "desk/lines.py": "import desk.desk\n", "shop/counter.py": f"from desk.lines import desk\n\n\n{_COUNTER}"}
 _COUNTER_NAMING_DESK = {**FILES, "shop/counter.py": f"from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from desk.desk import Desk\n\n\n{_COUNTER}"}
 _RUNNER = "desk/runner"
+# Runner extending Counter, declared in a file of its own, whose operation Runner inherits (issue 270: a member added as a
+# stub hid the one its class inherits).
+_COUNTING_RUNNER = {
+    **FILES,
+    "shop/counter.py": _COUNTER,
+    DESK: FILES[DESK].replace("from dataclasses import dataclass\n", "from dataclasses import dataclass\n\nfrom shop.counter import Counter\n").replace("class Runner:", "class Runner(Counter):"),
+}
 
 with description("the bases of a class whose code does not import them"):
     with context("declared in a file that names this one only in its type annotations"):
@@ -205,6 +212,28 @@ with description("a member added to a class"):
         with it("should be refused, naming the line that declares it, with every file as it was"):
             line = FILES[DESK].splitlines().index("    async def take(self, amount: int, *, loud: bool = False) -> None:") + 1
             expect((str(self.refused), self.is_as_it_was)).to(equal((f"Desk already holds take, at {DESK}:{line}, so nothing was written: declare it again with edit_member", True)))
+
+    with context("whose card lists it already, named by the card"):
+        with before.all:
+            self.refused, self.is_as_it_was = refused_with("new_member", _DESK, DESK_CARD, declaration="take(count: int): None")
+
+        with it("should be refused, with every file as it was"):
+            expect((type(self.refused).__name__, self.is_as_it_was)).to(equal(("MemberAlreadyHeld", True)))
+
+    with context("that a class it extends declares, in a file of its own, named by the card"):
+        with before.all:
+            self.refused, self.is_as_it_was = refused_with("new_member", _RUNNER, DESK_CARD, _COUNTING_RUNNER, declaration="counted(): int")
+
+        with it("should be refused, naming the class that declares it and its line, with every file as it was"):
+            expect((str(self.refused), self.is_as_it_was)).to(equal((
+                "Runner inherits counted from Counter, at shop/counter.py:2, so nothing was written: a member added to Runner would hide it; change it on Counter, or write the override with its body by hand", True)))
+
+    with context("that a class it extends declares, named by the code"):
+        with before.all:
+            self.refused, self.is_as_it_was = refused_with("new_member", _RUNNER, DESK, _COUNTING_RUNNER, declaration="counted(): int")
+
+        with it("should be refused, with every file as it was"):
+            expect((type(self.refused).__name__, self.is_as_it_was)).to(equal(("MemberInherited", True)))
 
 # A class whose code sets its properties in its constructor alone, as most classes of this repository do, so its code
 # declares none of the members a concept of its properties gathers.

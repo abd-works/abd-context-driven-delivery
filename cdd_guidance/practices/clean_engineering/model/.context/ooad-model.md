@@ -220,6 +220,10 @@ A class moved to another code file (`ooad-class.move_to`): its declaration with 
 
 A member was added to a class that holds one of its name already; nothing is written. It names the line that declares the member, so the caller can read it and declare it again (base_class_model.py).
 
+## MemberInherited
+
+A member was added to a class that inherits one of its name from a class it extends; nothing is written, since the member added, a declaration with no body, would hide the one inherited as the program runs (issue 270). It names the class that declares the member and its line, where it is changed, or overridden with a body written by hand (base_class_model.py).
+
 ## MemberNotRenamable
 
 A member was renamed to the name another member of its class has already; nothing is written. It names the line that declares the other, so the caller renames one of them to a name of its own (base_class_model.py).
