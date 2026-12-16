@@ -16,8 +16,11 @@ from files_app_browser import (
     FilesStack,
     graph_view,
     markdown_shown,
+    REVIEW_MAP,
     open_branches,
+    rules_shown,
     settled,
+    validated,
 )
 
 
@@ -26,7 +29,8 @@ VIOLATING_STORIES = ["Story Handle Ticket Deletion", "Story Process Ticket Archi
 
 
 def story_titles(page) -> list[str]:
-    return sorted(page.locator('button.graph-node[title^="Story "]').evaluate_all("nodes => nodes.map(node => node.title)"))
+    """The stories the graph view marks as breaking a rule (the Rules switch no longer narrows the tree to them)."""
+    return sorted(page.locator('button.graph-node.tree-violating[title^="Story "]').evaluate_all("nodes => nodes.map(node => node.title)"))
 
 
 with description("Story: See Rules Under Node") as self:
@@ -41,9 +45,9 @@ with description("Story: See Rules Under Node") as self:
             with before.all:
                 self.page = self.stack.open(STORY_REVIEW)
                 markdown_shown(self.page)
+                validated(self.page, REVIEW_MAP)
                 graph_view(self.page)
-                self.page.locator(".graph-filters-toggle").click()
-                self.page.get_by_role("button", name="Violations").click()
+                rules_shown(self.page, "STORY MAP")
                 self.page.locator('button.graph-node[title="Practice stories"]').wait_for(timeout=GRAPH_READ_MILLISECONDS)
                 open_branches(self.page, "stories", "Remove Tickets", "Retire Tickets")
 
