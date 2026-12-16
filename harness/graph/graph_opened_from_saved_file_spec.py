@@ -19,6 +19,7 @@ from harness.graph.graph_sources import GraphSources
 from harness.graph.rules_code import RULES_CODE
 from harness.graph.rules_not_run import RULES_MADE_BY_FACT
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedNode, SavedPractice
+from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -203,14 +204,26 @@ with description("a graph opened from the graph saved for its folder"):
         with before.all:
             self.file.write_text("{ the graph, cut off", encoding="utf-8")
             self.heard = []
+            self.graph = _graph_of(self.folder)
             with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(), reporter=self.heard.append)):
-                self.rebuilt = _graph_of(self.folder).load_json(self.folder)
+                self.rebuilt = self.graph.load_json(self.folder)
 
         with it("should answer that the saved graph cannot be read, naming the file"):
             expect(self.rebuilt.reason).to(contain(f"the saved graph {self.file} cannot be read"))
 
         with it("should tell the call it opens the graph again, and why"):
             expect(self.heard).to(contain(self.rebuilt.progress))
+
+        # The file holds a graph the graph opened cannot use, so it is behind the graph: the put-off save writes the
+        # graph opened by names over it, and the next open holds that, instead of dropping the same save at every restart
+        # until some view opened a file (graph_restart_heavy_spec, a session laying overlays on a save made with none).
+        with context("once its put-off save is made"):
+            with before.all:
+                UNSAVED_GRAPHS.save_all()
+                self.reopened = _graph_of(self.folder).load_json(self.folder)
+
+            with it("should hold the graph saved the next time it opens, saying no reason"):
+                expect(self.reopened).to(equal(None))
 
     with context("with no graph saved"):
         with before.all:

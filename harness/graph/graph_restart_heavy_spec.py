@@ -15,7 +15,7 @@ from harness.agent_tools.thread_waits import WaitedLock
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep
-from harness.graph.spec_support import graph_state, saved_by_names, state_differences
+from harness.graph.spec_support import graph_state, opened_whole, saved_by_names, state_differences
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -130,6 +130,8 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
             _saved_file(self.folder).write_bytes(self.saved)
             _change(self.folder)
             self.restarted = _RestartedServer(self.folder)
+            # What the restart itself read, before any node of the changed file was opened.
+            self.read_at_restart = list(self.restarted.steps)
             # A node of the changed file opened, as a view opening it does.
             self.restarted.graph.reads.open_files([self.folder / _CHANGED])
             # The working copy as it is now with every file opened and its rules run, made in a copy of it, so its
@@ -143,8 +145,8 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
             (self.folder / _CHANGED).write_bytes((_SAMPLE / _CHANGED).read_bytes())
             FolderDeletion(self.copy.parent).delete_unheld()
 
-        with it("should read again only that file"):
-            expect({tuple(named or ["the whole working copy"]) for _step, named in self.restarted.steps}).to(equal({(_CHANGED,)}))
+        with it("should read nothing as it restarts, then refresh only that file once a node of it is opened"):
+            expect((self.read_at_restart, self.restarted.steps)).to(equal(([], [(BuildStep.REFRESH, [_CHANGED])])))
 
         with it("should save the graph again once its put-off save is made, so the next restart reads nothing"):
             UNSAVED_GRAPHS.save_all()
@@ -173,6 +175,13 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
         with it("should open the working copy by names instead"):
             expect([step for step, _named in self.restarted.steps]).to(equal([BuildStep.NAMES]))
 
+        with context("once every file is opened and its rules run, as views and a validate open them"):
+            with before.all:
+                opened_whole(self.restarted.graph, self.folder, rules=True)
+
+            with it("should hold what the server held before"):
+                expect(state_differences(graph_state(self.restarted.graph), graph_state(self.first))).to(equal({}))
+
 
 # Card c68d1011c2f3: a session laid its pattern overlays on the graph it opened from a graph saved with none, and the
 # next save kept the manifest of the read with none, so each restart read the repository again for minutes, while a
@@ -183,7 +192,8 @@ with description("a cdd server restarted on a folder whose session lays pattern 
         saved_by_names(self.folder, rules=False)
         self.overlaid = _RestartedServer(self.folder, ["cdd_architecture"], waits_reported=0.05)
         self.heard = self.overlaid.made_current_while_another_call_waits()
-        self.overlaid.graph.save_json()
+        # The save a server makes of the graph it opened, put off until the file is read or the server ends.
+        UNSAVED_GRAPHS.save_all()
         self.again = _RestartedServer(self.folder, ["cdd_architecture"])
 
     with after.all:
@@ -196,7 +206,7 @@ with description("a cdd server restarted on a folder whose session lays pattern 
     with it("should tell a call waiting for that read which call reads and what it is doing"):
         expect([message for message in self.heard if message.startswith("Waiting for ux.render_story_canvas to finish with the graph: ")]).not_to(equal([]))
 
-    with it("should save the overlays with a manifest made with them"):
+    with it("should save the overlays with a manifest made with them, once its put-off save is made"):
         saved = json.loads(_saved_file(self.folder).read_text(encoding="utf-8"))
         expect([Path(path).name for path in saved["manifest"]["graph"]["overlays"]]).to(equal(["cdd_architecture"]))
 

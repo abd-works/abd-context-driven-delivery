@@ -260,7 +260,8 @@ class GraphReads:
         takes from the few files that hold the hierarchy (``PracticeReading.files_of_names``), in this process, with no
         rule run. The manifest keeps only the files read, so every other file is one the graph has not read yet
         (``has_read``) until a node it holds is opened. Why a graph saved there was not held, told in the progress too,
-        so a save is never dropped without a word (card 7ea70c23e3e6); none when it was held, or none is saved."""
+        so a save is never dropped without a word (card 7ea70c23e3e6); none when it was held, or none is saved. A save
+        not held is written over once the put-off save is made, so the next open holds it (card 58d7af762e6b)."""
         graph = self._graph
         self.open(folder)
         with self.taken():
@@ -272,6 +273,10 @@ class GraphReads:
                     manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
                     graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
                     graph.manifest = manifest
+                    if graph.saved_file.is_saved:
+                        # The file holds a save this graph cannot use, so it is behind the graph: written over it once
+                        # the put-off save is made, the next open holds it rather than dropping it again.
+                        self.changed_unsaved()
             self._stale_because = None
             self._folders_named = self._folders_held()
         if dropped is None or not graph.saved_file.is_saved:
