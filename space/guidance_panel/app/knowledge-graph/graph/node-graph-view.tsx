@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from 'react';
 import type { CddApi } from '@cdd/cdd-shared';
-import type { NodeData } from '@cdd/harness/graph/graph';
+import { GraphClientGenerated, type NodeCreationData, type NodeData } from '@cdd/harness/graph/graph';
 import { failures } from './graph-page';
 import { NodeAddView } from './node-add-view';
 import { placeOf, type NodeGraphViews, type NodePlace } from './node-graph-views';
@@ -16,10 +16,10 @@ const DRAGGED = 'application/x-cdd-node-place';
 // Node Editor, where it is renamed (the person, 2026-12-16: "why is the word edit at the end of every title? we have an
 // edit image"), remove, add a child, and drag the entry before another of its kind. A node whose practice registered no
 // views offers none.
-export function NodeGraphView({ node, editing }: { node: NodeData; editing: NodeEditing }) {
+export function NodeGraphView({ node, editing, creations = [] }: { node: NodeData; editing: NodeEditing; creations?: NodeCreationData[] }) {
   const views = editing.views.of(node);
   const [adding, setAdding] = useState('');
-  if (!views) return null;
+  if (!views) return creations.length > 0 ? <NodeCreationsView node={node} editing={editing} creations={creations} /> : null;
   const client = () => views.client(editing.api, node.source?.file ?? '', node.path);
   const edit = async (what: string, run: () => Promise<unknown>) => {
     try {
@@ -42,6 +42,33 @@ export function NodeGraphView({ node, editing }: { node: NodeData; editing: Node
           <NodeAddView name={node.name} labels={views.children.map((child) => child.label)} onChoose={setAdding} />
         )
       ) : null}
+    </span>
+  );
+}
+
+// The + on a practice's root or an area of it, such as the Story Map, where no node's client adds children: it offers
+// the nodes the graph answers can be created there (the entry's creations, such as a new Epic), asks for the name, and
+// sends the node tool the graph names for it, with its arguments and the name, through graph.batch (the person,
+// 2026-12-16: "we need to be able to create top level nodes e.g. Story Map needs a create Epic, DDD a bounded context").
+function NodeCreationsView({ node, editing, creations }: { node: NodeData; editing: NodeEditing; creations: NodeCreationData[] }) {
+  const [adding, setAdding] = useState('');
+  const create = async (creation: NodeCreationData, name: string) => {
+    try {
+      const answer = await new GraphClientGenerated(editing.api).batch([{ tool: creation.tool, arguments: { ...creation.arguments, name } }]);
+      const refused = answer?.failed ? answer.edits.find((each) => each.failure)?.failure : '';
+      if (refused) throw new Error(refused);
+      await editing.onEdited();
+    } catch (error) {
+      failures.failWith(error, `add ${creation.label} ${name} to ${node.name}`);
+    }
+  };
+  return (
+    <span className="node-edits" data-testid="node-edits">
+      {adding ? (
+        <NameInput initial="" label={`New ${adding}`} onDone={(name) => { const creation = creations.find((each) => each.label === adding); setAdding(''); if (name && creation) void create(creation, name); }} />
+      ) : (
+        <NodeAddView name={node.name} labels={creations.map((each) => each.label)} onChoose={setAdding} />
+      )}
     </span>
   );
 }

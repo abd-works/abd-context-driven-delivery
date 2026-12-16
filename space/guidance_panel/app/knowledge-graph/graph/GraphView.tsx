@@ -124,7 +124,7 @@ function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: E
           <KindMark label={shown.type_label} />
           <span className="node-name">{labelOf(entry)}</span>
         </button>
-        <NodeGraphView node={shown} editing={editing} />
+        <NodeGraphView node={shown} editing={editing} creations={entry.creations} />
       </div>
       {open && opens ? (
         <ul aria-busy={opening}>
