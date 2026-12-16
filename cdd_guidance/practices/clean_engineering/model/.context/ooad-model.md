@@ -228,6 +228,7 @@ A member was renamed to the name another member of its class has already; nothin
 
 Where other code names a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each import of the class in every file that imports it with each use the import gives that name, and each place that reaches a member on an object of the class. A file that does not parse refuses the rename before any line is written; a line whose object's class the code does not tell is left and named in the answer, and so is each line of a second card of the class (class_references.py).
 
++ ClassReferences(node: Node, root: Path, persisted_on: Any, names_read: dict[Path, CodeNames] | None = None)
 ------
 + code_formats: list[str]
 ----
@@ -385,6 +386,7 @@ Where one code file's code names a class or a member of an object, never in a co
 + members_named(name: str): set[CodePlace]
 + passes_on(name: str, files: set[str]): bool
 + class_renamed(old: str, new: str, files: set[str], on_lines: Iterable[int] = ()): list[str]
++ names_as_code(name: str): bool
 
 ## CopiedObject
 
