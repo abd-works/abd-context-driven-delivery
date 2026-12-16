@@ -803,6 +803,29 @@ with description("a class carded in two model documents, named by its second car
         expect(self.texts["tools/post/parcel.py"]).not_to(contain("weight"))
 
 
+# Card c9d2d5c287b6: ooad-class.remove_member named Graph by graph-model.md to take off load_working_copy, a member only
+# that second card declares, neither the code nor the first card: the server ran code from before d9378476d and refused
+# it with PersistentNodeNotFound.
+_SECOND_CARD_ONLY = {**_TWO_CARDS, _SENT: f"# sent\n\n{_PARCEL_CARD}+ load(folder: str): None\n"}
+
+
+with description("a member only the second card of its class declares, removed by naming that card"):
+    with before.all:
+        project = _ToolsProject(("markdown", "python"), files=_SECOND_CARD_ONLY)
+        project.call("ooad-class.remove_member", file=_SENT, read_path="tools/post/parcel", member="tools/post/parcel/load")
+        project.settled()
+        self.texts = {file: project.text(file) for file in _SECOND_CARD_ONLY}
+
+    with after.all:
+        _projects_closed()
+
+    with it("should take the member off the card it was named by"):
+        expect(self.texts[_SENT]).to(equal(_TWO_CARDS[_SENT]))
+
+    with it("should leave the first card and the code as they were"):
+        expect([self.texts[_POST], self.texts["tools/post/parcel.py"]]).to(equal([_TWO_CARDS[_POST], _TWO_CARDS["tools/post/parcel.py"]]))
+
+
 # Card e477126c485d: a member of a class carded in two model documents that only the cards declare, as Graph's
 # load_working_copy is on graph-model.md, is read from the first card, so its own file is markdown, and its place on the
 # second card was kept under the plain format's name, which its own file's format already took: the graph dropped that
