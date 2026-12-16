@@ -1,0 +1,46 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:58:43.521423+00:00",
+  "prompts": [
+    {
+      "id": "4d39c6bec39c",
+      "text": "Take the fidelity line out of the guidance panel. The person, 2026-12-15, over a picture of the line Story map, Scenarios, Acceptance tests, Hardening: \"we don't need the node specific filters; they don't do anything stage specific doesn't do\". A stage and a practice together already name the fidelity, so the panel keeps only the stage and practice buttons. This replaces the story Toggle Fidelities, which this card built.\n\nBuild: the Fidelities line leaves the panel, with its view, styles and tests. What was added only for it goes too, in Python and in the page; what the chat bar's fidelity dots use stays as it was before this card. A fidelity selected earlier and kept in a session's file must no longer narrow any pane, since nobody could turn it off. Stages and practices go on filtering both panes.\n\nCorrect in the same change: the story Toggle Fidelities in .context/story-map.md and its scenarios in filter_all_uis_by_stage_and_fidelity_story.test.md; Show Only Chosen Stages And Fidelities In Every Open UI where it selects a fidelity in the panel; the mockup GuidancePanelView.dc.html 53-60; guidance-panel-model.md and practices-model.md. Use the node tools; list any removal that must wait for the step.remove fix.\n\nDone when the panel shows no fidelity line, a session with fidelities selected earlier shows everything its stages and practices cover in both panes, and unit and app tests hold it.",
+      "steps": [
+        {
+          "text": "Correct the story, its scenarios, the mockup and the models: the panel has no fidelity line",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Take the fidelity line and what was added only for it out of the page and the Python, and let no fidelity selected earlier narrow a pane",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit and app tests, commit, and report",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15: \"the node filter is the only one that's working and the stage filter does not we do not need the node filter we need the stage filter to work kill the node filter and make the stage filter work\". Pressing a stage must change both the File Explorer's list and the Knowledge Graph's tree in the running page. Reproduce it there first and write the failing test before the fix.",
+          "state": "pending",
+          "title": "Make the stage buttons filter both panes, with the fidelity line gone"
+        }
+      ],
+      "is_done": false,
+      "robot": "Choices",
+      "title": "The fidelity line leaves the guidance panel"
+    }
+  ]
+}

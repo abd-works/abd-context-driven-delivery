@@ -1,0 +1,45 @@
+# Session robot instructions: graph-fixes
+
+What every robot in session graph-fixes follows, beside the global and project instructions.
+
+## Goal and scope
+
+- The run carries on the graph work the graph-fixes chat of 2026-12-15 queued: the knowledge graph read by names, the code it no longer calls, the failing story examples, and the node tools of Stories and Clean Engineering. Each card says its own goal and what done looks like.
+- Priority, from the person on 2026-12-15: the Graph and Graph clean-up robots first, then the rest in the order of the Work Priority rule (`cdd_guidance/rules/work-priority.md`).
+
+## Where you work
+
+- Work in this worktree, `C:\dev\abd-cdd-graph-fixes`, on branch `graph-fixes`, never in the main checkout. The branch holds all of `main` as of merge 4a80fe658 (2026-12-15), so the commits your cards name are here.
+- The branch also holds all of `graph-ui` since 9d804e3c9 (the person, 2026-12-15: "all of graph-ui should be in graph-fixes"). Panel works here too, not in `C:\dev\abd-cdd-graph-ui`: a card that names graph-ui or that worktree means this branch and this worktree.
+- Push to `origin graph-fixes` only: `git push origin graph-fixes`. Never push to `main`, and never merge to `main`: the person decides when graph-fixes goes to main. Before each push, `git fetch` and `git merge --no-edit origin/main`, as the global instructions say, so the branch stays on main's latest.
+- Run specs with `powershell -NoProfile -File scripts/test.ps1 -Path <file>,<file>` from this worktree's top: it uses the main checkout's Python and puts this worktree's code first.
+- Cards written before the merge say "main at <commit>" or "session main": read that as this branch, which holds those commits.
+
+## Code areas
+
+Each robot edits only its own area; a change needed in another goes to the lead.
+
+- **Graph:** the knowledge graph's reading and freshness: `harness/graph` and the graph-reading code the practices share (`cdd_guidance/practices/*/reading/graph_reading.py`, `practice_reading.py`).
+- **Graph clean-up:** failing story examples, code nothing calls, and views and validates that read more than they show. Changes in Graph's files are kept small and pushed at once, since Graph edits them at the same time.
+- **Class tools:** Clean Engineering's node tools for members, classes, modules and packages (`cdd_guidance/practices/clean_engineering`, its edit code).
+- **Class drawings:** a class's relationships, concepts and invariants on its card, draw.io drawing and whiteboard (`cdd_guidance/practices/clean_engineering`, its drawing and card code). Class tools and Class drawings share that folder: tell the lead before changing a file the other names in its report.
+- **Stories:** the Stories practice's own reading and writing: story map, scenarios files and their drawings (`cdd_guidance/practices/stories/model`, excluding the story test languages).
+- **Panel:** the master app: the guidance panel and its panes, the Knowledge Graph app, the File Explorer and the Content Viewer (`space/guidance_panel`, the panel's Python in `space/session` and `harness/guidance/app`, `harness/windows`). A change it needs in `harness/graph` goes to the lead.
+- **Story tests:** the story test files a Stories edit writes (`cdd_guidance/practices/stories/model/python`, `typescript`, `javascript`) and the speed and memory watch (`harness/metrics`).
+
+## Judging is the judge robot's work
+
+From the person on 2026-12-15: the independent check of finished work belongs to the judge robots alone.
+
+- A building robot never puts a judge step on its card and never waits for one. When the card's own work is pushed and its specs pass, it marks the card done and names in its report what the judge should check. Keeping a finished card open for a judge blocks the board and the hand-out.
+- The lead sends that check to a judge robot. The judge checks the card's commits on its own, sets its checks in its own priority order, and on a fault reopens the card with item.reopen, naming the fault and what reproduces it, so the robot that owns the area fixes it.
+
+## No human review steps
+
+From the person on 2026-12-15: the cards of this run need no human review. Put no [human review] step on a card and do not stop to ask the person to look at finished work; do the work, push it, mark the card done, and the judge robots check it. Asking only slows the run, since the person has said they will not review these cards. A real choice between designs, or anything the brief forbids without the person's word, still goes to the lead as a question.
+
+## Things there is one of
+
+- The cdd server restart, plugin reload and install: the lead's alone. The server serves this worktree's code as it was started; a fix that needs the server to serve it is named in your report, and the lead restarts once for many.
+- Heavy and e2e specs: none run by a robot; name them in your report.
+- The browser pane: the lead's.

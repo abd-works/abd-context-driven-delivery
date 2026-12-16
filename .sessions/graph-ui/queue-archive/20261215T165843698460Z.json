@@ -1,0 +1,30 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:58:43.698460+00:00",
+  "prompts": [
+    {
+      "id": "64a36859def1",
+      "text": "The person, 2026-12-15, over a picture of Rules, Cross-file and Send fixes directly in the File Explorer: \"also getting replaced by whatever the panel does\", then \"fix the defects first so I can approve\". Move the three switches from the File Explorer to the guidance panel as they work today, ahead of the cards that build more on them: the choice of single rules, the counts and the violations panel stay on card 0ef25ef78b5f, and the chat picker stays on card 6651c328f1d6.\n\nWhere each goes:\n- Send fixes directly goes on the panel's last line, beside the chat box, as the mockup draws it: one button reading \"\u270e through you\" or \"\u21e2 direct to chat\", with the mockup's words on hover. It stays the repository's one setting, which the CDD Kanban's header also shows.\n- Rules is the Rules switch of RulesCollectionView in guidance-panel-model.md (489), with Cross-file beside it. One choice for the page, followed by the Content Viewer. Cross-file stays off until the person turns it on, and opening a file never waits for it.\n\nReview before you start: the stories Toggle Rules And Violations (.context/story-map.md 1408) and Send To Chat Directly Or To Prompt First (1590) with their scenarios; the mockups harness/.context/ux/guidance-page/GuidancePanelView.dc.html and FileExplorerView.dc.html; and guidance-panel-model.md. The panel's mockup draws no Rules or Cross-file switch, and the mockup and the model's table \"What each UI removes\" keep Cross-file in the File Explorer. The person's words are newer, so correct them in this card, with the stories and scenarios that place the switches.\n\nThe File Explorer keeps no copy, and no old name is left. Code: space/guidance_panel/app/file-explorer/files-head-view.tsx (ReadsTogglesView, SendsDirectlyView), shared/files/files-page.ts, the panel's views. Done when the three switches are only in the panel (and Send fixes directly in the Kanban's header), each does what it did, unit and app tests hold it, and the page works on the sample.",
+      "steps": [
+        {
+          "text": "Scenarios, story map and panel model: the three switches sit in the panel",
+          "state": "pending"
+        },
+        {
+          "text": "Rules and Cross-file in the panel, followed by the Content Viewer",
+          "state": "pending"
+        },
+        {
+          "text": "Send fixes directly in the panel",
+          "state": "pending"
+        },
+        {
+          "text": "The File Explorer's own copies removed; unit and app tests pass",
+          "state": "pending"
+        }
+      ],
+      "robot": "Choices",
+      "title": "Rules, Cross-file and Send fixes directly move to the panel"
+    }
+  ]
+}

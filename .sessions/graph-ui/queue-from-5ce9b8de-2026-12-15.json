@@ -1,0 +1,614 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "49667684de69",
+      "text": "Story: Show File Explorer And Content Viewer As Panes, added to the slice by the person on 2026-12-14. It comes after the master app's card (640fa174abff). Move the Files app's page from harness/files_app/app into the master app as two panes, the File Explorer and the Content Viewer, each in its own folder, with no iframe and no second build left behind. The code both they and the KG app use (the source view, filter, tree reading, kind marks and load progress, imported today from harness/graph/app through @graph-app and @source-view) moves to a shared folder of the master app that no UI owns. Neither pane draws stage, practice or format toggles, a Rules toggle or a Send fixes directly switch of its own, since the panel draws them; a control the panel does not have yet goes out in the card that adds it (rules in 0ef25ef78b5f, the sync bar in c2b5b4a2b5ee). The failure band stays, because the brief leaves the errors refactor out, and the Send fixes directly switch stays until the panel shows one. The File Explorer keeps its title, scope toggles, Cross-file toggle, theme, format alignment and node filter. Every way into the Files app opens the master app on these panes, with the old address gone: the chat bar (harness/chat-ui/pane/hooks/chat-bar/fidelity-files-client.ts), the board (space/kanban/app/src/kanban/board/editor-app-client.ts), the app registration (harness/files_app/files_app.py) and the draw.io links. Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane, the three under Show File Explorer And Content Viewer As Panes. Many e2e specs drive the Files app's page (story_tests/files_app_browser.py): update them with the move and list them in the report, without running them. Done when both panes open under the panel in the master app and a file pressed in the File Explorer opens in the Content Viewer, the chat bar and the board open them there, and the three scenarios are walked for real apart from the controls named above.",
+      "steps": [
+        {
+          "text": "Part 1. Move the code the Files app and the KG app share (source view, node filter, tree reading, kind marks, load progress, window sync, look) from knowledge-graph into space/guidance_panel/app/shared, and the files both file panes read (the page's state and its reads) into shared/files, with every import updated. Found: the Files app already draws its list and its open files as two separate views, so each becomes a pane over one shared FilesPage",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Part 1. Draw the File Explorer and the Content Viewer as panes of the master app, each from its own folder, with a file pressed in one opening in the other; every read of session.graph_members names the open file",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Part 1. Run the master app on the sample repository, walk the story's scenarios with a screen of each step, and fix what misses",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] The master app is open with the File Explorer and the Content Viewer as panes under the guidance panel. Do they look and work right beside the Knowledge Graph app? \u2014 answered 2026-12-15: \"calloutsin tthe content viewer arnt orkingw\" \u2192 card [5b465d677b04]",
+          "state": "done",
+          "title": "Do the File Explorer and the Content Viewer work right as panes?"
+        },
+        {
+          "text": "Part 2, after the review. Every way into the Files app (chat bar, board, app registration, draw.io links) opens the master app on these panes; the old page, its build and its address are gone; the e2e specs are updated; the story tests are written",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "The File Explorer and Content Viewer are panels in the master app"
+    },
+    {
+      "id": "5b465d677b04",
+      "text": "[sent back] The person sent back step 4 of card [49667684de69]: \"calloutsin tthe content viewer arnt orkingw\". It asked: The master app is open with the File Explorer and the Content Viewer as panes under the guidance panel. Do they look and work right beside the Knowledge Graph app?",
+      "steps": [
+        {
+          "text": "Reproduced on the sample in the source view, the rendered page and a node's view. A closed callout had its small mark but no label after the line; opening it worked.",
+          "state": "done",
+          "title": "Find why callouts looked broken"
+        },
+        {
+          "text": "Fixed in 5adb8d866. The test's stand-in editor now drops the label as the real editor does: 7 tests failed before the fix, all 94 pass after. Checked on the live page: 12 labels show in the Add Book To Cart scenarios file.",
+          "state": "done",
+          "title": "Show the label again",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[sent back] Stories: Open Linked Sections In Place, and Follow Links And Callouts In A File. Reload the page, open .context/story-map.md in the Content Viewer and choose Source. The Add Book To Cart line ends with the label \u25b8 Add Book To Cart; press the label or the mark beside the line, and its scenarios open under the line; press the mark again, and they close and the label comes back. A callout into a file whose stage or practice is off in the panel does not show, as the scenario Show the callouts the file view's filters select says. Do the callouts work now? \u2014 answered 2026-12-15: \"no i dnot seein kg\" \u2192 card [185c729ad062]",
+          "state": "done",
+          "title": "[human review] Do the callouts work now?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Panel",
+      "title": "Act on \"calloutsin tthe content viewer arnt orkingw\": Do the File Explorer and the Content Viewer work right as panes?",
+      "refers_to": {
+        "item": "49667684de69",
+        "step": 4,
+        "question": "The master app is open with the File Explorer and the Content Viewer as panes under the guidance panel. Do they look and work right beside the Knowledge Graph app?",
+        "answer": "calloutsin tthe content viewer arnt orkingw"
+      }
+    },
+    {
+      "id": "f8e72a7139ba",
+      "text": "Every fix the person asked for in the guidance page is on this one card, with one robot. The person, 2026-12-15: \"you need to fix all knowledge graph issues in one card and get it done\", then \"when you get a bunch of fixes I would put them into the same bot and item and fix ALL of them, unit test each THEN retest\". It holds cards 4d39c6bec39c, 0503cde47614, 64a36859def1 and what was left of a82199ee94a0. Make each fix with a test that failed before it, commit it, and go straight to the next. Nobody walks the browser between fixes: one retest of everything comes at the end. The person hears nothing until all of it is in.\n\nWork in this order.\n\n1. CALLOUTS ON A CHOSEN NODE. \"callouts still don't work for the KG, FIX\". A node shows only its own heading line today, so an epic never has a callout: the sample's Fill Cart and Add Books show one line and no callout, while the same part of the whole file shows two. A chosen node shows its whole part of the file: an epic or sub-epic everything below its heading up to the next heading of its level or higher, a story its line and the text under it, a scenario its steps. Every callout the whole file shows on those lines shows there too, rendered and as source, opens in place and closes. Tests: an epic, a sub-epic, a story with a link, a story without one, a scenario.\n\n2. THE STAGES FILTER THE KNOWLEDGE GRAPH. \"the stage filter does not [work] ... kill the node filter and make the stage filter work\". GuidanceSelection.node_filter (space/session/practices/guidance_selection.py) narrows by node type alone, and Acceptance tests holds every type of Scenarios, so turning Specification off with Implementation on changes nothing. While Session files is chosen it also names the files of the chosen stages and practices, the list the File Explorer uses, so the formats apply too. No file covered shows no node. An open branch follows the change. Tests: Specification off with Implementation on; Implementation off; Discovery alone shows no scenario and no test; markdown alone shows no node of a code file; Stories off.\n\n3. THE FIDELITY LINE GOES. \"we don't need the node specific filters; they don't do anything stage specific doesn't do\". Its view, styles, tests and the Python made only for it go; the chat bar's dots stay as they were. A fidelity saved earlier narrows nothing. Correct Toggle Fidelities in .context/story-map.md and filter_all_uis_by_stage_and_fidelity_story.test.md, Show Only Chosen Stages And Fidelities In Every Open UI, the mockup GuidancePanelView.dc.html 53-60, guidance-panel-model.md and practices-model.md.\n\n4. WHICH FILES SHOW IS CHOSEN IN THE PANEL. \"belongs in the panel anyway\". All files, Session files and Changes with its count stand beside the formats and leave the File Explorer, with its name and path line. One choice for the page, kept with the session's guidance selection, starting on Session files, followed by both panes within a second. Changes is the story View Changes In Panel (story-map.md 1352): files changed since the last commit; its scenarios are in track_changes_in_git_story.test.md 129-156, and the story map's links to it name an old folder. All files is every file under the session's roots with no other filter. Correct both mockups (GuidancePanelView, FileExplorerView) and the model's table \"What each UI removes\".\n\n5. RULES, CROSS-FILE AND SEND FIXES DIRECTLY MOVE TO THE PANEL, working as they do today. Rules with Cross-file beside it, one choice for the page; Cross-file starts off, and opening a file never waits for it. Send fixes directly goes on the panel's last line as the mockup draws it, reading \"through you\" or \"direct to chat\", still the repository's one setting. The File Explorer keeps no copy (ReadsTogglesView and SendsDirectlyView in file-explorer/files-head-view.tsx). Stories: Toggle Rules And Violations (1408), Send To Chat Directly Or To Prompt First (1590). Single rules, counts and the violations panel stay on 0ef25ef78b5f; the chat picker on 6651c328f1d6.\n\n6. THE KG APP HAS NO FILTERS OF ITS OWN. \"these don't make sense, they are part of the panel now! Same with the node filter\". The Practice list, Pattern Overlay chooser, Node list, Rule list and Violations switch go, with no old name left. Violations in the tree follow the panel's Rules switch. The pattern overlay, Add folder included, is chosen in the panel through ticket.overlay_choices and ticket.choose_overlays. The Connector list stays, behind one Filters button the browser remembers. Say whether the CDD Kanban and the Story Explorer follow the session's selection.\n\n7. THE PANES STAY IN STEP THROUGH THE SESSION. The Synchronize windows and Driven by bar goes from both panes, then the sync folder, window-following.ts, the hub's use in the files code, and harness/windows with its tools and specs. No pane's folder imports from another's. Coming back to the window keeps the filter (useReread in knowledge-graph/explorer/graph-load.ts).\n\n8. EACH PAGE KEEPS ITS OWN SESSION. Sessions.open (space/session/sessions.py 244-255) keeps the opened session under an empty chat for the whole checkout (open_sessions.py 78-104), so two pages swap sessions. Each page names its own session in its calls, or keeps its choice under an id of its own. The check that shows it is repro.py in C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\768526754148\\scratchpad.\n\n9. THE NODE EDITOR IS ITS OWN PANE. \"I would make the node editor a separate panel; it's a great idea but we should be able to get at it from any UI, not just the KG\". Its own folder and its own button among the panes. It edits the node chosen last in any pane, and each pane offers Edit on a node, which turns it on; with none chosen it says to choose one. It keeps boxes only for values that are there or can be added, and Add Child To, with no Remove button. The KG tree keeps its + and \u2715. Add the story Show Node Editor As Pane.\n\nDone already: the KG app draws no source of its own; a chosen node opens rendered in the Content Viewer, with Source a press away (8cb54e045, bff004b9b).\n\nBefore each part, read its stories, scenarios, mockup and Clean Engineering model, and correct them in the same commit. harness/graph belongs to graph-fixes: ask the lead when it needs a change.\n\nDone when all nine are committed with passing unit and app tests, and one retest of them all on the sample's page passes.",
+      "steps": [
+        {
+          "text": "Part 1: a chosen node shows its whole part of the file, with every callout the whole file shows there (7ab0947d9)",
+          "state": "done",
+          "title": "Callouts work on a chosen node"
+        },
+        {
+          "text": "Part 2 done: cb283ca79 and 6209b0c06, pushed. session.graph_filter, read by the panel after each change of the selection and sent with the Knowledge Graph's trees; the graph's Filter takes written_in (the person's decision; graph-fixes to review). Story test 13/13, its scenarios file holds its five scenarios. Still to do with part 4: practices-model.md's GuidanceSelection member node_filter becomes graph_filter, through ooad-class.rename_member. Part 3 done (7bd2c6059).",
+          "state": "done",
+          "title": "Stages filter the Knowledge Graph"
+        },
+        {
+          "text": "Parts 4, 5 and 6: files shown (Python done in 7bd2c6059, the panel's buttons left), rules, cross-file and fix sending in the panel only; part 6, the Knowledge Graph's own lists go, is done (9dafa2f75, 1fb6d62ca)",
+          "state": "in_progress",
+          "title": "The choices move to the panel"
+        },
+        {
+          "text": "Parts 8 and 9: each page keeps its own session, and the Node Editor is a pane reached from every pane. Part 7, the sync bar goes, is done (e298cfbfc)",
+          "state": "pending",
+          "title": "Each page its own session, Node Editor its own pane"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15: \"callouts still not working for content viewer when coming from KG\". This is part 1, reported for the third time. Done when each kind of node (epic, sub-epic, story, scenario) chosen in the Knowledge Graph shows in the Content Viewer every callout the whole file shows on the same lines.",
+          "state": "pending",
+          "title": "Callouts still missing in the Content Viewer when coming from the Knowledge Graph"
+        },
+        {
+          "text": "One retest in the browser of all nine parts on the sample's page",
+          "state": "pending",
+          "title": "One retest of all nine parts"
+        },
+        {
+          "text": "[human review] With every fix in and retested: does the guidance page now work the way you want?",
+          "state": "pending",
+          "title": "Your review"
+        },
+        {
+          "text": "[interruption] [interruption] The person, 2026-12-15, a fourth time: \"Every FIx... missing the callouts need to work when opening content viewer from KG\". This step comes before parts 4, 5, 8 and 9, and makes the earlier callout step (\"Callouts still missing in the Content Viewer when coming from the Knowledge Graph\") its own. Done when an epic, a sub-epic, a story and a scenario chosen in the Knowledge Graph each open in the Content Viewer showing, rendered and as source, every callout the whole file shows on the same lines, each opening in place and closing. Prove it with a failing app test first, then check it on the sample's page in the browser before going on, because the unit tests passed the last three times and the person still saw it broken.",
+          "state": "pending",
+          "title": "Do next: callouts show in the Content Viewer when a node is opened from the KG"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, over a picture of the KG app's collapsed \"\u25b6 Filters\" toggle: \"you can kill this we dont need connectors any more filtering by practice and fidelity does that for us\". This replaces part 6's \"The Connector list stays, behind one Filters button the browser remembers\". The Filters toggle, the Connector list and what the browser remembers for them go from the KG app, with their views, styles, tests and any Python made only for them, and no old name is left. The KG app then has no filter of its own: the panel's practices and stages decide what it shows. Correct the scenarios that keep them (\"The node filter starts collapsed behind one Filters toggle\", \"Pressing Filters opens the node filter, and the browser remembers it\", \"Choosing a connector keeps the nodes on that edge\", \"None clears a filter list\" in show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md, removed with scenario.remove and from the story test), plus the mockup and the panel model. Do it as part of part 6.",
+          "state": "pending",
+          "title": "Remove the KG app's Filters toggle and Connector list"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, on hearing that commit e298cfbfc (part 7) removed the Synchronize windows and Driven by bar: \"YES! that is how the content pane synchs with either KG or File Browser; you have to set parent and synch on!\" This undoes part 7's removal, which the earlier lead wrote without the person's words. Bring back the Synchronize windows bar with its Driven by parent choice, its window hub, the sync folder, window-following.ts and harness/windows with its tools and specs, as e298cfbfc took them out (git show e298cfbfc). The Content Viewer chooses its parent, the KG app or the File Explorer; with Synchronize on, a node or file chosen in that parent opens in it, and with it off the Content Viewer stays as it is. Keep what part 7 got right that the person did not reject: no pane's folder imports from another's, and coming back to the window keeps the filter. Restore any story, scenario, mockup and model text e298cfbfc changed about the bar. Test that Synchronize on with the KG as parent opens a chosen node, with the File Explorer as parent opens a chosen file, and that off leaves the Content Viewer alone; then show it working in the browser. Do this straight after the callouts, before part 2's leftovers, since the Content Viewer can't follow anything without it.",
+          "state": "pending",
+          "title": "Put the Synchronize windows bar back: the Content Viewer follows its chosen parent"
+        }
+      ],
+      "is_done": false,
+      "robot": "Panel",
+      "title": "Every fix you asked for in the guidance page and its Knowledge Graph",
+      "is_open": true
+    },
+    {
+      "id": "0ef25ef78b5f",
+      "text": "Stories: Toggle Rules And Violations, Count Violations, Open Violations Window. Rule and RulesCollection in harness/guidance/rule.py gain is_on, turn_on and violation_count, and RulesCollectionView in harness/guidance/app shows them in the panel. The KG app's own rules list comes out in the same change; the older Filters scenario in show-only-chosen-stages-and-fidelities-in-every-open-ui still lists rules and a Violations switch there, so correct it.\n\nThe File Explorer's Rules and Cross-file switches go too (the person, 2026-12-15, over a picture of Rules, Cross-file and Send fixes directly: \"also getting replaced by whatever the panel does\"; this replaces the earlier decision that Cross-file stays in the File Explorer). The panel's one choice of rules decides what every pane shows, the Content Viewer's broken rules included. Cross-file reads the whole working copy first and takes far longer, so in the panel it stays a part of the rules the person turns on, and opening a file never waits for it. ReadsTogglesView, toggleRules, toggleCrossFile and the page state they keep go, with no old name left; correct the panel model, the scenarios and the story map where they keep Cross-file in the File Explorer.\n\nCount Violations: the scenarios count from the session's live graph, with no validate run, on the chat bar's fidelity dots and the board's tiles as well as in the panel, and a file read again updates them. Today FidelityProgress.violation_count in space/kanban/ticket.py reads the last validation report, so it cannot be reused as it is: one Python count from the live graph feeds the panel, the dots and the tiles. Clicking the count opens the violations in the violations panel (the person, 2026-12-14): RulesCollectionView.openViolations calls RightPanel.openReport with the practice and fidelity, and the panel opens at the right, the whole height under the guidance panel, as the scenario Open the violations report in the right panel says. It is drawn inside the master app, not framed. Build only the violations report in it: the error list and the queued cards are other stories. The canvas draws it in harness/.context/ux/guidance-page/RightPanelView.dc.html and GuidancePage.dc.html. Start from the report views that exist, the File Explorer's ViolationsPanelView and the board's report panel. The written scenarios of Toggle Rules And Violations cover only callouts, and those of Open Violations Window only the Validate menu, so add the missing ones: turning the rules or one rule off and on, turning Cross-file on, and the count opening the panel.\n\nDone when the three stories' scenarios pass, clicking a count opens that practice and fidelity's violations in the violations panel, and neither the KG app nor the File Explorer has a rules control of its own.",
+      "steps": [
+        {
+          "text": "Follow the cdd_architecture and performance overlays. Add the scenario of the count opening the violations panel, then write the three stories' tests",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "markdown",
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build the rules' on and off state, their counts and RulesCollectionView, and remove the KG app's rules list",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build the violations panel at the right, under the guidance panel, opened by the count on its practice and fidelity",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Walk the scenarios in the running KG app, then commit",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Visual review: the master app open in the browser pane, with the walk report's screen for each scenario step. Are the rules and counts right, and does clicking a count open its violations in the violations panel?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Panel",
+      "title": "The panel turns rules on and off, counts violations and opens them"
+    },
+    {
+      "id": "4a77ae0b0333",
+      "text": "Stories: Toggle Formats, Keep Chosen Formats Across Actions, Show Only Chosen Formats In Every Open UI. FormatGroup.choose exists in space/session/practices/guidance_selection.py, and its view, FormatGroupView, is already shared. Scenarios: filter-all-uis-by-format/filter_all_uis_by_format_story.test.md and filter-all-uis-by-format/toggle-formats/toggle_formats_story.test.md. Toggle Formats: two presses at the same moment are both kept, a format no chip stands for is refused, and a chip holding a fidelity's only format still switches. The story map adds that only the File Explorer takes several formats at once and every other UI takes one; the panel model's FormatGroupView says the same, for when the File Explorer is the parent. Keep Chosen Formats is mostly built (session.json and commands_on) and needs its story tests. Show Only Chosen Formats names the File Explorer, the Knowledge Graph app and the chat bar: a format turned off in the panel or on the chat bar takes its files and nodes out of both panels within a second. The KG app ignores formats today; the File Explorer, a panel of the master app by now, follows them. Done when the three stories' scenarios pass.",
+      "steps": [
+        {
+          "text": "Write the stories' tests first: Toggle Formats, Keep Chosen Formats Across Actions, Show Only Chosen Formats In Every Open UI, and Choose one format at a time while another pane is the parent; note which pass on built code",
+          "state": "in_progress"
+        },
+        {
+          "text": "Keep the parent pane in harness/panes/panes.py (pane.make_parent), and have the panel choose one format at a time while a pane other than the File Explorer is the parent",
+          "state": "pending"
+        },
+        {
+          "text": "Have the Knowledge Graph pane follow the formats chosen in the panel",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs and app tests, commit, and report",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Open the master app and turn the diagram format off in the panel. Do the format choices look and work the way you expect? The robot Browser walks the scenarios in a browser behind this.",
+          "state": "pending",
+          "title": "Do the format choices in the panel look and work the way you expect?"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, with Discovery alone chosen: \"I don't see filtering happening; why are tests showing up in Discovery\" and, over the File Explorer's folders, \"tests show up with no stories\". Do this before the formats. 1) The File Explorer opens on All files, which ignores every choice by the person's own definition of 2026-12-05 (.context/story-map.md 2340): open it on All session files, which does follow the choices. All files stays as a button and keeps its meaning. 2) The KG app's tree ignores stages and fidelities: under Discovery it must show no scenarios, only the node types the chosen stages and fidelities write. Done when, on the sample with Discovery alone, no test file and no scenario shows in either pane as the page opens, turning Stories off takes its files and nodes out, and unit and app tests hold both.",
+          "state": "pending",
+          "title": "The panes follow the chosen stages and fidelities"
+        }
+      ],
+      "is_done": false,
+      "robot": "Panel",
+      "title": "Formats chosen in the panel are kept across actions and followed by the KG app"
+    },
+    {
+      "id": "6651c328f1d6",
+      "text": "Story: Choose Chat For Messages, with the Send fixes directly switch beside it. One chat, chosen in the guidance panel, takes the messages of every UI. FixSending in space/session/fix_sending.py holds only whether fixes are sent directly; the chosen chat is page state in the board today. Add chat and choose_chat to FixSending, kept beside the board's file, and FixSendingView in space/session/app, shown in the guidance panel; start its picker from the board's space/kanban/app/src/kanban/chat/chat-picker-view.tsx.\n\nFixSendingView also shows the Send fixes directly switch, and the File Explorer loses its own (the person, 2026-12-15, over a picture of Rules, Cross-file and Send fixes directly in the File Explorer: \"also getting replaced by whatever the panel does\"; this replaces \"the Send directly switch is another story\"). It stays the repository's one setting: off, a fix or a comment goes into the chosen chat's prompt for the person to edit; on, it is sent. SendsDirectlyView in space/guidance_panel/app/file-explorer/files-head-view.tsx goes, with no old name left, and the story map's line on that switch (.context/story-map.md 1590) and its scenarios say it sits in the panel. The CDD Kanban's header keeps showing the same setting until the Kanban is a pane.\n\nThe six scenarios: a comment sent from the Content Viewer goes to the chosen chat and not the other; the chat that opened the page is chosen until the person chooses another; the CDD Kanban's own picker shows the choice within a second; a chat running a turn is marked (busy); with no chat connected the panel says so; and a chosen chat that stopped checking in is chosen again when it reconnects. Add one for the switch: turned in the panel, it decides for every pane, and shows the same after a reload. So the board and the Content Viewer read the chosen chat from FixSending too, and keep no choice of their own. Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md. Extend send-work-to-chat.story.shared.py and its domain spec there.\n\nDone when the scenarios pass, the KG app's Fix button sends to the chosen chat, and the switch is only in the panel and the Kanban's header.",
+      "steps": [
+        {
+          "text": "Follow the cdd_architecture and performance overlays. Write the story's tests and see them fail for the right reason",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build the chosen chat on FixSending and FixSendingView in the panel",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Walk the scenarios in the running KG app, then commit",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Visual review: the master app open in the browser pane, with the walk report's screen for each scenario step. Does choosing a chat in the panel look right and send your fixes to the right one?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Panel",
+      "title": "The chat that messages go to is chosen once, in the panel"
+    },
+    {
+      "id": "7b577c6c43cc",
+      "text": "Story: Edit Node In Practice Explorer. Commit 5f012fdf0 already built editing for Stories nodes: NodeGraphViews, NodeGraphView with rename, remove, Add Child To and drag, and NodeEditorView. Since then main gave every node one move operation and one edit operation on its base (74750c824, 118c6fc12), so check the code uses them. The six scenarios: a rename shows in the KG app within one second, then in the Story Editor and every format; a drag before a sibling moves the node; a drop on another parent moves it under that parent; a removal takes every node under it; an edit to a file changed by hand is told to the chat as a hand edit and does not overwrite the file; and a write that fails in one format is told to the chat. Finish what they still lack, and write the story's tests. Only this story: the per-practice edit stories in the same file are not in this slice. Scenarios: story_tests/interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows. Done when the six scenarios are walked for real and pass.",
+      "steps": [
+        {
+          "text": "Follow the cdd_architecture and performance overlays. Walk the story's scenarios in the running KG app and list what is missing",
+          "state": "pending"
+        },
+        {
+          "text": "Write the story's tests",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build what is missing, using the base node's move and edit operations, then commit",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Visual review: the master app open in the browser pane, with the walk report's screen for each scenario step. Can you rename, move and remove a node in the KG app the way you expect?",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] From the graph-fixes chat, 2026-12-15: renaming a story, epic or sub-epic changes the story map but leaves its scenarios file in the folder of the old name, so at the next read the tree no longer shows those scenarios and refuses edits to them with \"no Scenario\". No text is lost. graph-fixes is building the fix: have it merged before this card's rename scenario is walked. Then walk the rename on a story, a sub-epic and a top epic that have scenarios, refresh after each, and check the scenarios still show and can be edited. Two more to check here: 1) after an unnamed example is removed, the others keep their old numbers until the tree is read again, so read it again after the removal and never work out an example's name by counting lines; 2) the first edit after graph.load_practice_roots could drop the other files' scenarios from the open tree on the server live on 2026-12-15, so check it does not on the version this card runs on. Do every node edit on a small markdown-only test project, never on this repository's own story map.",
+          "state": "pending",
+          "title": "Renaming a story must keep its scenarios in the tree"
+        },
+        {
+          "text": "[interruption] From the graph-fixes chat, 2026-12-15: the rename fix is on main at 9e3202160, where the folder with a story's, epic's or sub-epic's scenarios and tests moves in the same edit. A judge is testing it and the running server does not have it yet. A rename can now be refused when a file in that folder was changed outside the session or waits to be written; the refusal names the file. Show the refusal's own words to the person in the KG app, keep the old name in the tree, and walk that case too, on the small test project.",
+          "state": "pending",
+          "title": "A refused rename shows the person why, naming the file"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, with a screen of \"Edit View Book\" in the KG app's node editor: \"same a bit ugly actor just needs a label you an click on and editin place , eg you type, then enter or tab , escape or click somewhere else to cncel; no obv text box requred; gery back with thite test terrible use the design  guildeione plz\". So: each value a person can change, such as the actor, kind and description, shows as plain text beside its label. Clicking it lets the person type in place, with no visible text box. Enter or Tab saves; Escape or a click elsewhere cancels and puts the old value back. No grey fields or grey buttons with white text: use the abd.works design, cdd_guidance/practices/ux/specifications/abd-works (abd-works-brand.css for the colours in both themes, form.html for fields), as the rest of the page does. The lead's additions: take out the controls that only repeat an operation's arguments (Field and Text with Edit field, Other with Move before, Language with Make story test) and the internal details (node id, the source as JSON, type label, read path), because adding, moving and removing sit on the tree (story map, Edit A Node's Allowed Properties); keep the type and a plain link to the file. An empty value shows a faint prompt such as Add an actor. A save that is refused keeps what was typed and shows the reason beside it. Needs an operation that answers a node's current values, such as the actor and description, which the page cannot read today: the lead has asked graph-fixes. The code starts at space/guidance_panel/app/knowledge-graph/graph/node-editor-view.tsx and cdd_guidance/practices/stories/client/stories-node-views.tsx; the fields themselves are drawn by generated views, so change the generator and never the generated files. Correct the canvas screen knowledge-graph-node-editor, the sketch's NodeEditorView and the scenarios with it.",
+          "state": "pending",
+          "title": "A node's values are labels you click to edit in place, in the abd.works design"
+        },
+        {
+          "text": "[interruption] From the graph-fixes chat, 2026-12-15: its card 8f6e2ceaf242 adds one operation that answers, for one node of any practice, Stories first: each property a person can change, its current value, whether that value was read yet, the allowed choices where they are fixed, and the tool that writes it. Save each label through the tool it names, because not every property goes through edit_field: a story's actor and kind have story.change_actor and story.change_kind, and its description has story.edit_description. graph-fixes sends the name and shape before it is built, and the lead passes them on, so the labels can be started against it.",
+          "state": "pending",
+          "title": "The operation that reads a node's current values is being built"
+        },
+        {
+          "text": "[interruption] Moved by the lead from card 640fa174abff on 2026-12-15. The field this waited for is on main in 22e9cdffa (graph-fixes, not yet judged): has_unread_links, beside is_unread on ExplorerEntry, in the answers of graph.explorer_branch and graph.explorer_trees. It is true while a file the graph has not read yet could hold the other end of one of the node's links; false on a graph read whole, and always for stories, scenarios and steps. For now it goes by practice, so nearly every class says true until all code, specs and story files are read. Merge main into graph-ui first, then say it quietly beside a class's links, such as \"other links may exist in files not opened yet\", never as a warning. Two faults graph-fixes is fixing, to check are fixed before walking the scenarios: after a change in another file or an edit through a node tool, a rule can still show its old result on the page; and renaming a top-level epic leaves the old one in the open graph a second time until a restart, so rename none until then.",
+          "state": "pending",
+          "title": "The KG app says when a class's links are not complete yet"
+        },
+        {
+          "text": "[interruption] Found by Panel and the lead on card 640fa174abff, 2026-12-15. 1) A story added with the + has no actor, so the map gets \"(S) --> Gift Books\": let the person give the actor too, or add it in a form the story map's rules accept. 2) Removing a story with the \u2715 also took a blank line out of the sample's story map: make it happen again, and if it does, send the lead what reproduces it for graph-fixes, which owns that code. 3) The node editor's Remove button deleted a node and all under it without asking; the lead took it out in 3b9261e2d. Keep it out: the \u2715 on the tree entry asks first.",
+          "state": "pending",
+          "title": "Faults found while trying the + and the \u2715 on the sample project"
+        },
+        {
+          "text": "[interruption] From the chat graph-fixes, 2026-12-15 (not the person): before this card starts, the lead merges main (63ec67122 or later) into graph-ui; then read .sessions/graph-ui/node-editing-notes-from-graph-fixes.md and build the editor on graph.editable_facts, keeping its rules for now.",
+          "state": "pending",
+          "title": "Build the node editor on graph-fixes' new call for a node's values"
+        }
+      ],
+      "is_done": false,
+      "robot": "Panel",
+      "title": "A node is renamed, moved and removed right in the KG app, proven by its story tests"
+    },
+    {
+      "id": "936101e89270",
+      "text": "The lead's last card, after every other card is reviewed. Merge main into graph-ui again, reinstall so the generated clients and tools match the source, then run the whole unit tier once. Ask the person before any heavy or e2e spec, naming the specs the cards' reports listed and about how long they take, and run only those, only on their yes (the person's rule of 2026-12-14, main 2933d5dda). On a no, list them as still to run. Fix what a run finds and run again only what broke. Do not merge to main until the person says so. Done when the runs the person agreed to pass and the person has decided on the merge.",
+      "steps": [
+        {
+          "text": "Merge main into graph-ui and reinstall",
+          "state": "pending"
+        },
+        {
+          "text": "Run the whole unit tier once and fix what it finds",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] May the heavy and e2e specs the cards listed run now?",
+          "state": "pending"
+        },
+        {
+          "text": "On a yes, run those specs and fix what they find; on a no, list them as still to run",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Visual review: the finished master app open in the browser pane on the final merged code, with a screen of each panel. Does it all look right, and should graph-ui be merged to main now?",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] From the chat graph-fixes, 2026-12-15, not from the person. 317c3bcd5 lost two arrows in space/session/.context/session-model.drawio: Sessions to SessionsRead, and HookLog to LogTimestamp. In this order: 1) wait until graph-fixes says the CDD server is back after its install; 2) merge origin/main into graph-ui, with 193115d1a and 0d7502a3f, and check that the server our calls reach runs 0d7502a3f; 3) check that nobody changed the drawing after 317c3bcd5, take it as it stood in 317c3bcd5^, and render the class model drawing again from today's session-model.md; 4) check that both arrows and OpenedPaths with its arrow are there, then tell Panel and Speed that class edits that add an arrow are allowed again.",
+          "state": "pending",
+          "title": "Bring back two lost arrows in the session class drawing"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "title": "The finished graph-ui work passes its full run and is ready to merge to main"
+    },
+    {
+      "id": "0bcd3fe6578c",
+      "text": "The File Explorer takes 11 to 19 s to show its first list on this repository (C:\\dev\\abd-cdd-graph-ui, session graph-ui), and its other two scopes about 27 s or more. Find the root cause of each slow call and fix it there; a longer wait, a retry or a progress sign is not the fix. Measured by Panel on 2026-12-15: session.all_files {} 5 to 14 s; ticket.files_under_workpath {linked: stories-story-map, ddd-bounded-context, ux-ia, clean-engineering-modules, bdd-behavior} 14 to 46 s; ticket.fidelity_files {fidelities and linked: the same five} 6.5 to 13 s; board.show {} 2 to 5 s; session.file {path: harness/files_app/files_app.py, folds: true} 3.2 s. Known so far: SessionFiles.under_root (space/session/files/session_files.py 159-173) resolves the real path of every one of 8,093 files on disk, about 2.4 of 2.9 s in a profile, only to see whether the branch changed it. The ticket calls are in space/kanban/ticket_choices.py 41-53. Code area: space/session/files, space/kanban (Python only) and their specs. harness/graph and the practices' code belong to the chat graph-fixes: when a cause lies there, report it to the lead with the profile and the exact call, and do not change it. Done when each call answers in 1 s or less on this repository, first call and second, with the same answer as before, each fix kept by a fast unit test, and a table of the times before and after in the report.",
+      "steps": [
+        {
+          "text": "Time and profile each slow call before any change, in a process of its own",
+          "state": "done"
+        },
+        {
+          "text": "Make the two ticket file lists answer in 1 s or less: reached once the repository has been read. With graph-ui's code inside one answer, as the server gives it: Session files 0.7 to 1.3 s, the fidelity lists 0.17 s. Left alone, per the brief: the first Session files list after a server start takes about 33 s, the graph's first read of the session's areas (graph-fixes' code). On the live server, which runs main without 1526584f7, Session files still takes 11 to 14 s and All files 2 to 3 s each time, until graph-ui is merged",
+          "state": "done"
+        },
+        {
+          "text": "Make the board and one opened file answer in 1 s or less: reached. Board 0.2 to 0.7 s; a code file opened after the first one 0.07 to 0.55 s, and on the live server that has been up, a code file never opened before takes 1.9 s, then 0.2 s. Left alone, per the brief: the first code file opened after a start takes 23 s, because a refresh of that one file (SessionFile._graph_holds_this_file, graph.refresh) reads the whole working copy ahead (graph_reads._built_reading_ahead), and in that read the TDD overlay walks every test file's calls (tdd/graph_overlay.py _called_by_test_files, code_file.reach_of) for 44 of 54 s profiled. That code is graph-fixes', reported to the lead",
+          "state": "done"
+        },
+        {
+          "text": "Time every call again, check the answers are the same, and report: done. Each call answered the same both times. All files and Session files list the same 8,089 paths as the live server. The only differences are Panel's: is_session_work was renamed is_in_changes, and 139 spec files are now bdd-development alone",
+          "state": "done"
+        },
+        {
+          "text": "Time every call again, check the answers are the same, and report",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "The File Explorer lists this repository's files in about a second",
+      "is_open": true
+    },
+    {
+      "id": "b4780a4ab21d",
+      "text": "Browser check of part 2 of card 49667684de69 (0bc7d972e, 25277a27f): every way into a session's files opens the guidance page. On your own copy of the sample, check: 1) the page's address with &session=main&panes=file-explorer,content-viewer&file=<a file's path> opens session main with both panes on and the file in the Content Viewer, and session and panes leave the address, so a reload keeps what was changed since; 2) &session=gone shows the checkout's own session and the panel says what failed; 3) choosing another session after opening by a link closes the link's file and takes it out of the address; 4) in a .drawio file open in the Content Viewer, a link to a story file opens the guidance page on that file, and saving the diagram leaves its links in the file unchanged. Not here: the chat bar's and the board's files buttons, which need the plugin reloaded and the board rebuilt first. Done when each has worked or failed, with a screenshot, and each failure has the steps that make it happen again.",
+      "is_done": true,
+      "robot": "Browser",
+      "title": "Browser check: opening a session's files by a link"
+    },
+    {
+      "id": "d48cb4796eae",
+      "text": "The old Files app went in 0bc7d972e, and some of what served it is still there. 1) The board's six view files pass fidelities and a folder to a files link that no longer reads them (space/kanban/app): take those out, with their callers and tests. 2) session.workpath_files and session.folder_files in space/session have no caller left in the page: check every other caller, and remove them with their specs when there is none. 3) The old name files_app is still in space/kanban/app/packages/session-board/main.tsx, in the shared files of comment-on-any-window, send-work-to-chat, show-only-chosen-stages-and-fidelities, fold-and-mark-code-in-source-view and read-files-in-source-view, and in view_fidelity_files_story.test.py: correct each. 4) open_files_in_files_app_story.test.md still describes the old link, which named fidelities; .context/story-map.md 2281 and 2325 and guidance-panel-model.md 113 name the old folder. Read each file again just before editing it, since Choices and Panel also edit the story map and the panel model. Done when no source, test or document names harness/files_app or a link that narrows to a fidelity or folder, and the touched unit tests and the board's type check pass.",
+      "steps": [
+        {
+          "text": "Take the fidelities and folder out of the files link the board's six view files pass (space/kanban/app), with their callers and tests; the board's type check passes",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Remove session.workpath_files and session.folder_files with their specs once no caller is left",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Correct the old name files_app in session-board/main.tsx, the shared files of comment-on-any-window, send-work-to-chat, show-only-chosen-stages-and-fidelities, fold-and-mark-code-in-source-view and read-files-in-source-view, and view_fidelity_files_story.test.py",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python",
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Correct open_files_in_files_app_story.test.md (the old link named fidelities), .context/story-map.md where it names harness/files_app, and guidance-panel-model.md 113, through node tools where they hold story content",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-scenarios",
+              "stories-story-map",
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs and the board's type check, commit, report",
+          "state": "pending"
+        }
+      ],
+      "robot": "Speed",
+      "title": "Remove what the old Files app left behind",
+      "is_open": true
+    }
+  ],
+  "themes": {
+    "Choices": "The choices made in the guidance panel: fidelities and formats, kept in the session",
+    "Browser": "Checking each finished story in a real browser, behind the robots that build",
+    "lead": "Keeping graph-ui on main's latest, checking Panel's work in the running app, and bringing each story to the person to test",
+    "Panel": "The master app: the guidance panel across the top, with the KG app, File Explorer and Content Viewer as its panels",
+    "Speed": "The slow calls behind the File Explorer's lists"
+  },
+  "kinds": {
+    "Speed": "strategic",
+    "Browser": "tactical"
+  }
+}

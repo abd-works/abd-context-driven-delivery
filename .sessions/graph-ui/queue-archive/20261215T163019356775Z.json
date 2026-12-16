@@ -1,0 +1,90 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:30:19.356775+00:00",
+  "prompts": [
+    {
+      "id": "df6ad6697cbc",
+      "text": "Story: Show Only Chosen Stages And Fidelities In Every Open UI, and the KG app's own filters go, since the guidance panel does their work. The person, 2026-12-15, over a picture of the KG app's Practice list and Pattern Overlay: \"these don't make sense, they are part of the panel now! Same with the node filter; filter by stage in the panel instead; rules filter also move up to panel\".\n\n1. The KG app loses its Practice list, its Pattern Overlay chooser and its Node (type) list, with every caller updated and no old name left. Its trees follow the panel: the practices that are on, and the node types that the chosen stages and fidelities write. This replaces what the scenarios and this card said before, that the node type filter stays behind a Filters toggle: correct those scenarios (in show-only-chosen-stages-and-fidelities-in-every-open-ui and show_every_ui_as_a_pane_story.test.md 182), the panel model (guidance-panel-model.md 114) and the story map.\n2. The pattern overlay is chosen in the guidance panel, for every UI, Add folder included. Use the session's overlay choice that exists (ticket.overlay_choices, ticket.choose_overlays), and keep one place that holds it; when the graph needs a Python change, ask the lead, since graph-fixes owns harness/graph.\n3. The Rule list and the Violations switch leave the KG app on card 0ef25ef78b5f, which puts them in the panel: leave them working until then.\n4. The Connector list was not named by the person: it stays, closed behind one Filters toggle the browser remembers.\n\nThe scenarios name five UIs that follow the choice within a second: the Knowledge Graph app, the File Explorer, the Content Viewer, the CDD Kanban and the Story Explorer, each with what it shows and hides. The first three are panels of the master app and must pass. For the CDD Kanban and the Story Explorer, which are not in the master app yet, read how each follows the session's selection and write down whether it does; fix it only when the fix is in how it reads the selection, and otherwise list it for the person. The graph's filter is in harness/graph/graph.py.\n\nDone when the KG app has no practice, overlay or node type filter, the overlay is chosen in the panel, the three panels' scenarios pass in unit and app tests, and the other two UIs each have a stated result.",
+      "steps": [
+        {
+          "text": "Correct the scenarios, the panel model and the story map: the KG app has no practice, overlay or node type filter, and its trees follow the panel",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The KG app's trees follow the practices, stages and fidelities chosen in the panel, and its practice and node type lists are gone",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The pattern overlay is chosen in the panel for every UI, and the KG app's own chooser is gone",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The File Explorer and the Content Viewer pass their scenarios, and the CDD Kanban and the Story Explorer each have a stated result",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Choose practices, stages, fidelities and an overlay in the panel: do all three panes follow, with no filter lists left in the KG app but Connector and Rule?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Panel",
+      "title": "The panel filters every UI by stage and fidelity, and the KG app's own practice, overlay and node filters go"
+    }
+  ]
+}

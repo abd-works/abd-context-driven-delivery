@@ -1,0 +1,18 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:46:55.380624+00:00",
+  "prompts": [
+    {
+      "id": "185c729ad062",
+      "text": "[sent back] The person sent back step 3 of card [5b465d677b04]: \"no i dnot seein kg\". It asked: Stories: Open Linked Sections In Place, and Follow Links And Callouts In A File. Reload the page, open .context/story-map.md in the Content Viewer and choose Source. The Add Book To Cart line ends with the label \u25b8 Add Book To Cart; press the label or the mark beside the line, and its scenarios open under the line; press the mark again, and they close and the label comes back. A callout into a file whose stage or practice is off in the panel does not show, as the scenario Show the callouts the file view's filters select says. Do the callouts work now?",
+      "robot": "Panel",
+      "title": "Act on \"no i dnot seein kg\": [human review] Do the callouts work now?",
+      "refers_to": {
+        "item": "5b465d677b04",
+        "step": 3,
+        "question": "Stories: Open Linked Sections In Place, and Follow Links And Callouts In A File. Reload the page, open .context/story-map.md in the Content Viewer and choose Source. The Add Book To Cart line ends with the label \u25b8 Add Book To Cart; press the label or the mark beside the line, and its scenarios open under the line; press the mark again, and they close and the label comes back. A callout into a file whose stage or practice is off in the panel does not show, as the scenario Show the callouts the file view's filters select says. Do the callouts work now?",
+        "answer": "no i dnot seein kg"
+      }
+    }
+  ]
+}

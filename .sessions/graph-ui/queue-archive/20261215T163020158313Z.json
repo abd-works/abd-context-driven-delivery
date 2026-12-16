@@ -1,0 +1,78 @@
+{
+  "chat": "cec8185a-a654-4db2-b13e-ba1fe4108b66",
+  "taken_off": "2026-12-15T16:30:20.158313+00:00",
+  "prompts": [
+    {
+      "id": "c2b5b4a2b5ee",
+      "text": "Story: Refactor KG App To Be Independent And Synchronized, a technical story with no scenarios, so it gets module specs. By now the KG app, the File Explorer and the Content Viewer are panels of the master app, each in its own folder, with the code they share in the shared folder. Independent means no UI's folder imports from another UI's folder. Synchronized means all three follow the Session (version, after, select) in place of the window hub. Remove the sync folder and window-following.ts, the Files app's use of the hub (files-page.ts, files-page-view.tsx, files-server.ts) and its sync bar, then delete harness/windows with its tools and specs: only the KG app and the Files app use it, so nothing else keeps it (the person decided on 2026-12-14 to move the Files app now). Every caller is updated and no old name is left. Done when a choice, a selected node and a session switch made in one panel show in the others within a second, no panel has sync code of its own, and harness/windows is gone.",
+      "steps": [
+        {
+          "text": "Follow the cdd_architecture and performance overlays. Write the failing module specs for the session's version, after and select, then build them",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Move the KG app, the File Explorer and the Content Viewer onto the session and remove their sync code",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "ux"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Delete the window hub, harness/windows, with its tools and specs",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the three panels together, check each follows the others, then commit",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Visual review: the master app open in the browser pane, with a screen of each panel before and after a choice, a selected node and a session switch. Do the KG app, the File Explorer and the Content Viewer stay in step?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Panel",
+      "title": "The KG app runs on its own and stays in step with the other UIs through the session"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "chat": "f4adb379-ce67-4c20-ada9-c097c4f629b2",
+  "taken_off": "2026-12-15T21:16:58.665878+00:00",
+  "prompts": [
+    {
+      "id": "d48cb4796eae",
+      "text": "The old Files app went in 0bc7d972e, and some of what served it is still there. 1) The board's six view files pass fidelities and a folder to a files link that no longer reads them (space/kanban/app): take those out, with their callers and tests. 2) session.workpath_files and session.folder_files in space/session have no caller left in the page: check every other caller, and remove them with their specs when there is none. 3) The old name files_app is still in space/kanban/app/packages/session-board/main.tsx, in the shared files of comment-on-any-window, send-work-to-chat, show-only-chosen-stages-and-fidelities, fold-and-mark-code-in-source-view and read-files-in-source-view, and in view_fidelity_files_story.test.py: correct each. 4) open_files_in_files_app_story.test.md still describes the old link, which named fidelities; .context/story-map.md 2281 and 2325 and guidance-panel-model.md 113 name the old folder. Read each file again just before editing it, since Choices and Panel also edit the story map and the panel model. Done when no source, test or document names harness/files_app or a link that narrows to a fidelity or folder, and the touched unit tests and the board's type check pass.",
+      "steps": [
+        {
+          "text": "Review done. Stories: Review Fidelity Outputs On Board (Open Session Files From Details: its two Thens still say the Files app lists a folder, and their Python steps are the only callers of session.folder_files/workpath_files; Browse Ticket Folder's stub names folder_files), Open Files In Files App (story map 2288 now, not 2281; Add File Or Folder To Area at 2332 names harness/files_app/app/files/session-areas.ts; 2300 names session.folder_files). Models: session-model.md SessionFileTools lists folder_files and workpath_files; guidance-panel-model.md 113 names harness/files_app/app/files/. Board: editor-app-client.ts already ignores fidelities and folder; callers backlog-item-client, card-upkeep-view, details-view, file-views-view, report-rule-view.",
+          "state": "done"
+        },
+        {
+          "text": "The board's files link takes only a file and a line (82fee9847): FilesPlace is { file?, line? }, FileViewsView lost its progress prop, details-view's three folder and stage links open the session alone; the board's comments and context say the guidance page. tsc clean; editor-app-client.spec and backlog-item specs pass (24).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Removed session.folder_files, session.workpath_files, SessionFiles.in_folder and in_workpath through ooad-class.remove_member (f1e7c5092), with the folder-listing spec (lock-file exclusion stays covered by the All files spec), the tool lists and the module context. Their only other callers were the board story's two Open Session Files From Details steps: their Thens now say the guidance page opens on the session (step.rename), proved by the browser tier alone; Browse Ticket Folder's Thens name the File Explorer. kanban_tools_spec also lists session.graph_filter (the Panel's new tool). session_files_spec, kanban_tools_spec, review-fidelity-outputs domain and server specs pass.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Correct the old name harness/files_app in main.tsx, the five shared step files, view_fidelity_files_story.test.py and the scenarios files that name it. Done in 58843226e: the five shared step files point at space/guidance_panel/app/shared/files/*.spec.ts; 13 scenarios files' Files app notes name the guidance page's File Explorer and Content Viewer; Open Files In Files App's steps renamed with step.rename and two descriptions with scenario.edit_description (main.tsx and view_fidelity_files_story.test.py were done in 82fee9847 and f1e7c5092).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Correct the documents: open_files_in_files_app_story.test.md's link, the story map's Files app notes and guidance-panel-model.md 113; run the touched specs, commit and report. Done: story map epic and two story descriptions by graph.batch, FileExplorerView.dc.html in 58843226e; List Files The Link Names's actor File Explorer in 0341b3f94 (story.change_actor dropped the heading's link: reported); guidance-panel-model.md 113 in 3a919c52d, only that line staged beside the Panel robot's uncommitted changes. kanban_tools_spec and the board story's server spec pass; session_files_spec fails 2 of 89 on the Panel robot's uncommitted FileViewFilter change.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map",
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "Remove what the old Files app left behind"
+    }
+  ]
+}
