@@ -995,6 +995,11 @@ class RootArea(RelationshipGroup):
 
     is_area = True
 
+    def _is_top_of_tree(self, asked: bool) -> bool:
+        """Always, as the practice's root is: the area names no level of a path and has none of its own, so an epic
+        named like it, whose path is its name's, is never taken for it."""
+        return True
+
 
 def _home_rank(parent: Node) -> int:
     """How well parent serves as a node's home in the explorer tree, where the node writes its children: a node first,

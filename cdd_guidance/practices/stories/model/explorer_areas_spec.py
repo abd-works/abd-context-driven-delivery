@@ -5,15 +5,22 @@ identity. The person, 2026-12-16: "increments (thin slices, whatever it is calle
 nodes with stories, and nodes need to show up in those two areas"; the tree listed every epic and every increment side
 by side under the root."""
 
+from pathlib import Path
 from typing import Any
 
-from expects import equal, expect
-from mamba import after, before, description, it
+from expects import equal, expect, not_
+from mamba import after, before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
+from harness.graph.graph import Graph
+from harness.installation.data_class import data_of
 
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import FILES, MAP, SLICE, Shop
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORIES = {"practices": ["stories"]}
+# A map whose epic and sub-epic carry the names of the two areas.
+_NAMED_LIKE_AREAS = "# Story Map\n\n# (E) Story Map\n\n## (E) Increments\n\n### (S) Customer --> Add Book To Cart\n### (S) Customer --> Empty Cart\n"
 
 
 def _labels(entry: dict[str, Any]) -> list[str]:
@@ -71,3 +78,70 @@ with description("the Stories tree of a story map with its thin slice") as self:
         epic = _child(self.story_map, "Sell Books")["node"]
         held = self.shop.graph.node(epic["node_id"])
         expect([epic["path"], held.path, held.parent.type]).to(equal(["sell-books", "sell-books", "Practice"]))
+
+    with context("with only the thin slice's file listed"):
+        with before.all:
+            self.kept = self.shop.call("graph.explorer_trees", filter={**_STORIES, "paths": [SLICE]})[0]
+
+        with it("should keep the Increments and leave out the Story Map, which holds nothing of that file"):
+            expect(_labels(self.kept)).to(equal(["Increments"]))
+
+    with context("with another practice's root"):
+        with before.all:
+            graph = Graph()
+            graph.reads.open(Path(__file__).resolve().parent)
+            part = graph.practices.named("clean_engineering").reading.in_graph
+            graph.edges.link("owns", part.root, part.add_file("Module", "shop", "shop"))
+            part.root.tree.rebuild()
+            self.flat = data_of(graph.explorer_trees({"practices": ["clean_engineering"]}))[0]
+
+        with it("should list its entries straight under it, in no area"):
+            expect([(child["label"], child["node"]["type"]) for child in self.flat["children"]]).to(equal([("shop", "Module")]))
+
+with description("a story opened under an increment, renamed by its path") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.shop = Shop({file: FILES[file] for file in (MAP, SLICE)})
+        self.shop.graph.reads.open_files([self.shop.root / MAP, self.shop.root / SLICE])
+        root = self.shop.call("graph.explorer_trees", filter=_STORIES)[0]
+        story = _child(_opened(self.shop, _child(_child(root, "Increments"), "Walking Skeleton")), "Add Book To Cart")
+        self.shop.call("story.rename", file=MAP, read_path=story["node"]["path"], name="Put Book In Cart")
+        root = self.shop.call("graph.explorer_trees", filter=_STORIES)[0]
+        self.in_increment = _opened(self.shop, _child(_child(root, "Increments"), "Walking Skeleton"))
+        self.in_sub_epic = _opened(self.shop, _child(_opened(self.shop, _child(_child(root, "Story Map"), "Sell Books")), "Fill Cart"))
+
+    with after.all:
+        self.made.remove()
+
+    with it("should show the new name under its sub-epic in the Story Map"):
+        expect(_labels(self.in_sub_epic)).to(equal(["Put Book In Cart", "Change Quantity", "Empty Cart"]))
+
+    with it("should show the new name under its increment, the same node"):
+        expect(_labels(self.in_increment)).to(equal(["Put Book In Cart", "Pay For Cart"]))
+
+with description("a story map whose epic and sub-epic are named like the areas") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.shop = Shop({MAP: _NAMED_LIKE_AREAS})
+        self.shop.graph.reads.open_files([self.shop.root / MAP])
+        self.root = self.shop.call("graph.explorer_trees", filter=_STORIES)[0]
+        self.area = _child(self.root, "Story Map")
+        self.epic = _child(self.area, "Story Map")
+
+    with after.all:
+        self.made.remove()
+
+    with it("should hold the epic in the Story Map area"):
+        expect(_labels(self.area)).to(equal(["Story Map"]))
+
+    with it("should give the area an id and a path the epic does not have"):
+        expect([self.area["node"]["node_id"], self.area["node"]["path"]]).to(not_(equal([self.epic["node"]["node_id"], self.epic["node"]["path"]])))
+
+    with it("should give the area a path no node of the practice can have"):
+        expect(self.area["node"]["path"]).to(equal(""))
+
+    with it("should open the epic by its id to its sub-epic"):
+        expect(_labels(_opened(self.shop, self.epic))).to(equal(["Increments"]))
+
+    with it("should open the area by its id to the epic"):
+        expect(_labels(_opened(self.shop, self.area))).to(equal(["Story Map"]))
