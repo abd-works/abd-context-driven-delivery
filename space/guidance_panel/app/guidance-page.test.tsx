@@ -215,6 +215,18 @@ describe('the guidance page opened on the session graph-fixes', () => {
     expect([wordmark.textContent, wordmark.parentElement?.lastElementChild === wordmark, wordmark.parentElement === panel().firstElementChild]).toEqual(['CDD Interface', true, true]);
   });
 
+  // The person, 2026-12-16, accepting the wordmark with one cheap test added: a wordmark that kept one image would stay
+  // the wrong colour on the other look, unnoticed.
+  it('should draw the white wordmark on the engineering look and the black on the light, swapping when the look changes', async () => {
+    await openPage();
+    await screen.findByTestId('graph');
+    const image = () => within(within(panel()).getByRole('link', { name: 'abd.works CDD Interface' })).getByRole('img');
+    const colourOf = () => (document.documentElement.dataset.theme === 'engineering' ? 'white' : 'black');
+    const before = [image().getAttribute('src')?.includes(colourOf())];
+    await userEvent.click(within(panel()).getByRole('button', { name: /look$/ }));
+    expect([...before, image().getAttribute('src')?.includes(colourOf())]).toEqual([true, true]);
+  });
+
   it('should draw the guidance panel above the panes', async () => {
     await openPage();
     await screen.findByTestId('graph');
