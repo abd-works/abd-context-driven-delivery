@@ -54,7 +54,7 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
       const server = new FakeFixSending()
       server.chosen = BILLING_CHAT.id
       const kanban = kanbanOn(server)
-      await kanban.chat.refresh()
+      await kanban.chat.follow()
       return kanban.store.state
     }
 
@@ -72,9 +72,9 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
       const server = new FakeFixSending()
       const kanban = kanbanOn(server)
       server.chosen = BILLING_CHAT.id
-      await kanban.chat.refresh()
+      await kanban.chat.follow()
       server.chats = [CHECKOUT_CHAT]
-      await kanban.chat.refresh()
+      await kanban.chat.follow()
       expect(kanban.store.state.targetChat).toBeNull()
     })
   })
@@ -83,7 +83,7 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
     async function chosen() {
       const server = new FakeFixSending()
       const kanban = kanbanOn(server)
-      await kanban.chat.refresh()
+      await kanban.chat.follow()
       await kanban.chat.choose(BILLING_CHAT.id)
       return { server, state: kanban.store.state }
     }
@@ -102,7 +102,7 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
       const server = new FakeFixSending()
       server.sendsDirectly = true
       const kanban = kanbanOn(server)
-      await kanban.chat.refresh()
+      await kanban.chat.follow()
       expect(kanban.store.state.sendsDirectly).toBe(true)
     })
   })
@@ -111,7 +111,7 @@ describe('The chat chosen for messages, as the CDD Kanban reads it', () => {
     async function turned() {
       const server = new FakeFixSending()
       const kanban = kanbanOn(server)
-      await kanban.chat.refresh()
+      await kanban.chat.follow()
       await kanban.chat.sendDirectly(true)
       return { server, state: kanban.store.state }
     }
@@ -141,6 +141,40 @@ describe('The CDD Kanban, open beside the guidance panel', () => {
       await vi.advanceTimersByTimeAsync(WITHIN_A_SECOND)
       stop()
       expect(page.store.state.targetChat).toBe('billing-chat')
+    })
+
+    it('should read FixSending about twice a second, not a third time from the two-second poll', async () => {
+      const server = new FakeFixSending()
+      const page = new BoardPage(server.send, '')
+      const stop = page.start()
+      await vi.advanceTimersByTimeAsync(4000)
+      stop()
+      expect(server.askedTo("show").length).toBeLessThanOrEqual(9)
+    })
+  })
+
+  describe('that has been closed', () => {
+    it('should read FixSending no more', async () => {
+      const server = new FakeFixSending()
+      const stop = new BoardPage(server.send, '').start()
+      await vi.advanceTimersByTimeAsync(WITHIN_A_SECOND)
+      stop()
+      const readsAtClose = server.askedTo('show').length
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(server.askedTo('show').length).toBe(readsAtClose)
+    })
+  })
+
+  describe('with its page hidden', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('should not read FixSending', async () => {
+      vi.stubGlobal('document', { visibilityState: 'hidden', addEventListener: () => undefined, removeEventListener: () => undefined })
+      const server = new FakeFixSending()
+      const stop = new BoardPage(server.send, '').start()
+      await vi.advanceTimersByTimeAsync(5000)
+      stop()
+      expect(server.askedTo('show')).toEqual([])
     })
   })
 })

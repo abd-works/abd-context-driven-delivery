@@ -41,13 +41,6 @@ export class ChatClient {
     return chats.find(chat => chat.id === targetChat)
   }
 
-  // The chats checking in, the chat chosen for messages while it is connected, and Send directly, as FixSending keeps
-  // them: a chat that reconnects is chosen again, and a choice or a switch made in the guidance panel shows here.
-  async refresh(): Promise<void> {
-    await this.follow()
-    await this.refreshMessages()
-  }
-
   // Reads FixSending alone, so a chat chosen or a switch turned in another window, such as the guidance panel, shows
   // here within a second without reading the chat's messages each time.
   async follow(): Promise<void> {

@@ -138,6 +138,7 @@ export class BoardPage {
     const stopBoard = this.reader.startPolling()
     const chatTimer = setInterval(() => void this.pollChats(), CHAT_POLL_MILLISECONDS)
     const choiceTimer = setInterval(() => void this.followChoice(), FOLLOW_CHOICE_MILLISECONDS)
+    void this.followChoice()
     void this.pollChats()
     const stopOnShown = whenPageShown(() => void this.pollChats())
     return () => {
@@ -164,7 +165,7 @@ export class BoardPage {
   private async pollChats(): Promise<void> {
     if (this.isPollingChats || !isPageShown()) return
     this.isPollingChats = true
-    await Promise.all([this.chat.refresh(), this.build.check()]).finally(() => {
+    await Promise.all([this.chat.refreshMessages(), this.build.check()]).finally(() => {
       this.isPollingChats = false
     })
   }
