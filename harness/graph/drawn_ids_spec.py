@@ -141,6 +141,21 @@ with description("the ids a render gives a drawing's cells"):
                 rekeyed = DrawnIds(Format("drawio")).rekeyed(paged, {"m--order": "m--purchase"})
                 expect('<diagram id="m--order" name="Order">' in rekeyed).to(equal(True))
 
+            # Card c682c9808a5b: a story card wrapped to carry its link to the story map's heading was drawn whole on
+            # every rename, 0.5 s on this repository's story map, since only its words could be written alone.
+            with context("whose renamed node's cells are written alone"):
+                with it("should give a cell wrapped to carry a link the words and the link the render writes on it, its place as it was"):
+                    linked = _DRAWING.replace('label="Order"', 'label="Order" link="map.md#order"')
+                    rendered = _RENAMED.replace('label="Purchase"', 'label="Purchase" link="map.md#purchase"')
+                    ids = DrawnIds(Format("drawio"))
+                    said = ids.said_on(rendered, ["m--purchase"])
+                    expect(ids.cells_renamed(linked, {"m--order": "m--purchase"}, said)).to(equal(linked.replace('label="Order" link="map.md#order"', 'label="Purchase" link="map.md#purchase"').replace('="m--order"', '="m--purchase"')))
+
+                with it("should give a cell written on its own the words the render writes on it"):
+                    ids = DrawnIds(Format("drawio"))
+                    said = ids.said_on(_DRAWING.replace('value="Line"', 'value="Item"'), ["m--line"])
+                    expect(ids.cells_renamed(_DRAWING, {}, said)).to(equal(_DRAWING.replace('value="Line"', 'value="Item"')))
+
             # Card 37dc7b374712: a rename drawn onto the drawing as it is finds a renamed node's cell by the id the
             # drawing still gives it under the old name.
             with context("that is drawn onto the drawing as it is"):

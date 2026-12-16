@@ -44,6 +44,8 @@ _ACROSS = re.compile(r'(?<![\w-])(x|width)="([^"]*)"')
 _NAMING_ATTRIBUTES = ("id", "parent", "source", "target")
 # The words a draw.io cell says: its value, or the label of the object that wraps it to carry a link.
 _WORDS = re.compile(r'(?<![\w-])(value|label)="([^"]*)"')
+# An attribute of a draw.io cell's tag, with its value.
+_ATTRIBUTE = re.compile(r'(?<![\w-])([\w:.-]+)="([^"]*)"')
 # What comes before an element's words in a `.whiteboard` file, as ``Whiteboard.save`` lays it out.
 _ELEMENT_WORDS = '\n   "text": '
 # The most ids looked for one by one in a draw.io drawing; more are found in one pass over every cell's tag.
@@ -263,6 +265,26 @@ def _shared_start(one: list[str], other: list[str]) -> list[str]:
     return shared
 
 
+def _said_attributes(held: str, rendered: str) -> list[tuple[str, str]]:
+    """The attributes rendered, a render's opening tag of a cell, says that a rename writes on held, the drawing's tag
+    of the same cell: a cell written on its own, its words alone, so the style a person gave it stays; a cell wrapped to
+    carry a link, every attribute but those naming a cell, its words and its link among them."""
+    if held.startswith("<mxCell"):
+        words = _WORDS.search(rendered)
+        return [("value", words.group(2))] if words is not None else []
+    return [(name, value) for name, value in _ATTRIBUTE.findall(rendered) if name not in _NAMING_ATTRIBUTES]
+
+
+def _attribute_set(tag: str, name: str, value: str) -> str:
+    """tag, a draw.io cell's opening tag, with its attribute name saying value, added before the tag ends when it had
+    none."""
+    found = re.search(rf'(?<![\w-]){re.escape(name)}="[^"]*"', tag)
+    if found is not None:
+        return tag[:found.start()] + f'{name}="{value}"' + tag[found.end():]
+    ends = len(tag) - (2 if tag.endswith("/>") else 1)
+    return tag[:ends].rstrip() + f' {name}="{value}"' + tag[ends:]
+
+
 class DrawnIds:
     """*DrawnIds* read, pair, give and take off the ids of drawings in one format: a draw.io drawing's cells, or a
     whiteboard's elements."""
@@ -349,23 +371,27 @@ class DrawnIds:
         board = Whiteboard.from_text(text)
         return board.save() if board.ids_moved(keys) else text
 
-    def words_on(self, text: str, cells: Collection[str]) -> dict[str, str]:
-        """The words text, a render in the format, writes on each of cells, as the format writes them in its file: a
-        draw.io cell's escaped, a whiteboard element's as JSON. A cell that text does not draw has none."""
+    def said_on(self, text: str, cells: Collection[str]) -> dict[str, str]:
+        """What text, a render in the format, says on each of cells, as the format writes it in its file: a draw.io
+        cell's opening tag, whose words, and link when it is wrapped to carry one, a rename writes on the drawing's cell;
+        a whiteboard element's words as JSON. A cell that text does not draw has none."""
         if self._format.name == _DRAWIO:
-            found = {dict(_NAMING.findall(tag)).get("id", ""): _WORDS.search(tag) for tag in _CELL_TAG.findall(text)}
-            return {cell: found[cell].group(2) for cell in cells if found.get(cell) is not None}
+            found = {dict(_NAMING.findall(tag)).get("id", ""): tag for tag in _CELL_TAG.findall(text)}
+            return {cell: found[cell] for cell in cells if cell in found and _WORDS.search(found[cell]) is not None}
         elements = json.loads(text).get("elements", {})
         return {cell: json.dumps(elements[cell]["text"], ensure_ascii=False) for cell in cells if "text" in elements.get(cell, {})}
 
-    def cells_renamed(self, text: str, ids: dict[str, str], words: dict[str, str]) -> str | None:
+    def cells_renamed(self, text: str, ids: dict[str, str], said: dict[str, str]) -> str | None:
         """text, a drawing in the format, with each cell of ids given its new id wherever text names it, and each cell of
-        words, named by its new id, saying those words, every other character as it was; none when it cannot be written
-        so: a cell of words is not in text, or is wrapped to carry a link, or another cell says its new words already,
-        which the merge of a render onto the drawing may tell from a cell a person drew."""
+        said, named by its new id, saying what a render says on it (``said_on``): its words, and the link of a draw.io
+        cell wrapped to carry one, every other character as it was; none when it cannot be written so: a cell of said is
+        not in text, or is wrapped otherwise than the render wraps it, or another cell says its new words already, which
+        the merge of a render onto the drawing may tell from a cell a person drew. A story card carrying its link to the
+        story map's heading was drawn whole on each rename, half a second on this repository's story map (card
+        c682c9808a5b)."""
         write = self._drawio_cell_said if self._format.name == _DRAWIO else self._element_said
         renamed = self._ids_replaced(text, ids)
-        for cell, said in words.items():
+        for cell, said in said.items():
             renamed = write(renamed, cell, said) if renamed is not None else None
         return renamed
 
@@ -390,17 +416,20 @@ class DrawnIds:
             at = text.find(was, at + 1)
         return text
 
-    def _drawio_cell_said(self, text: str, cell: str, words: str) -> str | None:
+    def _drawio_cell_said(self, text: str, cell: str, rendered: str) -> str | None:
         at = text.find(f' id="{cell}"')
         tag = _CELL_TAG.match(text, text.rfind("<", 0, at)) if at >= 0 else None
-        held = _WORDS.search(tag.group(0)) if tag is not None and tag.group(0).startswith("<mxCell") else None
-        if held is None:
+        if tag is None or tag.group(0).split(None, 1)[0] != rendered.split(None, 1)[0]:
             return None
-        if held.group(2) == words:
-            return text
-        if f'="{words}"' in text:
+        held, words = _WORDS.search(tag.group(0)), _WORDS.search(rendered)
+        if held is None or words is None:
             return None
-        return text[:tag.start() + held.start(2)] + words + text[tag.start() + held.end(2):]
+        if held.group(2) != words.group(2) and f'="{words.group(2)}"' in text:
+            return None
+        said = tag.group(0)
+        for name, value in _said_attributes(tag.group(0), rendered):
+            said = _attribute_set(said, name, value)
+        return text[:tag.start()] + said + text[tag.end():]
 
     def _element_said(self, text: str, cell: str, words: str) -> str | None:
         at = text.find(f'\n  "{cell}": {{\n')

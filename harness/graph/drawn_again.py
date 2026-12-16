@@ -364,7 +364,7 @@ class DrawnAgain:
         if renamed is None:
             return False
         ids = DrawnIds(self._format)
-        text = ids.cells_renamed(on_disk, renamed, ids.words_on(str(rendered.content), [cell for cell, key in part.keys.items() if now in key[:-1]]))
+        text = ids.cells_renamed(on_disk, renamed, ids.said_on(str(rendered.content), [cell for cell, key in part.keys.items() if now in key[:-1]]))
         if text is None:
             return False
         text = self._written(text, on_disk, files, renamed)
