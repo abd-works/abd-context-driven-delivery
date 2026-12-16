@@ -142,3 +142,9 @@ class DrawnMark:
         mark on another."""
         kept = unmarked.removeprefix("\ufeff").replace("\r\n", "\n")
         return hashlib.blake2b(kept.encode("utf-8"), digest_size=_HASH_BYTES).hexdigest()
+
+    @property
+    def carries_a_mark(self) -> bool:
+        """Whether the text carries a mark at all, holding or not: a drawing drawn before tools marked their draws carries
+        none, and neither does one draw.io saved, which writes its top elements anew."""
+        return self._place is not None and self._place.said(self._text) is not None

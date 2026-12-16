@@ -13,6 +13,7 @@ from harness.drawio.drawio import DrawioFile
 from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.drawn_ids import DrawnKeys
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps import RenderedBy, RenderStamps
 from harness.graph.spec_support import DrawingFormats, DrawnModel, EditedGraphOfModel, GraphOfModel, HeldApartFormats, KeepingFormats, PartDrawingFormats
@@ -81,6 +82,57 @@ with description("a drawing the graph drew from its model") as self:
         with it("should render it again from the model, keeping no render of it"):
             DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
             expect(self.formats.renders).to(equal(2))
+
+    # Card e2a3eca59432: a drawing drawn before tools marked their draws, brought back by git, read as a person's edit,
+    # and the merge kept its old cards over the model's (apps-model.drawio, 16:11).
+    with context("as a tool drew it before tools marked their draws, brought back by git"):
+        with before.each:
+            self.old = DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked
+            _saved_by_hand(self.drawing, self.old)
+            self.again = DrawnAgain(self.stamps, self.drawing, _DRAWIO)
+
+        with it("should be taken for the tool's draw before an edit, while the model draws it as it is"):
+            expect(self.again.claimed(self.formats, self.graph, [self.file])).to(equal(True))
+
+        with it("should find no hand edit in it once taken"):
+            self.again.claimed(self.formats, self.graph, [self.file])
+            expect(self.stamps.changed_by_hand(self.drawing)).to(equal(False))
+
+        with it("should mark it as a tool's draw of it once taken"):
+            self.again.claimed(self.formats, self.graph, [self.file])
+            expect(DrawnMark(self.drawing.read_text(encoding="utf-8")).is_drawn_by_a_tool).to(equal(True))
+
+        with it("should draw the edit's model over it once taken"):
+            self.again.claimed(self.formats, self.graph, [self.file])
+            self.again.drawn_from_graph(self.formats, GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift"))), [self.file])
+            expect(self.drawing.read_text(encoding="utf-8")).to(contain('value="Gift"'))
+
+        with it("should not be taken while the model draws it otherwise"):
+            graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift")))
+            expect(self.again.claimed(self.formats, graph, [self.file])).to(equal(False))
+
+        with it("should be compared with the model once for the text it holds"):
+            graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift")))
+            self.again.claimed(self.formats, graph, [self.file])
+            renders = self.formats.renders
+            self.again.claimed(self.formats, graph, [self.file])
+            expect(self.formats.renders).to(equal(renders))
+
+    with context("that a person changed by hand, as draw.io saves it with no mark"):
+        with it("should not be taken for the tool's draw"):
+            _saved_by_hand(self.drawing, DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.replace('value="Line"', 'value="Row"'))
+            expect(DrawnAgain(self.stamps, self.drawing, _DRAWIO).claimed(self.formats, self.graph, [self.file])).to(equal(False))
+
+    with context("that a person saved as no drawing can be read from"):
+        with it("should not be taken for the tool's draw, leaving the edit to go on"):
+            _saved_by_hand(self.drawing, "<mxfile><diagram")
+            expect(DrawnAgain(self.stamps, self.drawing, _DRAWIO).claimed(self.formats, self.graph, [self.file])).to(equal(False))
+
+    with context("that a tool drew with its mark, as it is"):
+        with it("should render nothing to tell it is the tool's"):
+            renders = self.formats.renders
+            DrawnAgain(self.stamps, self.drawing, _DRAWIO).claimed(self.formats, self.graph, [self.file])
+            expect(self.formats.renders).to(equal(renders))
 
     with context("that a person changed by hand"):
         with before.each:

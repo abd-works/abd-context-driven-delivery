@@ -20,24 +20,30 @@ those off the drawing, every other line as it was, with no render after it (``ta
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from harness.drawio.drawio import UnreadableDrawio
+from harness.graph.drawing_content import DrawingUnreadable
 from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
 from harness.graph.drawn_mark import DrawnMark
 from harness.graph.file_lines import long_path
 from harness.graph.writes_after_answer import WritesAfterAnswer
-from harness.guidance.kept_document import KeptDocument
+from harness.guidance.kept_document import ExistingFileUnreadable, KeptDocument
 from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, RenderRequest
 from harness.markdown.format import Format, SourceDocument
 from harness.process.whole_path import whole_path
-from harness.whiteboard import Whiteboard
+from harness.whiteboard import UnreadableBoard, Whiteboard
 
 if TYPE_CHECKING:
     from harness.graph.render_stamps import RenderedBy, RenderStamps
+
+_LOGGER = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class DrawnBefore:
@@ -459,6 +465,32 @@ class DrawnAgain:
         one the last whole render read (card 76b4ee2bb43f). text as it is when files is not one document that is there."""
         document = _source_document(files)
         return text if document is None else KeptDocument(self._format, path=self._drawing).with_document(text, document)
+
+    def claimed(self, formats: Any, graph: Any, files: list[Path]) -> bool:
+        """Take the drawing for a tool's draw, stamping and marking it as one, when the stamps take it for a hand edit, it
+        carries no mark, and a draw of the model graph holds of files, the file the drawing is beside, writes it as it
+        is; whether it was taken. Called before an edit the graph has yet to take, while the model is still the one the
+        drawing was drawn from: a drawing drawn before tools marked their draws, brought back by git, was read as a
+        person's edit, and the merge kept its old cards over the model's (card e2a3eca59432). A drawing is rendered for
+        this once for each text it holds (*RenderStamps* ``first_compared``)."""
+        if not self._stamps.changed_by_hand(self._drawing):
+            return False
+        on_disk = self._held_as_it_is
+        if DrawnMark(on_disk).carries_a_mark or not self._stamps.first_compared(self._drawing, on_disk):
+            return False
+        drawn = formats.drawn_for(self._format, graph, files)
+        if drawn is None:
+            return False
+        try:
+            drawn_now = self._documented(self._merged(on_disk, formats.render(self._asked(drawn, on_disk))), files)
+        except (ExistingFileUnreadable, DrawingUnreadable, UnreadableDrawio, UnreadableBoard) as unread:
+            # A drawing no tool could have drawn stays a hand edit, so the draw after the edit is refused and told.
+            _LOGGER.warning("%s was not compared with its model's draw: %s", self._drawing, unread)
+            return False
+        if DrawnMark(drawn_now).unmarked != DrawnMark(on_disk).unmarked:
+            return False
+        self._stamps.stamp(self._drawing, on_disk, self._by)
+        return True
 
 
 def _source_document(files: list[Path]) -> SourceDocument | None:

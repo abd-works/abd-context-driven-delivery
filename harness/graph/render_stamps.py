@@ -332,6 +332,8 @@ class RenderStamps:
         self._file: RenderStampsFile | None = None
         # The checkout whose drawings with no stamp are still to be stamped (``opened_on``); none once they are.
         self._in_git: DrawingsInGit | None = None
+        # The hash of the text each drawing held when it was last compared with the model's draw (``first_compared``).
+        self._compared: dict[Path, str] = {}
 
     def _on_disk(self) -> RenderStampsFile | None:
         folder = self._kept_in()
@@ -691,6 +693,16 @@ class RenderStamps:
                 self._hold(file, None)
                 self._revision += 1
         return gone
+
+    def first_compared(self, drawing: Path, text: str) -> bool:
+        """Whether the drawing holding text is compared with what the model draws for the first time, so a drawing that
+        differs from it is rendered once for each text it holds, not again for every edit (*DrawnAgain* ``claimed``)."""
+        hashed = _hash_of_bytes(text.encode("utf-8"))
+        with self._guard:
+            if self._compared.get(whole_path(drawing)) == hashed:
+                return False
+            self._compared[whole_path(drawing)] = hashed
+        return True
 
 
 def _top_hashes(parts: Sequence[Any]) -> tuple[tuple[str, bytes], ...]:

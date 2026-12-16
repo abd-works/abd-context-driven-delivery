@@ -857,6 +857,7 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 + let_go_of_deleted(): list[Path]
 + holds_changes_by_hand(file: Path): bool
 	// changed by hand since the last write, or before and still beside what it wrote
++ first_compared(drawing: Path, text: str): bool
 ---<<keeps>>--> RenderStamp
 
 ## DrawingsInGit
@@ -871,12 +872,13 @@ The drawings and boards of the checkout that holds a folder, as git knows them, 
 
 ## DrawnMark
 
-The mark a tool's draw of a draw.io drawing carries in the file itself, cddDrawn on its top element: a hash of the rest of its text, each line end counted as git keeps it, so a draw committed on one checkout keeps its mark when git takes it out on another with Windows line ends (card 791212d98a69). RenderStamps marks every draw it writes or stamps, and takes a stamped drawing that changed since for a tool's draw only when its mark still holds. A person's edit, made in draw.io or by hand, changes the text the mark was taken of; a drawing drawn before tools marked their draws, or a board, carries none.
+The mark a tool's draw of a draw.io drawing, a board or a page carries in the file itself, cddDrawn on a drawing's top element: a hash of the rest of its text, each line end counted as git keeps it, so a draw committed on one checkout keeps its mark when git takes it out on another with Windows line ends (card 791212d98a69). RenderStamps marks every draw it writes or stamps, and takes a stamped drawing that changed since for a tool's draw only when its mark still holds. A board carries it as a cddDrawn field first in its file and an HTML page as a comment after its doctype, each on the text's own line end; a whiteboard file no board can be read from takes none, so it is left as saved (card e2a3eca59432). A person's edit, made in draw.io or by hand, changes the text the mark was taken of; a drawing drawn before tools marked their draws carries none (`carries_a_mark`), and before an edit it is taken for a tool's draw only when the model the graph holds still draws it as it is (*DrawnAgain* `claimed`), compared once for each text it holds (*RenderStamps* `first_compared`).
 
 ------
 + unmarked: str
 + marked: str
 + is_drawn_by_a_tool: bool
++ carries_a_mark: bool
 
 ## RenderStampsFile
 

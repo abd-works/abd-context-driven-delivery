@@ -706,6 +706,7 @@ class PersistentNode(ModelNode):
             change = replace(change, named_before=named)
         if change.operation == "rename":
             change = replace(change, new_path=self._path_named(change.arguments["name"]))
+        self._drawings_from_before_marks_taken()
         if not self.keeps_drawn_before(change.operation):
             return change
         root = self._source_root
@@ -2152,3 +2153,15 @@ class PersistentNode(ModelNode):
         # By its whole path, by which a synch finds that somebody changed the file since and reads it again.
         log.failed(failure.format, failure.said, self._source_root / failure.file, failure.change.position)
         self.persisted_on.failures_told.failed(failure)
+
+    def _drawings_from_before_marks_taken(self) -> None:
+        """Take each drawing beside a file this node is written in for a tool's draw, before an edit the graph has yet to
+        take, when it carries no mark and the model the graph holds now draws it as it is (*DrawnAgain* ``claimed``): a
+        drawing drawn before tools marked their draws is otherwise read as a person's edit, and the edit's draw keeps
+        its old cards over the model's (card e2a3eca59432)."""
+        for format in DRAWN_FORMATS:
+            drawn = self._drawn_in(format)
+            if drawn is None:
+                continue
+            drawing, file = drawn
+            self._drawing_again(drawing, format).claimed(self._drawings.formats_of(drawing), self.persisted_on, [file])

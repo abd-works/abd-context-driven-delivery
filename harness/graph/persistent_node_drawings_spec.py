@@ -1,6 +1,7 @@
 """A persistent node's edit drawn in the drawing beside its file, the node's place in a format besides the file its
 tools named it by (card b3e79d76700a), and the fidelities that write it in a format (card aac13bd4087f)."""
 
+import os
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -8,6 +9,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.change_log import NodeChange
 from harness.graph.drawn_again import DrawnAgain
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.location import Location
 from harness.graph.removal_places import RemovalPlaces
@@ -125,6 +127,30 @@ with description("a persistent node drawn in the drawing beside its file") as se
         with it("should not draw it, since it cannot tell the node's cells apart"):
             node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/purchase", {}))
             expect(node._drawn_renamed("drawio", _renamed(None))).to(equal(False))
+
+    # Card e2a3eca59432: a drawing a tool drew before tools marked their draws, brought back by git, was read as a
+    # person's edit, and the merge kept its old cards over the model's (apps-model.drawio, 16:11).
+    with context("edited while its drawing is a tool's draw from before tools marked their draws"):
+        with before.each:
+            self.graph.model = DrawnModel(("m/order", "Order"), ("m/line", "Line"))
+            stamp = self.drawing.stat().st_mtime_ns + 1_000_000_000
+            self.drawing.write_bytes(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.encode("utf-8"))
+            os.utime(self.drawing, ns=(stamp, stamp))
+            node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}))
+            node._with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
+
+        with it("should take the drawing for the tool's draw before the edit"):
+            expect(self.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(False))
+
+    with context("edited while a person's edit of its drawing carries no mark"):
+        with it("should keep the drawing the person's"):
+            self.graph.model = DrawnModel(("m/order", "Order"), ("m/line", "Line"))
+            stamp = self.drawing.stat().st_mtime_ns + 1_000_000_000
+            self.drawing.write_bytes(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.replace('value="Line"', 'value="Row"').encode("utf-8"))
+            os.utime(self.drawing, ns=(stamp, stamp))
+            node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/order", {}))
+            node._with_places_kept(NodeChange("Cart", "m/order", "cart.md", "edit_description", {"description": "Holds lines."}))
+            expect(self.graph.render_stamps.changed_by_hand(self.drawing)).to(equal(True))
 
     with context("with no drawing beside its file"):
         with it("should pass, having nothing to draw"):
