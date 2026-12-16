@@ -7,6 +7,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.stories.model.fixtures.edited_bookshop import BARE_STORY, COPIES, FILES, MAP, ONE_BOOK, OPENED, OTHER_STORY, PAYING, PYTHON, SCENARIOS, SESSION, STORY, TYPESCRIPT, Shop
 from cdd_guidance.practices.stories.model.fixtures.moved_in_bookshop import Moved
 from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused
+from cdd_guidance.practices.stories.model.story_map import StoryNodeNotFound
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 UNDER, BEFORE = "scenario.move_under", "scenario.move_before"
@@ -117,6 +118,40 @@ with description("a scenario moved to another story") as self:
         with it("should be in every format, on the graph as a fresh read of the files gives it"):
             expect(self.moved.failed).to(be_empty)
             expect(self.moved.said).to(equal(self.moved.read_again))
+
+    # A chat named the story by its path alone, which was handed to the story's loader as its file, and the move failed
+    # with a TypeError (card 967f33d57d1f). The path alone names a story in the file the call names; a story written
+    # elsewhere is refused naming the file that holds it, as every Stories node named by the wrong file is.
+    with context("named by its path alone, written in the scenarios file the call names"):
+        with before.all:
+            self.shop = Shop(FILES)
+            self.answer = self.shop.answer(UNDER, file=SCENARIOS, read_path=OPENED, parent=OTHER_STORY)
+
+        with it("should stand last under that story's heading, answered at its new path"):
+            expect(self.shop.text(SCENARIOS)).to(contain("## Story: Change Quantity\n\n### Behaviors\n\n#### Scenario: Change to two copies\n"))
+            expect(self.answer["read_path"]).to(equal(f"{OTHER_STORY}/open-the-cart"))
+
+    with context("named by its path alone, written in another file"):
+        with before.all:
+            self.shop = Shop({**FILES, PAYING_SCENARIOS: WRITTEN[PAYING_SCENARIOS]})
+            try:
+                self.shop.answer(UNDER, file=SCENARIOS, read_path=ONE_BOOK, parent=PAYING)
+            except StoryNodeNotFound as refused:
+                self.refused = str(refused)
+
+        with it("should be refused, naming the file that holds the story, and change no file"):
+            expect(self.refused).to(contain(f"there is no story named {PAYING}", f"{MAP} holds it"))
+            expect(self.shop.text(SCENARIOS)).to(equal(FILES[SCENARIOS]))
+
+    with context("moved by graph.batch, the story named by its file and path"):
+        with before.all:
+            self.shop = Shop({**FILES, PAYING_SCENARIOS: WRITTEN[PAYING_SCENARIOS]})
+            moved = {"file": SCENARIOS, "read_path": ONE_BOOK, "parent": {"file": MAP, "read_path": PAYING}}
+            self.batch = self.shop.answer("graph.batch", edits=[{"tool": UNDER, "arguments": moved}])
+
+        with it("should stand last in that story's scenarios file, answered at its new path"):
+            expect(self.shop.text(PAYING_SCENARIOS)).to(contain("*Then* the order is paid\n\n#### Scenario: Add one book\n"))
+            expect([self.batch["failed"], self.batch["answer"]["read_path"]]).to(equal([False, f"{PAYING}/add-one-book"]))
 
     with context("that has none"):
         with before.all:
