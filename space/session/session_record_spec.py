@@ -8,7 +8,7 @@ from mamba import after, before, context, description, it
 
 from harness.installation.json_file import JsonFileUnreadable
 from space.session import Sessions
-from space.session.session_record import SessionFieldOwnedError
+from space.session.session_record import SessionFieldOwnedError, SessionRecordMissingError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 # Seed: a session.json as a server before the typed record wrote it: a practice's on-switch and formats under
@@ -195,3 +195,25 @@ with description("a session's record") as self:
             saved = json.loads(self.file.read_text(encoding="utf-8"))
             expect((saved["title"], saved["tags"])).to(equal(("Refund an order", ["urgent"])))
 
+
+    # Card 88aa6797c93a: a move of several tickets checks each session.json before it writes any. The check read the
+    # record past this answer's reads and kept nothing, and a file that was not there read as empty, so a child whose
+    # session.json had gone passed it and its move wrote a new file holding only the board's fields.
+    with context("checked before a change of several sessions writes any"):
+        with it("should pass a file it can read"):
+            self.session.record.fields
+            self.session.record.refuse_unreadable()
+
+        with it("should refuse a file a killed writer left half written, naming it"):
+            self.session.record.fields
+            self.file.write_text('{"name": "refund-or', encoding="utf-8")
+            expect(lambda: self.session.record.refuse_unreadable()).to(raise_error(JsonFileUnreadable, contain("session.json")))
+
+        with it("should refuse a file removed since the session was read, naming the session"):
+            self.session.record.fields
+            self.file.unlink()
+            expect(lambda: self.session.record.refuse_unreadable()).to(raise_error(SessionRecordMissingError, contain("refund-order")))
+
+        # Main is listed on the board before anything is saved in it, so it has no session.json to read yet.
+        with it("should pass main before anything is saved in it"):
+            Sessions(self.project.root).named("main").record.refuse_unreadable()

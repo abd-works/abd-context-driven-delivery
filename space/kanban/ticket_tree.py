@@ -77,6 +77,18 @@ class TicketTree:
         return min(staged, key=stages.index) if staged else None
 
     @property
+    def open_family(self) -> list[Ticket]:
+        """Each open child of the ticket and each open child of theirs, its own children before it: the tickets a drag of
+        the ticket may take with it. A closed child is left out with its children, which stay where they are."""
+        family: list[Ticket] = []
+        for child in self._ticket.children:
+            if child.is_closed:
+                continue
+            family.extend(child.tree.open_family)
+            family.append(child)
+        return family
+
+    @property
     def waits_for_children(self) -> bool:
         """Whether a child of it is still open: a parent moves only with its children, so it closes only after them."""
         return any(not child.is_closed for child in self._ticket.children)

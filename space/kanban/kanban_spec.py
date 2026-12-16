@@ -31,7 +31,7 @@ from harness.guidance.guidance import FidelityGuidance  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.process.answer_reads import ANSWER_READS  # noqa: E402
 from space.kanban.backlog_item import BacklogItem, BacklogNestingError  # noqa: E402
-from space.kanban.board import Board, Card, ColumnNotFoundError, Help, RequiredFidelity  # noqa: E402
+from space.kanban.board import Board, Card, ColumnNotFoundError, Help, NotAStageError, RequiredFidelity  # noqa: E402
 from space.kanban.story_test import refusal_of  # noqa: E402
 from space.kanban.ticket import StageWork, Ticket  # noqa: E402
 from space.kanban.ticket_tree import ClosedTicketTakesNoChildError, ParentMovesWithChildrenError  # noqa: E402
@@ -769,7 +769,7 @@ with description("a ticket") as self:
         # on each poll, so it reads the log's lines once, not once for each fidelity a stage requires.
         with context("among thousands of lines of other work in its session's log"):
             with before.all:
-                other_work = [f"tool prompt-queue.show chat-{number} C:\chats\chat-{number}.jsonl 1-{number}" for number in range(OTHER_WORK_LINES)]
+                other_work = [f"tool prompt-queue.show chat-{number} C:\\chats\\chat-{number}.jsonl 1-{number}" for number in range(OTHER_WORK_LINES)]
                 sessions, board = board_with([*other_work, GENERATE_STORY_MAP])
                 ticket = board.placement.ticket("pet-visits")
                 self.read_seconds, self.read_story_map = seconds_taken(lambda: story_map(ticket))
@@ -932,6 +932,18 @@ with description("a ticket") as self:
         with it("should be in that stage"):
             expect(self.moved.column.name).to(equal("Implementation"))
 
+    # Card 88aa6797c93a: a close puts a ticket in Complete, which asks what to do with its work; a move never does.
+    with context("that a person moves into Complete"):
+        with before.each:
+            self.root, self.board = board_with([GENERATE_STORY_MAP])
+            self.refusal = refusal_of(lambda: self.board.placement.ticket("pet-visits").move_to("Complete"))
+
+        with it("should refuse it as no stage"):
+            expect(self.refusal).to(be_a(NotAStageError))
+
+        with it("should stay where it was"):
+            expect(column_of(self.board, "pet-visits")).to(equal("Discovery"))
+
     # (S) Person --> Choose Ticket Practices
     with context("with every practice but Stories turned off"):
         with before.each:
@@ -1040,6 +1052,13 @@ with description("a ticket") as self:
                 self.parent.board.placement.reread()
                 expect(self.parent.board.placement.ticket("pet-visits").column.name).to(equal("Implementation"))
 
+            # Card 88aa6797c93a: the parent's own card is the one dropped, so it lands just above the card it was dropped on.
+            with it("should show the parent just above that card, in that stage"):
+                board = self.parent.board
+                board.placement.reread()
+                cards = [card.name for card in board.stage("Implementation").in_progress]
+                expect(cards.index("pawplace")).to(equal(cards.index("checkout") - 1))
+
         with context("that a person moves into the Backlog, named in other capitals"):
             with before.each:
                 self.moved = self.parent.move_to("backlog")
@@ -1072,6 +1091,26 @@ with description("a ticket") as self:
             with it("should leave that child where it is"):
                 expect(column_of(self.board, "pet-visits")).to(equal("Hardening"))
 
+            # Card 88aa6797c93a: a parent shows in the stage of its child furthest back, so a drag before every child
+            # leaves it beside them.
+            with it("should show the parent in the stage of that child"):
+                expect(column_of(self.board, "pawplace")).to(equal("Hardening"))
+
+        # Card 88aa6797c93a: a child in the Backlog is an idea, not a ticket on a stage, so a drag of its parent leaves it.
+        with context("with a child in the Backlog"):
+            with before.each:
+                self.root, self.board = family_board(("pet-walks", {"parent": "pawplace"}))
+                self.board.placement.ticket("pet-walks").move_to("Backlog")
+                self.board.placement.reread()
+                self.board.placement.ticket("pawplace").move_to("Implementation")
+
+            with it("should leave that child in the Backlog"):
+                self.board.placement.reread()
+                expect([item.title for item in self.board.backlog_items]).to(contain("pet-walks"))
+
+            with it("should give that child no stage"):
+                expect(json.loads((self.root / "_backlog" / "pet-walks" / "session.json").read_text(encoding="utf-8")).get("stage")).to(be_none)
+
         with context("with a grandchild behind the stage it is moved into"):
             with before.each:
                 self.root, self.board = family_board(("visit-booking", {"parent": "pet-visits"}))
@@ -1095,6 +1134,28 @@ with description("a ticket") as self:
             with it("should move no other ticket of the family"):
                 (self.root / "pet-walks" / "session.json").write_text('{"name": "pet-walks", "parent": "pawplace"}', encoding="utf-8")
                 expect(column_of(self.board, "pet-visits")).to(equal("Discovery"))
+
+            # Card 88aa6797c93a: the parent itself is written last, so a refusal partway leaves it unmoved too.
+            with it("should leave the parent in its column, with no stage kept for it"):
+                (self.root / "pet-walks" / "session.json").write_text('{"name": "pet-walks", "parent": "pawplace"}', encoding="utf-8")
+                kept = json.loads((self.root / "pawplace" / "session.json").read_text(encoding="utf-8"))
+                expect((column_of(self.board, "pawplace"), kept.get("stage"))).to(equal(("Discovery", None)))
+
+        # Card 88aa6797c93a: the check read session.json past this answer's reads and kept nothing, and a file that was
+        # not there read as empty, so a child whose session.json had gone passed and its move wrote a new one.
+        with context("with a child whose session.json is gone when it moves"):
+            with before.each:
+                self.root, self.board = family_board(("pet-walks", {"parent": "pawplace"}))
+                parent = self.board.placement.ticket("pawplace")
+                parent.children
+                (self.root / "pet-walks" / "session.json").unlink()
+                self.refusal = refusal_of(lambda: parent.move_to("Implementation"))
+
+            with it("should refuse the move, naming the child"):
+                expect(str(self.refusal)).to(contain("pet-walks"))
+
+            with it("should write no new session.json for it"):
+                expect((self.root / "pet-walks" / "session.json").is_file()).to(be_false)
 
     # A stacked child is no card of its own in any column, so a drop above or below it orders nothing; the drop once
     # moved the ticket into the other's stage first, and kept that move while answering the refusal.

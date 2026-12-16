@@ -1080,19 +1080,12 @@ class TicketMoves:
         return self.reopened().marks.place(stage, mark)
 
     def _family_behind(self, target: StagePlace) -> list[Ticket]:
-        """Each open child of the ticket, and each of theirs, that stands behind target, its own children before it."""
-        family: list[Ticket] = []
-        for child in self._ticket.children:
-            if child.is_closed:
-                continue
-            family.extend(child.moves._family_behind(target))
-            if child.moves._stands_behind(target):
-                family.append(child)
-        return family
+        """Each ticket of its open family (*TicketTree.open_family*) that stands behind target, its own children before it."""
+        return [relative for relative in self._ticket.tree.open_family if self._stands_behind(relative, target)]
 
-    def _stands_behind(self, target: StagePlace) -> bool:
-        """Whether the ticket is on a stage before target's, or in its In progress when target is its Done."""
-        ticket = self._ticket
+    @staticmethod
+    def _stands_behind(ticket: Ticket, target: StagePlace) -> bool:
+        """Whether ticket is on a stage before target's, or in its In progress when target is its Done."""
         column = ticket.column
         if not isinstance(column, Stage):
             return False
@@ -1278,9 +1271,10 @@ class StageMarks:
         return self.mark(mark, stage)
 
     def refuse_unreadable(self) -> None:
-        """Refuse by name (*JsonFileUnreadable*) a session.json that cannot be read as it is now, such as one a killed
-        writer left half written, so a move of several tickets checks each of them before it writes any."""
-        self._ticket.session.record.fields_on_disk
+        """Refuse by name a session.json that cannot be read as it is now (*JsonFileUnreadable*), such as one a killed
+        writer left half written, or that is no longer there (*SessionRecordMissingError*), so a move of several tickets
+        checks each of them before it writes any."""
+        self._ticket.session.record.refuse_unreadable()
 
     def _write(self, mark: StageMark | None, stage: Stage) -> None:
         """Keep the ticket in stage with mark, none when it was only moved there, and log the move or the mark."""

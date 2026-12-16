@@ -394,6 +394,16 @@ class SessionFieldOwnedError(ValueError):
         self.key = key
 
 
+class SessionRecordMissingError(LookupError):
+    """A session found on the board has no session.json to read any more, such as one moved or removed since it was
+    found, so a change that checks it before writing refuses rather than write a new file holding only its own fields."""
+
+    def __init__(self, session: str, path: Path | None) -> None:
+        super().__init__(f"session {session} has no session.json to read at {path}" if path is not None else f"session {session} has no folder holding its session.json")
+        self.session = session
+        self.path = path
+
+
 class MisshapenTestTiersError(ValueError):
     """A session.json keeps its test tiers in a shape that cannot be read: anything other than, for each module, a test
     tool for each of the tiers unit, server and web it uses."""
@@ -455,6 +465,19 @@ class SessionRecord:
     def fields_on_disk(self) -> SessionFields:
         """What ``session.json`` holds now, read past this answer's reads: another call changes it."""
         return SessionFields(self._held.read() if self._held is not None else {})
+
+    def refuse_unreadable(self) -> None:
+        """Read ``session.json`` as it is now, past this answer's reads, and refuse by name one that cannot be read
+        (*JsonFileUnreadable*), such as one a killed writer left half written, or one that is not there to read
+        (*SessionRecordMissingError*), such as one moved or removed since the session was found, so a change of several
+        sessions checks each before it writes any. Main has no session.json until something is saved in it, so it reads
+        as empty and passes."""
+        kept = self._kept
+        if kept is None or not kept.exists():
+            if self._session.is_main:
+                return
+            raise SessionRecordMissingError(self._session.name, kept.path if kept is not None else None)
+        kept.read()
 
     def read_again(self) -> None:
         """Forget what this answer read, so the next ask reads the file."""

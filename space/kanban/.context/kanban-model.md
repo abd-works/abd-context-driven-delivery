@@ -540,6 +540,8 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 	-> SessionHierarchy.can_take_parent
 + furthest_back_child_stage: Stage
 	// the stage of its child furthest back on the board, which a parent's column is
++ open_family: list[Ticket]
+	// each open child and each open child of theirs, its own children before it, which a drag of a parent may take with it; a closed child is left out with its children
 ----
 + refuse_moving_a_parent()
 	// raises `ParentMovesWithChildrenError` for a ticket with children
@@ -683,6 +685,9 @@ The moves and marks a person made on one ticket's stages, made once with the tic
 	// keeps `done` or `in-progress` in stage, writes it to the log, then commits on main and pushes
 + place(stage: Stage, mark: StageMark): Ticket
 	// enters stage unless the ticket is there, then marks it there
++ refuse_unreadable()
+	// refuses by name a session.json that cannot be read now, or is no longer there, so a move of a family checks each ticket before it writes any
+	-> SessionRecord.refuse_unreadable
 
 ## StageMark
 
