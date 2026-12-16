@@ -62,7 +62,7 @@ const choose = (nodeId: string, rule = '') => act(() => page.nodes.choose({ node
 beforeEach(() => {
   showEditor = vi.fn()
   page = new FilesPage(new FakeServer(), linkTo('checkout-flow'), () => undefined, showEditor)
-  render(<ContentViewerPane page={page} tellsFailures />)
+  render(<ContentViewerPane page={page} />)
 })
 afterEach(cleanup)
 

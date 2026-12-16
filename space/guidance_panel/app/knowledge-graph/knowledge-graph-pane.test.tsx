@@ -32,7 +32,7 @@ function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{
   return (
     <>
       <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} session={files.session} paths={paths} />
-      <ContentViewerPane page={files} tellsFailures />
+      <ContentViewerPane page={files} />
       <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />
     </>
   );

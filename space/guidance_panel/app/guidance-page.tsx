@@ -6,7 +6,7 @@ import { isBrowserNotice } from './browser-notices';
 import { ContentViewerPane } from './content-viewer/content-viewer-pane';
 import { FileExplorerPane } from './file-explorer/file-explorer-pane';
 import { GuidancePanelView } from './guidance-panel-view';
-import { FailureToasts } from './knowledge-graph/graph/FailureToasts';
+import { FailuresPaneView } from './failures-pane-view';
 import { KnowledgeGraphPane } from './knowledge-graph/KnowledgeGraphPane';
 import { failures, panel } from './page';
 import { NodeEditorPane } from './node-editor/node-editor-pane';
@@ -15,6 +15,7 @@ import { PaneErrorBoundary } from './pane-error-boundary';
 import { RightPanel } from './right-panel';
 import { RightPanelView } from './right-panel-view';
 import { useSessionFiles } from './session-files';
+import { ToastsView } from './shared/files/toasts-view';
 import type { FilesPage } from './shared/files/files-page';
 import { useFilesState } from './shared/files/use-files-state';
 import './guidance-page.css';
@@ -53,8 +54,9 @@ export function GuidancePage() {
       <div className="guidance-page-body">
         <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onMakeParent={(kind, isParent) => void panel.makePaneParent(kind, isParent)} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
         <RightPanelView panel={rightPanel} files={shownFiles} />
+        <FailuresPaneView failures={failures} files={shownFiles} />
       </div>
-      <FailureToasts failures={failures} />
+      {shownFiles ? <ToastsView page={shownFiles} /> : null}
     </div>
   );
 }
@@ -67,11 +69,10 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
       {ui}
     </PaneErrorBoundary>
   );
-  const isExplorerOn = (panel.panes ?? []).some((pane) => pane.kind === 'file-explorer' && pane.is_on);
   return {
     'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphOfPage practicesOn={practicesOn} patternsOn={patternsOn} graphFilter={graphFilter} files={files} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} />),
-    'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} tellsFailures={!isExplorerOn} />),
+    'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} />),
     'node-editor': bounded('Node Editor', <NodeEditorPane nodes={files.nodes} sync={files.editorSync} />),
   };
 }

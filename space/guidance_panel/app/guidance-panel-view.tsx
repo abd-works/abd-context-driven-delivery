@@ -32,7 +32,6 @@ export function GuidancePanelView({ panel, rightPanel, look }: { panel: Guidance
         <LookToggleView look={look} />
         <FixSendingView fixSending={panel.fixSending} onChoose={(chat) => void panel.chooseChat(chat)} onTurn={(isOn) => void panel.sendDirectly(isOn)} />
       </div>
-      {panel.failure ? <p className="guidance-panel-failure" role="alert">{panel.failure}</p> : null}
     </header>
   );
 }

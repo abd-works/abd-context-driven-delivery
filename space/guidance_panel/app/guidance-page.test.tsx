@@ -568,7 +568,7 @@ describe('the guidance page with the File Explorer and the Content Viewer on', (
     window.history.replaceState(null, '', `/?project=${WORKTREE}&session=gone`);
     await openPage();
     expect((await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Session' })).value).toBe('graph-fixes');
-    expect(panel().textContent).toContain('no session is called gone');
+    expect((await failurePane()).textContent).toContain('no session is called gone');
   });
 
   it('should list every file while the files of the selection are still being worked out', async () => {
@@ -690,8 +690,45 @@ describe('the guidance page switched to the main session', () => {
   it('should keep graph-fixes open and say why when the session does not open', async () => {
     server.failing.set('/sessions/open', 'no session called main');
     await switchToMain();
-    expect((await within(panel()).findByRole('alert')).textContent).toBe('Opening the session main failed: no session called main');
+    expect((await within(await failurePane()).findByText('Opening the session main failed: no session called main')).closest('li')?.getAttribute('role')).toBe('alert');
     expect(screen.getByTestId('graph').textContent).toContain(WORKTREE);
+  });
+});
+
+// Every failure the page meets shows in one place, the failure pane at the right of the page, each with ✕ to take it
+// off; never in a line or a band at the top of the panel or of a pane (the person, 2026-12-16: "panels should not
+// display failures on the top panel and right most failure panel does that").
+const failurePane = () => screen.findByRole('complementary', { name: 'Failures' });
+describe('the guidance page that meets a failure', () => {
+  it('should show a session that does not open in the failure pane, and nothing at the top of the panel', async () => {
+    server.failing.set('/sessions/open', 'no session called main');
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').textContent).toContain('with stories'));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Session' }), 'main');
+    await within(await failurePane()).findByText('Opening the session main failed: no session called main');
+    expect(within(panel()).queryByRole('alert')).toBeNull();
+  });
+
+  it('should show files that do not list in the failure pane, and nothing at the top of the File Explorer', async () => {
+    server.failing.set('/ticket/graph-fixes/files-under-workpath', 'the workpath is gone');
+    await openPage();
+    await within(await failurePane()).findByText(/did not list.*the workpath is gone/);
+    expect(within(screen.getByRole('region', { name: 'File Explorer' })).queryAllByRole('alert')).toEqual([]);
+  });
+
+  it('should keep a failure in the failure pane until ✕ takes it off', async () => {
+    server.failing.set('/ticket/graph-fixes/files-under-workpath', 'the workpath is gone');
+    await openPage();
+    const pane = await failurePane();
+    await within(pane).findByText(/the workpath is gone/);
+    await userEvent.click(within(pane).getAllByRole('button', { name: 'Dismiss this failure' })[0]!);
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Failures' })).toBeNull());
+  });
+
+  it('should draw no failure pane while nothing failed', async () => {
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId('graph').textContent).toContain('with stories'));
+    expect(screen.queryByRole('complementary', { name: 'Failures' })).toBeNull();
   });
 });
 

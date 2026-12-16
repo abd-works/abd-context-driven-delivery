@@ -393,6 +393,13 @@ export class FilesPage {
     this.linkedFile.close()
   }
 
+  // The person took the line saying what stops the files listing or opening off the failure pane, with the failures
+  // it says, which their entries show only by their context.
+  dismissProblem(): void {
+    for (const shown of this.state.failures.filter(each => each.isOnProblemLine)) this.notices.fixes.dismiss(shown.failure)
+    this.store.change(() => ({ problem: '' }))
+  }
+
   // Closes the open file while a link opened another beside it: that file becomes the one open, at the heading its link
   // named, alone. With nothing beside it the open file stays, since the page always shows a file once one is chosen.
   closeOpen(): void {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { chatOfPage, type CddApi } from '@cdd/cdd-shared';
 
-import { GraphFailures, TOAST_MILLISECONDS } from './graph-failures';
+import { GraphFailures } from './graph-failures';
 
 // The Graph app's server as the page reaches it: each post is kept in order; telling the chosen chat can be made to fail.
 class FakeGraphServer implements CddApi {
@@ -54,11 +54,19 @@ describe('Graph app failures', () => {
         expect(failures.shown).toEqual([DIAGNOSIS]);
       });
 
-      it('should take the toast away after a few seconds', () => {
+      // The failure pane keeps each failure until the person takes it off, so one met while they looked away is still there.
+      it('should keep it in the failure pane a minute later', () => {
         vi.useFakeTimers();
         const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
         failures.fail(DIAGNOSIS, CONTEXT);
-        vi.advanceTimersByTime(TOAST_MILLISECONDS);
+        vi.advanceTimersByTime(60_000);
+        expect(failures.shown).toEqual([DIAGNOSIS]);
+      });
+
+      it('should take it off once dismissed', () => {
+        const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
+        failures.fail(DIAGNOSIS, CONTEXT);
+        failures.dismiss(DIAGNOSIS);
         expect(failures.shown).toEqual([]);
       });
     });

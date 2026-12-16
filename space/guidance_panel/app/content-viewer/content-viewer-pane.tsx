@@ -1,7 +1,6 @@
 import { useMemo, type KeyboardEvent } from 'react'
 
 import type { FilesPage } from '../shared/files/files-page'
-import { FilesNoticesView } from '../shared/files/files-notices-view'
 import { isDrawio, isWhiteboard } from '../shared/files/files-paths'
 import { useFilesState } from '../shared/files/use-files-state'
 import '../shared/files/files.css'
@@ -17,8 +16,8 @@ import { toggleEveryCallout } from './rendered-callouts'
 const FOLD_ALL = 'editor.foldAll'
 
 // The Content Viewer pane: the nodes chosen in any pane, each as its own lines, or the files open whole, and nothing
-// else. What went wrong shows here only while the File Explorer, which shows it, is off.
-export function ContentViewerPane({ page, tellsFailures }: { page: FilesPage; tellsFailures: boolean }) {
+// else. What went wrong shows in the page's failure pane (FailuresPaneView), never here.
+export function ContentViewerPane({ page }: { page: FilesPage }) {
   const chords = useMemo(() => new ChordPresses(), [])
   // Fold All's key, Ctrl+M Ctrl+0 as Cursor binds it, opens and closes the callouts of the pages drawn rendered (the
   // person, 2026-12-16: "ctrl m + 0 no longer toggling expand and collapse callouts"); in a source view Monaco folds.
@@ -34,7 +33,6 @@ export function ContentViewerPane({ page, tellsFailures }: { page: FilesPage; te
       <PaneActions>
         <WindowSyncBar sync={page.viewerSync} />
       </PaneActions>
-      {tellsFailures ? <FilesNoticesView page={page} /> : null}
       <OpenPathView page={page} />
       <FilePanesView page={page} />
     </div>

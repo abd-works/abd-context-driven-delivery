@@ -3,6 +3,9 @@
 .guidance-page-body { display: flex; min-height: 0; }
 .guidance-page-body > :first-child { flex: 1 1 auto; min-width: 0; }
 .right-panel { flex: 0 0 min(28rem, 35%); overflow: auto; border-left: 1px solid var(--border); background: var(--surface); padding: var(--space-xs) var(--space-md); font-size: var(--text-sm); }
+/* The failure pane, the right-most column: every failure the page met, the one place a failure shows. */
+.failures-pane { flex: 0 0 min(24rem, 30%); overflow: auto; border-left: 1px solid var(--border); border-top: 2px solid var(--error); background: var(--surface); font-size: var(--text-sm); }
+.failures-pane-head { padding: 2px var(--space-md); background: var(--raised); border-bottom: 1px solid var(--border); font-weight: 600; color: var(--error); }
 .right-panel-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-xs); font-weight: 600; }
 .right-panel button { font: inherit; color: inherit; background: transparent; border: none; cursor: pointer; text-align: left; }
 .right-panel ul { margin: 0; padding-left: var(--space-md); }
@@ -30,7 +33,6 @@
 @media (prefers-reduced-motion: reduce) { .guidance-panel .wordmark-title::after { animation: none; } }
 .guidance-panel button, .guidance-panel select { font: inherit; font-size: var(--text-sm); color: inherit; background: transparent; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
 .guidance-panel :focus-visible, .pane-head :focus-visible { outline: 2px solid var(--select); outline-offset: 1px; }
-.guidance-panel-failure { margin: 0 var(--space-md) var(--space-xs); padding: var(--space-2xs) var(--space-xs); border-left: 3px solid var(--error); color: var(--error); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8em; overflow: auto; }
 
 .sessions-view { display: flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-base); }
 .sessions-repo, .sessions-divider, .sessions-opening { color: var(--muted); }

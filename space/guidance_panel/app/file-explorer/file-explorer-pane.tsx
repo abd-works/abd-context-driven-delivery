@@ -1,5 +1,4 @@
 import type { FilesPage } from '../shared/files/files-page'
-import { FilesNoticesView } from '../shared/files/files-notices-view'
 import { useFilesState } from '../shared/files/use-files-state'
 import { WindowSyncBar } from '../shared/sync/WindowSyncBar'
 import { PaneActions } from '@panes-app/pane-actions'
@@ -20,7 +19,6 @@ export function FileExplorerPane({ page }: { page: FilesPage }) {
         <WindowSyncBar sync={page.sync} />
       </PaneActions>
       <FileExplorerHeadView page={page} />
-      <FilesNoticesView page={page} />
       <ViolationsPanelView page={page} />
       <FormatAlignmentView page={page} />
       <nav className="files-side" aria-label="Files">
