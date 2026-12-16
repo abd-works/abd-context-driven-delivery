@@ -64,9 +64,6 @@ export type FilesState = {
   violations: { path: string; report: ReportData } | null
   // Every file under the session's workpath, each with its format and the fidelities it belongs to; none until read.
   workpathFiles: FileEntryData[] | null
-  // What the open file is read with: its own rules, read on its own, and the rules across the whole working copy. Both
-  // off by default, so browsing never reads a graph.
-  reads: { rules: boolean; crossFile: boolean }
   byFidelity: FidelityFiles[]
   entries: FileEntryData[]
   isListing: boolean
@@ -125,7 +122,6 @@ export const NO_FILES: FilesState = {
   everyFile: null,
   violations: null,
   workpathFiles: null,
-  reads: { rules: false, crossFile: false },
   byFidelity: [],
   entries: [],
   isListing: true,

@@ -61,17 +61,6 @@ export class ExplorerTrees {
   nodeOf(nodeId: string): NodeData | null {
     return found(this.entries, nodeId)?.node ?? null;
   }
-
-  // Whether a rule the entry runs is broken.
-  isViolating(entry: ExplorerEntryData): boolean {
-    return entry.rules.some((rule) => rule.status === 'violating');
-  }
-
-  // Whether a rule that requires a judge listed the entry as a candidate: a place for a judge or a person to read,
-  // which nothing has decided is wrong, so the tree marks it apart from an entry that breaks a rule.
-  hasCandidate(entry: ExplorerEntryData): boolean {
-    return entry.rules.some((rule) => rule.status === 'candidate');
-  }
 }
 
 function opening(entry: ExplorerEntryData, branch: ExplorerEntryData): ExplorerEntryData {

@@ -69,7 +69,7 @@ export class FileCommentsActions implements CommentHandling {
       this.page.notices.fail(NO_CHAT, 'Sending fixes from the Files app')
       return NOT_SENT
     }
-    const isSent = await this.page.attempt(`The fixes on ${path} were not sent`, () => this.comments.fix(path, chat, rule, this.page.state.reads.crossFile))
+    const isSent = await this.page.attempt(`The fixes on ${path} were not sent`, () => this.comments.fix(path, chat, rule, this.page.chosenRules.isCrossFile))
     return isSent ? SENT_TO_CHAT : NOT_SENT
   }
 

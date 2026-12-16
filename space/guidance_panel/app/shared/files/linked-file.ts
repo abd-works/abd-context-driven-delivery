@@ -1,5 +1,6 @@
 import type { SessionFileData } from '@cdd/space/session/session'
 import type { SourceCallout } from '../source/source-callouts'
+import { ChosenRules } from './chosen-rules'
 
 import type { FileCallouts } from './file-callouts'
 import type { FilesNotices } from './files-notices'
@@ -38,7 +39,7 @@ export class LinkedFile {
   async readAgain(): Promise<void> {
     const path = this.store.state.linked?.path
     if (!path) return
-    const { rules, crossFile } = this.store.state.reads
+    const { isRead: rules, isCrossFile: crossFile } = new ChosenRules(this.store.state.guidance)
     try {
       const read = await this.callouts.file(path, rules, crossFile)
       const file = read && !rules && !crossFile ? { ...read, violations: [] } : read

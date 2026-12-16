@@ -19,6 +19,9 @@
       "@comment-box/*": [
         "../../../harness/chat/app/comment-box/*"
       ],
+      "@guidance-app/*": [
+        "../../../harness/guidance/app/*"
+      ],
       "@graph-app/*": [
         "./knowledge-graph/*"
       ],
@@ -60,6 +63,7 @@
     "shared",
     "server",
     "../../../harness/panes/app",
+    "../../../harness/guidance/app",
     "../../session/app",
     "../../../cdd_guidance/practices/stories/client"
   ]

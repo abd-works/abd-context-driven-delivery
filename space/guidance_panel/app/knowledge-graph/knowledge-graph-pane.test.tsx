@@ -23,11 +23,11 @@ const PAGE_FILES = ['src'];
 
 // The Knowledge Graph app beside the Content Viewer and the Node Editor, as the guidance page draws them: a node chosen
 // in the one shows in the others. showEditor stands for the page turning the Node Editor on.
-function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', showsRules = true, paths = PAGE_FILES, showEditor = () => undefined }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; showsRules?: boolean; paths?: string[]; showEditor?: () => void }) {
+function PanesOfPage({ practicesOn = 'stories', patternsOn = '', nodeFilter = '{}', rulesShown = true, paths = PAGE_FILES, showEditor = () => undefined }: { practicesOn?: string | null; patternsOn?: string | null; nodeFilter?: string | null; rulesShown?: boolean; paths?: string[]; showEditor?: () => void }) {
   const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow'), () => undefined, showEditor));
   return (
     <>
-      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} showsRules={showsRules} nodes={files.nodes} session={files.session} paths={paths} />
+      <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={nodeFilter} rulesShownOf={(entry) => (rulesShown ? entry.rules : [])} nodes={files.nodes} session={files.session} paths={paths} />
       <ContentViewerPane page={files} tellsFailures />
       <NodeEditorPane nodes={files.nodes} />
     </>
@@ -864,7 +864,7 @@ it('should show a passing rule and a violating rule under the operation', async 
 
 it("should show no rule and mark no node violating while the guidance panel's Rules is off", async () => {
   const user = userEvent.setup();
-  render(<PanesOfPage showsRules={false} />);
+  render(<PanesOfPage rulesShown={false} />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
   await expand(user, 'clean_engineering');
   await expand(user, 'account');
@@ -973,7 +973,7 @@ it('should show invokes, observes, and demonstrates on a step', async () => {
       },
     ],
   };
-  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedIds={[]} activeRule="" showsRules onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand when the User enters valid account credentials' }));
   expect(document.querySelector('[data-relation="invokes"]')).toBeTruthy();
   expect(document.querySelector('[data-relation="observes"]')).toBeTruthy();
@@ -989,7 +989,7 @@ it("should show a node's metrics, each as the graph says it, under a metrics row
   const user = userEvent.setup();
   const total = sent({ type: 'Operation', name: 'total', node_id: 'op-total', children: [] }) as ExplorerEntryData;
   const measured = { ...total, metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }] };
-  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedIds={[]} activeRule="" showsRules onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedIds={[]} activeRule="" rulesShownOf={(entry) => entry.rules} onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand total' }));
   await user.click(screen.getByRole('button', { name: 'Expand metrics' }));
   expect(screen.getByText('lines in a function: 62, limit 50, past the limit')).toBeTruthy();

@@ -17,14 +17,14 @@ type GraphViewProps = {
   selectedIds: string[];
   activeRule: string;
   // Whether the guidance panel's Rules is on: off, no entry shows its rules or is marked as breaking one.
-  showsRules: boolean;
+  rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[];
   onSelect: (selection: GraphSelection, also: boolean) => void;
   // Reads the entries a closed entry left out, the first time a person opens it.
   onOpenBranch: (nodeId: string) => Promise<void>;
   editing: NodeEditing;
 };
 
-export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedIds, activeRule, showsRules, onSelect, onOpenBranch, editing }: GraphViewProps) {
+export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedIds, activeRule, rulesShownOf, onSelect, onOpenBranch, editing }: GraphViewProps) {
   return (
     <div className="panel" data-testid="practice-graph-tree">
       {loading ? <LoadProgressView loadingLabel={loadingLabel} loadingLog={loadingLog} /> : null}
@@ -38,7 +38,7 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
       ) : null}
       <ul className="tree">
         {trees.entries.map((node) => (
-          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} selectedIds={selectedIds} activeRule={activeRule} showsRules={showsRules} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
+          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
         ))}
       </ul>
     </div>
@@ -49,7 +49,7 @@ type TreeRowProps = {
   trees: ExplorerTrees;
   selectedIds: string[];
   activeRule: string;
-  showsRules: boolean;
+  rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[];
   onSelect: (selection: GraphSelection, also: boolean) => void;
   onOpenBranch: (nodeId: string) => Promise<void>;
   editing: NodeEditing;
@@ -57,7 +57,7 @@ type TreeRowProps = {
 
 // One entry of the tree: its node's row, then, opened, the entries below it and a row for the rules its node runs.
 function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryData }) {
-  const { trees, selectedIds, showsRules, onSelect, onOpenBranch, editing } = row;
+  const { trees, selectedIds, rulesShownOf, onSelect, onOpenBranch, editing } = row;
   const [open, setOpen] = useState(false);
   // The trees the entry's children were last asked for and answered, or failed to be.
   const [answeredFor, setAnsweredFor] = useState<object | null>(null);
@@ -70,9 +70,9 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
     if (!open || leftOut === 0) return;
     void onOpenBranch(shown.node_id).finally(() => setAnsweredFor(trees.firstRead));
   }, [open, leftOut, shown.node_id, trees.firstRead]);
-  const rules = showsRules ? entry.rules : [];
+  const rules = rulesShownOf(entry);
   const opens = entry.children.length > 0 || entry.metrics.length > 0 || entry.warnings.length > 0 || rules.length > 0 || leftOut > 0;
-  const violating = showsRules && trees.isViolating(entry);
+  const violating = rules.some((rule) => rule.status === 'violating');
   const isSelected = selectedIds.includes(shown.node_id);
   return (
     <li data-node-id={shown.node_id} data-kind={shown.type} className={isSelected ? 'is-selected' : undefined}>
@@ -80,7 +80,7 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
         <TreeTwist opens={opens} open={open} label={labelOf(entry)} testId="tree-expand" onToggle={() => setOpen((value) => !value)} />
         <button
           type="button"
-          className={[isSelected ? 'selected' : '', violating ? 'tree-violating' : showsRules && trees.hasCandidate(entry) ? 'tree-candidate' : ''].filter(Boolean).join(' ')}
+          className={[isSelected ? 'selected' : '', violating ? 'tree-violating' : rules.some((rule) => rule.status === 'candidate') ? 'tree-candidate' : ''].filter(Boolean).join(' ')}
           aria-pressed={isSelected}
           onClick={(event) => onSelect({ nodeId: shown.node_id }, isAlso(event))}
         >

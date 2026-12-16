@@ -16,6 +16,7 @@ const aliases = {
   '@cdd': resolved('../../../.claude/language-adapters/typescript'),
   '@comment-box': resolved('../../../harness/chat/app/comment-box'),
   '@graph-app': resolved('./knowledge-graph'),
+  '@guidance-app': resolved('../../../harness/guidance/app'),
   '@panes-app': resolved('../../../harness/panes/app'),
   '@session-app': resolved('../../session/app'),
   '@session-practices': resolved('../../session/practices/app'),

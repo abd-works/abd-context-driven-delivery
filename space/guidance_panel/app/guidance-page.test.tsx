@@ -11,11 +11,11 @@ const graph = vi.hoisted(() => ({ fails: false, made: 0 }));
 vi.mock('./knowledge-graph/KnowledgeGraphPane', async () => {
   const { useState } = await import('react');
   return {
-    KnowledgeGraphPane: ({ practicesOn, nodeFilter, showsRules, paths }: { practicesOn: string | null; nodeFilter: string | null; showsRules: boolean; paths: string[] }) => {
+    KnowledgeGraphPane: ({ practicesOn, nodeFilter, rulesShownOf, paths }: { practicesOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: unknown) => unknown[]; paths: string[] }) => {
       const [made] = useState(() => (graph.made += 1));
       if (graph.fails) throw new Error('the tree has no root');
       const project = new URL(window.location.href).searchParams.get('project');
-      return <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(showsRules)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>;
+      return <p data-testid="graph" data-filter={nodeFilter ?? undefined} data-rules={String(rulesShownOf(STORY_WITH_RULE).length)} data-paths={paths.join(',')}>{`${project} with ${practicesOn} made ${made}`}</p>;
     },
   };
 });
@@ -27,8 +27,14 @@ const PANES: [string, string][] = [['kanban', 'CDD Kanban'], ['story-ui', 'Story
 const IN_APP = ['knowledge-graph', 'file-explorer', 'content-viewer', 'node-editor'];
 const PRACTICES: [string, string][] = [['stories', 'Stories'], ['clean_engineering', 'Clean Eng'], ['ux', 'UX'], ['ddd', 'DDD'], ['bdd', 'BDD']];
 
+// A story the graph holds that breaks verb-noun-format, a rule of the Stories story map.
+const STORY_WITH_RULE = { node: { node_id: 'pay', name: 'Pay', practice: 'stories' }, rules: [{ slug: 'verb-noun-format', status: 'violating', violations: [] }] };
+// The collections of rules the panel offers for the selection: the Stories story map's and Clean Engineering code's.
+const RULES = { 'stories/story_map': ['verb-noun-format', 'story-name-captures-system-mechanic'], 'clean_engineering/code': ['keep-operations-small-focused'] };
+const rulesOf = (on: string[]) =>
+  Object.entries(RULES).map(([key, slugs]) => ({ key, is_on: on.includes(key), violation_count: key === 'stories/story_map' ? 2 : 0, rules: slugs.map((slug) => ({ slug, body: `${slug} says`, is_on: on.includes(key) })) }));
 const session = (name: string, root: string) => ({ name, session_file: name, root, repo_name: 'abd-cdd' }) as SessionData;
-const selection = (version: number, on: string[], stages: string[] = ['Specification']): GuidanceSelectionData => ({
+const selection = (version: number, on: string[], stages: string[] = ['Specification'], rulesOn: string[] = [], isCrossFile = false): GuidanceSelectionData => ({
   version,
   is_stage_chosen: true,
   stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map((title) => ({ name: title.toLowerCase(), title, is_selected: stages.includes(title) })),
@@ -42,6 +48,8 @@ const selection = (version: number, on: string[], stages: string[] = ['Specifica
   formats: [],
   fidelities: [],
   files_shown: 'session',
+  rules: rulesOf(rulesOn),
+  is_cross_file: isCrossFile,
   change_count: 0,
   changes_mark: '',
   commands: {},
@@ -63,6 +71,10 @@ class GuidancePageServer {
   graphFilters: Record<string, Record<string, string[]> | null> = { main: { types: ['Epic'] }, 'graph-fixes': { types: ['Epic', 'Story'] } };
   // The repository's Send fixes directly, as the board keeps it.
   sendsFixesDirectly = false;
+  // The collections of rules turned on and Cross-file, as the session keeps them, and how many presses changed them.
+  rulesOn: string[] = [];
+  isCrossFile = false;
+  presses = 0;
   panes: PaneData[] = PANES.map(([kind, title]) => ({ kind, title, is_in_app: IN_APP.includes(kind), is_on: IN_APP.includes(kind), is_parent: false }));
   // The checkout each call named, beside its path.
   readonly calls: { path: string; project: string | null; body: Record<string, unknown> }[] = [];
@@ -97,7 +109,11 @@ class GuidancePageServer {
     if (name?.[2] === 'guidance-selection') return this.selections[name[1]];
     if (name?.[2] === 'toggle-guidance') {
       this.graphFilters[name[1]] = { types: ['Epic', 'Story', 'Scenario'], written_in: ['story-map.md'] };
-      return { ...selection(99, ['stories', 'clean_engineering', 'ux']), files_shown: body.part === 'files' ? body.name : 'session' };
+      const named = String(body.name);
+      if (body.part === 'rules') this.rulesOn = this.rulesOn.includes(named) ? this.rulesOn.filter((key) => key !== named) : [...this.rulesOn, named];
+      if (body.part === 'cross_file') this.isCrossFile = !this.isCrossFile;
+      this.presses += 1;
+      return { ...selection(99 + this.presses, ['stories', 'clean_engineering', 'ux'], ['Specification'], this.rulesOn, this.isCrossFile), files_shown: body.part === 'files' ? body.name : 'session' };
     }
     if (name?.[2] === 'graph-filter') return this.graphFilters[name[1]];
     // The waiting read of the selection answers only once it changes, which nothing here does.
@@ -244,29 +260,75 @@ describe('the guidance panel choosing which files every pane shows', () => {
   });
 });
 
-describe('the guidance panel choosing how the open file is read and where fixes go', () => {
+describe('the guidance panel choosing which rules every pane shows and where fixes go', () => {
   const explorer = () => screen.getByRole('region', { name: 'File Explorer' });
   const fileReads = () => server.calls.filter(({ path }) => path.endsWith('/file') && path.startsWith('/session/'));
 
-  it('should offer Rules and Cross-file in the panel, both off, and neither in the File Explorer', async () => {
+  const rulesSwitch = (label: string) => within(panel()).getByRole('button', { name: label });
+
+  it('should offer each collection of rules and Cross-file in the panel, all off, and none in the File Explorer', async () => {
     await openPage();
-    await screen.findByRole('group', { name: 'Read the open file with' });
-    expect([within(panel()).getByRole('group', { name: 'Read the open file with' }) !== null, pressed('Read the open file with'), within(explorer()).queryByRole('group', { name: 'Read the open file with' })]).toEqual([true, [], null]);
+    await within(panel()).findByRole('group', { name: 'Rules' });
+    expect([pressed('Rules'), within(explorer()).queryByRole('button', { name: 'Cross-file' }), within(explorer()).queryByRole('button', { name: 'Rules' })]).toEqual([[], null, null]);
   });
 
-  it('should read the open file with its rules once Rules is pressed in the panel', async () => {
+  it("should ask the session to turn the Stories story map's rules on when its switch is pressed", async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByRole('button', { name: 'stories story map' }));
+    await waitFor(() => expect(pressed('Rules')).toEqual(['stories story map', ...RULES['stories/story_map']]));
+    expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'rules', name: 'stories/story_map' }]);
+  });
+
+  it('should ask the session to turn one rule off alone when its switch is pressed', async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByRole('button', { name: 'verb-noun-format' }));
+    expect(server.calls.filter(({ path }) => path.endsWith('/toggle-guidance')).map(({ body }) => body)).toEqual([{ part: 'rule', name: 'stories/story_map/verb-noun-format' }]);
+  });
+
+  it('should read the open file with its rules once a collection of rules is on in the panel', async () => {
     window.history.replaceState(null, '', `/?project=${WORKTREE}&file=docs/cart.md`);
     await openPage();
     await waitFor(() => expect(fileReads().length).toBeGreaterThan(0));
-    await userEvent.click(within(panel()).getByRole('button', { name: 'Rules' }));
+    await userEvent.click(rulesSwitch('stories story map'));
     await waitFor(() => expect(fileReads().at(-1)?.body.rules).toBe(true));
   });
 
-  it('should show the Knowledge Graph its violations only while Rules is on in the panel', async () => {
+  it('should read the open file with the rules across the whole working copy once Cross-file is on in the panel', async () => {
+    window.history.replaceState(null, '', `/?project=${WORKTREE}&file=docs/cart.md`);
     await openPage();
-    expect((await screen.findByTestId('graph')).dataset.rules).toBe('false');
-    await userEvent.click(within(panel()).getByRole('button', { name: 'Rules' }));
-    await waitFor(() => expect(screen.getByTestId('graph').dataset.rules).toBe('true'));
+    await waitFor(() => expect(fileReads().length).toBeGreaterThan(0));
+    await userEvent.click(rulesSwitch('Cross-file'));
+    await waitFor(() => expect(fileReads().at(-1)?.body.cross_file).toBe(true));
+  });
+
+  it('should show the Knowledge Graph only the rules the panel has on', async () => {
+    await openPage();
+    expect((await screen.findByTestId('graph')).dataset.rules).toBe('0');
+    await userEvent.click(rulesSwitch('stories story map'));
+    await waitFor(() => expect(screen.getByTestId('graph').dataset.rules).toBe('1'));
+  });
+
+  it("should show each collection's count of violations from the session", async () => {
+    await openPage();
+    const counts = (await within(panel()).findAllByTitle(/violations of the .* rules in the session's live graph/)).map((count) => count.textContent);
+    expect(counts).toEqual(['2', '0']);
+  });
+
+  describe("with the Stories story map's count pressed", () => {
+    const rightPanel = () => screen.queryByRole('complementary', { name: 'Violations of the stories story map rules' });
+
+    it('should open its violations in the right panel', async () => {
+      await openPage();
+      await userEvent.click((await within(panel()).findAllByTitle(/violations of the stories story map rules/))[0]!);
+      expect(await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' })).not.toBeNull();
+    });
+
+    it('should give the panes the whole width again once the right panel is closed', async () => {
+      await openPage();
+      await userEvent.click((await within(panel()).findAllByTitle(/violations of the stories story map rules/))[0]!);
+      await userEvent.click(within((await screen.findByRole('complementary', { name: 'Violations of the stories story map rules' }))).getByRole('button', { name: 'Close the right panel' }));
+      expect(rightPanel()).toBeNull();
+    });
   });
 
   it("should say on the panel's last line that fixes go through you, and none in the File Explorer", async () => {

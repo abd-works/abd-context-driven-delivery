@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
-import type { GuidanceSelectionData } from '@cdd/space/session/session'
+import type { GuidanceSelectionData, RulesCollectionData } from '@cdd/space/session/session'
 
 import { FilesPage } from './files-page'
 import { linkTo, openedInPanel } from './panel-of-files'
@@ -30,6 +30,9 @@ class FakeFilesServer implements CddApi {
   practices = ['stories', 'ddd']
   formats: string[] = []
   workpathFiles: object[] = []
+  // The collections of rules turned on and Cross-file, as the guidance panel turns them (SessionRulesChosen).
+  rulesOn: string[] = []
+  isCrossFile = false
   private readonly waiting: (() => void)[] = []
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
@@ -94,6 +97,8 @@ class FakeFilesServer implements CddApi {
     const flip = (names: string[]) => (names.includes(name) ? names.filter(each => each !== name) : [...names, name])
     if (part === 'stage') return this.update({ stages: flip(this.stages ?? []) })
     if (part === 'practice') return this.update({ practices: flip(this.practices) })
+    if (part === 'rules') return this.update({ rulesOn: flip(this.rulesOn) })
+    if (part === 'cross_file') return this.update({ isCrossFile: !this.isCrossFile })
     return this.update({ formats: flip(this.formats) })
   }
 
@@ -102,6 +107,8 @@ class FakeFilesServer implements CddApi {
     if (body.stages) this.stages = [...(body.stages as string[])]
     if (body.practices) this.practices = [...(body.practices as string[])]
     if (body.formats) this.formats = [...(body.formats as string[])]
+    if (body.rulesOn) this.rulesOn = [...(body.rulesOn as string[])]
+    if (body.isCrossFile !== undefined) this.isCrossFile = Boolean(body.isCrossFile)
     this.version += 1
     this.waiting.splice(0).forEach(answer => answer())
     return this.selection()
@@ -131,6 +138,8 @@ class FakeFilesServer implements CddApi {
         { label: 'markdown', formats: ['markdown'], offered: fidelities.length, is_chosen: this.formats.includes('markdown') },
         { label: 'diagram', formats: ['drawio', 'claude_artifact'], offered: fidelities.length, is_chosen: this.formats.includes('diagram') },
       ],
+      rules: ['stories/story_map', 'ddd/bounded_context'].map((key): RulesCollectionData => ({ key, is_on: this.rulesOn.includes(key), violation_count: 0, rules: [] })),
+      is_cross_file: this.isCrossFile,
       fidelities,
     } as GuidanceSelectionData
   }
@@ -872,32 +881,38 @@ describe('Send Files App Failures To Chat', () => {
 
 describe('Browse Files Without Reading Rules', () => {
   describe('with a file open', () => {
-    async function opened(): Promise<{ page: FilesPage; server: FakeFilesServer }> {
+    async function opened(): Promise<{ page: FilesPage; server: FakeFilesServer; stop: () => void }> {
       const server = new FakeFilesServer()
-      const page = new FilesPage(server, linkTo('release-2', `${STAGE_LINK}&file=.context/stories-story-map.md`))
-      await started(page)
-      return { page, server }
+      const { page, stop } = await following(server)
+      await page.open('.context/stories-story-map.md')
+      await settled()
+      return { page, server, stop }
     }
 
     const lastRead = (server: FakeFilesServer) => server.posted('/file').at(-1)?.body
 
     it('should read it with no rules and no cross-file rules', async () => {
-      const { server } = await opened()
+      const { server, stop } = await opened()
+      stop()
       expect(lastRead(server)).toMatchObject({ rules: false, cross_file: false })
     })
 
-    describe('that has Rules turned on', () => {
+    describe("that has the story map's rules turned on in the guidance panel", () => {
       it('should read it again with its rules', async () => {
-        const { page, server } = await opened()
-        await page.toggleRules()
+        const { server, stop } = await opened()
+        server.toggle('rules', 'stories/story_map')
+        await settled()
+        stop()
         expect(lastRead(server)).toMatchObject({ rules: true, cross_file: false })
       })
     })
 
-    describe('that has Cross-file turned on', () => {
+    describe('that has Cross-file turned on in the guidance panel', () => {
       it('should read it again with only the rules across the whole working copy', async () => {
-        const { page, server } = await opened()
-        await page.toggleCrossFile()
+        const { server, stop } = await opened()
+        server.toggle('cross_file', '')
+        await settled()
+        stop()
         expect(lastRead(server)).toMatchObject({ rules: false, cross_file: true })
       })
     })
@@ -1256,8 +1271,15 @@ describe('View File In Source View Before Its Folds', () => {
       })
 
       it('should ask for the source no second time when the open file is read again with its rules', async () => {
-        const { page, server } = await read()
-        await page.toggleRules()
+        const server = new GraphReadingServer()
+        const { page, stop } = await following(server)
+        const opened = page.open('src/order.py')
+        await settled()
+        server.finishReading()
+        await opened
+        server.toggle('rules', 'stories/story_map')
+        await settled()
+        stop()
         expect(server.posted('/file').map(post => post.body.folds)).toEqual([false, true, true])
       })
     })

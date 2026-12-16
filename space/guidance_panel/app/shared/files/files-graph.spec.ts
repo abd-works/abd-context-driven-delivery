@@ -56,6 +56,8 @@ const ACTIVATE_TOO_LONG: ViolationData = { rule: 'keep-operations-small-focused'
 const ACTIVATE_CANDIDATE = ruleOf('use-intention-revealing-names', 'candidate', [{ ...ACTIVATE_TOO_LONG, rule: 'use-intention-revealing-names', line: 462, end_line: 463, message: 'activate may not say why it exists', severity: 'candidate' }])
 // Seed: Ticket.activate's one metric, past its limit, as the graph answers it with the node's entry.
 const ACTIVATE_LINES: NodeMetricData = { name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }
+// The collection of rules activate's rules are in, as the guidance panel names it.
+const CODE_RULES = 'clean_engineering/code'
 const ACTIVATE_RULES = [ruleOf('keep-operations-small-focused', 'violating', [ACTIVATE_TOO_LONG]), ruleOf('use-intention-revealing-names', 'passing'), ruleOf('hide-inner-details', 'prompt')]
 const CHECKOUT_FLOW_NODES: SeedNode[] = [
   { id: 'stories', name: 'Stories', type: 'Practice', file: '', start: 0, end: 0, parent: '' },
@@ -159,14 +161,22 @@ class FakeFilesServer implements CddApi {
     return CHECKOUT_FLOW_FILES.map(file => ({ ...file, is_listed: file.fidelities.some(slug => listed.includes(slug)), is_in_changes: file.is_changed }))
   }
 
-  // A press on a practice's toggle, as Session.toggle_guidance answers it: the practice taken out of those selected, or put in.
-  toggle(_part: string, name: string): GuidanceSelectionData {
-    return this.update({ practices: this.practices.includes(name) ? this.practices.filter(each => each !== name) : [...this.practices, name] })
+  // The collections of rules the guidance panel turned on (SessionRulesChosen); Clean Engineering's code holds the rules
+  // activate runs.
+  rulesOn: string[] = []
+
+  // A press on a practice's toggle, or on a collection of rules, as Session.toggle_guidance answers it: the one named
+  // taken out of those selected, or put in.
+  toggle(part: string, name: string): GuidanceSelectionData {
+    const flip = (names: string[]) => (names.includes(name) ? names.filter(each => each !== name) : [...names, name])
+    if (part === 'rules') return this.update({ rulesOn: flip(this.rulesOn) })
+    return this.update({ practices: flip(this.practices) })
   }
 
   // A change made on the chat bar or in the page: the version moves and every waiting read answers.
   update(body: Record<string, unknown>): GuidanceSelectionData {
     if (body.practices) this.practices = [...(body.practices as string[])]
+    if (body.rulesOn) this.rulesOn = [...(body.rulesOn as string[])]
     this.version += 1
     this.waiting.splice(0).forEach(answer => answer())
     return this.selection()
@@ -187,6 +197,8 @@ class FakeFilesServer implements CddApi {
       practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key) })),
       formats: [],
       files_shown: 'session',
+      rules: [CODE_RULES].map(key => ({ key, is_on: this.rulesOn.includes(key), violation_count: 0, rules: ACTIVATE_RULES.map(rule => ({ slug: rule.slug, body: '', is_on: this.rulesOn.includes(key) })) })),
+      is_cross_file: false,
       change_count: 0,
       changes_mark: '',
       node_filter: {},
@@ -777,7 +789,7 @@ describe('Show Rules Only When Asked', () => {
       await page.open(TICKET_CODE)
       await settled()
       stop()
-      expect([page.state.reads.rules, page.state.file?.violations]).toEqual([false, []])
+      expect([page.chosenRules.isRead, page.state.file?.violations]).toEqual([false, []])
     })
 
     it('should mark no node of the graph list as breaking a rule, and offer no rules under activate once opened', async () => {
@@ -825,7 +837,8 @@ describe('See Rules Under Node', () => {
   describe("with Ticket open in checkout-flow's graph", () => {
     async function ticketOpen() {
       const shown = await showingGraph()
-      await shown.page.toggleRules()
+      shown.server.toggle('rules', CODE_RULES)
+      await settled()
       await shown.page.graph.toggle(entryNamed(shown.page, 'Clean Engineering'))
       await shown.page.graph.toggle(entryNamed(shown.page, 'Ticket'))
       shown.stop()
@@ -925,7 +938,8 @@ describe('Fix Graph Violations From Files App', () => {
   describe("with activate's broken rule shown in checkout-flow's graph, opened from chat-1", () => {
     async function activateShown() {
       const shown = await showingGraph()
-      await shown.page.toggleRules()
+      shown.server.toggle('rules', CODE_RULES)
+      await settled()
       await shown.page.graph.toggle(entryNamed(shown.page, 'Clean Engineering'))
       await shown.page.graph.toggle(entryNamed(shown.page, 'Ticket'))
       shown.stop()

@@ -3,6 +3,7 @@ import { ChatClientGenerated } from '@cdd/harness/chat/chat'
 import { NOT_SENT, SENT_TO_CHAT, type FixOutcome } from '../source/violation-prompt'
 import type { RuleOnNodeData, NodeSourceData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData, RangeData, SessionClientGenerated } from '@cdd/space/session/session'
+import { ChosenRules } from './chosen-rules'
 
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
@@ -163,12 +164,12 @@ export class FilesGraph {
     return new ExplorerTrees([...Object.values(branches), ...(trees ?? [])]).rulesHeldBy(nodeId)
   }
 
-  // The rules the graph list shows under entry: its rules while the guidance panel's Rules is on, else none.
+  // The rules the graph list and the Knowledge Graph's tree show under entry: those the guidance panel has on.
   rulesShownOf(entry: ExplorerEntryData): RuleOnNodeData[] {
-    return this.store.state.reads.rules ? this.rulesOf(entry) : []
+    return new ChosenRules(this.store.state.guidance).shownOf(entry.node.practice, this.rulesOf(entry))
   }
 
-  // Whether the graph list marks entry as breaking a rule, which it does only while Rules is on.
+  // Whether the graph list marks entry as breaking a rule, which it does only for a rule the guidance panel has on.
   breaksARule(entry: ExplorerEntryData): boolean {
     return this.rulesShownOf(entry).some(isFailing)
   }

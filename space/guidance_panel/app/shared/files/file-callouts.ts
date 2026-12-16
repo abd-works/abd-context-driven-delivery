@@ -1,5 +1,6 @@
 import type { SessionClientGenerated, SessionFileData } from '@cdd/space/session/session'
 import type { SourceCallout } from '../source/source-callouts'
+import { ChosenRules } from './chosen-rules'
 
 import type { FilesStore } from './files-state'
 import { calloutsOf, fileAnswered } from './source-of-file'
@@ -35,7 +36,7 @@ export class FileCallouts {
 
   // The callouts of the file at path, read as the open file is read, which a section opened in place shows on its lines.
   async in(path: string): Promise<SourceCallout[]> {
-    const { rules, crossFile } = this.store.state.reads
+    const { isRead: rules, isCrossFile: crossFile } = new ChosenRules(this.store.state.guidance)
     const file = await this.file(path, rules, crossFile)
     return file ? calloutsOf(file) : []
   }

@@ -1,4 +1,4 @@
-import { useEffect, useReducer, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { PanesView } from '@panes-app/panes-view';
 import { reasonOf } from '@cdd/cdd-page-failures';
 
@@ -11,6 +11,8 @@ import { failures, panel } from './page';
 import { NodeEditorPane } from './node-editor/node-editor-pane';
 import { look } from './page-look';
 import { PaneErrorBoundary } from './pane-error-boundary';
+import { RightPanel } from './right-panel';
+import { RightPanelView } from './right-panel-view';
 import { useSessionFiles } from './session-files';
 import type { FilesPage } from './shared/files/files-page';
 import { useFilesState } from './shared/files/use-files-state';
@@ -18,8 +20,8 @@ import './guidance-page.css';
 
 const UNCAUGHT = 'An uncaught failure in the guidance page';
 
-// The page of the master app: the guidance panel across the top and the panes that are on below it, each UI drawn from
-// its own folder here. It lives in a component module, not in main.tsx, so a change to the panel or the api is swapped
+// The page of the master app: the guidance panel across the top, the panes that are on below it, each UI drawn from
+// its own folder here, and the right panel beside them while it shows a report. It lives in a component module, not in main.tsx, so a change to the panel or the api is swapped
 // in here while the page runs; main.tsx run a second time would make a second React root on the same element, and the two
 // remove each other's nodes.
 export function GuidancePage() {
@@ -35,10 +37,15 @@ export function GuidancePage() {
   // While another session opens no UI is drawn, so each leaves the session before on the checkout it worked in.
   const session = panel.opening ? null : panel.session;
   const files = useSessionFiles(panel);
+  const shownFiles = session ? files : null;
+  const rightPanel = useMemo(() => (shownFiles ? new RightPanel(shownFiles) : null), [shownFiles]);
   return (
     <div className="guidance-page">
-      <GuidancePanelView panel={panel} files={session ? files : null} />
-      <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+      <GuidancePanelView panel={panel} files={shownFiles} rightPanel={rightPanel} />
+      <div className="guidance-page-body">
+        <PanesView panes={panel.panes} uis={session && files ? paneUis(`${session.root}:${session.name}`, panel.practicesOn, panel.patterns?.on ?? null, panel.graphFilter, files) : null} onTurnOff={(kind) => void panel.turnPaneOn(kind, false)} />
+        <RightPanelView panel={rightPanel} files={shownFiles} />
+      </div>
       <FailureToasts failures={failures} />
     </div>
   );
@@ -62,10 +69,10 @@ function paneUis(session: string, practicesOn: string | null, patternsOn: string
 }
 
 // The Knowledge Graph on the page's files: it reads the page's session for the files the page lists, the nodes chosen
-// are the page's, and its rules show while the panel's Rules is on.
+// are the page's, and it shows the rules the guidance panel has on, as the File Explorer's graph list does.
 function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, files }: { practicesOn: string | null; patternsOn: string | null; graphFilter: string | null; files: FilesPage }) {
-  const { reads } = useFilesState(files);
-  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} showsRules={reads.rules} nodes={files.nodes} session={files.session} paths={files.graph.paths} />;
+  useFilesState(files);
+  return <KnowledgeGraphPane practicesOn={practicesOn} patternsOn={patternsOn} nodeFilter={graphFilter} rulesShownOf={(entry) => files.graph.rulesShownOf(entry)} nodes={files.nodes} session={files.session} paths={files.graph.paths} />;
 }
 
 // A failure nothing caught is shown on the page and sent to the chat that opened it.

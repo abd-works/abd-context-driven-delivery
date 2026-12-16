@@ -23,6 +23,7 @@ import { FilesNotices } from './files-notices'
 import { isDrawio, isWhiteboard } from './files-paths'
 import { FilesStore, type ChosenNode, type FidelityFiles, type FilesScope, type SelectedNode } from './files-state'
 import { formatGlyphOf } from '@session-practices/format-chips'
+import { ChosenRules } from './chosen-rules'
 import { GuidanceSelector } from './guidance-selector'
 import { LinkedFile, followsALink } from './linked-file'
 import { OpenFiles } from './open-files'
@@ -345,18 +346,10 @@ export class FilesPage {
     return 'No files here yet.'
   }
 
-  // Turns on or off the open file's own rules: it is read on its own and only its rules run, under a second. The open
-  // file is read again with them.
-  async toggleRules(): Promise<void> {
-    this.store.change(({ reads }) => ({ reads: { ...reads, rules: !reads.rules } }))
-    await this.refreshShown()
-  }
-
-  // Turns on or off the rules only the whole working copy finds in the open file, linking files and practices, which
-  // takes far longer; apart from its own rules, which Rules turns on.
-  async toggleCrossFile(): Promise<void> {
-    this.store.change(({ reads }) => ({ reads: { ...reads, crossFile: !reads.crossFile } }))
-    await this.refreshShown()
+  // Which rules every pane shows, as the guidance panel chose them for the session: the open files are read with their
+  // own rules while any collection is on, and with the rules only the whole working copy finds while Cross-file is on.
+  get chosenRules(): ChosenRules {
+    return new ChosenRules(this.state.guidance)
   }
 
   // A file a person presses in the list: a whiteboard on a board opens that board in Claude, since the board is the
@@ -427,7 +420,7 @@ export class FilesPage {
   // A file opened below the first: one that does not read, or answers no file, is shown and told, and the others open.
   private async readBeside(path: string): Promise<SessionFileData | null> {
     try {
-      const { rules, crossFile } = this.state.reads
+      const { isRead: rules, isCrossFile: crossFile } = this.chosenRules
       const file = this.withRulesAsked(await this.callouts.file(path, rules, crossFile))
       if (file) void this.members.read(path)
       return file
@@ -486,7 +479,7 @@ export class FilesPage {
     // A whiteboard file is only a pointer to its board in Claude, so nothing is read from it.
     if (isWhiteboard(path)) return
     try {
-      const { rules, crossFile } = this.state.reads
+      const { isRead: rules, isCrossFile: crossFile } = this.chosenRules
       const file = this.withRulesAsked(await this.callouts.file(path, rules, crossFile))
       if (this.state.openPath !== path) return
       this.store.change(() => ({ file, problem: '', isReadingFolds: false }))
@@ -514,7 +507,7 @@ export class FilesPage {
 
   // The file as the page shows it: its broken rules show only while Rules or Cross-file is on.
   private withRulesAsked(file: SessionFileData | null): SessionFileData | null {
-    const { rules, crossFile } = this.state.reads
+    const { isRead: rules, isCrossFile: crossFile } = this.chosenRules
     return file && !rules && !crossFile ? { ...file, violations: [] } : file
   }
 

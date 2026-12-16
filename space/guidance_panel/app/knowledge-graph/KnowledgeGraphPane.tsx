@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 import type { SessionClientGenerated } from '@cdd/space/session/session';
 import { useExplorerFilter, type ExplorerFilter } from './explorer/explorer-filter';
 import { useGraphLoad } from './explorer/graph-load';
@@ -18,9 +19,9 @@ import { api, sync } from './graph/graph-page';
 // the tree shows the nodes of those files and never the session another page or chat opened on the same checkout.
 // The tree follows the guidance panel: it holds the practices and patterns the panel has on (practicesOn, patternsOn), loaded
 // once they are read and again when they change, and the nodes of what the panel has chosen (nodeFilter), its only filter;
-// its rules and violations show only while the panel's Rules is on (showsRules). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
+// its rules and violations show only as the panel's rules are on (rulesShownOf). The node chosen is the page's (nodes), which the Content Viewer shows, so this pane draws no source.
 // Every failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
-export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, showsRules, nodes, session, paths }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; showsRules: boolean; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[] }) {
+export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, rulesShownOf, nodes, session, paths }: { practicesOn: string | null; patternsOn: string | null; nodeFilter: string | null; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; nodes: ChosenNodes; session: SessionClientGenerated; paths: string[] }) {
   const status = useLoadStatus();
   useServerProgress(status);
   const filter = useExplorerFilter(status, nodeFilter, { session, paths });
@@ -38,7 +39,7 @@ export function KnowledgeGraphPane({ practicesOn, patternsOn, nodeFilter, showsR
         <WindowSyncBar sync={sync} />
         {status.said && !status.loading ? <p className="load-said" role="status">{status.said}</p> : null}
         {nodeFilter !== null && filter.isNothingChosen && !status.loading ? <p className="load-said" role="status">Nothing is in the chosen stages, practices and formats.</p> : null}
-        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} showsRules={showsRules} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes), edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync) }} />
+        <ExplorerSplit status={status} filter={filter} nodes={nodes} following={following} rulesShownOf={rulesShownOf} editing={{ views: NODE_VIEWS, api, onEdited: () => readEdited(filter, nodes), edit: (node) => void nodes.edit({ nodeId: node.node_id, name: node.name, rules: filter.trees.rulesOf(node.node_id), node }, sync) }} />
       </div>
     </div>
   );
@@ -50,7 +51,7 @@ async function readEdited(filter: ExplorerFilter, nodes: ChosenNodes): Promise<v
 }
 
 // The tree of the graph.
-function ExplorerSplit({ status, filter, nodes, following, showsRules, editing }: { status: LoadStatus; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; showsRules: boolean; editing: NodeEditing }) {
+function ExplorerSplit({ status, filter, nodes, following, rulesShownOf, editing }: { status: LoadStatus; filter: ExplorerFilter; nodes: ChosenNodes; following: WindowFollowing; rulesShownOf: (entry: ExplorerEntryData) => RuleOnNodeData[]; editing: NodeEditing }) {
   const { ids, rule } = useChosenNodes(nodes, sync);
   const { trees } = filter;
   // Another window names a node without its rules, and a tree read again may hold others.
@@ -65,7 +66,7 @@ function ExplorerSplit({ status, filter, nodes, following, showsRules, editing }
         error={status.error}
         selectedIds={ids}
         activeRule={rule}
-        showsRules={showsRules}
+        rulesShownOf={rulesShownOf}
         onSelect={(selection, also) => void following.choose(selection, also)}
         onOpenBranch={(nodeId) => filter.openBranch(nodeId)}
         editing={editing}

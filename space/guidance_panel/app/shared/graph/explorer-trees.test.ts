@@ -9,7 +9,7 @@ const entry = (nodeId: string, children: ExplorerEntryData[] = [], leftOut = 0, 
   ({ node: { node_id: nodeId, name: nodeId, type: 'OoadClass', practice: 'clean_engineering', source: null }, label: nodeId, children, rules, rule_texts: {}, metrics: [], warnings: [], edge: null, children_left_out: leftOut }) as unknown as ExplorerEntryData;
 
 // The practice trees the Graph app's explorer shows: each branch read later takes the place of the entry that left it
-// out, and the trees answer the rules a node runs and whether an entry breaks one.
+// out, and the trees answer the rules a node runs.
 describe('the explorer trees', () => {
   const trees = new ExplorerTrees([entry('Cart', [entry('Cart.total', [], 0, [rule('use-typed-signatures', 'violating'), rule('verb-noun-format', 'passing')]), entry('Cart.add', [], 2)])]);
 
@@ -19,27 +19,6 @@ describe('the explorer trees', () => {
 
   it('should answer no rules for a node they do not hold', () => {
     expect(trees.rulesOf('Order')).toEqual([]);
-  });
-
-  it('should say an entry is violating when a rule it runs is broken', () => {
-    expect([trees.isViolating(trees.entries[0]!.children[0]!), trees.isViolating(trees.entries[0]!)]).toEqual([true, false]);
-  });
-
-  // A rule that requires a judge lists candidates: places to read, which nothing has decided are wrong.
-  describe('with an entry whose rule that requires a judge listed it as a candidate', () => {
-    const listed = new ExplorerTrees([entry('Press The Mark', [], 0, [rule('when-names-intent-not-interface-gesture', 'candidate')])]);
-
-    it('should say the entry holds a candidate', () => {
-      expect(listed.hasCandidate(listed.entries[0]!)).toBe(true);
-    });
-
-    it('should not say the entry is violating', () => {
-      expect(listed.isViolating(listed.entries[0]!)).toBe(false);
-    });
-
-    it('should say an entry whose rule is broken holds no candidate', () => {
-      expect(trees.hasCandidate(trees.entries[0]!.children[0]!)).toBe(false);
-    });
   });
 
   describe('with a branch read for an entry that left its children out', () => {
