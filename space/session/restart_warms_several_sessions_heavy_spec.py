@@ -102,6 +102,16 @@ def _warming() -> list[str]:
     return [thread.name for thread in threading.enumerate() if thread.name.startswith(WARM_RUNS)]
 
 
+def _cart_total_opened_in_main(project: ProjectTools) -> str:
+    """The text of Cart's total as main's warmed graph holds it once a call opens the cart's file: a graph opened by
+    names forgets the nodes of a file changed since it was saved and reads that file when a node of it is opened (CDR
+    0007); nothing reads it after a call answers (card 1032736f2259)."""
+    graph = SERVED_SESSIONS.of_project(project.root.resolve()).named("main").session_graph.graph
+    graph.reads.open_files([project.root.resolve() / SHOP / "cart.ts"])
+    totals = [node for node in graph.practices.opened["clean_engineering"].reading.in_graph.nodes("Operation") if node.name == "total" and node.source.file.endswith(f"{SHOP}cart.ts")]
+    return "".join(node.source.text for node in totals)
+
+
 class _CallsAsked:
     """board.overview and server-health.report asked again and again as a chat's calls, each the longest it took."""
 
@@ -177,8 +187,8 @@ with description("a restarted cdd server, with chats on several sessions, warmin
     with it("should leave the graph of every other session a chat has open until a call asks for it"):
         expect([run for run in self.calls.runs_seen if run.startswith("warm-graph-") and run != "warm-graph-main"]).to(equal([]))
 
-    with it("should catch up the file changed since the graphs were saved"):
-        expect(self.calls.runs_seen).to(contain("put-off-reads"))
+    with it("should read the file changed since the graphs were saved when a call opens it"):
+        expect(_cart_total_opened_in_main(self.project)).to(contain("return 12"))
 
     with it("should answer board.overview within its budget all along"):
         expect(self.calls.longest["board.overview"]).to(be_below(CALL_BUDGET_SECONDS))
