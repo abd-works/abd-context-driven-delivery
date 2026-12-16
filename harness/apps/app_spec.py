@@ -6,6 +6,7 @@ no process; the e2e spec kanban_app_install_e2e_spec.py runs real npm."""
 import json
 import shutil
 import socket
+import subprocess
 import tempfile
 from pathlib import Path
 from urllib.parse import urlencode
@@ -325,6 +326,17 @@ with description("an app's server"):
             orphans = OrphansStarted(ports, 8778)
             AppServer(NodeScript(Path("app"), "serve.js"), (8778,), ports, ServingLane(Path("served")), starter=orphans).start()
             expect(orphans.started).to(equal([(["node", "serve.js"], Path("app"))]))
+
+        # A starter that cannot start the command, such as one that finds no node, was reported only as nothing
+        # answering on the server's ports, with what the starter said thrown away (review of card 655cd85c8ec8).
+        with context("with an orphan start whose starter cannot start the command"):
+            with before.each:
+                said = subprocess.CompletedProcess([], 1, stdout="", stderr="FileNotFoundError: [WinError 2] node was not found")
+                starter = OrphanStart("python", run=lambda *_, **__: said)
+                self.server = AppServer(NodeScript(Path("app"), "serve.js"), (8778,), MachinePorts(), ServingLane(Path("served")), starter=starter)
+
+            with it("should refuse with AppServerNotRestarted, saying what the starter said"):
+                expect(self.server.start).to(raise_error(AppServerNotRestarted, contain("node was not found")))
 
     # A board drawn many times asks each app's status each time, and on Windows each probe of a closed port waits out its
     # timeout, so the server answers what it last found for a few seconds, or until it is started or stopped.

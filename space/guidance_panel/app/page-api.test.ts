@@ -52,16 +52,41 @@ describe('A call the server did not answer', () => {
   });
 });
 
-// The Graph app's server stops when nothing keeps it running, as when the cdd server that started it was ended with its
-// whole process tree; the page then says which server is gone and how to start it, not only "Failed to fetch".
-describe('A call to a Graph app server that is not running', () => {
+// An app's server stops when nothing keeps it running, as when the cdd server that started it was ended with its whole
+// process tree; the page then says which app's server is gone and how to start it, not only "Failed to fetch". Only a
+// read sent again once is known to be unanswered for that reason: an edit whose answer was lost may already have run, so
+// the page says to check before sending it again (review of card 655cd85c8ec8).
+describe('A call to an app server that does not answer', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('should name the Graph app server, the call it did not answer and how to start it again', async () => {
-    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
-    await expect(new PageApi('').post('/cdd/call', { tool: 'story.rename' })).rejects.toThrow(
-      /The Graph app's server .* did not answer \/cdd\/call: it is not running\. Open the Graph app again .*app\.open.*Graph/,
-    );
+  describe('with a read sent again once and still unanswered', () => {
+    it('should name the app server, the call, and how to start it again', async () => {
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(new PageApi('').post('/cdd/progress')).rejects.toThrow(
+        /The Graph app's server .* did not answer \/cdd\/progress: it is not running\. Open the Graph app again .*app\.open.*Graph/,
+      );
+    });
+  });
+
+  describe('with an edit that got no answer', () => {
+    it('should say the edit may or may not have run, and to check before sending it again', async () => {
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(new PageApi('').post('/cdd/call', { tool: 'story.rename' })).rejects.toThrow(
+        /did not answer \/cdd\/call, so it may or may not have run: check whether its change was made before sending it again/,
+      );
+    });
+
+    it('should not say the server is not running, which it does not know', async () => {
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(new PageApi('').post('/cdd/call', { tool: 'story.rename' })).rejects.not.toThrow(/it is not running/);
+    });
+  });
+
+  describe('with a page of another app', () => {
+    it('should name that app and how to open it', async () => {
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(new PageApi('', 'Kanban').post('/cdd/progress')).rejects.toThrow(/The Kanban app's server .*app\.open.*"Kanban"/);
+    });
   });
 
   it('should leave a call the server answered with a failure as the server said it', async () => {

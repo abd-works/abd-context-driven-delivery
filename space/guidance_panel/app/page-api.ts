@@ -11,14 +11,34 @@ class PageCallFailure extends Error {
   }
 }
 
-// A call nothing answered, because the Graph app's server is not running, as when the cdd server that started it was
-// ended with its whole process tree: the page says which server is gone and how to start it, where the browser says only
-// "Failed to fetch".
+// The app whose pages this folder builds: the Graph app, the master app of every CDD UI (harness/graph/graph_app.py).
+const GRAPH_APP = 'Graph';
+
+// How the page's app is started again when its server is gone: opening the app starts its server.
+const startedAgain = (app: string): string =>
+  `If its server is not running, open the ${app} app again (the app.open tool with app "${app}"), which starts it, then reload this page.`;
+
+const pageAddress = (): string => globalThis.location?.origin ?? "this page's address";
+
+// A read sent once more and still unanswered, because the app's server is not running, as when the cdd server that started
+// it was ended with its whole process tree: the page says which server is gone and how to start it, where the browser says
+// only "Failed to fetch".
 class ServerNotRunning extends PageCallFailure {
-  constructor(path: string, unanswered: TypeError) {
+  constructor(app: string, path: string, unanswered: TypeError) {
     super(
-      `The Graph app's server at ${globalThis.location?.origin ?? 'this page\'s address'} did not answer ${path}: it is not running. ` +
-        `Open the Graph app again (the app.open tool with app "Graph"), which starts its server, then reload this page. (${unanswered.message})`,
+      `The ${app} app's server at ${pageAddress()} did not answer ${path}: it is not running. ` +
+        `Open the ${app} app again (the app.open tool with app "${app}"), which starts its server, then reload this page. (${unanswered.message})`,
+    );
+  }
+}
+
+// A call sent once whose answer never came: the server may have stopped, or the connection closed after it ran the call,
+// so the page cannot tell whether an edit was made, and says to check before sending it again rather than make it twice.
+class CallUnanswered extends PageCallFailure {
+  constructor(app: string, path: string, unanswered: TypeError) {
+    super(
+      `The ${app} app's server at ${pageAddress()} did not answer ${path}, so it may or may not have run: check whether its change ` +
+        `was made before sending it again. ${startedAgain(app)} (${unanswered.message})`,
     );
   }
 }
@@ -32,7 +52,8 @@ const RESENT_READS = new Set(['/cdd/progress']);
 export class PageApi implements CddApi {
   private openProject: string;
 
-  constructor(project: string = projectOfPage()) {
+  // app is the label of the app the page belongs to, which its failures name.
+  constructor(project: string = projectOfPage(), private readonly app: string = GRAPH_APP) {
     this.openProject = project;
   }
 
@@ -79,9 +100,9 @@ export class PageApi implements CddApi {
       return await send();
     } catch (unanswered) {
       if (!(unanswered instanceof TypeError)) throw unanswered;
-      if (!RESENT_READS.has(path)) throw new ServerNotRunning(path, unanswered);
+      if (!RESENT_READS.has(path)) throw new CallUnanswered(this.app, path, unanswered);
       return send().catch((again: unknown) => {
-        throw again instanceof TypeError ? new ServerNotRunning(path, again) : again;
+        throw again instanceof TypeError ? new ServerNotRunning(this.app, path, again) : again;
       });
     }
   }
