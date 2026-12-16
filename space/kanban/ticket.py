@@ -1478,7 +1478,7 @@ class FidelityProgress(Work):
         """How many violations of its rules its ticket's session's live graph holds, as the guidance panel counts them
         (*RulesCollection.violation_count*), with no validate run, and the findings its latest report's judgment adds,
         which no graph holds: what the chat bar's dot and the board's tile show."""
-        return self._required.fidelity.rules.violation_count + self._judged_count
+        return self._required.fidelity.rules.violation_count_chosen_by(self._required.output.practice.session.rules_chosen) + self._judged_count
 
     @cached_property
     def _violation_count(self) -> int:

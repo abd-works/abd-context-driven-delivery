@@ -69,9 +69,11 @@ class SessionRulesChosen:
         practice = output.guidance
         collections = [practice.rules, *(fidelity.rules for fidelity in practice.fidelities)]
         holding = [collection for collection in collections if violation.rule in collection.entries]
+        # Asked of this session's own choice: the collections are the checkout's main session's, shared, and would ask
+        # whichever session calls.
         if not holding:
-            return any(collection.is_on for collection in collections)
-        return any(collection[violation.rule].is_on for collection in holding)
+            return any(self.collection_on(collection.key) for collection in collections)
+        return any(self.collection_on(collection.key) and not self.rule_off(collection[violation.rule].key) for collection in holding)
 
     @property
     def _fields(self):

@@ -79,7 +79,7 @@ class CheckoutGraph(WriteFailuresTold):
                     if self._graph is not None:
                         return self._graph
                     forgotten = self._forgotten
-                practices = self.main.session_practices.every
+                practices = self.shared_practices
                 made = self._graph_made(practices)
                 with self._lock:
                     if forgotten == self._forgotten:
@@ -88,8 +88,14 @@ class CheckoutGraph(WriteFailuresTold):
 
     def asked_by(self, session: Session) -> Graph:
         """The graph, asked for by session, which what is read or written outside any call answered is then for."""
-        self._last_asked_by = session
+        self.asked_for(session)
         return self.graph
+
+    def asked_for(self, session: Session) -> None:
+        """Make session the one what is read or written outside any call answered is for, the graph made or not: a
+        session reading its own choices in process, such as the rules its guidance selection shows, before it has asked
+        for the graph."""
+        self._last_asked_by = session
 
     @property
     def made(self) -> Graph | None:
@@ -101,6 +107,17 @@ class CheckoutGraph(WriteFailuresTold):
         """Whether the main session still has the practices the graph was made with: a move of its root or work folder
         makes them again (``Session._forget_practices``), and the graph's are then nobody's."""
         return self.main.session_practices.every is self._made_with
+
+    @property
+    def shared_practices(self) -> dict[str, PracticeSessionOutput]:
+        """The main session's practices, which the graph is made with and every other session holding it shares, each
+        asking this graph for what the calling session has of it (*SessionOutputs*) from the moment it is shared, before
+        the graph is made too: a session's rules switched on before its first graph went to the main session's record."""
+        practices = self.main.session_practices.every
+        for output in practices.values():
+            if output.guidance.outputs_asked_of is not self:
+                output.guidance.outputs_asked_of = self
+        return practices
 
     @property
     def main(self) -> Session:
@@ -134,8 +151,6 @@ class CheckoutGraph(WriteFailuresTold):
         graph = Graph(output.guidance for output in practices.values())
         graph.practices.switched_on_by = self
         graph.practices.narrowed_by = self
-        for output in practices.values():
-            output.guidance.outputs_asked_of = self
         graph.kept_in = graph.saved_in = self.folder
         graph.failures_told = self
         graph.moves_told = self

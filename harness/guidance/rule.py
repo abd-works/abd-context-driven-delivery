@@ -250,8 +250,11 @@ class RulesCollection(MarkdownCollection[Owner, "Rule | RulesCollection"]):
         """How many violations of these rules the session's live graph holds, whether they are shown or not, leaving out
         a rule turned off alone: what the panel's count, the chat bar's dot and the board's tile show."""
         chosen = self.chosen
-        if chosen is None:
-            return 0
+        return self.violation_count_chosen_by(chosen) if chosen is not None else 0
+
+    def violation_count_chosen_by(self, chosen: RulesChosen) -> int:
+        """How many violations of these rules the live graph of the session whose choice is chosen holds, leaving out a
+        rule it turned off alone: what a board counts for each ticket's session, whichever session asks."""
         return chosen.violation_count(self.practice_key, [rule.slug for rule in self if not chosen.rule_off(rule.key)])
 
     @property

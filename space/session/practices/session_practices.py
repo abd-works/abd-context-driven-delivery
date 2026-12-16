@@ -52,7 +52,7 @@ class SessionPractices:
         checkout_graph = self._session.session_graph.checkout_graph
         if checkout_graph is None or checkout_graph.main is self._session:
             return None
-        return checkout_graph.main.session_practices.every
+        return checkout_graph.shared_practices
 
     @property
     def working(self) -> list[str]:

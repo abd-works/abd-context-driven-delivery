@@ -262,7 +262,11 @@ class GuidanceSelection:
     def rules(self) -> list[RulesCollection]:
         """The rules every pane can show for this selection, each collection on or off with its rules and how many
         violations the live graph holds of them: each selected practice's shared rules, then each covered fidelity's own,
-        in stage order."""
+        in stage order. Each collection is the checkout's main session's, shared, and asks the calling session whether it
+        is on, so outside any call this session is made the one asked (``CheckoutGraph.asked_for``)."""
+        checkout_graph = self._session.session_graph.checkout_graph
+        if checkout_graph is not None:
+            checkout_graph.asked_for(self._session)
         covered = self.covered
         practices = list({id(fidelity.practice_guidance): fidelity.practice_guidance for fidelity in covered}.values())
         collections = [*(practice.rules for practice in practices), *(fidelity.rules for fidelity in covered)]
@@ -415,7 +419,8 @@ class GuidanceSelection:
     def _turn_rules(self, part: SelectionPart, name: str) -> None:
         """Turn the collection of rules known by name, such as stories/story_map, or the rule known by name, such as
         stories/story_map/verb-noun-format, the other way, or Cross-file; a name the selection does not show is refused
-        (*UnknownSelectionName*), so nothing is written."""
+        (*UnknownSelectionName*), so nothing is written. Each is turned in this session's own choice of rules, never the
+        one its practices would ask of whichever session calls, since they are the checkout's main session's, shared."""
         chosen = self._session.rules_chosen
         if part == "cross_file":
             chosen.turn_cross_file_on(not chosen.is_cross_file)
@@ -425,12 +430,12 @@ class GuidanceSelection:
             found = next((collection for collection in collections if collection.key == name), None)
             if found is None:
                 raise UnknownSelectionName(part, name, [collection.key for collection in collections])
-            found.turn_on(not found.is_on)
+            chosen.turn_collection_on(found.key, not chosen.collection_on(found.key))
             return
         rule = next((rule for collection in collections for rule in collection if rule.key == name), None)
         if rule is None:
             raise UnknownSelectionName(part, name, [rule.key for collection in collections for rule in collection])
-        rule.turn_on(chosen.rule_off(rule.key))
+        chosen.turn_rule_off(rule.key, not chosen.rule_off(rule.key))
 
     def _show_files(self, name: str) -> None:
         if name not in FILES_SHOWN:
