@@ -1409,7 +1409,7 @@ Requested (2026-11-06, "have format saved across actions in fidelity"): the form
 
 ### (S) Person --> Toggle Rules And Violations
 
-Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window. Observed (2026-12-15): Rules, with Cross-file beside it, sit in the guidance panel beside the formats, one choice for the page, both off as it opens; the File Explorer keeps no copy. Rules on reads the open file with its own rules and shows the rules and violations in the Knowledge Graph's tree and the File Explorer's graph list; Cross-file adds the rules only the whole working copy finds, and opening a file never waits for it.
+Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window. Observed (2026-12-15): the session keeps which rules every pane shows, and the guidance panel turns them (the person, 2026-12-15: the File Explorer's Rules and Cross-file are "also getting replaced by whatever the panel does"). Beside the formats the panel shows a switch for each practice's shared rules and each fidelity's own, all off as a session opens so opening a file never waits for a rule, each with its count of violations and a switch for each of its rules, then Cross-file. A collection on reads the open files with their own rules and shows its rules and violations in the Content Viewer, the Knowledge Graph's tree and the File Explorer's graph list; a rule turned off alone leaves the others shown; Cross-file adds the rules only the whole working copy finds, and opening a file never waits for it. Neither the Knowledge Graph app nor the File Explorer keeps a rules control of its own.
 
 Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/toggle_rules_and_violations_story.test.md#story-toggle-rules-and-violations); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
@@ -1417,11 +1417,15 @@ Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](..
 
 Replaces [Count Session Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Count Fidelity Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Display Violations Band](../story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
+Observed (2026-12-15): the guidance panel counts each collection of rules from the session's live graph with no validate run: the violations its checks found or its saved graph kept, and those each file's own read found, each file as it was last read, so a file read again updates its count; a rule turned off alone is left out. The chat bar's dots and the board's tiles still count from the last validation report.
+
 ### (S) Person --> Open Violations Window
 
 Requested (2026-12-07, "show violations pane"): opens the violations window of Review Violations In A Violations Window.
 
 Replaces Open Validation Report From Violation Count; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+Observed (2026-12-15): a collection's count in the guidance panel opens that practice and fidelity's violations in the right panel, at the right of the page the whole height under the panel, drawn inside the master app: each rule broken with each violation's file and lines, read from each file the page lists for the fidelity; closing it gives the panes the whole width again.
 
 ## (E) Comment On Any Window
 
