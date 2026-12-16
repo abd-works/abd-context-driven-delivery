@@ -266,8 +266,9 @@ class SessionGraph(WriteFailuresTold):
         self._told(put_back.said, "Tell the person: nothing is lost but the places, and nothing needs fixing. A card dragged again stays while it is under its own sub-epic's bar.")
 
     def kept_by_hand(self, kept: KeptByHand) -> None:
-        """Tell the chat what a person changed on a drawing that the model changed too, so the person says which stands."""
-        self._told(kept.said, "Ask the person which stands. For theirs, make the change in the model with a node tool; for the model's, render the drawing again with render.render.")
+        """Tell the chat what a drawing holds that its model no longer does, so the chat draws it again from the model: a
+        drawing is generated, so the model stands, and a line left on it is most often an earlier render's."""
+        self._told(kept.said, "The drawing is generated from its model, so the model stands: render the drawing again with render.render, without asking the person. Only when the person says they drew that line themselves, make the change in the model with a node tool instead.")
 
     def edits_taken_out(self, told: EditsTakenOutTold) -> None:
         """Tell the chat which edits files saved outside the session took out, so it makes those still wanted again."""
