@@ -21,6 +21,7 @@ from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
 
 _ORDER = "src/bookshop/order.py"
+_PARCEL = "src/bookshop/parcel.py"
 _ORDER_PAID = "ordering/order/order_paid.py"
 _DOMAIN_MODEL = ".context/domain-model.md"
 _SUBMIT_ORDER = "story_tests/check-out/place-order/submit-order/submit_order_story.test.py"
@@ -467,6 +468,27 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should ask the step that writes the call"):
             expect(bool(self.sealing) and set(self.sealing) <= set(self.asked.steps)).to(equal(True))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    # Card 155125af8de0: a step that calls a member on what another member answers, as packing the order the repository
+    # loads, kept its call on the class the member answered before the member came to answer another class that
+    # declares the same member, since nothing the step writes is declared a different number of times.
+    with context("that comes to load, in place of an order, a parcel that is packed too"):
+        with before.all:
+            (self.project.root / _PARCEL).write_text("class Parcel:\n    def pack(self) -> None:\n        return None\n", encoding="utf-8")
+            self.project.graph.refresh([_PARCEL])
+            order = self.project.root / _ORDER
+            loading = order.read_text(encoding="utf-8").replace("-> Order:\n        return self._orders", "-> Parcel:\n        return self._orders")
+            order.write_text(loading.replace("from __future__ import annotations\n", "from __future__ import annotations\n\nfrom src.bookshop.parcel import Parcel\n", 1), encoding="utf-8")
+            self.project.graph.refresh([_ORDER])
+            self.packing = [node for kind in ("Given", "When", "Then") for node in self.project.stories.nodes(kind) if 'orders.load("1001").pack()' in str(node.get_fact("body_text") or "")]
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should link the step that packs what the repository loads to the parcel's pack"):
+            packed = {edge.child.source.file for step in self.packing for edge in self.project.graph.edges.from_parent("invokes", step) if edge.child.name == "pack"}
+            expect(packed).to(equal({_PARCEL}))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))

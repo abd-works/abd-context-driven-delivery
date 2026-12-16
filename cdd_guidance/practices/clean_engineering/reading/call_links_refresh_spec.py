@@ -27,6 +27,13 @@ def _invokes(practice) -> list:
     return sorted((edge.parent.name, edge.child.name) for edge in in_graph.edge_index.of("invokes"))
 
 
+def _invoked_in(practice) -> list:
+    """Each invokes edge the practice holds, by its caller's name and its callee's name and file, so a call of first on a
+    crate is told from one on a basket."""
+    in_graph = practice.reading.in_graph
+    return sorted((edge.parent.name, edge.child.name, edge.child.source.file) for edge in in_graph.edge_index.of("invokes"))
+
+
 def _files_reached(refreshed) -> list[str]:
     """Each file a member of which refreshed, a refresh, works out the reach of, sorted."""
     with patch.object(CodeFile, "reach_of", autospec=True, side_effect=CodeFile.reach_of) as reached:
@@ -210,7 +217,51 @@ with description("the calls a refresh links after a member another file calls ch
         expect(self.fixture.practice.reading.relinked_files.files).to(contain("shop/use.py"))
 
     with it("should leave the calls a fresh build of the files leaves, the chained call on the class it returns now"):
-        expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+        expect(_invoked_in(self.fixture.practice)).to(equal(_invoked_in(self.fresh.practice)))
+
+
+# Seed: the same store, its items written with no return type, as a property, and in TypeScript (card 155125af8de0).
+_BARE_STORE_OF = "from shop.{0} import {1}\n\n\nclass Store:\n    def items(self):\n        return {1}()\n"
+_PROPERTY_STORE_OF = "from shop.{0} import {1}\n\n\nclass Store:\n    @property\n    def items(self) -> {1}:\n        return {1}()\n"
+_PROPERTY_USE = "from shop.store import Store\n\n\ndef use():\n    return Store().items.first()\n"
+_SCRIPT_SHOP = {
+    "shop/basket.ts": "export class Basket {\n  first(): number {\n    return 1;\n  }\n}\n",
+    "shop/crate.ts": "export class Crate {\n  first(): number {\n    return 2;\n  }\n}\n",
+    "shop/use.ts": "import { Store } from './store';\n\nexport function use(): number {\n  return new Store().items().first();\n}\n",
+}
+_SCRIPT_STORE_OF = "import {{ {1} }} from './{0}';\n\nexport class Store {{\n  items(): {1} {{\n    return new {1}();\n  }}\n}}\n"
+
+
+with description("the calls a refresh links after a member another file calls changes the class it answers"):
+    with context("written with no return type"):
+        with before.all:
+            self.fixture, self.fresh = _refreshed({**_STORE_SHOP, "shop/store.py": _BARE_STORE_OF.format("basket", "Basket")}, "shop/store.py", _BARE_STORE_OF.format("crate", "Crate"))
+
+        with it("should leave the calls a fresh build of the files leaves, the chained call on the class it returns now"):
+            expect(_invoked_in(self.fixture.practice)).to(equal(_invoked_in(self.fresh.practice)))
+
+    with context("whose return type names an import the file now takes from another class"):
+        with before.all:
+            aliased = "from shop.{0} import {1} as Box\n\n\nclass Store:\n    def items(self) -> Box:\n        return Box()\n"
+            self.fixture, self.fresh = _refreshed({**_STORE_SHOP, "shop/store.py": aliased.format("basket", "Basket")}, "shop/store.py", aliased.format("crate", "Crate"))
+
+        with it("should leave the calls a fresh build of the files leaves, the chained call on the class it returns now"):
+            expect(_invoked_in(self.fixture.practice)).to(equal(_invoked_in(self.fresh.practice)))
+
+    with context("read as a property"):
+        with before.all:
+            shop = {**_STORE_SHOP, "shop/use.py": _PROPERTY_USE}
+            self.fixture, self.fresh = _refreshed({**shop, "shop/store.py": _PROPERTY_STORE_OF.format("basket", "Basket")}, "shop/store.py", _PROPERTY_STORE_OF.format("crate", "Crate"))
+
+        with it("should leave the calls a fresh build of the files leaves, the chained call on the class it holds now"):
+            expect(_invoked_in(self.fixture.practice)).to(equal(_invoked_in(self.fresh.practice)))
+
+    with context("in TypeScript"):
+        with before.all:
+            self.fixture, self.fresh = _refreshed({**_SCRIPT_SHOP, "shop/store.ts": _SCRIPT_STORE_OF.format("basket", "Basket")}, "shop/store.ts", _SCRIPT_STORE_OF.format("crate", "Crate"))
+
+        with it("should leave the calls a fresh build of the files leaves, the chained call on the class it returns now"):
+            expect(_invoked_in(self.fixture.practice)).to(equal(_invoked_in(self.fresh.practice)))
 
 
 with description("the edges into a class a refresh reads again under the same identity"):

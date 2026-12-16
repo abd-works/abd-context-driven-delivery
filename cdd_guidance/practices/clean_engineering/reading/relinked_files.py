@@ -4,8 +4,9 @@ file whose text names a class or a module function the files read again declare 
 imports or its folder lead to one of those files; and each file whose code looks a member up on a class related to one that now declares a
 member name a different number of times than before, related as the class itself, a class it extends or satisfies at
 any depth, or a class extending or satisfying one of those, since a lookup there may find that member now, or another
-one now that one is gone; and each file whose code calls a member read again that returns or holds another type than
-before, since a call chained after it reaches another class's member now (card f879a1cd4b1a).
+one now that one is gone; and each file whose code calls a member read again that answers or holds another class than
+before, as the code resolves it, since a call chained after it reaches another class's member now (cards f879a1cd4b1a,
+155125af8de0).
 
 A file's code joins a member it looks up and reaches by an edge (``invokes``), and keeps each lookup that reached no
 member, as the class and the name it asked (``looked_up_unreached``), so the files a new member of a class can change
@@ -30,7 +31,8 @@ from cdd_guidance.practices.clean_engineering.reading.folder_facts import folder
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
-    from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
+    from cdd_guidance.practices.clean_engineering.reading.code_file import Typed
+    from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex, GraphReading
 
 # The node types whose names a call or a statement can reach a node of: a class named outright, or a member called or
 # read.
@@ -56,7 +58,12 @@ _LINEAGE_EDGES = ("baseClass", "realizes")
 # What working out the files a read links again reads of Clean Engineering's nodes and edges: a practice that links its
 # own files again by it, as BDD's specs are (*RelinkedSpecs*), declares these among its reads of Clean Engineering
 # (``PracticeReading.reads_of_earlier``), so a refresh that changed any of them reads that practice again.
-RELINKING_FACTS = frozenset({"owner", "bases", LOOKED_UP_UNREACHED_FACT, MODULE_LOOKED_UP_UNREACHED_FACT})
+# The facts that write the class a member answers or holds: a practice whose code calls a member on what another member
+# answers declares them, so a refresh that changed one reads it again (``ChangedDeclarations.reaches_retyped``). A
+# member that writes no type, or one whose type names another class through an import the file changed, changes none
+# of them, so only code Clean Engineering reads itself is linked again for it.
+ANSWERING_FACTS = frozenset({"return_type", "value_type"})
+RELINKING_FACTS = frozenset({"owner", "bases", LOOKED_UP_UNREACHED_FACT, MODULE_LOOKED_UP_UNREACHED_FACT, *ANSWERING_FACTS})
 RELINKING_EDGE_KINDS = frozenset({_INVOKES, *_LINEAGE_EDGES})
 
 
@@ -65,9 +72,21 @@ def own_fact(node: "Node", key: str) -> object:
     return node.get_fact(key) if node.has_fact(key) else None
 
 
-def member_type(member: "Node") -> str:
-    """The type member, an operation or a property, returns or holds, as its code writes it; empty when it writes none."""
-    return str(own_fact(member, "return_type" if member.type == "Operation" else "value_type") or "")
+def answered_class(index: "CodeIndex", member: "Node") -> str:
+    """The class member, an operation or a property, answers or holds as the code resolves it, by the class's identity,
+    with how it holds it (one object, a collection, a mapping, a tuple); empty when the code tells none. A type written
+    as before may name another class now, through an import the file changed, and an operation that writes none may
+    answer another class through what its `return` builds (card 155125af8de0)."""
+    return _described(index.answers.value_of(member))
+
+
+def _described(typed: "Typed | None") -> str:
+    """typed, a value of the code, as text naming each class it is or holds by its identity."""
+    if typed is None:
+        return ""
+    held = typed.of.node_id if typed.of is not None else ""
+    items = ",".join(_described(item) for item in typed.items)
+    return f"{held}({items})each({_described(typed.each)})by({_described(typed.by_key)})"
 
 
 class RelinkedFiles:
@@ -232,8 +251,11 @@ class ChangedDeclarations:
         self._owners: dict[str, set[str]] = {}
         self._related: "tuple[set[str], dict[int, Node]] | None" = None
         self.names_found_by_word: set[str] = set()
-        # The members the read read, whose type may have changed (``files_calling_retyped``).
-        self._read_members = [node for node in read_now if node.type in _MEMBER_TYPES]
+        # Each member the read read again that answers or holds another class than before, by its id, worked out now,
+        # since what the members answered before is let go of as the refresh ends (``GraphReading.refresh_ends``), and
+        # the TDD overlay asks after it (card 155125af8de0).
+        self._retyped = self._retyped_in(read_now)
+        self._retyped_lookups = {f"{member.get_fact('owner')}.{member.name}" for member in self._retyped.values()}
         now = [(node.type, node.name, node.get_fact("owner")) for node in read_now if node.type in _LINKED_TYPES and node.name in changed]
         before = [held for held in forgotten if held[0] in _LINKED_TYPES and held[1] in changed]
         for kind, name, owner in [*now, *before]:
@@ -315,7 +337,11 @@ class ChangedDeclarations:
         """Whether code that looked up each of unreached and reached none by it, and reached each of reached, may reach
         other members now: one of reached is a member of a changed name on a class related to one declaring it, or one
         of unreached was looked up on such a class. Code of a story or a spec keeps both as Clean Engineering's code
-        does (``looked_up_unreached``), so it is linked again for what it looks up, not for every word it writes."""
+        does (``looked_up_unreached``), so it is linked again for what it looks up, not for every word it writes. Code
+        that reached or looked up a member that answers or holds another class now may reach another member by a call
+        chained after it (``_retyped``, card 155125af8de0)."""
+        if self.reaches_retyped(unreached, reached):
+            return True
         if not self._owners and not self._classes:
             return False
         _wanted, related = self._followed()
@@ -347,17 +373,36 @@ class ChangedDeclarations:
         return found
 
     def files_calling_retyped(self) -> set[str]:
-        """The files whose code calls a member the read read again that returns or holds another type than before
-        (``GraphReading.types_before_refresh``): a call chained after it reaches the other class's member now, though the
-        file names nothing the read declares a different number of times and keeps its edge to the member read again
-        under its identity (card f879a1cd4b1a)."""
-        before = self._reading.types_before_refresh()
+        """The files whose code calls a member the read read again that answers or holds another class than before
+        (``_retyped``): a call chained after it reaches the other class's member now, though the file names nothing the
+        read declares a different number of times and keeps its edge to the member read again under its identity (cards
+        f879a1cd4b1a, 155125af8de0)."""
         edges = self._reading.in_graph.edge_index
         found: set[str] = set()
-        for member in self._read_members:
-            if member.node_id in before and before[member.node_id] != member_type(member):
-                found.update(edge.parent.source.file for edge in edges.reaching(member) if edge.kind == _INVOKES and edge.parent.source.file)
+        for member in self._retyped.values():
+            found.update(edge.parent.source.file for edge in edges.reaching(member) if edge.kind == _INVOKES and edge.parent.source.file)
         return found
+
+    def _retyped_in(self, read_now: "list[Node]") -> "dict[int, Node]":
+        """Each member of read_now that answers or holds another class than it did before the refresh
+        (``GraphReading.types_before_refresh``), by its id."""
+        before = self._reading.types_before_refresh()
+        if not before:
+            return {}
+        index = self._reading.code_index
+        return {id(node): node for node in read_now if node.type in _MEMBER_TYPES and node.node_id in before and before[node.node_id] != answered_class(index, node)}
+
+    @property
+    def retypes_members(self) -> bool:
+        """Whether the read read again a member that answers or holds another class than before (``_retyped``)."""
+        return bool(self._retyped)
+
+    def reaches_retyped(self, unreached: "list[str] | None", reached: "list[Node]") -> bool:
+        """Whether code that reached each of reached, and looked up each of unreached and reached none by it, reached or
+        looked up a member that answers or holds another class now (``_retyped``)."""
+        if not self._retyped:
+            return False
+        return any(id(member) in self._retyped for member in reached) or not self._retyped_lookups.isdisjoint(unreached or ())
 
 
 class ClassLineage:

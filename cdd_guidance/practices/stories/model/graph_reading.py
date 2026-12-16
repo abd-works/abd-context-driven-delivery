@@ -30,7 +30,7 @@ from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached, names_any
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import ANSWERING_FACTS, keep_looked_up_unreached, names_any
 from cdd_guidance.practices.stories.model.map_read_alone import MapReadAlone, MapsParsed
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryPartsAsRead
@@ -105,8 +105,9 @@ class StoriesReading(PracticeReading):
     reads_after = (CleanEngineering, Ddd)
     # Read again only because Clean Engineering or DDD was, it links again only the steps and examples that reached a
     # node that came or went (*RelinkedSteps*), and reads of the rest only which nodes they hold and the class that owns
-    # each operation a realization names.
-    reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"owner"})), Ddd: EarlierReads()}
+    # each operation a realization names, and the class each member answers, which a step's call chained after it reaches
+    # (card 155125af8de0).
+    reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"owner", *ANSWERING_FACTS})), Ddd: EarlierReads()}
     source_ordered_types = frozenset({"Background", "Scenario", "Step", "Story"})
     on_demand_types = TEST_RUN_TYPES
     facts_naming_lines = (WRITTEN_IN_FACT, HEADED_IN_FACT)
@@ -835,6 +836,9 @@ def _markdown_progress(detail: str) -> None:
 
 # The edges by which a step or an example reaches the code: a step invokes an operation, an example reads a property.
 _CODE_LINK_EDGES = ("invokes", "retrievedUsing")
+# The edges the links to the code make from a step or an example to Clean Engineering's nodes, and back (*StoryLinks*).
+_LINKS_TO_THE_CODE = ("invokes", "retrievedUsing", "demonstrates")
+_LINKS_FROM_THE_CODE = ("invokedBy", "retrievedUsing", "demonstrates", "demonstratedThrough")
 
 
 def _code_text(node: "Node | None") -> str:
@@ -883,13 +887,30 @@ class StoryLinks:
         only those its change may reach (``_weighed``); every other one keeps the links the graph holds."""
         weighed_steps, weighed_examples = self._weighed()
         steps = [step for step in weighed_steps if self._links_step(step)]
+        examples = [example for example in weighed_examples if self.relinked.links_code_of(example, lambda: example.source.text or "")]
+        if not self.relinked.is_whole:
+            self._code_links_let_go([*steps, *examples])
         for index, step in enumerate(steps, start=1):
             report_progress(f"stories · steps · {index}/{len(steps)} · {step.name}")
             self._link_step(step)
-        examples = [example for example in weighed_examples if self.relinked.links_code_of(example, lambda: example.source.text or "")]
         for index, example in enumerate(examples, start=1):
             report_progress(f"stories · examples · {index}/{len(examples)} · {example.name}")
             self._link_example(example)
+
+    def _code_links_let_go(self, nodes: "list[Node]") -> None:
+        """Drop the edges the links to the code made from each of nodes, steps and examples a refresh links again, and
+        back to it, so each leads only where its code reaches now: a step the refresh kept that calls a member on what
+        another member answers kept its call on the class that member answered before (card 155125af8de0). A node read
+        again holds none yet."""
+        stories_edges, clean_edges = self.stories.in_graph.edge_index, self.clean.in_graph.edge_index
+        ids = {id(node) for node in nodes}
+        leaving = [edge for node in nodes for kind in _LINKS_TO_THE_CODE for edge in stories_edges.from_parent(kind, node) if edge.child.practice is self.clean.practice]
+        reached = {id(edge.child): edge.child for edge in leaving}.values()
+        back = [edge for node in reached for kind in _LINKS_FROM_THE_CODE for edge in clean_edges.from_parent(kind, node) if id(edge.child) in ids]
+        if leaving:
+            stories_edges.drop_edges(leaving)
+        if back:
+            clean_edges.drop_edges(back)
 
     def _weighed(self) -> "tuple[list[Node], list[Node]]":
         """The steps and the examples the read weighs linking again: every one on a whole read; on a refresh those it
@@ -905,6 +926,12 @@ class StoryLinks:
             written = self.tree.names_written
             for node in [*written.steps_writing(names), *written.steps_of_scenarios(self._scenarios_of_story_tests_writing(names)), *self._reaching_members_named(names)]:
                 found.setdefault(id(node), node)
+        if self.relinked.retypes_members:
+            # A step or an example calling a member on what a member answers that answers another class now (card
+            # 155125af8de0); rare, so every one is asked only then.
+            for node in [*self.tree.every_step(), *self.examples]:
+                if self.relinked.reaches_retyped(node):
+                    found.setdefault(id(node), node)
         held = sorted(found.values(), key=lambda node: node.node_id)
         return [node for node in held if self.tree.is_step(node)], [node for node in held if node.type == EXAMPLE_TYPE]
 

@@ -932,6 +932,18 @@ class MemberAnswers:
             self._texts[relative] = kept.text if kept is not None else ""
         return self._texts[relative]
 
+    def value_of(self, member: "Node") -> "Typed | None":
+        """What member answers or holds: what a call of it, an operation, answers (``answer_of``), else what it, a
+        property, holds, by the type it writes or what its class assigns it (``held_in``); none for a module's own
+        variable. A call chained after member reaches a member of the class this names (card 155125af8de0)."""
+        if member.type == "Operation":
+            return self.answer_of(member)
+        owner = self._index.class_declaring(member)
+        if owner is None:
+            return None
+        written = str(member.get_fact("value_type") or "").strip()
+        return self._index.file(member.source.file).hints.typed(written, owner) if written else self.held_in(owner, member.name)
+
 
 class _Step(NamedTuple):
     """One step of a chain after its first name: a member it names, a call, or an item it takes, with what it writes."""

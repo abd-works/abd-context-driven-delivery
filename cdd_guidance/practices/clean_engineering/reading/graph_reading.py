@@ -56,7 +56,7 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments, is_drawing
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles, member_type, own_fact
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles, answered_class, own_fact
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers, ModuleDeclarations
@@ -86,6 +86,8 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 _CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
 # The kinds of file a code measure is taken of.
 _MEASURED_SUFFIXES = frozenset(suffix for language in CODE_LANGUAGES for suffix in language.suffixes)
+# The edges by which code calls or reads a member: Clean Engineering's, a step's, a spec's and a test's alike.
+_REACHING_KINDS = frozenset({"invokes", "retrievedUsing"})
 
 
 class GraphReading(HoldsProjectTestCode, PracticeReading):
@@ -174,15 +176,15 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         drops them: a member read again that calls what it called before drives what it drove, so the specs reaching
         code through it need not be linked again (``CallLinks.link``). What an earlier refresh found changed
         (``calls_changed``) is let go of, unless a practice still owes the links it made: kept, each story opened after
-        a folder of code had BDD link again every spec the graph held. Note too the type each returned or held
-        (``types_before_refresh``)."""
+        a folder of code had BDD link again every spec the graph held. Note too the class each that code of any
+        practice reaches answers or holds (``types_before_refresh``)."""
         if not self.graph.build.links_owed.owed:
             self.calls_changed = None
         read_from = self.in_graph.loading.from_root(files)
         edges = self.in_graph.edge_index
         members = [node for node in self.in_graph.naming_lines_where(read_from.__contains__) if node.type in ("Operation", "Property") and node.source.file in read_from]
         self._calls_before = (self.graph.scope, {node.node_id: {edge.child.node_id for edge in edges.from_parent("invokes", node)} for node in members})
-        self._types_before = (self.graph.scope, {node.node_id: member_type(node) for node in members})
+        self._types_before = (self.graph.scope, {node.node_id: answered_class(self.code_index, node) for node in members if self._reached(node)})
 
     def calls_before_refresh(self) -> dict[str, set[str]]:
         """What each member the refresh under way reads again called before it, by the member's identity; none on any
@@ -675,11 +677,17 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             node.merge_fact(EXEMPT_FACT, list(fields))
 
     def types_before_refresh(self) -> dict[str, str]:
-        """The type each member the refresh under way reads again returned or held before it, as its code wrote it, by the
-        member's identity (``member_type``); none on any other read. A call chained after a member whose type changed
-        reaches another class's member now (*ChangedDeclarations* ``files_calling_retyped``)."""
+        """The class each member the refresh under way reads again, that code reaches, answered or held before it, as
+        the code resolved it, by the member's identity (``answered_class``); none on any other read. A call chained
+        after a member that answers another class now reaches another class's member (*ChangedDeclarations*
+        ``_retyped``, card 155125af8de0)."""
         held = self._types_before
         return held[1] if held is not None and held[0] is self.graph.scope else {}
+
+    def _reached(self, member: Node) -> bool:
+        """Whether code of any practice the graph holds calls or reads member: a step, a spec or a test as well as
+        Clean Engineering's own code, each edge kept by the practice of the code that makes it."""
+        return any(edge.kind in _REACHING_KINDS for practice in self.graph.practices.opened.values() for edge in practice.reading.in_graph.edge_index.reaching(member))
 
     def parsed_digest(self, relative: str) -> str | None:
         """The digest of the text (``text_digest``, as hex) Clean Engineering's last parse of the code file at relative,

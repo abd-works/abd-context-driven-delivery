@@ -77,6 +77,16 @@ class RelinkedSteps:
         return names_any(code(), self._names)
 
     @property
+    def retypes_members(self) -> bool:
+        """Whether Clean Engineering's read read again a member that answers or holds another class than before, so a
+        step or an example calling a member on what it answers may reach another member now (card 155125af8de0)."""
+        return self._declared is not None and self._declared.retypes_members
+
+    def reaches_retyped(self, node: "Node") -> bool:
+        """Whether node, a step or an example, reached or looked up a member that answers or holds another class now."""
+        return self._declared is not None and self._declared.reaches_retyped(node.data.get(LOOKED_UP_UNREACHED_FACT), self._reached_by(node))
+
+    @property
     def changed_names(self) -> set[str]:
         """Each class and member name Clean Engineering's read declares a different number of times than before: a step
         or an example none of whose texts writes one, and whose code reaches no member of one, reaches what it did."""
