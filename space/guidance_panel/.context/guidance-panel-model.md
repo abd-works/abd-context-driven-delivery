@@ -189,7 +189,9 @@ The *RightPanelView* draws the RightPanel as the column at the right of the page
 
 ## FailuresPaneView
 
-The *FailuresPaneView* draws the failure pane, the right-most column of the page, the one place the page shows a failure: the page's own failures (GraphFailures, which takes in the guidance panel's, a pane's that stopped drawing, and any nothing caught), and the session files' problem line and failure band, each failure with ✕ to take it off, the files' with Fix, which sends it with its most common causes to the chat. No line or band at the top of the guidance panel or of a pane says a failure (the person, 2026-12-16: "panels should not display failures on the top panel and right most failure panel does that"). It draws nothing while nothing failed.
+The *FailuresPaneView* draws the failure pane, the right-most column of the page, the one place the page shows a failure: the page's own failures (GraphFailures, which takes in the guidance panel's, a pane's that stopped drawing, and any nothing caught), and the session files' problem line and failure band, each failure with ✕ to take it off, the files' with Fix, which sends it with its most common causes to the chat. No line or band at the top of the guidance panel or of a pane says a failure (the person, 2026-12-16: "panels should not display failures on the top panel and right most failure panel does that"), and no toast does either: a failure, and "The chat was not told", stay in the pane until the person takes them off. It draws nothing while nothing failed.
+
+A failure met again while it shows is one line with how many times it was met (RepeatCount, in the look every count wears), not a line for each time. A failure the person took off is forgotten, so meeting it again shows it and tells the chat again, since a fault that comes back is still broken (card c6003285135f). Each list keeps its latest 20 failures (MOST_FAILURES_SHOWN), so a failure whose words change each time cannot fill the column.
 
 ------
 ----

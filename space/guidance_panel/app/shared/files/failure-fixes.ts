@@ -11,12 +11,18 @@ import { reasonOf } from './reason'
 // failure.describe takes; a failure of none of these names no kind.
 export type FailureKindName = '' | 'file_display' | 'missing_link' | 'graph_view' | 'render' | 'generate' | 'session_workpath'
 
+// The most failures a failure list keeps, the latest; a failure whose words change each time, such as one naming a count
+// or an id, would otherwise fill the failure pane.
+export const MOST_FAILURES_SHOWN = 20
+
 // A failure the page shows with its Fix button: what failed, the context it failed in and its kind, as the page met it;
 // once Fix is pressed, Python's description of it, with the most common causes of its kind and the command sent to the
 // chat; how far sending it has come, with why it did not get there; and, once sent, the stage the chat reports of its
 // fix: fixing with the root cause it found, then fixed, reload or reinstall.
 export type ShownFailure = {
   failure: string
+  // How many times the page met the failure while it showed.
+  count: number
   context: string
   kind: FailureKindName
   // Whether the page's problem line already says what failed, so the band does not say it a second time.
@@ -30,10 +36,10 @@ export type ShownFailure = {
 // The failures the page shows until a person dismisses them, each with Fix. Fix asks Python for the failure's most
 // common causes (failure.describe), shows them, and sends the chat chosen for messages the command Python answered with,
 // which has the chat fix the failure with those causes to check first: straight to the chat, or into its prompt to edit
-// and send, as Send directly says (FixSending.send). The page decides none of the rest.
+// and send, as Send directly says (FixSending.send). The page decides none of the rest. A failure met again while it
+// shows is counted on its line; once a person takes it off, meeting it again shows it again, since a fault that comes
+// back is still broken. The list keeps the latest MOST_FAILURES_SHOWN.
 export class FailureFixes {
-  // The failures a person took off the page, which a later read of the same file does not bring back.
-  private readonly dismissed = new Set<string>()
   // How far the chat's fix of each failure sent to it has come, read until the chat reports it done.
   private readonly watches = new Map<string, FailureFixWatch>()
 
@@ -43,10 +49,17 @@ export class FailureFixes {
     private readonly fixSending: FixSendingClientGenerated,
   ) {}
 
-  // A failure already shown is not shown twice, however often the page meets it again, and one dismissed stays off.
-  show(failure: string, context: string, kind: FailureKindName = '', isOnProblemLine = false): void {
-    if (this.dismissed.has(failure) || this.store.state.failures.some(shown => shown.failure === failure)) return
-    this.store.change(state => ({ failures: [...state.failures, { failure, context, kind, isOnProblemLine, described: null, fix: 'not_asked', note: '', reported: null }] }))
+  // Whether failure is new to the list: one already shown is counted again on its line, never shown twice.
+  show(failure: string, context: string, kind: FailureKindName = '', isOnProblemLine = false): boolean {
+    const shown = this.store.state.failures.find(each => each.failure === failure)
+    if (shown) {
+      this.changed(failure, { count: shown.count + 1 })
+      return false
+    }
+    const kept = [...this.store.state.failures, { failure, context, kind, isOnProblemLine, count: 1, described: null, fix: 'not_asked' as const, note: '', reported: null }]
+    kept.slice(0, -MOST_FAILURES_SHOWN).forEach(dropped => this.stopWatching(dropped.failure))
+    this.store.change(() => ({ failures: kept.slice(-MOST_FAILURES_SHOWN) }))
+    return true
   }
 
   // The links of the open file that lead to a file or a heading that is not there, as one failure, which says each;
@@ -68,10 +81,9 @@ export class FailureFixes {
     this.store.change(() => ({ serverUpdated: notice }))
   }
 
+  // The person took failure off the page; the page forgets it, so meeting it again shows it again.
   dismiss(failure: string): void {
-    this.watches.get(failure)?.stop()
-    this.watches.delete(failure)
-    this.dismissed.add(failure)
+    this.stopWatching(failure)
     this.store.change(state => ({ failures: state.failures.filter(shown => shown.failure !== failure) }))
   }
 
@@ -96,6 +108,11 @@ export class FailureFixes {
     const watch = this.watches.get(failure) ?? new FailureFixWatch(this.api, reported => this.changed(failure, { reported }))
     this.watches.set(failure, watch)
     watch.watch(failure)
+  }
+
+  private stopWatching(failure: string): void {
+    this.watches.get(failure)?.stop()
+    this.watches.delete(failure)
   }
 
   private changed(failure: string, change: Partial<ShownFailure>): void {

@@ -78,7 +78,7 @@ describe('Fix Broken Rule On A Chosen Node', () => {
         server.isChatDown = true;
         const page = pageFrom(server);
         expect(await page.nodes.fixOne(CORRECTION)).toEqual({ isSent: false, words: 'Not sent' });
-        expect(page.state.toasts).toContain("The fix for limit-operation-parameters was not sent: chat 'chat-1' is not connected");
+        expect(page.state.failures.map((shown) => shown.failure)).toContain("The fix for limit-operation-parameters was not sent: chat 'chat-1' is not connected");
       });
     });
 
@@ -105,7 +105,7 @@ describe('Fix Broken Rule On A Chosen Node', () => {
     it('should say on the page to pick a chat', async () => {
       const page = pageFrom(new FakeGraphServer(), '');
       await page.nodes.fixOne(CORRECTION);
-      expect(page.state.toasts).toContain(`The fix for limit-operation-parameters was not sent: ${NO_CHAT_CHOSEN}`);
+      expect(page.state.failures.map((shown) => shown.failure)).toContain(`The fix for limit-operation-parameters was not sent: ${NO_CHAT_CHOSEN}`);
     });
   });
 });

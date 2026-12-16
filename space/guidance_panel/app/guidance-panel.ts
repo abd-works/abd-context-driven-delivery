@@ -40,8 +40,6 @@ export class GuidancePanel {
   private patternsAsked: Promise<void> = Promise.resolve();
   // The session being opened, until its checkout answers; empty otherwise.
   opening = '';
-  // The last thing the panel could not do, shown under it until the panel next does something.
-  failure = '';
   private openSession: SessionData | null = null;
   private shownPanes: PaneData[] | null = null;
   // Whether the server has answered the sessions a person can open: a session the address names opens beside that read,
@@ -293,11 +291,9 @@ export class GuidancePanel {
   private async attempt(what: string, work: () => Promise<void>): Promise<boolean> {
     try {
       await work();
-      if (this.failure.startsWith(`${what} failed`)) this.failure = '';
       return true;
     } catch (cause) {
-      this.failure = `${what} failed: ${reasonOf(cause)}`;
-      this.failed(this.failure, `${what} in the guidance panel`);
+      this.failed(`${what} failed: ${reasonOf(cause)}`, `${what} in the guidance panel`);
       return false;
     } finally {
       this.changed();

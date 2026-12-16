@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { chatOfPage, type CddApi } from '@cdd/cdd-shared';
 
+import { MOST_FAILURES_SHOWN } from '../../shared/files/failure-fixes';
+
 import { GraphFailures } from './graph-failures';
 
 // The Graph app's server as the page reaches it: each post is kept in order; telling the chosen chat can be made to fail.
@@ -24,6 +26,9 @@ class FakeGraphServer implements CddApi {
 const TELL_FAILURE = '/fix-sending/tell-failure';
 const DIAGNOSIS = 'I just encountered an error doing load_files on C:/work. Please diagnose and fix.\n\nno such folder';
 const CONTEXT = 'Loading the graph of C:/work';
+
+// What the failure pane says, each failure in its own words.
+const said = (failures: GraphFailures): string[] => failures.shown.map((shown) => shown.failure);
 
 async function settled(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -51,7 +56,7 @@ describe('Graph app failures', () => {
       it('should show the diagnosis on the page', () => {
         const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
         failures.fail(DIAGNOSIS, CONTEXT);
-        expect(failures.shown).toEqual([DIAGNOSIS]);
+        expect(said(failures)).toEqual([DIAGNOSIS]);
       });
 
       // The failure pane keeps each failure until the person takes it off, so one met while they looked away is still there.
@@ -60,14 +65,14 @@ describe('Graph app failures', () => {
         const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
         failures.fail(DIAGNOSIS, CONTEXT);
         vi.advanceTimersByTime(60_000);
-        expect(failures.shown).toEqual([DIAGNOSIS]);
+        expect(said(failures)).toEqual([DIAGNOSIS]);
       });
 
       it('should take it off once dismissed', () => {
         const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
         failures.fail(DIAGNOSIS, CONTEXT);
         failures.dismiss(DIAGNOSIS);
-        expect(failures.shown).toEqual([]);
+        expect(said(failures)).toEqual([]);
       });
     });
 
@@ -84,7 +89,50 @@ describe('Graph app failures', () => {
         const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
         failures.fail(DIAGNOSIS, CONTEXT);
         failures.fail(DIAGNOSIS, CONTEXT);
-        expect(failures.shown).toEqual([DIAGNOSIS]);
+        expect(said(failures)).toEqual([DIAGNOSIS]);
+      });
+
+      // Repeats of one failure are grouped, so the pane says how often it failed without a line for each time.
+      it('should count each time it was met', () => {
+        const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
+        failures.fail(DIAGNOSIS, CONTEXT);
+        failures.fail(DIAGNOSIS, CONTEXT);
+        expect(failures.shown).toEqual([{ failure: DIAGNOSIS, count: 2 }]);
+      });
+    });
+
+    // Card c6003285135f: a failure the person took off the pane went silent for good, so a real fault that came back
+    // was never shown or sent again.
+    describe('that meets a failure again after the person dismissed it', () => {
+      async function metAgain() {
+        const server = new FakeGraphServer();
+        const failures = new GraphFailures(server, 'chat-1');
+        failures.fail(DIAGNOSIS, CONTEXT);
+        await settled();
+        failures.dismiss(DIAGNOSIS);
+        failures.fail(DIAGNOSIS, CONTEXT);
+        await settled();
+        return { server, failures };
+      }
+
+      it('should show it again', async () => {
+        const { failures } = await metAgain();
+        expect(failures.shown).toEqual([{ failure: DIAGNOSIS, count: 1 }]);
+      });
+
+      it('should send it to the chat again', async () => {
+        const { server } = await metAgain();
+        expect(server.sent()).toHaveLength(2);
+      });
+    });
+
+    // A failure whose words change each time, such as one naming a count or an id, would otherwise fill the column.
+    describe('that meets more failures than the pane holds', () => {
+      it('should keep the latest ones', () => {
+        const failures = new GraphFailures(new FakeGraphServer(), 'chat-1');
+        const met = Array.from({ length: MOST_FAILURES_SHOWN + 2 }, (_, each) => `Reading the progress failed: attempt ${each}`);
+        met.forEach((failure) => failures.fail(failure, 'Reading the progress'));
+        expect(said(failures)).toEqual(met.slice(2));
       });
     });
 
@@ -95,7 +143,7 @@ describe('Graph app failures', () => {
         const failures = new GraphFailures(server, 'chat-1');
         failures.fail(DIAGNOSIS, CONTEXT);
         await settled();
-        expect(failures.shown).toEqual([DIAGNOSIS, 'The chat was not told: the cdd server is not running']);
+        expect(said(failures)).toEqual([DIAGNOSIS, 'The chat was not told: the cdd server is not running']);
       });
 
       it('should not send the failure of telling the chat to the chat', async () => {
@@ -114,7 +162,7 @@ describe('Graph app failures', () => {
           failures.fail(DIAGNOSIS, CONTEXT);
           failures.fail('The Graph app did not read the progress', 'Reading the progress');
           await settled();
-          expect(failures.shown.filter((shown) => shown.startsWith('The chat was not told'))).toHaveLength(1);
+          expect(said(failures).filter((shown) => shown.startsWith('The chat was not told'))).toHaveLength(1);
         });
       });
     });
@@ -124,7 +172,7 @@ describe('Graph app failures', () => {
     it('should show the failure on the page', () => {
       const failures = new GraphFailures(new FakeGraphServer(), '');
       failures.fail(DIAGNOSIS, CONTEXT);
-      expect(failures.shown).toEqual([DIAGNOSIS]);
+      expect(said(failures)).toEqual([DIAGNOSIS]);
     });
 
     // Card 327a0824dc2a: a page no chat opened told no chat, though the person had chosen one for every window.

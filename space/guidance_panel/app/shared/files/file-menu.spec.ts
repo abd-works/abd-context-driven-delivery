@@ -266,7 +266,7 @@ describe('Add File Or Folder To Area', () => {
     it('should tell the person and the chat chosen for messages, with the reason', async () => {
       const { page, server } = await refused()
       const said = 'shop/old_cart.py was not added to Areas impacted: nothing at shop/old_cart.py'
-      expect([page.state.toasts, toldTheChat(server)]).toEqual([[said], [said]])
+      expect([page.state.failures.map(shown => shown.failure), toldTheChat(server)]).toEqual([[said], [said]])
     })
 
     it('should leave the area as it was', async () => {
@@ -281,7 +281,7 @@ describe('Add File Or Folder To Area', () => {
       if (body.practice === 'bdd') throw new Error('no node of bdd is at cart-spec')
       return answer<Result>(path, body)
     }
-    expect((await added('shop', 'areas_impacted', server)).page.state.toasts).toEqual(['Only shop of shop was added to Areas impacted: no node of bdd is at cart-spec'])
+    expect((await added('shop', 'areas_impacted', server)).page.state.failures.map(shown => shown.failure)).toEqual(['Only shop of shop was added to Areas impacted: no node of bdd is at cart-spec'])
   })
 
   // The graph view shows only the session's areas once they hold a node (session.graph_trees).

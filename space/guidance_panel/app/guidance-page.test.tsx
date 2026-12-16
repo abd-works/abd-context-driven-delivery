@@ -796,6 +796,18 @@ describe('the guidance page that meets a failure', () => {
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Failures' })).toBeNull());
   });
 
+  // Card c6003285135f: repeats of one failure are one line with how often it was met, not a line for each time.
+  it('should show a failure met twice once, with how many times it was met', async () => {
+    const { FailuresPaneView } = await import('./failures-pane-view');
+    const { GraphFailures } = await import('./knowledge-graph/graph/graph-failures');
+    const failures = new GraphFailures({ post: async () => null }, '');
+    failures.fail('Reading the progress failed: the server stopped', 'Reading the progress');
+    failures.fail('Reading the progress failed: the server stopped', 'Reading the progress');
+    render(<FailuresPaneView failures={failures} files={null} />);
+    const pane = await failurePane();
+    expect([within(pane).getAllByText('Reading the progress failed: the server stopped').length, within(pane).getByTitle('Met 2 times').textContent]).toEqual([1, '×2met 2 times']);
+  });
+
   it('should draw no failure pane while nothing failed', async () => {
     await openPage();
     await waitFor(() => expect(screen.getByTestId('graph').textContent).toContain('with stories'));

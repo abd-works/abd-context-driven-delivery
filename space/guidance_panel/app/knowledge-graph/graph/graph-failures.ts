@@ -1,15 +1,22 @@
 import { ChatToldFailures } from '@cdd/cdd-page-failures';
 import type { CddApi } from '@cdd/cdd-shared';
 
-type FailuresListener = (failures: string[]) => void;
+import { MOST_FAILURES_SHOWN } from '../../shared/files/failure-fixes';
+
+// One failure the failure pane shows, and how many times the page met it while it showed.
+export type ShownPageFailure = { failure: string; count: number };
+
+type FailuresListener = (failures: ShownPageFailure[]) => void;
 
 // Every failure the guidance page meets outside its files: shown in the page's failure pane until the person takes it
 // off, and sent to the chat chosen for messages, which shows it on its chat bar as it shows its own, so the person can
-// have the chat fix it. Each failure is shown and sent once, however often the progress read every few hundred
-// milliseconds meets it again.
+// have the chat fix it. A failure met again while it shows, as the progress read every few hundred milliseconds meets
+// it, is counted on its line and not sent again; once the person takes it off, meeting it again shows it and sends it
+// again, since a fault that comes back is still broken. The pane keeps the latest MOST_FAILURES_SHOWN.
 export class GraphFailures extends ChatToldFailures {
-  private readonly shownOnce = new Set<string>();
-  private failures: string[] = [];
+  private failures: ShownPageFailure[] = [];
+  // The failures taken off the pane after the chat was told of them, which the chat is told of again when they recur.
+  private readonly toTellAgain = new Set<string>();
   private readonly listeners = new Set<FailuresListener>();
 
   // api is the page's way to its server, which the chat is told through.
@@ -20,7 +27,7 @@ export class GraphFailures extends ChatToldFailures {
     super(chat, () => api);
   }
 
-  get shown(): string[] {
+  get shown(): ShownPageFailure[] {
     return this.failures;
   }
 
@@ -32,14 +39,24 @@ export class GraphFailures extends ChatToldFailures {
 
   // The person took failure off the failure pane.
   dismiss(failure: string): void {
-    this.change(this.failures.filter((shown) => shown !== failure));
+    this.toTellAgain.add(failure);
+    this.change(this.failures.filter((shown) => shown.failure !== failure));
   }
 
-  // A failure already shown once is not shown again, as it is not sent again.
   protected show(failure: string): void {
-    if (this.shownOnce.has(failure)) return;
-    this.shownOnce.add(failure);
-    this.change([...this.failures, failure]);
+    if (this.failures.some((shown) => shown.failure === failure)) {
+      this.change(this.failures.map((shown) => (shown.failure === failure ? { failure, count: shown.count + 1 } : shown)));
+      return;
+    }
+    const kept = [...this.failures, { failure, count: 1 }];
+    kept.slice(0, -MOST_FAILURES_SHOWN).forEach((dropped) => this.toTellAgain.add(dropped.failure));
+    this.change(kept.slice(-MOST_FAILURES_SHOWN));
+  }
+
+  // The base class tells the chat of each failure once; one the person took off since is told again.
+  protected tellChat(failure: string, context: string): void {
+    if (!this.toTellAgain.delete(failure)) return super.tellChat(failure, context);
+    void this.sendToChat(failure, context);
   }
 
   // A failure that cannot reach the chat stays on the page, since telling the chat again would fail the same way.
@@ -47,7 +64,7 @@ export class GraphFailures extends ChatToldFailures {
     this.show(`The chat was not told: ${reason}`);
   }
 
-  private change(failures: string[]): void {
+  private change(failures: ShownPageFailure[]): void {
     this.failures = failures;
     this.listeners.forEach((listener) => listener(failures));
   }

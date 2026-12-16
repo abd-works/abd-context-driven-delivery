@@ -613,9 +613,9 @@ describe('Add File Or Selection To Chat Context', () => {
           }
         }
 
-        it('should say so in a toast', async () => {
+        it('should say so in the failure pane', async () => {
           const { page } = await added(new NotConnectedServer())
-          expect(page.state.toasts).toContain("order.py was not added to the chat's context: chat 'chat-1' is not connected: is the cdd-board mod loaded in it?")
+          expect(page.state.failures.map(shown => shown.failure)).toContain("order.py was not added to the chat's context: chat 'chat-1' is not connected: is the cdd-board mod loaded in it?")
         })
       })
     })
@@ -791,10 +791,10 @@ describe('Fix Broken Rule As A Comment', () => {
       expect((await corrected(server)).outcome).toEqual({ isSent: false, words: 'Not sent' })
     })
 
-    it('should say why in a toast', async () => {
+    it('should say why in the failure pane', async () => {
       const server = new CommentingServer()
       server.isChatDown = true
-      expect((await corrected(server)).page.state.toasts).toContain("The comment src/order.py:L2-L3 was not sent: chat 'chat-1' is not connected: is the cdd-board mod loaded in it?")
+      expect((await corrected(server)).page.state.failures.map(shown => shown.failure)).toContain("The comment src/order.py:L2-L3 was not sent: chat 'chat-1' is not connected: is the cdd-board mod loaded in it?")
     })
   })
 
@@ -869,7 +869,7 @@ describe('Send Files App Failures To Chat', () => {
       const page = pageOf(new NoChatServer(), 'release-2', '')
       await started(page)
       await settled()
-      expect(page.state.toasts).toContain('The chat was not told: Pick the chat to send to in the chat list first.')
+      expect(page.state.failures.map(shown => shown.failure)).toContain('The chat was not told: Pick the chat to send to in the chat list first.')
     })
   })
 

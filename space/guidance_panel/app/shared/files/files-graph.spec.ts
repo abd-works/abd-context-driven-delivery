@@ -1020,7 +1020,7 @@ describe('Fix Graph Violations From Files App', () => {
         const shown = await showingGraph(server)
         const outcome = await shown.page.graph.fix({ rule: 'keep-operations-small-focused' })
         shown.stop()
-        expect([filledIn(server), outcome, shown.page.state.toasts.some(toast => toast.includes('no longer shows keep-operations-small-focused broken'))]).toEqual([[], { isSent: false, words: 'Not sent' }, true])
+        expect([filledIn(server), outcome, shown.page.state.failures.some(each => each.failure.includes('no longer shows keep-operations-small-focused broken'))]).toEqual([[], { isSent: false, words: 'Not sent' }, true])
       })
     })
   })

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import type { GraphFailures } from './knowledge-graph/graph/graph-failures';
-import { FailureBandView } from './shared/files/failure-band-view';
+import type { GraphFailures, ShownPageFailure } from './knowledge-graph/graph/graph-failures';
+import { FailureBandView, RepeatCount } from './shared/files/failure-band-view';
 import type { FilesPage } from './shared/files/files-page';
 import type { FilesState } from './shared/files/files-state';
 
@@ -23,8 +23,8 @@ export function FailuresPaneView({ failures, files }: { failures: GraphFailures;
       {pageFailures.length || filesState?.problem ? (
         <ul className="failure-band">
           {filesState?.problem ? <FailureLineView failure={filesState.problem} onDismiss={() => files?.dismissProblem()} /> : null}
-          {pageFailures.map((failure) => (
-            <FailureLineView key={failure} failure={failure} onDismiss={() => failures.dismiss(failure)} />
+          {pageFailures.map((shown) => (
+            <FailureLineView key={shown.failure} failure={shown.failure} count={shown.count} onDismiss={() => failures.dismiss(shown.failure)} />
           ))}
         </ul>
       ) : null}
@@ -33,19 +33,20 @@ export function FailuresPaneView({ failures, files }: { failures: GraphFailures;
   );
 }
 
-function usePageFailures(failures: GraphFailures): string[] {
+function usePageFailures(failures: GraphFailures): ShownPageFailure[] {
   const [shown, setShown] = useState(failures.shown);
   useEffect(() => failures.onChange(setShown), [failures]);
   return shown;
 }
 
-// One failure and the ✕ that takes it off the pane.
-function FailureLineView({ failure, onDismiss }: { failure: string; onDismiss: () => void }) {
+// One failure, how many times the page met it, and the ✕ that takes it off the pane.
+function FailureLineView({ failure, count = 1, onDismiss }: { failure: string; count?: number; onDismiss: () => void }) {
   return (
     <li className="failure-fix" role="alert">
       <div className="failure-fix-line">
         <span className="failure-fix-said">
           <span className="failure-fix-failure">{failure}</span>
+          <RepeatCount count={count} />
         </span>
         <button type="button" className="failure-fix-dismiss" aria-label="Dismiss this failure" title="Take this failure off the page" onClick={onDismiss}>
           ✕

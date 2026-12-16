@@ -9,6 +9,7 @@ import type { CddApi } from '@cdd/cdd-shared'
 import { FixSendingClientGenerated } from '@cdd/space/session/fix-sending'
 import type { SessionFileData } from '@cdd/space/session/session'
 
+import { MOST_FAILURES_SHOWN } from './failure-fixes'
 import { FilesNotices } from './files-notices'
 import { FilesStore } from './files-state'
 
@@ -29,6 +30,8 @@ class FakeFilesServer implements CddApi {
   chosen = CHECKOUT_CHAT
   sendsDirectly = true
   readonly sent: Record<string, unknown>[] = []
+  // Whether telling the chat of a failure fails, as it does while the cdd server is down.
+  isTellingDown = false
   // The stage the chat has reported of its fix, as failure-fix.of answers it; none until the chat reports one.
   reportedFix: Record<string, string> = { state: '', root_cause: '', note: '' }
 
@@ -37,6 +40,8 @@ class FakeFilesServer implements CddApi {
     if (path === '/failure/describe') return { failure: body.failure, context: body.context, kind: body.kind, causes: body.kind ? CAUSES : [], fix_command: FIX_COMMAND } as Result
     if (path === '/failure-fix/of') return { failure: body.failure, ...this.reportedFix } as Result
     if (path === '/fix-sending/send') return this.kept(String(body.text)) as Result
+    if (path === '/fix-sending/tell-failure' && this.isTellingDown) throw new Error('the cdd server is not running')
+    if (path === '/fix-sending/tell-failure') return { told: true } as Result
     return null
   }
 
@@ -57,6 +62,12 @@ function page(chat = CHECKOUT_CHAT) {
   return { server, store, notices, fixes: notices.fixes }
 }
 
+const toldTheChat = (server: FakeFilesServer): unknown[] => server.posts.filter(post => post.path === '/fix-sending/tell-failure').map(post => post.body.failure)
+
+async function settled(): Promise<void> {
+  await new Promise(resolve => setTimeout(resolve, 0))
+}
+
 const storyMap = (...missing: string[]): SessionFileData => ({ path: '.context/story-map.md', callouts: missing.map((each, line) => ({ line, title: '', link: '', section: null, missing: each })) }) as unknown as SessionFileData
 
 describe('a failure the Files app shows', () => {
@@ -74,11 +85,78 @@ describe('a failure the Files app shows', () => {
       expect(store.state.failures).toHaveLength(1)
     })
 
+    // Repeats of one failure are grouped, so the pane says how often it failed without a line for each time.
+    it('should count each time the page meets it', () => {
+      const { store, notices } = page()
+      notices.fail(NOT_OPENED, OPENING, { kind: 'file_display' })
+      notices.fail(NOT_OPENED, OPENING, { kind: 'file_display' })
+      expect(store.state.failures.map(({ failure, count }) => ({ failure, count }))).toEqual([{ failure: NOT_OPENED, count: 2 }])
+    })
+
     it('should leave the page once dismissed', () => {
       const { store, fixes } = page()
       fixes.show(NOT_OPENED, OPENING, 'file_display')
       fixes.dismiss(NOT_OPENED)
       expect(store.state.failures).toEqual([])
+    })
+
+    // The failure pane holds every failure the page shows; a toast that leaves after seconds says nothing more.
+    it('should show no toast', () => {
+      const { store, notices } = page()
+      notices.fail(NOT_OPENED, OPENING, { kind: 'file_display' })
+      expect(store.state.toasts).toEqual([])
+    })
+  })
+
+  // Card c6003285135f: a failure the person took off the page went silent for good, so a real fault that came back was
+  // never shown or sent again.
+  describe('that the page meets again after the person dismissed it', () => {
+    async function metAgain() {
+      const opened = page()
+      opened.notices.fail(NOT_OPENED, OPENING, { kind: 'file_display' })
+      await settled()
+      opened.fixes.dismiss(NOT_OPENED)
+      opened.notices.fail(NOT_OPENED, OPENING, { kind: 'file_display' })
+      await settled()
+      return opened
+    }
+
+    it('should show it again', async () => {
+      const { store } = await metAgain()
+      expect(store.state.failures.map(({ failure, count }) => ({ failure, count }))).toEqual([{ failure: NOT_OPENED, count: 1 }])
+    })
+
+    it('should tell the chat again', async () => {
+      const { server } = await metAgain()
+      expect(toldTheChat(server)).toEqual([NOT_OPENED, NOT_OPENED])
+    })
+  })
+
+  // A failure whose words change each time, such as one naming a count or an id, would otherwise fill the column.
+  describe('with more failures than the pane holds', () => {
+    it('should keep the latest ones', () => {
+      const { store, notices } = page()
+      const met = Array.from({ length: MOST_FAILURES_SHOWN + 2 }, (_, each) => `The Files app did not open src/order-${each}.py`)
+      met.forEach(failure => notices.fail(failure, OPENING))
+      expect(store.state.failures.map(shown => shown.failure)).toEqual(met.slice(2))
+    })
+  })
+
+  describe('that the chat could not be told', () => {
+    it('should show that the chat was not told in the failure pane', async () => {
+      const { server, store, notices } = page()
+      server.isTellingDown = true
+      notices.fail(NOT_OPENED, OPENING)
+      await settled()
+      expect(store.state.failures.map(shown => shown.failure)).toEqual([NOT_OPENED, 'The chat was not told: the cdd server is not running'])
+    })
+
+    it('should show no toast', async () => {
+      const { server, store, notices } = page()
+      server.isTellingDown = true
+      notices.fail(NOT_OPENED, OPENING)
+      await settled()
+      expect(store.state.toasts).toEqual([])
     })
   })
 
@@ -198,12 +276,13 @@ describe('a failure the Files app shows', () => {
       expect(store.state.failures.map(shown => shown.failure)).toEqual([`.context/story-map.md has a link that leads nowhere: ${NO_POLICY}`])
     })
 
-    it('should stay dismissed while the file is read again', () => {
+    // Card c6003285135f: a dismissed failure the next read still finds is still a failure, so it shows again.
+    it('should show again when a later read of the file still finds it', () => {
       const { store, fixes } = page()
       fixes.showMissingLinksOf(storyMap(NO_POLICY))
       fixes.dismiss(store.state.failures[0]!.failure)
       fixes.showMissingLinksOf(storyMap(NO_POLICY))
-      expect(store.state.failures).toEqual([])
+      expect(store.state.failures.map(shown => shown.failure)).toEqual([`.context/story-map.md has a link that leads nowhere: ${NO_POLICY}`])
     })
   })
 })

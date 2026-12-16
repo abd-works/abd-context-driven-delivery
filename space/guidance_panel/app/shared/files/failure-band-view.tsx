@@ -35,6 +35,19 @@ function ServerUpdatedView({ notice }: { notice: string }) {
   )
 }
 
+// How many times the page met one failure while it showed, beside its words once it is more than once, in the look
+// every count across the interface wears (.violation-count in guidance-page.css, from the brand's tokens), with the
+// words a screen reader reads in its place.
+export function RepeatCount({ count }: { count: number }) {
+  if (count < 2) return null
+  return (
+    <span className="violation-count has-violations" title={`Met ${count} times`}>
+      <span aria-hidden="true">×{count}</span>
+      <span className="visually-hidden">{`met ${count} times`}</span>
+    </span>
+  )
+}
+
 const FIX_LABELS: Record<ShownFailure['fix'], string> = { not_asked: 'Fix', asking: 'Sending…', sent: 'Sent to fix', not_sent: 'Fix again' }
 
 // One failure with its Fix: what failed, unless the page's problem line already says it, the context it failed in, and,
@@ -48,6 +61,7 @@ function FailureFixView({ page, shown }: { page: FilesPage; shown: ShownFailure 
       <div className="failure-fix-line">
         <span className="failure-fix-said">
           {shown.isOnProblemLine ? null : <span className="failure-fix-failure">{shown.failure}</span>}
+          <RepeatCount count={shown.count} />
           <span className="failure-fix-context">{shown.context}</span>
         </span>
         <button type="button" className="failure-fix-button" disabled={shown.fix === 'asking' || shown.fix === 'sent'} title="Lists the most common causes of this failure and sends them with it to the chat to fix" onClick={() => void fixes.fix(shown.failure)}>
