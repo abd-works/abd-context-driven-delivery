@@ -27,5 +27,8 @@
       "discovery",
       "specification"
     ]
-  }
+  },
+  "overlays": [
+    "cdd_architecture"
+  ]
 }
