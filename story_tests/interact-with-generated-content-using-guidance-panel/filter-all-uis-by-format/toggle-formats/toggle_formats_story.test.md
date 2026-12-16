@@ -55,3 +55,9 @@ Intended (pip-2, 2026-11-26): as `ticket.choose_formats` refuses a label no chip
   *And* pressing the markdown chip again shows it chosen, and the generate command names markdown again
 
 Intended (issue #144, 2026-12-06; issue #146, 2026-12-07): a chat bar chip, stage or practice always switches when pressed. The session records the chip as pressed, and the play button's command runs on the chips that are on. Each fidelity's formats then follow the chip where they can: a fidelity whose only format is in the group keeps it, since a fidelity always writes in at least one format, and a failure to change a fidelity's formats is logged in session.err and never undoes the press. Leaving out one fidelity's last format by itself, through `FidelitySessionOutput.choose_format` or a board tile's chip, is still refused (*LastFormatLeftOut*).
+
+#### Scenario: Make one chosen format the master
+
+*Given* checkout-flow's session works on Stories in Discovery, with the diagram and markdown chips chosen and markdown the master  
+*When* the Person presses the diagram chip on the guidance panel  
+*Then* the diagram chip shows Master and the markdown chip shows On

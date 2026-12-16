@@ -471,7 +471,7 @@ The *FormatGroupClientGenerated* is the browser's FormatGroup, written by the in
 
 ## FormatGroupView
 
-The *FormatGroupView* draws one format group as a chip with its glyph, pressed while it is chosen. Choosing a group unchooses the others while a pane other than the File Explorer is the parent; with the File Explorer the parent, or no parent, several are chosen at once. It replaces the chat bar's `formatGlyphOf`, the Files app's copy of it, the board's tile chips and the Story UI's `FormatTogglesView`.
+The *FormatGroupView* draws one format group as one three-way toggle with its glyph, Off, On and Master in turn (the person, 2026-12-16: "the format buttons need a three way toggle eg off on and master"): a press on a format that is off chooses it, on one that is on makes it the master (`session.toggle_guidance` part master), and on the master sets it off. The session keeps exactly one master among the formats chosen, and never one set off (`GuidanceSelection`, `FormatGroup.is_master`); the view only shows the state and sends the press, as the window sync toggle does. Choosing a group unchooses the others while a pane other than the File Explorer is the parent; with the File Explorer the parent, or no parent, several are chosen at once. It replaces the chat bar's `formatGlyphOf`, the Files app's copy of it, the board's tile chips and the Story UI's `FormatTogglesView`.
 
 + FormatGroupView(group: FormatGroupClientGenerated, layout: PaneLayoutClientGenerated)
 ------

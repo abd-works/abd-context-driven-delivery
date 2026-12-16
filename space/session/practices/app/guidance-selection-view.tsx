@@ -8,7 +8,7 @@ import { PracticeSelectionView } from './practice-selection-view'
 import { StageSelectionView } from './stage-selection-view'
 
 // The part of the selection a press toggles, as Session.toggle_guidance names it.
-export type SelectionPart = 'stage' | 'practice' | 'format' | 'files' | 'rules' | 'rule' | 'cross_file'
+export type SelectionPart = 'stage' | 'practice' | 'format' | 'master' | 'files' | 'rules' | 'rule' | 'cross_file'
 
 type GuidanceSelectionViewProps = {
   selection: GuidanceSelectionData | null
@@ -40,7 +40,7 @@ export function GuidanceSelectionView({ selection, onToggle, onOpenViolations }:
       )}
       {selection.formats.length > 0 && (
         <div className="format-toggles" role="group" aria-label="Formats">
-          {selection.formats.map(format => <FormatGroupView key={format.label} format={format} onToggle={() => onToggle('format', format.label)} />)}
+          {selection.formats.map(format => <FormatGroupView key={format.label} format={format} onToggle={part => onToggle(part, format.label)} />)}
         </div>
       )}
       <FilesShownView selection={selection} onShow={name => onToggle('files', name)} />

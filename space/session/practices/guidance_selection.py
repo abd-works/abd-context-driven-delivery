@@ -35,10 +35,12 @@ GUIDANCE_CHECK_SECONDS = 1.0
 # Wakes every waiting read of a guidance selection this server changed, so none of them checks the disk in a loop.
 _GUIDANCE_CHANGED = threading.Condition()
 
-# The part of the selection a press toggles: a stage, a practice, a format group, which files every pane shows, a
-# collection of rules, one rule, or the rules only the whole working copy finds.
-SelectionPart = Literal["stage", "practice", "format", "files", "rules", "rule", "cross_file"]
-SELECTION_PARTS = ("stage", "practice", "format", "files", "rules", "rule", "cross_file")
+# The part of the selection a press toggles: a stage, a practice, a format group, the format group the others follow,
+# which files every pane shows, a collection of rules, one rule, or the rules only the whole working copy finds.
+SelectionPart = Literal["stage", "practice", "format", "master", "files", "rules", "rule", "cross_file"]
+SELECTION_PARTS = ("stage", "practice", "format", "master", "files", "rules", "rule", "cross_file")
+# The group of the prose formats: the master until a person makes another, as the formats are aligned from it.
+PROSE_GROUP = "markdown"
 
 # Which files every pane shows, one of them at a time: every file in the session's folders, whatever else is chosen; those
 # of the chosen stages, practices, fidelities and formats; or of these, the ones changed since the last commit.
@@ -131,6 +133,7 @@ class FormatGroup:
         self._offering = list(offering)
         # The chip as the chat bar last pressed it; none for a chip never pressed, which reads from the fidelities.
         self._pressed = pressed
+        self._is_master = False
 
     @classmethod
     def every(cls, fidelities: list[FidelityGuidance], chips: dict[str, bool] | None = None) -> list[FormatGroup]:
@@ -171,6 +174,15 @@ class FormatGroup:
         if self._pressed is not None:
             return self._pressed
         return all(fidelity.session_output.formats.is_chosen_from(self.in_group(fidelity)) for fidelity in self._offering)
+
+    @property
+    @data_field
+    def is_master(self) -> bool:
+        """Whether the group is the master, the one chosen group the others follow: one at a time, never one left out."""
+        return self._is_master
+
+    def make_master(self) -> None:
+        self._is_master = True
 
     def choose(self, is_chosen: bool) -> None:
         """Choose every format each fidelity offering the group would use from it, or leave out every one chosen."""
@@ -238,7 +250,24 @@ class GuidanceSelection:
     @property
     @data_field
     def formats(self) -> list[FormatGroup]:
-        return FormatGroup.every(self.covered, self._chips)
+        """The format groups the covered fidelities offer, each chosen or not, one of those chosen the master."""
+        groups = FormatGroup.every(self.covered, self._chips)
+        master = self._master_among(groups)
+        for group in groups:
+            if group.label == master:
+                group.make_master()
+        return groups
+
+    def _master_among(self, groups: list[FormatGroup]) -> str:
+        """The label of the master of groups: the one a person made the master while it is chosen, else the prose group
+        while it is chosen, else the first chosen; none while no group is chosen."""
+        chosen = [group.label for group in groups if group.is_chosen]
+        made = self._session.record.fields.guidance.master_format
+        if made in chosen:
+            return made
+        if PROSE_GROUP in chosen:
+            return PROSE_GROUP
+        return chosen[0] if chosen else ""
 
     @property
     def formats_shown(self) -> list[str]:
@@ -413,8 +442,20 @@ class GuidanceSelection:
         if part in ("rules", "rule", "cross_file"):
             self._turn_rules(part, name)
             return self
+        if part == "master":
+            self._select_while_held(lambda: self._mastered(name), f"guidance master {name} made", master=name)
+            return self
         self._select_while_held(lambda: self._toggled(part, name, alone), f"guidance {part} {name} toggled")
         return self
+
+    def _mastered(self, name: str) -> tuple[None, None, list[str]]:
+        """The format groups selected once the group called name is the master: chosen as well when it was left out,
+        since a format left out is never the master. A name no group has is refused (*UnknownSelectionName*)."""
+        offered = [(group.label, group.is_chosen) for group in self.formats]
+        if name not in [label for label, _ in offered]:
+            raise UnknownSelectionName("master", name, [label for label, _ in offered])
+        selected = [label for label, is_chosen in offered if is_chosen]
+        return None, None, selected if name in selected else [*selected, name]
 
     def _turn_rules(self, part: SelectionPart, name: str) -> None:
         """Turn the collection of rules known by name, such as stories/story_map, or the rule known by name, such as
@@ -466,7 +507,7 @@ class GuidanceSelection:
         left out unchanged, in one write of the session's record, raising the version once for the whole change."""
         self._select_while_held(lambda: (stages, practices, formats), f"guidance stages {stages}, practices {practices}, formats {formats}")
 
-    def _select_while_held(self, choice: Callable[[], tuple[list[str] | None, list[str] | None, list[str] | None]], said: str) -> None:
+    def _select_while_held(self, choice: Callable[[], tuple[list[str] | None, list[str] | None, list[str] | None]], said: str, master: str | None = None) -> None:
         """Select the stages, practices, and format groups choice answers, each list in place of what was selected and
         None left unchanged, in one write of the session's record, raising the version once. choice, and the formats
         each fidelity keeps, are worked out from session.json as the held change reads it, never from a read before.
@@ -489,6 +530,7 @@ class GuidanceSelection:
                 fields.guidance.stages = [stage for stage in STAGES.names if stage in stages]
             if formats is not None:
                 fields.guidance.chips = {**fields.guidance.chips, **{label: label in formats for label in groups}}
+                self._keep_master(fields, formats, master)
             try:
                 chosen_formats = self._format_fields(groups, formats or [])
             except Exception as failure:  # noqa: BLE001 - a fidelity's formats never stop the press; the failure is logged
@@ -501,6 +543,12 @@ class GuidanceSelection:
         for failure in not_followed:
             self._session.log.by(None).failure(failure, tool="session.toggle_guidance formats")
         self.changed()
+
+    def _keep_master(self, fields, formats: list[str], master: str | None) -> None:
+        """Make master the master, when one is given, and let go of the master a person made once it is left out, so
+        set on again it is not the master until made so again."""
+        made = fields.guidance.master_format if master is None else master
+        fields.guidance.master_format = made if made in formats else ""
 
     def _format_fields(self, groups: dict[str, FormatGroup], formats: list[str]) -> dict[tuple[str, str], list[str]]:
         """The formats each fidelity offering a group keeps chosen once exactly the groups called formats are chosen,

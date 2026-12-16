@@ -22,6 +22,11 @@ def open_panel() -> GuidancePageProject:
     return page
 
 
+def format_states(guidance: dict) -> dict[str, str]:
+    """Each format chip of a guidance selection as the panel shows it: Off, On or Master."""
+    return {group["label"]: "Master" if group["is_master"] else "On" if group["is_chosen"] else "Off" for group in guidance["formats"]}
+
+
 # Story: Toggle Formats
 # Actor: Person
 with story("Toggle Formats"):
@@ -77,3 +82,12 @@ with story("Toggle Formats"):
         with and_("pressing the markdown chip again shows it chosen, and the generate command names markdown again"):
             pressed_again = self.page.press("format", "markdown")
             expect((formats_chosen(pressed_again), "format=markdown" in pressed_again["commands"]["generate"])).to(equal((["markdown"], True)))
+    with scenario("Make one chosen format the master"):
+        with given("checkout-flow's session works on Stories in Discovery, with the diagram and markdown chips chosen and markdown the master"):
+            self.page = open_panel()
+            expect(format_states(self.page.press("format", "diagram"))).to(equal({"diagram": "On", "markdown": "Master"}))
+        with when("the Person presses the diagram chip on the guidance panel"):
+            # a press on a format that is on makes it the master; the page sends it as part master
+            self.page.press("master", "diagram")
+        with then("the diagram chip shows Master and the markdown chip shows On"):
+            expect(format_states(self.page.guidance())).to(equal({"diagram": "Master", "markdown": "On"}))

@@ -779,10 +779,38 @@ describe('the guidance panel choosing formats', () => {
   beforeEach(() => {
     for (const each of Object.values(server.selections)) {
       each.formats = [
-        { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true },
-        { label: 'code', offered: 1, formats: ['python'], is_chosen: false },
+        { label: 'markdown', offered: 1, formats: ['markdown'], is_chosen: true, is_master: true },
+        { label: 'code', offered: 1, formats: ['python'], is_chosen: false, is_master: false },
       ];
     }
+  });
+
+  // The person, 2026-12-16: "given the requirement to have a master format at any one time the format buttons need a
+  // three way toggle eg off on and master right?". Each button is one toggle, Off, On and Master in turn; the session
+  // keeps one master at a time, so the page only shows the state and sends the press.
+  const formatStates = () => within(within(panel()).getByRole('group', { name: 'Formats' })).getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+  const withDiagramOn = () => {
+    for (const each of Object.values(server.selections)) each.formats = [...each.formats, { label: 'diagram', offered: 1, formats: ['drawio'], is_chosen: true, is_master: false }];
+  };
+
+  it('should show each format Off, On or Master', async () => {
+    withDiagramOn();
+    await openPage();
+    await within(panel()).findByTitle(/^diagram:/);
+    expect(formatStates()).toEqual(['markdown: Master', 'code: Off', 'diagram: On']);
+  });
+
+  it('should make a format that is on the master when pressed', async () => {
+    withDiagramOn();
+    await openPage();
+    await userEvent.click(await within(panel()).findByTitle(/^diagram:/));
+    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'master', name: 'diagram' }]));
+  });
+
+  it('should set the master off when pressed', async () => {
+    await openPage();
+    await userEvent.click(await within(panel()).findByTitle(/^markdown:/));
+    await waitFor(() => expect(formatPresses()).toEqual([{ part: 'format', name: 'markdown', alone: false }]));
   });
 
   it('should choose a format beside the others while no pane is the parent', async () => {

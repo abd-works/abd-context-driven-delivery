@@ -1,0 +1,124 @@
+"""Specs for the master format of a session's guidance selection: of the format groups chosen, the one the others
+follow. Each format button of the guidance panel is one three-way toggle, Off, On and Master (the person, 2026-12-16:
+"given the requirement to have a master format at any one time the format buttons need a three way toggle eg off on
+and master right?"): exactly one chosen format is the master at a time, and a format set off is never the master."""
+
+from types import SimpleNamespace
+
+from expects import equal, expect, raise_error
+from mamba import before, context, description, it
+
+from space.session.practices.guidance_selection import GuidanceSelection, UnknownSelectionName
+
+# The format groups a session's fidelities offer, in the order a page shows them: diagrams, prose, code.
+OFFERED = ["diagram", "markdown", "code"]
+
+
+class _Fidelity:
+    """One fidelity writing a drawing, prose and code, as a session's practice keeps it: the formats it offers and the
+    ones chosen for it, each group's formats followed as a chip is pressed."""
+
+    def __init__(self) -> None:
+        self.name = "story_map"
+        self.practice_guidance = SimpleNamespace(key="stories")
+        self.session_output = SimpleNamespace(
+            offered_formats=["drawio", "markdown", "python"], chosen_formats=["drawio", "markdown", "python"],
+            formats=SimpleNamespace(wanted_from=lambda in_group: list(in_group)),
+        )
+
+
+class _Fields:
+    """The guidance selection's part of session.json, and what each practice keeps for its fidelities."""
+
+    def __init__(self, chips: dict[str, bool]) -> None:
+        self.guidance = SimpleNamespace(version=0, chips=dict(chips), master_format="")
+        self._fidelities: dict[tuple[str, str], SimpleNamespace] = {}
+
+    def practice(self, practice: str):
+        return SimpleNamespace(fidelity=lambda name: self._fidelities.setdefault((practice, name), SimpleNamespace(formats=None)))
+
+
+class _Record:
+    """A session's record holding the fields a guidance selection reads and writes, as session.json holds them."""
+
+    def __init__(self, chips: dict[str, bool]) -> None:
+        self.fields = _Fields(chips)
+
+    @property
+    def fields_on_disk(self):
+        return self.fields
+
+    def update(self, change, said: str) -> None:
+        change(self.fields)
+
+    def read_again(self) -> None:
+        pass
+
+
+class _Offering(GuidanceSelection):
+    """A guidance selection covering one fidelity that offers OFFERED: the session's practices are the boundary, so the
+    fidelity here is the formats it offers and keeps, with no files behind it."""
+
+    @property
+    def covered(self):
+        return [_Fidelity()]
+
+
+def _selection(*chosen: str) -> GuidanceSelection:
+    return _Offering(SimpleNamespace(record=_Record({label: label in chosen for label in OFFERED})))
+
+
+def _states(selection: GuidanceSelection) -> dict[str, str]:
+    """Each format as its button shows it: Off, On or Master."""
+    return {group.label: "master" if group.is_master else "on" if group.is_chosen else "off" for group in selection.formats}
+
+
+with description("the master format of a session's guidance selection") as self:
+    with context("that no person made a master yet"):
+        with it("should make the prose format the master, as the format the others are rendered from"):
+            expect(_states(_selection("diagram", "markdown", "code"))).to(equal({"diagram": "on", "markdown": "master", "code": "on"}))
+
+        with it("should make the first format chosen the master while no prose format is chosen"):
+            expect(_states(_selection("diagram", "code"))).to(equal({"diagram": "master", "markdown": "off", "code": "on"}))
+
+    with context("that has code made the master"):
+        with before.each:
+            self.selection = _selection("diagram", "markdown", "code")
+            self.selection.toggle("master", "code")
+
+        with it("should make code the master and the former master on"):
+            expect(_states(self.selection)).to(equal({"diagram": "on", "markdown": "on", "code": "master"}))
+
+        with it("should keep code the master once another format is chosen"):
+            self.selection.toggle("format", "diagram")
+            self.selection.toggle("format", "diagram")
+            expect(_states(self.selection)["code"]).to(equal("master"))
+
+        with it("should raise the version once for the change"):
+            expect(self.selection.version).to(equal(1))
+
+    with context("that has a format that is off made the master"):
+        with it("should choose it as well, since a format off is never the master"):
+            selection = _selection("markdown")
+            selection.toggle("master", "code")
+            expect(_states(selection)).to(equal({"diagram": "off", "markdown": "on", "code": "master"}))
+
+    with context("that has the master set off"):
+        with before.each:
+            self.selection = _selection("diagram", "markdown", "code")
+            self.selection.toggle("master", "code")
+            self.selection.toggle("format", "code")
+
+        with it("should leave it off, not the master"):
+            expect(_states(self.selection)["code"]).to(equal("off"))
+
+        with it("should make another chosen format the master"):
+            expect(_states(self.selection)["markdown"]).to(equal("master"))
+
+        with it("should not make it the master again once it is set on again"):
+            self.selection.toggle("format", "code")
+            expect(_states(self.selection)).to(equal({"diagram": "on", "markdown": "master", "code": "on"}))
+
+    with context("that has a format no fidelity offers made the master"):
+        with it("should refuse it, naming the formats offered"):
+            expect(lambda: _selection("markdown").toggle("master", "html")).to(raise_error(UnknownSelectionName))

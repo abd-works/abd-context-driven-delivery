@@ -121,7 +121,7 @@ class PracticeFields:
 
 class SelectionFields:
     """The session's guidance selection as session.json keeps it: the stages selected (none before anyone chose), each
-    format chip as last pressed, which files the pages show, and the version every change raises."""
+    format chip as last pressed, the master format, which files the pages show, and the version every change raises."""
 
     def __init__(self, raw: dict) -> None:
         self._raw = raw
@@ -144,6 +144,15 @@ class SelectionFields:
     @chips.setter
     def chips(self, pressed: dict[str, bool]) -> None:
         self._raw["chips"] = dict(pressed)
+
+    @property
+    def master_format(self) -> str:
+        """The format group a person made the master, by its label, such as code; none before anyone made one."""
+        return str(self._raw.get("master_format") or "")
+
+    @master_format.setter
+    def master_format(self, label: str) -> None:
+        self._raw["master_format"] = label
 
     @property
     def files_shown(self) -> str:

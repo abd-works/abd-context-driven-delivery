@@ -52,6 +52,8 @@
 .practice-toggle.is-off { opacity: 0.5; }
 .guidance-panel .format-toggle { padding: 1px var(--space-xs); font-family: var(--font-mono); color: var(--muted); }
 .guidance-panel .format-toggle.is-chosen { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* The master format, the one the others follow: chosen, and ringed so it reads apart from the formats only on. */
+.guidance-panel .format-toggle.is-master { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--accent); font-weight: 700; }
 /* Which files every pane shows, beside the formats: one of the three is always chosen. */
 /* Which files every pane shows: one bordered set of compact chips, as the design canvas's mockup draws it, the one shown
    raised. */
