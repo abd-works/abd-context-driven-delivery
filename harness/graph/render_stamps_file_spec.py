@@ -10,6 +10,7 @@ from mamba import after, before, context, description, it
 from harness.git.git import RepoConnectError
 from harness.graph import render_stamps_file
 from harness.graph.drawings_last_drawn import LAST_DRAWN_FOLDER
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps import RenderedBy, RenderStamps, RenderStampsUnreadable
 from harness.graph.render_stamps_file import RENDER_STAMPS_FILE_NAME
@@ -29,13 +30,6 @@ class _InGit:
         self._drawings, self._uncommitted = drawings, uncommitted
         self.times_asked_uncommitted = 0
         self.is_there, self.answers = True, True
-        # The drawings git holds as they are on disk now, as once a merge brought them.
-        self.committed: list[Path] = []
-
-    def holds_as_it_is(self, drawing: Path) -> bool:
-        if not self.answers:
-            raise RepoConnectError("Cannot connect git: git status exceeded 10 seconds.")
-        return drawing.resolve() in [each.resolve() for each in self.committed]
 
     def all(self) -> list[Path]:
         if not self.answers:
@@ -206,39 +200,49 @@ with description("the stamps of a project's drawings, kept on disk"):
             self.first.let_go_of_deleted()
             expect((held, list(kept.iterdir()))).to(equal((1, [])))
 
-    with context("of a class drawing git brought a newer draw of since the graph last drew it, as a merge of another branch does"):
+    with context("of a class drawing whose text changed since the graph last drew it"):
         with before.each:
             card = '<UserObject label="&lt;b&gt;Explorer&lt;/b&gt;&lt;hr/&gt;{0}" id="files--explorer"><mxCell vertex="1" parent="1"><mxGeometry x="0" y="0" width="90" height="60" as="geometry"/></mxCell></UserObject>'
-            page = '<mxfile><diagram id="files" name="files"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>{}</root></mxGraphModel></diagram></mxfile>'
+            page = '<mxfile host="drawn">\n<diagram id="files" name="files"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>{}</root></mxGraphModel></diagram>\n</mxfile>'
             self.members = lambda *names: page.format(card.format("".join(f"+ {name}()&lt;br/&gt;" for name in names)))
-            self.in_git = _InGit([self.drawing], [])
             self.first.write(self.drawing, self.members("members"), _BY)
-            self.first.opened_on(self.in_git)
-            self.drawing.write_text(self.members("trees", "members"), encoding="utf-8")
+            self.first.opened_on(_InGit([self.drawing], []))
 
-        with context("that git holds as it is"):
+        with context("to a tool's draw of another checkout, as a merge of another branch brings it"):
             with before.each:
-                self.in_git.committed = [self.drawing]
+                other = self.root.parent / "other"
+                other.mkdir()
+                _server(other).write(other / "map.drawio", self.members("trees", "members"), _BY)
+                # Taken out here as git takes it out on Windows, each line end two letters.
+                self.drawing.write_bytes((other / "map.drawio").read_bytes().replace(b"\n", b"\r\n"))
 
             with it("should find no hand edit in it"):
                 expect(self.first.changed_by_hand(self.drawing)).to(be_false)
 
-            with it("should draw the card with every member the model has now, keeping none of the card git brought as a person's"):
+            with it("should draw the card with every member the model has now, keeping none of the card the merge brought as a person's"):
                 drawn = self.members("graph_trees", "members", "_totals")
                 self.first.write(self.drawing, drawn, _BY, over=self.first.read(self.drawing))
-                expect(self.drawing.read_text(encoding="utf-8")).to(equal(drawn))
+                expect(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked).to(equal(drawn))
 
             with it("should find no hand edit in it in the next server either"):
                 self.first.changed_by_hand(self.drawing)
                 expect(_server(self.root).changed_by_hand(self.drawing)).to(be_false)
 
-        with context("that git does not hold as it is, as a person's edit"):
-            with it("should count it as changed by hand"):
-                expect(self.first.changed_by_hand(self.drawing)).to(be_true)
+        with context("to a person's edit made in draw.io and committed, which git holds as it is"):
+            with before.each:
+                self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("+ members()", "+ members()&lt;br/&gt;+ my_note()"), encoding="utf-8")
 
-        with context("with git not answering"):
-            with it("should count it as changed by hand until git answers"):
-                self.in_git.committed, self.in_git.answers = [self.drawing], False
+            with it("should count it as changed by hand, also in the next server"):
+                expect([self.first.changed_by_hand(self.drawing), _server(self.root).changed_by_hand(self.drawing)]).to(equal([True, True]))
+
+            with it("should keep the line the person wrote when the model's card is drawn again"):
+                drawn = self.members("members", "_totals")
+                self.first.write(self.drawing, drawn, _BY, over=self.first.read(self.drawing))
+                expect(self.drawing.read_text(encoding="utf-8")).to(contain("my_note"))
+
+        with context("to a text that carries no mark, as a drawing drawn before tools marked their draws"):
+            with it("should count it as changed by hand"):
+                self.drawing.write_text(self.members("trees", "members"), encoding="utf-8")
                 expect(self.first.changed_by_hand(self.drawing)).to(be_true)
 
     with context("with a line another server has not finished writing"):

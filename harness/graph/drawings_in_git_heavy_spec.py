@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from expects import be_empty, be_false, be_true, contain_only, equal, expect
+from expects import be_empty, be_false, contain, contain_only, equal, expect
 from mamba import after, before, context, description, it
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -14,6 +14,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 from space.repo.built_once import BuiltOnce
 from harness.graph.drawings_in_git import DrawingsInGit
+from harness.graph.render_stamps import RenderedBy, RenderStamps
 
 
 def _git(folder: Path, *args: str) -> None:
@@ -57,18 +58,22 @@ with description("the drawings of a checkout, as its git knows them"):
     with it("should be the whole checkout's when asked from a folder inside it"):
         expect(set(DrawingsInGit(self.clone / "shop").uncommitted())).to(equal({self.clone / "shop/changed.drawio", self.clone / "added.drawio"}))
 
-    with context("asked of one drawing, as once a merge may have brought it"):
-        with it("should hold one committed and unchanged as it is"):
-            expect(DrawingsInGit(self.clone).holds_as_it_is(self.clone / "shop/prix d'été.drawio")).to(be_true)
+    with context("under the render stamps of a cdd server opened on it"):
+        with before.each:
+            self.drawing = self.clone / "shop/prix d'été.drawio"
+            self.stamps = RenderStamps(kept_in=lambda: self.clone / ".sessions" / "main")
+            self.stamps.opened_on(DrawingsInGit(self.clone))
+            self.card = '<mxfile host="drawn">\n<diagram id="shop" name="shop"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="shop--cart" value="Cart{}" vertex="1" parent="1"><mxGeometry x="0" y="0" width="90" height="60" as="geometry"/></mxCell></root></mxGraphModel></diagram>\n</mxfile>'
+            self.stamps.write(self.drawing, self.card.format(""), RenderedBy("clean_engineering", "model"))
 
-        with it("should not hold one changed since it was committed as it is"):
-            expect(DrawingsInGit(self.clone).holds_as_it_is(self.clone / "shop/changed.drawio")).to(be_false)
+        with context("with a person's edit made in draw.io and committed"):
+            with before.each:
+                self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace('value="Cart"', 'value="My Cart"'), encoding="utf-8")
+                _git(self.clone, "commit", "-q", "-a", "-m", "renamed by hand")
 
-        with it("should not hold one never committed as it is"):
-            expect(DrawingsInGit(self.clone).holds_as_it_is(self.clone / "added.drawio")).to(be_false)
-
-        with it("should not hold one it ignores as it is"):
-            expect(DrawingsInGit(self.clone).holds_as_it_is(self.clone / "ignored.drawio")).to(be_false)
+            with it("should keep the person's words when the model's card is drawn again"):
+                self.stamps.write(self.drawing, self.card.format("&lt;br/&gt;+ total()"), RenderedBy("clean_engineering", "model"), over=self.stamps.read(self.drawing))
+                expect(self.drawing.read_text(encoding="utf-8")).to(contain("My Cart"))
 
     with context("a folder in no checkout"):
         with it("should hold none"):

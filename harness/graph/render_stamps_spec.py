@@ -10,6 +10,7 @@ from pathlib import Path
 from expects import be_false, be_none, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps import RenderedBy, RenderStamp, RenderStamps, RenderStampsUnreadable, SavedStamps
 from harness.guidance.practice_formats import DrawnPart
@@ -18,6 +19,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 # A clock a full second after any file's time, so no stamp a spec takes is unsure.
 _LATE = lambda: 2**62  # noqa: E731
 _DRAWN = '<mxfile><diagram id="d"><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>\n'
+# The drawing as a tool writes it, marked as its draw (*DrawnMark*).
+_MARKED = DrawnMark(_DRAWN).marked
 
 
 def _saved_by_hand(path: Path, text: str) -> None:
@@ -38,7 +41,7 @@ with description("a render-format file the graph wrote"):
         shutil.rmtree(self.root, ignore_errors=True)
 
     with it("should be written as given"):
-        expect(self.drawing.read_text(encoding="utf-8")).to(equal(_DRAWN))
+        expect(self.drawing.read_text(encoding="utf-8")).to(equal(_MARKED))
 
     with it("should tell the file written, which the graph then keeps in its manifest as it is"):
         told = []
@@ -50,14 +53,14 @@ with description("a render-format file the graph wrote"):
         expect(sys.getsizeof(stamp) + sys.getsizeof(stamp.written_hash) < 200).to(be_true)
 
     with it("should be read back from disk as it is"):
-        expect(self.stamps.read(self.drawing)).to(equal(_DRAWN))
+        expect(self.stamps.read(self.drawing)).to(equal(_MARKED))
 
     with it("should say it holds no hand edit"):
         expect(self.stamps.changed_by_hand(self.drawing)).to(be_false)
 
     with context("that a person saved again with the same text"):
         with before.each:
-            _saved_by_hand(self.drawing, _DRAWN)
+            _saved_by_hand(self.drawing, _MARKED)
 
         with it("should say it holds no hand edit"):
             expect(self.stamps.changed_by_hand(self.drawing)).to(be_false)
@@ -96,7 +99,7 @@ with description("a render-format file the graph wrote"):
 
             with it("should be written over again"):
                 self.stamps.write(self.drawing, _DRAWN)
-                expect(self.drawing.read_text(encoding="utf-8")).to(equal(_DRAWN))
+                expect(self.drawing.read_text(encoding="utf-8")).to(equal(_MARKED))
 
     with context("that a person changed by hand in the clock tick of the write, keeping its size and time"):
         with before.each:

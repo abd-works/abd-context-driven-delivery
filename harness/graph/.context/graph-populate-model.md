@@ -821,7 +821,7 @@ they changed is put onto what is written (`write`), as *DrawingMerge* says, the 
 *DrawingsLastDrawn* (card 8821c7a75dd6). Where that text is not kept, a drawing changed by hand is refused until it is
 rendered again (`stamp`), as the refusal tells the chat; `graph.synch` leaves it as it is, its edits waiting. Each drawing with no stamp, as one made before stamps were kept or brought by git,
 is stamped as it is when a server opens its checkout (`opened_on`, *DrawingsInGit*), so only a drawing with changes git
-does not hold, which counts as changed by hand, is refused from the start (card 335eeb2ad3ed). A stamped drawing git brought to another text since, as a merge of another branch or a checkout does, is no hand edit either: when git holds it as it is, it is stamped again as it is, keeping whose render it is (`changed_by_hand`), since taken for a person's edit a merge's newer draw of a class card was kept against the model's (card 646ed17f9188). *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
+does not hold, which counts as changed by hand, is refused from the start (card 335eeb2ad3ed). Every tool's draw of a draw.io drawing is marked in the file as one (*DrawnMark*), so a stamped drawing that a merge of another branch or a checkout brought to another tool's draw since is no hand edit: its mark still holds, and it is stamped again as it is, keeping whose render it is (`changed_by_hand`); taken for a person's edit, a merge's newer draw of a class card was kept against the model's (card 646ed17f9188). Git cannot tell this: a person's edit made in draw.io and committed is held by git as it is too, and it changes the text the mark was taken of, so it stays theirs (card 791212d98a69). *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
 tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through it.
 
 + RenderStamps(written: Callable[[Path], None], clock: Callable[[], int])
@@ -858,14 +858,22 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 
 ## DrawingsInGit
 
-The drawings and boards of the checkout that holds a folder, as git knows them, asked once for all of them: none of a folder in no checkout, and none git ignores (card 335eeb2ad3ed). *RenderStamps* stamps from them each drawing it keeps no stamp of as a server opens the checkout. Asked of one drawing (`holds_as_it_is`), it tells *RenderStamps* whether git brought a stamped drawing to the text it holds now, committed and unchanged, rather than a person.
+The drawings and boards of the checkout that holds a folder, as git knows them, asked once for all of them: none of a folder in no checkout, and none git ignores (card 335eeb2ad3ed). *RenderStamps* stamps from them each drawing it keeps no stamp of as a server opens the checkout.
 
 ------
 + is_there: bool
 ----
 + all(): list[Path]
 + uncommitted(): list[Path]
-+ holds_as_it_is(drawing: Path): bool
+
+## DrawnMark
+
+The mark a tool's draw of a draw.io drawing carries in the file itself, cddDrawn on its top element: a hash of the rest of its text, each line end counted as git keeps it, so a draw committed on one checkout keeps its mark when git takes it out on another with Windows line ends (card 791212d98a69). RenderStamps marks every draw it writes or stamps, and takes a stamped drawing that changed since for a tool's draw only when its mark still holds. A person's edit, made in draw.io or by hand, changes the text the mark was taken of; a drawing drawn before tools marked their draws, or a board, carries none.
+
+------
++ unmarked: str
++ marked: str
++ is_drawn_by_a_tool: bool
 
 ## RenderStampsFile
 

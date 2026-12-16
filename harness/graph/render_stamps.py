@@ -27,6 +27,7 @@ from harness.graph.drawing_content import DrawingUnreadable
 from harness.graph.drawing_merge import DrawingMerge
 from harness.graph.drawings_in_git import DrawingsInGit
 from harness.graph.drawings_last_drawn import DrawingsLastDrawn
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.drawn_places import DrawnPlaces
 from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
@@ -45,6 +46,8 @@ _LOGGER = logging.getLogger(__name__)
 _CLOCK_TICK_NS = 100_000_000
 # Bytes of the hash of what was written: enough that two different texts of one file never share it by chance.
 _HASH_BYTES = 16
+# The drawings a tool marks as its draw (*DrawnMark*); a board or a page carries no mark.
+_DRAWIO = Format("drawio").extension
 
 
 @dataclass(frozen=True, slots=True)
@@ -328,9 +331,6 @@ class RenderStamps:
         self._file: RenderStampsFile | None = None
         # The checkout whose drawings with no stamp are still to be stamped (``opened_on``); none once they are.
         self._in_git: DrawingsInGit | None = None
-        # The checkout's drawings as git knows them, kept once it is opened: what tells a drawing git brought since it
-        # was stamped from one a person changed (``changed_by_hand``).
-        self._git: DrawingsInGit | None = None
 
     def _on_disk(self) -> RenderStampsFile | None:
         folder = self._kept_in()
@@ -473,6 +473,7 @@ class RenderStamps:
         (``read``), is not what the file answers now, as once a cell is moved meanwhile. The file is staged beside and
         swapped in (*FileSwap*), as *FileTexts* writes, then told to written."""
         resolved = whole_path(file)
+        written = self._marked(resolved, written)
         text, told = written, ()
         if self.changed_by_hand(resolved):
             by_hand = self._by_hand_on(resolved)
@@ -491,8 +492,19 @@ class RenderStamps:
     def stamp(self, file: Path, written: str, by: RenderedBy | None = None) -> RenderStamp:
         """Keep the stamp of written, just written as the file, by whose render, by, wrote it: none keeps the practice
         and fidelity the file's stamp already names, so a drawing a render wrote stays that render's when an edit draws
-        it again. All of a drawing stamped so counts as what a tool drew, whatever a person changed before."""
-        return self._stamped(whole_path(file), written, by, written)
+        it again. All of a drawing stamped so counts as what a tool drew, whatever a person changed before, and a draw.io
+        drawing is marked as a tool's draw in the file (*DrawnMark*), written again when its mark did not hold."""
+        resolved = whole_path(file)
+        marked = self._marked(resolved, written)
+        if marked != written:
+            FileSwap(long_path(resolved)).write_text(marked, newline="")
+            self._written(resolved)
+        return self._stamped(resolved, marked, by, marked)
+
+    def _marked(self, drawing: Path, drawn: str) -> str:
+        """drawn, a tool's draw of the drawing, marked as one (*DrawnMark*), so the file says so wherever git takes it; a
+        file that is no draw.io drawing as it is."""
+        return DrawnMark(drawn).marked if drawing.suffix == _DRAWIO else drawn
 
     def _stamped(self, resolved: Path, written: str, by: RenderedBy | None, drawn: str) -> RenderStamp:
         """Keep the stamp of written, just written as the file, and drawn, the text a tool drew before a person's changes
@@ -538,7 +550,7 @@ class RenderStamps:
         with self._guard:
             self._read_kept()
             held = self._stamps.get(whole_path(drawing))
-        return held is not None and held.parts_hash is not None and (held.tools_hash, held.parts_hash) == (_hash_of(text), _hash_of(repr(tuple(parts))))
+        return held is not None and held.parts_hash is not None and (held.tools_hash, held.parts_hash) == (_hash_of(self._marked(Path(drawing), text)), _hash_of(repr(tuple(parts))))
 
     def tops_without(self, drawing: Path, path: str) -> tuple[tuple[str, bytes], ...] | None:
         """The hashes of the parts under each part at the top of the model that the drawing's stamp keeps, by its path,
@@ -571,7 +583,7 @@ class RenderStamps:
         with self._guard:
             self._read_kept()
             held = self._stamps.get(whole_path(drawing))
-        if held is None or held.top_hashes is None or held.tools_hash != _hash_of(text):
+        if held is None or held.top_hashes is None or held.tools_hash != _hash_of(self._marked(Path(drawing), text)):
             return ""
         now = _top_hashes(parts)
         if [top for top, _ in held.top_hashes] != [top for top, _ in now] or len({top for top, _ in now}) != len(now):
@@ -590,7 +602,7 @@ class RenderStamps:
 
     def changed_by_hand(self, file: Path) -> bool:
         """Whether the file no longer holds what the graph last wrote in it, or what it held as the checkout was opened,
-        and git did not bring it there since (``_brought_by_git``); a file with no stamp has not been written by the
+        and holds no tool's draw of it brought since (``_drawn_by_a_tool``); a file with no stamp has not been written by the
         graph, so it holds no hand edit, but one whose checkout git could not be asked of may (``opened_on``)."""
         resolved = whole_path(file)
         with self._guard:
@@ -601,20 +613,18 @@ class RenderStamps:
             unanswered = self._in_git is not None and self._in_git.is_there
         if stamp is None:
             return unanswered and long_path(resolved).is_file()
-        return not stamp.matches(resolved) and not self._brought_by_git(resolved, stamp)
+        return not stamp.matches(resolved) and not self._drawn_by_a_tool(resolved, stamp)
 
-    def _brought_by_git(self, drawing: Path, stamp: RenderStamp) -> bool:
-        """Whether git brought the drawing to what it holds since stamp was taken, as a merge of another branch or a
-        checkout does, and stamp it as it is when it did, keeping whose render it is: what git holds counts as what a
-        tool drew, as it does for a drawing with no stamp (``opened_on``). Taken for a person's edit, a merge's newer
-        draw of a class card was kept against the model's, and the card showed members the code no longer had (card
-        646ed17f9188). A drawing with changes git does not hold, or whose git does not answer, stays changed by hand."""
-        git = self._git
-        try:
-            if git is None or not git.holds_as_it_is(drawing):
-                return False
-        except RepoConnectError as unanswered:
-            _LOGGER.warning("whether git brought %s was not asked: %s", drawing, unanswered)
+    def _drawn_by_a_tool(self, drawing: Path, stamp: RenderStamp) -> bool:
+        """Whether the drawing, changed since stamp was taken, holds a tool's draw of it as it is, its mark still holding
+        (*DrawnMark*), as one drawn on another checkout that a merge or a checkout brought does; stamped as it is when it
+        does, keeping whose render it is. Taken for a person's edit, a merge's newer draw of a class card was kept
+        against the model's (card 646ed17f9188). Git cannot tell: a person's edit made in draw.io and committed is held
+        by git as it is too, and stamped as a tool's it was drawn over (card 791212d98a69). A person's edit changes the
+        text the mark was taken of, so it stays theirs; a drawing no tool marked, as one drawn before tools marked their
+        draws, does too."""
+        text = long_path(drawing).read_bytes() if long_path(drawing).is_file() else b""
+        if not DrawnMark(text.decode("utf-8", errors="replace")).is_drawn_by_a_tool:
             return False
         with self._guard:
             self._read_kept()
@@ -622,7 +632,6 @@ class RenderStamps:
             if held != stamp:
                 # Stamped again meanwhile, as by another server's write.
                 return held is not None and held.matches(drawing)
-            text = long_path(drawing).read_bytes()
             self._hold(drawing, dataclasses.replace(RenderStamp.from_written(drawing, "", stamp.by, self._clock), written_hash=_hash_of_bytes(text)))
             self._last_drawn.keep(drawing, text)
         return True
@@ -636,7 +645,7 @@ class RenderStamps:
         335eeb2ad3ed). A checkout not made yet, as a new ticket's worktree is when its session opens, or that git could
         not be asked of, is stamped once a drawing with no stamp is asked for (``changed_by_hand``)."""
         with self._guard:
-            self._in_git = self._git = in_git
+            self._in_git = in_git
             self._read_kept()
             self._stamp_unstamped()
 

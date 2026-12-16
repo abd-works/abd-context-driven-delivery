@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.file_lines import long_path
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.kept_document import KeptDocument
@@ -446,10 +447,10 @@ class DrawnAgain:
         as it is otherwise, so a hand edit made after this draw is told from it. The text written, before what a person
         changed is put onto it."""
         text = self._documented(text, files)
-        if text != held or self._stamps.holds_changes_by_hand(self._drawing):
+        if DrawnMark(text).unmarked != DrawnMark(held).unmarked or self._stamps.holds_changes_by_hand(self._drawing):
             self._stamps.write(self._drawing, text, self._by, held, ids)
         elif text:
-            self._stamps.stamp(self._drawing, text, self._by)
+            self._stamps.stamp(self._drawing, held, self._by)
         return text
 
     def _documented(self, text: str, files: list[Path]) -> str:
