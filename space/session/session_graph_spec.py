@@ -22,6 +22,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import be, be_below, be_none, contain, contain_only, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session overlays on its graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue, which a ticket's stage reads
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -31,6 +32,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.chat.chat import Chat
 from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.explorer import ExplorerEntry
+from harness.installation.data_class import data_of
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_rebuilt import GraphRebuilt
@@ -252,6 +254,21 @@ with description("a session's graph"):
 
         with it("should keep where it drew the cards for the other session's graph too"):
             expect(self.other.last(self.drawing)).not_to(be_none)
+
+    # Card a4f1ebb9cc14, sent back: the session opened its graph by names, then laid its pattern overlay on it, which let
+    # go of the manifest of the files read; a graph opened by names with no manifest takes every file for read, so no
+    # filter read one, and graph.return_nodes answered [] for every class of the dev lane's fresh graph.
+    with context("whose session chose a pattern overlay before the graph was made"):
+        with before.all:
+            _session_of_its_own(self)
+            self.session.choose_overlays(["cdd_architecture"])
+            self.found = [data_of(each) for each in self.session.graph.return_nodes({"name": "Board", "types": ["OoadClass"]})]
+
+        with after.all:
+            self.home.close()
+
+        with it("should answer a class of a file nobody read"):
+            expect([each["node"]["name"] for each in self.found]).to(contain("Board"))
 
     # The person, 2026-12-16: "we don't create session specific graphs anymore": one graph per checkout, every session
     # on the whole checkout opening from the json any of them saved.

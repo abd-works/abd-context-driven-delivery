@@ -249,11 +249,13 @@ class SessionGraph(WriteFailuresTold):
         graph.failures_told = self
         graph.moves_told = self
         graph.use_patterns_of(session.context_config.root)
+        # Laid before the graph opens, so it opens with them: laid after, they let go of the manifest of the files the
+        # graph read by names, and a graph opened by names with no manifest takes every file for read, so no filter read
+        # one and graph.return_nodes answered [] for every class (card a4f1ebb9cc14).
+        graph.overlays = session.overlays
         graph.reads.open_names(session.work_root)
         graph.render_stamps.opened_on(DrawingsInGit(session.work_root))
         graph.render_stamps.places.opened_on(session.checkout.root, session.repo.main_clone.root, Path(SESSIONS_FOLDER) / MAIN_SESSION_NAME)
-        if session.overlays:
-            graph.overlays = session.overlays
         return graph
 
     def moved(self, practice: str, moved_to: Callable[[str], str]) -> None:
