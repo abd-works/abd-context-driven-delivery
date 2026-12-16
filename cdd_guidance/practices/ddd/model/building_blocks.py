@@ -378,7 +378,8 @@ class DomainClass(DomainNode, OoadClass):
     schema_types = ("entityRoot", "entity", "valueObject", "repository", "domainService", "factory", "specification")
     part_types = ()
     fact_tools = {}
-    facts_not_edited = {}
+    # An entity's identity is the one of its own properties named for it, `orderId: OrderId`, which set_identity writes.
+    facts_not_edited = {"identity": "derived: read from the property named for its identity"}
     movable_under = ("Aggregate",)
     document_edits = frozenset({"move_under", "new_class_after"})
     heading_lines_class = CardNodeLines
@@ -1325,7 +1326,12 @@ class DomainEvent(DomainNode, Property):
     document_edits = frozenset({"rename", "remove", "move_under", "link", "unlink", "relink", "set_payload"})
     # The aggregate it is under is the one that publishes it.
     fact_tools = {"producer": "move_under"}
-    facts_not_edited = dict.fromkeys(("type", "value", "hasType", "invokes"), "an event is named by its fact and holds its payload's properties; it has no type or value of its own and calls nothing")
+    facts_not_edited = {
+        **dict.fromkeys(("type", "value", "hasType", "invokes"), "an event is named by its fact and holds its payload's properties; it has no type or value of its own and calls nothing"),
+        # The aggregate it is under, which move_under changes, publishes it; set_payload writes its card's properties.
+        "producer": "derived: read from the aggregate it is under",
+        "payload": "derived: read from the properties its card declares",
+    }
     tool_details = {
         "move_under": "The aggregate it is moved under publishes it from then on, and reacts to it no more.",
         "link": "The aggregate reacts to the event: it is named in the event map and lists the event under `consumes events:`.",

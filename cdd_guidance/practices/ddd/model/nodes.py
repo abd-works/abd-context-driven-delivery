@@ -1174,6 +1174,9 @@ class ContextMapping(DomainNode):
     tool_details = {"edit_field": "The pattern is how the two contexts agree, such as `customer-supplier`; crosses is what passes between them, and integration the call that passes it."}
     # The aggregates it joins are the ones its integration is written under and links to.
     fact_tools = {"local": "aggregate.link", "remote": "aggregate.relink"}
+    # Its two sides are worked out from the integration the local aggregate writes, which goes with that aggregate's
+    # section and is taken out of it with the remote one, or from the words of a `Local → Remote` line.
+    facts_not_edited = dict.fromkeys(("local", "remote"), "derived: read from the integration or the line that names its two aggregates")
 
     def rename(self, name: str) -> "ContextMapping":
         """Refused, and no tool: a mapping is called by the two aggregates it joins, which the aggregate's link tools

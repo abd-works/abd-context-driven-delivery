@@ -10,7 +10,7 @@ format writes it, so every practice is kept one way, and a relationship that is 
 from __future__ import annotations
 
 from collections import ChainMap
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import cached_property
 from typing import TYPE_CHECKING
 
@@ -56,8 +56,7 @@ class DeclaredLinks:
         ``DERIVED`` when a kind that loads key says it leaves it to the reading; empty when neither."""
         if relation in practice.node_tools.written_blocks.of(key):
             return WRITTEN
-        loading = _kinds_loading(practice, key)
-        marks = (_marks_of(kind).get(mark, "") for kind in loading for mark in (relation, f"{key}.{relation}"))
+        marks = (_marks_of(kind).get(mark, "") for kind, keys in _kinds_loading(practice, key) for mark in keys(relation))
         return DERIVED if any(mark.startswith(_DERIVED_MARK) for mark in marks) else ""
 
     def _places(self, practice: PracticeGuidance, key: str, relationship: SchemaRelationship) -> bool:
@@ -129,10 +128,19 @@ class DeclaredLinks:
                 if key in practice.schema.types and practice_key in ("", practice.key)]
 
 
-def _kinds_loading(practice: PracticeGuidance, key: str) -> list[type[PersistentNode]]:
-    """The kinds of node of practice whose tools load a node of the schema type key."""
+def _kinds_loading(practice: PracticeGuidance, key: str) -> list[tuple[type[PersistentNode], Callable[[str], tuple[str, ...]]]]:
+    """The kinds of node of practice whose tools edit a node of the schema type key, each with the marks it keys a
+    relation of key by: a kind that loads such a node marks it by the relation alone or as ``type.relation``; one that
+    edits it as a part of its own nodes (``part_types``), as a class edits its operations, as ``type.relation`` only,
+    since a bare mark there is of its own type."""
     node_types = SchemaKey(key).node_types
-    return [kind for kind in practice.node_tools.toolset_classes() if hasattr(kind, "loads_type") and any(kind.loads_type(node_type) for node_type in node_types)]
+    found: list[tuple[type[PersistentNode], Callable[[str], tuple[str, ...]]]] = []
+    for kind in practice.node_tools.toolset_classes():
+        if hasattr(kind, "loads_type") and any(kind.loads_type(node_type) for node_type in node_types):
+            found.append((kind, lambda relation: (relation, f"{key}.{relation}")))
+        elif key in getattr(kind, "part_types", ()):
+            found.append((kind, lambda relation: (f"{key}.{relation}",)))
+    return found
 
 
 def _marks_of(kind: type[PersistentNode]) -> ChainMap[str, str]:

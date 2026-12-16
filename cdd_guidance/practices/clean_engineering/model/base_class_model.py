@@ -1396,6 +1396,13 @@ class OoadClass(OoadNode):
     }
     facts_not_edited = {
         "demonstratedThrough": "derived: read from the story tests and specs that link the class",
+        # Each link below is worked out from a name the class's declaration writes, which set_bases, new_relationship
+        # and edit_member edit: a removal of the class named takes the link with it, and a read leads it there again
+        # only when a class of that name is held again.
+        "baseClass": "derived: read from the base its declaration names",
+        "relationships": "derived: read from each member whose stereotype names a relationship, `<< composition >> lines: CartLine[]`",
+        "relationship.target": "derived: read from the class its member's type names",
+        "operation.returnType": "derived: read from the class its return type names",
         "operation.body": "a body is written by hand, by design (node-tools-first)",
         "operation.invokes": "derived: read from the calls its body makes",
         "operation.invokedBy": "derived: read from the calls other bodies make",
@@ -1919,7 +1926,9 @@ class Module(FolderNode):
     class_type: type = OoadClass
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"dependsOn": "set_dependencies", "purpose": "edit_description", "description": "edit_description", "name": "rename"}
-    facts_not_edited = {"usedBy": "derived: read from the modules that depend on it"}
+    # Its arrows to other modules are worked out from the folders its files import; the dependencies its card lists,
+    # which set_dependencies writes, keep a module another card names from being removed (*ModuleNotRemovable*).
+    facts_not_edited = {"usedBy": "derived: read from the modules that depend on it", "dependsOn": "derived: read from the folders its files import"}
     graph_facts = (
         "has_module_context",
         "card_purpose",
