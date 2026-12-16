@@ -40,17 +40,11 @@ a refresh, and a write alone (`changing`), since calls in one session can arrive
 ----
 + open(folder): None
 	// every practice rooted on folder, holding its root node alone
-+ open_saved(folder): None
-	// open, then hold the saved graph's practices on their saved roots
-+ load(force): GraphLoaded
-	// the chosen practices from the saved graph when it holds them, else read and saved
 + edited_files(): GraphLoaded
 	// build from only the edited files the scope names
 + practice_roots(): GraphLoaded
 	// every practice on the project's folder, reading the files under each practice's session_folders that are there, as load_files reads them; nothing saved
 + refresh(paths): GraphLoaded
-+ hold_whole(): None
-	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first as it takes the reads (taken), letting them go if it held them
 + current(practices=None, files=None): GraphRebuilt
 + refreshed(paths, checked): None
 	// refresh, and write the nodes read from paths at checked, as one change
