@@ -1559,6 +1559,9 @@ with description("a domain class whose constructor takes collaborators"):
         with it("should hand the operation the bin those fields load"):
             expect(self.stack_on.invoke({"shelf": "a", "bin": "bin-1", "other": {"shelf": "b", "bin": "bin-2"}})).to(equal("bin-1 on bin-2 of b"))
 
+        with it("should take the other bin named by its label alone as one on the shelf the call names"):
+            expect(self.stack_on.invoke({"shelf": "a", "bin": "bin-1", "other": "bin-2"})).to(equal("bin-1 on bin-2 of a"))
+
         with it("should hand it no bin when the other is left out"):
             expect(self.stack_on.invoke({"shelf": "a", "bin": "bin-1"})).to(equal("bin-1 on the floor"))
 

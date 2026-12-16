@@ -915,17 +915,25 @@ class _OperationOnSubject:
         for name, load_other in self._named_objects.items():
             named = arguments.get(name)
             if isinstance(named, (str, dict)):
-                arguments[name] = self._object_named(load_other, named, from_call)
+                arguments[name] = self._object_named(load_other, named, arguments, from_call)
 
-    def _object_named(self, load_other: Callable[..., Any], named: str | dict[str, Any], from_call: dict[str, Any]) -> Any:
+    def _object_named(self, load_other: Callable[..., Any], named: str | dict[str, Any], arguments: dict[str, Any], from_call: dict[str, Any]) -> Any:
         """The object a call names by its identity, loaded as its own tools load it: by its one identity field, or by
         each of the fields a class named by several sends it by, such as a story node's file and identity; none when
-        the call names none."""
+        the call names none. A class named by several fields and named by one string, as a chat names a story's parent
+        by its path alone, takes the string as its own identity, the last field, and each field before it from the
+        subject's argument of that name, such as the file the call names (card 967f33d57d1f)."""
         if not named:
             return None
         wanted = TakesFromCall.names_on(load_other)
-        fields = named if isinstance(named, dict) else {_identity_fields(load_other)[0]: named}
+        fields = named if isinstance(named, dict) else self._fields_of_one_name(_identity_fields(load_other), named, arguments)
         return load_other(**fields, **{name: value for name, value in from_call.items() if name in wanted})
+
+    def _fields_of_one_name(self, fields: list[str], named: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """The fields one string names an object by: the string as the last, and each one before it the subject's
+        argument of its name, where the call gives one."""
+        *before, own = fields
+        return {**{field: arguments[field] for field in before if field in arguments}, own: named}
 
     def _publish(self, on_subject: ClassMember) -> None:
         """Give the tool the signature a caller reads: the loader's arguments, then the operation's own, with each
