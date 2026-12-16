@@ -6,7 +6,7 @@ export const TOAST_MILLISECONDS = 8_000;
 
 type ToastsListener = (toasts: string[]) => void;
 
-// Every failure the Graph app meets: shown on the page as a toast and sent to the chat that opened the page, which shows
+// Every failure the Graph app meets: shown on the page as a toast and sent to the chat chosen for messages, which shows
 // it on its chat bar as it shows its own, so the person can have the chat fix it. Each failure is shown and sent once,
 // however often the progress read every few hundred milliseconds meets it again.
 export class GraphFailures extends ChatToldFailures {

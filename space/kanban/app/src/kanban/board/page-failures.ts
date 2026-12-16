@@ -4,7 +4,8 @@ import { ChatToldFailures } from '@cdd/cdd-page-failures'
 import { BoardApi, type Send } from './board-api'
 import type { BoardStore } from '../shared/board-store'
 
-// What failed on the board page: shown on the page as a toast, and sent to the chat that opened the page, once each.
+// What failed on the board page: shown on the page as a toast, and sent to the chat chosen for messages, once each;
+// chat is the chat whose ?chat= link opened the page, chosen first while no chat is.
 export class PageFailures extends ChatToldFailures {
   constructor(
     private readonly store: BoardStore,
@@ -25,6 +26,6 @@ export class PageFailures extends ChatToldFailures {
   }
 
   protected notTold(reason: string): void {
-    this.store.toast(`The chat that opened the board was not told: ${reason}`, true)
+    this.store.toast(`The chat chosen for messages was not told: ${reason}`, true)
   }
 }

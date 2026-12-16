@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 
-import { ProjectFolderMissingError, connectionOf, filesRoutes } from './files-routes'
+import { ProjectFolderMissingError, connectionOf, filesRoutes, tellChat } from './files-routes'
 
 // Seed: a folder that is there, and one that is not, such as a ticket's worktree removed while its page stays open.
 const THERE = tmpdir()
@@ -63,5 +63,25 @@ describe("the addresses the page's server answers", () => {
     const called = addressed('fixSending', '/fix-sending')
     expect(called).toContain('/fix-sending/send')
     expect(called.filter(path => !filesRoutes.some(route => route.path === path))).toEqual([])
+  })
+})
+
+// Card 327a0824dc2a: a failure the server met serving a page, such as a draw.io link that leads nowhere, went to the chat
+// in the page's ?chat= link, not the one chosen for messages.
+describe("a failure the page's server meets", () => {
+  const FAILURE = { failure: 'docs/missing.md is not there', context: 'Pressing the link docs/missing.md in the diagram model.drawio, in the draw.io viewer' }
+  const told = async (chat: string): Promise<{ tool: string; args: Record<string, unknown> }[]> => {
+    const calls: { tool: string; args: Record<string, unknown> }[] = []
+    const cdd = { call: async (tool: string, args: Record<string, unknown>) => { calls.push({ tool, args }); return {} } } as unknown as CddConnection
+    await tellChat(cdd, { query: { chat } }, FAILURE)
+    return calls
+  }
+
+  it('should tell the chat chosen for messages, naming the chat whose link opened the page', async () => {
+    expect(await told('chat-1')).toEqual([{ tool: 'fix-sending.tell_failure', args: { ...FAILURE, opened_from: 'chat-1' } }])
+  })
+
+  it('should tell the chat chosen for messages on a page no chat opened', async () => {
+    expect(await told('')).toEqual([{ tool: 'fix-sending.tell_failure', args: { ...FAILURE, opened_from: '' } }])
   })
 })

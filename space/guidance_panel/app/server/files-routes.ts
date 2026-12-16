@@ -3,14 +3,13 @@ import { statSync } from 'node:fs'
 
 import type { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { PROJECT_HEADER, type CddRoute } from '@cdd/cdd-shared'
-import { ChatAdapter } from '@cdd/harness/chat/chat'
 import { failureRoutes, type FailureData } from '@cdd/tools/error_display/failure'
 import { failureFixRoutes } from '@cdd/tools/error_display/failure-fix'
 import { formatAlignmentRoutes } from '@cdd/align/format-alignment'
 import { fidelityProgressRoutes } from '@cdd/space/kanban/fidelity-progress'
 import { ticketRoutes } from '@cdd/space/kanban/ticket'
 import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
-import { fixSendingRoutes } from '@cdd/space/session/fix-sending'
+import { FixSendingAdapter, fixSendingRoutes } from '@cdd/space/session/fix-sending'
 import { practiceSessionOutputRoutes } from '@cdd/space/session/practices/practice-session-output'
 import { sessionRoutes } from '@cdd/space/session/session'
 
@@ -66,14 +65,13 @@ export function connectionOf(projects: ProjectConnections, request: { get(name: 
 
 export const textOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
-// A failure the server meets serving the page, sent to the chat that opened it, which shows it on its chat bar. A chat
-// that cannot be told is written to the server's log beside the failure the tab already shows.
-async function tellChat(projects: ProjectConnections, request: Request, failure: Pick<FailureData, 'failure' | 'context'>): Promise<void> {
-  const chat = String(request.query.chat ?? '')
-  if (!chat) return
-  await new ChatAdapter(projects.of(request), chat)
-    .send('failure', JSON.stringify(failure))
-    .catch(reason => console.error(`The chat ${chat} was not told "${failure.failure}": ${textOf(reason)}`))
+// A failure the server meets serving the page, told to the chat chosen for messages (FixSending.tell_failure), which
+// shows it on its chat bar; the chat whose ?chat= link opened the page is chosen first while none is. A chat that cannot
+// be told is written to the server's log beside the failure the tab already shows.
+export async function tellChat(cdd: CddConnection, request: Pick<Request, 'query'>, failure: Pick<FailureData, 'failure' | 'context'>): Promise<void> {
+  await new FixSendingAdapter(cdd)
+    .tellFailure(failure.failure, failure.context, String(request.query.chat ?? ''))
+    .catch(reason => console.error(`The chat chosen for messages was not told "${failure.failure}": ${textOf(reason)}`))
 }
 
 // What the panes ask of their server that no cdd route answers: a .drawio file's editor and its links, a file shown in
@@ -83,7 +81,7 @@ export type FilesServing = { projects: ProjectConnections; drawio: DrawioViewer;
 
 export function serveFiles(app: Express, { projects, drawio, opener, pageFiles, explorer = new FileExplorer() }: FilesServing): void {
   // A .drawio file's link: start the viewer on the file and send the tab on to it. A viewer that does not start is shown
-  // in the tab and told to the chat that opened the page, as the page tells every failure.
+  // in the tab and told to the chat chosen for messages, as the page tells every failure.
   app.get(`${API_ROOT}${DRAWIO_PAGE}`, async (request, response) => {
     const path = String(request.query.path ?? '')
     try {
@@ -92,7 +90,7 @@ export function serveFiles(app: Express, { projects, drawio, opener, pageFiles, 
     } catch (failure) {
       const said = `${path} did not open in the draw.io viewer: ${textOf(failure)}`
       response.status(FAILED).type('text/plain').send(said)
-      await tellChat(projects, request, { failure: said, context: `Opening ${path} from the Files app` })
+      await tellChat(projects.of(request), request, { failure: said, context: `Opening ${path} from the Files app` })
     }
   })
   // A press on a link in a diagram the draw.io viewer shows: the file it names opens in the Files app at the heading its
@@ -100,8 +98,8 @@ export function serveFiles(app: Express, { projects, drawio, opener, pageFiles, 
   app.get(`${API_ROOT}${DRAWIO_LINK}`, async (request, response) => {
     const link = new DrawioLink(String(request.query.diagram ?? ''), String(request.query.link ?? ''), String(request.query.project ?? '') || process.cwd())
     if (link.isThere) return response.redirect(302, link.pageOf(String(request.query.ticket ?? ''), String(request.query.chat ?? '')))
-    response.status(NOT_FOUND).type('text/plain').send(`${link.missing}. The chat that opened the diagram has been told, and its chat bar can fix the link.`)
-    await tellChat(projects, request, { failure: link.missing, context: `Pressing the link ${link.link} in the diagram ${link.diagram}, in the draw.io viewer` })
+    response.status(NOT_FOUND).type('text/plain').send(`${link.missing}. The chat chosen for messages has been told, and its chat bar can fix the link.`)
+    await tellChat(projects.of(request), request, { failure: link.missing, context: `Pressing the link ${link.link} in the diagram ${link.diagram}, in the draw.io viewer` })
   })
   // A file or folder the page names, from the project its header names, shown in the system's file browser here, on the
   // person's own machine, which only this machine's page reaches.

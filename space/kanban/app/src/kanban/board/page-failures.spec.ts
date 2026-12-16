@@ -6,32 +6,33 @@ import { PageFailures } from './page-failures'
 import { BoardStore } from '../shared/board-store'
 
 const CHAT = 'ad6c04ab-chat'
-const CHAT_SEND = `/api/chat/${CHAT}/send`
+// Where a page tells the chat chosen for messages of a failure (FixSending.tell_failure).
+const TELL_FAILURE = '/api/fix-sending/tell-failure'
 const REFUSED = 'checkout-flow has children'
 
 type Posted = { path: string; body: Record<string, unknown> }
 
-// The board's server as the page reaches it: the opening chat takes every message, and every other call is refused.
+// The board's server as the page reaches it: the chosen chat takes every failure, and every other call is refused.
 function serverRefusing(posted: Posted[]): Send {
   return async (path, init) => {
     posted.push({ path, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {} })
-    if (path === CHAT_SEND) return Response.json({ id: CHAT, name: 'release-2', is_busy: false, folder: '' })
+    if (path === TELL_FAILURE) return Response.json({ message: '1', kind: 'failure', text: '', sent_at: 0, state: 'waiting', reason: '' })
     return Response.json({ error: REFUSED }, { status: 409 })
   }
 }
 
-const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === CHAT_SEND && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)))
+const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE).map(post => post.body)
 
-// Every failure on the board page goes to the chat that opened it, as the guidance page sends its own.
-describe('Send A Board Failure To The Opening Chat', () => {
+// Every failure on the board page goes to the chat chosen for messages, as the guidance page sends its own.
+describe('Send A Board Failure To The Chosen Chat', () => {
   describe('with a page a chat opened', () => {
-    it('should send a refused call and where it happened to that chat', async () => {
+    it('should send a refused call and where it happened to the chosen chat, naming the chat that opened the page', async () => {
       const posted: Posted[] = []
       const store = new BoardStore()
       const send = serverRefusing(posted)
       await new BoardApi(store, new PageFailures(store, send, CHAT), send).post('/ticket/checkout-flow/remove')
       await new Promise(done => setTimeout(done))
-      expect(failuresSent(posted)).toEqual([{ failure: REFUSED, context: 'Calling /ticket/checkout-flow/remove from the Kanban board' }])
+      expect(failuresSent(posted)).toEqual([{ failure: REFUSED, context: 'Calling /ticket/checkout-flow/remove from the Kanban board', opened_from: CHAT }])
     })
 
     it('should show the failure on the page', async () => {
@@ -53,13 +54,15 @@ describe('Send A Board Failure To The Opening Chat', () => {
     })
   })
 
+  // Card 327a0824dc2a: a board no chat opened told no chat, though the person had chosen one for every window.
   describe('with a page no chat opened', () => {
-    it('should only show the failure on the page', async () => {
+    it('should send the failure to the chat chosen for messages', async () => {
       const posted: Posted[] = []
       const store = new BoardStore()
       const send = serverRefusing(posted)
       await new BoardApi(store, new PageFailures(store, send, ''), send).post('/ticket/checkout-flow/remove')
-      expect([failuresSent(posted), store.state.toasts.map(toast => toast.text)]).toEqual([[], [REFUSED]])
+      await new Promise(done => setTimeout(done))
+      expect(failuresSent(posted)).toEqual([{ failure: REFUSED, context: 'Calling /ticket/checkout-flow/remove from the Kanban board', opened_from: '' }])
     })
   })
 })

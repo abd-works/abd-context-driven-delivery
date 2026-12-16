@@ -1,5 +1,5 @@
 import type { CddApi } from './cdd-shared'
-import { ChatClientGenerated } from '__CHAT__'
+import { FixSendingClientGenerated } from '__FIX_SENDING__'
 import { FailureFixClientGenerated, type FailureFixData } from '__FAILURE_FIX__'
 
 export type { FailureFixData }
@@ -49,11 +49,12 @@ export class FailureFixWatch {
   }
 }
 
-// What failed on a page a chat opened: shown on the page, and sent to the chat that opened it (its ?chat= link, not a
-// chat picked in a chat list), which shows it on its chat bar so the person can have that chat fix it. A failure the
-// page meets again, as a read every two seconds does, goes to the chat once. Each page says how it shows a failure.
+// What failed on a page: shown on the page, and sent to the chat chosen for messages (FixSending.tell_failure), which
+// shows it on its chat bar so the person can have that chat fix it. The chat whose ?chat= link opened the page is chosen
+// first while no chat is, so it hears of the page's failures until a person chooses another. A failure the page meets
+// again, as a read every two seconds does, goes to the chat once. Each page says how it shows a failure.
 export abstract class ChatToldFailures {
-  // The failures already sent to the chat that opened the page.
+  // The failures already sent to the chosen chat.
   private readonly toldChat = new Set<string>()
 
   // Telling the chat goes through an api of its own, whose failures are only said on the page: sending them to the chat
@@ -63,9 +64,10 @@ export abstract class ChatToldFailures {
   // How far the chat's fix of the failure it was last told has come.
   private readonly fixWatch: FailureFixWatch
 
-  // apiTelling makes that api, handed what the page says when the chat could not be told.
+  // openedFrom is the chat whose ?chat= link opened the page, none for a page opened otherwise; apiTelling makes the
+  // api the chat is told through, handed what the page says when the chat could not be told.
   constructor(
-    readonly chat: string,
+    readonly openedFrom: string,
     apiTelling: (notTold: (reason: string) => void) => CddApi,
   ) {
     this.chatApi = apiTelling(reason => this.notTold(reason))
@@ -89,24 +91,24 @@ export abstract class ChatToldFailures {
   // Show failure on the page; context says what the page was doing when it failed.
   protected abstract show(failure: string, context: string): void
 
-  // What the page says when the chat that opened it could not be told.
+  // What the page says when the chosen chat could not be told.
   protected abstract notTold(reason: string): void
 
   // Each stage the chat reports of its fix of the failure the page shows; a page that draws none ignores them.
   protected fixReported(_fix: FailureFixData): void {}
 
   protected tellChat(failure: string, context: string): void {
-    if (!this.chat || this.toldChat.has(failure)) return
+    if (this.toldChat.has(failure)) return
     this.toldChat.add(failure)
     void this.sendToChat(failure, context)
   }
 
-  // Send failure to the chat that opened the page, even one it was told already, as the person asks from the page;
+  // Send failure to the chat chosen for messages, even one it was told already, as the person asks from the page;
   // whether the chat has it. A failure the chat did not get is sent again the next time the page meets it, and its fix
   // is read only once the chat has it.
   protected async sendToChat(failure: string, context: string): Promise<boolean> {
     try {
-      const told = await ChatClientGenerated.named(this.chatApi, this.chat).send('failure', JSON.stringify({ failure, context }))
+      const told = await new FixSendingClientGenerated(this.chatApi).tellFailure(failure, context, this.openedFrom)
       if (told === null) {
         this.toldChat.delete(failure)
         return false

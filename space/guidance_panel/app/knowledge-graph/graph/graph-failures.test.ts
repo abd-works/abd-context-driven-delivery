@@ -4,7 +4,7 @@ import { chatOfPage, type CddApi } from '@cdd/cdd-shared';
 
 import { GraphFailures, TOAST_MILLISECONDS } from './graph-failures';
 
-// The Graph app's server as the page reaches it: each post is kept in order; a chat send can be made to fail.
+// The Graph app's server as the page reaches it: each post is kept in order; telling the chosen chat can be made to fail.
 class FakeGraphServer implements CddApi {
   readonly posts: { path: string; body: Record<string, unknown> }[] = [];
   isChatDown = false;
@@ -15,11 +15,13 @@ class FakeGraphServer implements CddApi {
     return null;
   }
 
-  sent(): { failure: string; context: string }[] {
-    return this.posts.filter((post) => post.path === '/chat/chat-1/send').map((post) => JSON.parse(String(post.body.text)));
+  sent(): Record<string, unknown>[] {
+    return this.posts.filter((post) => post.path === TELL_FAILURE).map((post) => post.body);
   }
 }
 
+// Where a page tells the chat chosen for messages of a failure (FixSending.tell_failure).
+const TELL_FAILURE = '/fix-sending/tell-failure';
 const DIAGNOSIS = 'I just encountered an error doing load_files on C:/work. Please diagnose and fix.\n\nno such folder';
 const CONTEXT = 'Loading the graph of C:/work';
 
@@ -40,12 +42,10 @@ describe('Graph app failures', () => {
     });
 
     describe('that meets a failure the server diagnosed', () => {
-      it('should send the diagnosis to the chat that opened the page', () => {
+      it('should send the diagnosis to the chat chosen for messages, naming the chat that opened the page', () => {
         const server = new FakeGraphServer();
         new GraphFailures(server, 'chat-1').fail(DIAGNOSIS, CONTEXT);
-        expect(server.posts).toEqual([
-          { path: '/chat/chat-1/send', body: { kind: 'failure', text: JSON.stringify({ failure: DIAGNOSIS, context: CONTEXT }) } },
-        ]);
+        expect(server.posts).toEqual([{ path: TELL_FAILURE, body: { failure: DIAGNOSIS, context: CONTEXT, opened_from: 'chat-1' } }]);
       });
 
       it('should show the diagnosis on the page', () => {
@@ -119,10 +119,11 @@ describe('Graph app failures', () => {
       expect(failures.shown).toEqual([DIAGNOSIS]);
     });
 
-    it('should send nothing', () => {
+    // Card 327a0824dc2a: a page no chat opened told no chat, though the person had chosen one for every window.
+    it('should send it to the chat chosen for messages', () => {
       const server = new FakeGraphServer();
       new GraphFailures(server, '').fail(DIAGNOSIS, CONTEXT);
-      expect(server.posts).toEqual([]);
+      expect(server.sent()).toEqual([{ failure: DIAGNOSIS, context: CONTEXT, opened_from: '' }]);
     });
   });
 });

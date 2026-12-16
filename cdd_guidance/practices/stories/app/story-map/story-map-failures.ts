@@ -1,7 +1,7 @@
 import { ChatToldFailures, type FailureFixData } from '@cdd/cdd-page-failures'
 
-// What failed on the Story UI page: shown on the page until the person dismisses it, and sent to the chat that opened
-// the page, once each, through the StoryMapApi the page makes for it (main.tsx); with how far that chat's fix of it has
+// What failed on the Story UI page: shown on the page until the person dismisses it, and sent to the chat chosen for
+// messages, once each, through the StoryMapApi the page makes for it (main.tsx); with how far that chat's fix of it has
 // come, as the chat reports it.
 export class StoryMapFailures extends ChatToldFailures {
   private shownFailure: string | null = null
@@ -27,10 +27,10 @@ export class StoryMapFailures extends ChatToldFailures {
     return this.sentByHand
   }
 
-  // Send the failure the page shows to the chat that opened it again, as the person asks from the failure band.
+  // Send the failure the page shows to the chat chosen for messages again, as the person asks from the failure band.
   async sendShownToChat(): Promise<void> {
     const failure = this.shownFailure
-    if (!failure || !this.chat) return
+    if (!failure) return
     const delivered = await this.sendToChat(failure, this.shownContext)
     if (!delivered || failure !== this.shownFailure) return
     this.sentByHand = true
@@ -51,7 +51,7 @@ export class StoryMapFailures extends ChatToldFailures {
   }
 
   protected tellChat(failure: string, context: string): void {
-    if (this.chat && this.endedSinceTold.delete(failure)) return void this.sendToChat(failure, context)
+    if (this.endedSinceTold.delete(failure)) return void this.sendToChat(failure, context)
     super.tellChat(failure, context)
   }
 
@@ -67,8 +67,8 @@ export class StoryMapFailures extends ChatToldFailures {
   }
 
   protected notTold(reason: string): void {
-    this.showOnly(`The chat that opened the Story UI was not told: ${reason}`)
-    this.shownContext = 'Telling the chat that opened the Story UI of a failure there'
+    this.showOnly(`The chat chosen for messages was not told: ${reason}`)
+    this.shownContext = 'Telling the chat chosen for messages of a failure in the Story UI'
   }
 
   private showOnly(failure: string | null): void {

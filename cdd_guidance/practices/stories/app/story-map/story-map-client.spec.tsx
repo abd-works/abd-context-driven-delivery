@@ -531,6 +531,11 @@ describe('a Story UI opened on a repository', () => {
 })
 
 // The api a page's failures tell its chat through, sending each call with send, else the page's fetch.
+// What FixSending answers once the chosen chat has a page's failure or a file to show: the message it waits in.
+const CHAT_ANSWER = { message: '1', kind: 'failure', text: '', sent_at: 0, state: 'waiting', reason: '' }
+// Where a page tells the chat chosen for messages of a failure (FixSending.tell_failure).
+const TELL_FAILURE = '/api/fix-sending/tell-failure'
+
 const apiSending = (send?: Send) => (notTold: (reason: string) => void) => new StoryMapApi(notTold, send, undefined, CALLED_AGAIN_UNTIL_DELIVERED)
 
 // The Story UI page opened on story-map.md, its story expanded, with its server answering as the board's does.
@@ -544,21 +549,23 @@ async function openedPage(answers: Record<string, unknown>, chat: string, posted
 // (S) Refactor Story UI App To Web Domain Access: a story's acceptance tests are links that open in the chat bar's file
 // viewer, not in the Story UI.
 describe("a story's acceptance-test link", () => {
-  it("should send the file to the file viewer of the chat the page was opened beside", async () => {
-    const posted = await openedPage({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } }, CHAT)
+  it("should send the file to the file viewer of the chat chosen for messages, naming the chat that opened the page", async () => {
+    const posted = await openedPage({ '/show-file': CHAT_ANSWER }, CHAT)
     fireEvent.click(screen.getByRole('button', { name: STORY_TEST }))
-    await waitFor(() => expect(posted.at(-1)).toEqual({ path: `/api/chat/${CHAT}/send`, body: { kind: 'open_file', text: STORY_TEST } }))
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: '/api/fix-sending/show-file', body: { path: STORY_TEST, opened_from: CHAT } }))
   })
 
   it('should open nothing in the Story UI itself', async () => {
-    await openedPage({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } }, CHAT)
+    await openedPage({ '/show-file': CHAT_ANSWER }, CHAT)
     fireEvent.click(screen.getByRole('button', { name: STORY_TEST }))
     expect(screen.queryByRole('complementary')).toBeNull()
   })
 
-  it('should say where to read the file on a page no chat opened', async () => {
-    await openedPage({}, '')
-    expect([screen.queryByRole('button', { name: STORY_TEST }), screen.getByRole('note').textContent]).toEqual([null, expect.stringContaining("chat's file viewer")])
+  // Card 327a0824dc2a: a page no chat opened offered no link, though the person had chosen a chat for every window.
+  it('should send the file to the chosen chat on a page no chat opened', async () => {
+    const posted = await openedPage({ '/show-file': CHAT_ANSWER }, '')
+    fireEvent.click(screen.getByRole('button', { name: STORY_TEST }))
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: '/api/fix-sending/show-file', body: { path: STORY_TEST, opened_from: '' } }))
   })
 })
 
@@ -1595,7 +1602,7 @@ describe('with the cdd server not answering', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2_000)
     })
-    expect([screen.getByRole('alert').textContent, screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([`${SERVER_DOWN}RetryDismiss`, true])
+    expect([screen.getByRole('alert').textContent, screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([`${SERVER_DOWN}RetryFix with AI ChatDismiss`, true])
     vi.useRealTimers()
   })
 
@@ -1695,13 +1702,13 @@ describe('a long load or save on the page', () => {
 // repin restarts it included: the band offers Retry and Fix with AI Chat, the chat is sent it, and once the server
 // answers again the page reads the map again and saves the edit the server never got, by itself.
 describe('a Story UI page a chat opened that meets the cdd server down', () => {
-  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)).failure)
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE).map(post => post.body.failure)
   const EPIC_NAME = 'Move Work Forward From Chat Bar'
   // The board's server, answering from answers while server.up, else answering nothing at all, as while a repin
   // restarts the cdd server; posted holds only the calls it answered.
   const restartable = (posted: Posted[], answers: Record<string, unknown> = {}) => {
     const server = { up: true }
-    const answering = serverAnswering({ '/show': WITH_EXAMPLES, '/send': CHAT_ANSWER, ...answers }, posted)
+    const answering = serverAnswering({ '/show': WITH_EXAMPLES, '/tell-failure': CHAT_ANSWER, ...answers }, posted)
     vi.stubGlobal('fetch', (path: string, init: RequestInit) => (server.up ? answering(path, init) : Promise.reject(new TypeError('fetch failed'))))
     return server
   }
@@ -1793,20 +1800,20 @@ describe('a Story UI page a chat opened that meets the cdd server down', () => {
   })
 })
 
-// Every failure the page meets goes to the chat that opened it, as the Files app sends its own.
+// Every failure the page meets goes to the chat chosen for messages, as the Files app sends its own.
 describe('a failure on a Story UI page a chat opened', () => {
-  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)))
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE).map(({ body: { failure, context } }) => ({ failure, context }))
 
   // The chat is told the call itself, so it can fix the cause and make the call again, saving the person's edit.
   it('should send the failure and the call that failed, with what it sent, to that chat', async () => {
     const posted: Posted[] = []
-    const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } }, posted)))
+    const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
     await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
     await waitFor(() => expect(failuresSent(posted)).toEqual([{ failure: SERVER_DOWN, context: `Calling /story/x/rename with {"name":"Trace"} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.` }]))
   })
 
   it('should show the failure on the page', async () => {
-    const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } })))
+    const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER })))
     await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
     expect(failures.shown).toBe(SERVER_DOWN)
   })
@@ -1816,7 +1823,7 @@ describe('a failure on a Story UI page a chat opened', () => {
 
     async function bandOnceChatReports(fix: Record<string, string>): Promise<HTMLElement> {
       vi.useFakeTimers({ shouldAdvanceTime: true })
-      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' }, '/failure-fix/of': fix })))
+      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER, '/failure-fix/of': fix })))
       vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
       render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
       await screen.findAllByText('Trace Story Through Artifacts')
@@ -1873,7 +1880,7 @@ describe('a failure on a Story UI page a chat opened', () => {
     it('should send the failure to the chat once', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const posted: Posted[] = []
-      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } }, posted)))
+      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
       vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
       render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
       await screen.findAllByText('Trace Story Through Artifacts')
@@ -1889,7 +1896,7 @@ describe('a failure on a Story UI page a chat opened', () => {
   describe('with a view that throws', () => {
     it('should send what the view threw to that chat', async () => {
       const posted: Posted[] = []
-      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } }, posted)))
+      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
       const Broken = (): React.ReactNode => {
         throw new Error('a view broke')
       }
@@ -2682,11 +2689,10 @@ describe('a node renamed or described on the page that is still saving', () => {
 
 // Card 5485de0db479: a repin or an install restarts the cdd server, which refuses every call that comes while it waits
 // to stop (ServerStopping) and cuts off one still running when it stops (ToolCallStopped); neither ran, so the page
-// sends it again once the server is back. Every failure goes to the chat that opened the page, whatever the server is
+// sends it again once the server is back. Every failure goes to the chat chosen for messages, whatever the server is
 // doing, and the person can send the one shown again by hand.
 const STOPPING = 'cdd story.rename failed: ServerStopping: The cdd server is about to restart for a repin or an install, once the calls it is running end, so this call was not started. Call it again in a minute, once the server is back.'
 const CUT_OFF = 'cdd story.rename failed: ToolCallStopped: story.rename was cut off before it finished, because the cdd server restarted for a repin or an install. Nothing of it was kept: call it again once the server is back, in a minute.'
-const CHAT_ANSWER = { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' }
 
 // The board's server refusing the first calls to the path ending with tool, each as refusal says (null: no server
 // answered at all), then answering them with answer; every other path answered from answers.
@@ -2747,13 +2753,13 @@ describe('an edit the cdd server refuses while it restarts', () => {
 })
 
 describe('a failure sent to the chat while the cdd server restarts', () => {
-  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure')
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE)
   const refusals: [string, string | null][] = [['ServerStopping', STOPPING], ['ToolCallStopped', CUT_OFF], ['no server answering', null]]
   for (const [kind, refusal] of refusals) {
     it(`should send it again until the chat has it, through ${kind}`, async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       const posted: Posted[] = []
-      const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/send', [refusal, refusal, refusal], CHAT_ANSWER, posted)))
+      const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/tell-failure', [refusal, refusal, refusal], CHAT_ANSWER, posted)))
       failures.fail('the rename was not saved', 'Calling /story/x/rename')
       await afterCallingAgain(3)
       expect(failuresSent(posted)).toHaveLength(4)
@@ -2763,7 +2769,7 @@ describe('a failure sent to the chat while the cdd server restarts', () => {
 
   it('should send a failure the chat refused again the next time the page meets it', async () => {
     const posted: Posted[] = []
-    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/send', ['cdd chat.send failed: ChatNotFound: no chat ad6c04ab-chat'], CHAT_ANSWER, posted)))
+    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/tell-failure', ['cdd chat.send failed: ChatNotFound: no chat ad6c04ab-chat'], CHAT_ANSWER, posted)))
     failures.fail('the rename was not saved', 'Calling /story/x/rename')
     await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
     failures.fail('the rename was not saved', 'Calling /story/x/rename')
@@ -2773,7 +2779,7 @@ describe('a failure sent to the chat while the cdd server restarts', () => {
   it("should read how the chat's fix has come along again once the server is back", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const fixing = { failure: SERVER_DOWN, state: 'fixing', root_cause: 'The board server stopped after the repin', note: '' }
-    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/failure-fix/of', [STOPPING], fixing, [], { '/send': CHAT_ANSWER })))
+    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/failure-fix/of', [STOPPING], fixing, [], { '/tell-failure': CHAT_ANSWER })))
     vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
     render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
     await screen.findAllByText('Trace Story Through Artifacts')
@@ -2787,9 +2793,9 @@ describe('a failure sent to the chat while the cdd server restarts', () => {
 })
 
 describe('a failure band on a page a chat opened', () => {
-  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)))
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === TELL_FAILURE).map(({ body: { failure, context } }) => ({ failure, context }))
   const bandShowing = async (posted: Posted[], chat = CHAT): Promise<HTMLElement> => {
-    const failures = new StoryMapFailures(chat, apiSending(serverAnswering({ '/send': CHAT_ANSWER }, posted)))
+    const failures = new StoryMapFailures(chat, apiSending(serverAnswering({ '/tell-failure': CHAT_ANSWER }, posted)))
     vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
     render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
     await screen.findAllByText('Trace Story Through Artifacts')
@@ -2818,8 +2824,12 @@ describe('a failure band on a page a chat opened', () => {
     expect(await within(band).findByText('Sent to the chat.')).toBeTruthy()
   })
 
-  it('should offer no Fix with AI Chat on a page no chat opened', async () => {
-    const band = await bandShowing([], '')
-    expect(within(band).queryByRole('button', { name: 'Fix with AI Chat' })).toBeNull()
+  // Card 327a0824dc2a: a page no chat opened offered no Fix, though the person had chosen a chat for every window.
+  it('should send the failure to the chosen chat from Fix with AI Chat on a page no chat opened', async () => {
+    const posted: Posted[] = []
+    const band = await bandShowing(posted, '')
+    await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
+    fireEvent.click(within(band).getByRole('button', { name: 'Fix with AI Chat' }))
+    await waitFor(() => expect(failuresSent(posted)).toHaveLength(2))
   })
 })
