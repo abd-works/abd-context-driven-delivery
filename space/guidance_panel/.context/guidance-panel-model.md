@@ -86,6 +86,8 @@ The *GuidancePanel* is the view model of the panel's pane. It is made with the g
 
 The *GuidancePanelView* draws the GuidancePanel as its own pane across the top of the page: the repositories, the session, the git buttons, the guidance selection, the panes' switches, the chat, the apps and the version, then the failures under them. It draws one view for each object at the top of the panel and lays them out; every view below those is drawn by the view of the object that holds it.
 
+At the end of its first line, the panel's top right, it draws the *WordmarkView*: the abd.works wordmark titled CDD Interface, the name of the whole page, so no pane draws a wordmark of its own (the person, 2026-12-16: "belongs on the panel top right; title is CDD Interface").
+
 + GuidancePanelView(panel: GuidancePanel, rightPanel: RightPanel)
 ------
 + << association >> panel: GuidancePanel
@@ -99,6 +101,7 @@ The *GuidancePanelView* draws the GuidancePanel as its own pane across the top o
 	-> SessionView.render
 	-> RepoView.render
 	-> GuidanceSelectionView.render
+	-> WordmarkView.render
 	-> PaneTogglesView.render
 	-> FixSendingView.render
 	-> ServerHealthView.render
@@ -112,9 +115,18 @@ The *GuidancePanelView* draws the GuidancePanel as its own pane across the top o
 | CDD Kanban (`kanban`), `space/kanban/app/src/kanban/board/` | `HeaderSwitchesView` (Active session only, Send fixes directly); `ChatPickerView`; `HeaderActionsView`'s Graph button and Update; `ServerBandView`, `UnsavedBandView`, `UnreadableBandView`, `BandsView`, `ToastsView`, `PageFailureView` and `PageFailures`, replaced by `FailureView`; `ViolationsBandView`'s count, replaced by the RulesCollectionView's count | The brand mark, the ticket count, + Ticket (until SessionsView's + Ticket lands), `ChatMessagesView`, the columns and cards with their Handoff and Close |
 | Chat bar (`chat-bar`), `harness/chat-ui/pane/hooks/chat-bar/` | `MainChatListsView`, `SessionNameView`, `SessionListView`, `NewSessionFolderView`, `BacklogToggleView`, `TicketChoicesView`, `RepoListView`; the handoff `IconButtonView`; `PushButtonsView` and `PushDialogView`; `StageButtonsView`, `PracticeDotView`, `SessionCardView`, `FormatChipsView` and `formatGlyphOf`; `ServerHealthBandView`, `ServerHealthIconsView`, `ServerHealthPanelView`; `VersionBadgeView` and `UpdateDialogView`; `FailureView` with its own `FailureClient` and `FIX_STAGES_SAID`, and `ProblemView`; every `callTool($, 'tool.name')` they make | `CloseView`, the restart button, `OverlayChipsView` and `OverlayListView` (the graph view's overlays), `ActionButtonView`, `FilesButtonView`, `DebugButtonView`, `RepositoryRequiredView` |
 | File Explorer and Content Viewer (`file-explorer`, `content-viewer`), `space/guidance_panel/app/file-explorer/` and `space/guidance_panel/app/content-viewer/`, moved from the Files app | `StageTogglesView`, `PracticeTogglesView`, `FormatTogglesView` and `format-chips.ts`, `ScopeTogglesView` (All files, Session files and Changes, now `FilesShownView` beside the formats); the Rules and Cross-file toggles of its head, replaced by the session's choice of rules, one RulesCollectionView for each collection and Cross-file beside the formats, which the page reads as its `chosenRules` (the page's own switches and its `reads` went with them, 2026-12-15); `SendsDirectlyView`, now drawn by the panel (`FixSendingView` on its last line, `app/files-choices-view.tsx`); `FailureBandView`, `FailureFixView`, `FixStageView` and `FailureFixes`; the problem line; its graph view's Filters button and Connector list (`ConnectorFilterView`) | `FilesHeadView`'s title, `WindowSyncBar`, `ThemeToggleView`, `ViolationsPanelView`, `FormatAlignmentView` |
-| Knowledge Graph (`knowledge-graph`), `space/guidance_panel/app/knowledge-graph/`, moved from `harness/graph/app` | its practice, pattern overlay, node type and rule lists, its Violations switch (its tree shows only the rules the panel's RulesCollectionViews have on, `FilesGraph.rulesShownOf`), and its Filters button with the Connector list (`ConnectorFilterView`); `FolderBar`'s session choice, replaced by SessionsView; its source view, replaced by the ContentViewerView, which shows the nodes chosen in it; `FailureToasts` and `GraphFailures`, replaced by `FailureView` | `SiteNav`, `WindowSyncBar`, `ExplorerErrorBoundary`, `FixButton`; no filter of its own: its Filters button and Connector list went (the person, 2026-12-15: "you can kill this we dont need connectors any more") |
+| Knowledge Graph (`knowledge-graph`), `space/guidance_panel/app/knowledge-graph/`, moved from `harness/graph/app` | its practice, pattern overlay, node type and rule lists, its Violations switch (its tree shows only the rules the panel's RulesCollectionViews have on, `FilesGraph.rulesShownOf`), and its Filters button with the Connector list (`ConnectorFilterView`); `FolderBar`'s session choice, replaced by SessionsView; its source view, replaced by the ContentViewerView, which shows the nodes chosen in it; `FailureToasts` and `GraphFailures`, replaced by `FailureView`; `SiteNav`'s abd.works wordmark titled Knowledge graph, replaced by the panel's WordmarkView titled CDD Interface (2026-12-16) | `SiteNav` with Force reload alone, `WindowSyncBar`, `ExplorerErrorBoundary`, `FixButton`; no filter of its own: its Filters button and Connector list went (the person, 2026-12-15: "you can kill this we dont need connectors any more") |
 | Story UI (`story-ui`), `cdd_guidance/practices/stories/app/story-map/` | `FormatTogglesView`; the ticket scope toggle, replaced by SessionsView's Active session only; `FailureBandView` and `StoryMapFailures`, replaced by `FailureView` | `StoryMapToolbar`'s brand and open file, the theme, `SaveStatusView`, `StoryMapFailureView` |
 | Story Explorer (`story-explorer`), `cdd_guidance/practices/ux/model/claude_design/explorer.dc.html` | Nothing: the explorer draws no head of its own. It becomes a pane through the StoryExplorerPane below. | The whole explorer, as the canvas renders it |
+
+## WordmarkView
+
+The *WordmarkView* draws the abd.works wordmark at the top right of the guidance panel, titled CDD Interface, the name of the whole page. It wears the page's look, the white wordmark on the dark engineering look and the black on the light, and draws again whenever the look changes. It replaces the wordmark the Knowledge Graph pane drew in its own header, titled Knowledge graph.
+
+------
++ look: PageLook
+----
++ render(): Element
 
 ## RightPanel
 
