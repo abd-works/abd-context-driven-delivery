@@ -660,7 +660,7 @@ class StoriesReading(PracticeReading):
             self._headed = {}
         kept = self._headed.get(document)
         if kept is None or kept[0] != written:
-            kept = self._headed[document] = (written, [node for link in headings.links_written_in(document, written) for node in headings.nodes_at(link)])
+            kept = self._headed[document] = (written, headings.nodes_at_each(headings.links_written_in(document, written)))
         return any(node is scenario for node in kept[1])
 
     def _record_read_fidelities(self) -> None:

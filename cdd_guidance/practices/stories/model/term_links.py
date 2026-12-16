@@ -8,7 +8,7 @@ import posixpath
 import re
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator, NamedTuple
+from typing import TYPE_CHECKING, Iterable, Iterator, NamedTuple
 
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.edge import EdgeFacts
@@ -131,12 +131,31 @@ class ModelHeadings:
     def nodes_at(self, link: TermLink) -> list["Node"]:
         """The model's nodes read from the heading the link names; none when its document has no such heading, or the
         model read no node from it."""
-        text = self._document(link.document)
-        lines = text.anchored_lines(link.anchor) if text is not None else None
-        if lines is None:
-            return []
-        file = self._file_in_model(link.document)
-        return [node for node in self.nodes_in(link.document) if _place_in(node, file).line == lines[0]]
+        return self.nodes_at_each([link])
+
+    def nodes_at_each(self, links: Iterable[TermLink]) -> list["Node"]:
+        """The model's nodes read from each heading links name, in the order of the links: each document's nodes are
+        placed by the line they start on once for all its links, where a realization links each of its many headings and
+        looking for each one's nodes among all the document's took a quarter of a second for 150 (issue #205)."""
+        by_line: dict[Path, dict[int, list["Node"]]] = {}
+        found: list["Node"] = []
+        for link in links:
+            text = self._document(link.document)
+            lines = text.anchored_lines(link.anchor) if text is not None else None
+            if lines is None:
+                continue
+            if link.document not in by_line:
+                by_line[link.document] = self._nodes_by_line(link.document)
+            found.extend(by_line[link.document].get(lines[0], []))
+        return found
+
+    def _nodes_by_line(self, document: Path) -> dict[int, list["Node"]]:
+        """The nodes document writes, by the line each starts on there, in the order ``nodes_in`` gives them."""
+        file = self._file_in_model(document)
+        placed: dict[int, list["Node"]] = {}
+        for node in self.nodes_in(document):
+            placed.setdefault(_place_in(node, file).line, []).append(node)
+        return placed
 
     def nodes_in(self, document: Path) -> list["Node"]:
         """Every node document writes, each type's in the order the model holds its types, a class whose code the model
