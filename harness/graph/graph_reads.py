@@ -276,6 +276,7 @@ class GraphReads:
                     manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
                     graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
                     graph.manifest = manifest
+                    self._no_rule_run_yet()
                     if graph.saved_file.is_saved:
                         # The file holds a save this graph cannot use, so it is behind the graph: written over it once
                         # the put-off save is made, the next open holds it rather than dropping it again.
@@ -286,6 +287,25 @@ class GraphReads:
             return None
         report_progress(dropped.progress)
         return dropped
+
+    def _no_rule_run_yet(self) -> None:
+        """Have each practice of a graph opened by names from nothing say that none of its rules has run yet, on any
+        node or over the whole practice, and that every result they find from now on is made by the rules as they are
+        now (*RulesNotRun*), which each save keeps: a graph opened again from that save then holds what the rules found,
+        where before it kept no code the results were made by, let every saved violation go as made by other rules, and
+        so showed none (card fb88b0275e0d)."""
+        code = self._rules_code_now
+        whole_checks = self._whole_checks_opened()
+        for key, practice in self._graph.practices.opened.items():
+            in_graph = practice.reading.in_graph
+            not_run = RulesNotRun(in_graph.root)
+            not_run.add(set(whole_checks[key]), {node.node_id for node in in_graph.nodes()})
+            not_run.keep_made_by(code)
+
+    @property
+    def _rules_code_now(self) -> str:
+        """What the rules run over the graph's project are made by now (``RulesCode.with_choices_of``)."""
+        return RULES_CODE.with_choices_of(self._graph.patterns_project or self._graph.scope.folder)
 
     def _named_on(self, folder: Path, names: list[Path]) -> None:
         """Have the graph, open on folder, stand on the whole working copy opened by names, naming names, the files
@@ -340,7 +360,7 @@ class GraphReads:
         is saved on it (*RulesNotRun* keeps the nodes they have not run on, and what made them), so a check finds it
         judged and reads its file no more, and a view shows it passing or broken rather than unchecked. What rules made
         otherwise found is let go of, so no node shows it. The files changed since are those changed since saved."""
-        code = RULES_CODE.with_choices_of(self._graph.patterns_project or self._graph.scope.folder)
+        code = self._rules_code_now
         for practice in self._graph.practices.opened.values():
             not_run = RulesNotRun(practice.reading.in_graph.root)
             nodes = practice.reading.in_graph.nodes()
@@ -975,6 +995,9 @@ class GraphReads:
         with self.taken():
             if not self.holds_whole_read:
                 return False
+            # Results another code made, as a graph opened again from a save made before the code changed holds, are run
+            # again by this code first, as a check runs them (``_read_around``).
+            self._forget_rules_run_by_other_than(self._rules_code_now)
             rules_batch = RulesBatchNotYetRun.from_rules_not_run(self._roots_opened(), self._whole_checks_opened(), self._batch_sizes)
             if rules_batch is None:
                 return False
@@ -1124,7 +1147,7 @@ class GraphReads:
         """Read again the files of names, then run the rules of practices the nodes at paths are judged by and that have
         not yet run."""
         files = [str(self._graph.manifest.project / name) for name in names]
-        self._forget_rules_run_by_other_than(RULES_CODE.with_choices_of(self._graph.patterns_project or self._graph.scope.folder))
+        self._forget_rules_run_by_other_than(self._rules_code_now)
         if files:
             self._refresh(files, BuildTask(BuildStep.REFRESH, checks=False))
         kept = SavedFiles(paths)
@@ -1142,7 +1165,7 @@ class GraphReads:
         """Whether the rules of a practice the graph holds are made otherwise now than when they last ran, such as by a
         limit the project's configuration changed: what a file read before measured was measured for the old rules, so
         a check reads the files it names again (``_forget_rules_run_by_other_than`` forgets the measures)."""
-        code = RULES_CODE.with_choices_of(self._graph.patterns_project or self._graph.scope.folder)
+        code = self._rules_code_now
         return any(RulesNotRun(practice.reading.in_graph.root).made_by != code for practice in self._graph.practices.opened.values())
 
     def _forget_rules_run_by_other_than(self, code: str) -> None:

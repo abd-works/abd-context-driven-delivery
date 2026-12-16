@@ -7,7 +7,7 @@ step bodies) or quietly found less (Clean Engineering's class fields)."""
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import _it, after, before, context, description, it
+from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -100,18 +100,19 @@ with description("a graph opened again from its saved graph"):
         with it("should hold every practice as the read that saved it held it"):
             expect(graph_state(self.reopened_whole)).to(equal(self.fresh))
 
-        # Pending, card 4a228d61e170: the person, 2026-12-15, "if nothing has changed why would you add them again". A
-        # graph opened by names saves no code its rules were made by (RulesNotRun.made_by) unless a validate's check named
-        # it, so the graph opened again lets every saved violation go and runs the rules again. Saving it at every save
-        # needs the nodes read with no rule run kept as not yet run, without a catch-up then running the rules over the
-        # whole graph after each restart: the lead's question.
-        with _it("should hold the violations the rules found before the save, its files unchanged"):
-            checked = Path(SPEC_FOLDERS.made()) / "checked"
-            copy_tree(_SAMPLE, checked)
-            found = graph_state(saved_by_names(checked))
-            reopened = Graph()
-            reopened.load_json(checked)
-            expect(graph_state(reopened)).to(equal(found))
+        with context("whose rules ran before the save"):
+            with before.all:
+                self.checked = Path(SPEC_FOLDERS.made()) / "checked"
+                copy_tree(_SAMPLE, self.checked)
+                self.found = graph_state(saved_by_names(self.checked))
+                self.reopened_checked = Graph()
+                self.reopened_checked.load_json(self.checked)
+
+            with after.all:
+                FolderDeletion(self.checked.parent).delete_unheld()
+
+            with it("should hold the violations the rules found, its files unchanged"):
+                expect(graph_state(self.reopened_checked)).to(equal(self.found))
 
         with context("that is refreshed with a file one practice reads"):
             with it("should give Stories what the graph that saved it held, whichever practice's file it refreshed"):
