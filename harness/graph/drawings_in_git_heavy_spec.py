@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from expects import be_empty, be_false, contain, contain_only, equal, expect
+from expects import be_empty, be_false, be_true, contain, contain_only, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -14,6 +14,8 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 from space.repo.built_once import BuiltOnce
 from harness.graph.drawings_in_git import DrawingsInGit
+from harness.graph.drawn_mark import DrawnMark
+from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps import RenderedBy, RenderStamps
 
 
@@ -74,6 +76,30 @@ with description("the drawings of a checkout, as its git knows them"):
             with it("should keep the person's words when the model's card is drawn again"):
                 self.stamps.write(self.drawing, self.card.format("&lt;br/&gt;+ total()"), RenderedBy("clean_engineering", "model"), over=self.stamps.read(self.drawing))
                 expect(self.drawing.read_text(encoding="utf-8")).to(contain("My Cart"))
+
+        # Card c51ea64a8c6e: draw.io writes its top elements anew as a person saves, so the mark goes with their edit.
+        with context("with a tool's draw and a person's edit, its mark dropped, committed, then opened as a new worktree"):
+            with before.each:
+                self.tools = self.clone / "shop/tools.drawio"
+                self.stamps.write(self.tools, self.card.format(""), RenderedBy("clean_engineering", "model"))
+                self.drawing.write_text(DrawnMark(self.drawing.read_text(encoding="utf-8")).unmarked.replace('value="Cart"', 'value="My Cart"'), encoding="utf-8")
+                _git(self.clone, "add", "-A", "shop")
+                _git(self.clone, "commit", "-q", "-m", "drawn, and renamed by hand")
+                self.worktree = self.clone.parent / "new-ticket"
+                _git(self.clone, "worktree", "add", "-q", "--detach", str(self.worktree), "HEAD")
+                self.opened = RenderStamps(kept_in=lambda: self.worktree / ".sessions" / "main")
+                self.opened.opened_on(DrawingsInGit(self.worktree))
+
+            with it("should find no hand edit in the tool's draw, its mark holding"):
+                expect(self.opened.changed_by_hand(self.worktree / "shop/tools.drawio")).to(be_false)
+
+            with it("should count the person's edit as changed by hand"):
+                expect(self.opened.changed_by_hand(self.worktree / "shop/prix d'été.drawio")).to(be_true)
+
+            with it("should refuse to draw over the person's edit"):
+                drawing = self.worktree / "shop/prix d'été.drawio"
+                drawn = self.card.format("&lt;br/&gt;+ total()")
+                expect(lambda: self.opened.write(drawing, drawn, RenderedBy("clean_engineering", "model"), over=drawn)).to(raise_error(FileChangedOutside))
 
     with context("a folder in no checkout"):
         with it("should hold none"):

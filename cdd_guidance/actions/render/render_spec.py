@@ -34,6 +34,7 @@ from cdd_guidance.practices.stories.stories import Stories
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.agent_tools.recipe import RecipeLineFailed
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.drawn_mark import DrawnMark
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph
 from harness.installation.data_class import data_of
@@ -917,6 +918,10 @@ with description("Render asked for a path, in a session") as self:
         with it("should stamp the drawing in the session's graph as written by the story map's render"):
             stamped = self.own.action.session.graph.render_stamps.rendered_by("stories")
             expect(stamped).to(equal({(self.own.folder / "story-map.drawio").resolve(): "story_map"}))
+
+        # Card c51ea64a8c6e: a checkout git brings the drawing to with no stamps stamps it as a tool's only by its mark.
+        with it("should mark the drawing it saved as a tool's draw of it, in the file"):
+            expect(DrawnMark((self.own.folder / "story-map.drawio").read_text(encoding="utf-8")).is_drawn_by_a_tool).to(equal(True))
 
     with context("that is under the session's root, with a story file at its story's path beside the story map"):
         with before.all:

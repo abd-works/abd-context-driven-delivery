@@ -21,6 +21,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 _LATE = lambda: 2**62  # noqa: E731
 _PARTS = [DrawnPart("shop", "Shop")]
 _BY = RenderedBy("ux", "mockup")
+# A tool's draw of a drawing, marked as one in the file (*DrawnMark*), as a checkout git brings it to holds it.
+_TOOLS_DRAW = DrawnMark('<mxfile host="cdd"><diagram id="shop" name="shop"><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>').marked
 
 
 class _InGit:
@@ -101,8 +103,8 @@ with description("the stamps of a project's drawings, kept on disk"):
     with context("as a cdd server opens a checkout whose other drawings have none"):
         with before.each:
             self.committed, self.uncommitted = self.root / "committed.drawio", self.root / "uncommitted.drawio"
-            for each in (self.committed, self.uncommitted):
-                each.write_text("drawn before any stamp was kept", encoding="utf-8")
+            self.committed.write_text(_TOOLS_DRAW, encoding="utf-8")
+            self.uncommitted.write_text("changed where git has not seen it", encoding="utf-8")
             self.first.opened_on(_InGit([self.drawing, self.committed, self.uncommitted], [self.uncommitted]))
 
         with it("should find no hand edit in one git holds as it is"):
@@ -130,7 +132,7 @@ with description("the stamps of a project's drawings, kept on disk"):
         with context("git not answering"):
             with before.each:
                 self.late = self.root / "late.drawio"
-                self.late.write_text("drawn before any stamp was kept", encoding="utf-8")
+                self.late.write_text(_TOOLS_DRAW, encoding="utf-8")
                 self.in_git = _InGit([self.late], [])
                 self.in_git.answers = False
                 self.first.opened_on(self.in_git)
@@ -141,6 +143,26 @@ with description("the stamps of a project's drawings, kept on disk"):
             with it("should find no hand edit in it once git answers"):
                 self.in_git.answers = True
                 expect(self.first.changed_by_hand(self.late)).to(be_false)
+
+        # Card c51ea64a8c6e: draw.io writes its top elements anew as a person saves, so the mark goes with their edit.
+        with context("with a person's edit committed, whose mark draw.io dropped as they saved it"):
+            with before.each:
+                self.edited = self.root / "edited.drawio"
+                self.edited.write_text(DrawnMark(_TOOLS_DRAW).unmarked.replace('name="shop"', 'name="my shop"'), encoding="utf-8")
+                self.first.opened_on(_InGit([self.edited], []))
+
+            with it("should count it as changed by hand, also in the next server"):
+                expect([self.first.changed_by_hand(self.edited), _server(self.root).changed_by_hand(self.edited)]).to(equal([True, True]))
+
+            with it("should refuse to draw over it"):
+                expect(lambda: self.first.write(self.edited, _TOOLS_DRAW, _BY, over=_TOOLS_DRAW)).to(raise_error(FileChangedOutside))
+
+        with context("with a person's edit committed, whose mark no longer matches its text"):
+            with it("should count it as changed by hand"):
+                edited = self.root / "edited.drawio"
+                edited.write_text(_TOOLS_DRAW.replace('name="shop"', 'name="my shop"'), encoding="utf-8")
+                self.first.opened_on(_InGit([edited], []))
+                expect(self.first.changed_by_hand(edited)).to(be_true)
 
         with context("the checkout not made yet, as a new ticket's worktree"):
             with it("should stamp its drawings once one is asked for"):
@@ -187,7 +209,7 @@ with description("the stamps of a project's drawings, kept on disk"):
 
         with it("should tell a hand edit from what git held when the checkout was opened"):
             other = self.root / "other.drawio"
-            other.write_text(self.drawn, encoding="utf-8")
+            other.write_text(DrawnMark(self.drawn).marked, encoding="utf-8")
             self.first.opened_on(_InGit([other], []))
             other.write_text(self.drawn.replace('"Cart"', '"My Cart"'), encoding="utf-8")
             expect(self.first.read(other)).to(contain('"Cart"'))

@@ -662,13 +662,21 @@ class RenderStamps:
             _LOGGER.warning("the drawings with no stamp were not stamped: %s", unanswered)
             return
         for drawing in unstamped:
-            if drawing in uncommitted:
+            text = long_path(drawing).read_bytes()
+            if drawing in uncommitted or not self._as_a_tool_drew_it(drawing, text):
                 self._hold(drawing, RenderStamp.of_no_known_text())
             else:
                 self._hold(drawing, RenderStamp.as_it_is(drawing, self._clock))
                 # What git holds counts as what a tool drew, so a hand edit made from now on is told from it.
-                self._last_drawn.keep(drawing, long_path(drawing).read_bytes())
+                self._last_drawn.keep(drawing, text)
         self._in_git = None
+
+    def _as_a_tool_drew_it(self, drawing: Path, text: bytes) -> bool:
+        """Whether text, a drawing git holds as it is, is as a tool drew it: a draw.io drawing only while its mark holds
+        (*DrawnMark*), since draw.io writes its top elements anew as a person saves, dropping the mark, and a person's
+        committed edit stamped as a tool's in a new worktree was drawn over (card c51ea64a8c6e); a board or a page, which
+        no tool marks, as it is."""
+        return drawing.suffix != _DRAWIO or DrawnMark(text.decode("utf-8", errors="replace")).is_drawn_by_a_tool
 
     def let_go_of_deleted(self) -> list[Path]:
         """Let go of the stamp of each drawing deleted since the graph wrote it, so one a person makes in its place is
