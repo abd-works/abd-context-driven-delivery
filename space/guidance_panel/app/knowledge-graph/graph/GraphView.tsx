@@ -6,7 +6,7 @@ import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type Gr
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures } from './graph-page';
 import { LoadProgressView } from '../../shared/graph/LoadProgressView';
-import { NodeGraphView, nodeDragging, type NodeEditing } from './node-graph-view';
+import { NodeGraphView, nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
 
 type GraphViewProps = {
   trees: ExplorerTrees;
@@ -58,7 +58,7 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
       ) : null}
       <ul className="tree">
         {trees.entries.map((node) => (
-          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} opened={opened} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
+          <TreeNode key={node.node.node_id || node.node.name} node={node} around={aroundOf(trees.entries, node, null)} trees={trees} opened={opened} selectedIds={selectedIds} activeRule={activeRule} rulesShownOf={rulesShownOf} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
         ))}
       </ul>
       {/* The load steps under the tree, so the tree stays at the top while the log grows (the person, 2026-12-16:
@@ -79,8 +79,17 @@ type TreeRowProps = {
   editing: NodeEditing;
 };
 
+// What a drop after entry needs of the entries beside it: the next of its own type among them, and the parent they are under.
+function aroundOf(entries: ExplorerEntryData[], entry: ExplorerEntryData, parent: ExplorerEntryData | null): NodeAround {
+  const next = entries.slice(entries.indexOf(entry) + 1).find((each) => each.node.type === entry.node.type);
+  return { next: next?.node ?? null, parent: parent?.node ?? null };
+}
+
+// How an entry looks while a node dragged over it would go before it, after it or inside it, as the Kanban backlog shows it.
+const DROP_LOOKS: Record<NodeDrop, string> = { before: 'is-drop-before', after: 'is-drop-after', inside: 'is-drop-over' };
+
 // One entry of the tree: its node's row, then, opened, the entries below it and a row for the rules its node runs.
-function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryData }) {
+function TreeNode({ node: entry, around = {}, ...row }: TreeRowProps & { node: ExplorerEntryData; around?: NodeAround }) {
   const { trees, opened, selectedIds, rulesShownOf, onSelect, onOpenBranch, editing } = row;
   const key = entry.node.node_id || entry.node.name;
   const open = opened.isOpen(key);
@@ -99,9 +108,12 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
   const opens = entry.children.length > 0 || entry.metrics.length > 0 || entry.warnings.length > 0 || rules.length > 0 || leftOut > 0;
   const violating = rules.some((rule) => rule.status === 'violating');
   const isSelected = selectedIds.includes(shown.node_id);
+  const [drop, setDrop] = useState<NodeDrop | null>(null);
+  const below = rowsBelow(entry);
+  const children = below.flatMap((each) => ('entry' in each ? [each.entry] : []));
   return (
     <li data-node-id={shown.node_id} data-kind={shown.type} className={isSelected ? 'is-selected' : undefined}>
-      <div className="tree-row" {...nodeDragging(shown, editing)}>
+      <div className={['tree-row', drop ? DROP_LOOKS[drop] : ''].filter(Boolean).join(' ')} {...nodeDragging(shown, editing, around, setDrop)}>
         <TreeTwist opens={opens} open={open} label={labelOf(entry)} testId="tree-expand" onToggle={() => opened.toggle(key)} />
         <button
           type="button"
@@ -117,11 +129,11 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
       {open && opens ? (
         <ul aria-busy={opening}>
           {opening ? <OpeningNode label={labelOf(entry)} /> : null}
-          {rowsBelow(entry).map((below) =>
-            'relation' in below ? (
-              <RelationNode key={`${shown.node_id}:${below.relation}`} ownerKey={key} relation={below.relation} entries={below.entries} {...row} />
+          {below.map((each) =>
+            'relation' in each ? (
+              <RelationNode key={`${shown.node_id}:${each.relation}`} ownerKey={key} relation={each.relation} entries={each.entries} {...row} />
             ) : (
-              <TreeNode key={below.entry.node.node_id || below.entry.node.name} node={below.entry} {...row} />
+              <TreeNode key={each.entry.node.node_id || each.entry.node.name} node={each.entry} around={aroundOf(children, each.entry, entry)} {...row} />
             ),
           )}
           {entry.metrics.length > 0 ? <MetricsNode ownerKey={key} opened={opened} metrics={entry.metrics} /> : entry.is_unread ? <NotKnownNode of="metrics" /> : null}

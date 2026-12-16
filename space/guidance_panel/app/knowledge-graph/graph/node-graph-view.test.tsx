@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DragEvent } from 'react';
 import type { NodeData } from '@cdd/harness/graph/graph';
 import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
-import { nodeDragging, type NodeEditing } from './node-graph-view';
+import { nodeDragging, type NodeAround, type NodeDrop, type NodeEditing } from './node-graph-view';
 import { NodeGraphViews } from './node-graph-views';
 
 const FILE = 'story_tests/sell/checkout_story.test.md';
@@ -18,16 +18,28 @@ function nodeOf(type: string, path: string): NodeData {
   return { node_id: path, name: path, type, type_label: type, practice: 'stories', source: { file: FILE, start_line: 1, end_line: 2 }, path } as NodeData;
 }
 
-// What a browser hands the entry a node is dragged from, then the entry it is dropped on.
-function dropped(from: NodeData, on: NodeData, editing: NodeEditing): boolean {
+// What a browser hands the entry a node is dragged from, then the entry it is dragged over and dropped on, at depth (0 at
+// the entry's top edge, 1 at its bottom). Over the entry, as browsers do, the drag's data cannot be read, only its types.
+function dragOver(from: NodeData, on: NodeData, editing: NodeEditing, depth: number, around: NodeAround = {}) {
   const carried = new Map<string, string>();
-  const transfer = { setData: (kind: string, value: string) => carried.set(kind, value), getData: (kind: string) => carried.get(kind) ?? '', get types() { return [...carried.keys()]; } };
+  let reading = false;
+  const transfer = { setData: (kind: string, value: string) => carried.set(kind, value), getData: (kind: string) => (reading ? carried.get(kind) ?? '' : ''), get types() { return [...carried.keys()]; } };
   let taken = false;
-  const event = { dataTransfer: transfer, preventDefault: () => { taken = true; } } as unknown as DragEvent;
+  const shown: (NodeDrop | null)[] = [];
+  const event = { dataTransfer: transfer, clientY: 100 + depth * 20, currentTarget: { getBoundingClientRect: () => ({ top: 100, height: 20 }) }, preventDefault: () => { taken = true; } } as unknown as DragEvent;
   nodeDragging(from, editing).onDragStart?.(event);
-  nodeDragging(on, editing).onDrop?.(event);
-  return taken;
+  const target = nodeDragging(on, editing, around, (drop) => shown.push(drop));
+  target.onDragOver?.(event);
+  const takenOver = taken;
+  return { shown, takenOver, drop: () => { reading = true; taken = false; target.onDrop?.(event); return taken; } };
 }
+
+function dropped(from: NodeData, on: NodeData, editing: NodeEditing, depth = 0.5, around: NodeAround = {}): boolean {
+  return dragOver(from, on, editing, depth, around).drop();
+}
+
+const posts = () => [] as { path: string; body: Record<string, unknown> }[];
+const moved = (type: string, path: string, how: string) => `/${type}/${encodeURIComponent(FILE)}/${encodeURIComponent(path)}/${how}`;
 
 describe('A tree entry of the Knowledge Graph', () => {
   describe('that shows a step, whose client moves it before another', () => {
@@ -42,11 +54,71 @@ describe('A tree entry of the Knowledge Graph', () => {
     });
   });
 
-  describe('that shows a story dropped on another story', () => {
+  describe('that shows a story another story is dropped on near its top edge', () => {
     it('should move the dropped story before it', () => {
-      const posted: { path: string; body: Record<string, unknown> }[] = [];
-      dropped(nodeOf('Story', 'sell/fill-cart/change-quantity'), nodeOf('Story', 'sell/fill-cart/add-book'), editingThatKeeps(posted));
-      expect(posted).toEqual([{ path: `/story/${encodeURIComponent(FILE)}/${encodeURIComponent('sell/fill-cart/change-quantity')}/move-before`, body: { other: { file: FILE, read_path: 'sell/fill-cart/add-book' } } }]);
+      const posted = posts();
+      dropped(nodeOf('Story', 'sell/fill-cart/change-quantity'), nodeOf('Story', 'sell/fill-cart/add-book'), editingThatKeeps(posted), 0.1);
+      expect(posted).toEqual([{ path: moved('story', 'sell/fill-cart/change-quantity', 'move-before'), body: { other: { file: FILE, read_path: 'sell/fill-cart/add-book' } } }]);
+    });
+  });
+
+  // The person, 2026-12-16: "drag epic one before epic 3 it drops there".
+  describe('that shows the second of three epics, the first dropped near its bottom edge', () => {
+    it('should move the first epic before the third, between the two', () => {
+      const posted = posts();
+      dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'two'), editingThatKeeps(posted), 0.9, { next: nodeOf('Epic', 'three') });
+      expect(posted).toEqual([{ path: moved('epic', 'one', 'move-before'), body: { other: { file: FILE, read_path: 'three' } } }]);
+    });
+
+    it('should show a line under the entry while the epic is dragged over it', () => {
+      expect(dragOver(nodeOf('Epic', 'one'), nodeOf('Epic', 'two'), EDITING, 0.9, { next: nodeOf('Epic', 'three') }).shown).toEqual(['after']);
+    });
+  });
+
+  describe('that shows the third of three epics, the first dropped near its top edge', () => {
+    it('should move the first epic before it', () => {
+      const posted = posts();
+      dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), editingThatKeeps(posted), 0.1);
+      expect(posted.map((each) => [each.path, each.body])).toEqual([[moved('epic', 'one', 'move-before'), { other: { file: FILE, read_path: 'three' } }]]);
+    });
+
+    it('should show a line over the entry while the epic is dragged over it', () => {
+      const over = dragOver(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), EDITING, 0.1);
+      expect([over.shown, over.takenOver]).toEqual([['before'], true]);
+    });
+  });
+
+  describe('that shows an epic another epic is dropped in the middle of', () => {
+    it('should move the dropped epic inside it', () => {
+      const posted = posts();
+      dropped(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), editingThatKeeps(posted), 0.5);
+      expect(posted).toEqual([{ path: moved('epic', 'one', 'move-under'), body: { parent: { file: FILE, read_path: 'three' } } }]);
+    });
+
+    it('should show a dashed border round the entry while the epic is dragged over it', () => {
+      expect(dragOver(nodeOf('Epic', 'one'), nodeOf('Epic', 'three'), EDITING, 0.5).shown).toEqual(['inside']);
+    });
+  });
+
+  describe('that shows the last story of its sub-epic, another story dropped near its bottom edge', () => {
+    it('should move the dropped story last under that sub-epic', () => {
+      const posted = posts();
+      dropped(nodeOf('Story', 'sell/fill-cart/change-quantity'), nodeOf('Story', 'sell/check-out/pay'), editingThatKeeps(posted), 0.9, { parent: nodeOf('SubEpic', 'sell/check-out') });
+      expect(posted.map((each) => each.path)).toEqual([moved('story', 'sell/fill-cart/change-quantity', 'move-under')]);
+    });
+  });
+
+  describe('that shows an epic dropped near the bottom edge of the one before it', () => {
+    it('should take no drop, since the epic is there already', () => {
+      const posted = posts();
+      expect(dropped(nodeOf('Epic', 'two'), nodeOf('Epic', 'one'), editingThatKeeps(posted), 0.9, { next: nodeOf('Epic', 'two') })).toBe(false);
+      expect(posted).toEqual([]);
+    });
+  });
+
+  describe('that shows a story under the epic dragged over it', () => {
+    it('should take no drop, since an epic cannot go inside itself', () => {
+      expect(dragOver(nodeOf('Epic', 'sell'), nodeOf('SubEpic', 'sell/fill-cart'), EDITING, 0.5).shown).toEqual([null]);
     });
   });
 

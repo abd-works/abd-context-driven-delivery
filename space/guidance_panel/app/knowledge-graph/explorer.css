@@ -359,6 +359,12 @@ ul.tree ul {
   gap: var(--space-2xs);
 }
 
+/* A node dragged over an entry: a line over or under it where it would go beside it, a dashed border where it would go
+   inside it, as the Kanban backlog shows its moves. */
+.tree-row.is-drop-before { box-shadow: 0 -2px 0 var(--accent); }
+.tree-row.is-drop-after { box-shadow: 0 2px 0 var(--accent); }
+.tree-row.is-drop-over { outline: 2px dashed var(--accent); outline-offset: 1px; border-radius: 3px; }
+
 .tree-twist,
 .tree-twist-spacer {
   width: var(--space-md);
