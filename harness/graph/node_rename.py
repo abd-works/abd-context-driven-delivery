@@ -55,11 +55,19 @@ class NodeRename:
 
     def _held_at_new_path(self, node: Node) -> Node | None:
         """The node the knowledge graph holds at the path the name gives node, a part of a model its parser built, such as
-        a story of a story map shown, which no practice holds and whose path its tree gives; none when the name leaves
-        its path as it is, or the graph holds none there, or its model names no practice whose nodes the graph holds. A
-        path names the parent, so a node there is a sibling."""
-        path, now = node.path_named(self._name), node.path
-        if path == now or self._renamed.practice_class is None:
+        a story of a story map shown, which no practice holds; none when the name leaves its path as it is, or the graph
+        holds none there but the node itself, or its model names no practice whose nodes the graph holds. The path is the
+        one the graph's own node of the part takes once called name, found at the path its tools name it by
+        (``read_path``), since a part's tree can place it otherwise: a shown map's increment stands at its name alone
+        and a scenarios file's scenario under the file's own top, so a second increment, or scenario of one story, of one
+        name was let through or refused for no reason the person could read (card 967f33d57d1f). A path names the
+        parent, so another node there is a sibling."""
+        if self._renamed.practice_class is None:
             return None
         in_graph = self._renamed.persisted_on.practices.of(self._renamed.practice_kind).reading.in_graph
-        return next(iter(in_graph.nodes_at_path(path)), None)
+        held = next((each for each in in_graph.nodes_at_path(self._renamed.change_path) if each.type == node.type), None)
+        now = held.path if held is not None else node.path
+        path = held.path_named(self._name) if held is not None else node.path_named(self._name)
+        if path == now:
+            return None
+        return next((each for each in in_graph.nodes_at_path(path) if each is not held), None)

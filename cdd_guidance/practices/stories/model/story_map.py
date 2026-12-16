@@ -3809,7 +3809,12 @@ class Story(Grounded):
         """Add a scenario called name after this story's scenarios; save its story map and return it. A scenario of that
         name only a story test of the story writes is taken in with its steps and examples, the story test left as it is.
         A browser story test of the story is not written, since only the person knows how a page shows the scenario:
-        ``code_left`` names it."""
+        ``code_left`` names it. A name a scenario of this story has already is refused in plain words
+        (*NodeNameRefused*): the knowledge graph names a scenario by its story's path and its name, so a second would be
+        at the first one's path (card 967f33d57d1f)."""
+        held = next((scenario for scenario in self.scenarios if Name(scenario.name).kebab == Name(name).kebab), None)
+        if held is not None:
+            raise NodeNameRefused(self, "new_scenario", f"{self.said_name} already holds a scenario called {held.name}")
         added = type(self).scenario_class(name, len(self.scenarios) + 1)
         self.scenarios.append(added)
         left = self.browser_tests_lacking([added])

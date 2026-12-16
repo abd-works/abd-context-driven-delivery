@@ -26,6 +26,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.files_read_spec_support import files_read
 from harness.graph.graph_build import GraphBuild
 from harness.graph.graph_reads import GraphReads
+from harness.graph.node_rename import NodeNotRenamable
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -4148,8 +4149,9 @@ with description("a story map edited through its tools") as self:
             self.refusals = [_failure(lambda name=name: self.project.call("scenario.rename", **kept, name=name)) for name in ("Cancel Order/On its shelf", "On its shelf")]
             self.ids = (_held_ids(self.project, SHELF_SCENARIOS_FILE), _fresh_ids(self.project, SHELF_SCENARIOS_FILE))
 
+        # Card 967f33d57d1f: refused before any line is written, naming the scenario already there.
         with it("should refuse the rename to the name of another scenario of its story"):
-            expect(lambda: _again(self.refusals[0])).to(raise_error(StoryMapEditRefused))
+            expect(lambda: _again(self.refusals[0])).to(raise_error(NodeNotRenamable))
 
         with it("should refuse the rename that gives another scenario the id a third one holds"):
             expect(lambda: _again(self.refusals[1])).to(raise_error(StoryMapEditRefused))
