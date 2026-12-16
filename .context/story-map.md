@@ -1393,7 +1393,7 @@ Replaces [Choose Session Practices](../story_tests/move-work-forward-from-chat-b
 
 ## (E) Filter All UIs By Format
 
-### (S) Person --> Toggle Formats
+### (S) Person --> [Toggle Formats](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/toggle_formats_story.test.md)
 
 Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.
 
