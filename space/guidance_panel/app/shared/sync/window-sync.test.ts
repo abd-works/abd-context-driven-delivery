@@ -3,7 +3,7 @@ import type { CddApi } from '@cdd/cdd-shared';
 
 import { FAILED_FOLLOWS_SHOWN, FOLLOW_EVERY_MILLISECONDS, WindowSync } from './window-sync';
 
-const NO_WINDOWS = { is_on: true, parent: '', version: 0, windows: [] };
+const NO_WINDOWS = { version: 0, windows: [] };
 
 // The cdd server's windows hub as the page's server answers it: each call is recorded, join fails while the server
 // restarts, and since answers what the test puts there.

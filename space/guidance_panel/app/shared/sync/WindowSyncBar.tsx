@@ -1,30 +1,30 @@
 import { useEffect, useReducer } from 'react';
 
-import type { WindowSync } from './window-sync';
+import { WINDOW_SYNCS, type WindowSync } from './window-sync';
+import './window-sync-bar.css';
 
-// The bar every window shows to keep in step with the others: a switch turning synchronization on or off for every
-// window of the project, and the window chosen to drive the others' selection, any window when none is chosen.
+const LABELS = { parent: 'Parent', child: 'Child', off: 'Off' } as const;
+const SAYS = {
+  parent: 'This window drives the others',
+  child: 'This window follows the parent',
+  off: 'This window neither drives nor follows',
+} as const;
+
+// The toggle every window shows to keep in step with the others: one of three, for this window alone. Parent drives
+// the others, Child follows the parent, and Off neither drives nor follows (the person, 2026-12-16: "synch is parent,
+// child or off thats it; single 3 way toggle button").
 export function WindowSyncBar({ sync }: { sync: WindowSync }) {
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   useEffect(() => sync.onChanged(redraw), [sync]);
-  const state = sync.state;
-  if (!state) return null;
+  const chosen = sync.sync;
+  if (!chosen) return null;
   return (
-    <div className="window-sync-bar" role="group" aria-label="Synchronize windows">
-      <label>
-        <input type="checkbox" checked={state.is_on} onChange={(event) => void sync.turn(event.target.checked)} /> Synchronize windows
-      </label>
-      <label>
-        Driven by{' '}
-        <select aria-label="Window that drives the others" value={state.parent} disabled={!state.is_on} onChange={(event) => void sync.chooseParent(event.target.value)}>
-          <option value="">Any window</option>
-          {state.windows.map((open) => (
-            <option key={open.window} value={open.window}>
-              {open.window === sync.id ? `${open.title} (this window)` : open.title}
-            </option>
-          ))}
-        </select>
-      </label>
+    <div className="window-sync-bar" role="radiogroup" aria-label="Sync this window">
+      {WINDOW_SYNCS.map((each) => (
+        <button key={each} type="button" role="radio" aria-checked={each === chosen} aria-label={LABELS[each]} title={SAYS[each]} className={each === chosen ? 'is-chosen' : undefined} onClick={() => void sync.chooseSync(each)}>
+          {LABELS[each]}
+        </button>
+      ))}
     </div>
   );
 }

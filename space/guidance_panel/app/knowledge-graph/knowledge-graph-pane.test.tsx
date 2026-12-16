@@ -390,7 +390,7 @@ const calls: { operation: string; body: Record<string, unknown>; url?: string }[
 const answeredInstead = new Map<string, (body: Record<string, unknown>) => unknown>();
 
 beforeEach(() => {
-  Object.assign(hub, { is_on: true, parent: '' });
+  hub.sync = 'parent';
   calls.length = 0;
   answeredInstead.clear();
   foldMarks.names = [];
@@ -1065,13 +1065,14 @@ function operationOf(url: string, init?: RequestInit): string {
 }
 
 // The project's windows, which the page joins and asks what to follow (harness/windows): alone here, so nothing. The
-// hub starts synchronized with no window driving; a spec sets it as the Synchronize windows bar would.
-const WINDOW_OPERATIONS = ['join', 'leave', 'turn', 'choose_parent', 'publish'];
-const hub = { is_on: true, parent: '' };
+// page's window joins as the parent, the first to join; a spec sets its sync as the window sync toggle would.
+const WINDOW_OPERATIONS = ['join', 'leave', 'choose_sync', 'publish'];
+const hub = { sync: 'parent', joined: new Set<string>() };
 
 function answer(operation: string, body: Record<string, unknown>): unknown {
   if (WINDOW_OPERATIONS.includes(operation)) {
-    return { ...hub, version: 0, windows: [] };
+    if (operation === 'join') hub.joined.add(body.window as string);
+    return { version: 0, windows: [...hub.joined].map((window) => ({ window, kind: 'knowledge-graph', title: 'Knowledge Graph', sync: hub.sync })) };
   }
   if (operation === 'since') {
     return [];
@@ -1217,14 +1218,14 @@ describe('a node chosen in the Knowledge Graph app', () => {
     await act(async () => undefined);
   }
 
-  it('should leave the Content Viewer as it was, the tree alone marking it, while Synchronize windows is off', async () => {
-    hub.is_on = false;
+  it('should leave the Content Viewer as it was, the tree alone marking it, while its window is off', async () => {
+    hub.sync = 'off';
     await pressingRegister();
     expect([screen.queryAllByRole('region').filter((part) => part.dataset.nodeId).length, [...document.querySelectorAll('.tree li.is-selected')].map((row) => row.getAttribute('data-node-id'))]).toEqual([0, ['op-1']]);
   });
 
-  it('should leave the Content Viewer as it was while another window drives', async () => {
-    hub.parent = 'file-explorer-a1b2c3';
+  it('should leave the Content Viewer as it was while its window is a child of another', async () => {
+    hub.sync = 'child';
     await pressingRegister();
     expect(screen.queryAllByRole('region').filter((part) => part.dataset.nodeId)).toEqual([]);
   });

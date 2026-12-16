@@ -5,6 +5,11 @@ import { WindowsClientGenerated, type WindowMessageData, type WindowsData } from
 const WINDOW_KINDS = ['file-explorer', 'content-viewer', 'knowledge-graph', 'practice-explorer'] as const;
 export type WindowKind = (typeof WINDOW_KINDS)[number];
 
+// How a window is synchronized with the others (harness/windows): the parent drives them, a child follows the parent,
+// and a window that is off neither drives nor follows.
+export const WINDOW_SYNCS = ['parent', 'child', 'off'] as const;
+export type WindowSyncChoice = (typeof WINDOW_SYNCS)[number];
+
 // A file a person selected, or the lines of it a selected node covers, with that node's id.
 export type SyncedFile = { path: string; start?: number; end?: number; nodeId?: string };
 
@@ -23,8 +28,8 @@ export const FAILED_FOLLOWS_SHOWN = 10;
 type Follower<Payload> = (payload: Payload, window: string) => Promise<void> | void;
 
 // One window's way to the others: it joins its project's windows on the cdd server (harness/windows *Windows*), says
-// what a person selected in it, and follows what the hub answers it should, which the hub decides from
-// whether synchronization is on and the parent a person chose. What a window does while it follows another is never
+// what a person selected in it, and follows what the hub answers it should, which the hub decides from how each window
+// is synchronized: as the parent, a child or off. What a window does while it follows another is never
 // said back to the others, so two windows never answer each other for ever.
 export class WindowSync {
   readonly windows: WindowsClientGenerated;
@@ -50,17 +55,21 @@ export class WindowSync {
     this.id = id;
   }
 
-  // The hub as it last answered: whether the windows follow each other, the parent, and the windows open.
+  // The hub as it last answered: the windows open, each with its sync.
   get state(): WindowsData | null {
     return this.last;
   }
 
+  // How this window is synchronized, as the hub last answered; null until the hub lists it.
+  get sync(): WindowSyncChoice | null {
+    return this.syncOf(this.id);
+  }
+
   // Whether the pane or window called window drives the others, such as the Content Viewer beside it in this page:
-  // while synchronization is on and no parent is chosen, or the parent is that window. Until the hub first answers,
-  // every window drives, as the hub starts with synchronization on and no parent.
+  // while it is the parent. Until the hub lists it, it drives, as the first window to join is the parent.
   drives(window: string): boolean {
-    const state = this.last;
-    return !state || (state.is_on && (!state.parent || state.parent === window));
+    const sync = this.syncOf(window);
+    return sync === null || sync === 'parent';
   }
 
   // A view subscribes here to draw the hub's state whenever it answers again; the answer unsubscribes.
@@ -100,14 +109,9 @@ export class WindowSync {
     return this.add(this.followers.selection, follower);
   }
 
-  // Turns synchronization on or off for every window of the project.
-  async turn(isOn: boolean): Promise<void> {
-    await this.attempt('Turning synchronization across windows', () => this.answered(this.windows.turn(isOn)));
-  }
-
-  // Chooses the window that drives the others' selection; none, and every window drives the others.
-  async chooseParent(window: string): Promise<void> {
-    await this.attempt('Choosing the window that drives the others', () => this.answered(this.windows.chooseParent(window)));
+  // Synchronizes this window as the parent, which makes the parent before it a child, as a child or off.
+  async chooseSync(sync: WindowSyncChoice): Promise<void> {
+    await this.attempt(`Making this window ${sync === 'off' ? 'stop synchronizing' : `the ${sync}`}`, () => this.answered(this.windows.chooseSync(this.id, sync)));
   }
 
   // Reads what to follow now, rather than at the next second: a spec, or a window coming back into view. Joining
@@ -125,6 +129,11 @@ export class WindowSync {
     if (!joined) return;
     this.version = joined.version;
     this.hasJoined = true;
+  }
+
+  private syncOf(window: string): WindowSyncChoice | null {
+    const listed = this.last?.windows.find((open) => open.window === window);
+    return listed ? (listed.sync as WindowSyncChoice) : null;
   }
 
   private async answered(asked: Promise<WindowsClientGenerated | null>): Promise<WindowsData | null> {

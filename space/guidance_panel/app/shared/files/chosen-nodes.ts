@@ -111,8 +111,8 @@ export class ChosenNodes {
   }
 
   // A node pressed in the pane that joins the project's windows as window, alone or, with also, beside those pressed
-  // there before. The Content Viewer shows it only while that pane drives it (WindowSync.drives: Synchronize windows on,
-  // and Driven by that pane or any window); otherwise the Content Viewer stays as it is and the pane alone marks the
+  // there before. The Content Viewer shows it only while that pane drives it (WindowSync.drives: that pane's window is the
+  // parent, not a child or off); otherwise the Content Viewer stays as it is and the pane alone marks the
   // node. The project's other windows hear of it either way, and their hub decides whether they follow.
   async chooseIn(window: WindowSync, pressed: PressedNode, also = false): Promise<void> {
     const before = also ? (this.page.state.pressed[window.id] ?? []).filter(nodeId => nodeId !== pressed.nodeId) : []
