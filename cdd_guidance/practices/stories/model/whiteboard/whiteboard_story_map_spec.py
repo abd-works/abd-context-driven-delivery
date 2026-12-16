@@ -120,6 +120,18 @@ with description("a story map drawn on a Claude whiteboard") as self:
                 WhiteboardStoryMap().parse(self.held)
             expect(taken_off).to(equal(["story.system.0123456789"]))
 
+    # Found on card 48f28c2d4c45: a new bar with no bar before it, after it or over it, as the one epic of a map renamed,
+    # had no place to start from, and the render failed on an AttributeError.
+    with context("that is rendered over the board of a map whose one epic was renamed since"):
+        with before.each:
+            renamed = WhiteboardStoryMap().copy_of(round_trip_story_map())
+            renamed.epics[0].name = "Pay All Bills"
+            self.drawn = WhiteboardStoryMap().render(renamed, Written(previous=self.story_map.save()))
+
+        # The bar of the old name stays beside it, as everything a render no longer draws does, for the agent to decide.
+        with it("should draw the epic under its new name where the epic stood"):
+            expect(WhiteboardStoryMap().parse(self.drawn).epics[0].name).to(equal("Pay All Bills"))
+
     with context("that is read from a board with no story-map elements"):
         with it("should refuse the board"):
             expect(lambda: WhiteboardStoryMap().parse(Whiteboard("Empty").save())).to(raise_error(UnreadableBoard))

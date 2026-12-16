@@ -552,12 +552,13 @@ class RoomForBar:
 
     def _start_of_bar(self) -> float:
         """Where the bar starts when nothing is in its way: after the one before it, as far as a layout puts it; with
-        none before it, where the one after it stands, or after its epic's own stories."""
+        none before it, where the one after it stands, or after its epic's own stories; with none of those, as the one
+        epic of a map renamed, where a layout puts it."""
         laid = self._bar.laid.x
         if self._before is not None:
             return _right(self._boxes[self._before.drawn_id]) + laid - _right(self._before.laid)
         if not self._holders:
-            return self._boxes[self._after.drawn_id].x
+            return self._boxes[self._after.drawn_id].x if self._after is not None else laid
         start = self._boxes[self._holders[0].drawn_id].x + laid - self._holders[0].laid.x
         return min(start, self._boxes[self._after.drawn_id].x) if self._after_is_beside else start
 
@@ -566,9 +567,10 @@ class RoomForBar:
         return self._after is not None and self._after.epic.parent is self._bar.epic.parent
 
     def _downward(self) -> float:
-        """How far below its layout the bar goes: as far as the bar beside it, else its epic's, stands below its own."""
-        beside = self._before or (self._after if self._after_is_beside else self._holders[0])
-        return self._boxes[beside.drawn_id].y - beside.laid.y
+        """How far below its layout the bar goes: as far as the bar beside it, else its epic's, stands below its own;
+        nothing, with none of those."""
+        beside = self._before or (self._after if self._after_is_beside else next(iter(self._holders), None))
+        return self._boxes[beside.drawn_id].y - beside.laid.y if beside is not None else 0.0
 
     def _is_right(self, part: MapPart) -> bool:
         """Whether part stands right of the place: where the bar after the new one starts, or, under that bar or a later
