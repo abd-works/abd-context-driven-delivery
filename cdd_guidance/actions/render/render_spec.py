@@ -1975,7 +1975,7 @@ with description("A comment on a published design canvas quoting a step reworded
         scenarios = self.project.root / _CANVAS_STORY_FILE
         self.answer("List every book id:sell-books/browse-books/browse-book-list/list-every-book")
         published = self.project.root / "ux/design-canvas/version-1/project" / GRAPH_SCRIPT
-        published.write_text(self.action.graph.reads.read_whole(lambda graph: CanvasGraph(graph).script()), encoding="utf-8")
+        published.write_text(CanvasGraph(self.action.graph).script(), encoding="utf-8")
         scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
             "# Story: Browse Book List\n", "# Story: Browse Book List\n\nThe books a customer can browse.\n").replace(
             "*When* the **Customer** opens the book list", "*When* the **Customer** browses the shelf"), encoding="utf-8")
@@ -2014,7 +2014,7 @@ with description("A comment on a published design canvas whose graph was saved i
         scenarios = self.project.root / _CANVAS_STORY_FILE
         self.answer("List every book id:sell-books/browse-books/browse-book-list/list-every-book")
         published = self.project.root / "ux/design-canvas/version-1/project" / GRAPH_SCRIPT
-        script = self.action.graph.reads.read_whole(lambda graph: CanvasGraph(graph).script())
+        script = CanvasGraph(self.action.graph).script()
         published.write_text(script.replace(f'"version":{SAVED_SHAPE_VERSION},', f'"version":{SAVED_SHAPE_VERSION - 1},', 1), encoding="utf-8")
         self.older = f'"version":{SAVED_SHAPE_VERSION - 1},' in published.read_text(encoding="utf-8")
         scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
