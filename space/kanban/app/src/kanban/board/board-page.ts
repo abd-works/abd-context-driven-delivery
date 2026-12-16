@@ -27,6 +27,9 @@ import { PageLinks } from './page-links'
 import { SidePanelClient } from './side-panel-client'
 
 const CHAT_POLL_MILLISECONDS = 2000
+// How often the chat chosen for messages and Send directly are read alone, so a choice made in another window, such as
+// the guidance panel, shows here within a second (Send Work To Chat, Hold the chat chosen in every open window).
+const FOLLOW_CHOICE_MILLISECONDS = 500
 const NOT_READ_YET: BoardData = { project: '', practices: [], open_tickets: [], active: null, columns: [], fidelities: [], unsaved: null, unreadable: [] }
 
 // Everything the page's views act through, wired once.
@@ -134,11 +137,13 @@ export class BoardPage {
     void this.links.openHelp(search)
     const stopBoard = this.reader.startPolling()
     const chatTimer = setInterval(() => void this.pollChats(), CHAT_POLL_MILLISECONDS)
+    const choiceTimer = setInterval(() => void this.followChoice(), FOLLOW_CHOICE_MILLISECONDS)
     void this.pollChats()
     const stopOnShown = whenPageShown(() => void this.pollChats())
     return () => {
       stopBoard()
       clearInterval(chatTimer)
+      clearInterval(choiceTimer)
       stopOnShown()
     }
   }
@@ -146,6 +151,15 @@ export class BoardPage {
   // A slow cdd server answers after the next tick, so a tick is skipped while the last read is still pending, as the
   // board's own poll does; otherwise each tick opens another connection and they pile up on the server.
   private isPollingChats = false
+  private isFollowingChoice = false
+
+  private async followChoice(): Promise<void> {
+    if (this.isFollowingChoice || !isPageShown()) return
+    this.isFollowingChoice = true
+    await this.chat.follow().finally(() => {
+      this.isFollowingChoice = false
+    })
+  }
 
   private async pollChats(): Promise<void> {
     if (this.isPollingChats || !isPageShown()) return

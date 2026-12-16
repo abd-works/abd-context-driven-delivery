@@ -44,8 +44,14 @@ export class ChatClient {
   // The chats checking in, the chat chosen for messages while it is connected, and Send directly, as FixSending keeps
   // them: a chat that reconnects is chosen again, and a choice or a switch made in the guidance panel shows here.
   async refresh(): Promise<void> {
+    await this.follow()
+    await this.refreshMessages()
+  }
+
+  // Reads FixSending alone, so a chat chosen or a switch turned in another window, such as the guidance panel, shows
+  // here within a second without reading the chat's messages each time.
+  async follow(): Promise<void> {
     this.shown(await this.fixSending.show())
-    await this.readMessages()
   }
 
   private shown(sending: FixSendingClientGenerated | null): void {
@@ -77,7 +83,7 @@ export class ChatClient {
     if (!chat) return
     this.store.change({ targetChat: chat })
     this.shown(await this.fixSending.chooseChat(chat))
-    await this.readMessages()
+    await this.refreshMessages()
   }
 
   // A message the chat took but did not show goes back in its queue, and the chat takes it again.
@@ -107,10 +113,11 @@ export class ChatClient {
   private async actOnTarget(act: (chat: ChatClientGenerated) => Promise<unknown>): Promise<void> {
     const chat = this.targetClient
     if (!chat || !(await act(chat))) return
-    await this.readMessages()
+    await this.refreshMessages()
   }
 
-  private async readMessages(): Promise<void> {
+  // The chosen chat's messages, read again every two seconds by the board, which follows the choice itself more often.
+  async refreshMessages(): Promise<void> {
     const chat = this.targetClient
     const messages = chat ? await chat.messages() : []
     if (messages) this.store.change({ messages })
