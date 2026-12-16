@@ -26,6 +26,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.file_lines import long_path
+from harness.graph.refused_writes_spec_support import files_held_open
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
 from space.session.spec_support.throwaway_project import ThrowawayProject
@@ -193,22 +194,14 @@ class GeneratedStories:
         return name
 
     def edit_waiting_behind_a_hand_edit(self, file: str, edits: list[dict[str, Any]]) -> str:
-        """Make edits of file in one batch while another hand adds a line to it just before the last of them, so the
-        batch does not write over it and leaves them to graph.synch. Answers the words of that last edit."""
+        """Make edits of file in one batch while another program holds it open, so the file waits with them, and add a
+        line to it by hand meanwhile, as a person whose editor had it open does; the file is let go, for graph.synch to
+        write the edits joined with that line. A hand edit alone no longer holds an edit back: one in other lines is
+        joined with it at once (card 8821c7a75dd6). Answers the words of the last edit."""
         self._changes += 1
-        answering, answered = self._server.answer, []
-
-        def answer(tool: str, call: ToolCall) -> object:
-            answered.append(tool)
-            if len(answered) == 1 + len(edits):
-                self._write(file, f"{self.text(file)}\n{self.by_hand}\n")
-            return answering(tool, call)
-
-        self._server.answer = answer
-        try:
+        with files_held_open(self.root / file):
             self.call("graph.batch", edits=edits)
-        finally:
-            self._server.answer = answering
+            self._write(file, f"{self.text(file)}\n{self.by_hand}\n")
         return edits[-1]["arguments"]["name"]
 
     @property
@@ -227,6 +220,7 @@ class GeneratedStories:
     def step_edits(self, count: int) -> list[dict[str, Any]]:
         """The edits of a batch that changes the words of the first count steps of the scenarios file."""
         self._changes += 1
+        self._scenarios_file_opened()
         steps = [node for node in self._nodes() if node.type in ("Given", "When", "Then") and node.source.file == SCENARIOS_FILE]
         return [{"tool": "step.rename", "arguments": {"file": SCENARIOS_FILE, "read_path": step.path, "name": f"the basket is changed {self._changes} at place {at}"}} for at, step in enumerate(steps[:count])]
 
@@ -239,6 +233,7 @@ class GeneratedStories:
     @property
     def nodes_of_the_scenarios_file(self) -> int:
         """How many stories, scenarios and steps the graph holds from the scenarios file."""
+        self._scenarios_file_opened()
         under = f"{_slug(_TESTED_EPIC)}/{_slug(_TESTED[0])}/"
         stories = tuple(under + _slug(f"{name} For {_TESTED[0]}") for name in _STORIES[:_STORIES_WITH_SCENARIOS])
         return sum(1 for node in self._nodes() if node.type in ("Story", "Scenario", "Given", "When", "Then") and node.path.startswith(stories))
@@ -256,6 +251,10 @@ class GeneratedStories:
 
     def _write(self, file: str, text: str) -> None:
         long_path(self.root / file).write_text(text, encoding="utf-8")
+
+    def _scenarios_file_opened(self) -> None:
+        """Have the graph, opened by names, hold the scenarios file's nodes, as a node tool naming the file opens it."""
+        ToolCall({}, self.root).session.graph.reads.open_files([self.root / SCENARIOS_FILE])
 
     def _nodes(self) -> list[Any]:
         return list(ToolCall({}, self.root).session.graph.practices.opened["stories"].reading.in_graph.nodes())

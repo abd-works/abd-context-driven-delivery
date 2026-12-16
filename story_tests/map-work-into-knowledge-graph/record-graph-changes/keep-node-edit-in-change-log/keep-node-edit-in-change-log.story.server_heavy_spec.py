@@ -312,19 +312,19 @@ def _spec_renamed() -> _Renamed:
 
 @functools.cache
 def _aggregate_moved() -> _Renamed:
-    other = {"file": DOMAIN_MODEL, "read_path": "book"}
-    return _project().renamed("aggregate.move_before", file=DOMAIN_MODEL, read_path="payment", other=other)
+    other = {"file": DOMAIN_MODEL, "read_path": "catalog/book"}
+    return _project().renamed("aggregate.move_before", file=DOMAIN_MODEL, read_path="catalog/payment", other=other)
 
 
 @functools.cache
 def _aggregate_removed() -> _Renamed:
     _aggregate_moved()
-    return _project().renamed("aggregate.remove", file=DOMAIN_MODEL, read_path="payment")
+    return _project().renamed("aggregate.remove", file=DOMAIN_MODEL, read_path="catalog/payment")
 
 
 @functools.cache
 def _aggregate_described() -> _Renamed:
-    return _project().renamed("aggregate.edit_description", file=DOMAIN_MODEL, read_path="book", description="A book keeps one price at a time.")
+    return _project().renamed("aggregate.edit_description", file=DOMAIN_MODEL, read_path="catalog/book", description="A book keeps one price at a time.")
 
 
 @functools.cache
@@ -396,7 +396,8 @@ with description("a single node edit, made from a chat's node tool on a project 
             expect(_screen_renamed().answer).to(contain("Story Map"))
 
         with it("writes the rename in the change log"):
-            expect(_screen_renamed().logged).to(equal(["rename"]))
+            # Each record naming the screen is led to its new path by its own relink, kept in the log beside the rename.
+            expect(_screen_renamed().logged).to(equal(["rename", "relink", "relink"]))
 
     with context("an aggregate's description edited"):
         with it("answers within a second"):
@@ -450,7 +451,8 @@ with description("a single node edit, made from a chat's node tool on a project 
             expect(_block_marked().seconds).to(be_below(_single_edit_limit()))
 
         with it("writes the edit in the change log"):
-            expect(_block_marked().logged).to(equal(["set_stereotypes"]))
+            # Made an entity, the block is given its identity, an edit logged as its own (e108277ab).
+            expect(_block_marked().logged).to(equal(["set_stereotypes", "set_identity"]))
 
     with context("an it added to a spec's context"):
         with it("answers within a second"):
