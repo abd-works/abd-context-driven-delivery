@@ -2217,6 +2217,7 @@ class PracticeRuleRun:
         if not checks:
             not_run.all_run()
             return
+        practice.reading.rules_about_to_run()
         context = RuleCheckContext(practice)
         whole = [check for check in checks if check.checks_whole_practice]
         not_run_checks, not_run_nodes = self._not_run_by(not_run, EVERY_RULE_NOT_YET_RUN if reach is None else rules_batch)

@@ -432,6 +432,7 @@ What one practice gives the graph is its reading part, a *PracticeReading* (`har
 	// -> rules_in(f"{package}.rules")
 + rules_in(module_path: str): dict[str, PracticeGraphRule]
 	// a module function of practice_reading.py, not an operation: the module's BY_SLUG, else its RULES; a pattern's overlay reads its rules modules with it too
++ rules_about_to_run(): None
 
 ## GraphOverlay
 

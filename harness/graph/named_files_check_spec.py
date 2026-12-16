@@ -11,7 +11,13 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
-from cdd_guidance.practices.clean_engineering.rules.fixtures.cross_file_examples import TWO_VERBS_FOR_ORDER
+from cdd_guidance.practices.clean_engineering.rules.fixtures.cross_file_examples import (
+    COPIED_IN_TWO_FILES,
+    SECOND_REGISTRY,
+    SESSION_HANDED_DOWN,
+    TOTALLED_IN_TWO_FILES,
+    TWO_VERBS_FOR_ORDER,
+)
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
@@ -20,6 +26,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 UNUSED, TOO_MANY, NO_TYPE, UNREADABLE = "delete-unused-classes", "limit-operation-parameters", "use-typed-signatures", "source-parses"
 TWO_VERBS = "use-consistent-naming"
+COPIES, HANDED_DOWN, SECOND_LIST = "eliminate-duplication", "hold-state-on-the-object-not-in-parameters", "do-not-invent-parallel-object-models"
 CART = "class Cart:\n    def add(self, title: str) -> str:\n        return title\n"
 UNTYPED = "class Cart:\n    def add(self, title) -> str:\n        return title\n"
 DESK = "from shop.cart import Cart\n\n\nclass Desk:\n    def open(self, cart: Cart) -> str:\n        return cart.add('a')\n"
@@ -269,3 +276,44 @@ with description("a check of a till that fetches the order a cart in another fil
 
         with it("should leave no file unread, and say nothing more once the read ended"):
             expect((self.left, self.said)).to(equal((0, "")))
+
+
+def files_breaking(files: dict[str, str], rule: str, *paths: str, every_file: bool = False) -> list[str]:
+    """The files a validate of paths on a shop of files finds rule broken in; with every_file, the validate of a check at
+    hardening, once the read of every file it begins has ended."""
+    shop = CheckedShop(files)
+    try:
+        if every_file:
+            shop.validated(*paths, every_file=True)
+            shop.names.reads.every_file_read.wait()
+        found = shop.validated(*paths, every_file=every_file)
+        return sorted(file for file, rules in found.items() if rule in rules)
+    finally:
+        shop.removed()
+
+
+# The rules built on comparing files read facts the practice works out over every file once its read ends
+# (*ComparedFacts*); a read that runs no rule leaves those facts to the next run of the rules, and a graph opened by names
+# reads its files with no rule run, so no copy was ever found there (card e44671887e4f).
+with description("a check of the whole working copy, on a graph opened by names, by the rules that compare files") as self:
+    with before.all:
+        self.copied = files_breaking(COPIED_IN_TWO_FILES, COPIES, ".")
+        self.totalled = files_breaking(TOTALLED_IN_TWO_FILES, COPIES, ".")
+        self.handed_down = files_breaking(SESSION_HANDED_DOWN, HANDED_DOWN, ".")
+        self.second_registry = files_breaking(SECOND_REGISTRY, SECOND_LIST, ".")
+        self.at_hardening = files_breaking(COPIED_IN_TWO_FILES, COPIES, "billing/invoice.py", every_file=True)
+
+    with it("should find a body copied word for word into another file"):
+        expect(self.copied).to(equal(["shipping/parcel.py"]))
+
+    with it("should find the same work written under other names in another file"):
+        expect(self.totalled).to(equal(["billing/invoice.py"]))
+
+    with it("should find a value handed down unchanged through classes in other files"):
+        expect(self.handed_down).to(equal(["desk/desk.py"]))
+
+    with it("should find a second registry of the classes another file already lists"):
+        expect(self.second_registry).to(equal(["checks"]))
+
+    with it("should find the copy in a file the check did not name, once the read of every file at hardening ended"):
+        expect(self.at_hardening).to(equal(["shipping/parcel.py"]))

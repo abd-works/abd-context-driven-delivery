@@ -197,6 +197,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         for kept in self.kept_operations.values():
             kept.settle(self.in_graph)
 
+    def rules_about_to_run(self) -> None:
+        """Record the compared facts a read that ran no rule left to the rules (``ComparedFacts.waiting_recorded``)."""
+        ComparedFacts(self).waiting_recorded()
+
     @property
     def chosen_tools(self) -> ChosenTools:
         """The tool and the limit the project it reads chose for each code measure, read once for each project and

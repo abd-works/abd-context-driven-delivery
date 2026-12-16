@@ -163,6 +163,12 @@ class PracticeReading:
         such as the nodes touched since a reading last read them, so they are freed now, not at the next refresh. Most
         practices keep nothing."""
 
+    def rules_about_to_run(self) -> None:
+        """The practice's rules are about to run (``PracticeRuleRun.check``): work out first what a read that ran none
+        left for them, such as the facts that compare a node with every other, which only the rules read. A run of the
+        rules that reads no file, as each after a graph opened by names read its files, otherwise found none of them
+        (card e44671887e4f). Most practices leave nothing."""
+
     def linked_edited(self, paths: list[str]) -> None:
         """Take, on this practice's nodes that link them, what a tool of another practice changed of the nodes at paths
         and under them, such as the parts under a node that tool added one to, for a practice whose nodes link a set of
