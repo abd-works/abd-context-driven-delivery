@@ -159,16 +159,21 @@ class PersistentNodeNotFound(LookupError):
     """A tool named a node of a model by a file and a path the knowledge graph holds no such node at; held_at names the
     path of each node of that kind the graph holds written in the file, so the caller can name the node again, as a
     class of a module's model markdown that code declares is held at the path its code gives it. A file that waits holds
-    other names than the graph does, so one that names a node by those is told so."""
+    other names than the graph does, so one that names a node by those is told so. A node the graph holds at path but
+    written in other files, written_in, is named with them: the graph keeps one file of each format a node is written in,
+    so a class carded in two model documents is held in one of them, and a tool that names it by the other is told which
+    files to name it by (card 001bfc807fd2), where the classes of file alone made the class look unread."""
 
-    def __init__(self, file: str, path: str, kind: type, held_at: list[str] | None = None, waits: bool = False) -> None:
+    def __init__(self, file: str, path: str, kind: type, held_at: list[str] | None = None, waits: bool = False, written_in: list[str] | None = None) -> None:
+        elsewhere = f"; the graph holds the {kind.__name__} at {path!r} written in {' and '.join(written_in)}, one file of each format, so name it by one of those" if written_in else ""
         held = f"; the {kind.__name__} nodes written in {file} are at: {', '.join(held_at)}" if held_at else ""
         waiting = f". {file} still waits to be written with an edit, so name a node as that edit left it, not as the file has it" if waits else ""
-        super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it{held}{waiting}")
+        super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it{elsewhere}{held}{waiting}")
         self.file = file
         self.path = path
         self.kind = kind
         self.held_at = list(held_at or [])
+        self.written_in = list(written_in or [])
 
 
 class NodeFileOutsideProject(LookupError):
@@ -441,7 +446,8 @@ class PersistentNode(ModelNode):
     @classmethod
     def _refused_before_waiting(cls, held: Path, file: str, read_path: str, graph: Graph, key: str) -> None:
         """Refuse read_path at once (*PersistentNodeNotFound*) when the graph as it holds it now, taken without its
-        reads, holds no node of this kind there in held but holds others in it, and holds what a read would find
+        reads, holds no node of this kind there in held but holds others in it, or holds the node there written in
+        other files, and holds what a read would find
         (``GraphReads.holds_path_as_read``): a refusal writes nothing, and the reads another call holds kept one waiting
         over a minute (issue 241). The node is looked for first, and the files are compared only when it is not there,
         so an edit that finds its node pays for no comparison. Whatever this look cannot be sure of, the load decides
@@ -454,7 +460,7 @@ class PersistentNode(ModelNode):
         try:
             cls._held_at(held, file, read_path, graph)
         except PersistentNodeNotFound as refused:
-            if refused.held_at and graph.reads.holds_path_as_read(key, held, read_path) and graph.paths.revision == revision:
+            if (refused.held_at or refused.written_in) and graph.reads.holds_path_as_read(key, held, read_path) and graph.paths.revision == revision:
                 raise
 
     @classmethod
@@ -467,10 +473,12 @@ class PersistentNode(ModelNode):
         if not held.is_relative_to(project):
             raise NodeFileOutsideProject(held, project)
         read_from = Path(os.path.relpath(held, project)).as_posix()
-        found = next((node for node in in_graph.nodes_at_path(read_path) if cls.loads_type(node.type) and _written_in(node, read_from)), None)
+        at_path = [node for node in in_graph.nodes_at_path(read_path) if cls.loads_type(node.type)]
+        found = next((node for node in at_path if _written_in(node, read_from)), None)
         if found is None:
             held_at = sorted({node.path for node in in_graph.nodes() if cls.loads_type(node.type) and _written_in(node, read_from)})
-            raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held))
+            written_in = list(dict.fromkeys(place.file for node in at_path for place in node.places.values() if place.file))
+            raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held), written_in=written_in)
         return cls._standing_on_held(found, read_from)
 
     @classmethod

@@ -777,6 +777,28 @@ with description("a class carded in two model documents, edited"):
         expect(self.one_card).to(equal({}))
 
 
+# Card 001bfc807fd2: ooad-class.remove_member named Graph by graph-model.md, its second card in harness/graph, and was
+# refused with the classes of graph-model.md the graph holds, Graph not among them, so the class looked unreadable.
+with description("a class carded in two model documents, named by the card the graph does not hold"):
+    with before.all:
+        project = _ToolsProject(("markdown", "python"), files=_TWO_CARDS)
+        try:
+            project.call("ooad-class.remove_member", file=_SENT, read_path="tools/post/parcel", member="tools/post/parcel/weight")
+            self.refused = ""
+        except PersistentNodeNotFound as refused:
+            self.refused = str(refused)
+        self.texts = {file: project.text(file) for file in _TWO_CARDS}
+
+    with after.all:
+        _projects_closed()
+
+    with it("should refuse, naming the files the graph holds the class written in"):
+        expect(self.refused).to(contain(f"holds the OoadClass at 'tools/post/parcel' written in tools/post/parcel.py and {_POST}"))
+
+    with it("should leave every file as it was"):
+        expect(self.texts).to(equal(_TWO_CARDS))
+
+
 # Card e8ba6f4fecb3: a class renamed left every other card that named it typed by, and extending, a class that was gone.
 _LINES_CODE = "class OrderLine:\n    price: int\n\n\nclass Order:\n    lines: list[OrderLine]\n\n    def add(self, line: OrderLine) -> OrderLine:\n        return line\n"
 _NAMING_CARDS = {
