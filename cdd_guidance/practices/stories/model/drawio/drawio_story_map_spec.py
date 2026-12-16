@@ -251,6 +251,19 @@ with description("a DrawIO Story Map") as self:
         with it("should drop nothing"):
             expect(self.dropped).to(equal([]))
 
+        with context("and rendered again over the drawing it saved"):
+            with before.each:
+                self.again = _render_answer(self.drawn, self.saved)[1]
+
+            with it("should keep the card where the first render set it apart"):
+                expect(_box_of(self.again, _PERSONS_CARD)[:2]).to(equal((85.0, 435.0)))
+
+            with it("should hold the card once"):
+                expect(self.again.count(f'id="{_PERSONS_CARD}"')).to(equal(1))
+
+            with it("should read no new story from it"):
+                expect(outline(self.drawio.parse(self.again), with_scenarios=False)).to(equal(outline(self.drawn, with_scenarios=False)))
+
     # When two stories of the map say the same words, a second card is a second card of the one drawn nearest it.
     with context("that is rendered over a drawing holding a second card of the one of two stories of the same words"):
         with before.each:

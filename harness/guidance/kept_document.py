@@ -15,7 +15,8 @@ before it writes the file, whatever the adapter did:
   as in a draw.io drawing.
 - **A Miro board**, an SVG page a render draws whole every time: each shape a person drew is put back after the render's,
   one with no id named by its kind and words, and each shape an earlier render drew that this one does not is dropped
-  and named. A render's shape is told by its id, which a render works out from the node's place on the map.
+  and named. A render's shape is one the board's record says an earlier render drew (*DrawnShapes*), never one
+  told by its id alone.
 - **The document a drawing or board was drawn from**, which it keeps hidden (``KeepsDocumentInDrawing``,
   ``Whiteboard.DOCUMENT``): kept when the render keeps none, as a render of the model the graph holds keeps none when a
   node edit draws it (card 61dc55ac7e6a); a render that keeps one of its own, from the source, keeps its own. A node
@@ -52,7 +53,6 @@ from __future__ import annotations
 
 import copy
 import json
-import re
 import xml.etree.ElementTree as ET
 from dataclasses import replace
 from pathlib import Path
@@ -61,7 +61,8 @@ from typing import Optional
 from harness.drawio.drawio import KeepsDocumentInDrawing
 from harness.guidance.kept_drawing import KeptDrawing
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
-from harness.guidance.second_cards import TAKEN_OFF, SecondCards, set_apart
+from harness.guidance.drawn_shapes import RECORD_ID, DrawnShapes
+from harness.guidance.second_cards import TAKEN_OFF, SecondCards
 from harness.markdown.format import Format, SourceDocument
 from harness.whiteboard import Arrow, ElementId, Whiteboard
 
@@ -160,11 +161,12 @@ class KeptDocument:
 
     def _miro(self, existing: str, rendered: str) -> Reshaped:
         """rendered, a Miro board, which a render draws whole every time, with each shape a person drew on the board
-        already there put back, a card saying a story's words set apart (*SecondCards*), and each shape an earlier render
-        drew that it does not draw again named as dropped, with its kind, so nothing the file held leaves it unseen."""
+        already there put back, one saying a story's words set apart (*SecondCards*), and each shape an earlier render
+        drew (*DrawnShapes*) that it does not draw again named as dropped, with its kind, so nothing the file held leaves
+        it unseen."""
         held, drawn = _MiroShapes(existing), _MiroShapes(rendered)
         gone = [key for key in held.drawn_by_a_render() if key not in drawn.words]
-        second = SecondCards(held.words, drawn.words, gone, held.boxes, drawn.boxes)
+        second = SecondCards(held.words, drawn.story_words, gone, held.boxes, drawn.boxes)
         dropped = [f"{key} '{held.words[key]}' ({held.roles[key]}), {second.why_taken_off(key)}" for key in gone]
         people = [key for key in held.drawn_by_a_person() if key not in drawn.words]
         if not people:
@@ -221,18 +223,15 @@ class KeptDocument:
 
     def _set_apart_on_board(self, held: dict, drawn: dict, cards: list[str], second: SecondCards) -> dict[str, str]:
         """What the answer adds for each of cards, a person's card saying a story's words that the read took off and the
-        board keeps: set apart below the map, held at its new place, when it covers an element drawn, else where it
-        stands."""
+        board keeps, held where it stands once kept (*SecondCards* ``kept_apart``)."""
         boxes, held_boxes = _board_boxes(drawn), _board_boxes(held)
         said = {}
         for name in cards:
-            box = held_boxes.get(name)
-            if box is None or not second.drawn_as(name):
+            kept = second.kept_apart(name, held_boxes[name], boxes.values()) if name in held_boxes else None
+            if kept is None:
                 continue
-            moved = set_apart(box, boxes.values())
-            if moved is not None:
-                held[name] = {**held[name], "x": moved[0], "y": moved[1]}
-            said[name] = f", {second.why_kept(name, moved or box, moved is not None)}"
+            held[name] = {**held[name], "x": kept.at[0], "y": kept.at[1]}
+            said[name] = f", {kept.said}"
         return said
 
     def _document_kept(self, before: dict, after: dict) -> tuple[dict, str]:
@@ -297,35 +296,39 @@ def _board_kind(name: str, why: str) -> str:
 
 class _MiroShapes:
     """The shapes of a Miro board, an SVG page, each by its id, or, for one with none, by its place on the page: the words
-    each says (``data-content``, else its text), its kind (``data-role``) and where it stands. Each shape a render draws
-    has an id worked out from its node's place on the map (*MiroStory* ``drawn_id``, *MiroEpic* ``own_id``), or is the
-    thin slice's table; any other shape is a person's."""
+    each says (``data-content``, else its text), its kind (``data-role``) and where it stands; and which of them a render
+    drew, as the board's record of them says (*DrawnShapes*), which is not a shape."""
 
     def __init__(self, text: str) -> None:
-        self._shapes = {_miro_key(index, shape): shape for index, shape in enumerate(ET.fromstring(text))}
+        board = ET.fromstring(text)
+        self._drawn = DrawnShapes.from_board(board)
+        self._shapes = {_miro_key(index, shape): shape for index, shape in enumerate(board) if shape.get("id") != RECORD_ID}
         self.words = {key: shape.get("data-content") or "".join(shape.itertext()).strip() for key, shape in self._shapes.items()}
         self.roles = {key: shape.get("data-role") or "" for key, shape in self._shapes.items()}
         self.boxes = {key: box for key, shape in self._shapes.items() if (box := _miro_box(shape)) is not None}
 
+    @property
+    def story_words(self) -> dict[str, str]:
+        """The words of each story's card on the board."""
+        return {key: words for key, words in self.words.items() if self.roles[key].startswith("story")}
+
     def drawn_by_a_render(self) -> list[str]:
-        return [key for key in self._shapes if _MIRO_RENDER_ID.fullmatch(key)]
+        return [key for key in self._shapes if self._drawn.holds(key)]
 
     def drawn_by_a_person(self) -> list[str]:
-        return [key for key in self._shapes if not _MIRO_RENDER_ID.fullmatch(key)]
+        return [key for key in self._shapes if not self._drawn.holds(key)]
 
     def kept_on(self, key: str, second: SecondCards, drawn: "_MiroShapes") -> str:
-        """What the answer says of the shape called key, a person's, kept on the board drawn: its name and words, and for
-        a card saying the words of a story drawn, where it stands, set apart below the map when it covers a card drawn."""
+        """What the answer says of the shape called key, a person's, kept on the board drawn: its name and words, and,
+        when it says a story's words, of whatever kind it is, where it stands (*SecondCards* ``kept_apart``)."""
         shape = self._shapes[key]
-        named = key if shape.get("id") else f"a {_local(shape)} with no id"
-        said = f"{named} '{self.words[key]}'"
-        if not self.roles[key].startswith("story") or not second.drawn_as(key) or key not in self.boxes:
+        said = f"{key if shape.get('id') else f'a {_local(shape)} with no id'} '{self.words[key]}'"
+        kept = second.kept_apart(key, self.boxes[key], drawn.boxes.values()) if key in self.boxes else None
+        if kept is None:
             return said
-        moved = set_apart(self.boxes[key], drawn.boxes.values())
-        if moved is not None:
-            shape.set("x", f"{moved[0]:g}")
-            shape.set("y", f"{moved[1]:g}")
-        return f"{said}, {second.why_kept(key, moved or self.boxes[key], moved is not None)}"
+        shape.set("x", f"{kept.at[0]:g}")
+        shape.set("y", f"{kept.at[1]:g}")
+        return f"{said}, {kept.said}"
 
     def written(self, key: str) -> str:
         """The shape called key as a line of the board, in the page's own namespace."""
@@ -334,11 +337,6 @@ class _MiroShapes:
             each.tag = _local(each)
         shape.tail = None
         return ET.tostring(shape, encoding="unicode")
-
-
-# The id a render gives a shape: an epic's bar, a sub-epic's under it, a story's card under its bar, and a card's actor,
-# each by its place and its name's slug; or the thin slice's table.
-_MIRO_RENDER_ID = re.compile(r"thin-slice-table|(?=.)(epic-\d+-[^/]+(/sub-\d+-[^/]+-d\d+)*)?(/story-\d+-[^/]+)?(/actor)?")
 
 
 def _miro_key(index: int, shape: ET.Element) -> str:

@@ -23,6 +23,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     LaidOutStory,
 )
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap, StoryType
+from harness.guidance.drawn_shapes import DrawnShapes
 from harness.guidance.practice_formats import Written
 
 # Font sizes, corner radii, and stroke widths a Miro board draws each kind of card with.
@@ -40,6 +41,8 @@ _DARKEST = 40
 _TABLE_HEADER_HEIGHT = 60
 _TABLE_ROW_HEIGHT = 40
 _TABLE_COLUMN_PAD = 20
+# The id of the thin slice's table, the one shape a thin-slice board draws.
+_THIN_SLICE_TABLE = "thin-slice-table"
 
 
 @dataclass
@@ -253,14 +256,15 @@ class MiroStoryMap(DiagramStoryMap):
         table_width = MiroIncrement.label_width + (len(headers) - 1) * (MiroStory.pitch + _TABLE_COLUMN_PAD)
         table_height = _TABLE_HEADER_HEIGHT + len(self.increments) * _TABLE_ROW_HEIGHT
         table = (
-            f'<foreignObject id="thin-slice-table" x="0" y="0" '
+            f'<foreignObject id="{_THIN_SLICE_TABLE}" x="0" y="0" '
             f'width="{table_width}" height="{table_height}" '
             f'data-type="table" data-title="Thin Slicing">'
             f"<table><thead><tr>{header_cells}</tr></thead>"
             f"<tbody>\n        {rows}\n      </tbody></table>"
             f"</foreignObject>"
         )
-        return "<?xml version='1.0' encoding='utf-8'?>\n" '<svg xmlns="http://www.w3.org/2000/svg">\n' f"  {table}\n" "</svg>"
+        record = DrawnShapes([_THIN_SLICE_TABLE]).line
+        return "<?xml version='1.0' encoding='utf-8'?>\n" '<svg xmlns="http://www.w3.org/2000/svg">\n' f"  {table}\n  {record}\n" "</svg>"
 
     def load_thin_slice(self, text: str) -> "MiroStoryMap":
         """Read a thin-slice table into this map's increments, each delivering the map's own stories its row names,
@@ -283,19 +287,17 @@ class MiroStoryMap(DiagramStoryMap):
         return [] if body is None else [row for row in body if self._local_name(row) == "tr"]
 
     def save(self) -> str:
-        """Write this story map's nodes as a Miro canvas-composer SVG."""
-        lines = self._build_rect_lines()
-        body = "\n".join(lines)
+        """Write this story map's nodes as a Miro canvas-composer SVG, with the record of the shapes it drew
+        (*DrawnShapes*), which tells them from a person's when it is drawn again over the board."""
+        shapes = [shape for epic in self.epics for shape in epic.shapes()]
+        lines = [shape.svg_line() for shape in shapes]
+        lines.append(f"  {DrawnShapes([shape.id for shape in shapes]).line}")
         return (
             "<?xml version='1.0' encoding='utf-8'?>\n"
             '<svg xmlns="http://www.w3.org/2000/svg">\n'
-            + body
+            + "\n".join(lines)
             + "\n</svg>"
         )
-
-    def _build_rect_lines(self) -> List[str]:
-        """One SVG rect line per epic, sub-epic, story, and actor. Each node places itself."""
-        return [shape.svg_line() for epic in self.epics for shape in epic.shapes()]
 
     def parse(self, text: str, file: str = "") -> "MiroStoryMap":
         """Read a canvas-composer SVG into a Miro story map, by where its cards sit, as every drawn format reads its

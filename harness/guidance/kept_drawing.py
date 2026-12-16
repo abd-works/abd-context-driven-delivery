@@ -34,7 +34,7 @@ from functools import cached_property
 from typing import Dict, List, Optional, Tuple
 
 from harness.guidance.practice_formats import Reshaped
-from harness.guidance.second_cards import TAKEN_OFF, SecondCards, set_apart
+from harness.guidance.second_cards import TAKEN_OFF, SecondCards
 
 # The two cells every draw.io page holds, which no one draws.
 _PAGE_CELLS = frozenset({"0", "1"})
@@ -353,14 +353,14 @@ class _PageKept:
 
     def _set_apart(self, name: str, drawn_boxes: List[Tuple[float, float, float, float]], second: SecondCards) -> str:
         """What the answer adds for the cell called name, a person's card saying a story's words that the read took off
-        and the page keeps: set apart below the map when it covers a cell the render drew, else where it stands."""
-        if not second.drawn_as(name) or self._drawn.geometry(name) is None:
+        and the page keeps, standing where it is kept (*SecondCards* ``kept_apart``)."""
+        if self._drawn.geometry(name) is None:
             return ""
-        box = (*self._drawn.corner(name), *self._drawn.size(name))
-        moved = set_apart(box, drawn_boxes)
-        if moved is not None:
-            self._drawn.place(name, moved[:2], moved[2:])
-        return f", {second.why_kept(name, moved or box, moved is not None)}"
+        kept = second.kept_apart(name, (*self._drawn.corner(name), *self._drawn.size(name)), drawn_boxes)
+        if kept is None:
+            return ""
+        self._drawn.place(name, kept.at[:2], kept.at[2:])
+        return f", {kept.said}"
 
     def _boxes_of(self, page: _Page, names: List[str]) -> List[Tuple[float, float, float, float]]:
         return [(*page.corner(name), *page.size(name)) for name in names if page.geometry(name) is not None]

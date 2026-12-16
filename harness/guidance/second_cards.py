@@ -12,6 +12,7 @@ story's own card again, never from it."""
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
+from dataclasses import dataclass
 from typing import Optional
 
 TAKEN_OFF = "taken off by the render"
@@ -55,20 +56,29 @@ class SecondCards:
         source = f"read from {nearest} and drawn as {drawn_as}" if nearest else f"drawn as {drawn_as}"
         return f"a second card of the story {source}, {TAKEN_OFF}"
 
-    def why_kept(self, name: str, at: Box, set_apart: bool) -> str:
-        """What the answer says of the card called name, a person's second card of a story the render draws, kept at at:
-        set apart below the map, or kept where it stands."""
-        where = f"set apart below the map at x={at[0]:g}, y={at[1]:g}" if set_apart else f"kept where it stands at x={at[0]:g}, y={at[1]:g}"
-        return f"a person's card with the words of the story drawn as {self.drawn_as(name)}, {where}"
+    def kept_apart(self, name: str, at: Box, drawn: Iterable[Box]) -> Optional[CardKept]:
+        """Where the card called name, a person's that stands at at and stays on the drawing, stands once the render's
+        cards, drawn at drawn, are there, and what the answer adds for it: when it says the words of a story the render
+        draws, set apart below the lowest of them, at its own left so it stays under its story's bar, if it covers any,
+        else kept where it stands; none for a card that says no story's words, which stays where the person put it."""
+        drawn_as = self.drawn_as(name)
+        if not drawn_as:
+            return None
+        boxes = list(drawn)
+        if not any(_overlap(at, box) for box in boxes):
+            return CardKept(at, False, f"a person's card with the words of the story drawn as {drawn_as}, kept where it stands at x={at[0]:g}, y={at[1]:g}")
+        below = (at[0], max(box[1] + box[3] for box in boxes) + _GAP, at[2], at[3])
+        return CardKept(below, True, f"a person's card with the words of the story drawn as {drawn_as}, set apart below the map at x={below[0]:g}, y={below[1]:g}")
 
 
-def set_apart(card: Box, drawn: Iterable[Box]) -> Optional[Box]:
-    """Where a person's card that stands at card goes so it covers no card a render drew: below the lowest of them, at
-    its own left, so it stays under its story's bar; none when it covers none of them, and stays where the person put it."""
-    boxes = list(drawn)
-    if not any(_overlap(card, box) for box in boxes):
-        return None
-    return (card[0], max(box[1] + box[3] for box in boxes) + _GAP, card[2], card[3])
+@dataclass(frozen=True)
+class CardKept:
+    """A person's second card of a story kept on a drawing: where it stands, whether it moved there to cover no card the
+    render drew, and what the answer says of it."""
+
+    at: Box
+    moved: bool
+    said: str
 
 
 def _overlap(one: Box, other: Box) -> bool:

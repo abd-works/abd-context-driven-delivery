@@ -184,6 +184,22 @@ with description("a story map drawn on a Claude whiteboard") as self:
         with it("should drop nothing"):
             expect(self.saved.dropped).to(equal([]))
 
+        with context("and rendered again over the board it saved"):
+            with before.each:
+                with RewrittenLines.gathering() as taken_off:
+                    drawn = WhiteboardStoryMap().render(WhiteboardStoryMap().copy_of(round_trip_story_map()), Written(previous=self.saved.text))
+                self.again = KeptDocument(Format("claude_artifact"), rewritten=tuple(taken_off)).onto(self.saved.text, drawn).text
+
+            with it("should keep the card where the first render set it apart"):
+                card = Whiteboard.from_text(self.again).element("story.user.mine")
+                expect((card.box.x, card.box.y)).to(equal((self.own.box.x, 472)))
+
+            with it("should hold the card once"):
+                expect(Whiteboard.from_text(self.again).order.count("story.user.mine")).to(equal(1))
+
+            with it("should read no new story from it"):
+                expect(outline(WhiteboardStoryMap().parse(self.again), with_scenarios=False)).to(equal(outline(self.story_map, with_scenarios=False)))
+
     # When two stories of the map say the same words, a second card is a second card of the one drawn nearest it.
     with context("that is rendered over a board holding a second card of the one of two stories of the same words"):
         with before.each:
