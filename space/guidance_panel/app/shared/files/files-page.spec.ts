@@ -855,6 +855,24 @@ describe('Send Files App Failures To Chat', () => {
     })
   })
 
+  describe('with files that do not list and no chat chosen for messages', () => {
+    // FixSending.tell_failure refuses while no chat is chosen (NoChatChosenError).
+    class NoChatServer extends FakeFilesServer {
+      override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+        if (path.endsWith('/fix-sending/tell-failure')) throw new Error('Pick the chat to send to in the chat list first.')
+        if (path.endsWith('/fidelity-files')) throw new Error('cdd did not answer')
+        return super.post<Result>(path, body)
+      }
+    }
+
+    it('should show on the page that no chat was told', async () => {
+      const page = pageOf(new NoChatServer(), 'release-2', '')
+      await started(page)
+      await settled()
+      expect(page.state.toasts).toContain('The chat was not told: Pick the chat to send to in the chat list first.')
+    })
+  })
+
   describe('with an open file that does not read', () => {
     class UnreadableFileServer extends FakeFilesServer {
       override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
