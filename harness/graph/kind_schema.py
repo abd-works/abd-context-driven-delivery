@@ -27,7 +27,9 @@ class KindSchema:
     def written(self) -> dict[str, str]:
         """How the files of the types the kind edits write each relationship as links, as the ``written:`` blocks of
         those types and of each type their ``is:`` chains reach in the schema say (``SchemaType.written``), the nearer
-        type's first: the relationships its link tools edit."""
+        type's first: the relationships its link tools edit. A relationship the kind marks as one no tool of its edits
+        (``facts_not_edited``) is left out, as a background is a Given in the schema but links no class itself: its
+        givens do."""
         types, found = self._schema.types, {}
         for key in edited_types(self._kind):
             seen: set[str] = set()
@@ -36,7 +38,8 @@ class KindSchema:
                 for relation, written in types[key].written.items():
                     found.setdefault(relation, written)
                 key = types[key].supertype
-        return found
+        left = {mark for base in self._kind.__mro__ for mark in vars(base).get("facts_not_edited", {})}
+        return {relation: written for relation, written in found.items() if relation not in left}
 
 
 @cache

@@ -282,8 +282,9 @@ class WrittenLinks:
         return any(types & practice.reading.in_graph.rule_run.schema.types for practice in node.persisted_on.practices.opened.values())
 
 
-# A ``written:`` entry that names a writer with the field it writes: ``DomainTermLinks(domain_terms)``.
-_WRITER_NAMED = re.compile(r"^([A-Z]\w*)\((\w+)\)$")
+# A ``written:`` entry that names a writer with the field it writes, ``DomainTermLinks(domain_terms)``, or with none, for
+# links no field holds by the paths they lead to, which the graph joins as a read of the file did: ``ModelLinks()``.
+_WRITER_NAMED = re.compile(r"^([A-Z]\w*)\((\w*)\)$")
 
 
 class WriterNotDeclared(LookupError):
