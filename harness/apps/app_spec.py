@@ -149,7 +149,7 @@ with description("an app") as self:
 
             with it("should send its label, status, port, url and server as its data"):
                 server = {"folder": self.folder.as_posix(), "command": ["node", "serve.js"]}
-                expect(data_of(self.app)).to(equal({"label": "Throwaway", "status": "running", "port": self.port, "url": f"http://127.0.0.1:{self.port}/story-map", "server": server}))
+                expect(data_of(self.app)).to(equal({"label": "Throwaway", "status": "running", "port": self.port, "url": f"http://127.0.0.1:{self.port}/story-map", "server": server, "left_running": None}))
 
 
 class RecordingNpm(Npm):
@@ -564,6 +564,18 @@ with description("an app's server"):
             with it("should give the log the command line it left"):
                 self.server.start()
                 expect(self.logged.lines).to(contain_exactly(contain("node serve.js --port 8778")))
+
+            # After an install the person would go on using the old code with no sign (review of card ce26463bfdc3).
+            with it("should tell whoever opened the app the port and process it left, and to stop it to start the current code"):
+                self.server.start()
+                answer = data_of(App("Throwaway", AppPackage(Path("app")), AppPage(self.server)))
+                expect(answer["left_running"]).to(contain("8778", "7777", "may serve code from before", "stop process 7777"))
+
+            with it("should tell nothing once that server is gone and its own is started"):
+                self.server.start()
+                self.ports.close(8778)
+                self.server.start()
+                expect(self.server.left_running).to(be_none)
 
         # A folder reached through a link, or by a short name such as JEFFA~1, names the same folder as its real path.
         with context("and that its own script answers on its port from its folder reached through a link"):

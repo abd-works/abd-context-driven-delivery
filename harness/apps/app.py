@@ -265,6 +265,9 @@ class AppServer:
         self._probed_at = 0.0
         self._lane = lane or ServerLane.from_home()
         self._checkout_script = script
+        # What the last start left on its port without knowing whose it is, said to whoever opens the app; none when it
+        # left nothing so.
+        self._left_running: str | None = None
 
     @property
     def _script(self) -> NodeScript:
@@ -341,6 +344,7 @@ class AppServer:
             return self._started()
 
     def _started(self) -> int:
+        self._left_running = None
         running = self._probed()
         if running is not None and not self._is_to_replace(running):
             return running
@@ -372,6 +376,9 @@ class AppServer:
         if own is None:
             _LOG.warning("left running on port %s, process %s, as the folder it works in cannot be read, so whether it is the "
                          "server of %s is not known: %s", port, listening.pid, self.folder, listening.command_line)
+            self._left_running = (f"port {port} is held by process {listening.pid}, which was left running because the folder "
+                                  f"it works in cannot be read, so it may serve code from before the last install: stop "
+                                  f"process {listening.pid} and open the app again to start the current code")
             return False
         _LOG.warning("left running on port %s, process %s, as it is not the server of %s: %s", port, listening.pid, self.folder,
                      listening.command_line or "its command line cannot be read")
@@ -459,6 +466,13 @@ class AppServer:
             if time.monotonic() > deadline:
                 raise AppServerNotRestarted(self, reason)
             time.sleep(RESTART_CHECK_SECONDS)
+
+    @property
+    def left_running(self) -> str | None:
+        """What the last start left answering on its port without knowing whether it is this app's server, since the
+        folder its process works in cannot be read: its port and process, that it may serve code from before the last
+        install, and to stop it so the current code starts; none when the last start left nothing so."""
+        return self._left_running
 
 
 class AppServerNotRestarted(Exception):
@@ -918,3 +932,11 @@ class App:
         except PackageNotInstalled as failed:
             raise AppNotStarted(self, failed.reason) from failed
         return self
+
+    @property
+    @data_field
+    def left_running(self) -> str | None:
+        """What app.open left answering on the app's port without knowing whether it is the app's server, said to the
+        chat that opened it, since the person would otherwise go on using code from before the last install with no
+        sign (*AppServer.left_running*); none when it left nothing so."""
+        return self._server.left_running

@@ -18,6 +18,7 @@ One CDD web app a person opens beside the chat (Kanban, Graph, Story UI), and th
 + port: int | None
 + url: str
 + server: AppServer
++ left_running: str | None
 ----
 + register(): App
 + registered(): list[App]
@@ -38,6 +39,7 @@ The server an app answers from, which whoever opens the app starts as an orphan 
 + folder: str
 + command: list[str]
 + port: int | None
++ left_running: str | None
 ----
 + start(): int
 + stop(): bool
