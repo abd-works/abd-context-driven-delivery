@@ -98,7 +98,7 @@ class PerformanceOverlay(GraphOverlay):
         targets = self.targets_in(graph)
         for node, target in targets:
             missed = self._record(node, target, measurements)
-            node.set_fact(PROFILE_FACT, self._operations_behind(node, graph) if missed else [])
+            node.set_fact(PROFILE_FACT, self.operations_behind(node, graph) if missed else [])
         self.put_measured(graph, measurements, [target for _, target in targets])
 
     def _measured_by_path(self, measurements: Measurements, targets: list[Target]) -> dict[str, list[dict]]:
@@ -181,11 +181,16 @@ class PerformanceOverlay(GraphOverlay):
             return f"its limit went from {fact.target_limit:g} {unit} to {target.limit:g} {unit} with no person's word recorded"
         return ""
 
-    def _operations_behind(self, step: Node, graph: Graph) -> list[str]:
-        """The paths of the operations the steps of step's scenario invoke; for an operation, none but itself."""
-        scenario = step.parent
-        if step.type == "Operation" or scenario is None:
-            return [step.path] if step.type == "Operation" else []
-        steps = [scenario, *scenario.children]
+    def operations_behind(self, step: Node, graph: Graph) -> list[str]:
+        """The paths of the operations the steps of step's scenario invoke; for an operation, none but itself. The
+        scenario and its steps are read from the direct edges of their practice, never from the explorer tree, whose
+        ``parent`` places the practice's whole tree first: on this repository that placed every Stories node, 8.5 s of
+        the first check after a start (card 94ec19ac1b39)."""
+        if step.type == "Operation":
+            return [step.path]
+        scenario = graph.edges.direct_parent(step)
+        if scenario is None:
+            return []
+        steps = [scenario, *graph.edges.direct_children(scenario)]
         invoked = [edge.child.path for each in steps for edge in graph.edges.from_parent("invokes", each)]
         return list(dict.fromkeys(invoked))
