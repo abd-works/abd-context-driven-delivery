@@ -82,12 +82,20 @@ class RenderOverHandEdit(ValueError):
     e2a3eca59432). One that carries no mark of a tool's draw at all may be a tool's draw from before tools marked their
     draws, which nothing can tell from a person's save in draw.io, so the refusal says both. One with no stamp, whose
     checkout git did not answer for in time, is not known to be a tool's draw, so the refusal says that (card
-    6c0ce42c10d4)."""
+    6c0ce42c10d4), and since git is asked again a minute later (``GIT_UNANSWERED_FOR_NS``), how to go on meanwhile
+    (card 385fd5a42b01)."""
 
     def __init__(self, file: Path, carries_a_mark: bool, git_unanswered: bool = False) -> None:
+        self.file = file
+        self.carries_a_mark = carries_a_mark
         if git_unanswered:
-            why = f"{file} has no stamp and git did not answer in time what the checkout holds, so nothing tells whether a person changed it"
-        elif carries_a_mark:
+            super().__init__(
+                f"{file} has no stamp and git did not answer in time what the checkout holds, so nothing tells whether you "
+                "changed it, and the render did not draw over it. Render again in a minute, when git is asked again, or "
+                "render with replace=true to draw the model over it"
+            )
+            return
+        if carries_a_mark:
             why = f"{file} was changed by hand since a tool last drew it"
         else:
             why = f"{file} carries no mark of a tool's draw: it was drawn before tools marked their draws, or a person saved it in draw.io"
@@ -96,8 +104,6 @@ class RenderOverHandEdit(ValueError):
             "then render again with replace=true, which draws the model over it and marks it as a tool's draw: a box or an "
             "arrow moved or added by hand stays; words, colours and boxes taken off are drawn as the model has them"
         )
-        self.file = file
-        self.carries_a_mark = carries_a_mark
 
 
 @agent_toolset

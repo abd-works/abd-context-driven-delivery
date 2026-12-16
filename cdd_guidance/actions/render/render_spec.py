@@ -861,11 +861,11 @@ class _DrawingsCommitted:
     not answering in time."""
 
     def __init__(self, drawings: list[Path], answers: bool = True) -> None:
-        self._drawings, self._answers = drawings, answers
+        self._drawings, self.answers = drawings, answers
         self.is_there = True
 
     def all(self) -> list[Path]:
-        if not self._answers:
+        if not self.answers:
             raise RepoConnectError("Cannot connect git: git status exceeded 10 seconds.")
         return [each.resolve() for each in self._drawings]
 
@@ -1105,6 +1105,86 @@ with description("Render asked for a path, in a session") as self:
 
         with it("should leave the person's edit as it was"):
             expect(self.drawing.read_text(encoding="utf-8")).to(equal(self.edited))
+
+        # Card 385fd5a42b01: the refusal says what to do while git is slow, not only how to draw over it.
+        with it("should say to render again in a minute"):
+            expect(str(self.refused)).to(contain("Render again in a minute"))
+
+    with context("that is under the session's root, whose drawing has no stamp, a tool's draw behind its model, and whose checkout git does not answer in time"):
+        with before.all:
+            self.drawn = _SessionProject()
+            self.drawn.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            self.own = _SessionProject()
+            (self.own.folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP.replace("Browse Product Catalog", "Browse The Catalog"), encoding="utf-8")
+            self.drawing = self.own.folder / "story-map.drawio"
+            self.drawing.write_text((self.drawn.folder / "story-map.drawio").read_text(encoding="utf-8"), encoding="utf-8")
+            self.own.action.session.graph.render_stamps.opened_on(_DrawingsCommitted([self.drawing], answers=False))
+            self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+
+        with after.all:
+            self.drawn.close()
+            self.own.close()
+
+        with it("should draw the model over it"):
+            expect(self.drawing.read_text(encoding="utf-8")).to(contain("Browse The Catalog"))
+
+    with context("that is under the session's root, whose drawing has no stamp and no mark, drawn as the model draws it, and whose checkout git does not answer in time"):
+        with before.all:
+            self.drawn = _SessionProject()
+            self.drawn.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            self.own = _SessionProject()
+            self.drawing = self.own.folder / "story-map.drawio"
+            self.drawing.write_text(DrawnMark((self.drawn.folder / "story-map.drawio").read_text(encoding="utf-8")).unmarked, encoding="utf-8")
+            self.own.action.session.graph.render_stamps.opened_on(_DrawingsCommitted([self.drawing], answers=False))
+            self.refused = _refusal_of(lambda: self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown"))
+
+        with after.all:
+            self.drawn.close()
+            self.own.close()
+
+        with it("should draw over it"):
+            expect(self.refused).to(equal(None))
+
+    with context("that is under the session's root, whose drawing has no stamp, a person changed, and whose checkout git does not answer in time, rendered with replace"):
+        with before.all:
+            self.drawn = _SessionProject()
+            self.drawn.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            edited = DrawnMark((self.drawn.folder / "story-map.drawio").read_text(encoding="utf-8")).unmarked.replace("Browse Product Catalog", "Browse The Catalog")
+            self.own = _SessionProject()
+            self.drawing = self.own.folder / "story-map.drawio"
+            self.drawing.write_text(edited, encoding="utf-8")
+            self.own.action.session.graph.render_stamps.opened_on(_DrawingsCommitted([self.drawing], answers=False))
+            self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown", replace=True)
+
+        with after.all:
+            self.drawn.close()
+            self.own.close()
+
+        with it("should draw the model over it"):
+            expect(self.drawing.read_text(encoding="utf-8")).not_to(contain("Browse The Catalog"))
+
+    with context("that is under the session's root, whose drawing has no stamp, a person changed, refused while git did not answer, then rendered after the minute with git answering"):
+        with before.all:
+            self.drawn = _SessionProject()
+            self.drawn.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            edited = DrawnMark((self.drawn.folder / "story-map.drawio").read_text(encoding="utf-8")).unmarked.replace("Browse Product Catalog", "Browse The Catalog")
+            self.own = _SessionProject()
+            self.drawing = self.own.folder / "story-map.drawio"
+            self.drawing.write_text(edited, encoding="utf-8")
+            in_git = _DrawingsCommitted([self.drawing], answers=False)
+            self.own.action.session.graph.render_stamps.opened_on(in_git)
+            render = lambda: self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")  # noqa: E731
+            _refusal_of(render)
+            in_git.answers = True
+            with patch("harness.graph.render_stamps.GIT_UNANSWERED_FOR_NS", 0):
+                self.refused = _refusal_of(render)
+
+        with after.all:
+            self.drawn.close()
+            self.own.close()
+
+        with it("should refuse it as a hand edit"):
+            expect(str(self.refused)).to(contain("carries no mark of a tool's draw"))
 
     # Card e2a3eca59432: a board is marked as a drawing is, and keeping its address in the file keeps it the tool's.
     with context("that is under the session's root, rendered to a whiteboard and published to its board"):

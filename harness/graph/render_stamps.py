@@ -608,7 +608,8 @@ class RenderStamps:
     def changed_by_hand(self, file: Path) -> bool:
         """Whether the file no longer holds what the graph last wrote in it, or what it held as the checkout was opened,
         and holds no tool's draw of it brought since (``_drawn_by_a_tool``); a file with no stamp has not been written by the
-        graph, so it holds no hand edit, but one whose checkout git could not be asked of may (``opened_on``)."""
+        graph, so it holds no hand edit, but one whose checkout git could not be asked of may (``opened_on``), and counts
+        as changed for the minute git is not asked again after it did not answer in time (``GIT_UNANSWERED_FOR_NS``)."""
         resolved = whole_path(file)
         with self._guard:
             self._read_kept()
@@ -648,7 +649,9 @@ class RenderStamps:
         (``RenderStamp.of_no_known_text``). So whatever is drawn over is in git. A drawing behind its model cannot be told
         from one a person changed: of this repository's 42 class diagrams 41 differed from what their models draw (card
         335eeb2ad3ed). A checkout not made yet, as a new ticket's worktree is when its session opens, or that git could
-        not be asked of, is stamped once a drawing with no stamp is asked for (``changed_by_hand``)."""
+        not be asked of, is stamped once a drawing with no stamp is asked for (``changed_by_hand``); git that did not
+        answer in time is remembered for a minute (``GIT_UNANSWERED_FOR_NS``) and asked again only after it, so no ask
+        waits out git's whole timeout again meanwhile."""
         with self._guard:
             self._in_git = in_git
             self._git_unanswered_at = None
