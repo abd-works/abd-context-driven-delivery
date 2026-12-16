@@ -9,6 +9,7 @@ import socket
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Callable
 from unittest.mock import patch
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -18,10 +19,11 @@ if str(_REPO) not in sys.path:
 import mcp.types as types
 from mcp.server.lowlevel.server import request_ctx
 from mcp.shared.context import RequestContext
-from expects import contain, equal, expect, raise_error
+from expects import be_above, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
+from harness.git.checkout import Checkout
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.front_door import CALLER_PORT_HEADER
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, VIEW_HEADER
@@ -71,6 +73,24 @@ class _FailuresLogged(logging.Handler):
 
     def stop(self) -> None:
         logging.getLogger("harness.mcp.mcp_server").removeHandler(self)
+
+
+def _reads_of_lanes_and_git(calls: Callable[[], object]) -> dict[str, int]:
+    """How often calls read git for the commit a checkout has out, and read a lane's runtime record, held or not."""
+    reads = {"git": 0, "runtime records": 0}
+    commit, runtime = Checkout.commit, CddHome._runtime
+
+    def git_read(checkout: Checkout) -> str:
+        reads["git"] += 1
+        return commit.fget(checkout)
+
+    def record_read(home: CddHome) -> dict[str, str]:
+        reads["runtime records"] += 1
+        return runtime(home)
+
+    with patch.object(Checkout, "commit", property(git_read)), patch.object(CddHome, "_runtime", record_read):
+        calls()
+    return reads
 
 
 def _pin(home: CddHome, branch: str, commit: str) -> None:
@@ -308,16 +328,18 @@ with description("a cdd server answering a chat's tool calls") as self:
                     expect(self.logged.lines).to(equal(2))
 
         # Every failing call read git and both lanes' records again to build the same long answer.
+        # Every failing call read git and both lanes' runtime records again to build the same long answer.
         with context("met again while neither lane's code changed"):
             with before.each:
-                self.reads = []
-                served_code = CddHome.served_code
-                with patch.object(CddHome, "served_code", property(lambda home: self.reads.append(home.folder) or served_code.fget(home))):
-                    for _ in range(3):
-                        _call(self.lane_chat, "call-outcomes.audit", self.project)
+                self.lanes.stable.home.runtime_record.write_text(json.dumps({"source": str(_REPO), "mode": "checkout"}), encoding="utf-8")
+                self.first_reads = _reads_of_lanes_and_git(lambda: _call(self.lane_chat, "call-outcomes.audit", self.project))
+                self.later_reads = _reads_of_lanes_and_git(lambda: [_call(self.lane_chat, "call-outcomes.audit", self.project) for _ in range(2)])
 
-            with it("should read the code each lane runs only for the first answer"):
-                expect(len(self.reads)).to(equal(2))
+            with it("should read git for the first answer, from the lane serving a checkout as it stands"):
+                expect(self.first_reads["git"]).to(be_above(0))
+
+            with it("should read neither git nor either lane's runtime record for a call met again"):
+                expect(self.later_reads).to(equal({"git": 0, "runtime records": 0}))
 
         with context("with an app no module of its code registers"):
             with it("should answer the commit each lane runs"):
