@@ -630,8 +630,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """Keep the class model each model document describes, then read each source file with its language's class
         model, adding the folders, classes, properties, operations, and parameters it parsed as nodes, and each class a
         document describes. A read that names its files, as the refresh a validate asks for does, keeps the code
-        measures of those files as facts too; a read of the whole working copy keeps none, because a measuring tool run
-        over every file would slow every load of the graph."""
+        measures of those files as facts too; a load that names the whole working copy (``LoadScope.over_whole``), as a
+        spec's fixture loads its project, keeps none, because a measuring tool run over every file would slow every load
+        of the graph. A refresh keeps them whatever it names, so a validate of the project's top folder measures it."""
         self.code_index.forget()
         # A file the refresh names gone, or the old path of one renamed, is no longer kept.
         self.code_index.kept_files.forget_gone(self.scope.named or [])
@@ -649,7 +650,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         StatementLinks(self).link()
         FieldLinks(self).link()
         ComparedFacts(self).record()
-        self.keep_code_measures(list(self.scope.edited_files or []), self.graph.build.checking)
+        if self.graph.build.refreshing or not self.scope.over_whole:
+            self.keep_code_measures(list(self.scope.edited_files or []), self.graph.build.checking)
         self._exempt_test_code()
 
     def _exempt_test_code(self) -> None:
