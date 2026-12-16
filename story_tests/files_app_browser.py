@@ -508,6 +508,27 @@ def tab_opened_by(page: Page, entry) -> str:
     return address
 
 
+def rules_shown(page: Page, collection: str) -> None:
+    """The panel's rules switch of collection (such as "STORY MAP") pressed on, so every pane shows those rules and the
+    graph view draws their violations under the nodes that break them; a switch already on stays on."""
+    switch = page.locator(".rules-toggle", has_text=collection)
+    if switch.get_attribute("aria-pressed") != "true":
+        switch.click()
+    page.locator(f'.rules-toggle[aria-pressed="true"]:has-text("{collection}")').wait_for(timeout=SHOWN_MILLISECONDS)
+
+
+def validated(page: Page, path: str) -> None:
+    """The file at path, listed under All session files, validated from its file menu as the person does, so the graph
+    shows what the rules found broken there; the rules of a graph opened by names are unchecked until a check runs."""
+    all_session_files(page)
+    page.get_by_role("button", name="List", exact=True).click()
+    entry = page.locator(f'button.file-entry[title^="{path}"]').first
+    entry.wait_for(timeout=SHOWN_MILLISECONDS)
+    entry.click(button="right")
+    menu_choice(page, "Validate").click()
+    page.locator(".toast", has_text=f"Validated {path}").wait_for(timeout=GRAPH_READ_MILLISECONDS)
+
+
 def graph_view(page: Page) -> None:
     """Every file under the session's root listed, shown as the session's graph, read for real."""
     all_session_files(page)
