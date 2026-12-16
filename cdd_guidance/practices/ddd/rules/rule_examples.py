@@ -55,9 +55,9 @@ def violations_for_ddd_rule(
     return [hit for node in nodes for hit in run.node_hits(node)]
 
 
-# The rules whose examples read more than one aggregate, so each reads the code files beside its asset; every other
-# rule's example reads its asset alone, so a file left beside it never changes what that rule is judged on.
-_READS_FILES_BESIDE = frozenset({"members-composed-by-root"})
+# The rules whose examples read more than one aggregate or file, such as a value object whose base another file declares,
+# so each reads the code files beside its asset; every other rule's example reads its asset alone, so a file left beside it never changes what that rule is judged on.
+_READS_FILES_BESIDE = frozenset({"members-composed-by-root", "no-orphaned-objects"})
 
 
 def files_beside(slug: str, asset: Path) -> dict[str, str]:

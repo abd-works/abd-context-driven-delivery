@@ -1,10 +1,7 @@
-# <<Entity>>
-class Cart:
-    def add(self):
-        return Order()
+from plans.plan_feature import PlanFeature
 
 
-# <<Entity>>
-class Order:
-    def hold(self):
-        return Cart()
+# <<Value Object>>
+class CountriesFeature(PlanFeature):
+    def countries(self):
+        return []

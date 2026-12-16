@@ -462,10 +462,16 @@ export class DeviceWalletMerchantCredentialRepository {
     with context("no-orphaned-objects"):
         # The pair's two fixtures are read once; the example checks what the rule reported on them.
         with before.all:
-            self.pair = DddExamplePair("no-orphaned-objects", "LonelyType", clean_class="Cart")
+            self.pair = DddExamplePair("no-orphaned-objects", "LonelyType", clean_class="CountriesFeature")
+            self.base_hits = DddExamplePair("no-orphaned-objects", "LonelyType", clean_class="PlanFeature").clean_hits
 
-        with it("should flag LonelyType and accept related Cart"):
+        # Card 293cde878978: pml-web's CountriesFeature, a kind of PlanFeature and related to nothing else, was reported
+        # orphaned, though shared-identity-is-generalisation asks for exactly that base.
+        with it("should flag LonelyType and accept CountriesFeature, which extends PlanFeature in another file"):
             self.pair.check()
+
+        with it("should accept PlanFeature, the base another class extends"):
+            expect(self.base_hits).to(equal([]))
 
     with context("domain-operations-call-no-repository"):
         # The pair's two fixtures are read once; the example checks what the rule reported on them.
