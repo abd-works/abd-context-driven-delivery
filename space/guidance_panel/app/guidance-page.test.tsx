@@ -1080,8 +1080,14 @@ describe("each pane's header", () => {
     const PAGE_RULES = [...readFileSync(join(APP_FOLDER, 'guidance-page.css'), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)];
     const declared = (selector: string): string => PAGE_RULES.filter(([, selectors]) => selectors!.split(',').map((each) => each.trim()).includes(selector)).map(([, , body]) => body).join(';');
 
-    it('should let the actions shrink below their width', () => {
-      expect(declared('.pane-actions')).toMatch(/min-width:\s*0/);
+    // Card 2fefc9db19a7: actions shrunk below their widest action were drawn over the sync toggle.
+    it('should let the actions shrink down to their widest action', () => {
+      expect(declared('.pane-actions')).toMatch(/min-width:\s*min-content/);
+    });
+
+    // Card 2fefc9db19a7: the pane's column took the header's widest line, so the close button lay outside the pane.
+    it('should hold the header to the width of its pane', () => {
+      expect([declared('.pane'), declared('.pane-head')].map((rule) => /grid-template-columns:\s*minmax\(0,\s*1fr\)|min-width:\s*0/.test(rule))).toEqual([true, true]);
     });
 
     it('should let the actions wrap inside their place', () => {

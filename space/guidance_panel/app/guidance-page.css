@@ -93,16 +93,19 @@
 .panes-none { margin: auto; color: var(--muted); }
 /* Every pane looks the same: one orange line along the top of the whole pane, its title with its own actions beside
    it in the header, and its UI under it (the person, 2026-12-16: "all panels should have this"). */
-.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); flex: 1 1 0; min-width: 0; border-top: 2px solid var(--accent); border-right: 1px solid var(--border); }
+/* The pane's one column is as wide as the pane, whatever its header or its content would like: a column sized to the
+   header's widest line pushed the close button out of a narrow pane (card 2fefc9db19a7). */
+.pane { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-width: 0; border-top: 2px solid var(--accent); border-right: 1px solid var(--border); }
 .pane:last-child { border-right: 0; }
 .pane-head { display: flex; align-items: center; justify-content: space-between; padding: 2px var(--space-md); background: var(--raised); border-bottom: 1px solid var(--border); }
 .pane-title { font-size: var(--text-sm); font-weight: 600; }
-.pane-head { gap: var(--space-xs); }
+.pane-head { gap: var(--space-xs); min-width: 0; }
 /* The header is one line: the title gives way, ending in an ellipsis, before the actions wrap under it. */
 .pane-head .pane-title { margin-right: auto; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* In a narrow pane the actions give way after the title, wrapping inside their own place, so the sync toggle and the close
-   button stay in view and the header never scrolls sideways. */
-.pane-actions { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2xs) var(--space-xs); font-size: var(--text-xs); white-space: nowrap; }
+/* In a narrow pane the actions give way after the title, wrapping inside their own place down to their widest action,
+   so no action is drawn over the sync toggle, the sync toggle and the close button stay in view, and the header never
+   scrolls sideways. */
+.pane-actions { flex: 0 1 auto; min-width: min-content; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2xs) var(--space-xs); font-size: var(--text-xs); white-space: nowrap; }
 .pane-actions:empty, .pane-sync:empty { display: none; }
 /* The sync toggle has its own place after the actions, so it is last in the page's order as it is on screen. */
 .pane-sync { flex: none; display: flex; align-items: center; font-size: var(--text-xs); }
