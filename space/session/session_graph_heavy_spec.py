@@ -100,6 +100,8 @@ with description("the graph view of a large project's files, read for a chat's p
     with context("once the session's graph holds the whole working copy"):
         with before.all:
             self.session.session_graph.current()
+            # A page's call is served in an answer of its own, which holds what the session reads from its files.
+            self.session.sessions.answers.begin()
             started = time.perf_counter()
             self.trees = self.session.graph_trees(self.listed).trees
             self.seconds = time.perf_counter() - started
