@@ -633,6 +633,23 @@ def board_with(lines: list):
     return sessions.root, Board(Sessions.of_project(sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
 
 
+def family_board(*relatives: tuple):
+    """pawplace with its open child pet-visits, as ``board_with`` makes them, and each of relatives, a session's name
+    with its fields, such as ``("pet-walks", {"parent": "pawplace"})``; ``closed`` puts it in Complete."""
+    sessions = SessionsFolder()
+    sessions.session("pawplace", title="PawPlace")
+    sessions.session("pet-visits", GENERATE_STORY_MAP, title="Pet visits", scope="feature", parent="pawplace")
+    for name, fields in relatives:
+        sessions.session(name, title=name, scope="feature", **fields)
+    return sessions.root, Board(Sessions.of_project(sessions.project), BoardPractices(CatalogPractice.of_practices([Stories(), Ddd(), Ux()])))
+
+
+def column_of(board, name: str) -> str:
+    """The column name is in, read afresh, as the next board read finds it."""
+    board.placement.reread()
+    return board.placement.ticket(name).column.name
+
+
 def ticket_with(lines: list):
     return board_with(lines)[1].placement.ticket("pet-visits")
 
@@ -1002,6 +1019,82 @@ with description("a ticket") as self:
 
             with it("should close"):
                 expect(self.closed.column.name).to(equal("Complete"))
+
+        with it("should refuse Move next, which moves it alone"):
+            expect(refusal_of(lambda: self.parent.move_next())).to(be_a(ParentMovesWithChildrenError))
+
+        with it("should refuse Move previous, which moves it alone"):
+            expect(refusal_of(lambda: self.parent.move_previous())).to(be_a(ParentMovesWithChildrenError))
+
+        # Card d02277c6d140: a drop of the parent above a card in another stage moves it as a drag onto that stage does.
+        with context("that a person drops above a card in another stage"):
+            with before.each:
+                board = self.parent.board
+                board.sessions.create("checkout", self.root.parent, title="Checkout")
+                board.placement.ticket("checkout").move_to("Implementation")
+                self.parent.board.placement.reread()
+                placement = self.parent.board.placement
+                placement.ticket("pawplace").move_before(placement.ticket("checkout"))
+
+            with it("should take its open child into that stage with it"):
+                self.parent.board.placement.reread()
+                expect(self.parent.board.placement.ticket("pet-visits").column.name).to(equal("Implementation"))
+
+        with context("that a person moves into the Backlog, named in other capitals"):
+            with before.each:
+                self.moved = self.parent.move_to("backlog")
+
+            with it("should become a backlog item"):
+                expect(self.moved).to(be_a(BacklogItem))
+
+            with it("should take its open child out of every stage with it"):
+                board = self.parent.board
+                board.placement.reread()
+                expect([card.name for stage in board.stages for card in [*stage.in_progress, *stage.done]]).not_to(contain("pet-visits"))
+
+    # Card d02277c6d140: a parent moved into a stage moves only the open children that stand behind it.
+    with context("that is the parent of a family spread over the board"):
+        with context("with a closed child"):
+            with before.each:
+                self.root, self.board = family_board(("pet-photos", {"parent": "pawplace", "closed": True}))
+                self.board.placement.ticket("pawplace").move_to("Implementation")
+
+            with it("should leave the closed child in Complete"):
+                expect(column_of(self.board, "pet-photos")).to(equal("Complete"))
+
+        with context("with a child ahead of the stage it is moved into"):
+            with before.each:
+                self.root, self.board = family_board()
+                self.board.placement.ticket("pet-visits").move_to("Hardening")
+                self.board.placement.reread()
+                self.board.placement.ticket("pawplace").move_to("Specification")
+
+            with it("should leave that child where it is"):
+                expect(column_of(self.board, "pet-visits")).to(equal("Hardening"))
+
+        with context("with a grandchild behind the stage it is moved into"):
+            with before.each:
+                self.root, self.board = family_board(("visit-booking", {"parent": "pet-visits"}))
+                self.board.placement.ticket("pawplace").move_to("Implementation")
+
+            with it("should take the grandchild there too"):
+                expect(column_of(self.board, "visit-booking")).to(equal("Implementation"))
+
+        # A session.json a killed writer left half written is refused by name; the family's other moves wait for it.
+        with context("with a child whose session.json cannot be read when it moves"):
+            with before.each:
+                self.root, self.board = family_board(("pet-walks", {"parent": "pawplace"}))
+                parent = self.board.placement.ticket("pawplace")
+                parent.children
+                (self.root / "pet-walks" / "session.json").write_text("{half written", encoding="utf-8")
+                self.refusal = refusal_of(lambda: parent.move_to("Implementation"))
+
+            with it("should refuse the move, naming the file"):
+                expect(str(self.refusal)).to(contain("pet-walks"))
+
+            with it("should move no other ticket of the family"):
+                (self.root / "pet-walks" / "session.json").write_text('{"name": "pet-walks", "parent": "pawplace"}', encoding="utf-8")
+                expect(column_of(self.board, "pet-visits")).to(equal("Discovery"))
 
     # A stacked child is no card of its own in any column, so a drop above or below it orders nothing; the drop once
     # moved the ticket into the other's stage first, and kept that move while answering the refusal.

@@ -267,7 +267,7 @@ class TicketMoveTools:
     @agent_tool
     @noSessionLog
     def move_to(self, stage: str, done: bool = False) -> Ticket | BacklogItem:
-        """Move ticket straight into stage's In progress, or its Done when done is true, whatever its work; dragging a card does this. Out of Complete it reopens first. Into the Backlog, from any column, it becomes a backlog item that keeps its whole folder, and its children go with it, each an item of its own. Into a stage, a ticket with children takes each open child there with it, in this one call. stage is matched in any capitals, such as implementation."""
+        """Move ticket straight into stage's In progress, or its Done when done is true, whatever its work; dragging a card does this. Out of Complete it reopens first. Into the Backlog, from any column, it becomes a backlog item that keeps its whole folder, and its children go with it, each an item of its own. Into a stage, a ticket with children takes each open child of its family that stands behind that place there with it, in this one call, and leaves a child at or past it where it is. stage is matched in any capitals, such as implementation. Complete is not a stage it takes: close a ticket to put it there."""
         return self.moves.move_to(stage, done).in_answer()
 
     @mcp
@@ -1044,9 +1044,11 @@ class TicketMoves:
         return ticket.board.placement.ticket_of(ticket.session.folder.reopen())
 
     def move_to(self, stage: str, done: bool) -> Ticket | BacklogItem:
-        """Straight into stage's In progress, or its Done when done, the stage named in any capitals; out of Complete
-        it reopens first; into the Backlog it becomes a backlog item that keeps its whole folder. A parent takes each of
-        its open children there with it, since it shows in the stage of its child furthest back."""
+        """Straight into stage's In progress, or its Done when done, the stage or the Backlog named in any capitals;
+        out of Complete it reopens first; into the Backlog it becomes a backlog item that keeps its whole folder, its
+        children with it. Complete is no stage it takes (*NotAStageError*): a close puts a ticket there. A parent takes
+        each open child of its family that stands behind that place with it, since it shows in the stage of its child
+        furthest back."""
         ticket = self._ticket
         if stage.casefold() == BACKLOG_COLUMN.casefold():
             return ticket.to_backlog()
@@ -1064,13 +1066,38 @@ class TicketMoves:
         return self._placed_with_children(other.column, other.is_done)
 
     def _placed_with_children(self, stage: Stage, done: bool) -> Ticket:
-        """The ticket in stage's In progress, or its Done when done, with each of its open children moved there first,
-        and theirs: a parent shows in the stage of its child furthest back, so it moves only with them, in one move,
-        as a drag of the parent asks (card 65f1510b86a4)."""
+        """The ticket in stage's In progress, or its Done when done, with each open child of its family that stands
+        behind that place moved there first: a parent shows in the stage of its child furthest back, so it moves with
+        them in one move, as a drag of the parent asks, and a child at or past that place stays where it is. Every
+        session.json of the family is read before any is written, so one that cannot be read refuses the whole move and
+        the board stays as it was; the saves of the family are queued together, committed and pushed as one."""
+        behind = self._family_behind(StagePlace(stage, done))
+        for ticket in [*behind, self._ticket]:
+            ticket.marks.refuse_unreadable()
+        mark = StageMark.DONE if done else StageMark.IN_PROGRESS
+        for ticket in behind:
+            ticket.marks.place(stage, mark)
+        return self.reopened().marks.place(stage, mark)
+
+    def _family_behind(self, target: StagePlace) -> list[Ticket]:
+        """Each open child of the ticket, and each of theirs, that stands behind target, its own children before it."""
+        family: list[Ticket] = []
         for child in self._ticket.children:
-            if not child.is_closed:
-                child.moves.move_to(stage.name, done)
-        return self.reopened().marks.place(stage, StageMark.DONE if done else StageMark.IN_PROGRESS)
+            if child.is_closed:
+                continue
+            family.extend(child.moves._family_behind(target))
+            if child.moves._stands_behind(target):
+                family.append(child)
+        return family
+
+    def _stands_behind(self, target: StagePlace) -> bool:
+        """Whether the ticket is on a stage before target's, or in its In progress when target is its Done."""
+        ticket = self._ticket
+        column = ticket.column
+        if not isinstance(column, Stage):
+            return False
+        stages = ticket.board.stages
+        return (stages.index(column), ticket.is_done) < (stages.index(target.stage), target.is_done)
 
 
 class TicketWork:
@@ -1249,6 +1276,11 @@ class StageMarks:
         if self._ticket.column is not stage:
             self._write(None, stage)
         return self.mark(mark, stage)
+
+    def refuse_unreadable(self) -> None:
+        """Refuse by name (*JsonFileUnreadable*) a session.json that cannot be read as it is now, such as one a killed
+        writer left half written, so a move of several tickets checks each of them before it writes any."""
+        self._ticket.session.record.fields_on_disk
 
     def _write(self, mark: StageMark | None, stage: Stage) -> None:
         """Keep the ticket in stage with mark, none when it was only moved there, and log the move or the mark."""
