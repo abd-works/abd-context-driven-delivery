@@ -28,12 +28,15 @@ def open_with_both_formats() -> GuidancePageProject:
     return page
 
 
-def files_drawn(page: GuidancePageProject) -> set[str]:
-    """The files the nodes the Knowledge Graph app holds of Stories were read from: the pane sends the graph
-    the filter the session's selection answers."""
-    page.ask(page.repository, "graph.load_practice_roots")
-    trees = page.ask(page.repository, "graph.explorer_trees", {"filter": {"practices": ["stories"], **page.graph_filter()}})
-    return {entry["node"]["source"]["file"] for tree in trees for entry in tree["children"] if entry["node"]["type"] == "Epic"}
+def files_drawn(page: GuidancePageProject) -> tuple[set[str], list[str]]:
+    """What the Knowledge Graph app holds of Stories, as the pane reads it (session.graph_trees, the files the page lists
+    and the filter the session's selection answers): the files its epics were read from, and the files the filter lets
+    a node be read from. The graph reads the story map's nodes from its markdown, the drawing being a render of the same
+    map, so only the filter tells a drawing shown from one left out."""
+    narrowed = page.graph_filter()
+    answered = page.ask(page.repository, "session.graph_trees", {"session": "checkout-flow", "paths": page.files_listed(), "node_filter": narrowed})
+    epics = {entry["node"]["source"]["file"] for tree in answered["trees"] for entry in tree["children"] if entry["node"]["type"] == "Epic"}
+    return epics, narrowed["written_in"]
 
 
 # Story: Show Only Chosen Formats In Every Open UI
@@ -52,7 +55,7 @@ with story("Show Only Chosen Formats In Every Open UI"):
         with but_("not *story-map.drawio*"):
             expect(self.page.files_listed()).not_to(contain(DRAWING))
         with and_("the Knowledge Graph app holds only the nodes read from *story-map.md*"):
-            expect(self.drawn).to(equal({STORY_MAP}))
+            expect(self.drawn).to(equal(({STORY_MAP}, [STORY_MAP])))
 
     with scenario("Turn a format back on to show its files again"):
         with given("the File Explorer lists *story-map.md* and not *story-map.drawio*, with only the markdown format chosen"):
