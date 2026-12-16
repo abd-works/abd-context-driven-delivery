@@ -40,7 +40,7 @@ from space.kanban.ticket_checkout import LeaveChoices, Leaving, TicketCheckout
 from space.kanban.ticket_tree import NotAChildError, ParentLoopError, TicketTree
 from space.repo.repo import Branch
 from space.session import Session
-from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
+from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, JUDGED_COUNT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
 from space.session.session_log import LogLine, LogReading
 from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields
@@ -1473,15 +1473,23 @@ class FidelityProgress(Work):
     @property
     @data_field
     def violation_count(self) -> int:
-        """How many violations its latest report names, graph hits and judged findings; none while it has no violations."""
-        return self._violation_count
+        """How many violations of its rules its ticket's session's live graph holds, as the guidance panel counts them
+        (*RulesCollection.violation_count*), with no validate run, and the findings its latest report's judgment adds,
+        which no graph holds: what the chat bar's dot and the board's tile show."""
+        return self._required.fidelity.rules.violation_count + self._judged_count
 
     @cached_property
     def _violation_count(self) -> int:
-        """Counted once per reading of the progress, since the board and its stage's work both ask, and counted again
+        """How many violations its latest report names, graph hits and judged findings, which decides only whether a
+        person accepted every one (``_with_accepted_left_out``); the count shown is the live graph's. Counted once per reading of the progress, since the board and its stage's work both ask, and counted again
         only once Validate writes a report in the session, the latest report or its saved graph changes, or a person
         accepts a violation or takes an acceptance back."""
         return self._counted(VIOLATION_COUNT, lambda: self._latest_read.violation_count)
+
+    @cached_property
+    def _judged_count(self) -> int:
+        """How many open findings its latest report's judgment adds, kept as its report's counts are."""
+        return self._counted(JUDGED_COUNT, lambda: self.latest_report.judged_count)
 
     @cached_property
     def _accepted_count(self) -> int:

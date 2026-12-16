@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 HAS_OUTPUT = "has_output"
 VIOLATION_COUNT = "violation_count"
 ACCEPTED_COUNT = "accepted_count"
+JUDGED_COUNT = "judged_count"
 # The files its latest report's violations name, so a file deleted since is seen without opening the saved graph.
 NAMED_FILES = "named_files"
 # How long after its first new answer the file is written: one board read works out many answers, and they go into one

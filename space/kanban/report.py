@@ -405,6 +405,17 @@ class ReportFile:
             return True
         return bool(self._accepted_violations.open_among([listed.found for findings in judged.values() for listed in findings]))
 
+    @property
+    def judged_count(self) -> int:
+        """How many findings the validating agent's judgment adds that nobody accepted and whose file is still there:
+        violations no graph holds, so the board counts them beside what the session's live graph holds. None for a
+        validate that never finished."""
+        if not self.is_finished:
+            return 0
+        findings, _gone = self._still_there(self._judged())
+        still_open, _accepted = self._open_and_accepted(findings)
+        return sum(rule.count for rule in still_open)
+
     def report(self) -> Report:
         """The rules broken on the nodes of the saved graph, then each rule the agent's judgment fails that the graph did
         not hit, each without the violations a person accepted, which the report lists apart. The candidates of a rule

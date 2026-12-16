@@ -1382,8 +1382,8 @@ with description("the board tools") as self:
             with before.all:
                 self.ticket = ticket_of(sign_up_board(*STORY_MAP_VIOLATED, then=lambda project: project.report("sign-up", "stories-story-map-20261031T041200", STORY_MAP_GRAPH)), "sign-up")
 
-            with it("should count the violations of the fidelity on its ticket"):
-                expect(violation_counts_of(self.ticket)).to(equal({"stories-story-map": 2}))
+            with it("should leave the report's graph hits to the session's live graph, which has read none of them"):
+                expect(violation_counts_of(self.ticket)).to(equal({}))
 
         # Quoting the lines around every violation of every ticket's report to count them kept board.overview running
         # for minutes on a big board (card aa732a1b70ec): a count reads no file its violations name, and the lines
@@ -1392,8 +1392,8 @@ with description("the board tools") as self:
             with before.all:
                 self.ticket, self.quoted_while_counted, self.report = ProjectTools.answer_of(story_map_counted_then_shown)
 
-            with it("should count the violations"):
-                expect(violation_counts_of(self.ticket)).to(equal({"stories-story-map": 2}))
+            with it("should count the violations in the report"):
+                expect(self.report["violation_count"]).to(equal(2))
 
             with it("should read no line of the files they name to count them"):
                 expect(self.quoted_while_counted).to(equal([]))
@@ -1532,8 +1532,8 @@ with description("the board tools") as self:
         with it("should list the scenarios rules and the story map rules"):
             expect([rule["rule"]["slug"] for rule in self.report["rules"]]).to(equal(["verb-noun-format", "plain-english-gwt-steps"]))
 
-        with it("should count the same rules on the ticket"):
-            expect(violation_counts_of(self.ticket)).to(equal({"stories-scenarios": 2}))
+        with it("should count the same rules in the report"):
+            expect(self.report["violation_count"]).to(equal(2))
 
         with context("with a story map report newer than the scenarios report"):
             with before.all:
@@ -1542,8 +1542,8 @@ with description("the board tools") as self:
             with it("should leave the story map rules to the story map report"):
                 expect([rule["rule"]["slug"] for rule in self.report["rules"]]).to(equal(["plain-english-gwt-steps"]))
 
-            with it("should count only the rules the scenarios report answers for"):
-                expect(violation_counts_of(self.ticket)).to(equal({"stories-scenarios": 1}))
+            with it("should count only the rules the scenarios report answers for in it"):
+                expect(self.report["violation_count"]).to(equal(1))
 
     with context("with a session open in the project"):
         with before.all:

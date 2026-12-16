@@ -738,7 +738,9 @@ How far one fidelity has got through its stage's actions on one ticket, read fro
 + report_file: str
 	// data field: its latest validation report, as a path from the project
 + violation_count: int
-	// data field
+	// data field: the violations of its fidelity's rules its session's live graph holds, with the open findings its latest report's judgment adds
+	-> RulesCollection.violation_count
+	-> ReportFile.judged_count
 + has_violations: bool
 	// data field: its latest validate left violations
 + is_done: bool
