@@ -1,0 +1,3 @@
+# Judge's near misses and first explorer view after a start
+
+From the Judge's checks (cards 517d6a0846c2, 09a33e728fe1). The first explorer view after a server start spends 1.5-2.3 s asking every file once whether each practice reads it; most of it is Stories building ProjectStoryFiles again for each file, about 3,200 times (cdd_guidance/practices/stories/model/graph_reading.py _story_files). Near misses under load: class_edit_behind_drawing first rename 1.42 s and caught-up rename 1.24 s (1.0 s); class_edit_budgets most-arrows rename 1.6 s (1.0 s); code_edit_budgets first method body changed by hand 0.50 s (0.30 s; 0.37 s on a quiet machine, first and later refreshes take the same).
