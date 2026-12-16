@@ -22,8 +22,8 @@ from harness.mcp.mcp_annotations import idempotent, mcp
 
 # A window that has not asked for two minutes is closed, such as a tab a person shut without its leave reaching the
 # hub; a browser slows the timers of a tab out of view to about one a minute, so a shorter wait would drop a window
-# a person only looked away from: it drops from the list, and a parent
-# that closed drives nothing, so its children follow nobody until a person makes a window the parent.
+# a person only looked away from: it drops from the list, and a parent that closed hands the parent to the child open
+# longest, so no window follows nobody.
 WINDOW_CLOSED_AFTER_SECONDS = 120.0
 # How many messages a project keeps for windows that ask late; a window further behind starts from the newest.
 KEPT_MESSAGES = 500
@@ -105,12 +105,13 @@ class OpenWindow:
 class WindowMessage:
     """What one window said a person did in it: a selection or a filter, with its payload as the page wrote it (JSON), numbered in the order the project's windows said it."""
 
-    def __init__(self, version: int, window: str, kind: str, topic: str, payload: str) -> None:
+    def __init__(self, version: int, window: str, kind: str, topic: str, payload: str, sync: str = CHILD) -> None:
         self._version = version
         self._window = window
         self._kind = kind
         self._topic = topic
         self._payload = payload
+        self.sync = sync
 
     @property
     @data_field
@@ -150,6 +151,10 @@ class Windows:
         self._windows: dict[str, OpenWindow] = {}
         self._messages: list[WindowMessage] = []
         self._version = 0
+        # The parent that closed or left, and the child it handed the parent to: a page reloaded leaves then joins
+        # again, and takes the parent back while no person made another window the parent meanwhile.
+        self._left_parent = ""
+        self._handed_to = ""
 
     @classmethod
     @tool_subject
@@ -175,22 +180,26 @@ class Windows:
     def join(self, window: str, kind: str, title: str) -> Windows:
         """Open window, a UI of kind (file-explorer, content-viewer, knowledge-graph or practice-explorer) titled title,
         among the project's windows, or say it is still open, keeping its sync. A window that opens while no window is
-        the parent opens as the parent, so one window drives the others from the start; any other opens as a child.
-        Answers the windows as they are now."""
+        the parent opens as the parent, so one window drives the others from the start; the parent that left joins as
+        the parent again, as a page reloaded does, while the window it handed the parent to still holds it; any other
+        opens as a child. Answers the windows as they are now."""
         with self._lock:
             opened = self._open()
             kept = opened.get(window)
-            sync = kept.sync if kept else (CHILD if self._parent_window() else PARENT)
-            opened[window] = OpenWindow(window, kind, title, sync, self._clock())
+            if kept is not None:
+                kept.seen = self._clock()
+                return self
+            opened[window] = OpenWindow(window, kind, title, self._sync_on_joining(window), self._clock())
             return self
 
     @mcp
     @agent_tool
     @noSessionLog
     def leave(self, window: str) -> Windows:
-        """Close window: it drops from the list, and a parent that closed drives nothing."""
+        """Close window: it drops from the list, and a parent that closed hands the parent to the child open longest."""
         with self._lock:
-            self._windows.pop(window, None)
+            self._forget(window)
+            self._open()
             return self
 
     @mcp
@@ -205,7 +214,7 @@ class Windows:
             if sender is not None:
                 sender.seen = self._clock()
             self._version += 1
-            self._messages.append(WindowMessage(self._version, window, sender.kind if sender else "", topic, payload))
+            self._messages.append(WindowMessage(self._version, window, sender.kind if sender else "", topic, payload, sender.sync if sender else OFF))
             del self._messages[:-KEPT_MESSAGES]
             return self
 
@@ -229,8 +238,8 @@ class Windows:
     @noSessionLog
     def choose_sync(self, window: str, sync: str) -> Windows:
         """Synchronize window as parent, child or off. A window made the parent drives the others, and the window that
-        was the parent becomes a child of it. A window that is not open, and a sync that is none of the three, are
-        refused."""
+        was the parent becomes a child of it; a parent made a child or off hands the parent to the child open longest
+        beside it. A window that is not open, and a sync that is none of the three, are refused."""
         if sync not in SYNCS:
             raise UnknownSyncError(sync)
         with self._lock:
@@ -238,27 +247,59 @@ class Windows:
             if chosen is None:
                 raise WindowNotOpenError(window, list(self._open()))
             former = self._parent_window()
-            if sync == PARENT and former is not None:
-                former.sync = CHILD
+            if sync == PARENT:
+                self._left_parent = self._handed_to = ""
+                if former is not None:
+                    former.sync = CHILD
             chosen.sync = sync
+            if former is chosen and sync != PARENT:
+                self._hand_parent_on(passing_over=chosen)
             return self
 
     def _follows(self, asking: OpenWindow, message: WindowMessage) -> bool:
-        sender = self._windows.get(message.window)
-        if sender is None or sender is asking or sender.sync == OFF:
+        """Whether asking follows message, by how its sender was synchronized when it said it: a selection made before
+        a window became the parent, or anything said while it was off, is never followed afterwards."""
+        if message.window == asking.window or message.sync == OFF:
             return False
         if message.topic != SELECTION:
             return True
-        return sender.sync == PARENT and asking.sync == CHILD
+        return message.sync == PARENT and asking.sync == CHILD
+
+    def _sync_on_joining(self, window: str) -> str:
+        parent = self._parent_window()
+        if parent is None:
+            return PARENT
+        if window != self._left_parent or parent.window != self._handed_to:
+            return CHILD
+        parent.sync = CHILD
+        self._left_parent = self._handed_to = ""
+        return PARENT
+
+    def _forget(self, window: str) -> None:
+        closed = self._windows.pop(window, None)
+        if closed is not None and closed.sync == PARENT:
+            self._left_parent = window
+
+    def _hand_parent_on(self, passing_over: OpenWindow | None = None) -> None:
+        """Make the child open longest the parent, when no window is: the windows keep the order they joined in."""
+        if any(each.sync == PARENT for each in self._windows.values()):
+            return
+        heir = next((each for each in self._windows.values() if each.sync == CHILD and each is not passing_over), None)
+        if heir is not None:
+            heir.sync = PARENT
+            self._handed_to = heir.window
 
     def _parent_window(self) -> OpenWindow | None:
         return next((each for each in self._open().values() if each.sync == PARENT), None)
 
     def _open(self) -> dict[str, OpenWindow]:
-        """The windows that asked lately; the others closed and are forgotten."""
+        """The windows that asked lately; the others closed and are forgotten, and a parent among them hands the parent
+        on."""
         now = self._clock()
         for closed in [name for name, each in self._windows.items() if now - each.seen > WINDOW_CLOSED_AFTER_SECONDS]:
-            del self._windows[closed]
+            self._forget(closed)
+        if not any(each.sync == PARENT for each in self._windows.values()):
+            self._hand_parent_on()
         return self._windows
 
 

@@ -157,6 +157,24 @@ The person names one pane as the parent; the panes that follow it show what is s
 | the file explorer follows | Child | Parent | is selected in the File Explorer too |
 | the file explorer works alone | Off | Parent | is not followed by the File Explorer, which keeps what it shows |
 
+#### Scenario: The child open longest takes over when the parent leaves
+
+*Given* the File Explorer, the Content Viewer and the Knowledge Graph app are open as windows of the repo abd-cdd, joined in that order, the File Explorer the parent and the other two its children  
+*When* the File Explorer closes, goes quiet for two minutes, or the Person sets it to Child or Off  
+*Then* the Content Viewer, the child open longest, is the parent, and the Knowledge Graph app follows it
+
+#### Scenario: A parent reloaded is the parent again
+
+*Given* the File Explorer is the parent of the Content Viewer and the Knowledge Graph app  
+*When* the Person reloads the File Explorer, which leaves the windows and joins them again  
+*Then* the File Explorer is the parent again and the Content Viewer, which held the parent while it was gone, is a child, unless the Person made another window the parent meanwhile
+
+#### Scenario: A selection made before a window drove is never followed
+
+*Given* the Person selected the story Toggle Stages in the Knowledge Graph app while it was a child or off  
+*When* the Person makes the Knowledge Graph app the parent  
+*Then* its children keep what they show, following only what it selects from then on
+
 
 ## Story: Sync All Panes With Parent
 

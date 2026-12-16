@@ -115,8 +115,26 @@ with describe(Windows):
         with it("should drive no child"):
             expect(self.windows.since("viewer-1", 0)).to(be_empty)
 
-        with it("should leave no window the parent"):
-            expect([sync for _, sync in syncs(self.windows)]).to(equal([OFF, CHILD, CHILD]))
+        with it("should make the child open longest the parent, so no window follows nobody"):
+            expect([sync for _, sync in syncs(self.windows)]).to(equal([OFF, PARENT, CHILD]))
+
+    with describe("the parent made a child"):
+        with it("should make the child open longest before it the parent in its place"):
+            self.windows.choose_sync("explorer-1", CHILD)
+            expect([sync for _, sync in syncs(self.windows)]).to(equal([CHILD, PARENT, CHILD]))
+
+    with describe("a selection a window made before it was the parent"):
+        with it("should not be followed once it is the parent"):
+            self.windows.publish("graph-1", "selection", "{}")
+            self.windows.choose_sync("graph-1", PARENT)
+            expect(self.windows.since("viewer-1", 0)).to(be_empty)
+
+    with describe("a filter a window made while it was off"):
+        with it("should not be followed once it is on again"):
+            self.windows.choose_sync("graph-1", OFF)
+            self.windows.publish("graph-1", "filter", "{}")
+            self.windows.choose_sync("graph-1", CHILD)
+            expect(self.windows.since("viewer-1", 0)).to(be_empty)
 
     with describe("a sync chosen for a window"):
         with it("should refuse a window that is not open"):
@@ -134,17 +152,33 @@ with describe(Windows):
         with it("should drop from the windows open"):
             expect([window.window for window in self.windows.windows]).to(equal(["viewer-1", "graph-1"]))
 
-        with it("should leave its children with no parent"):
-            expect([sync for _, sync in syncs(self.windows)]).to(equal([CHILD, CHILD]))
+        with it("should make the child open longest the parent in its place"):
+            expect([sync for _, sync in syncs(self.windows)]).to(equal([PARENT, CHILD]))
 
-        with it("should have the next window that joins drive the others"):
+        with it("should have the next window that joins follow it"):
             self.windows.join("story-1", "practice-explorer", "Story Explorer")
-            expect(syncs(self.windows)[2]).to(equal(("story-1", PARENT)))
+            expect(syncs(self.windows)[2]).to(equal(("story-1", CHILD)))
 
     with describe("a window that left"):
         with it("should drop from the windows open"):
             self.windows.leave("graph-1")
             expect([window.window for window in self.windows.windows]).to(equal(["explorer-1", "viewer-1"]))
+
+    with describe("the parent that left"):
+        with before.each:
+            self.windows.leave("explorer-1")
+
+        with it("should make the child open longest the parent in its place"):
+            expect(syncs(self.windows)).to(equal([("viewer-1", PARENT), ("graph-1", CHILD)]))
+
+        with it("should be the parent again when it joins again, as a page reloaded does"):
+            self.windows.join("explorer-1", "file-explorer", "File Explorer")
+            expect(syncs(self.windows)).to(equal([("viewer-1", CHILD), ("graph-1", CHILD), ("explorer-1", PARENT)]))
+
+        with it("should join as a child once a person made another window the parent meanwhile"):
+            self.windows.choose_sync("graph-1", PARENT)
+            self.windows.join("explorer-1", "file-explorer", "File Explorer")
+            expect(syncs(self.windows)).to(equal([("viewer-1", CHILD), ("graph-1", PARENT), ("explorer-1", CHILD)]))
 
     with describe("a topic no window follows"):
         with it("should be refused"):
