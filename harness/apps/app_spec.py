@@ -26,7 +26,7 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.installation.data_class import data_of
 from harness.process.lock_file import LockFile
 from harness.process.orphan_start import OrphanStart
-from harness.process.process import RunningProcess
+from harness.process.process import ProcessNotStopped, RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
@@ -50,6 +50,8 @@ class MachinePorts(PortProbe):
         self._listening: dict[int, tuple[int, str, str]] = {}
         self._lists_listeners = lists_listeners
         self.probes = 0
+        # The ports whose process refuses to stop, as one this user may not end does.
+        self.refusing_stop: set[int] = set()
 
     def answers(self, port: int) -> bool:
         self.probes += 1
@@ -88,6 +90,8 @@ class ListeningProcess(RunningProcess):
         return self._working_folder
 
     def stop(self, wait_seconds: float) -> None:
+        if self._port in self._machine.refusing_stop:
+            raise ProcessNotStopped(self.pid)
         self._machine.close(self._port)
 
 
@@ -588,6 +592,27 @@ with description("an app's server"):
                 self.server.start()
                 self.ports.close(8778)
                 self.server.restart()
+                expect(self.server.left_running).to(be_none)
+
+            # A stop that fails leaves the old server answering, so the warning still holds (review of 144c4a840cd1).
+            with it("should still tell it when the stop fails"):
+                self.server.start()
+                self.ports.refusing_stop.add(8778)
+                try:
+                    self.server.stop()
+                except AppServerNotRestarted:
+                    pass
+                expect(self.server.left_running).to(contain("7777"))
+
+            # The person stops the old process by hand, and the next health report must not still say it is there.
+            with it("should tell nothing once the process it named no longer holds the port"):
+                self.server.start()
+                self.ports.close(8778)
+                expect(self.server.left_running).to(be_none)
+
+            with it("should tell nothing once another process holds the port"):
+                self.server.start()
+                self.ports.listen(8778, 8888, "node serve.js --port 8778")
                 expect(self.server.left_running).to(be_none)
 
         # A folder reached through a link, or by a short name such as JEFFA~1, names the same folder as its real path.

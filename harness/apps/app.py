@@ -285,9 +285,9 @@ class AppServer:
         self._probed_at = 0.0
         self._lane = lane or ServerLane.from_home()
         self._checkout_script = script
-        # What the last start left on its port without knowing whose it is, said to whoever opens the app; none when it
-        # left nothing so.
-        self._left_running: str | None = None
+        # What the last start left on its port without knowing whose it is, said to whoever opens the app while that
+        # process still holds the port: the port, the process and what is said; none when it left nothing so.
+        self._left_running: tuple[int, int, str] | None = None
 
     @property
     def _script(self) -> NodeScript:
@@ -405,7 +405,8 @@ class AppServer:
         if found.finding is ServerFinding.UNKNOWN and listening is not None:
             _LOG.warning("left running on port %s, process %s, as the folder it works in cannot be read, so whether it is the "
                          "server of %s is not known: %s", port, listening.pid, self.folder, listening.command_line)
-            self._left_running = (f"port {port} is held by process {listening.pid}, which was left running because the folder "
+            self._left_running = (port, listening.pid,
+                                  f"port {port} is held by process {listening.pid}, which was left running because the folder "
                                   f"it works in cannot be read, so it may serve code from before the last install: stop "
                                   f"process {listening.pid} and open the app again to start the current code")
         elif found.finding is ServerFinding.OTHERS and listening is not None:
@@ -475,10 +476,11 @@ class AppServer:
             return self._stopped()
 
     def _stopped(self) -> bool:
-        # Whatever the last start left running is stopped now, or gone, and its process number may be given to another.
-        self._left_running = None
+        # Whatever the last start left running is gone once nothing answers or the stop has worked, and its process
+        # number may be given to another; a stop that fails leaves it answering, and the warning with it.
         port = self._probed()
         if port is None:
+            self._left_running = None
             return False
         listening = self._probe.holder(port)
         if listening is None:
@@ -488,6 +490,7 @@ class AppServer:
         except ProcessNotStopped as held:
             raise AppServerNotRestarted(self, str(held)) from held
         self._wait_until(lambda: self._probed() is None, f"it still answers on port {port} after it was stopped")
+        self._left_running = None
         return True
 
     def _wait_until(self, done: Callable[[], bool], reason: str) -> None:
@@ -501,8 +504,14 @@ class AppServer:
     def left_running(self) -> str | None:
         """What the last start left answering on its port without knowing whether it is this app's server, since the
         folder its process works in cannot be read: its port and process, that it may serve code from before the last
-        install, and to stop it so the current code starts; none when the last start left nothing so."""
-        return self._left_running
+        install, and to stop it so the current code starts; none when the last start left nothing so, or once that
+        process no longer holds the port, as after the person stops it by hand, so the next health report says nothing
+        of it."""
+        if self._left_running is None:
+            return None
+        port, process, said = self._left_running
+        holder = self._probe.holder(port)
+        return said if holder is not None and holder.pid == process else None
 
 
 class AppServerNotRestarted(Exception):
