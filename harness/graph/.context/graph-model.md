@@ -220,6 +220,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 + places: dict[str, Location]
 + failed_rules: list[str]
 + passing_rules: list[str]
++ all_places: list[tuple[str, Location]]
 ----
 + set_fact(key: str, value): None
 + get_fact(key: str, default = None): None
@@ -229,6 +230,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 + cut_ties(): None
 + place(file: str, start_line: int, end_line: int): None
 + written_at(location: Location): None
++ place_in(file: str): Location | None
 ---<<creates>>--> NodeTree
 ---<<reads its part of the graph from>>--> PracticeReading
 ---<<calls changed on>>--> PracticeNodes

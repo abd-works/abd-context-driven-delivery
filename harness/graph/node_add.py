@@ -102,4 +102,4 @@ class NodeAdd:
         if sibling is None:
             held = ", ".join(child.path for child in self._children)
             return f"it holds no node at {self._before!r} to go before; it holds {held or 'none'}"
-        return "" if any(place.file == file for place in sibling.places.values()) else f"{self._before} is not written in {file}"
+        return "" if sibling.place_in(file) is not None else f"{self._before} is not written in {file}"

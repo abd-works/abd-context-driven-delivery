@@ -246,7 +246,7 @@ class PracticeReading:
         written in (``places``) is at the fidelity that creates its type, since what was recorded is read from the
         detail only its own file holds. A practice whose recorded fidelity says something else names its own."""
         creating = self.creating_fidelity(node)
-        shown = {place.file: creating for place in node.places.values() if place.file}
+        shown = {place.file: creating for _, place in node.all_places if place.file}
         own = str(getattr(node.source, "file", "") or "")
         if own:
             shown[own] = node.fidelity_read_at or creating

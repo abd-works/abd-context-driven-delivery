@@ -419,11 +419,12 @@ class ClassReferences:
 
     def _is_another_card(self, path: Path, at: int, name: str) -> bool:
         """Whether the card headed at that line of path, for a class called name, is the class's and not one the graph
-        holds: a card it holds is this class's own, or another class's of that name, and so is one in a module whose
-        own code declares another class of that name."""
+        holds: a card it holds, any of a class's cards in its module's model documents (``Node.all_places``), is this
+        class's own, or another class's of that name, and so is one in a module whose own code declares another class
+        of that name."""
         relative, places = self.relative(path), [*self._places.values()]
         nodes = (node for practice in self._persisted_on.practices.opened.values() for node in practice.reading.in_graph.nodes())
-        if any(place.file == relative and place.line == at for places in (places, *(node.places.values() for node in nodes)) for place in places):
+        if any(place.file == relative and place.line == at for places in (places, *([place for _, place in node.all_places] for node in nodes)) for place in places):
             return False
         declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(name)}\b")
         own = {self._root / place.file for place in places}

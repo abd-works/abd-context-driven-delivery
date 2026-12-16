@@ -469,8 +469,9 @@ class OoadClass(OoadNode):
     def cards_left_alone(self) -> list[str]:
         """After an edit its card writes, each line that a second card of the class, in the same document or another,
         writes as it was before: `work/.context/job-model.md line 8: + run(): None` for a member edited, renamed or
-        taken off, the card's heading for any other. The graph holds one card of a class and an edit writes that one, so
-        make the edit on the other by hand, or take one of the cards away. A card that writes the member with no
+        taken off, the card's heading for any other. Every card of the class in its module's model documents is one of
+        its places (``Node.all_places``), and an edit writes each of them, so a second card is named only when the
+        graph did not read it as the class's. A card that writes the member with no
         `------` above it lists no members, so no edit writes it, and that line is named too: put a `------` line above
         it. After the class is renamed, each line of another class's card that names it by the old name and that the
         graph links to no class too, such as `desk/.context/desk-model.md line 6: + last: OrderLine`; after a member is,

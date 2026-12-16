@@ -173,7 +173,7 @@ def _said(value: Any) -> str:
 
 def _written_in(node: Node, file: str) -> bool:
     """Whether node is written in file: the file it was read from, or another it is written in (``Node.places``)."""
-    return node.source is not None and (node.source.file == file or any(place.file == file for place in node.places.values()))
+    return node.source is not None and node.place_in(file) is not None
 
 # The formats that draw a node: a draw.io file's cells, a board's elements, each drawn again from the graph's model.
 DRAWN_FORMATS = ("drawio", "claude_artifact")
@@ -545,7 +545,7 @@ class PersistentNode(ModelNode):
         found = next((node for node in at_path if _written_in(node, read_from)), None)
         if found is None:
             held_at = sorted({node.path for node in in_graph.nodes() if cls.loads_type(node.type) and _written_in(node, read_from)})
-            written_in = list(dict.fromkeys(place.file for node in at_path for place in node.places.values() if place.file))
+            written_in = list(dict.fromkeys(place.file for node in at_path for _, place in node.all_places if place.file))
             raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held), written_in=written_in)
         return cls._standing_on_held(found, read_from)
 
@@ -1030,7 +1030,7 @@ class PersistentNode(ModelNode):
     def _own_place(self) -> Location | None:
         """Its place in the file its tools named it by, when that is not the file it was read from."""
         node = self._graph_node
-        return None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
+        return None if self.change_file == node.source.file else node.place_in(self.change_file)
 
     def described(self, description: str) -> PersistentNode:
         """Write description as the paragraphs just under this node's heading, every other line as it was
@@ -1116,7 +1116,7 @@ class PersistentNode(ModelNode):
         otherwise, such as a class written in a block inside its root's card, or at no line of the file, refuses edit
         (*OwnLinesNotWritten*): a node at no line would edit the file's last line."""
         node = self._graph_node
-        place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
+        place = None if self.change_file == node.source.file else node.place_in(self.change_file)
         if self.lines_format != "markdown" or (place is None and self.change_file != node.source.file):
             raise OwnLinesNotWritten(self, edit)
         if not self._has_lines(place):
@@ -1179,7 +1179,7 @@ class PersistentNode(ModelNode):
         self.references_renamed(format, old, new)
         return written
 
-    def _place_renamed(self, format: str, change: NodeChange) -> bool:
+    def _place_renamed(self, format: str, change: NodeChange, at: Location | None = None) -> bool:
         """Write the rename at the node's place in format, a format it is written in besides its own file's, such as the
         card a model document gives a class its code declares, as that format's node class writes its own lines;
         whether that class could write it there. A node with no place in format has nothing to write there
@@ -1187,7 +1187,7 @@ class PersistentNode(ModelNode):
         there, refuses the rename (*OwnLinesNotWritten*), which ``write_in`` tells as the format's failure, so each
         cause is told by its own refusal."""
         node = self._graph_node
-        place = node.places.get(format)
+        place = at or node.places.get(format)
         if place is None:
             return self._nothing_to_write_in(format)
         kind = type(self).kind_written_by(self._formats_writing(format).adapter_class(format))
@@ -1437,13 +1437,13 @@ class PersistentNode(ModelNode):
         place = self._graph_node.places.get(format)
         return place if place is not None and place.file != self.change_file else None
 
-    def _card_written(self, change: NodeChange) -> bool:
+    def _card_written(self, change: NodeChange, at: Location | None = None) -> bool:
         """Write change, a move, a description or a removal, at the node's heading in the markdown file it is written in besides
         the file its tools named, such as the card of a class code declares, found by its path there, as its own
         format writes it (*HeadingNodeLines*); whether it was written, or there is nothing to write
         (``_nothing_to_write_in``)."""
         node = self._graph_node
-        place = self._other_place_in("markdown")
+        place = at or self._other_place_in("markdown")
         if place is None:
             return self._nothing_to_write_in("markdown")
         lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
@@ -1517,7 +1517,7 @@ class PersistentNode(ModelNode):
         """Its lines in the file its tools named it by: its place there, when that is not the file it was read from. A
         node at no line there refuses edit (*OwnLinesNotWritten*), since no line of the file is its own."""
         node = self._graph_node
-        place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
+        place = None if self.change_file == node.source.file else node.place_in(self.change_file)
         return self.plain_lines_edited(node, place, edit)
 
     def _has_lines(self, place: Location | None) -> bool:
@@ -1562,8 +1562,7 @@ class PersistentNode(ModelNode):
     def _other_files_written(self) -> list[Path]:
         """Each other file the graph places this node in (``Node.places``), as a path on disk."""
         node = self._graph_node
-        places = node.places.values() if node.other_places else ()
-        return [self._source_root / place.file for place in places if place.file != self.change_file]
+        return [self._source_root / place.file for place in node.other_places if place.file != self.change_file]
 
     def _formats_writing(self, format: str) -> Any:
         """The practice's formats as the fidelity writing this node in format draws them (``fidelities_writing_in``),
@@ -1796,7 +1795,43 @@ class PersistentNode(ModelNode):
             for format in self._other_formats(drawings):
                 self.write_in(format, change)
             if not drawings:
+                self._written_on_other_cards(change)
                 self._finished_once_written(change)
+
+    def _written_on_other_cards(self, change: NodeChange) -> None:
+        """Write change at each place of the node that no format's write writes: a second file of a format it is
+        written in (``Node.all_places``), such as a class carded in two model documents of its module, and its place in
+        the format of the file its tools named it by when that file is its second one, so every card of a class takes
+        each edit of it, whichever card or file the edit named it by. Drawings and code are left to their own writes. A
+        card that cannot take the edit is told as a failed write of that file, as any format's is."""
+        node = self._graph_node
+        if node.source is None:
+            return
+        held = node.places
+        for format, place in node.all_places:
+            if format in DRAWN_FORMATS or format not in self.persisted_on.active_formats or Format(format).is_code or place.file == self.change_file:
+                continue
+            if format != self.lines_format and held.get(format) == place:
+                continue
+            try:
+                written = self._written_at_card(format, place, change)
+            except (OwnLinesNotWritten, NodeLeftAsItWas, OSError) as refused:
+                self._told_failed(FailedWrite(change, format, place.file, str(refused)), self.persisted_on.changes)
+                continue
+            if not written:
+                self._told_failed(FailedWrite(change, format, place.file, f"the card of {self.name} in {place.file} did not take the {change.operation}; make it there by hand"), self.persisted_on.changes)
+
+    def _written_at_card(self, format: str, place: Location, change: NodeChange) -> bool:
+        """Write change at place, a place of the node in format that no format's write writes (``_written_on_other_cards``),
+        the way format writes it (``writes_edit_in``); whether it was written."""
+        way = self.writes_edit_in(format, change.operation)
+        if way in (EditWrite.RENDERED, EditWrite.RENDERED_ONCE_TAKEN):
+            return self._span_rendered(format, place, change.operation, {**self._arguments_of(change), "named_before": change.named_before}, logged=True)
+        if way is EditWrite.CARD:
+            return self._card_written(change, place)
+        if way is EditWrite.RENAMED:
+            return self._place_renamed(format, change, place)
+        return True
 
     def written_behind_in(self, format: str, change: NodeChange) -> None:
         """Write change in format, a format other than the node's own that ``graph.synch`` found behind on it

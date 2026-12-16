@@ -106,7 +106,7 @@ class NodeMove:
 
     def _line_of(self, node: Node) -> int:
         """The line node is written on in the file the move is made in; 0 when that file does not write it."""
-        return next((place.line or 0 for place in node.places.values() if place.file == self._moved.change_file), 0)
+        return place.line or 0 if (place := node.place_in(self._moved.change_file)) is not None else 0
 
     def _is_written_in(self, node: Node, file: str) -> bool:
-        return any(place.file == file for place in node.places.values())
+        return node.place_in(file) is not None

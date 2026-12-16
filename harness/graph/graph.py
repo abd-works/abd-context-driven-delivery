@@ -370,6 +370,12 @@ _NOT_HELD = object()
 _NEVER_CHANGED_IN_PLACE = frozenset({str, int, float, bool, type(None)})
 
 
+
+def _format_of_place(name: str) -> str:
+    """The format a key of a node's written-in fact names: ``markdown`` for ``markdown`` and for ``markdown#2``, its
+    second file of that format (``Node.written_at``)."""
+    return name.split("#", 1)[0]
+
 class Node:
     """children is the list populate writes on this node. Direct edges are the children. Grouped and relationship edges sit under one child named for the kind.
 
@@ -854,48 +860,73 @@ class Node:
         return self.fidelity_read_at == fidelity
 
     def written_at(self, location: Location) -> None:
-        """Record that this node is written at location too, in another format than its own file's. One thing written
-        in several formats, such as a class a model document describes and code declares, is one node: it keeps the
-        file of the format with the most detail as its source, and each other format's place as a fact
-        (``written_in``), so the file view can show each of its files and a saved graph keeps them. The format is the
-        one that reads location's file. A node keeps one place for each format: the first one given, which its reader
-        gives the nearest file first, moved when the same file gives it again, as a refresh of that file does. Its own
-        file is no other format's place: a refresh that reads a document again finds the nodes the document alone wrote
-        under the class it describes, and they stay as a fresh read leaves them."""
+        """Record that this node is written at location too, in another format than its own file's, or in a second file
+        of a format it is written in already. One thing written in several files, such as a class a model document
+        describes and code declares, is one node: it keeps the file of the format with the most detail as its source,
+        and each other place as a fact (``written_in``), so the file view can show each of its files, an edit named by
+        any of them finds it, its edits write every one of them, and a saved graph keeps them. The format is the one that
+        reads location's file. The first place given in a format is its place in that format (``places``), which its
+        reader gives the nearest file first; a place in another file of that format, such as a class carded in two model
+        documents of its module, is kept beside it under the format's name and a count (``markdown#2``), one of
+        ``all_places``. A place is moved when the same file gives it again, as a refresh of that file does. Its own file
+        is no other place: a refresh that reads a document again finds the nodes the document alone wrote under the
+        class it describes, and they stay as a fresh read leaves them."""
         if location.file == self.source_file:
             return
         written = Path(location.file)
         format_name = str(self.practice.formats.reading_with(written, self.graph.practices.held.values()) or "graph")
         held = dict(self.data.get(WRITTEN_IN_FACT) or {})
-        if format_name in held and held[format_name][0] != location.file:
-            return
-        held[format_name] = [location.file, location.line or 0, location.end_line or 0]
+        key = next((name for name, place in held.items() if _format_of_place(name) == format_name and place and place[0] == location.file), None)
+        if key is None:
+            key = format_name if format_name not in held else next(f"{format_name}#{count}" for count in range(2, len(held) + 3) if f"{format_name}#{count}" not in held)
+        held[key] = [location.file, location.line or 0, location.end_line or 0]
         self.set_fact(WRITTEN_IN_FACT, held)
 
     def not_written_in(self, file: str) -> None:
         """Take off this node's place in file, a file besides its own, once file no longer writes it, as a card whose
-        line for a member was taken out or renamed; nothing when file never wrote it."""
+        line for a member was taken out or renamed; nothing when file never wrote it. A second file of the format, such
+        as a class's second model document, becomes its place in that format."""
         held = dict(self.data.get(WRITTEN_IN_FACT) or {})
         kept = {name: place for name, place in held.items() if place[0] != file}
-        if kept != held:
-            self.set_fact(WRITTEN_IN_FACT, kept)
+        if kept == held:
+            return
+        for name in [name for name in kept if "#" in name]:
+            if _format_of_place(name) not in kept:
+                kept[_format_of_place(name)] = kept.pop(name)
+        self.set_fact(WRITTEN_IN_FACT, kept)
 
     @property
     def places(self) -> dict[str, Location]:
         """Where this node is written, by format: its own file's format first, then each other format it is written in
-        (``written_at``); a node read from no source, such as a thin slice's increment, has no file of its own."""
+        (``written_at``), one place each; a node read from no source, such as a thin slice's increment, has no file of
+        its own. A second file of a format, such as a class's second card, is one of ``all_places``."""
         own = {} if self.source is None else {str(self.file_language or "graph"): Location(self.source.file, self.source.start_line, self.source.end_line)}
-        others = {name: Location(*place) for name, place in (self.data.get(WRITTEN_IN_FACT) or {}).items()}
+        others = {name: Location(*place) for name, place in (self.data.get(WRITTEN_IN_FACT) or {}).items() if "#" not in name}
         return {**own, **{name: place for name, place in others.items() if name not in own}}
 
     @property
+    def all_places(self) -> list[tuple[str, Location]]:
+        """Every place this node is written in, each with its format: ``places`` first, then each second file of a
+        format it is written in already, such as the second model document that cards a class (``written_at``)."""
+        seconds = [(_format_of_place(name), Location(*place)) for name, place in (self.data.get(WRITTEN_IN_FACT) or {}).items() if "#" in name and place]
+        return [*self.places.items(), *seconds]
+
+    def place_in(self, file: str) -> Location | None:
+        """Its place in file: the lines it is read from when that is file, else its place there in another format or a
+        second file of one (``all_places``); none when file does not write it."""
+        if self.source is not None and self.source.file == file:
+            return Location(self.source.file, self.source.start_line, self.source.end_line)
+        return next((place for _, place in self.all_places if place.file == file), None)
+
+    @property
     def other_places(self) -> list[Location]:
-        """Each place this node is written in besides its own file, as ``places`` lists them after its own; none for a
-        node written only in its own file, which most are, found without working out its own file's format, so a save
+        """Each place this node is written in besides its own file, as ``all_places`` lists them after its own; none for
+        a node written only in its own file, which most are, found without working out its own file's format, so a save
         or a filter that asks it of every node in a large graph stays fast."""
         if not self.data.get(WRITTEN_IN_FACT):
             return []
-        return list(self.places.values())[1:]
+        own = self.source_file
+        return [place for _, place in self.all_places if not own or place.file != own]
 
     @property
     def written_files(self) -> list[Path]:
@@ -3032,7 +3063,7 @@ class Graph(GraphExplorer):
         was, in_graph = part or change.node_path, self.practices.named(change.practice).reading.in_graph
         below = was[len(change.node_path.rpartition("/")[0]):].lstrip("/")
         for node in [each for path in dict.fromkeys((was, *(f"{each.rpartition('/')[0]}/{below}".lstrip("/") for each in held))) for each in in_graph.nodes_at_path(path)]:
-            files = [place.file for place in (node.source, *node.places.values()) if place is not None]
+            files = [place.file for place in (node.source, *(place for _, place in node.all_places)) if place is not None]
             if (part or kind.loads_type(node.type)) and not {change.file, file_now} & set(files) and any(Format.from_extension(Path(file).suffix).name == format for file in files):
                 return node
         return None
@@ -3051,7 +3082,7 @@ class Graph(GraphExplorer):
         if not part and change.path_after(change.node_path) == change.node_path or (left := self.left_in(change, format, part)) is None:
             return
         practice = self.practices.named(change.practice)
-        files = [place.file for place in (left.source, *left.places.values()) if place is not None]
+        files = [place.file for place in (left.source, *(place for _, place in left.all_places)) if place is not None]
         self.reads.refresh([str(Path(practice.reading.in_graph.source_root) / file) for file in dict.fromkeys(files)], checks=False)
         if (left := self.left_in(change, format, part)) is not None:
             raise NodeLeftAsItWas(change, left.source.file, part)
@@ -3222,7 +3253,7 @@ class Graph(GraphExplorer):
             return now
         self.reads.open_path(change.practice, now[0])
         nodes = self.practices.named(change.practice).reading.in_graph.nodes_at_path(now[0])
-        places = [place.file for node in nodes for place in (node.source, *node.places.values()) if place is not None]
+        places = [place.file for node in nodes for place in (node.source, *(place for _, place in node.all_places)) if place is not None]
         return now[0], next((file for file in places if Path(file).suffix == Path(change.file).suffix), now[1])
 
     def _held_since(self, change: NodeChange) -> tuple[str, list[str]]:
