@@ -878,9 +878,17 @@ class Node:
         held = dict(self.data.get(WRITTEN_IN_FACT) or {})
         key = next((name for name, place in held.items() if _format_of_place(name) == format_name and place and place[0] == location.file), None)
         if key is None:
-            key = format_name if format_name not in held else next(f"{format_name}#{count}" for count in range(2, len(held) + 3) if f"{format_name}#{count}" not in held)
+            # Its own file's format is taken by its own file, so a second file of that format is that format's second.
+            taken = {*held, self._own_format}
+            key = format_name if format_name not in taken else next(f"{format_name}#{count}" for count in range(2, len(taken) + 3) if f"{format_name}#{count}" not in taken)
         held[key] = [location.file, location.line or 0, location.end_line or 0]
         self.set_fact(WRITTEN_IN_FACT, held)
+
+    @property
+    def _own_format(self) -> str:
+        """The format of the file this node is read from, the one ``places`` gives first; empty for a node read from no
+        source."""
+        return "" if self.source is None else str(self.file_language or "graph")
 
     def not_written_in(self, file: str) -> None:
         """Take off this node's place in file, a file besides its own, once file no longer writes it, as a card whose
@@ -891,7 +899,7 @@ class Node:
         if kept == held:
             return
         for name in [name for name in kept if "#" in name]:
-            if _format_of_place(name) not in kept:
+            if _format_of_place(name) not in {*kept, self._own_format}:
                 kept[_format_of_place(name)] = kept.pop(name)
         self.set_fact(WRITTEN_IN_FACT, kept)
 
@@ -900,15 +908,17 @@ class Node:
         """Where this node is written, by format: its own file's format first, then each other format it is written in
         (``written_at``), one place each; a node read from no source, such as a thin slice's increment, has no file of
         its own. A second file of a format, such as a class's second card, is one of ``all_places``."""
-        own = {} if self.source is None else {str(self.file_language or "graph"): Location(self.source.file, self.source.start_line, self.source.end_line)}
+        own = {} if self.source is None else {self._own_format: Location(self.source.file, self.source.start_line, self.source.end_line)}
         others = {name: Location(*place) for name, place in (self.data.get(WRITTEN_IN_FACT) or {}).items() if "#" not in name}
         return {**own, **{name: place for name, place in others.items() if name not in own}}
 
     @property
     def all_places(self) -> list[tuple[str, Location]]:
         """Every place this node is written in, each with its format: ``places`` first, then each second file of a
-        format it is written in already, such as the second model document that cards a class (``written_at``)."""
-        seconds = [(_format_of_place(name), Location(*place)) for name, place in (self.data.get(WRITTEN_IN_FACT) or {}).items() if "#" in name and place]
+        format it is written in already, such as the second model document that cards a class (``written_at``), its own
+        file's format among them."""
+        own, held = self._own_format, (self.data.get(WRITTEN_IN_FACT) or {}).items()
+        seconds = [(_format_of_place(name), Location(*place)) for name, place in held if place and ("#" in name or name == own)]
         return [*self.places.items(), *seconds]
 
     def place_in(self, file: str) -> Location | None:

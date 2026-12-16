@@ -74,9 +74,8 @@ class FilesOfChange:
         return list(held.values())
 
     def _files_of(self, node: Node) -> list[str]:
-        places = node.places
-        chosen = places.values() if self._is_drawn else [places[self._format]] if self._format in places else []
-        return [place.file for place in chosen if place.file]
+        # Every file of the format, a second card of a class among them (``Node.all_places``).
+        return [place.file for format, place in node.all_places if place.file and (self._is_drawn or format == self._format)]
 
 
 class FilesHeldBack:

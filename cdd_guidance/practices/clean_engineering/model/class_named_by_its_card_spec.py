@@ -803,6 +803,32 @@ with description("a class carded in two model documents, named by its second car
         expect(self.texts["tools/post/parcel.py"]).not_to(contain("weight"))
 
 
+# Card e477126c485d: a member of a class carded in two model documents that only the cards declare, as Graph's
+# load_working_copy is on graph-model.md, is read from the first card, so its own file is markdown, and its place on the
+# second card was kept under the plain format's name, which its own file's format already took: the graph dropped that
+# place, so the member was found by no tool, file view or drawing that names that card.
+_CARD_MEMBER = {**_TWO_CARDS, "tools/post/parcel.py": "class Sent:\n    pass\n\n\nclass Parcel:\n    weight: int\n"}
+
+
+with description("a member only the two cards of its class declare"):
+    with before.all:
+        project = _ToolsProject(files=_CARD_MEMBER)
+        session = ToolCall({}, project.root).session
+        session.session_graph.current_of("clean_engineering", [project.root / file for file in _CARD_MEMBER])
+        graph = session.session_graph.graph
+        in_graph = next(each for each in graph.practices.opened.values() if each.key == "clean_engineering").reading.in_graph
+        self.member = next(each for each in in_graph.nodes("Operation") if each.path == "tools/post/parcel/send")
+
+    with after.all:
+        _projects_closed()
+
+    with it("should be held at its line on the card it was read from"):
+        expect(self.member.place_in(_POST).line).to(equal(8))
+
+    with it("should be held at its line on its second card"):
+        expect(self.member.place_in(_SENT).line).to(equal(8))
+
+
 # Card e8ba6f4fecb3: a class renamed left every other card that named it typed by, and extending, a class that was gone.
 _LINES_CODE = "class OrderLine:\n    price: int\n\n\nclass Order:\n    lines: list[OrderLine]\n\n    def add(self, line: OrderLine) -> OrderLine:\n        return line\n"
 _NAMING_CARDS = {
