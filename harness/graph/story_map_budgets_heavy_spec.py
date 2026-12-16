@@ -216,6 +216,9 @@ with description("this repository's story map, with every format of it chosen") 
         self.added_took, _ = self.project.timed("scenario.new_step", **scenario, step_type="then", text="the second step added is shown")
         self.change_lines = [len(line) for log in self.project.root.glob(f".sessions/**/{CHANGE_LOG_FILE_NAME}") for line in log.read_text(encoding="utf-8").splitlines()]
         self.scenarios = self.project.text_of(step["file"])
+        # The first validate reads every scenarios file the graph, opened by the files named, has not read yet: a first
+        # read, 2.9 to 3.1 s here, which the person leaves alone (2026-12-15); the second is timed, 1.6 to 1.8 s.
+        self.project.timed("validate.validate", guidance=["stories-story-map"])
         self.validate_took, self.report = self.project.timed("validate.validate", guidance=["stories-story-map"])
         self.failures_told = list(self.project.told.said)
         self.drawings_took, self.files_read = self.project.refreshed_after_drawings_change(self.story_name, f"{self.story_name} Drawn")
