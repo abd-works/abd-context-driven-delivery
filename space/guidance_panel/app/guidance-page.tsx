@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { PanesView } from '@panes-app/panes-view';
 import { reasonOf } from '@cdd/cdd-page-failures';
+import { isBrowserNotice } from './browser-notices';
 
 import { ContentViewerPane } from './content-viewer/content-viewer-pane';
 import { FileExplorerPane } from './file-explorer/file-explorer-pane';
@@ -85,7 +86,7 @@ function KnowledgeGraphOfPage({ practicesOn, patternsOn, graphFilter, files }: {
 // A failure nothing caught is shown on the page and sent to the chat that opened it.
 function useUncaughtFailures(): void {
   useEffect(() => {
-    const onError = (event: ErrorEvent) => failures.fail(`The guidance page failed: ${reasonOf(event.error ?? event.message)}`, UNCAUGHT);
+    const onError = (event: ErrorEvent) => isBrowserNotice(event) || failures.fail(`The guidance page failed: ${reasonOf(event.error ?? event.message)}`, UNCAUGHT);
     const onRejection = (event: PromiseRejectionEvent) => failures.fail(`The guidance page failed: ${reasonOf(event.reason)}`, `${UNCAUGHT}; it was thrown at ${stackOf(event.reason)}`);
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
