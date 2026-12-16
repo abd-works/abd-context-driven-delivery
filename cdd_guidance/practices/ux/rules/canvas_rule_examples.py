@@ -7,7 +7,6 @@ from __future__ import annotations
 import json
 from typing import Optional
 
-from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rule_fixture import RuleFixture
 from harness.annotations.name import Name
@@ -17,6 +16,7 @@ from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import Interaction, Region, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
+from harness.graph.spec_support import reopened_from_save
 
 # The story file sits at its sub-epic's path on the story map, which joins the two.
 _STORY_MAP = "# (E) Choose Lines\n## (E) Choose Lines\n### (S) Customer --> Add Line To Cart\n"
@@ -213,9 +213,7 @@ class CanvasExample:
         checks it too: each node a plain node with only its saved facts and edges. The rule checks each node of its
         types afresh, since the save keeps what the live load found."""
         fixture = RuleFixture(Ux, self.files, beside=(Stories,))
-        fixture.practice.reading.graph.save_json()
-        reopened = Graph()
-        reopened.reads.open_saved(fixture.root)
+        reopened = reopened_from_save(fixture.root)
         context = RuleCheckContext(reopened.practices.named("ux"))
         return [finding.message for kind in rule.node_types for node in context.nodes(kind) for finding in rule.check(node, context)]
 
