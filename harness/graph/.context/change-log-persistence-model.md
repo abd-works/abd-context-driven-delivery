@@ -380,6 +380,7 @@ Such a change was never written there: its format was off, or failed. Its file m
 + drawings_show_undone(drawings: list[DrawingUndone]): None
 + undone_drawings(written: FidelityFormat): list[DrawingUndone]
 + drawn_without(undone: list[DrawingUndone]): None
++ wait_past(position: int, seconds: float): None
 
 ## FilesOfEdit
 

@@ -24,6 +24,26 @@ Mixed into *Session*: the published graph tools a page browsing the session's fi
 	-> NodeSpans.collect
 + graph_members(): list[NodeSource]
 	-> Graph.source_members
++ graph_changes_after(position: int): GraphChanges
+
+## GraphChanges
+
+The change log's last position, which a page waits past next, and each node edited after the position the page asked about (session.graph_changes_after), in the order made; a position past the one asked about with no node changed means the log no longer holds those edits, so the page reads its trees whole again.
+
+------
++ position: int
++ changed: list[ChangedNode]
+----
++ {static} of(changes: ChangeLog, position: int): GraphChanges
+
+## ChangedNode
+
+One node an edit changed: its practice, the path it had before the edit, and the path it has after it, the same for an edit that left it where it was, another for a rename or a move, none once the edit removed it. A page reads again the entries of its tree those paths sit in.
+
+------
++ practice: str
++ path: str
++ path_after: str | None
 
 ## FileManager
 
