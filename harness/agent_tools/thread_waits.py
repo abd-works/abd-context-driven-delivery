@@ -524,6 +524,15 @@ class WaitedLock:
     def __exit__(self, *_exc: object) -> None:
         self.release()
 
+    def take_within(self, seconds: float) -> bool:
+        """Take the lock, waiting in line for another holder no longer than seconds; whether it was taken. A caller that
+        took it releases it (``release``). A short wait tells the caller nothing, as one longer than a report interval
+        would."""
+        taken = self._lock.acquire(timeout=seconds)
+        if taken:
+            self._taken()
+        return taken
+
     def take_if_free(self) -> bool:
         """Take the lock when no other thread holds it, never waiting; whether it was taken. A caller that took it
         releases it (``release``)."""

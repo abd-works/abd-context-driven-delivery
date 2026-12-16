@@ -12,7 +12,7 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.tool_call import ToolCall
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
-from cdd_guidance.practices.stories.model.shown_maps import WAITED_AT_MOST_SECONDS, ShownMaps, StoryMapCatchingUp
+from cdd_guidance.practices.stories.model.shown_maps import TRIED_ALONE, WAITED_AT_MOST_SECONDS, ShownMaps, StoryMapCatchingUp
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
@@ -72,19 +72,33 @@ class _Clock:
 
 
 class _Lock:
-    """The graph's turn or its reads, held by another call while held_elsewhere, and noting whether the poll holds it."""
+    """The graph's turn or its reads, held by another call while held_elsewhere, and noting whether the poll holds it.
+    A wait in line for it of timeout seconds takes as long on clock, and gets it when given_in_line, as a steady stream of
+    edits, each holding it a moment, lets a call waiting in line in between them."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: "_Clock") -> None:
+        self._clock = clock
         self.held_elsewhere = False
+        self.given_in_line = False
         self.held_here = 0
+        self.tried_alone = 0
+        self.waited_in_line = 0
 
-    def acquire(self, blocking: bool = True) -> bool:
-        if self.held_elsewhere:
-            if blocking:
-                raise AssertionError("the poll waited on a lock another call holds, with no end to the wait")
+    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+        if not self.held_elsewhere:
+            self.held_here += 1
+            return True
+        if not blocking:
+            self.tried_alone += 1
             return False
-        self.held_here += 1
-        return True
+        if timeout < 0:
+            raise AssertionError("the poll waited on a lock another call holds, with no end to the wait")
+        self.waited_in_line += 1
+        if self.given_in_line:
+            self.held_here += 1
+            return True
+        self._clock.at += timeout
+        return False
 
     def take_if_free(self) -> bool:
         return self.acquire(blocking=False)
@@ -100,10 +114,10 @@ class _Lock:
 class _Graph:
     """A session whose graph holds nodes at revision, with a turn and reads other calls hold or let go."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: "_Clock") -> None:
         self.revision = 1
-        self.turn = _Lock()
-        self.reads = _Lock()
+        self.turn = _Lock(clock)
+        self.reads = _Lock(clock)
 
     @property
     def session(self):
@@ -127,16 +141,19 @@ class _Maps:
         self._graph = graph
         self.made = 0
         self.held_as_made: list[tuple[int, int]] = []
+        self.meanwhile = lambda: None
 
     def __call__(self) -> str:
         self.made += 1
+        self.meanwhile()
         self.held_as_made.append((self._graph.turn.held_here, self._graph.reads.held_here))
         return f"map {self.made}"
 
 
 def _polled_again(self, changed: bool) -> None:
     """A poll made once, then again after the nodes changed when changed, with the shown map's clock and locks."""
-    self.graph, self.clock = _Graph(), _Clock()
+    self.clock = _Clock()
+    self.graph = _Graph(self.clock)
     self.shown_maps = ShownMaps(self.clock)
     self.maps = _Maps(self.graph)
     self.first = self.shown_maps.shown_for(self.graph.session, self.maps)
@@ -198,7 +215,7 @@ with description("the story map the Story UI polls"):
             expect(self.answer).to(be_a(StoryMapCatchingUp))
 
         with it("should have waited the longest wait and no longer"):
-            expect(self.clock.at - 60).to(equal(WAITED_AT_MOST_SECONDS))
+            expect(round(self.clock.at - 60, 6)).to(equal(WAITED_AT_MOST_SECONDS))
 
         with it("should make no map"):
             expect(self.maps.made).to(equal(1))
@@ -222,3 +239,36 @@ with description("the story map the Story UI polls"):
 
         with it("should answer at once, without waiting for that edit"):
             expect(self.clock.at).to(equal(60))
+
+    # From the review of card 15cabd7b3499: the map is stamped with the nodes it was made from, so an edit that lands
+    # while it is made is seen by the next poll, never hidden behind a map that looks current.
+    with context("polled again after the nodes changed, an edit landing while the map is made"):
+        with before.all:
+            _polled_again(self, changed=True)
+
+            def edited() -> None:
+                self.graph.revision += 1
+
+            self.maps.meanwhile = edited
+            self.shown_maps.shown_for(self.graph.session, self.maps)
+            self.maps.meanwhile = lambda: None
+            self.shown = self.shown_maps.shown_for(self.graph.session, self.maps)
+
+        with it("should make the map again at the next poll"):
+            expect(self.shown).to(equal("map 3"))
+
+    # A steady stream of edits, each holding the turn a moment, leaves it free for no try alone; the poll waits briefly in
+    # line for it after a few tries, so it gets the map instead of catching up for the whole longest wait.
+    with context("polled again after the nodes changed, under a steady stream of edits"):
+        with before.all:
+            _polled_again(self, changed=True)
+            self.graph.turn.held_elsewhere = True
+            self.graph.turn.given_in_line = True
+            self.shown = self.shown_maps.shown_for(self.graph.session, self.maps)
+
+        with it("should show the map made once it got its place in line"):
+            expect(self.shown).to(equal("map 2"))
+
+        with it("should try alone a few times first, so the edits are not held up while the graph is mostly free"):
+            expect((self.graph.turn.tried_alone, self.graph.turn.waited_in_line)).to(equal((TRIED_ALONE, 1)))
+

@@ -396,10 +396,13 @@ class EditTurn:
     def __init__(self) -> None:
         self._lock = WaitedLock()
 
-    def acquire(self, blocking: bool = True) -> bool:
-        """Take the turn, waiting for another holder unless blocking is false; whether it was taken."""
+    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+        """Take the turn, waiting for another holder unless blocking is false, and no longer than timeout seconds when
+        one is given; whether it was taken."""
         if not blocking:
             return self._lock.take_if_free()
+        if timeout >= 0:
+            return self._lock.take_within(timeout)
         self._lock.take()
         return True
 

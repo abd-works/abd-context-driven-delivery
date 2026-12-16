@@ -144,6 +144,21 @@ with description("a lock whose taking counts as waiting"):
         with it("should name the thread waiting to take it"):
             expect(_waiters_seen(self.lock)).to(equal("the waiting thread"))
 
+        # Card d2da51596261: the Story UI's poll waits briefly in line for the edit turn, and no longer.
+        with it("should be refused to a taking that waits in line for less than the holder holds it"):
+            holder = _held_by_another_thread(self.lock, WAIT_SECONDS)
+            taken = self.lock.take_within(WAIT_SECONDS / 10)
+            holder.join()
+            expect(taken).to(equal(False))
+
+        with it("should be given to a taking that waits in line for longer than the holder holds it"):
+            holder = _held_by_another_thread(self.lock, WAIT_SECONDS / 10)
+            taken = self.lock.take_within(WAIT_SECONDS * 5)
+            if taken:
+                self.lock.release()
+            holder.join()
+            expect(taken).to(equal(True))
+
     # A render after a restart waited seven minutes on another call's whole read of the graph and heard nothing, so
     # Claude Code gave up on it after five (card c68d1011c2f3).
     with context("that another call holds while it reads for longer than a call waits between reports"):

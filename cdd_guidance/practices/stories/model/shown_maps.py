@@ -19,6 +19,9 @@ CHECKED_EVERY_SECONDS = 10.0
 # The longest a poll waits for other calls to let go of the graph once its nodes changed, and how often it tries.
 WAITED_AT_MOST_SECONDS = 30.0
 TRIED_EVERY_SECONDS = 0.05
+# How many tries a poll makes for the graph alone before each try waits briefly in line for the turn, and how long.
+TRIED_ALONE = 5
+WAITED_IN_LINE_SECONDS = 0.5
 
 
 class _Shown:
@@ -66,7 +69,9 @@ class ShownMaps:
     while another robot's edit or read runs (the person, 2026-12-16: "I deleted Start Session; it reloaded and Start
     Session is still there"). It tries for them every TRIED_EVERY_SECONDS and holds neither between tries, as
     ``GraphReads.unchanging_after_answer`` waits for the reads with the turn let go, so the edits behind it take the
-    turn meanwhile. After WAITED_AT_MOST_SECONDS it answers *StoryMapCatchingUp*, never the old map (card 15cabd7b3499)."""
+    turn meanwhile. After TRIED_ALONE tries, each try waits up to WAITED_IN_LINE_SECONDS in line for the turn, so a steady
+    stream of edits, which leaves the turn free at no moment a try alone comes, lets it in between two of them. After
+    WAITED_AT_MOST_SECONDS it answers *StoryMapCatchingUp*, never the old map (cards 15cabd7b3499, d2da51596261)."""
 
     def __init__(self, clock: PollClock | None = None) -> None:
         self._held: WeakKeyDictionary[object, _Shown] = WeakKeyDictionary()
@@ -84,10 +89,14 @@ class ShownMaps:
         # A map of the nodes the graph holds now is answered at once during an edit or a read; any other waits for them.
         unchanged = held is not None and held.revision == revision
         started = self._clock.now()
+        tries = 0
         while True:
-            shown = self._made_if_free(session, made)
+            waited = self._clock.now() - started
+            in_line = 0.0 if tries < TRIED_ALONE else min(WAITED_IN_LINE_SECONDS, WAITED_AT_MOST_SECONDS - waited)
+            shown = self._made_if_free(session, made, in_line)
             if shown is not None:
                 break
+            tries += 1
             waited = self._clock.now() - started
             if unchanged:
                 return held.shown
@@ -95,21 +104,24 @@ class ShownMaps:
                 raise StoryMapCatchingUp(session.name, waited)
             self._clock.sleep(min(TRIED_EVERY_SECONDS, WAITED_AT_MOST_SECONDS - waited))
         with self._lock:
-            self._held[session.session_graph] = _Shown(shown, session.graph.paths.revision)
-        return shown
+            self._held[session.session_graph] = shown
+        return shown.shown
 
     @staticmethod
-    def _made_if_free(session: Session, made: Callable[[], StoryMap]) -> StoryMap | None:
-        """The map made holding the graph's turn and then its reads, the order every call takes them in, when no other
-        call holds either; none, holding neither, when one does."""
+    def _made_if_free(session: Session, made: Callable[[], StoryMap], in_line: float) -> _Shown | None:
+        """The map made holding the graph's turn and then its reads, the order every call takes them in, stamped with the
+        nodes the graph held as it was made: read with the turn held, so an edit that lands while it is made is seen by
+        the next poll. None, holding neither, when another call holds either; the turn is waited for in line for in_line
+        seconds, when given, and the reads never, so no edit waits behind a poll that waits for a read."""
         turns, reads = session.graph.changes.taking_turns, session.graph.reads.changing
-        if not turns.acquire(blocking=False):
+        if not (turns.acquire(timeout=in_line) if in_line > 0 else turns.acquire(blocking=False)):
             return None
         try:
             if not reads.take_if_free():
                 return None
             try:
-                return made()
+                revision = session.graph.paths.revision
+                return _Shown(made(), revision)
             finally:
                 reads.release()
         finally:
