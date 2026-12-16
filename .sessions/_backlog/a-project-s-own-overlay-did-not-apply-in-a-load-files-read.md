@@ -1,0 +1,3 @@
+# A project's own overlay did not apply in a load_files read
+
+Seen by Ledger on card bcdb56d26ba1: the pml_mern overlay, kept in pml-web's own guidelines folder, did not apply in a scratch Graph.load_files(overlays=["pml_mern"]) read, so the fix was proved with lern_domain_driven (same aggregate path template). Check whether a project-kept pattern is found by load_files, with a failing example first. Also note: c77b087f9 changes node paths under lern_domain_driven and pml_mern (the template no longer joins them), so old change-log entries naming template paths no longer resolve; pml-web's were withdrawn.
