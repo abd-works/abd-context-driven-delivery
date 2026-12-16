@@ -50,6 +50,7 @@ from harness.diagnostics.probe_outcome import raised_by_a_bug
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.saved_graph import SavedNode, SavedPractice
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.guidance.stages import STAGES
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.markdown.format import Format
 from harness.whiteboard import Whiteboard
@@ -306,10 +307,12 @@ class RendersDone:
         return list(self._failures)
 
     def drawn(self, after: AlignmentDiagnosis) -> set[str]:
-        """The slugs of the fidelities now drawn from their master: a render drew them, none failed, and the diagnosis
-        after holds no conflict between their formats."""
+        """The slugs of the fidelities now drawn from their master: those a render drew, and those the diagnosis after
+        finds in step, of the fidelities it went through; never one a render failed for or whose formats are left in
+        conflict. A fidelity in step is kept too, so a master made later is seen as changed and drawn from."""
         conflicted = {gap.fidelity for gap in after.gaps if gap.kind == FORMATS_CONFLICT}
-        return self._rendered - self._failed - conflicted
+        in_step = set(after.fidelities) - {gap.fidelity for gap in after.gaps}
+        return (self._rendered | in_step) - self._failed - conflicted
 
 
 class LeadingNote:
@@ -531,8 +534,9 @@ class _FidelityAlignment:
 
     @property
     def stage_title(self) -> str:
-        """The title of the stage the fidelity is in, such as `Discovery`."""
-        return self._fidelity.stage.capitalize()
+        """The title of the stage the fidelity is in, such as `Discovery`; its own stage name when it names no stage."""
+        stage = STAGES.of(self._fidelity.stage)
+        return stage.title if stage is not None else self._fidelity.stage
 
     @property
     def leading_group(self) -> str:
@@ -617,8 +621,8 @@ class SessionAlignment:
 
     def align(self) -> AlignmentResult:
         """Render each file a diagnosis says a render closes, from the source the gap names, then diagnose again. Each
-        failure is answered as data and the next gap is still worked. Each fidelity a render drew, with no render failed
-        and no conflict left, keeps the master its formats are now drawn from, so a master made since is drawn from the
+        failure is answered as data and the next gap is still worked. Each fidelity a render drew or found in step, with
+        no render failed and no conflict left, keeps the master its formats are now drawn from, so a master made since is drawn from the
         next time; the person is told once of the stages drawn from another format than the markdown."""
         renders = RendersDone()
         for gap in (gap for gap in self.diagnose().gaps if gap.is_alignable):

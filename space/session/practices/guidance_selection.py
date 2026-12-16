@@ -284,8 +284,8 @@ class GuidanceSelection:
             leading = self.leading_group(fidelity, chosen)
             if leading:
                 led.setdefault(leading, [])
-                led[leading] += [] if fidelity.stage.capitalize() in led[leading] else [fidelity.stage.capitalize()]
-        return {label: [stage.title for stage in STAGES if stage.title in stages] for label, stages in led.items()}
+                led[leading] += [] if fidelity.stage in led[leading] else [fidelity.stage]
+        return {label: [stage.title for stage in STAGES if stage.name in stages] for label, stages in led.items()}
 
     def leading_group(self, fidelity: FidelityGuidance, chosen: Iterable[str]) -> str:
         """The format group fidelity's formats are aligned from, of the groups chosen for it: the master a person made,

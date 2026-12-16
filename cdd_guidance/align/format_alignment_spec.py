@@ -219,8 +219,9 @@ def _gap(fidelity: str, kind: str = FORMAT_LACKS) -> AlignmentGap:
 
 
 def _drawn(renders: RendersDone, *left: AlignmentGap) -> list[str]:
-    """The fidelities renders keep as drawn from their master, with the gaps left after the renders."""
-    return sorted(renders.drawn(AlignmentDiagnosis([], list(left))))
+    """The fidelities renders keep as drawn from their master, of the story map covered, with the gaps left after the
+    renders."""
+    return sorted(renders.drawn(AlignmentDiagnosis(["stories-story-map"], list(left))))
 
 
 # Card 927e1a9fa8e2: an alignment kept every fidelity as drawn from its master, even one no render ran for or one left
@@ -232,9 +233,14 @@ with description("the renders an alignment made"):
             renders.took(_gap("stories-story-map"), [AlignedFile(DRAWING, "drawio", STORY_MAP)])
             expect(_drawn(renders)).to(equal(["stories-story-map"]))
 
-    with context("with a fidelity no render ran for"):
+    # Card 09892a47f712: a session already in step kept no master, so a master made since redrew nothing.
+    with context("with a fidelity in step that no render ran for"):
+        with it("should keep it as drawn from its master"):
+            expect(_drawn(RendersDone())).to(equal(["stories-story-map"]))
+
+    with context("with a fidelity left with a gap no render closed"):
         with it("should keep nothing"):
-            expect(_drawn(RendersDone())).to(equal([]))
+            expect(_drawn(RendersDone(), _gap("stories-story-map"))).to(equal([]))
 
     with context("with a fidelity whose render failed"):
         with it("should keep nothing"):
