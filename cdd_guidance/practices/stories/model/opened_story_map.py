@@ -780,7 +780,7 @@ class OpenedStoryMap(OpenedSections):
         (*StoryMapEditRefused*) when the map shows none of story's scenarios, as a story map does, or no story test
         writes story or a story beside it."""
         if not story.scenarios:
-            raise StoryMapEditRefused(story, "write_missing_scenarios", f"{self.file} holds no scenario of {story.name}: open it from its scenarios file")
+            raise StoryMapEditRefused(story, "write_missing_scenarios", self._no_scenarios_said(story))
         tested_in = self._story_test_formats(story)
         if not tested_in:
             raise StoryMapEditRefused(story, "write_missing_scenarios", f"no story test writes {story.name}, or a story beside it in {self.file}, so its scenarios have nowhere to go")
@@ -791,6 +791,15 @@ class OpenedStoryMap(OpenedSections):
         lacking = story.browser_tests_lacking([scenario for scenario in story.scenarios if scenario not in apart])
         self.code_left = "\n".join([*lacking, *(f"{said}, so its missing scenarios were not written there" for said in not_chosen)])
         return self._scenarios_left_told(apart)
+
+    def _no_scenarios_said(self, story: StoryNode, why: str = "") -> str:
+        """Why an edit of story's scenarios or story tests is refused when this map shows none of its scenarios, and what
+        to do: open it from the scenarios files that hold them, named, as a story map shows none; or, when no other file
+        holds any, add one first, since a story with no scenarios has no file to open it from (issue 266)."""
+        held = [file for file in story.scenarios_files if file != self.file]
+        if held:
+            return f"{self.file} holds no scenario of {story.name}{why}: open it from its scenarios file, {' or '.join(held)}"
+        return f"{story.name} has no scenarios yet: add one first (story.new_scenario)"
 
     def _tests_not_chosen_said(self, story: StoryNode, formats: list[str]) -> list[str]:
         """Each story test of formats, languages the session has not chosen, that writes story or names a story beside it,
@@ -870,7 +879,7 @@ class OpenedStoryMap(OpenedSections):
         writes no story test in language, the session has it switched off, or a story test in it writes story."""
         format = self._story_test_format(story, "make_story_test", language)
         if not story.scenarios:
-            raise StoryMapEditRefused(story, "make_story_test", f"{self.file} holds no scenario of {story.name}: open it from its scenarios file")
+            raise StoryMapEditRefused(story, "make_story_test", self._no_scenarios_said(story))
         tested = sorted(self._story_tests_naming(story, format))
         path, _ = self._own_story_test(story, format).written(set())
         if tested:
@@ -901,7 +910,7 @@ class OpenedStoryMap(OpenedSections):
         if not files:
             raise StoryMapEditRefused(story, "remove_story_test", f"no story test in {format} writes {story.name}")
         if not story.scenarios:
-            raise StoryMapEditRefused(story, "remove_story_test", f"{self.file} holds no scenario of {story.name}, so what its story test holds that no tool wrote cannot be told: open it from its scenarios file")
+            raise StoryMapEditRefused(story, "remove_story_test", self._no_scenarios_said(story, ", so what its story test holds that no tool wrote cannot be told"))
         named ={block.file for block in self.story_names_in(format).last_naming(story.read_path, "")}
         if shared := sorted({*named, *(file for file in files if SHARED_STORY_FILE in file.rpartition("/")[2])}):
             raise StoryMapEditRefused(story, "remove_story_test", f"{', '.join(shared)} holds scenarios other files run, which would no longer load: remove each scenario of {story.name} instead (scenario.remove)")

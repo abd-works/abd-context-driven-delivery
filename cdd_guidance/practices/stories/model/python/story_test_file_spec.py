@@ -33,6 +33,10 @@ CALLED_TEXT = (
     '            with when("the Person closes the board"):\n                world.close()\n            with then("the list of boards shows"):\n                world.expect_list()\n'
 )
 STORY = "show-boards/open-boards/close-any-board"
+# A story of the map no scenarios file holds, with a story test a person began that writes no scenario of it.
+OPEN_STORY = "show-boards/open-boards/open-any-board"
+OPEN_TEST = "story_tests/show-boards/open-boards/open-any-board/open_any_board_story.test.py"
+OPEN_TEST_TEXT = 'from story_test import story\n\n# Story: Open Any Board\nwith story("Open Any Board"):\n    pass\n'
 STORY_MAP = "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n### (S) Person --> Close Any Board\n"
 FILES = {
     MAP_FILE: STORY_MAP,
@@ -55,6 +59,15 @@ def asked(project: BoardsProject, tool: str, **arguments) -> dict:
 def refusal(project: BoardsProject, tool: str, **arguments) -> str:
     try:
         asked(project, tool, **arguments)
+    except Exception as refused:
+        return str(refused)
+    return ""
+
+
+def missing_scenarios_refusal(project: BoardsProject, **arguments) -> str:
+    """What story.write_missing_scenarios, which takes no language, is refused with; empty when it is not."""
+    try:
+        project.call_from_chat("story.write_missing_scenarios", **arguments)
     except Exception as refused:
         return str(refused)
     return ""
@@ -117,13 +130,34 @@ with description("a story's own story test in Python") as self:
             self.removed = refusal(self.project, "story.remove_story_test")
 
         with it("should be refused from the story map, which shows no scenario, naming the file to open the story from"):
-            expect(self.from_the_map).to(contain("open it from its scenarios file"))
+            expect(self.from_the_map).to(contain("open it from its scenarios file", SCENARIOS))
 
         with it("should be refused in a language Stories writes no story test in, naming those it writes"):
             expect(self.in_ruby).to(contain("ruby", "python"))
 
         with it("should be refused a removal, saying no story test writes the story"):
             expect(self.removed).to(contain("no story test in python writes Close Any Board"))
+
+    # The Graph app's node view offers these on every story, so a story with no scenarios yet is asked too (issue 266):
+    # it has no scenarios file to open it from, so the refusal says to add a scenario first.
+    with context("asked from the story map for a story no scenarios file holds"):
+        with before.all:
+            self.project = BoardsProject({**FILES, OPEN_TEST: OPEN_TEST_TEXT})
+            self.missing = missing_scenarios_refusal(self.project, file=MAP_FILE, read_path=OPEN_STORY)
+            self.made = refusal(self.project, "story.make_story_test", file=MAP_FILE, read_path=OPEN_STORY)
+            self.removed = refusal(self.project, "story.remove_story_test", file=MAP_FILE, read_path=OPEN_STORY)
+
+        with it("should refuse to write its missing scenarios, saying to add a scenario first"):
+            expect(self.missing).to(contain("Open Any Board has no scenarios yet: add one first (story.new_scenario)"))
+
+        with it("should refuse to make its story test, saying to add a scenario first"):
+            expect(self.made).to(contain("Open Any Board has no scenarios yet: add one first (story.new_scenario)"))
+
+        with it("should refuse to remove its story test, saying to add a scenario first"):
+            expect(self.removed).to(contain("Open Any Board has no scenarios yet: add one first (story.new_scenario)"))
+
+        with it("should never send the person to a scenarios file it does not have"):
+            expect(self.missing + self.made + self.removed).not_to(contain("open it from its scenarios file"))
 
     with context("that holds code a person wrote, removed"):
         with before.all:
