@@ -31,6 +31,12 @@ def _child(entry: dict[str, Any], label: str) -> dict[str, Any]:
     return next(child for child in entry["children"] if child["label"] == label)
 
 
+def _creations(entry: dict[str, Any]) -> list[tuple[str, str, dict[str, str]]]:
+    """What entry offers to create, each the kind's label, the node tool that makes it and what that tool is sent
+    besides the new node's name."""
+    return [(each["label"], each["tool"], each["arguments"]) for each in entry["creations"]]
+
+
 def _opened(shop: Shop, entry: dict[str, Any]) -> dict[str, Any]:
     """entry's branch, as the page opens it."""
     return shop.call("graph.explorer_branch", node_id=entry["node"]["node_id"], filter=_STORIES)
@@ -78,6 +84,18 @@ with description("the Stories tree of a story map with its thin slice") as self:
         epic = _child(self.story_map, "Sell Books")["node"]
         held = self.shop.graph.node(epic["node_id"])
         expect([epic["path"], held.path, held.parent.type]).to(equal(["sell-books", "sell-books", "Practice"]))
+
+    with it("should offer at the root a new Epic and a new Increment, each made by the story map's own node tool"):
+        expect(_creations(self.root)).to(equal([("Epic", "story-map.new_epic", {"file": MAP}), ("Increment", "story-map.new_increment", {"file": MAP})]))
+
+    with it("should offer in the Story Map a new Epic, made by story-map.new_epic on the story map"):
+        expect(_creations(self.story_map)).to(equal([("Epic", "story-map.new_epic", {"file": MAP})]))
+
+    with it("should offer in the Increments a new Increment, made by story-map.new_increment on the story map"):
+        expect(_creations(self.increments)).to(equal([("Increment", "story-map.new_increment", {"file": MAP})]))
+
+    with it("should offer nothing to create on an epic's entry, whose own client adds its children"):
+        expect(_child(self.story_map, "Sell Books")["creations"]).to(equal([]))
 
     with context("with only the thin slice's file listed"):
         with before.all:
@@ -186,3 +204,19 @@ with description("a move whose target is an area, at the place the panel names i
 
     with it("should leave the story map as it was"):
         expect(self.shop.text(MAP)).to(equal(self.map_before))
+
+
+with description("a new epic made by what the Story Map offers") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.shop = Shop({file: FILES[file] for file in (MAP, SLICE)})
+        self.shop.graph.reads.open_files([self.shop.root / MAP, self.shop.root / SLICE])
+        offered = _child(self.shop.call("graph.explorer_trees", filter=_STORIES)[0], "Story Map")["creations"][0]
+        self.shop.call(offered["tool"], **offered["arguments"], name="Gift Books")
+        self.story_map = _child(self.shop.call("graph.explorer_trees", filter=_STORIES)[0], "Story Map")
+
+    with after.all:
+        self.made.remove()
+
+    with it("should show the new epic last in the Story Map"):
+        expect(_labels(self.story_map)).to(equal(["Sell Books", "Gift Books"]))

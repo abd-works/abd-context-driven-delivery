@@ -22,6 +22,7 @@ from harness.graph.file_lines import text_at
 from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.model_node import schema_sync_paused
+from harness.graph.node_creation import NodeCreation
 from harness.graph.node_links import LinkText
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.skipped_folders import skips_folder
@@ -118,6 +119,13 @@ class UxReading(PracticeReading):
     def root(self) -> Path:
         """The folder the practice reads its UX maps from."""
         return Path(self.in_graph.source_root)
+
+    def explorer_creations(self, area: str = "") -> list[NodeCreation]:
+        """A new Screen at the root, added last to the UX map by ``ux-map.new_screen`` (the person, 2026-12-16: create
+        top-level nodes); one for each map, each named for its map when the project keeps more than one."""
+        maps = [] if area else [node for node in self.in_graph.edge_index.direct_children(self.in_graph.root) if node.type == "UxMap"]
+        named = len(maps) > 1
+        return [NodeCreation(f"Screen in {map.name}" if named else "Screen", "ux-map.new_screen", {"file": map.source.file, "read_path": map.path}) for map in maps]
 
     @cached_property
     def maps(self) -> UxMapsRead:

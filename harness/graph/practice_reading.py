@@ -11,6 +11,7 @@ from harness.graph.load_scope import LoadScope, lies_under, those_under
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.names_in_text import NameInText, NamesInText, NamesListed
 from harness.graph.node_links import WrittenLinks, links_written_as
+from harness.graph.node_creation import NodeCreation
 from harness.graph.node_metric import NodeMetric, measured_metrics
 from harness.graph.practice_files import PracticeFiles, higher_fidelity
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
@@ -83,6 +84,13 @@ class PracticeReading:
     """The areas the explorer tree shows the practice's root in, each its name and the kind of direct edge that hangs
     its entries under the root, such as Stories' Story Map of epics and Increments of its thin slice: each area lists
     those entries, and an entry no area names stays straight under the root."""
+
+    def explorer_creations(self, area: str = "") -> list[NodeCreation]:
+        """The nodes a person may create at the practice's root, area empty, or in its area called area (one of
+        ``explorer_areas``), each with the node tool that makes it and what that tool is sent besides the name, such as
+        Stories' new Epic on its story map: none for a practice that names none. Every other node's entry adds its
+        children through its own client."""
+        return []
 
     folder_types: frozenset[str] = frozenset()
     """Node types read from a folder, whose file is the folder's path; the explorer labels each by its path from the

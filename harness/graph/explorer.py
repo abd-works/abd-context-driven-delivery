@@ -14,6 +14,7 @@ from harness.graph.edge import Edge
 from harness.graph.fidelities_disagree import FidelitiesDisagree, FidelityWarning
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.lines_reached import LinesReached, ReachedOn
+from harness.graph.node_creation import NodeCreation
 from harness.graph.node_metric import NodeMetric
 from harness.graph.unchecked_files import UncheckedFiles
 from harness.graph.violation import Violation
@@ -344,6 +345,17 @@ class ExplorerEntry(NodeAnswer):
     def placed_by(self, edge: Edge) -> ExplorerEntry:
         """This entry as the relationship edge puts it at its place."""
         return ExplorerEntry(self._node, self._children, self._children_left_out, self._label, self._rules, self._metrics, edge, warnings=self._warnings)
+
+    @property
+    @data_field
+    def creations(self) -> list[NodeCreation]:
+        """What a person may create at this entry when it is a practice's root or an area of it, such as a new Epic in
+        the Story Map, each with the node tool that makes it (``PracticeReading.explorer_creations``); none anywhere
+        else, where the node's own client adds its children."""
+        node = self._node
+        if node.practice is None or not (node.is_area or node.type == "Practice"):
+            return []
+        return node.practice.reading.explorer_creations(node.name if node.is_area else "")
 
     @property
     @data_field

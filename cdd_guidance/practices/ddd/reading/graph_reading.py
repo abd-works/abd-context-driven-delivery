@@ -27,6 +27,7 @@ from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.saved_graph import WRITTEN_IN_FACT, NodeIdentity
 from harness.graph.saved_graph import FactValue
 from harness.graph.location import Location
+from harness.graph.node_creation import NodeCreation
 from harness.graph.practice_node_types import PracticeNodeTypes
 from harness.graph.practice_reading import PracticeReading, context_documents
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -322,6 +323,17 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         links = ContextFileLinks(self, file)
         with FilesOfEdit(self.graph, [self.root / file, *links.files]).or_taken_back(), links.kept():
             yield
+
+    def explorer_creations(self, area: str = "") -> list[NodeCreation]:
+        """A new Bounded Context at the root, at the top of the domain, made after the last top-level context a
+        document describes (``BoundedContext.new_context_after``), since ``new_bounded_context`` nests the new one in
+        its context (the person, 2026-12-16: "DDD a bounded context"). None when no document describes a top-level
+        context yet, which no tool starts."""
+        top = [node for node in self.in_graph.edge_index.direct_children(self.in_graph.root) if node.type == "BoundedContext" and self.document_place(node) is not None]
+        if area or not top:
+            return []
+        last = top[-1]
+        return [NodeCreation("Bounded Context", "bounded-context.new_context_after", {"file": last.source.file, "read_path": last.path})]
 
     def anchors_in(self, file: str) -> dict[int, str]:
         """The anchor each context and aggregate file heads is linked by, by its node's identity."""

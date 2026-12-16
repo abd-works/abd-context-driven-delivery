@@ -16,6 +16,7 @@ from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
 from harness.graph.node_links import JoinedLinks
 from harness.graph.names_in_text import NameInText
+from harness.graph.node_creation import NodeCreation
 from harness.graph.practice_reading import PracticeReading, files_read_under
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
@@ -465,6 +466,18 @@ class StoriesReading(PracticeReading):
     # The story map's epics and the thin slice's increments, each under an area of the root of its own (the person,
     # 2026-12-16: "increments ... and story map are separate 2nd level nodes with stories").
     explorer_areas = (("Story Map", "decomposedInto"), ("Increments", "increments"))
+
+    def explorer_creations(self, area: str = "") -> list[NodeCreation]:
+        """A new Epic in the Story Map and a new Increment in the Increments, each made by the story map's own node tool
+        on the project's story map, the nearest one at or above the practice's folder; both at the root, so a map with
+        neither, whose areas the tree leaves out, still offers them (the person, 2026-12-16: "Story Map needs a create
+        Epic"). None when the project holds no story map inside its folder, which no tool makes yet."""
+        nearest = StoryMapFiles(self.root).nearest()
+        if nearest is None or not nearest.resolve().is_relative_to(self.root.resolve()):
+            return []
+        file = {"file": nearest.resolve().relative_to(self.root.resolve()).as_posix()}
+        epic, increment = NodeCreation("Epic", "story-map.new_epic", file), NodeCreation("Increment", "story-map.new_increment", file)
+        return {"": [epic, increment], "Story Map": [epic], "Increments": [increment]}.get(area, [])
 
     def files_of_names(self) -> list[Path]:
         """The nearest story map with the thin slices beside it, which name every epic, story and increment; for a
