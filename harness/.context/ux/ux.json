@@ -5832,7 +5832,7 @@
             "when": "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a the **Person** turns Send directly on in the guidance panel](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-2)",
             "thens": [
               "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a the CDD Kanban's *Send fixes directly* switch shows on](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-3)",
-              "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a the File Explorer's switch shows on](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-3/step-1)"
+              "[Send To Chat Directly Or To Prompt First \u203a Turn the switch once for every window \u203a a comment sent from the Content Viewer goes straight to the chat chosen](#interact-with-generated-content-using-guidance-panel/send-work-to-chat/send-to-chat-directly-or-to-prompt-first/turn-the-switch-once-for-every-window/step-3/step-1)"
             ]
           },
           "state": {

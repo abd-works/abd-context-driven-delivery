@@ -159,10 +159,12 @@ Intended (the person, 2026-12-10, "Send directly impacts comments on content, ru
 
 #### Scenario: Turn the switch once for every window
 
-*Given* the guidance panel, the CDD Kanban and the File Explorer are open, with Send directly off  
+*Given* the guidance panel, the CDD Kanban and the Content Viewer are open, with Send directly off  
 *When* the **Person** turns Send directly on in the guidance panel  
 *Then* the CDD Kanban's *Send fixes directly* switch shows on  
-  *And* the File Explorer's switch shows on
+  *And* a comment sent from the Content Viewer goes straight to the chat chosen  
+*When* the **Person** reloads the guidance page  
+*Then* the guidance panel's Send directly switch shows on
 
 #### Scenario: Hold a message for the prompt until the chat's turn ends
 
