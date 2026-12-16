@@ -154,6 +154,21 @@ with description("a node a node tool renames or moves, another file linking it")
         with it("should lead the idea file's Story link to the story's new path"):
             expect(_idea_file(self.project).story_paths).to(equal([_STORY, "sell-books/pay/pay-for-order"]))
 
+    with context("a Stories story a UX screen and a BDD it link, renamed in a batch of edits"):
+        with before.all:
+            self.project = _project("graph.batch", edits=[
+                {"tool": "story.rename", "arguments": {"file": MAP_FILE, "read_path": _STORY, "name": "Put Book In Cart"}},
+                {"tool": "story.edit_description", "arguments": {"file": MAP_FILE, "read_path": "sell-books/pay/pay-for-cart", "description": "The Customer pays."}},
+            ])
+            self.changes = [(change.operation, change.node_path, change.arguments.get("old", "")) for change in self.project.changes]
+
+        with it("should lead the screen's links to the story's new path"):
+            expect(_paths_linked(self.project.text_of(_UX_FILE))).to(equal(["sell-books/fill-cart/put-book-in-cart", "sell-books/fill-cart/put-book-in-cart/add-one-book"]))
+
+        with it("should keep each relink once, after the rename and before the next edit"):
+            relinks = self.changes[1:-1]
+            expect(([self.changes[0][0], self.changes[-1][0]], {each[0] for each in relinks}, len(set(relinks)), len(relinks))).to(equal((["rename", "edit_description"], {"relink"}, 3, 3)))
+
     with description("a Stories story a UX screen and a BDD it link, moved under another sub-epic"):
         with before.all:
             self.project = _project("story.move_under", file=MAP_FILE, read_path=_STORY, parent={"file": MAP_FILE, "read_path": "sell-books/pay"})
