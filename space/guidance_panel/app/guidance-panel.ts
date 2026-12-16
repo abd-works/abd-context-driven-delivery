@@ -75,19 +75,23 @@ export class GuidancePanel {
     };
   }
 
-  // Reads the session open in the checkout the page was opened on, and the panes. The session may work in a checkout of
-  // its own, which the page names from then on. The first time, the session and the panes the page's address names are
-  // opened; the session open in the checkout shows when the one named cannot be, such as a closed ticket's.
+  // Opens the session the page's address names, and the panes it names; the session open in the checkout the page was
+  // opened on shows when the address names none, or one that cannot be opened, such as a closed ticket's. The session
+  // may work in a checkout of its own, which the page names from then on.
   async open(): Promise<void> {
-    const { session, panes } = this.isLinkOpened ? { session: '', panes: [] } : this.link;
+    if (this.isLinkOpened) return this.refresh();
+    const { session, panes } = this.link;
     this.isLinkOpened = true;
     await Promise.all([this.openSessionOf(session), this.openPanes(panes)]);
     this.link.opened();
   }
 
+  // Reads the sessions a person can open beside opening the one called name; the session open in the checkout shows
+  // when no name is given or the one named does not open.
   private async openSessionOf(name: string): Promise<void> {
+    const reading = this.attempt('Reading the sessions', async () => void (await this.sessions.show()));
     if (name) await this.openSessionNamed(name);
-    if (!name || !this.openSession) await this.attempt('Reading the sessions', async () => this.show(await this.sessions.show()));
+    if ((await reading) && !this.openSession) this.show(this.sessions.openSession);
   }
 
   private async openPanes(kinds: string[]): Promise<void> {
@@ -95,11 +99,18 @@ export class GuidancePanel {
     for (const pane of (this.shownPanes ?? []).filter(({ kind, is_on }) => kinds.includes(kind) && !is_on)) await this.turnPaneOn(pane.kind, true);
   }
 
-  // Reads the open session again when the person comes back to the page: another page or chat may have opened another.
+  // Reads the page's own session again by its name when the person comes back to the page, so another page or chat
+  // opening a session on the same checkout leaves this one as it is.
   async refresh(): Promise<void> {
     if (this.opening) return;
-    await this.open();
+    await Promise.all([this.readOwnSession(), this.openPanes([])]);
     await this.readPatterns();
+  }
+
+  private async readOwnSession(): Promise<void> {
+    const name = this.openSession?.name;
+    if (!name) return this.openSessionOf('');
+    await this.attempt(`Reading the session ${name}`, async () => this.show((await SessionClientGenerated.named(this.api, name).show())?.toJSON() ?? null));
   }
 
   // Opens the session called name, which the person chose, so every pane shows it.
@@ -162,10 +173,11 @@ export class GuidancePanel {
     return new SessionClientGenerated(this.api, this.openSession);
   }
 
-  private show(sessions: SessionsClientGenerated | null): void {
-    const opened = sessions?.openSession ?? null;
+  // Shows the session opened, which the page keeps by its name in its address and works on in the checkout it works in.
+  private show(opened: SessionData | null): void {
     if (!opened || (opened.root === this.openSession?.root && opened.name === this.openSession.name)) return;
     this.api.openOn(opened.root);
+    this.link.kept(opened.name);
     this.openSession = opened;
     this.guidance = null;
     this.graphFilter = null;
