@@ -239,11 +239,10 @@ class AlignmentDiagnosis:
         return list(self._fidelities)
 
     @property
-    @data_field
     def compared(self) -> list[str]:
         """The slugs of the fidelities whose formats it compared: a file of one format group with a file of another, in
         at least one document. Only these can be in step with a master; a fidelity written in one format compares
-        nothing."""
+        nothing. An alignment reads it to keep each master; no page needs it, so it is not sent."""
         return list(self._compared)
 
     @property

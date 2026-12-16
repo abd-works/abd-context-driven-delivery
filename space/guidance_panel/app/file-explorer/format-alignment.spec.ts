@@ -98,6 +98,7 @@ describe('the formats of a session in the Files app', () => {
       aligned: [{ file: DRAWING, format: 'drawio', source: STORY_MAP, migrate: [], follow_up: '' }],
       failures: [{ kind: 'render_failed', file: '.context/story-map.whiteboard', message: RENDER_FAILED }],
       diagnosis: diagnosis(gap('formats_conflict', CONFLICT, false)),
+      note: '',
     }
 
     it('should show the files the session rendered', async () => {
