@@ -70,6 +70,30 @@ with description("the calls of a test file that declares functions of its own") 
         expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
 
 
+# Card 5e9b8174d969: the code under test follows the functions of test code alone through their own links, so a file a
+# test reads that is not test code, such as a helper a story test names, keeps its functions in its walk, and so does a
+# test file whose text is no longer the one Clean Engineering read, whose functions may stand on other lines now.
+_HELPER = "from shop.cart import Cart\n\n\ndef make():\n    return Cart().total()\n"
+_CHECK_SPEC = "from shop.cart import Cart\nfrom shop.shelf import Shelf\n\n\ndef check():\n    Cart().total()\n"
+_CHECK_SPEC_CHANGED = "from shop.cart import Cart\nfrom shop.shelf import Shelf\n\n\nShelf().count()\n\n\ndef check():\n    Cart().total()\n"
+
+with description("the calls of a file walked for a test that is not test code") as self:
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/helpers.py": _HELPER})
+        self.called = TestFileCalls().called(self.fixture.practice.reading, {"shop/helpers.py": _HELPER})
+
+    with it("should find what its functions call"):
+        expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Cart", "total")))
+
+with description("the calls of a test file changed since the graph read it") as self:
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, "tests/check_spec.py": _CHECK_SPEC})
+        self.called = TestFileCalls().called(self.fixture.practice.reading, {"tests/check_spec.py": _CHECK_SPEC_CHANGED})
+
+    with it("should find what its code now written where a function stood calls"):
+        expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+
 # Card 62a0e1cfa506: the first check after a cdd server starts walked the code of every test file again, 1,207 of them
 # in this repository and about 15 s, because no saved graph kept what each calls. Clean Engineering's root keeps them
 # with the graph, by each test file's text, so a graph opened from its saved file walks only the test files changed since.

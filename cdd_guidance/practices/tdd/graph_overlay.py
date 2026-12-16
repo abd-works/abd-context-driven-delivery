@@ -460,32 +460,47 @@ class WalkedTestFile:
 
 
 class OperationLines:
-    """The lines of each file the operations Clean Engineering holds of it are written on, by the file's path, worked
-    out the first time a file is asked about. A test file's walk reads only its code outside them: Clean Engineering's
-    read walked each operation's code to link its calls, and the code under test follows each operation of test code
-    through those links (``CodeUnderTest._reached``), so walking it again with the whole file took 18% of the walk of
-    harness/graph's 177 test files (card ff16edb05e9a)."""
+    """The lines of each file of test code the operations Clean Engineering holds of it are written on, by the file's
+    path, worked out the first time a file is asked about. A test file's walk reads only its code outside them: Clean
+    Engineering's read walked each operation's code to link its calls, and the code under test follows each operation of
+    test or example code through those links (``CodeUnderTest._reached``), so walking it again with the whole file took
+    18% of the walk of harness/graph's 177 test files (card ff16edb05e9a). Any other file a test reads, such as a helper
+    a story test names, is walked whole, since the code under test follows no operation of it; and so is a file whose
+    operations no longer start on the lines Clean Engineering read them on, since its text changed after that read and
+    the lines left out would be other code (card 5e9b8174d969)."""
 
-    def __init__(self, in_graph) -> None:
+    def __init__(self, in_graph, test_code: ProjectTestCode) -> None:
         self._in_graph = in_graph
-        self._by_file: dict[str, set[int]] | None = None
+        self._test_code = test_code
+        # Each operation of a file, its name and the first and last line it is written on, by the file's path.
+        self._by_file: dict[str, list[tuple[str, int, int]]] | None = None
 
     def code_outside(self, file: str, code: str) -> str:
         """code, the code of file, with each line an operation the graph holds of file is written on left empty, so
-        every other line stays the line it was."""
-        lines = self._of(file)
-        if not lines:
+        every other line stays the line it was: only in test or example code, and only while each of those operations
+        still starts on its line in code; else code as it is."""
+        if not self._test_code.is_example_code(file):
             return code
-        return "".join("\n" if number in lines and line.endswith("\n") else ("" if number in lines else line) for number, line in enumerate(code.splitlines(keepends=True), start=1))
+        operations = self._of(file)
+        lines = code.splitlines(keepends=True)
+        if not operations or not self._written_where_read(operations, lines):
+            return code
+        left_out = {number for _name, first, last in operations for number in range(first, last + 1)}
+        return "".join(("\n" if line.endswith("\n") else "") if number in left_out else line for number, line in enumerate(lines, start=1))
 
-    def _of(self, file: str) -> set[int]:
+    def _of(self, file: str) -> list[tuple[str, int, int]]:
         if self._by_file is None:
             self._by_file = {}
             for operation in self._in_graph.nodes("Operation"):
                 source = operation.source
                 if source is not None and source.file and source.start_line and source.end_line:
-                    self._by_file.setdefault(source.file, set()).update(range(source.start_line, source.end_line + 1))
-        return self._by_file.get(file, set())
+                    self._by_file.setdefault(source.file, []).append((operation.name, source.start_line, source.end_line))
+        return self._by_file.get(file, [])
+
+    def _written_where_read(self, operations: list[tuple[str, int, int]], lines: list[str]) -> bool:
+        """Whether each operation, its name and lines, still starts on its first line in lines and ends within them: a
+        line added or taken out above an operation since Clean Engineering read the file moves it."""
+        return all(last <= len(lines) and name in lines[first - 1] for name, first, last in operations)
 
 
 class TestFileCalls:
@@ -511,7 +526,7 @@ class TestFileCalls:
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
         named = self._names_held(clean_reading)
-        operations = OperationLines(in_graph)
+        operations = OperationLines(in_graph, clean_reading.test_code)
         walked: dict[str, WalkedTestFile] = {}
         for file, text in texts.items():
             if not is_code_file(file):
