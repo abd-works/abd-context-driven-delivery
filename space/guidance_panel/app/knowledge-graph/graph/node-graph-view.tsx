@@ -51,8 +51,8 @@ export function NodeGraphView({ node, editing, creations = [] }: { node: NodeDat
 // sends the node tool the graph names for it, with its arguments and the name, through graph.batch (the person,
 // 2026-12-16: "we need to be able to create top level nodes e.g. Story Map needs a create Epic, DDD a bounded context").
 // A refusal written for the person, such as a name the map already holds, is shown beside the + until they try again,
-// close it, or press anywhere else on the page, as they do to edit elsewhere; any other failure goes to the failure
-// pane, named by its kind.
+// close it, press Escape, or press anywhere else on the page, as they do to edit elsewhere; any other failure goes to
+// the failure pane, named by its kind.
 function NodeCreationsView({ node, editing, creations }: { node: NodeData; editing: NodeEditing; creations: NodeCreationData[] }) {
   const [adding, setAdding] = useState('');
   const [refusal, setRefusal] = useState('');
@@ -60,8 +60,13 @@ function NodeCreationsView({ node, editing, creations }: { node: NodeData; editi
   useEffect(() => {
     if (!refusal) return undefined;
     const elsewhere = (event: PointerEvent) => { if (!shown.current?.contains(event.target as Node | null)) setRefusal(''); };
+    const escaped = (event: KeyboardEvent) => { if (event.key === 'Escape') setRefusal(''); };
     document.addEventListener('pointerdown', elsewhere);
-    return () => document.removeEventListener('pointerdown', elsewhere);
+    document.addEventListener('keydown', escaped);
+    return () => {
+      document.removeEventListener('pointerdown', elsewhere);
+      document.removeEventListener('keydown', escaped);
+    };
   }, [refusal]);
   const create = async (creation: NodeCreationData, name: string) => {
     try {

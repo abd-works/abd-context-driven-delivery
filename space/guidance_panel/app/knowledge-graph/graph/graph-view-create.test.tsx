@@ -99,6 +99,14 @@ describe('The Knowledge Graph tree, the Story Map area', () => {
       expect(screen.queryByRole('status')).toBeNull();
     });
 
+    it('should clear the refusal once the person presses Escape', async () => {
+      vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
+      created('Sell Books', 'Enter', refusedWith('the story map already holds an epic called Sell Books'));
+      await settled();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
     it('should keep the refusal while the person presses on it', async () => {
       vi.spyOn(failures, 'failWith').mockImplementation(() => undefined);
       created('Sell Books', 'Enter', refusedWith('the story map already holds an epic called Sell Books'));

@@ -244,6 +244,7 @@ with description("a top-level node refused by a refusal not written for the pers
         # A scenarios file keeps no increments, so the story map's own refusal, which names its tool, answers it.
         self.answer = _sent(self.project, {"tool": "story-map.new_increment", "arguments": {"file": SCENARIOS}}, "Gift Wrap")
         self.named = _sent(self.project, _offered(_child(_tree(self.project, "stories"), "Increments"), "Increment"), "walking skeleton")
+        self.added = _sent(self.project, _offered(_tree(self.project, "ux"), "Screen"), "Book List")
 
     with after.all:
         self.made.remove()
@@ -256,3 +257,6 @@ with description("a top-level node refused by a refusal not written for the pers
 
     with it("should still answer a name refused in words written for the person"):
         expect(_refusal(self.named)).to(equal("the story map already holds an increment called Walking Skeleton"))
+
+    with it("should answer a node add refused in words written for the person, as a name refused is"):
+        expect(self.added["edits"][0]["refusal"]).to(equal("cannot add a screen called Book List under Shop: Shop already holds a screen called Book List"))
