@@ -208,7 +208,8 @@ def graph_read_from(files: dict[str, str], folders: dict[str, str] | None = None
             (root / file).parent.mkdir(parents=True, exist_ok=True)
             (root / file).write_text(text, encoding="utf-8")
         graph = Graph()
-        graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root / "ux"), **{key: str(root / each) for key, each in (folders or {}).items()}}, force=True)
+        roots = {"stories": ".", "ux": "ux", **(folders or {})}
+        graph.load_files(str(root), list(roots), list(dict.fromkeys(roots.values())))
         return graph
 
 

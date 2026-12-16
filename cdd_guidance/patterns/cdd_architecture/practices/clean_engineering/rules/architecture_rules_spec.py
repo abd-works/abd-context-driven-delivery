@@ -35,7 +35,7 @@ def _graph(files):
     _write(root, files)
     graph = Graph()
     roots = {name: str(root) for name in ("clean_engineering", "stories", "ddd", "bdd", "ux")}
-    graph.load_working_copy(str(root), roots, database=str(root), overlays=["cdd_architecture"], force=True)
+    graph.load_files(str(root), list(roots), list(dict.fromkeys(roots.values())), overlays=["cdd_architecture"])
     return graph
 
 

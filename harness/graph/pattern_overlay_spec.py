@@ -57,7 +57,7 @@ with description("pattern overlays") as self:
             sample = _sample_copy()
             self.graph = Graph()
             roots = {name: str(sample) for name in ("clean_engineering", "stories", "ddd", "bdd", "ux")}
-            data_of(self.graph.load_working_copy(str(sample), roots, database=str(sample), overlays=["lern_domain_driven"], force=True))
+            data_of(self.graph.load_files(str(sample), list(roots), list(dict.fromkeys(roots.values())), overlays=["lern_domain_driven"]))
 
         with it("should add the lern nodes"):
             names = {node.type for node in self.graph.practices.named("ddd").reading.in_graph.nodes()}

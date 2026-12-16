@@ -94,7 +94,7 @@ class _Shop:
             (self.root / relative).write_text(text, encoding="utf-8")
         self.call = ToolCall({}, self.root)
         self.graph = self.call.session.graph if served else Graph()
-        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in ("ux", "stories")}, force=True)
+        self.graph.load_files(str(self.root), list(("ux", "stories")), ["."])
         if (context_file or markdown) and not served:
             self.graph.practices.named("ux").work_in(Sessions(self.root).named("main").practice("ux"))
         if context_file or markdown:
@@ -186,7 +186,7 @@ class _Shop:
 
     def read_again(self) -> "_Shop":
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in ("ux", "stories")}, force=True)
+        self.graph.load_files(str(self.root), list(("ux", "stories")), ["."])
         self.ux = self.graph.practices.named("ux").reading.in_graph
         return self
 

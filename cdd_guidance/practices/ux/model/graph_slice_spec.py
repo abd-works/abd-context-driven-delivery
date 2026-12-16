@@ -56,7 +56,7 @@ def _pair_broken(graph: Graph) -> str:
 
 def _graph_of(root: Path) -> Graph:
     graph = Graph()
-    graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root / "ux")}, force=True)
+    graph.load_files(str(root), ["stories", "ux"], [".", str(root / "ux")])
     return graph
 
 

@@ -155,7 +155,7 @@ def _bound_ids(written: dict) -> list[str]:
 
 def _own_roots_graph(project: Path) -> Graph:
     graph = Graph()
-    graph.load_working_copy(str(project), _OWN_ROOTS, force=True)
+    graph.load_files(str(project), list(_OWN_ROOTS), list(dict.fromkeys(_OWN_ROOTS.values())))
     return graph
 
 
@@ -326,7 +326,7 @@ with description("a UX map kept as the graph's slice") as self:
                 with before.all:
                     _write(self.project, _UX_FILE, json.dumps(_slice(self.story, [self.when], [self.then]), indent=2))
                     self.graph = Graph()
-                    self.graph.load_working_copy(str(self.project), {"stories": _SCENARIOS_ROOT, "ux": "ux"}, force=True)
+                    self.graph.load_files(str(self.project), ["stories", "ux"], [_SCENARIOS_ROOT, "ux"])
                     self.links = UxGraphSlice(self.graph).links_of("ux.json")
                     self.written = UxGraphSlice(self.graph).of_file("ux.json")
 

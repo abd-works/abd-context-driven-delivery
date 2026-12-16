@@ -168,7 +168,7 @@ def project_canvas(root: Path, graph: Graph, fixtures) -> ProjectStoryCanvas:
 def graph_of(root: Path) -> Graph:
     """The knowledge graph of the project's story map, scenarios and UX map, as the session's graph reads them."""
     graph = Graph()
-    graph.load_working_copy(str(root), {"stories": str(root / "tests"), "ux": str(root / "ux")}, force=True)
+    graph.load_files(str(root), ["stories", "ux"], [str(root / "tests"), str(root / "ux")])
     return graph
 
 

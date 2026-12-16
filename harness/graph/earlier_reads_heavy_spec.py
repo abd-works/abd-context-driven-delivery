@@ -92,7 +92,7 @@ with describe("a practice a refresh reads again only because a practice it reads
         self.root = Path(SPEC_FOLDERS.made()) / "input"
         copy_tree(_SAMPLE, self.root)
         graph = Graph()
-        graph.load_working_copy(str(self.root), {key: "." for key in _EVERY_PRACTICE}, force=True)
+        graph.load_files(str(self.root), list(_EVERY_PRACTICE), ["."])
         with _ReadsRecorded(graph) as self.recorded:
             for file, held, edited in _EDITS.values():
                 path = self.root / file

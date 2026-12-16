@@ -48,7 +48,7 @@ class _ManyStoryTests:
                 for story in _STORIES[:_STORIES_TESTED]:
                     self._write_story_test(f"Sell {epic}", f"{sub_epic} {epic}", f"{sub_epic} {epic} {story}")
         self._graph = Graph()
-        self._graph.load_working_copy(str(self.root), {practice: str(self.root) for practice in ("stories", "clean_engineering")}, database=str(self.root), force=True)
+        self._graph.load_files(str(self.root), list(("stories", "clean_engineering")), ["."])
 
     def seconds_to_rename(self, old: str, new: str) -> float:
         """The seconds a refresh of the story map took once the story called old was renamed new in its file."""

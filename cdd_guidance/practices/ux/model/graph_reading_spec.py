@@ -217,7 +217,7 @@ class Bookshop:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in practices}, force=True)
+        self.graph.load_files(str(self.root), list(practices), ["."])
         self.ux = self.graph.practices.named("ux").reading.in_graph
 
     def names(self, node_type: str, file: str = _MAP_FILE) -> list[str]:

@@ -45,7 +45,7 @@ class _RepositorySlice:
         self._changes = 0
         self._graph = Graph()
         roots = {"stories": str(self.root), "ux": str(self.root / _UX_FOLDER)}
-        self._graph.load_working_copy(str(self.root), roots, database=str(self.root), force=True)
+        self._graph.load_files(str(self.root), list(roots), list(dict.fromkeys(roots.values())))
 
     @property
     def scenarios_file(self) -> str:

@@ -46,7 +46,7 @@ def saved_in_main(project: ProjectTools) -> int:
     (shop / "cart.ts").write_text(CART, encoding="utf-8")
     (shop / "till.ts").write_text(TILL, encoding="utf-8")
     graph = Graph()
-    graph.load_working_copy(str(project.root), {"clean_engineering": "shop"}, force=True)
+    graph.load_files(str(project.root), ["clean_engineering"], ["shop"])
     document = SavedGraph.from_graph(graph).document
     practice = document["practices"]["clean_engineering"]
     nodes, edges = json.dumps(practice["nodes"]), json.dumps(practice["edges"])

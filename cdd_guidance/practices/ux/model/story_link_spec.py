@@ -54,7 +54,7 @@ class BookshopCopy:
         self.folder = Path(SPEC_FOLDERS.made())
         copy_tree(_BOOKSHOP, self.folder, dirs_exist_ok=True)
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.folder), {"stories": "."})
+        self.graph.load_files(str(self.folder), ["stories"], ["."])
 
     def node(self, node_type: str, name: str):
         return next(node for node in self.graph.practices.named("stories").reading.in_graph.nodes(node_type) if node.name == name)
@@ -257,7 +257,7 @@ with description("a screen showing stories read from the story map and a story t
         self.working_copy = Path(SPEC_FOLDERS.made())
         copy_tree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.working_copy), {"stories": "."})
+        self.graph.load_files(str(self.working_copy), ["stories"], ["."])
         reading = self.graph.practices.named("stories").reading
         tree = reading.story_tree
         story = next(node for node in reading.in_graph.nodes("Story") if node.name == "Add Book To Cart")

@@ -84,7 +84,7 @@ class _Shop:
 
     def read_again(self) -> "_Shop":
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {"stories": str(self.root / "tests"), "ux": str(self.root / "ux")}, force=True)
+        self.graph.load_files(str(self.root), ["stories", "ux"], [str(self.root / "tests"), str(self.root / "ux")])
         return self
 
     def close(self) -> None:

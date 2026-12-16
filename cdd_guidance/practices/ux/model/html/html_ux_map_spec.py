@@ -163,7 +163,7 @@ with description("a UX map written as an HTML mockup"):
             self.working_copy = Path(SPEC_FOLDERS.made())
             copy_tree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
             fresh = Graph()
-            fresh.load_working_copy(str(self.working_copy), {"stories": "."})
+            fresh.load_files(str(self.working_copy), ["stories"], ["."])
             fresh.save_json()
             reopened = Graph()
             reopened.reads.open_saved(self.working_copy)

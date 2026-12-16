@@ -203,7 +203,7 @@ class MapEdited:
     def read_again(self) -> Graph:
         graph = Graph()
         root = self.project.root
-        graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root), "ddd": str(root)}, force=True)
+        graph.load_files(str(root), ["stories", "ux", "ddd"], ["."])
         return graph
 
     def text_of(self, file: str) -> str:

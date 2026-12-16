@@ -139,7 +139,7 @@ with description("the patterns a graph overlays for a project"):
             practices = [practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key == "clean_engineering"]
             self.graph = Graph(practices)
             self.graph.use_patterns_of(self.renamed)
-            self.graph.load_working_copy(str(self.renamed), {"clean_engineering": "."}, overlays=["acme_domain_driven"])
+            self.graph.load_files(str(self.renamed), ["clean_engineering"], ["."], overlays=["acme_domain_driven"])
             shutil.rmtree(self.pattern_folder)
             self.graph.refresh([str(self.renamed / "src" / "cart.py")])
 

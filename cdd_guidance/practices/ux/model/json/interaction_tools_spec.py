@@ -74,7 +74,7 @@ class _Shop:
             (self.root / relative).write_text(text, encoding="utf-8")
         self.text_before = self.text
         self.graph = Graph()
-        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in ("ux", "stories")}, force=True)
+        self.graph.load_files(str(self.root), list(("ux", "stories")), ["."])
         if reopened:
             # A restarted server opens the graph from its save, which holds each node as a plain node of the graph.
             self.graph.save_json()

@@ -19,7 +19,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_file_written import GraphFileWritten
-from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
+from harness.graph.graph_manifest import GraphManifest, GraphManifestUnreadable
 from harness.graph.render_stamps import RenderStampsUnreadable, SavedStamps
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
@@ -1002,28 +1002,6 @@ class SavedGraphFile:
 
     def _stamp(self) -> tuple[int, int] | None:
         return file_stamp(self.path)
-
-    def holding(self, practice_roots: dict[str, Path], overlays: list[str]) -> SavedGraph:
-        """The saved graph, when it holds these practices, each on the same root, and these overlays;
-        ``SavedGraphUnusable`` naming each difference when it does not. It is not checked against the files: a file
-        changed since reaches the graph only when an action refreshes it."""
-        saved = self.read()
-        reasons = saved.differences_from(practice_roots, overlays)
-        if reasons:
-            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
-        return saved
-
-    def kept_for(self, graph_key: GraphKey) -> SavedGraph:
-        """The saved graph, when the manifest it keeps was made under graph_key: the same shape, code, practices, roots
-        and overlays. ``SavedGraphUnusable`` when it keeps no manifest, or names each difference when the keys differ."""
-        saved = self.read()
-        if saved.manifest is None:
-            raise SavedGraphUnusable(self.path, GraphRebuilt("the saved graph keeps no manifest of the files it was made from"), saved.rendered)
-        reasons = graph_key.differences_from(saved.manifest.graph_key)
-        if reasons:
-            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
-        return saved
-
 
 def _on_demand(node: Node) -> bool:
     """Whether node is of a type its practice loads only when asked for."""

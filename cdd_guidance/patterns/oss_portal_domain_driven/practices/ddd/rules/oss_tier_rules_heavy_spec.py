@@ -42,7 +42,7 @@ def _violations(rule, kind):
     copy_tree(_fixture(rule, kind), root, dirs_exist_ok=True)
     graph = Graph()
     roots = {name: str(root) for name in ("clean_engineering", "stories", "ddd", "bdd", "ux")}
-    graph.load_working_copy(str(root), roots, database=str(root), overlays=["oss_portal_domain_driven"], force=True)
+    graph.load_files(str(root), list(roots), list(dict.fromkeys(roots.values())), overlays=["oss_portal_domain_driven"])
     found = {}
     for practice in ("ddd", "stories"):
         for node in graph.practices.named(practice).reading.in_graph.nodes():

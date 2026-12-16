@@ -84,7 +84,7 @@ with description("the files UX's fidelities list in a session working in a folde
             (self.work / name).write_text(text, encoding="utf-8")
         Sessions(self.repo).switch("alpha", self.work, create=True)
         self.session = Sessions(self.repo).current()
-        self.session.graph.load_working_copy(str(self.work), {"ux": str(self.work)}, force=True)
+        self.session.graph.load_files(str(self.work), ["ux"], ["."])
         self.after_read = {fidelity: _listed(self.session, fidelity) for fidelity in _FIDELITIES}
         self.held_after_read = {name: _held(self.session, self.work, name) for name in _files()}
 
@@ -138,7 +138,7 @@ with description("the files UX's fidelities list in a session whose UX is read f
             (self.work / name).write_text(text, encoding="utf-8")
         Sessions(self.repo).switch("alpha", self.work, create=True)
         self.session = Sessions(self.repo).current()
-        self.session.graph.load_working_copy(str(self.work), {"ux": str(self.work)}, force=True)
+        self.session.graph.load_files(str(self.work), ["ux"], ["."])
         stamps = self.session.graph.render_stamps
         for name, fidelity in _STAMPED.items():
             stamps.stamp(self.work / name, (self.work / name).read_text(encoding="utf-8"), RenderedBy("ux", fidelity))

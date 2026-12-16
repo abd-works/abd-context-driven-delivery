@@ -57,7 +57,7 @@ class _SlicedShop:
 
     def _read(self) -> Graph:
         graph = Graph()
-        graph.load_working_copy(str(self.root), {"stories": str(self.root / "tests"), "ux": str(self.root / "ux")}, force=True)
+        graph.load_files(str(self.root), ["stories", "ux"], [str(self.root / "tests"), str(self.root / "ux")])
         return graph
 
     def read_again(self) -> "_SlicedShop":
