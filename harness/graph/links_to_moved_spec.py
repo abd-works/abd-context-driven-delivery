@@ -18,6 +18,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from cdd_guidance.actions.render.render import Render  # noqa: E402
 from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject  # noqa: E402
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import DETAILS, ShopProject  # noqa: E402
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE as SHOP_MAP  # noqa: E402
@@ -46,6 +47,7 @@ _TERM_LINE = "[CartLine](../.context/domain-model.md#cartline-value-object)"
 _CODE_MODEL = "tools/.context/tools-model.md"
 _OTHER_MODEL = "other/.context/other-model.md"
 _SPEC = "tools/queue_spec.py"
+_MAP_DRAWING = ".context/story-map.drawio"
 # The session's idea file, which names the stories its ticket covers by a `Story:` link to each.
 _IDEA = f"#### Story: [Add Book To Cart](#{_STORY})\n\n#### Story: [Pay For Cart](#sell-books/pay/pay-for-cart)\n"
 _FILES = {
@@ -195,6 +197,10 @@ with description("a node a node tool renames or moves, another file linking it")
 
             self.project = BoardsProject(_FILES, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
             _idea_file(self.project).write("Fill carts faster", _IDEA)
+            # The story map is drawn in draw.io too, which a rename writes once its last relink is made.
+            Render().for_call(ToolCall({}, self.project.root)).render("stories-story-map", format="drawio", paths=[MAP_FILE], source="markdown")
+            ToolCall({}, self.project.root).session.graph.active_formats = ["markdown", "drawio"]
+            self.drawn = self.project.text_of(_MAP_DRAWING)
             PersistentNode.relinked = refused_last
             try:
                 self.project.call_from_chat("story.rename", file=MAP_FILE, read_path=_STORY, name="Put Book In Cart")
@@ -209,6 +215,9 @@ with description("a node a node tool renames or moves, another file linking it")
 
         with it("should put back every file the rename and its relinks wrote"):
             expect({file: self.project.text_of(file) for file in (MAP_FILE, _UX_FILE, _SPEC, _SCENARIOS)}).to(equal({file: _FILES[file] for file in (MAP_FILE, _UX_FILE, _SPEC, _SCENARIOS)}))
+
+        with it("should leave the story map's drawing as it was before the rename"):
+            expect((self.project.text_of(_MAP_DRAWING), "Add Book To Cart" in self.drawn)).to(equal((self.drawn, True)))
 
         with it("should leave the idea file's Story link at the story's old path"):
             expect(_idea_file(self.project).story_paths).to(equal([_STORY, "sell-books/pay/pay-for-cart"]))
