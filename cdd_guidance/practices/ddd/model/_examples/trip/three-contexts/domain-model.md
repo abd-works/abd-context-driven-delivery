@@ -19,6 +19,14 @@ A cart holds one line per book and its total is the sum of its lines.
 
 #### Cart <<Aggregate Root>> <<Entity>>
 
+The *Cart* holds the books a customer means to buy until they check it out.
+
+- **Holds a [CartLine](#cartline) for each book added.** The Cart adds a line for a book at the price the Book has then, or adds to the line it has, and takes a line off.
+  *A cart holds at most one line for each book.*
+- **Totals its lines.** The Cart asks each CartLine for its subtotal.
+  *The total is the sum of the lines' subtotals.*
+- **Checks itself out.** The Cart is checked out once, and the flow then creates the order from it.
+
 ------
 + cartId: CartId
 + customerId: CustomerId
@@ -34,11 +42,6 @@ A cart holds one line per book and its total is the sum of its lines.
 	-> CartLine.subtotal
 + checkOut(): void
 	// the flow then creates the order from the checked-out cart
-
-**Invariants**
-
-- a cart holds at most one line for each book
-- the total is the sum of the lines' subtotals
 
 #### CartRepository <<Repository>>
 
@@ -72,6 +75,14 @@ An order is paid once, in full, before it can be fulfilled.
 
 #### Order <<Aggregate Root>> <<Entity>>
 
+The *Order* is a checked-out cart on its way to the customer.
+
+- **Is paid with its [Payment](#payment).** The Order asks the Payment to settle, and a paid order is handed to Fulfilment.
+- **Is cancelled for a reason.** The Order refuses a cancel once it is shipped.
+  *A cancelled order is never shipped.*
+
+*An order is paid exactly once and for its whole total.*
+
 ------
 + orderId: OrderId
 + customerId: CustomerId
@@ -85,11 +96,6 @@ An order is paid once, in full, before it can be fulfilled.
 	-> Payment.settle
 + cancel(reason: Reason): void
 	// an order already shipped is refused
-
-**Invariants**
-
-- an order is paid exactly once and for its whole total
-- a cancelled order is never shipped
 
 #### OrderRepository <<Repository>>
 
@@ -128,6 +134,13 @@ A book on sale has exactly one price.
 
 #### Book <<Aggregate Root>> <<Entity>>
 
+The *Book* is a title the shop sells.
+
+- **Is repriced through its [Price](#price).** The Book takes a new Price with the amount given.
+- **Is withdrawn from sale.** The Book is no longer sold.
+
+*A book on sale has exactly one price, greater than zero.*
+
 ------
 + bookId: BookId
 + title: Title
@@ -136,10 +149,6 @@ A book on sale has exactly one price.
 + reprice(amount: Money): void
 	-> Price.withAmount
 + withdraw(): void
-
-**Invariants**
-
-- a book on sale has exactly one price, greater than zero
 
 #### BookRepository <<Repository>>
 
@@ -169,6 +178,12 @@ A shipment is dispatched once, for one paid order.
 
 #### Shipment <<Aggregate Root>> <<Entity>>
 
+The *Shipment* takes one paid order to its customer.
+
+- **Packs its [Parcel](#parcel).** The Shipment holds the parcel it sends.
+- **Is dispatched for a paid [Order](#order).** The Shipment asks the Order for its payment and answers the tracking code.
+  *A shipment is dispatched at most once.*
+
 ------
 + shipmentId: ShipmentId
 + << composition >> parcel: Parcel
@@ -179,10 +194,6 @@ A shipment is dispatched once, for one paid order.
 + dispatch(order: Order): TrackingCode
 	// the Shop Clerk ships only a paid order; the flow loads the order by its orderId
 	-> Order.payment
-
-**Invariants**
-
-- a shipment is dispatched at most once
 
 #### ShipmentRepository <<Repository>>
 

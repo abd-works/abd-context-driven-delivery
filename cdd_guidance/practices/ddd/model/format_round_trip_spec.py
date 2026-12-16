@@ -173,8 +173,9 @@ with description("a bounded context map written to a format and read back"):
 
 
 def _member_lines(markdown: str) -> list:
-    """The property and operation lines of every class card, as the markdown writes them."""
-    return [line for line in markdown.splitlines() if line.startswith(("+ ", "- ")) and not line.startswith("- the ")]
+    """The property and operation lines of every class card, as the markdown writes them: not the responsibility bullets
+    of a card's summary, which a drawing leaves out."""
+    return [line for line in markdown.splitlines() if line.startswith(("+ ", "- ")) and not line.startswith("- **")]
 
 
 def _there_and_back(adapter, markdown: str) -> str:
@@ -196,11 +197,12 @@ with description("a domain model a person wrote in markdown, taken to another fo
         with it("should add no rule over operations to a class that has none"):
             expect(self.back.count("\n----\n")).to(equal(_BOOKSHOP_MODEL.count("\n----\n")))
 
-        with it("should keep the invariants, notes, and calls"):
-            kept = [line.strip() for line in self.back.splitlines() if line.strip().startswith(("//", "->", "- the "))]
+        with it("should keep the rules its summaries state, its notes, and its calls"):
+            kept = [line.strip() for line in self.back.splitlines() if line.strip().startswith(("//", "->", "*")) and not line.strip().startswith("**")]
             expect(kept).to(equal([
+                "*The total is the sum of the lines' prices.*", "*An order holds at least one line.*",
                 "// held by identity — Book lives in Catalog", "-> OrderLine.price",
-                "// an order already shipped is refused", "- the total is the sum of the lines' prices",
+                "// an order already shipped is refused",
             ]))
 
     with context("that is drawn in draw.io and written back as markdown"):

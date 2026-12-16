@@ -161,10 +161,13 @@ class ClassCard:
     the dependencies it names, and, under **Invariants**, the invariants no single member governs. A card that writes no constructor line (``writes_constructor``), as a DDD building
     block's, starts at ``------``. A card that divides only operations it has (``divides_no_operations`` false), as a
     DDD building block's, writes no ``----`` under the properties of a class with none, as a value object is written. One
-    written for an edit of the card (``keeps_order``) writes the notes and calls under a member in the order they stand."""
+    written for an edit of the card (``keeps_order``) writes the notes and calls under a member in the order they stand.
+    One that lists no invariants (``lists_invariants`` false), as a DDD building block's, whose summary states them,
+    writes no **Invariants** list, while it still reads one a card wrote before."""
 
-    def __init__(self, body_lines: List[str], writes_constructor: bool = True, divides_no_operations: bool = True, keeps_order: bool = False) -> None:
+    def __init__(self, body_lines: List[str], writes_constructor: bool = True, divides_no_operations: bool = True, keeps_order: bool = False, lists_invariants: bool = True) -> None:
         self._lines = list(body_lines)
+        self._lists_invariants = lists_invariants
         self._writes_constructor = writes_constructor
         self._divides_no_operations = divides_no_operations
         self._keeps_order = keeps_order
@@ -249,7 +252,7 @@ class ClassCard:
                 else:
                     above_divider.append(stripped)
             elif not seen_signature:
-                intent_lines.append(stripped)
+                intent_lines.append(line.rstrip() if _continues_bullet(line, intent_lines) else stripped)
         return _paragraphs(intent_lines), constructor_line, notes, above_divider
 
     def _constructors(self, constructor_line: str, notes: List[str]) -> List[Operation]:
@@ -365,7 +368,7 @@ class ClassCard:
                 lines.append(OPERATIONS)
             lines.extend(operations)
         lines.extend(line for item in oclass.dependencies if item.line() not in self._arrows_under for line in item.lines())
-        if oclass.invariants:
+        if oclass.invariants and self._lists_invariants:
             lines.extend(["", INVARIANTS_LIST, ""])
             lines.extend(f"- {item}" for item in oclass.invariants)
         return lines
@@ -425,6 +428,14 @@ class ClassCardLines(HeadingNodeLines):
         start, end = self._span
         held, ending = self._file_lines, self._texts.new_line(self._path)
         self.rewrite_file("".join([*held[: start - 1], *(f"{line}{ending}" for line in lines), *held[end:]]))
+
+
+def _continues_bullet(line: str, above: List[str]) -> bool:
+    """Whether line, set in, goes on the bullet written just above it, as a business rule on the next line of a
+    responsibility bullet does: it keeps how far it is set in, so it stays part of that bullet when written again."""
+    if not line[:1].isspace() or not above or not above[-1]:
+        return False
+    return above[-1].lstrip().startswith(("- ", "* ")) or above[-1][:1].isspace()
 
 
 def _paragraphs(lines: List[str]) -> str:

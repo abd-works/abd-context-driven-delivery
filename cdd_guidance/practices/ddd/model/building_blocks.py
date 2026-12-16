@@ -40,6 +40,7 @@ from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove
 from cdd_guidance.practices.ddd.model.block_links import BlockLinks, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.card_node_lines import CardNodeLines
+from cdd_guidance.practices.ddd.model.class_summary import ClassRuleNotFound, ClassSummary
 from cdd_guidance.practices.ddd.model.class_in_code import ClassInCode, ClassLinkedInCode, ClassRemovedInCode, ClassRenamedInCode
 from cdd_guidance.practices.ddd.model.described_block import DescribedBlock
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent, refused_when_twice
@@ -376,10 +377,15 @@ class DomainClass(DomainNode, OoadClass):
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``): it is each of the
     # domain's building blocks, and a domain event is one of its properties, renamed through its member tools.
     schema_types = ("entityRoot", "entity", "valueObject", "repository", "domainService", "factory", "specification")
-    part_types = ()
-    fact_tools = {}
+    # A responsibility is a bullet of its summary, added and taken off by its responsibility tools and reworded with the
+    # summary (edit_description), and the rules that govern it are written under it by the invariant tools.
+    part_types = ("responsibility",)
+    fact_tools = {"responsibility.name": "edit_description", "responsibility.rules": "new_invariant"}
     # An entity's identity is the one of its own properties named for it, `orderId: OrderId`, which set_identity writes.
-    facts_not_edited = {"identity": "derived: read from the property named for its identity"}
+    facts_not_edited = {
+        "identity": "derived: read from the property named for its identity",
+        "responsibility.belongsTo": "a responsibility is what one block does, so it is written in that block's summary and never moved to another",
+    }
     movable_under = ("Aggregate",)
     document_edits = frozenset({"move_under", "new_class_after"})
     heading_lines_class = CardNodeLines
@@ -405,6 +411,9 @@ class DomainClass(DomainNode, OoadClass):
         # Whether that line stands above the card's ``------``, where a class card writes it, rather than among its
         # operations.
         self.constructor_above = False
+        # Whether the card lists the rules of the whole class under **Invariants**, as cards did before a class's summary
+        # stated them; an edit of its summary writes them there (*ClassSummary*).
+        self.lists_invariants = False
 
     @classmethod
     def loads_type(cls, node_type: str) -> bool:
@@ -542,6 +551,83 @@ class DomainClass(DomainNode, OoadClass):
         marked = self._marked(stereotypes)
         self._identity_kept(path, kind)
         return marked
+
+    @mcp
+    @agent_tool
+    def new_invariant(self, member: str, text: str) -> "DomainClass":
+        """Write text as a business rule, one sentence, where member, a path as the knowledge graph holds it, says: under a
+        responsibility of this block's summary, in italics on the next line of its bullet, after the rules it states;
+        under the block's own path, in italics at the summary's end, as a rule of the whole block; under a property or an
+        operation, as a `//` line under it (``OoadClass.new_invariant``). Answer the block. A responsibility the summary
+        does not name, and a rule the place states already, are refused before any line is written
+        (*ClassRuleNotFound*, *ClassRuleNotWritten*)."""
+        if self._member_held(member) is not None:
+            return OoadClass.new_invariant(self, member, text)
+        return self._summary_written(self._summary.with_rule(text, self._responsibility_at(member)))
+
+    @mcp
+    @agent_tool
+    def edit_invariant(self, member: str, invariant: str, text: str) -> "DomainClass":
+        """Write text in place of invariant, the words of a rule stated where member, a path as the knowledge graph holds
+        it, says: a responsibility of this block's summary, the block itself for a rule of the whole block, or a property
+        or an operation (``new_invariant``); answer the block."""
+        if self._member_held(member) is not None:
+            return OoadClass.edit_invariant(self, member, invariant, text)
+        return self._summary_written(self._summary.with_rule_reworded((self._responsibility_at(member), Name(invariant).kebab), text))
+
+    @mcp
+    @agent_tool
+    def remove_invariant(self, member: str, invariant: str) -> "DomainClass":
+        """Take invariant, the words of a rule stated where member, a path as the knowledge graph holds it, says, off
+        this block (``new_invariant``); answer the block."""
+        if self._member_held(member) is not None:
+            return OoadClass.remove_invariant(self, member, invariant)
+        return self._summary_written(self._summary.without_rule((self._responsibility_at(member), Name(invariant).kebab)))
+
+    @mcp
+    @agent_tool
+    def new_responsibility(self, name: str, text: str = "") -> "DomainClass":
+        """Write a responsibility in this block's summary: a bullet that names name in bold, the concept with a link to
+        the block it involves, such as `Answers whether a [Plan](#plan) qualifies.`, and text after it, which says how;
+        after the responsibilities it has; answer the block. Its rules are written under it by ``new_invariant``. A
+        name the summary names already is refused (*ClassRuleNotWritten*)."""
+        return self._summary_written(self._summary.with_responsibility(name, text))
+
+    @mcp
+    @agent_tool
+    def remove_responsibility(self, responsibility: str) -> "DomainClass":
+        """Take the responsibility at responsibility, a path as the knowledge graph holds it, off this block's summary,
+        with the rules written under it; answer the block."""
+        local = self._responsibility_at(responsibility)
+        if not local:
+            raise ClassRuleNotFound(f"{responsibility!r}, which is the block itself", [f"{self._graph_node.path}/{each.local_name}" for each in self._summary.bullets])
+        return self._summary_written(self._summary.without_responsibility(local))
+
+    def _responsibility_at(self, path: str) -> str:
+        """The name, as a path names it, of the responsibility of this block's summary at path; empty for the block's own
+        path, which names a rule of the whole block. Refused when path names neither (*ClassRuleNotFound*)."""
+        own = self._graph_node.path
+        if path.strip("/") == own:
+            return ""
+        held = [f"{own}/{each.local_name}" for each in self._summary.bullets]
+        if path.strip("/") not in held:
+            raise ClassRuleNotFound(f"{path!r}, which names no responsibility, property or operation of {own}", [own, *held])
+        return path.strip("/").rsplit("/", 1)[-1]
+
+    @property
+    def _summary(self) -> ClassSummary:
+        """The summary its card writes, with each rule of the whole class an older card lists under **Invariants** at its
+        end; refused for a block with no card, which writes no summary (*OwnLinesNotWritten*)."""
+        self._refused("edit_description")
+        card = self._document_adapter().card_read(CardNodeLines(self._graph_node, self.persisted_on.file_texts, self._graph_node.places.get("markdown")).text)
+        if card is None:
+            raise OwnLinesNotWritten(self, "edit_description")
+        return ClassSummary(ClassSummary(card.intent).with_class_rules(card.invariants))
+
+    def _summary_written(self, summary: str) -> "DomainClass":
+        """The block once its card's summary is written as summary, through the description edit, which the change log
+        keeps (``edit_description``)."""
+        return self.edit_description(summary)
 
     def _identity_kept(self, path: str, kind: str | None) -> None:
         """Have the block at path, now of kind, hold exactly one identity as an entity or a root, and none as a value
@@ -885,6 +971,10 @@ class DomainClass(DomainNode, OoadClass):
             raise OwnLinesNotWritten(self, operation)
         elif operation == "edit_description" and isinstance(read, DomainClass):
             read.intent = arguments["description"].strip()
+            if read.lists_invariants:
+                # The rules its **Invariants** listed go to the summary's end, unless the description states them.
+                read.intent, read.lists_invariants = ClassSummary(read.intent).with_class_rules(read.invariants), False
+            read.invariants = ClassSummary(read.intent).class_rules
         elif operation == "new_member" and not isinstance(read, DomainClass):
             return
         else:

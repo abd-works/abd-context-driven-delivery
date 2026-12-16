@@ -95,6 +95,14 @@ aggregate:
       - judges?: entity | valueObject
       - written:
           - judges: JudgedObject(judges)
+  # A building block's summary, the words under its card's heading, states what it does as responsibility bullets, each
+  # with the business rules that govern it in italics on its next line, and the rules of the whole block, each an
+  # invariant, in italics at its end. The summary is the one place a block's rules are written.
+  - responsibility:
+      - fidelity: model
+      - name: string
+      - belongsTo: entityRoot | entity | valueObject | repository | domainService | factory | specification
+      - rules?: [invariant]
 
 # Tactical DDD rules (CE rules still inherited via is: above).
 # An aggregate is named for its folder and holds that folder's domain classes.
