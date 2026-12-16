@@ -26,6 +26,7 @@ from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
+from harness.graph.violation import UNKNOWN_LOCATION
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.practices.guidance_selection import ALL_FILES
@@ -71,7 +72,7 @@ class DocumentGraph:
         with self._lock:
             self._read_now(folder, path)
             saved = SavedGraph.from_graph(self._graph)
-            self._found[path] = [violation for violation in saved.violations() if violation.location and (folder / violation.location).resolve() == path.resolve()]
+            self._found[path.resolve()] = [violation for violation in saved.violations() if violation.location and (folder / violation.location).resolve() == path.resolve()]
             return saved
 
     def reached_in(self, folder: Path, path: Path, last_line: int) -> list[ReachedOn]:
@@ -92,11 +93,14 @@ class DocumentGraph:
             self._graph.load_files(str(folder), self._keys, [str(path)])
             self._read = (path, modified)
 
-    def violations_held(self, practice: str) -> list[Violation]:
-        """Every violation the files read so far found on the nodes of practice, by its key, each file as it was last
-        read; none while no file of it was read."""
+    def files_found(self, practice: str) -> dict[Path, list[Violation]]:
+        """Each file read so far that is still there, by its whole path, with what its own read found on the nodes of
+        practice, by its key, as it was last read: none for a file whose read found nothing. A file deleted or renamed
+        since is no longer kept."""
         with self._lock:
-            return [violation for found in self._found.values() for violation in found if violation.practice == practice]
+            for gone in [path for path in self._found if not path.is_file()]:
+                del self._found[gone]
+            return {path: [violation for violation in found if violation.practice == practice] for path, found in self._found.items()}
 
     def read_text(self, practice: PracticeGuidance, text: str, placed_at: str) -> SavedPractice:
         """What practice reads from text, a document placed at placed_at, its path from the project: written into the
@@ -496,17 +500,28 @@ class SessionGraph(WriteFailuresTold):
             return self._alone[1]
 
     def violations_held(self, practice: str) -> list[Violation]:
-        """Every violation the live graph holds on the nodes of practice, by its key, each once: those its checks found or
-        its saved file kept, then those each file's own read found (*DocumentGraph*). It makes no graph and reads no
-        file, so none are held while neither was made."""
+        """Every violation the live graph holds on the nodes of practice, by its key, each once, as the board counts them:
+        those its checks found or its saved file kept, a file's own read (*DocumentGraph*) taking the place of what they
+        found in that file, since it is newer; never a candidate a rule that requires a judge listed, a violation a
+        person accepted, or one in a file deleted since. It makes no graph and reads no file, so none are held while
+        neither was made."""
+        alone = self._alone[1].files_found(practice) if self._alone is not None else {}
+        root = Path(self._session.work_root)
+        checked = [(_whole(root, violation), violation) for violation in self._checked_on(practice)]
+        found = [*((file, violation) for file, violation in checked if file not in alone or violation.runs_over_all), *((file, violation) for file, held in alone.items() for violation in held)]
+        held: dict[tuple, Violation] = {}
+        there: dict[Path, bool] = {}
+        for file, violation in found:
+            if violation.is_candidate or (file is not None and not there.setdefault(file, file.is_file())):
+                continue
+            held.setdefault(_told_apart(file, violation), violation)
+        return self._session.accepted_violations.open_among(list(held.values()))
+
+    def _checked_on(self, practice: str) -> list[Violation]:
+        """What the live graph's checks found or its saved file kept on the nodes of practice."""
         graph = self._graph
         opened = graph.practices.opened.get(practice) if graph is not None else None
-        made = [violation for node in opened.reading.in_graph.ruled_nodes() for violation in node.violations] if opened is not None else []
-        alone = self._alone[1].violations_held(practice) if self._alone is not None else []
-        held: dict[tuple[str, str, str], Violation] = {}
-        for violation in [*made, *alone]:
-            held.setdefault((violation.rule, violation.location, violation.message), violation)
-        return list(held.values())
+        return [violation for node in opened.reading.in_graph.ruled_nodes() for violation in node.violations] if opened is not None else []
 
     def broken_over_all(self, file: Path) -> BrokenInFile:
         """What every rule, run over the working copy, finds broken in file as it is now: what the rules that link files and
@@ -514,3 +529,16 @@ class SessionGraph(WriteFailuresTold):
         on the files it opened by names (*WholeCheck*)."""
         self.current()
         return self.graph.reads.broken_in(file)
+
+
+def _whole(root: Path, violation: Violation) -> Path | None:
+    """The whole path of the file violation names from root; none when it names no file."""
+    return None if violation.location == UNKNOWN_LOCATION else (root / violation.location).resolve()
+
+
+def _told_apart(file: Path | None, violation: Violation) -> tuple:
+    """What tells one violation from another, as a viewer's file does (*SessionFile*): its rule, its file and the node it
+    was found on, named without the file, which two reads name from two folders; else its lines; and its message."""
+    if violation.node_id:
+        return (violation.rule, file, violation.node_id.replace(violation.location, ""), violation.message)
+    return (violation.rule, file, violation.line, violation.end_line, violation.message)
