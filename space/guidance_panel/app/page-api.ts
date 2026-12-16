@@ -11,6 +11,18 @@ class PageCallFailure extends Error {
   }
 }
 
+// A call nothing answered, because the Graph app's server is not running, as when the cdd server that started it was
+// ended with its whole process tree: the page says which server is gone and how to start it, where the browser says only
+// "Failed to fetch".
+class ServerNotRunning extends PageCallFailure {
+  constructor(path: string, unanswered: TypeError) {
+    super(
+      `The Graph app's server at ${globalThis.location?.origin ?? 'this page\'s address'} did not answer ${path}: it is not running. ` +
+        `Open the Graph app again (the app.open tool with app "Graph"), which starts its server, then reload this page. (${unanswered.message})`,
+    );
+  }
+}
+
 // Every call the page and its panes make to their server. The page shows a failure where the operation that met it was
 // started, so a failed call throws its diagnosis instead of answering null.
 // Every call names the project the page is open on, a checkout, so it works in the session open there.
@@ -66,8 +78,11 @@ export class PageApi implements CddApi {
     try {
       return await send();
     } catch (unanswered) {
-      if (!(unanswered instanceof TypeError) || !RESENT_READS.has(path)) throw unanswered;
-      return send();
+      if (!(unanswered instanceof TypeError)) throw unanswered;
+      if (!RESENT_READS.has(path)) throw new ServerNotRunning(path, unanswered);
+      return send().catch((again: unknown) => {
+        throw again instanceof TypeError ? new ServerNotRunning(path, again) : again;
+      });
     }
   }
 

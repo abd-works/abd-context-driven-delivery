@@ -51,3 +51,21 @@ describe('A call the server did not answer', () => {
     expect(sends).toBe(1);
   });
 });
+
+// The Graph app's server stops when nothing keeps it running, as when the cdd server that started it was ended with its
+// whole process tree; the page then says which server is gone and how to start it, not only "Failed to fetch".
+describe('A call to a Graph app server that is not running', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('should name the Graph app server, the call it did not answer and how to start it again', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    await expect(new PageApi('').post('/cdd/call', { tool: 'story.rename' })).rejects.toThrow(
+      /The Graph app's server .* did not answer \/cdd\/call: it is not running\. Open the Graph app again .*app\.open.*Graph/,
+    );
+  });
+
+  it('should leave a call the server answered with a failure as the server said it', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ error: 'ToolNotEnrolled' }, { status: 500 })));
+    await expect(new PageApi('').post('/cdd/call')).rejects.toThrow('ToolNotEnrolled');
+  });
+});
