@@ -960,6 +960,21 @@ with description("a session's graph"):
             self.checked.extend([_held("kanban/ticket.py", "Ticket.activate"), _held("kanban/ticket.py", "Ticket.close")])
             expect(len(self.held_by.violations_held("clean_engineering"))).to(equal(2))
 
+        # Card 688da649aba9: a whole path asked of the disk for every violation took most of a board read, 1.7 s of 2 s
+        # on this repository's own board, and over 12 s while the unit tier ran beside it.
+        with it("should ask the disk for the whole path of a file once, however many violations it holds"):
+            self.checked.extend(_held("kanban/ticket.py", f"Ticket.operation_{number}") for number in range(20))
+            real_resolve = Path.resolve
+            asked = []
+
+            def resolved(path: Path, *arguments) -> Path:
+                asked.append(path)
+                return real_resolve(path, *arguments)
+
+            with patch.object(Path, "resolve", resolved):
+                self.held_by.violations_held("clean_engineering")
+            expect(sum(1 for path in asked if path.name == "ticket.py")).to(equal(1))
+
         with it("should count one rule broken on two lines of one file, on no node, twice"):
             self.checked.extend([_held("kanban/ticket.py", line=2), _held("kanban/ticket.py", line=5)])
             expect(len(self.held_by.violations_held("clean_engineering"))).to(equal(2))

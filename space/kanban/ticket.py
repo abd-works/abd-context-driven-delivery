@@ -479,6 +479,12 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
             self._remembered[name] = read()
         return self._remembered[name]
 
+    def rules_broken(self, practice: str) -> list[str]:
+        """The rule each violation its session's live graph holds on the nodes of practice breaks, by its key: read once
+        for every fidelity of the practice a board read counts, since each asked the whole graph again, five or six
+        times a practice, and that was most of a board read (card 688da649aba9)."""
+        return self._remember(f"rules-broken/{practice}", lambda: [violation.rule for violation in self._session.session_graph.violations_held(practice)])
+
     def forget_reads(self) -> None:
         """Forget what the ticket worked out about itself, since it has just written a change to its session."""
         self._remembered = {}
@@ -1478,7 +1484,9 @@ class FidelityProgress(Work):
         """How many violations of its rules its ticket's session's live graph holds, as the guidance panel counts them
         (*RulesCollection.violation_count*), with no validate run, and the findings its latest report's judgment adds,
         which no graph holds: what the chat bar's dot and the board's tile show."""
-        return self._required.fidelity.rules.violation_count_chosen_by(self._required.output.practice.session.rules_chosen) + self._judged_count
+        rules = self._required.fidelity.rules
+        broken = self._ticket.rules_broken(rules.practice_key)
+        return rules.violation_count_among(broken, self._required.output.practice.session.rules_chosen) + self._judged_count
 
     @cached_property
     def _violation_count(self) -> int:

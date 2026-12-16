@@ -143,7 +143,7 @@ change log of its own, while the saved graph it shared recorded a position in wh
   (`McpHost.answer_for_chat`); a tool reached in process outside one, as a spec reaches it, answers for the session that
   last asked, and a spec that stands for a page marks its call so. What reads one named session's outputs whatever session calls, such as the board's column of a
   ticket (*RequiredFidelity*), its reports (`ReportFile.from_output`) and its violation counts
-  (`RulesCollection.violation_count_chosen_by`), holds that session's own output and never asks the shared practice;
+  (`Ticket.rules_broken`, counted by `RulesCollection.violation_count_among`), holds that session's own output and never asks the shared practice;
   so does a session turning or reading its own rules (*SessionRulesChosen*), and its guidance selection makes it the
   session asked outside any call (`CheckoutGraph.asked_for`), the graph made or not. A view a session draws reads its own session's switches and areas
   (`SessionGraph.viewed`), whichever call asks for it. The overlays applied are those the sessions holding the graph

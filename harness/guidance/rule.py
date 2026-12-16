@@ -250,12 +250,19 @@ class RulesCollection(MarkdownCollection[Owner, "Rule | RulesCollection"]):
         """How many violations of these rules the session's live graph holds, whether they are shown or not, leaving out
         a rule turned off alone: what the panel's count, the chat bar's dot and the board's tile show."""
         chosen = self.chosen
-        return self.violation_count_chosen_by(chosen) if chosen is not None else 0
+        return chosen.violation_count(self.practice_key, list(self._slugs_chosen_by(chosen))) if chosen is not None else 0
 
-    def violation_count_chosen_by(self, chosen: RulesChosen) -> int:
-        """How many violations of these rules the live graph of the session whose choice is chosen holds, leaving out a
-        rule it turned off alone: what a board counts for each ticket's session, whichever session asks."""
-        return chosen.violation_count(self.practice_key, [rule.slug for rule in self if not chosen.rule_off(rule.key)])
+    def violation_count_among(self, broken: list[str], chosen: RulesChosen) -> int:
+        """How many of broken, the slug of the rule each violation a session's live graph holds on this practice's nodes
+        breaks, are of these rules, leaving out a rule chosen, that session's choice, turned off alone: what a board
+        counts for each ticket's session, whichever session asks, from the violations it read once for every fidelity
+        of the practice."""
+        wanted = self._slugs_chosen_by(chosen)
+        return sum(1 for rule in broken if rule in wanted)
+
+    def _slugs_chosen_by(self, chosen: RulesChosen) -> set[str]:
+        """The slug of each of these rules chosen has not turned off alone."""
+        return {rule.slug for rule in self if not chosen.rule_off(rule.key)}
 
     @property
     @data_field

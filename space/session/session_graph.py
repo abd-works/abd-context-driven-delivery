@@ -588,8 +588,8 @@ class SessionGraph(WriteFailuresTold):
         person accepted, or one in a file deleted since. It makes no graph and reads no file, so none are held while
         neither was made."""
         alone = self._alone[1].files_found(practice) if self._alone is not None else {}
-        root = Path(self._session.work_root)
-        checked = [(_whole(root, violation), violation) for violation in self._checked_on(practice)]
+        whole = _WholePaths(Path(self._session.work_root))
+        checked = [(whole.of(violation), violation) for violation in self._checked_on(practice)]
         found = [*((file, violation) for file, violation in checked if file not in alone or violation.runs_over_all), *((file, violation) for file, held in alone.items() for violation in held)]
         held: dict[tuple, Violation] = {}
         there: dict[Path, bool] = {}
@@ -614,7 +614,21 @@ class SessionGraph(WriteFailuresTold):
         return self.graph.reads.broken_in(file, every_file=True)
 
 
-def _whole(root: Path, violation: Violation) -> Path | None:
-    """The whole path of the file violation names from root; none when it names no file."""
-    return None if violation.location == UNKNOWN_LOCATION else (root / violation.location).resolve()
+class _WholePaths:
+    """The whole path of each file violations name from root, asked of the disk once for each file: a practice's graph
+    holds thousands of violations in a few hundred files, and asking the disk for each violation took most of a board
+    read (card 688da649aba9)."""
+
+    def __init__(self, root: Path) -> None:
+        self._root = root
+        self._by_location: dict[str, Path] = {}
+
+    def of(self, violation: Violation) -> Path | None:
+        """The whole path of the file violation names; none when it names no file."""
+        location = violation.location
+        if location == UNKNOWN_LOCATION:
+            return None
+        if location not in self._by_location:
+            self._by_location[location] = (self._root / location).resolve()
+        return self._by_location[location]
 

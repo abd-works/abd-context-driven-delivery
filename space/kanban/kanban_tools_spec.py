@@ -37,6 +37,7 @@ from harness.graph.edge import Edge  # noqa: E402
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph, SavedNode  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
 from space.kanban.ticket import FidelityProgress, NoReportToAcceptInError, Ticket  # noqa: E402
+from space.session.session_graph import SessionGraph  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
 from space.session.session import MainStaysOpenError  # noqa: E402
 from space.session.practices.practice_session_output import LastFormatLeftOut  # noqa: E402
@@ -1582,6 +1583,29 @@ with description("the board tools") as self:
 
         with it("should stay well inside an MCP answer with a dozen tickets"):
             expect(len(json.dumps(self.overview)) < 40_000).to(be_true)
+
+        # Card 688da649aba9: each fidelity of the active ticket, and its practice's sum of them, asked the live graph
+        # for every violation of the practice again, 27 times a read, which took most of the 2 s a board read took on
+        # this repository's own board.
+        with context("with the violations the live graph holds counted for the active ticket"):
+            with before.all:
+                def asked(project: ProjectTools) -> list[str]:
+                    a_dozen_tickets_overview(project)
+                    practices: list[str] = []
+                    held = SessionGraph.violations_held
+
+                    def counted(graph: SessionGraph, practice: str) -> list[Violation]:
+                        practices.append(practice)
+                        return held(graph, practice)
+
+                    with patch.object(SessionGraph, "violations_held", counted):
+                        project.call("board.overview")
+                    return practices
+
+                self.practices_asked = ProjectTools.answer_of(asked)
+
+            with it("should ask the live graph for each practice's violations once"):
+                expect(sorted(self.practices_asked)).to(equal(sorted(set(self.practices_asked))))
 
         # Placing each card in its column worked out every ticket's fidelity progress, reading each latest validate
         # report, so the overview ran for minutes on a big board (card aa732a1b70ec). A column is picked from the session
