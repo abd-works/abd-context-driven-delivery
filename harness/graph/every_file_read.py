@@ -74,7 +74,7 @@ class EveryFileRead:
 
         reads = self._graph.reads
         try:
-            with reads.in_background(), reads.taken():
+            with reads.in_background(behind_every_read=True), reads.taken():
                 files = reads.waiting_among(GraphSources(self._graph).files)
                 self._found = len(files)
                 logger.info("Every file read: %d files not read yet", len(files))
