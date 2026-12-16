@@ -37,6 +37,9 @@ interface ExplorerFilterState {
   source: MutableRefObject<SessionFiles>;
   // Whether a load has read the trees yet, so a filter the panel answers after it is read on its own.
   hasRead: MutableRefObject<boolean>;
+  // Whether the last branch read again after an edit failed, so a run of failures is told once, as the call that follows
+  // the edits tells its own (GraphChangesFollowed).
+  branchReadFailed: MutableRefObject<boolean>;
   status: LoadStatus;
 }
 
@@ -127,18 +130,21 @@ export class ExplorerFilter implements EditSending, ChangesShown {
   }
 
   // Reads the entry of nodeId again and puts it in place, dropped as openBranch drops a branch read with an older
-  // filter or before the trees shown now; false when the graph no longer holds the node.
+  // filter or before the trees shown now; false when the graph no longer holds the node. The first failure of a run of
+  // them is told, since every edit any chat makes reads again, and a server that keeps failing would tell one each time.
   async #readAgain(nodeId: string): Promise<boolean> {
     try {
       const started = this.state.drawn.reading();
       const { current } = this.state.shown;
       const branch = current && (await this.state.source.current.session.graphBranch(nodeId, current.paths, current.filter));
+      this.state.branchReadFailed.current = false;
       if (current !== this.state.shown.current) return true;
       if (!branch) return current === null;
       this.state.drawn.readInto((trees) => trees.withReplaced(nodeId, branch), started);
       return true;
     } catch (cause) {
-      failures.fail(reasonOf(cause), `Reading ${nodeId} again in the Graph app's tree after an edit of the graph`);
+      if (!this.state.branchReadFailed.current) failures.fail(reasonOf(cause), `Reading ${nodeId} again in the Graph app's tree after an edit of the graph`);
+      this.state.branchReadFailed.current = true;
       return true;
     }
   }
@@ -168,6 +174,7 @@ export function useExplorerFilter(status: LoadStatus, panelFilter: string | null
     panelFilter: latest,
     source: sourceNow,
     hasRead: useRef(false),
+    branchReadFailed: useRef(false),
     status,
   });
   useEffect(() => {
