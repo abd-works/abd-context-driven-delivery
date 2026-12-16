@@ -2223,7 +2223,7 @@ Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "One-cla
 
 ### (S) Validate --> Build Graph From Edited Files
 
-Observed: Validate given edited paths loads every graph practice from just those files and writes `edited-graph.json` beside the session, without touching the workspace graph (`validate.py` `_edited_graph_json`, `validate_spec.py` "should write the edited graph beside the session", "should not write the workspace graph").
+Observed: Validate given edited paths opens the checkout's one graph from its saved json and reads the named files as they are now, with what they use and what uses them; it writes no `edited-graph.json` that every call shares and no graph into the working copy, and keeps the graph it checked beside its report (`checked_graph.py` `CheckedGraph`, `validate_spec.py` "should write no graph that every call in the session shares", "should not write the workspace graph", "should leave out every finding in a file outside the edited paths that bears on none of them").
 
 ### (S) Validate --> Report Own Practice Violations
 
@@ -2231,7 +2231,7 @@ Observed: the graph-rule report lists only the violations of the guidance's own 
 
 ### (S) Validate --> Report Saved Graph Hits
 
-Observed: with `graph: true` or a graph path, Validate reads the hits from the saved `graph.json` or `graph_return_nodes` JSON (`validate.py` `_resolve_graph_json_paths`, `validate_spec.py` "with the saved graph", `checked_graph_spec.py` "that was named a saved graph document").
+Observed: Validate always checks the checkout's one graph, opened from its saved json (`<checkout>/.sessions/main/graph.json`), with no `graph` option and never a graph read for the session alone; the rule hits saved on the nodes of files unchanged since are reported as they were saved, without reading those files again, and only the hierarchy files changed since and the files a check names are read again (`graph_reads.py` `GraphReads.open_names`, `graph_reads_spec.py` "a graph opened by names on a folder whose graph is saved").
 
 ### (S) Validate --> Leave Unedited Files Out
 
