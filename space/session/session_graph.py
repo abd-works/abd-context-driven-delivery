@@ -36,6 +36,7 @@ from space.work_state import SESSIONS_FOLDER
 IDLE_GRAPH_SECONDS = 30 * 60
 
 if TYPE_CHECKING:
+    from harness.graph.violation import Violation
     from harness.graph.whole_check import BrokenInFile
     from harness.graph.graph_rebuilt import GraphRebuilt
     from space.session.session import Session
@@ -53,6 +54,8 @@ class DocumentGraph:
         self._keys = [practice.key for practice in practices]
         # The file the graph last read with its modification time, so the same file unchanged is not read again.
         self._read: tuple[Path, float] | None = None
+        # What each file's own read found broken, as it was last read, kept after the graph reads another file.
+        self._found: dict[Path, list[Violation]] = {}
         # The folder a document's text is written into to be read, made the first time one is.
         self._folder: Path | None = None
         self._lock = threading.Lock()
@@ -67,7 +70,9 @@ class DocumentGraph:
         other file is read or linked to it."""
         with self._lock:
             self._read_now(folder, path)
-            return SavedGraph.from_graph(self._graph)
+            saved = SavedGraph.from_graph(self._graph)
+            self._found[path] = [violation for violation in saved.violations() if violation.location and (folder / violation.location).resolve() == path.resolve()]
+            return saved
 
     def reached_in(self, folder: Path, path: Path, last_line: int) -> list[ReachedOn]:
         """What lines 1 to last_line of the file at path open in place, read on its own as it is now, its nodes named
@@ -86,6 +91,12 @@ class DocumentGraph:
         if self._read != (path, modified):
             self._graph.load_files(str(folder), self._keys, [str(path)])
             self._read = (path, modified)
+
+    def violations_held(self, practice: str) -> list[Violation]:
+        """Every violation the files read so far found on the nodes of practice, by its key, each file as it was last
+        read; none while no file of it was read."""
+        with self._lock:
+            return [violation for found in self._found.values() for violation in found if violation.practice == practice]
 
     def read_text(self, practice: PracticeGuidance, text: str, placed_at: str) -> SavedPractice:
         """What practice reads from text, a document placed at placed_at, its path from the project: written into the
@@ -466,6 +477,19 @@ class SessionGraph(WriteFailuresTold):
             if self._alone is None or self._alone[0] != working:
                 self._alone = (working, DocumentGraph.of_practices(working))
             return self._alone[1]
+
+    def violations_held(self, practice: str) -> list[Violation]:
+        """Every violation the live graph holds on the nodes of practice, by its key, each once: those its checks found or
+        its saved file kept, then those each file's own read found (*DocumentGraph*). It makes no graph and reads no
+        file, so none are held while neither was made."""
+        graph = self._graph
+        opened = graph.practices.opened.get(practice) if graph is not None else None
+        made = [violation for node in opened.reading.in_graph.ruled_nodes() for violation in node.violations] if opened is not None else []
+        alone = self._alone[1].violations_held(practice) if self._alone is not None else []
+        held: dict[tuple[str, str, str], Violation] = {}
+        for violation in [*made, *alone]:
+            held.setdefault((violation.rule, violation.location, violation.message), violation)
+        return list(held.values())
 
     def broken_over_all(self, file: Path) -> BrokenInFile:
         """What every rule, run over the working copy, finds broken in file as it is now: what the rules that link files and

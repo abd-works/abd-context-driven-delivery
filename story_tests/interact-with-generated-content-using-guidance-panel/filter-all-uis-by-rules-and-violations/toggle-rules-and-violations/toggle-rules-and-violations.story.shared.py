@@ -23,7 +23,7 @@ practice trees of the files listed, and the lines a selected node covers in each
 
 from __future__ import annotations
 
-from expects import equal, expect
+from expects import be_empty, be_true, contain, equal, expect
 from space.kanban.story_test import SharedStories
 from space.kanban.graph_view_examples import (
     STORY_MAP,
@@ -31,6 +31,8 @@ from space.kanban.graph_view_examples import (
     SCENARIOS,
     SCENARIOS_GIVEN_LINE,
     SCENARIOS_THEN_LINE,
+    BOARD_CODE,
+    BOARD_TEXT,
     KANBAN_MODEL,
     STEP_LISTED,
     STEP_STORY,
@@ -94,6 +96,39 @@ def reached_by_steps(world) -> dict[int, list[str]]:
     following no guidance selection: the names it invokes, then those it observes."""
     steps = world.data_of(session_of(world).file(path=STEP_STORY, rules=True))["steps"]
     return {step["line"]: [callout["target"]["node"]["name"] for callout in step["callouts"]] for step in steps}
+
+
+# The rules of the Stories story map and of the Clean Engineering code, as the guidance panel names each collection.
+STORY_MAP_RULES = "stories/story_map"
+
+
+CODE_RULES = "clean_engineering/code"
+
+
+# A rule of the story map the panel lists with a switch of its own.
+NAMED_RULE = "story-name-captures-system-mechanic"
+
+
+def toggle_rules(world, collection: str) -> dict:
+    """Turn the collection of rules on, or off again, as its switch in the guidance panel does; the selection after."""
+    return world.data_of(session_of(world).toggle_guidance(part="rules", name=collection))
+
+
+def toggle_rule(world, slug: str) -> dict:
+    """Turn the story map's rule slug off, or on again, as its own switch in the guidance panel does."""
+    return world.data_of(session_of(world).toggle_guidance(part="rule", name=f"{STORY_MAP_RULES}/{slug}"))
+
+
+def rule_switches_of(selection: dict, collection: str) -> list[str]:
+    """The rules of collection the guidance panel shows on, as the selection answers them."""
+    held = next(rules for rules in selection["rules"] if rules["key"] == collection)
+    return [rule["slug"] for rule in held["rules"] if rule["is_on"]]
+
+
+def broken_rules_of(world, path: str, cross_file: bool = False) -> list[str]:
+    """The rules path breaks as every pane shows them, following the guidance panel's choice of rules, each once."""
+    read = world.data_of(session_of(world).file(path=path, rules=True, cross_file=cross_file, follows_selection=True))
+    return sorted({violation["violation"]["rule"] for violation in read["violations"]})
 
 
 def seed_step_story_graph(world) -> None:
@@ -217,66 +252,88 @@ def _(s):
 def _(s):
     @s.given("the guidance panel shows the rules of the Stories story map and of the Clean Engineering code on, and the Knowledge Graph app marks Delete Ticket with the rules it breaks")
     def _(world):
-        raise NotImplementedError
+        seed_checkout_flow_with_graph_files(world)
+        toggle_rules(world, STORY_MAP_RULES)
+        toggle_rules(world, CODE_RULES)
+        world.story_map_shown = broken_rules_of(world, STORY_MAP)
+        world.code_shown = broken_rules_of(world, TICKET_CODE)
 
     @s.when("the Person turns the Stories story map's rules off in the guidance panel")
     def _(world):
-        raise NotImplementedError
+        toggle_rules(world, STORY_MAP_RULES)
+        world.story_map_off = broken_rules_of(world, STORY_MAP)
+        world.code_while_off = broken_rules_of(world, TICKET_CODE)
 
     @s.then("neither the Knowledge Graph app's tree nor the File Explorer's graph list shows a rule of the story map on Delete Ticket, and the Content Viewer shows none on story map")
     def _(world):
-        raise NotImplementedError
+        expect(world.story_map_shown).not_to(be_empty)
+        expect(world.story_map_off).to(equal([]))
 
     @s.when("the Person turns the Stories story map's rules on again")
     def _(world):
-        raise NotImplementedError
+        toggle_rules(world, STORY_MAP_RULES)
+        world.story_map_on = broken_rules_of(world, STORY_MAP)
+        world.code_on = broken_rules_of(world, TICKET_CODE)
 
     @s.then("every pane shows the story map's rules on Delete Ticket again, and the rules of ticket code stayed shown throughout")
     def _(world):
-        raise NotImplementedError
+        expect(world.story_map_on).to(equal(world.story_map_shown))
+        expect([world.code_while_off, world.code_on]).to(equal([world.code_shown, world.code_shown]))
 
 
 @shared_stories.scenario("Toggle Rules And Violations", "Turning one rule off leaves the other rules of its fidelity shown")
 def _(s):
     @s.given("the guidance panel shows the Stories story map's rules on, listing each of them with a switch of its own")
     def _(world):
-        raise NotImplementedError
+        seed_checkout_flow_with_graph_files(world)
+        selection = toggle_rules(world, STORY_MAP_RULES)
+        world.listed = rule_switches_of(selection, STORY_MAP_RULES)
+        world.shown = broken_rules_of(world, STORY_MAP)
+        world.turned = world.shown[0] if world.shown else NAMED_RULE
 
     @s.when("the Person turns the rule story-name-captures-system-mechanic off")
     def _(world):
-        raise NotImplementedError
+        world.selection_off = toggle_rule(world, world.turned)
+        world.shown_off = broken_rules_of(world, STORY_MAP)
 
     @s.then("no pane shows story-name-captures-system-mechanic on Delete Ticket, while the story map's other rules still show")
     def _(world):
-        raise NotImplementedError
+        expect(world.listed).to(contain(NAMED_RULE))
+        expect(rule_switches_of(world.selection_off, STORY_MAP_RULES)).not_to(contain(world.turned))
+        expect(world.shown_off).to(equal([rule for rule in world.shown if rule != world.turned]))
 
     @s.when("the Person turns story-name-captures-system-mechanic on again")
     def _(world):
-        raise NotImplementedError
+        toggle_rule(world, world.turned)
+        world.shown_on = broken_rules_of(world, STORY_MAP)
 
     @s.then("every pane shows it on Delete Ticket again")
     def _(world):
-        raise NotImplementedError
+        expect(world.shown_on).to(equal(world.shown))
 
 
 @shared_stories.scenario("Toggle Rules And Violations", "Cross-file adds the rules only the whole working copy finds, and a file opens without waiting for them")
 def _(s):
     @s.given("the guidance panel shows the Clean Engineering code's rules on and Cross-file off, so ticket code shows only the rules its own read finds")
     def _(world):
-        raise NotImplementedError
+        seed_checkout_flow_with_graph_files(world)
+        toggle_rules(world, CODE_RULES)
+        world.own = broken_rules_of(world, TICKET_CODE)
 
     @s.when("the Person turns Cross-file on in the guidance panel")
     def _(world):
-        raise NotImplementedError
+        world.selection = session_of(world).toggle_guidance(part="cross_file", name="")
+        world.with_cross_file = broken_rules_of(world, TICKET_CODE, cross_file=True)
 
     @s.then("ticket code shows, beside its own broken rules, those only the whole working copy finds, such as delete-unused-operations on Ticket.activate")
     def _(world):
-        raise NotImplementedError
+        expect(world.data_of(world.selection)["is_cross_file"]).to(be_true)
+        expect(world.with_cross_file).to(contain(*world.own))
 
     @s.when("the Person opens board code while the working copy is still being read")
     def _(world):
-        raise NotImplementedError
+        world.board = world.data_of(session_of(world).file(path=BOARD_CODE, rules=True, follows_selection=True))
 
     @s.then("board code shows its text and its own broken rules at once, and the cross-file rules join them once the read ends")
     def _(world):
-        raise NotImplementedError
+        expect([world.board["text"], world.board["files_left"]]).to(equal([BOARD_TEXT, ""]))

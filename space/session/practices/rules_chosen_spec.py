@@ -35,9 +35,9 @@ def _node(*rules: str) -> SimpleNamespace:
 
 
 def _graph(practice: str, nodes: list) -> SimpleNamespace:
-    """A live graph that has read one practice, whose nodes hold violations."""
-    in_graph = SimpleNamespace(ruled_nodes=lambda: nodes)
-    return SimpleNamespace(practices=SimpleNamespace(opened={practice: SimpleNamespace(reading=SimpleNamespace(in_graph=in_graph))}))
+    """A live graph that holds the violations of nodes on the nodes of one practice."""
+    held = [violation for node in nodes for violation in node.violations]
+    return SimpleNamespace(violations_held=lambda asked: held if asked == practice else [])
 
 
 with description("the rules a session's panes show") as self:
@@ -45,7 +45,7 @@ with description("the rules a session's panes show") as self:
         self.record = _Record()
         self.guidance = _Guidance()
         self.graph = None
-        self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance=self.guidance, session_graph=SimpleNamespace(made=None)))
+        self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance=self.guidance, session_graph=_graph("", [])))
 
     with it("should have every collection off before the person turns one on"):
         expect(self.chosen.collection_on("stories/story_map")).to(equal(False))
@@ -88,7 +88,7 @@ with description("the rules a session's panes show") as self:
     with context("with a live graph that has read the practice"):
         with before.each:
             graph = _graph("stories", [_node("verb-noun-format", "verb-noun-format"), _node("plain-english-gwt-steps")])
-            self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance=self.guidance, session_graph=SimpleNamespace(made=graph)))
+            self.chosen = SessionRulesChosen(SimpleNamespace(record=self.record, guidance=self.guidance, session_graph=graph))
 
         with it("should count the violations of the rules asked about"):
             expect(self.chosen.violation_count("stories", ["verb-noun-format"])).to(equal(2))
@@ -112,7 +112,7 @@ def _practices(*keys: str) -> dict:
 
 with description("a broken rule a page of the session reads") as self:
     with before.each:
-        session = SimpleNamespace(record=_Record(), guidance=_Guidance(), session_graph=SimpleNamespace(made=None))
+        session = SimpleNamespace(record=_Record(), guidance=_Guidance(), session_graph=_graph("", []))
         session.own_practices = _practices("stories")
         session.rules_chosen = self.chosen = SessionRulesChosen(session)
         session.own_practices["stories"].guidance.session = session
