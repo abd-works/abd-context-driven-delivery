@@ -36,6 +36,7 @@ from harness.graph.removal_places import RemovalPlaces
 from harness.graph.held_still import HeldStill
 from harness.graph.removal_written import RemovalWritten
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
+from harness.graph.links_to_moved import LinksToMoved
 from harness.graph.links_to_removed import LinksToRemoved
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_add import NodeAdd
@@ -93,7 +94,9 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
             said = {name: _said(value) for name, value in handed.items()}
             persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
-            return _with_links_to_removed_taken_out(node, persisted) if edit.__name__ == _REMOVE else persisted()
+            if edit.__name__ == _REMOVE:
+                return _with_links_to_removed_taken_out(node, persisted)
+            return _with_links_led_on(node, persisted) if edit.__name__ in _MOVES else persisted()
 
     return logged
 
@@ -110,6 +113,20 @@ def _with_links_to_removed_taken_out(node: PersistentNode, removal: Callable[[],
         left = links.taken_out(held)
         answer = removal()
         links.left_checked(left)
+        return answer
+
+
+def _with_links_led_on(node: PersistentNode, move: Callable[[], Answer]) -> Answer:
+    """What move, node's rename or move, answers, once every link that reaches node or a node under it from a node the
+    move leaves where it is is led to its new path, each by its holder's own relink edit (*LinksToMoved*). The links and
+    the move are one edit: when the move or a relink fails, every file is put back as it was (*FilesOfEdit*)."""
+    links = LinksToMoved(node)
+    held = links.held
+    if not held:
+        return move()
+    with FilesOfEdit(node.persisted_on).or_taken_back(), node.persisted_on.changes.appended_here() as appended:
+        answer = move()
+        links.led_on(held, appended[0])
         return answer
 
 
@@ -145,6 +162,9 @@ _HEADING_EDITS = ("move_before", "edit_description", "remove")
 _MOVE_UNDER = "move_under"
 # The edit that calls a node by a new name, which a name another child of its parent has refuses (*NodeRename*).
 _RENAME = "rename"
+# The edits that give a node, and every node under it, another path: each link to one of them is led to its new path
+# (*LinksToMoved*).
+_MOVES = (_RENAME, "move_under", "move_to")
 # The edit that takes a node and every node under it out, with every link that reaches one of them (*LinksToRemoved*).
 _REMOVE = "remove"
 # The one fact each edit every kind of node has changes, as a format's adapter names the facts it leaves out.
