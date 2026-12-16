@@ -1,0 +1,3 @@
+# First check after a load: 21.5 s of one-time work
+
+From card 94ec19ac1b39. check_one_file_heavy_spec's first check after a load takes 21.5 s against 5 s; asked again it takes 0.03 s, so it is all one-time work after a load (left alone per the person, 2026-12-15: a wait only just after a restart is Backlog). Where it goes: TDD overlay 5.8 s; the five practices' rules 6.8 s; Performance overlay gathering the paths of all 128k nodes to find 80 measured paths 3.1 s; Clean Engineering reading two files 4.8 s (text of 3,962 files). Option: do this work in the session's warm read (as GraphPractices.place_each_tree does for trees) and have the spec warm before timing. The Performance overlay's tree placing (8.5 s) was fixed in d5f5005cf.
