@@ -1,0 +1,3 @@
+# A whole-card rewrite drops notes under a skipped member line
+
+Level 4-5, from the review of card 171c6d1d8bae (2080926a9). The class card reader skips private properties and properties written among operations; since the fix, a note or call line under such a line no longer lands on the member above (wrongly), but belongs to nothing. 78 such lines in 47 cards of this repository (e.g. declares_types' note in ooad-model.md). A card rewritten whole from the model drops them, where it used to write them under the wrong member; line-by-line edits are unaffected. Fix by reading the skipped member lines as members (private properties, properties among operations) so their notes have a home.
